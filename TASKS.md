@@ -2952,7 +2952,9 @@ acceptance:
 status: codex
 progress (Nov27): independently verified candidate 5da38db6a720d16c5ba99a252a0e4d8f8ea544c7 pushed with
   `git push origin 5da38db…:refs/heads/release/queue-20261126-b-rc` (new branch; main untouched at 0ff39ec). Hosted CI run
-  46071074246 in progress.
+  46071074246: SUCCESS, all 14 required jobs; hosted online Gradle build trees equal the pins (APK bytes equal; hash differs
+  only by runner debug key). Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-053/. Remaining: Android
+  emulator verification of the local APK (no physical device).
 owner: claude
 source: owner-direct (QUEUE-20261126-B items 5-6)
 priority: P0
