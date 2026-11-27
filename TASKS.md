@@ -2949,12 +2949,14 @@ acceptance:
   - Independent reviewer reruns key gates and APPROVES.
 
 ### TASK-053 - Hosted CI on a new release branch + Android verification
-status: codex
+status: approved
 progress (Nov27): independently verified candidate 5da38db6a720d16c5ba99a252a0e4d8f8ea544c7 pushed with
   `git push origin 5da38db…:refs/heads/release/queue-20261126-b-rc` (new branch; main untouched at 0ff39ec). Hosted CI run
   46071074246: SUCCESS, all 14 required jobs; hosted online Gradle build trees equal the pins (APK bytes equal; hash differs
-  only by runner debug key). Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-053/. Remaining: Android
-  emulator verification of the local APK (no physical device).
+  only by runner debug key). Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-053/.
+  Android emulator (API 35, WebView 124, never signed in): install/launch/assets/offline-launch/storage facts verified
+  (TEST_REPORT 580f033). Four pre-existing Android behaviours (same on 0ff39ec, not release-blocking) recorded in
+  planning/PROPOSALS.md "Android durability follow-ups" for owner triage.
 owner: claude
 source: owner-direct (QUEUE-20261126-B items 5-6)
 priority: P0
@@ -2967,7 +2969,7 @@ objective:
   suite, emulator if available).
 
 ### TASK-054 - Physical-device acceptance checklist (owner steps only)
-status: todo
+status: codex
 owner: claude
 source: owner-direct (QUEUE-20261126-B item 7)
 priority: P1

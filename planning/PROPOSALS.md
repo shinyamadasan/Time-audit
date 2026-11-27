@@ -386,3 +386,24 @@ physical records (~1.44M), plus the first hydrate input (~1.44M) until the first
 **Recommendation (Claude/PM):** A before release, B approved as the next project. North-star #3 (never lose logged time)
 outweighs release speed; about a week of headroom is not a safe ship state.
 **Status:** awaiting owner ("A", "A+B", or "hold").
+
+## Android durability follow-ups from the TASK-053 emulator run (pending owner triage, 2026-11-27)
+
+**Source:** TASK-053 Android emulator verification (TEST_REPORT "TASK-053", evidence
+`D:/ChronaSenseQualificationEvidence/20261126-queue/task-053/android-emulator/`). All four behave the same on live main
+0ff39ec; none is introduced or worsened by this release, so none blocks it (coordinator classification).
+
+1. **localStorage commit window on Android WebView.** A localStorage write that already reads back was lost when the app
+   process died within ~0.8 s (15/16 trials); kept at >= 0.9 s (12/12); IndexedDB writes were kept 27/27. DECISIONS #45
+   treats "written and read back" as durable, which is not true for ~1 s on Android after any write (crash, OOM, WebView
+   update, renderer death). Candidate fix: capture/intake durability through IndexedDB (fits Option B/C, TASK-055).
+2. **Final heartbeat never runs on Android.** The last heartbeat lives in `beforeunload` (index.html ~5305), which never
+   fires on Android exits; `visibilitychange:hidden` fires on Back/Home. Candidate fix: also write on
+   `visibilitychange:hidden` (red zone: heartbeat; Hard Rules 4/6). Sharpens triage D-4.
+3. **`navigator.onLine` stays true in airplane mode** in the WebView: offline shortcuts in task-completion-sync.js
+   (~151, ~182) never trigger on the APK. Time tracking uses Firebase's connection signal and is unaffected.
+4. **Firebase SDK not bundled:** first offline launch (or after Android clears the WebView cache) throws
+   `firebase is not defined` (storage.js:1224). Signed-in offline use after a cache clear is probably broken on the APK.
+   Candidate fix: ship the Firebase SDK inside the APK/web bundle (no new dependency, a vendored copy of the pinned SDK).
+**Recommendation (Claude/PM):** schedule 1, 2 and 4 as an "Android durability" project right after this release, before
+Option B's B2; 3 is low priority.
