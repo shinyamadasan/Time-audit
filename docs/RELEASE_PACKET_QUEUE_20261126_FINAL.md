@@ -410,7 +410,7 @@ All in the main checkout `$M` (local `main` is at `b0bbc6f`, an ancestor of `0ff
    ```
    git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit diff --quiet <printed SHA> main; if ($LASTEXITCODE -eq 0) { 'SAME-TREE' }
    cd C:/Users/DevLabs-Test/.t3/worktrees/Time-audit/task-044-durability-integration; git rev-parse HEAD; git status --porcelain
-   $env:TMP='D:	'; $env:TEMP='D:	'; npm test; "npm test exit $LASTEXITCODE"
+   $env:TMP='D:\t'; $env:TEMP='D:\t'; npm test; "npm test exit $LASTEXITCODE"
    ```
    **Pass:** `SAME-TREE` is printed, `rev-parse` prints the `<printed SHA>` from (b) step 2, `status --porcelain` prints nothing, and `npm test exit 0`.
    Anything else: **stop** and do not push. Do **not** run `npm run test:smoke`: it runs the whole Playwright suite,
@@ -440,13 +440,16 @@ All in the main checkout `$M` (local `main` is at `b0bbc6f`, an ancestor of `0ff
 ### (d) Rollback, if needed
 - **Target:** `0ff39ec10508b283aa5bd2b3c608080a6b4fc08c` (live main today).
 - **Web:** revert the merge commit (not later commits), then check that the only remaining differences from `0ff39ec`
-  are documents. This works even if docs commits (for example marking tasks `done`) landed on `main` after the merge:
+  are documents. If later commits (for example marking tasks `done`) touched the same lines, the revert will
+  stop with conflicts; the rule below covers that:
   ```
   git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit revert --no-edit -m 1 <merge commit from (b) step 3>
   git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit diff --name-only 0ff39ec10508b283aa5bd2b3c608080a6b4fc08c HEAD
   C:/Users/DevLabs-Test/.t3/projects/Time-audit/sync.bat --check
   git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit push origin main
   ```
+  **If the revert reports conflicts:** run `git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit revert --abort`, do **not**
+  push, and ask Claude for a restore-to-tree commit (this is likely if TASK-044..056 were already marked `done` on `main`).
   **Before the push:** the `diff --name-only` output must list only `.md` files (or nothing). If any other file is listed
   (a later non-docs commit landed after the merge), **stop** and ask Claude for a restore-to-tree commit; do not reset or
   force-push `main`. `sync.bat --check` must exit 0.

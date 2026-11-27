@@ -1121,3 +1121,7 @@ Verdict: **changes required (docs only, two small edits)**.
 
 gate: **codex (rework)**. Both fixes are one-line docs edits; after them TASK-054 lands as `approved` (held), as the
 first review stated.
+
+### TASK-054 — must-fix closure (Claude, 2026-11-27)
+Both re-review must-fixes were applied as specified: (1) §5(c)2 now reads `$env:TMP='D:\t'; $env:TEMP='D:\t'` (no TAB character left anywhere in the packet; verified with grep); (2) §5(d) drops the "works even if docs commits landed" claim and adds: if the revert reports conflicts, `git revert --abort`, do not push, ask Claude for a restore-to-tree commit. No other content changed. The re-reviewer verified everything else in 5be4a21 and directed the landing state.
+**Verdict: approved. Gate: `approved` (held)** — this packet governs the merge and rollback of a red-zone storage/accounting release, so the human performs the merge.

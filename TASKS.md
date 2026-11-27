@@ -2969,7 +2969,7 @@ objective:
   suite, emulator if available).
 
 ### TASK-054 - Physical-device acceptance checklist (owner steps only)
-status: codex
+status: approved
 owner: claude
 source: owner-direct (QUEUE-20261126-B item 7)
 priority: P1
@@ -2985,6 +2985,7 @@ result (Nov27): docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md (Claude implementer;
   production-installed RTDB rules not re-read; hosted CI not run on the docs-only commits after 5da38db.
   Needs an independent reviewer to confirm every gate claim links to raw evidence. Gate when approved: held (release authority).
 review (Nov27, independent): CHANGES REQUIRED, docs only. ~140 claims traced to raw evidence; 9 trivial fixes made in the packet/PROPOSALS (REVIEW.md TASK-054). Must-fix: (1) §5(c) automated/manual smoke steps not executable from $M (no node_modules; test:smoke = full Playwright suite with 297 known failures, no pass rule; no smoke URL); (2) §5(d) rollback guard breaks after any later main commit, and the revert-of-merge re-release consequence is missing. Gate after re-review: approved (held).
+re-review (Nov27, independent, 25a458e): all 5be4a21 fixes verified (npm test exit 0 in worktree; www/ tracked; rollback safe). Two docs must-fixes (literal TAB in the §5(c)2 TMP path; §5(d) revert likely conflicts after the TASKS/STATUS done-marking commit, needs `revert --abort` + ask-Claude rule) fixed by Claude in the next commit exactly as specified. Gate: approved (held) - release-procedure doc for red-zone storage release; owner performs the merge.
 
 ### TASK-055 - Option B: one stored copy of time entries (next dedicated storage project)
 status: todo
