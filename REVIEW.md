@@ -1081,3 +1081,43 @@ verdict: **CHANGES REQUIRED** (docs only, small). Every numeric and verdict clai
 - This review's edits (packet, PROPOSALS, REVIEW, TASKS) are uncommitted; they must be committed before §5(b)2 records the branch SHA, or the merge will not contain them.
 
 gate: **codex (rework)**. Must-fixes 1–2 are docs only. When fixed and re-reviewed, TASK-054 lands as `approved` (held), not `done`: it carries release authority over red-zone runtime and the merge, deploy and rollback steps, so only the owner acts.
+
+## TASK-054 re-review (2026-11-27, fix commit 5be4a21)
+
+Verdict: **changes required (docs only, two small edits)**.
+
+### Verified resolved
+- **§5(c) must-fix 1.** Step 2 now runs in the worktree, which has the `node_modules` junction; `npm test` there is the
+  unit suite (`node --test …`, no Playwright). Ran it on 5be4a21 with TMP/TEMP=`D:\t`: exit 0, worktree still clean
+  afterwards (the generator steps in `npm test` write nothing tracked). `git -C $M diff --quiet <SHA> main` compares the
+  two commits' trees as intended; `if ($LASTEXITCODE -eq 0)` is correct PowerShell. `rev-parse HEAD` + empty
+  `status --porcelain` tie the tested tree to the merged one. `test:smoke` (`npx playwright test`) is correctly excluded,
+  with a stated reason. Step 3: `www/` is tracked (111 files), so it exists in `$M` after the merge, and (c)1
+  `sync.bat --check` (`runtime-mirror.mjs --check`, no writes) proves it matches the root runtime; serving `$M/www` with
+  `python -m http.server` on 127.0.0.1:8000 is the same method §6 step 9 uses. Pass rule and the
+  `auth/unauthorized-domain` stop are stated.
+- **§5(d) must-fix 2.** The `diff --name-only 0ff39ec HEAD` rule handles later docs commits; it uses only revert + push,
+  never reset or force-push, and routes any non-`.md` difference to Claude. The revert-of-revert note is accurate (a
+  reverted merge's commits stay ancestors of `main`, so re-merging is a no-op).
+- **Commit-before-record.** All review edits are in 5be4a21; `git status --short` was empty before this entry.
+- **TEST_REPORT erratum** appended (append-only) and matches the packet's "14 of 15". Other packet edits (§1, §2.2,
+  §2.3, §3.4, §3.12, §4.4, §6 steps 3 and 8) read correctly and break nothing else.
+
+### Must-fix (docs only)
+1. **§5(c)2 line 413 contains a literal TAB, not `\t`.** The file has `$env:TMP='D:<TAB>'` (shown by `cat -A` as
+   `'D:^I'`), so a copy-paste sets TMP/TEMP to `D:` followed by a tab, an invalid path. Replace both with a real path,
+   e.g. `'D:\t'` typed as backslash-t (the folder exists) or the earlier
+   `D:\ChronaSenseQualificationEvidence\20261126-queue\tmp` (also exists). Check with `grep -nP '\t' ` on the packet.
+2. **§5(d) revert will almost certainly conflict in exactly the case the new text says it handles.** The branch adds
+   ~534 lines to `TASKS.md` and 57 to `STATUS.md`; the post-merge docs commit (c)5 invites (marking TASK-044..056
+   `done`) edits those same lines, so `git revert -m 1 <merge>` stops with conflicts and leaves `$M` mid-revert with no
+   instruction. Add: "If the revert reports conflicts, run `git -C $M revert --abort`, do not push, and ask Claude for a
+   restore-to-tree commit" (or tell the owner that conflicts only in `.md` files may be resolved by taking the
+   pre-merge version, `git checkout <merge>^1 -- <file>`, then `git revert --continue`). Also drop "This works even if
+   docs commits … landed" or qualify it.
+
+### Non-blocking
+- (c)2 runs `cd` into the worktree; the owner's later (c)4 commands use `git -C`, so the changed cwd is harmless.
+
+gate: **codex (rework)**. Both fixes are one-line docs edits; after them TASK-054 lands as `approved` (held), as the
+first review stated.
