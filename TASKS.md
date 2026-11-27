@@ -2949,7 +2949,10 @@ acceptance:
   - Independent reviewer reruns key gates and APPROVES.
 
 ### TASK-053 - Hosted CI on a new release branch + Android verification
-status: todo
+status: codex
+progress (Nov27): independently verified candidate 5da38db6a720d16c5ba99a252a0e4d8f8ea544c7 pushed with
+  `git push origin 5da38db…:refs/heads/release/queue-20261126-b-rc` (new branch; main untouched at 0ff39ec). Hosted CI run
+  46071074246 in progress.
 owner: claude
 source: owner-direct (QUEUE-20261126-B items 5-6)
 priority: P0
