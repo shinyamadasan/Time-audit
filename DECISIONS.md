@@ -1149,7 +1149,7 @@ Limits of the relief:
 
 **Capacity.** This is the TASK-046 mixed probe, with the same harness and workload, at E=2489. History is now a bounded sawtooth of 53–77 records. The peak total fell from 5,144,900 to 4,681,650 characters. The two estimators disagree:
 - The unchanged script's day-end estimator measures 27,389.75 characters per day from day 2. That projects 26.49 day-equivalents, against about 7 before. Day-end samples climb the sawtooth phase, which inflates this linear rate.
-- The daily per-action peaks and minima both grow by about 12.7–13.4K per day. That projects about 50 day-equivalents.
+- The daily per-action peaks and minima both grow by about 12.7–13.4K per day on the implementer's run. Across the implementer, TASK-050 review and TASK-052 runs, minima/maxima projections range 40–58 day-equivalents at E=2489 (the day-end estimator is phase-dependent and not used).
 
 The remaining growth of about 13K per day breaks down as:
 - about 3.6K in the compatibility entry cache;
@@ -1170,5 +1170,6 @@ Evidence is in `task-050/migration/`.
 - The drop maps grow by one key per archived record.
 - A forced close while a capture is page-held can still lose it, as in #45.
 - The da5c4d4-shape stall above.
+- The cut sees only this tab's page-held captures and Focus/recovery roots. A Stop page-held in another tab whose dependency is older than the newest 50 records can lose that dependency to this tab's cut; the Stop then stays visible and held as `ordinary-predecessor-unproven`, not lost (TASK-050 review LOW 1).
 
 ---
