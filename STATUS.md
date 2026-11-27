@@ -5,6 +5,34 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-11-27 — Final candidate 5da38db ready for owner approval (QUEUE-20261126 + -B)
+
+Candidate `5da38db` (base live main `0ff39ec`) includes Option A: every settled accounting history kind is archived
+to IndexedDB after a verified read-back. It passed full local requalification (TASK-052, independent APPROVE) and
+hosted CI run 46071074246 on `release/queue-20261126-b-rc` (14/14 required jobs). The APK `15f0f778…f884` passed
+the Android emulator checks. TASK-044..053 and 056 are held `approved`. TASK-054 (the final packet) is in `review`.
+Nothing is merged or deployed; `main` is still `0ff39ec`.
+
+**Storage is better, not solved.** Headroom is about 40–58 day-equivalents of heavy use at 2,489 entries (was about
+7). Entries are still stored three times; Option B (TASK-055) is next. Other known limits are in packet §3:
+- paused logging on a device with about 2,500 entries plus an unexplained cached entry;
+- page-held changes are lost on a forced close;
+- Android localStorage commits about 0.9 s late;
+- Android writes no final heartbeat;
+- the Firebase SDK is not bundled;
+- D-3, D-4 and D-6.
+
+Waiting on the owner (packet §4–§6):
+- the release approval;
+- the Option B questions;
+- triage of the Android follow-ups (recommended: 1, 2 and 4 before B2);
+- 11 device steps;
+- then merge, deploy and the rollback target `0ff39ec`.
+
+Packet: docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md. Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/.
+
+---
+
 ## 2026-11-26 — QUEUE-20261126 complete locally; release packet awaiting owner decisions
 
 The engineering queue is done on local branch `task-044-durability-integration`. Candidate `da5c4d4` is based on

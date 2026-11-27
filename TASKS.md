@@ -2969,7 +2969,7 @@ objective:
   suite, emulator if available).
 
 ### TASK-054 - Physical-device acceptance checklist (owner steps only)
-status: codex
+status: review
 owner: claude
 source: owner-direct (QUEUE-20261126-B item 7)
 priority: P1
@@ -2977,6 +2977,13 @@ depends-on: TASK-053
 objective:
   Refresh the release packet and device checklist for the final candidate; list ONLY the steps the owner personally
   must perform, each with action / expected / record; everything else already done with evidence.
+result (Nov27): docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md (Claude implementer; old packet marked superseded).
+  Candidate 5da38db (hosted CI 46071074246, 14/14); APK 15f0f778...f884 re-hashed, runtime identical to 5da38db
+  (cd48824..5da38db touches no runtime path); 5da38db..2abbbf2 docs only. 11 owner-only device steps (§6).
+  UNVERIFIED (packet §3.13): native Google sign-in with the debug key; physical-device behaviour; Android commit
+  window (emulator only); signed-in launch after WebView cache eviction; TASK-044 merge-step review; TASK-047 N3 log;
+  production-installed RTDB rules not re-read; hosted CI not run on the docs-only commits after 5da38db.
+  Needs an independent reviewer to confirm every gate claim links to raw evidence. Gate when approved: held (release authority).
 
 ### TASK-055 - Option B: one stored copy of time entries (next dedicated storage project)
 status: todo

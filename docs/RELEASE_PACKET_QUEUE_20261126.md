@@ -1,3 +1,5 @@
+> **Superseded (2026-11-27)** by `docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md` (final candidate 5da38db); this packet's candidate da5c4d4 is no longer proposed.
+
 # Release packet — QUEUE-20261126 (TASK-041 accounting + TASK-045 durability on Household main)
 
 Status: **ready for owner review. NOT approved, NOT pushed, NOT merged, NOT deployed.**
