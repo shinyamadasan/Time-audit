@@ -25,8 +25,8 @@ Shorthand used throughout:
 | Release branch (hosted CI) | `release/queue-20261126-b-rc`. `git ls-remote` on 2026-11-27 shows it at `5da38db…`, and `refs/heads/main` still at `0ff39ec…`. |
 | Hosted CI | Run [46071074246](https://github.com/shinyamadasan/Time-audit/actions/runs/46071074246): conclusion success, **14 of 14 required jobs green**. Evidence: `$E/task-053/run.json`, `hosted-summary.txt`, `packaged-job.log`. |
 | Base (live production) | `0ff39ec10508b283aa5bd2b3c608080a6b4fc08c` (Merge PR #27, Household My Day). It is an ancestor of the candidate (`git merge-base --is-ancestor` exit 0). |
-| Commits | 43 from base to candidate; the branch head has 4 more, all docs only (§1.3). |
-| Branch head after this packet | 5da38db plus docs-only commits. `git diff --name-only 5da38db HEAD` lists only `TASKS.md`, `TEST_REPORT.md` and `planning/PROPOSALS.md` before this packet. This packet adds `docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md` and edits `docs/RELEASE_PACKET_QUEUE_20261126.md`, `STATUS.md` and `TASKS.md`. |
+| Commits | 43 from base to candidate; at review (HEAD `ad59a63`) the branch head has 6 more, all docs only (§1.3). |
+| Branch head after this packet | 5da38db plus docs-only commits. `git diff --name-only 5da38db HEAD` lists only `TASKS.md`, `TEST_REPORT.md` and `planning/PROPOSALS.md` before this packet. This packet (`7a89fd9`) adds `docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md` and edits `docs/RELEASE_PACKET_QUEUE_20261126.md`, `STATUS.md` and `TASKS.md`; `ad59a63` edits `DECISIONS.md` (#47); the TASK-054 review edits `REVIEW.md`, `TASKS.md`, this packet and `planning/PROPOSALS.md`. All `.md`. |
 
 ### 1.1 Artifact build commit and runtime identity
 
@@ -121,7 +121,8 @@ cd48824 review(task-050): independent APPROVE, held approved; capacity estimator
 ```
 
 After the candidate (docs only): `4ed1519`, `54274a6` (TASK-053 hosted CI record), `580f033` (TASK-053 Android
-emulator record; it touches only `TEST_REPORT.md`), `2abbbf2` (proposals, TASK-054 ready), plus this packet's commit.
+emulator record; it touches only `TEST_REPORT.md`), `2abbbf2` (proposals, TASK-054 ready), `7a89fd9` (this packet) and
+`ad59a63` (DECISIONS #47 capacity range and cross-tab residual).
 
 ---
 
@@ -164,7 +165,7 @@ default" caveats for this candidate.
 | 11 | APK parity from raw Git blobs | cd48824 | 111/111 www files byte-equal to `git cat-file` blobs; extras are 2 empty Cordova files; no `server.url`. Reproduced by the reviewer with their own script. | `$E/task-052/independent-apk-byte-check.json`; `$E/task-052-review/apkcheck.py` (REVIEW.md TASK-052 §2) |
 | 12 | APK signature and badging | — | Verifies; v2; 1 debug signer; `com.timeaudit.app` 1/1.0, minSdk 24, target 36 | `$E/task-052/apk-signature.log`, `apk-badging-*.log` |
 | 13 | `zz-perf-profile` (blob unchanged since 0ff39ec) + storage-durability spec | 1d216ff | perf 1/1; durability **7/7** | `$E/task-052/gates/perf-profile.*`, `storage-durability.*` |
-| 14 | **Capacity** (mixed-workload probe; see "How capacity is measured" below) | 1d216ff; 8d8c693 (reviewer) | **40.2–57.6 day-equivalents** at E=2,489. TASK-052: 49.1 (maxima slope, conservative) / 57.6 (minima). TASK-050 reviewer: 40.2 (minima) / 45.5 (maxima). Peak 4,675,745 of 5,242,880. Target ≥30 met on every run. | `$E/task-052/mixed/minmax-projection.{json,out}`; `$E/task-050-review/mixed/minmax-projection.json` |
+| 14 | **Capacity** (mixed-workload probe; see "How capacity is measured" below) | 1d216ff; 8d8c693 (reviewer) | **40.2–57.6 day-equivalents** at E=2,489. TASK-052: 49.1 (maxima slope, conservative) / 57.6 (minima). TASK-050 reviewer: 40.2 (conservative; its JSON labels it "minima" because that earlier run projected the minima slope from the last daily maximum) / 45.5 (maxima). Peak 4,675,745 of 5,242,880. Target ≥30 met on every run. | `$E/task-052/mixed/minmax-projection.{json,out}`; `$E/task-050-review/mixed/minmax-projection.json` |
 | 15 | Forward migration (synthetic state written by 0ff39ec → candidate) + 0ff39ec→0ff39ec control | 1d216ff | Entries and physical keys identical (2,507). 3 pending ops kept; offline session filed once (server 2,508). Unfiled entry held, never sent. 0 records missing; 67 dropped / 68 archive rows; history 116→58. Release outcome identical to the control. | `$E/task-052/migration/forward-0ff39ec*.report.json`, `.log` |
 | 16 | Rollback (candidate → 0ff39ec → candidate, same origin and profile) | 1d216ff; reviewer rerun 8c22798 | **4/4** (rules identical, R1, R2, R2C control). The reviewer added "unfiled cache byte-identical on roll-forward": passes. Limits in §3.10. | `$E/task-052/fault/rollback-r2.log`, `fault/reports/R*.json`; `$E/task-052-review/rollback-R1-R2.log` |
 | 17 | Fault injection (real app bytes, RTDB emulator, real IndexedDB) | 1d216ff; reviewer F2 rerun | **6/6**: F1a page-held then recovered; F1b page-held lost on reload (documented limit; no phantom, no false claim); F2 reload between archive write and drop; F3 kill during the IndexedDB write; F4 two tabs cutting; F5 real quota wall. No page errors, no false modal, every session filed once. | `$E/task-052/fault/fault-recovery-r2.log`, `fault/reports/F*.json`; `$E/task-052-review/fault-F2.log` |
@@ -178,8 +179,9 @@ default" caveats for this candidate.
 day-equivalent on a compressed clock: Start/Stop ×4, heartbeats and pings, an automatic log, a break, an away
 interval, Focus and an edit. It samples total local storage after every action. History is now a bounded sawtooth
 (about 53–78 records), so the day-end sample depends on where in the sawtooth it falls (26.5 on one run, 73 or 96 on
-others) and is **not** used. The figure used is the slope of the daily minima and daily maxima from day 1 to day 6,
-projected linearly to the 5,242,880-character Chromium wall: (wall − last daily max) ÷ slope. Limits: linear; synthetic
+others) and is **not** used. The figure used is the slope of the daily minima and daily maxima from day 2 (after the
+first cut) to day 6, projected linearly to the 5,242,880-character Chromium wall: 6 + (wall − that series' day-6 level)
+÷ slope. The conservative figure starts from the day-6 maximum and uses the larger slope. Limits: linear; synthetic
 entry size; compressed clock; Chromium's quota (the Android emulator wall was the same, 5,242,877). Your real daily
 entry rate decides the calendar time (Option B question 5).
 
@@ -187,7 +189,7 @@ entry rate decides the calendar time (Option B question 5).
 
 | Task | Verdict | Gate | Where |
 |---|---|---|---|
-| TASK-041 | APPROVE (implementation QA cycle 2) | — | TEST_REPORT TASK-041; `$E/preserved-scratch/chronasense-task041-evidence-20261124/independent-qa-cycle2/` |
+| TASK-041 | APPROVE (implementation QA cycle 2) | `blocked` in TASKS.md (stale: its release blockers, npm test fixtures and staged-effects, are closed by TASK-042/044/052; see §4.4) | TEST_REPORT TASK-041; `$E/preserved-scratch/chronasense-task041-evidence-20261124/independent-qa-cycle2/` |
 | TASK-044 (merge 9eb6cf2) | **UNVERIFIED:** the merge step itself never had a separate independent review. The combined bytes were later re-derived from raw blobs by the TASK-046 and TASK-052 reviewers, and hosted CI passes on the result. | approved (held) | `$E/task-044/` |
 | TASK-045 | APPROVE WITH NOTES. Its MAJOR (archive scope) is addressed by TASK-050. | approved (held) | REVIEW.md |
 | TASK-046 | APPROVE | approved (held) | `$E/task-046/review/VERDICT.md` |
@@ -235,7 +237,7 @@ but that is not durable.
 
 ### 3.4 Android: localStorage commits about 0.9 s late (pre-existing; PROPOSALS item 1)
 On the emulator, a localStorage write that already read back was **lost** when the app process died within about
-0.8 s (15 of 16 trials) and kept from 0.9 s on (12 of 12). IndexedDB writes were kept 27 of 27 times. So on Android,
+0.8 s (14 of 15 trials) and kept from 0.9 s on (12 of 12). IndexedDB writes were kept 27 of 27 times. So on Android,
 "written and read back" is not on disk for about the first second. A crash, OOM, WebView update or renderer death in
 that window can lose the most recent change. A renderer death kills the whole app, because Capacitor does not handle
 it (`16-renderer-kill.txt`). Ordinary swipe-away after about 2 s was safe 3 of 3 times. Evidence: `10-write-then-kill.txt`.
@@ -290,11 +292,12 @@ default NTFS location was probed OK. The scheduler has never been registered. Or
 ### 3.12 Review notes still open (none blocking)
 - **TASK-050 #1 (LOW).** A cut sees only this tab's page-held captures. Another tab's held Stop whose settled parent
   was archived is held as `ordinary-predecessor-unproven`: visible and held, not lost. The recommended one-line
-  DECISIONS #47 residual has **not** been added yet.
+  DECISIONS #47 residual was added in `ad59a63` (docs only); the behaviour itself is unchanged.
 - **TASK-050 #2.** Relief waits while intake is stuck behind a held queue head (durable, nothing lost).
 - **TASK-050 #3 (note).** Folding an old checkpoint can re-point ids on a sibling branch. Rare.
-- **TASK-050 #4 (doc nit, still open).** DECISIONS #47 still says "about 50 day-equivalents" (measured 40–58), and
-  CODEMAP still says "about once per 25 commits".
+- **TASK-050 #4 (doc nit, partly closed).** DECISIONS #47 now gives the 40–58 range (`ad59a63`). Still open: the code
+  comment at `index.html:2817` (not CODEMAP) says the protect hook runs "about once per 25 commits"; it runs on every
+  eligible commit. Fixing a comment changes runtime bytes, so it waits for the next runtime change.
 - **TASK-045 minors.** No throttle on the page-held toast (it can repeat every 30 s). The committed tests do not
   exercise the automatic `eligible` predicate. A stale cache can raise a false legacy prompt, which fails safe. NIT on
   in-memory archived copies.
@@ -351,7 +354,8 @@ Option B's B2; leave 3 at low priority.** None blocks this release, because all 
 ### 4.4 Also open (no recommendation required now)
 - D-3: is an explicit "send my local records" path wanted for pre-accounting devices? Until then: sync first.
 - D-1, D-2: restore the daily-use assertions as required tests; migrate the wider-suite harness (tests only).
-- The QUEUE-20261126 deferred housekeeping: the TASK-043 entry still says `approved`; local `main` is at `b0bbc6f`
+- The QUEUE-20261126 deferred housekeeping: the TASK-043 entry still says `approved`; the TASK-041 and TASK-042 entries
+  still say `blocked` (their NO-GO/blockers are superseded by TASK-044..053 evidence and should be closed with the merge); local `main` is at `b0bbc6f`
   (behind origin; handled in §5(b) step 1); HANDOFF.md is stale; C: is full.
 
 ---
@@ -401,19 +405,33 @@ All in the main checkout `$M` (local `main` is at `b0bbc6f`, an ancestor of `0ff
    C:/Users/DevLabs-Test/.t3/projects/Time-audit/sync.bat --check
    ```
    It must exit 0. Do **not** run plain `sync.bat` here: it writes `www/`, and `www/` must already match.
-2. Automated checks per `SMOKETEST.md`, with TMP/TEMP on D: because C: is full (PowerShell, in `$M`):
+2. Automated check, in the qualified worktree (the main checkout has no `node_modules`). First confirm the worktree
+   holds exactly the tree you just merged, then run the unit suite (PowerShell):
    ```
-   cd C:/Users/DevLabs-Test/.t3/projects/Time-audit; $env:TMP='D:\ChronaSenseQualificationEvidence\20261126-queue\tmp'; $env:TEMP=$env:TMP; npm test; npm run test:smoke
+   git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit diff --quiet <printed SHA> main; if ($LASTEXITCODE -eq 0) { 'SAME-TREE' }
+   cd C:/Users/DevLabs-Test/.t3/worktrees/Time-audit/task-044-durability-integration; git rev-parse HEAD; git status --porcelain
+   $env:TMP='D:	'; $env:TEMP='D:	'; npm test; "npm test exit $LASTEXITCODE"
    ```
+   **Pass:** `SAME-TREE` is printed, `rev-parse` prints the `<printed SHA>` from (b) step 2, `status --porcelain` prints nothing, and `npm test exit 0`.
+   Anything else: **stop** and do not push. Do **not** run `npm run test:smoke`: it runs the whole Playwright suite,
+   which fails by design on the 297 recorded known failures. The browser gates for this exact runtime already passed
+   (hosted CI 46071074246, §2.1), and CI runs them again on the `main` push.
 3. `SMOKETEST.md` manual sections 1 onward (page load, timer, quick-log, timeline, Focus, Settings, persistence, sync,
-   console) in a desktop browser with the **test account**.
+   console) in a desktop browser with the **test account**, before pushing, against the merged files served locally:
+   ```
+   python -m http.server 8000 --bind 127.0.0.1 --directory C:/Users/DevLabs-Test/.t3/projects/Time-audit/www
+   ```
+   then open `http://localhost:8000/` (Firebase authorizes `localhost` by default; if you see
+   `auth/unauthorized-domain`, stop — do not add domains). **Pass:** every SMOKETEST item behaves as written and the
+   console shows no uncaught error. Stop the server afterwards (Ctrl+C).
 4. Deploy:
    ```
    git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit push origin main
    ```
    This is the web deploy (GitHub Pages, about 1–2 minutes), and CI runs on the `main` push. If the push is rejected,
    fix the cause; never force.
-5. After Pages republishes: repeat §6 steps 6 and 10 on the production URL with the test account. Then tell Claude the
+5. After Pages republishes: on the production URL in a desktop browser with the test account, repeat §6 step 6
+   (Start, wait 2 minutes, Stop; reload instead of swipe) and step 10. Then tell Claude the
    merge SHA so TASK-044..056 can be marked `done`.
 6. Android production release is separate. `scripts/deploy-release.ps1` refuses to run on `main`, so it runs from a
    release branch with `-Confirm`. Before installing on **your own** phone: §6 step 2 (D-3, sync first), and never
@@ -421,15 +439,22 @@ All in the main checkout `$M` (local `main` is at `b0bbc6f`, an ancestor of `0ff
 
 ### (d) Rollback, if needed
 - **Target:** `0ff39ec10508b283aa5bd2b3c608080a6b4fc08c` (live main today).
-- **Web:**
+- **Web:** revert the merge commit (not later commits), then check that the only remaining differences from `0ff39ec`
+  are documents. This works even if docs commits (for example marking tasks `done`) landed on `main` after the merge:
   ```
   git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit revert --no-edit -m 1 <merge commit from (b) step 3>
-  git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit diff --quiet 0ff39ec10508b283aa5bd2b3c608080a6b4fc08c HEAD && echo AT-0ff39ec
+  git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit diff --name-only 0ff39ec10508b283aa5bd2b3c608080a6b4fc08c HEAD
   C:/Users/DevLabs-Test/.t3/projects/Time-audit/sync.bat --check
   git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit push origin main
   ```
-  If `merge --ff-only` was used instead of a merge commit, there is no single commit to revert. Ask Claude for a
-  restore-to-tree commit; do not reset or force-push `main`.
+  **Before the push:** the `diff --name-only` output must list only `.md` files (or nothing). If any other file is listed
+  (a later non-docs commit landed after the merge), **stop** and ask Claude for a restore-to-tree commit; do not reset or
+  force-push `main`. `sync.bat --check` must exit 0.
+  If `merge --ff-only` was used instead of a merge commit, there is no single commit to revert: ask Claude for a
+  restore-to-tree commit.
+- **Re-releasing after a rollback:** once the merge is reverted, merging this branch again does **nothing** (Git sees it as
+  already merged). A re-release needs `git revert <the revert commit>` (a revert of the revert), then the same checks as
+  §5(b)-(c). Ask Claude to prepare it.
 - **Consequences:** §3.10. No logged time or RTDB data is lost, because there is no schema or rules change. The storage
   wall and the "kept safely" toast come back; archived history stays unread in IndexedDB; page-held changes are lost
   by the reload. Household stays, because it is in `0ff39ec`.
@@ -461,12 +486,12 @@ from cache.
 |---|---|---|---|
 | 1 | **Go-ahead.** Decide that test writes to production RTDB under the test account are allowed. | Yes: continue. No: stop here. Steps 1–3 need no sign-in, but nothing after step 4 is meaningful without it. | your decision |
 | 2 | **D-3 guard (your everyday phone, not the test phone).** If it has ChronaSense, open the existing app **online**, wait until it shows synced, and check that today's last entries appear on the web app. Do not install the test APK on it. | Last entries visible on web. If the old app shows unsynced or pending entries that do not clear, do **not** update that phone later; tell Claude. | synced yes/no; screenshot |
-| 3 | **P0 on the test phone.** On the PC: `adb devices`; `adb shell pm list users`; then for **each** user id `adb shell pm list packages --user <id> com.timeaudit.app` | Every listing is empty. **If any user lists `com.timeaudit.app`, STOP:** use another phone. | command output |
+| 3 | **P0 on the test phone.** On the PC: `adb devices`; `adb shell pm list users`; then for **each** user id `adb shell pm list packages --user <id> com.timeaudit.app` | `adb devices` lists exactly one device, the test phone (unplug every other phone). Every listing is empty. **If any user lists `com.timeaudit.app`, STOP:** use another phone. | command output |
 | 4 | **Install.** On the PC: `sha256sum D:/ChronaSenseQualificationEvidence/20261126-queue/task-052/release/chronasense-debug.apk` then `adb install D:/ChronaSenseQualificationEvidence/20261126-queue/task-052/release/chronasense-debug.apk`. Open the app **while online** (§3.6). | The hash is `15f0f7787510cfb0b1c51ea7e1adc2bc4fb3aa4085d39beba9280af10054f884`; then `Success`; the sign-in screen appears. | hash, adb output |
 | 5 | **Sign in** with the test account ("Continue with Google"). | Signed in, My Day shown, no crash-recovery modal. **If you get `DEVELOPER_ERROR` / code 10, STOP the APK steps:** the debug SHA-1 `d2458c8b7ed318c55b821aa8b6b0ea47897b1913` is not registered in Firebase, and registering it is a separate production-config decision for you. | screenshot or error text |
 | 6 | **Start/Stop.** Start a task, wait at least 2 minutes, Stop. Then swipe the app away and reopen it. | Exactly one entry with the right start and end; status settles to confirmed (no lasting "pending"/"unconfirmed"); after reopening, the entry is still there, with no modal and no duplicate. | entry times, status text |
 | 7 | **Storage-full honesty (test install only).** Start a task and leave it running. On the PC open `chrome://inspect`, inspect the app's WebView, and paste in its console: `(()=>{let i=0,j=0;const b='x'.repeat(262144),s='x'.repeat(1024);try{for(;;)localStorage.setItem('zz-device-test-fill-'+(i++),b)}catch(e){}try{for(;;)localStorage.setItem('zz-device-test-fill-s'+(j++),s)}catch(e){}return{big:i-1,small:j-1}})()`. Then press **Stop**. Then clear the filler: `Object.keys(localStorage).filter(k=>k.startsWith('zz-device-test-fill-')).forEach(k=>localStorage.removeItem(k))` and press **Check now** (or wait about 30 s). | The app **never** says "kept safely" or that the change was saved. You see either a normal save (relief made room), or "1 accounting change is held in this page…" with a real count, or "This device's storage is full. Use Check now to retry accounting when space is available." After clearing: held count 0, and the Stop lands **exactly once** with its original time. | exact texts, count, entry times |
-| 8 | **Page-held capture, then close (documented loss).** Start a task. Paste the fill snippet again, press Stop, and wait until "held in this page" shows a count of at least 1. Swipe the app away (there is no warning on Android, §3.3). Reopen. Clear the filler and press Check now. | The held Stop is **lost** (documented limit). On reopening: no claim that it was saved, no phantom or duplicate entry, no crash-recovery modal. The timer is still running from its original start (the Start was durable). Stop it: one entry. If the Stop saved normally instead (relief made room), record that and repeat the fill and a Start/Stop once; if nothing ever becomes held, record BLOCKED (not a failure). | what was lost; any false claim |
+| 8 | **Page-held capture, then close (documented loss).** Start a task. Paste the fill snippet again, press Stop, and wait until "held in this page" shows a count of at least 1. Swipe the app away (there is no warning on Android, §3.3). Reopen. Clear the filler and press Check now. | The held Stop is **lost** (documented limit). On reopening: no claim that it was saved, no phantom or duplicate entry. The timer is still running from its original start (the Start was durable). A "Timer was running" prompt **may** appear here and is not a failure: a swipe-away with a running timer is not a clean exit, and the heartbeat could not be written while storage was full, so more than 2 minutes since the last heartbeat triggers it. If it appears, record its text and choose "No, it was accidental" (keeps the timer running from its original start). Then Stop it: one entry. If the Stop saved normally instead (relief made room), record that and repeat the fill and a Start/Stop once; if nothing ever becomes held, record BLOCKED (not a failure). | what was lost; any false claim |
 | 9 | **Cross-device.** On the PC: `git -C C:/Users/DevLabs-Test/.t3/worktrees/Time-audit/task-044-durability-integration diff --quiet 5da38db6a720d16c5ba99a252a0e4d8f8ea544c7 -- www && python -m http.server 8000 --bind 127.0.0.1 --directory C:/Users/DevLabs-Test/.t3/worktrees/Time-audit/task-044-durability-integration/www`. Open `http://localhost:8000/` in desktop Chrome and sign in with the test account. Start a task on the **phone**. On the PC, tap **"Take over here"**, then **Stop**. (The PC does not offer Stop directly; that is by design.) | The PC shows the running timer within a few seconds and offers "Take over here". After Take over → Stop: **exactly one entry** with the phone's original start, on both devices, and the phone shows stopped. Reopening both shows no modal. | delay; entries on each device |
 | 10 | **Household on web.** On the PC open `http://localhost:8000/?household=1`. Start and Stop a task there, mark one Done, reload. Then open `http://localhost:8000/` without the flag. | Household My Day shows today's tasks. The partner card is read-only (or "isn't sharing their full daily list"). Food reads "Meal Prep is not connected on this device yet." One entry, logged once; Done persists after reload. Without the flag: normal My Day. | screenshots, entry |
 | 11 | **Cleanup.** In the phone's inspected console run the clear-filler snippet again. On the PC Chrome: localhost:8000 → site settings → clear data (this also unregisters its service worker). Stop `http.server` (Ctrl+C). Sign out of the test account on both. Leave the test APK installed, or uninstall it **only** from the dedicated test phone. | No `zz-device-test-fill-*` keys left; server stopped. | confirm |

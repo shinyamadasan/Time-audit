@@ -4059,3 +4059,9 @@ Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-056/v3/.
 - §5.5a cleanup and the §5.6 record.
 
 Not run: a newer WebView (the image ships 124), a physical device, any signed-in flow.
+
+### Correction (TASK-054 review, 2026-11-27) — append-only
+The Android write-then-kill row above says localStorage writes killed ≤ 0.8 s later were LOST in "15 of 16 trials". The
+listed trials add up to 15 (0 s ×3, 0.2 s ×1, 0.3 s ×3, 0.5 s ×3, 0.7 s ×3, 0.8 s ×2), of which 14 were LOST (the 0.8 s
+pair split 1 lost, 1 kept). Read it as **14 of 15**. The raw evidence (`10-write-then-kill.txt`) and the conclusion
+(a ~0.9 s localStorage commit window; IndexedDB 27 of 27 kept) are unchanged.

@@ -2969,7 +2969,7 @@ objective:
   suite, emulator if available).
 
 ### TASK-054 - Physical-device acceptance checklist (owner steps only)
-status: review
+status: codex
 owner: claude
 source: owner-direct (QUEUE-20261126-B item 7)
 priority: P1
@@ -2984,6 +2984,7 @@ result (Nov27): docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md (Claude implementer;
   window (emulator only); signed-in launch after WebView cache eviction; TASK-044 merge-step review; TASK-047 N3 log;
   production-installed RTDB rules not re-read; hosted CI not run on the docs-only commits after 5da38db.
   Needs an independent reviewer to confirm every gate claim links to raw evidence. Gate when approved: held (release authority).
+review (Nov27, independent): CHANGES REQUIRED, docs only. ~140 claims traced to raw evidence; 9 trivial fixes made in the packet/PROPOSALS (REVIEW.md TASK-054). Must-fix: (1) §5(c) automated/manual smoke steps not executable from $M (no node_modules; test:smoke = full Playwright suite with 297 known failures, no pass rule; no smoke URL); (2) §5(d) rollback guard breaks after any later main commit, and the revert-of-merge re-release consequence is missing. Gate after re-review: approved (held).
 
 ### TASK-055 - Option B: one stored copy of time entries (next dedicated storage project)
 status: todo

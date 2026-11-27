@@ -394,7 +394,7 @@ outweighs release speed; about a week of headroom is not a safe ship state.
 0ff39ec; none is introduced or worsened by this release, so none blocks it (coordinator classification).
 
 1. **localStorage commit window on Android WebView.** A localStorage write that already reads back was lost when the app
-   process died within ~0.8 s (15/16 trials); kept at >= 0.9 s (12/12); IndexedDB writes were kept 27/27. DECISIONS #45
+   process died within ~0.8 s (14/15 trials); kept at >= 0.9 s (12/12); IndexedDB writes were kept 27/27. DECISIONS #45
    treats "written and read back" as durable, which is not true for ~1 s on Android after any write (crash, OOM, WebView
    update, renderer death). Candidate fix: capture/intake durability through IndexedDB (fits Option B/C, TASK-055).
 2. **Final heartbeat never runs on Android.** The last heartbeat lives in `beforeunload` (index.html ~5305), which never
