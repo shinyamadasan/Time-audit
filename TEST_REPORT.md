@@ -3974,3 +3974,88 @@ CSS max-height margin 47.5px → fails (672.5000267 vs < 672.015625) (`task-056/
 Review found a 1/64 px allowance caught an exactly-one-layout-unit overflow only 7/10. Now `< visible - 48 + 1/128`:
 20/20 green; mutant max-height margin 47.984375px (1/64 px overflow) fails 10/10; CSS restored.
 Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-056/v3/.
+
+## TASK-053 · 2026-11-27 · Android emulator verification of the candidate APK (Claude as test sub-agent; no physical device)
+
+**What ran.** The local candidate APK, `D:/ChronaSenseQualificationEvidence/20261126-queue/task-052/release/chronasense-debug.apk`. `sha256sum` was checked before install: `15f0f7787510cfb0b1c51ea7e1adc2bc4fb3aa4085d39beba9280af10054f884`, 5,970,217 bytes. It was built from cd48824. `git diff --name-only cd48824 5da38db` lists only ci.yml, docs, and `tests/daily-command-center.spec.js`, so the runtime is identical to candidate 5da38db.
+
+**Hard rules kept.** The emulator was a fresh synthetic device with no account added. The app was never signed in, and "Continue with Google" was never tapped, online or offline. Nothing was written to Firebase, and no config or rules changed. As part of the normal signed-out boot, the app loaded the Firebase SDK and the auth iframe (`time-audit-3c3da.firebaseapp.com/__/auth/iframe`), read-only. No physical device was connected: `adb devices` listed only `emulator-5560`. There was no push, merge or deploy.
+
+**Evidence:** `D:/ChronaSenseQualificationEvidence/20261126-queue/task-053/android-emulator/` (`$EM`).
+- Numbered `NN-*.txt|json|png` files for each step.
+- `logcat-full.txt` (85,411 lines).
+- Probes in `tools/`, with sha256 values in this section's commit context: `cdp.mjs` `c207deb6…a1cb`, `ls-fill.js` `a9aff428…3c10`, `unload-instrument.js` `1f383398…6f`, `wk-write.js` `76e1b698…f5`, `wk-read.js` `a36e5ed1…ea38`.
+
+**Toolchain.** Everything is on D:. Every command set `ANDROID_SDK_ROOT=ANDROID_HOME=D:/ChronaSenseToolchains/task042-20261126/sdk`, `ANDROID_USER_HOME=ANDROID_EMULATOR_HOME=D:/ChronaSenseToolchains/android-user-emu`, `ANDROID_AVD_HOME=D:/ChronaSenseToolchains/avd` and `TMP=TEMP=D:/t`.
+- `sdkmanager.bat --sdk_root=<sdk> emulator` installed emulator **37.3.10.0** (build 16970787).
+- `sdkmanager.bat --sdk_root=<sdk> --package_file=$EM/packages.txt` installed `system-images;android-35;google_apis;x86_64` **rev 9**. The package file was needed because cmd.exe splits a `;` package id given on the command line; that attempt is recorded in `sdkmanager-image.log`.
+- `avdmanager create avd -n cs_task053_api35 -k "system-images;android-35;google_apis;x86_64" -d pixel_6`, with `hw.ramSize=3072`.
+- `emulator -accel-check`: "WHPX(10.0.19045) is installed and usable".
+- Boot command: `emulator -avd cs_task053_api35 -port 5560 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on`. Log line: "Windows Hypervisor Platform accelerator is operational". `sys.boot_completed=1` after about 65 s.
+- Device: `sdk_gphone64_x86_64`, Android 15 / API 35, build `AE3A.240806.043`, userdebug, x86_64, time zone America/Phoenix.
+- WebView `com.google.android.webview` **124.0.6367.219**, the image's bundled version. A real phone will have a newer one.
+- platform-tools adb 37.0.3; build-tools 35.0.0 aapt.
+
+**Results.** The `$EM` file for each row is in brackets.
+
+| # | Check | Result |
+|---|---|---|
+| 1 | P0-style pre-check (`pm list users`; `pm list packages --user 0 com.timeaudit.app`) [`device-facts.txt`] | One user (0); package absent |
+| 1 | `adb install <apk>` [`01-install.txt`] | `Success`. versionName 1.0, versionCode 1, minSdk 24, targetSdk 36 |
+| 1 | Cold launch: `am start -W -n com.timeaudit.app/.MainActivity` [`02-*`] | `Status: ok`, `LaunchState: COLD`, TotalTime 3115 ms. No crash and no ANR in the whole session (`18-logcat-summary.txt`: 0 `ANR in com.timeaudit`, 0 `FATAL EXCEPTION`, 0 `E AndroidRuntime`). The first-ever paint took about 18 s on this software-GPU emulator: a white screen at +12 s (`02-cold-launch.png`), the sign-in screen at about +15–18 s (`02b-after-load.png`). Later cold starts: TotalTime 1.5–1.9 s. |
+| 1 | Bundled assets [`apk-capacitor.config.json`, logcat] | The bundled `assets/capacitor.config.json` has `server.androidScheme: https` and **no `server.url`**. Every app file is logged as `Capacitor: Handling local request: https://localhost/...`. `location.origin` is `https://localhost`, with `isSecureContext` true. |
+| 1 | Signed-out screen [`02b-after-load.png`] | "ChronaSense / Continue with Google / Your data is private…" renders; `#signin-overlay` is `display:flex` |
+| 1 | JS errors, first and online launches [`02-console-first-launch.txt`] | None. The only `E` lines are Chromium `font_unique_name_lookup_android.cc` handle noise, which is emulator-side. |
+| 2 | Storage facts on a fresh install [`03-storage-facts-fresh.json`] | `navigator.storage.estimate()` gives quota 6,246,685,900 and usage 7,917. `persisted()` is **false**. IndexedDB is available (`firebaseLocalStorageDb@1`). The service worker controls the page. `caches.keys()` is `[]`. |
+| 2 | localStorage quota fill, in the app origin over CDP, synthetic `zz-emu-test-fill-*` keys [`04-localstorage-quota.json`] | QuotaExceededError at **5,242,877 chars** total: 19×256 Ki + 63×4 Ki + 29×64 chars, plus 47 app chars. A one-character write also throws at the wall. All 111 filler keys removed; the app's 47 chars unchanged. This is the same 5 Mi-char wall as desktop Chromium. |
+| 2 | IndexedDB persistence: a 100,000-char record in `zz-emu-idb-probe`, plus an ls marker [`05-*`, `07b/08c/09a/09b-*storage.json`] | Kept, byte for byte, across Back→relaunch, swipe-away→cold relaunch, background `am kill`→cold relaunch and `am force-stop`→cold relaunch |
+| 2 | `beforeunload` on an in-page `location.reload()` after a real tap (user activation) [`06a-*`, `06b-*`, `06c-*`] | **WebView shows a native "Confirm Navigation" dialog**: "Changes you made may not be saved… STAY ON THIS PAGE / LEAVE THIS PAGE". CDP reports `Page.javascriptDialogOpening` with type `beforeunload`. Stay leaves the page in place (navigation type stays `navigate`). Leave reloads it: `pagehide` and `visibilitychange:hidden` fire, and the navigation type becomes `reload`. |
+| 2 | The same reload without user activation [`06d-*`] | `beforeunload` fires and no dialog appears (Chromium console: "Blocked attempt to show a 'beforeunload' confirmation panel for a frame that never had a user gesture"). |
+| 2 | Back key [`07*`] | The activity finishes and the launcher resumes; the process stays alive. **`beforeunload` does not fire.** Only `visibilitychange:hidden` and `pagehide` fire. Warm relaunch: no modal. |
+| 2 | HOME, then swipe the task away in Recents [`08*`] | `visibilitychange:hidden` fires at HOME. At the swipe, **nothing fires: no `beforeunload` and no `pagehide`**. The process exits. Cold relaunch: sign-in screen, `#recovery-overlay` `display:none`, no `.overlay.open`. |
+| 2 | Background `am kill` / foreground `am force-stop` [`09a-*`, `09b-*`] | The process exits. Force-stop delivers **no page event at all**. Cold relaunch: no recovery modal, data intact. |
+| 2 | Kill the WebView renderer (`adb root`; `kill -9 <sandboxed_process pid>`), foreground and background [`16-renderer-kill.txt`] | **The whole app process is killed**: `aw_browser_terminator.cc(110)` "Render process … kill (OOM or update) wasn't handled by all associated webviews, killing application". Capacitor does not handle `onRenderProcessGone`. A renderer OOM, or a WebView update, is therefore an app-process death. Relaunch: no modal; a marker written 2 s earlier was kept. |
+| 2 | Configuration change: rotation, night mode on/off [`15-config-change.txt`] | No reload: same pid, the in-page `window.__emuProbe` survives, navigation type stays `navigate`. The manifest's `configChanges=0x1ff4` covers orientation, screenSize and uiMode. |
+| 2 | **Write, then process death** (`wk-write.js` writes `localStorage` and completes an IndexedDB transaction, then `am force-stop` after a delay; relaunch and read back) [`10-write-then-kill.txt`] | **localStorage:** a write whose kill is issued ≤ 0.8 s later is **LOST** (15 of 16 trials: 0 s ×3, 0.2 s ×1, 0.3 s ×3, 0.5 s ×3, 0.7 s ×3, 0.8 s 1 of 2). A write killed ≥ 0.9 s later is **KEPT** (12 of 12, 0.9–12 s). **IndexedDB:** every completed transaction **KEPT** (27 of 27). Swipe-away about 2.0–2.3 s after the write: KEPT, 3 of 3. (Three earlier fast-swipe attempts did not remove the task and are superseded. The HOME then `am kill` trials were inconclusive because `am kill` refused a just-backgrounded process.) |
+| 3 | Airplane mode (`cmd connectivity airplane-mode enable`; ping "Network is unreachable"), force-stop, cold launch [`11-*`] | The app loads: the Firebase SDK comes from the WebView HTTP cache, and the signed-out screen renders. On reload, the console's only error is `net::ERR_NAME_NOT_RESOLVED` for `apis.google.com/js/api.js`. There is no JS exception. `navigator.onLine` stays **true** in airplane mode, because the WebView is never told about the network. |
+| 3 | First-ever launch while offline (`pm clear com.timeaudit.app` on the emulator, airplane on) [`12-*`] | The UI renders (sign-in screen, system fallback font) and `#sync-label2` reads **"offline"**. But the gstatic Firebase SDK cannot load: `Uncaught ReferenceError: firebase is not defined` at `storage.js:1224` (`initAutoSync`). `sw.js` and `storage.js` are byte-identical in 0ff39ec and 5da38db, and the CDN `<script>` tags are the same in both, so this is **pre-existing** behaviour. |
+| 3 | Airplane off, cold launch [`13-*`] | Recovers: `firebase` loaded, "signed out", no modal |
+| 4 | Household on the APK (signed out) [`14-household-apk.json`] | `location.search` is empty and no household element is visible. Household is gated on `?household=1` (`household-my-day.js:14`). |
+| — | Cleanup and shutdown [`17-cleanup.json`, `19-shutdown.txt`] | Synthetic `zz-*` keys and the `zz-emu-idb-probe` database were removed; the app's localStorage is back to `ta3-device-id`, `ta3-life-subview`. `adb emu kill`; afterwards 0 emulator/qemu processes. The AVD stays at `D:/ChronaSenseToolchains/avd`. |
+
+**Findings for Claude planning. None is classified here, and none is candidate-specific.**
+1. **On Android WebView, the localStorage disk commit is delayed by about 0.8–0.9 s.**
+   - A completed `setItem` (one that reads back) is lost if the app process dies inside that window.
+   - In the APK, the process can die from: force-stop, a crash, OOM, or a renderer death, which kills the app (row above), including a WebView update.
+   - Completed IndexedDB transactions survived in every trial.
+   - Meaning for DECISIONS #45 / TASK-050: "intake written and read back" is not proof that the data is on disk during the first second on Android.
+   - Ordinary swipe-away (≥ 2 s) was safe.
+   - This is a platform property: the same on live main, and on desktop Chromium if the browser process dies.
+2. **The `beforeunload` facts behind release packet §3.2 and triage D-4 are more precise than stated.**
+   - In the APK, `beforeunload` never fires on Back, swipe-away, force-stop or kill.
+   - So the final heartbeat write at `index.html:5305` never runs on an Android exit.
+   - `visibilitychange:hidden` does fire on Back and HOME, but nothing fires on force-stop.
+   - The WebView *does* show a "Confirm Navigation" dialog for an in-page navigation after a user gesture. `www/` contains no `location.reload/replace/assign`, so the app cannot reach that dialog itself.
+3. **`navigator.onLine` is always `true` in this WebView.**
+   - The `navigator.onLine === false` fast paths in `task-completion-sync.js:151,182` can never fire on the APK.
+   - The timer and accounting code uses RTDB `.info/connected` (`storage.js:1367`) instead.
+   - Informational.
+4. **A first-ever launch while offline throws** `firebase is not defined` (pre-existing, CDN SDK). Not verified, because it needs sign-in: a signed-in launch while offline after Android evicts the WebView HTTP cache (the app cache dir) would hit the same throw.
+5. **Release packet §5 is stale (for TASK-054).** It still names APK `f99b5a80…8dd6` and `task-046/release-02/`. The candidate APK is `15f0f778…4f884` at `task-052/release/`.
+
+**Device checklist (§5): what this run pre-verified.** All of it was signed out, on an emulator.
+- P1 install mechanics: a clean `Success` on API 35.
+- P4 WebView inspectability: the `webview_devtools_remote_<pid>` socket exists and the CDP target is `https://localhost/`.
+- The S1 fill snippet's shape and the S3 removal snippet: the wall is 5,242,877 chars and cleanup leaves nothing behind.
+- The R4 premise: no warning on swipe-away, and no unload event at all.
+- A2/X4, signed-out part only: no false crash-recovery modal after swipe-away, kill or force-stop.
+- H3, APK part signed out: Household not shown.
+
+**Owner-only, and why:**
+- P0, P1 and P4 on the real phone: device-specific.
+- P2: sign-in with the test account, which also settles whether the debug SHA-1 is registered.
+- P3: web on the phone, with sign-in.
+- W1–W3, A1–A3, S1–S3, R1–R5, X1–X4, H1–H3 signed in: they need a signed-in test account and so write to production RTDB.
+- §5.5a cleanup and the §5.6 record.
+
+Not run: a newer WebView (the image ships 124), a physical device, any signed-in flow.
