@@ -2576,24 +2576,51 @@ function restoreUnifiedAccounting() {
   finally { _accountingRestoring = false; restoreOrdinaryProvisional(); }
 }
 
+// The entry/redemption images and session frames one accounting record carries. A compatibility cache value is
+// recognised only through the committed value or these images (retainUnconfirmedCompatibilityCaches).
+function accountingRecordCacheImages(operation) {
+  const entries = [], redemptions = [];
+  for (const image of [operation.proposal?.before, operation.proposal?.patch]) {
+    for (const [path, value] of Object.entries(image || {})) {
+      if (!value) continue;
+      if (path.startsWith('entries/')) entries.push(value);
+      if (path.startsWith('focusRedemptions/')) redemptions.push(value);
+    }
+  }
+  for (const change of operation.input.records || []) {
+    for (const value of [change.before, change.after]) if (value) (change.store === 'entries' ? entries : redemptions).push(value);
+  }
+  if (operation.input.observation?.facts.entry) entries.push(operation.input.observation.facts.entry);
+  const frames = [operation.proposal?.local?.before, operation.proposal?.local?.after, operation.input.before, operation.input.after].filter(Boolean);
+  return { entries, redemptions, frames };
+}
+
+function accountingCompatibilityCacheImage(frame, base) {
+  if (base === TIMER_STORAGE_KEY) return frame.running && frame.timerStartedAt ? {
+    timerStartedAt: frame.timerStartedAt, totalSecs: frame.totalSecs, running: true, lastTask: frame.lastTaskForRepeat,
+    currentTask: frame.currentTask, taskStartTime: frame.taskStartTime, trackingStartedAt: frame.trackingStartedAt,
+    blockStartTime: frame.blockStartTime, ownerDeviceId: frame.timerOwnerDeviceId || null, planItemId: frame.currentTaskPlanItemId || null } : null;
+  if (base === AWAY_STORAGE_KEY) return frame.awayActive && frame.awayStartTime ? { active: true, label: frame.awayLabel, startedAt: frame.awayStartTime } : null;
+  if (base === 'ta3-focus-timer') return typeof focusCompatibilityCache === 'function' ? focusCompatibilityCache(frame) : null;
+  return frame.breakActive && frame.breakStartTs && frame.breakEndsAt ? { active: true, startedAt: frame.breakStartTs,
+    endsAt: frame.breakEndsAt, durationMin: Math.max(1, Math.round((frame.breakEndsAt - frame.breakStartTs) / 60000)),
+    startedBy: frame._breakStartedBy, timerOwnerDeviceId: frame.timerOwnerDeviceId, currentTask: frame.currentTask,
+    lastTask: frame.lastTaskForRepeat, planItemId: frame.currentTaskPlanItemId || null, totalSecs: frame.totalSecs, remaining: frame.remaining } : null;
+}
+
+// Local Focus bytes have no Firebase pruning semantics: []/{} must not match absence.
+function accountingCacheFrameKnown(base, value, image) {
+  return base === 'ta3-focus-timer' ? image != null && JSON.stringify(value) === JSON.stringify(image) : TimeAckCore.same(value, image);
+}
+
 function retainUnconfirmedCompatibilityCaches(coordinator) {
   const state = coordinator.snapshot();
   if (!state.committed) return;
   const knownEntries = [...state.committed.value.entries], knownRedemptions = [...state.committed.value.focusRedemptions];
   const frames = [state.committed.value];
   for (const operation of [...state.history, ...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)]) {
-    for (const image of [operation.proposal?.before, operation.proposal?.patch]) {
-      for (const [path, value] of Object.entries(image || {})) {
-        if (!value) continue;
-        if (path.startsWith('entries/')) knownEntries.push(value);
-        if (path.startsWith('focusRedemptions/')) knownRedemptions.push(value);
-      }
-    }
-    for (const change of operation.input.records || []) {
-      for (const value of [change.before, change.after]) if (value) (change.store === 'entries' ? knownEntries : knownRedemptions).push(value);
-    }
-    if (operation.input.observation?.facts.entry) knownEntries.push(operation.input.observation.facts.entry);
-    frames.push(...[operation.proposal?.local?.before, operation.proposal?.local?.after, operation.input.before, operation.input.after].filter(Boolean));
+    const images = accountingRecordCacheImages(operation);
+    knownEntries.push(...images.entries); knownRedemptions.push(...images.redemptions); frames.push(...images.frames);
   }
   // This tab's own displayed frame: the timer/away/break/Focus caches it persisted last mirror it. A change from
   // another device (e.g. a takeover, then Stop there) is applied without a local operation, so without this the
@@ -2615,18 +2642,6 @@ function retainUnconfirmedCompatibilityCaches(coordinator) {
     for (const item of known) { const key = String(item.id); if (!byId.has(key)) byId.set(key, []); byId.get(key).push(item); }
     if (local.some(record => counts.get(String(record.id)) > 1 || !byId.get(String(record.id))?.some(item => same(item, record)))) unknown[base] = raw;
   }
-  const cache = (frame, base) => {
-    if (base === TIMER_STORAGE_KEY) return frame.running && frame.timerStartedAt ? {
-      timerStartedAt: frame.timerStartedAt, totalSecs: frame.totalSecs, running: true, lastTask: frame.lastTaskForRepeat,
-      currentTask: frame.currentTask, taskStartTime: frame.taskStartTime, trackingStartedAt: frame.trackingStartedAt,
-      blockStartTime: frame.blockStartTime, ownerDeviceId: frame.timerOwnerDeviceId || null, planItemId: frame.currentTaskPlanItemId || null } : null;
-    if (base === AWAY_STORAGE_KEY) return frame.awayActive && frame.awayStartTime ? { active: true, label: frame.awayLabel, startedAt: frame.awayStartTime } : null;
-    if (base === 'ta3-focus-timer') return typeof focusCompatibilityCache === 'function' ? focusCompatibilityCache(frame) : null;
-    return frame.breakActive && frame.breakStartTs && frame.breakEndsAt ? { active: true, startedAt: frame.breakStartTs,
-      endsAt: frame.breakEndsAt, durationMin: Math.max(1, Math.round((frame.breakEndsAt - frame.breakStartTs) / 60000)),
-      startedBy: frame._breakStartedBy, timerOwnerDeviceId: frame.timerOwnerDeviceId, currentTask: frame.currentTask,
-      lastTask: frame.lastTaskForRepeat, planItemId: frame.currentTaskPlanItemId || null, totalSecs: frame.totalSecs, remaining: frame.remaining } : null;
-  };
   for (const base of [TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer']) {
     if (base === 'ta3-focus-timer' && typeof focusCompatibilityCache !== 'function') continue;
     const raw = read(base);
@@ -2637,11 +2652,7 @@ function retainUnconfirmedCompatibilityCaches(coordinator) {
       unknown[base] = raw; retainUnprovenFocusCache(raw); continue;
     }
     if (value && base !== 'ta3-focus-timer') { delete value.timerUpdatedAt; if (base === AWAY_STORAGE_KEY) delete value.updatedAt; }
-    const known = frames.some(frame => {
-      const image = cache(frame, base);
-      // Local Focus bytes have no Firebase pruning semantics: []/{} must not match absence.
-      return base === 'ta3-focus-timer' ? image != null && JSON.stringify(value) === JSON.stringify(image) : same(value, image);
-    });
+    const known = frames.some(frame => accountingCacheFrameKnown(base, value, accountingCompatibilityCacheImage(frame, base)));
     if ((value != null || base === 'ta3-focus-timer' && raw != null) && !known) {
       unknown[base] = raw;
       if (base === 'ta3-focus-timer') retainUnprovenFocusCache(raw);
@@ -2777,17 +2788,111 @@ function accountingFieldUnchanged(field, a, b) {
   return TimeAckCore.same(byId(a), byId(b));
 }
 
-// Storage-growth flags (release N+1 candidates). Both default OFF; unreadable storage means OFF.
+// Reserve room for new operations before the measured Chromium limit of about 5 Mi characters.
+const ACCOUNTING_ARCHIVE_THRESHOLD = 3 * 1024 * 1024;
 function accountingCompactionFlags() {
   const on = key => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
   const keepOps = (() => { try { return Number.parseInt(localStorage.getItem('ta3-accounting-history-keep-ops') || '', 10); } catch { return NaN; } })();
+  const explicitCut = on('ta3-accounting-flag-history-cut');
+  const policy = explicitCut ? (Number.isSafeInteger(keepOps) ? { keepOps } : {}) : {
+    minEnvelopeChars: ACCOUNTING_ARCHIVE_THRESHOLD, keepOps: 50, batch: 25,
+    // Decision 47: every settled kind. A record that carries held evidence stays; accountingArchiveProtected() keeps
+    // what page readers still walk. The coordinator's own pins and the legacy/resolution exclusions still apply.
+    eligible: op => (op.phase === 'local-applied' || op.phase === 'coalesced' && !!op.aliasOf) && op.evidence == null,
+    protect: (state, candidates, pending) => accountingArchiveProtected(state, candidates, pending)
+  };
   return { stripFirstHydrate: on('ta3-accounting-flag-strip-first-hydrate'), elideNoopHydrate: on('ta3-accounting-flag-elide-noop-hydrate'),
     refFirstHydrate: on('ta3-accounting-flag-ref-first-hydrate'),
-    historyCut: { enabled: on('ta3-accounting-flag-history-cut'), ...(Number.isSafeInteger(keepOps) ? { keepOps } : {}),
-      archived: owner => AccountingHistoryArchive.verified(owner), onCandidates: (owner, records) => AccountingHistoryArchive.store(owner, records) } };
+    historyCut: { enabled: true, ...policy, archived: owner => AccountingHistoryArchive.verified(owner),
+      onCandidates: (owner, records) => AccountingHistoryArchive.store(owner, records) } };
 }
 
-// Storage-growth C, preservation step (flag ta3-accounting-flag-history-cut, default OFF). Before the coordinator may
+// Decision 47: settled records the automatic archive keeps although the coordinator would let them go. The coordinator
+// already keeps the committed record, the current timer's writer, effect/receipt/provisional owners and the direct
+// dependencies of every pending item (queued, sourced, captured, page-held). Page readers walk further:
+//   - focusSourceLease() and ordinaryProvisionalState() walk dependsOn/aliasOf chains to their end, without checkpoints;
+//   - materializeNativeAccountingPing() walks the current timer's write chain back to its ping;
+//   - accountingExistingEvent() reports a dropped eventKey as settled before it looks at pending items;
+//   - retainUnconfirmedCompatibilityCaches() recognises a stale cache value only through history images.
+// Reads only; never changes state, candidates or pending. Must stay cheap: it runs about once per 25 commits.
+function accountingArchiveProtected(state, candidates, pending) {
+  const keep = new Set(), history = new Map(state.history.map(op => [op.id, op]));
+  const settled = op => op?.phase === 'local-applied' || op?.phase === 'fenced-reconciled';
+  // 1. Whole causal chains behind the committed record, the current timer, every pending item and this page's live
+  //    Focus producer and ordinary recovery.
+  const roots = [state.committed?.operationId, state.committed?.value?.serverTimer?._csWrite?.operationId];
+  for (const item of pending) roots.push(item.dependsOn, item.aliasOf, item.source?.requestDependency, item.sourceId, item.input?.sourceId);
+  if (state.owner === roomCode) {
+    if (typeof _focusProducer !== 'undefined' && _focusProducer?.context?.owner === state.owner) roots.push(_focusProducer.parentId);
+    roots.push(_ordinaryProvisionalRecovery?.operationId);
+  }
+  for (const stack = roots.filter(Boolean); stack.length;) {
+    const id = AccountingCommand.resolveDropped(state, stack.pop()), op = history.get(id);
+    if (!op || keep.has(id)) continue;
+    keep.add(id);
+    for (const next of [op.dependsOn, op.aliasOf, op.source?.requestDependency]) if (next) stack.push(next);
+  }
+  // 2. The current timer's write chain, exactly as materializeNativeAccountingPing() follows it.
+  let timer = state.committed?.value?.serverTimer;
+  for (const seen = new Set(); timer?._csWrite?.operationId && !seen.has(timer._csWrite.operationId);) {
+    seen.add(timer._csWrite.operationId);
+    const origin = history.get(timer._csWrite.operationId);
+    if (!origin) break;
+    keep.add(origin.id);
+    if (origin.input.name === 'ping') break;
+    const before = origin.proposal?.before?.timer;
+    if (!before || ['running', 'mode', 'ownerRoom', 'ownerDeviceId', 'startedAt', 'trackingStartedAt', 'intervalSecs']
+      .some(field => !TimeAckCore.same(before[field], timer[field]))) break;
+    timer = before;
+  }
+  // 3. An occurrence still pending elsewhere, and an alias whose original is not settled.
+  const pendingKeys = new Set(pending.map(item => item.eventKey).filter(Boolean));
+  for (const op of candidates) {
+    if (op.eventKey && pendingKeys.has(op.eventKey)) keep.add(op.id);
+    if (op.phase === 'coalesced') {
+      const original = AccountingCommand.resolveDropped(state, op.aliasOf);
+      if (!Object.hasOwn(state.droppedIds || {}, op.aliasOf) && !settled(history.get(original))) keep.add(op.id);
+    }
+  }
+  // 4. The only witnesses of a stale compatibility cache value (one the committed value does not explain).
+  for (const id of accountingCacheWitnesses(state, candidates)) keep.add(id);
+  return keep;
+}
+
+function accountingCacheWitnesses(state, candidates) {
+  const keep = new Set(), committed = state.committed?.value, same = TimeAckCore.same;
+  if (!committed) return keep;
+  const images = candidates.map(op => [op, accountingRecordCacheImages(op)]);
+  const read = base => localStorage.getItem(accountLocalKey(base, state.owner));
+  for (const [base, field, store] of [['ta3-entries', 'entries', 'entries'], ['ta3-focus-redemptions', 'redemptions', 'focusRedemptions']]) {
+    const current = new Map((committed[store] || []).map(item => [String(item.id), item]));
+    const stale = images.flatMap(([op, found]) => found[field].filter(value => !same(current.get(String(value.id)) ?? null, value))
+      .map(value => [op, value]));
+    if (!stale.length) continue;
+    let local = null;
+    try { local = JSON.parse(read(base) || '[]'); } catch { /* unreadable: keep every candidate below */ }
+    if (!Array.isArray(local)) { stale.forEach(([op]) => keep.add(op.id)); continue; }
+    const cached = new Map();
+    for (const item of local) { const id = String(item?.id); if (!cached.has(id)) cached.set(id, []); cached.get(id).push(item); }
+    for (const [op, value] of stale) if (cached.get(String(value.id))?.some(item => same(item, value))) keep.add(op.id);
+  }
+  for (const base of [TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer']) {
+    if (base === 'ta3-focus-timer' && typeof focusCompatibilityCache !== 'function') continue;
+    const raw = read(base);
+    if (raw == null) continue;
+    let value;
+    try { value = JSON.parse(raw); } catch { continue; } // an unparseable cache is unknown whatever history holds
+    if (value && base !== 'ta3-focus-timer') { delete value.timerUpdatedAt; if (base === AWAY_STORAGE_KEY) delete value.updatedAt; }
+    if (value == null && base !== 'ta3-focus-timer') continue;
+    if (accountingCacheFrameKnown(base, value, accountingCompatibilityCacheImage(committed, base))) continue;
+    for (const [op, found] of images) {
+      if (found.frames.some(frame => accountingCacheFrameKnown(base, value, accountingCompatibilityCacheImage(frame, base)))) keep.add(op.id);
+    }
+  }
+  return keep;
+}
+
+// Before the coordinator may
 // drop a settled history record, a full copy is written to IndexedDB and read back equal (TimeAckCore.same). Only
 // ids in this owner's VERIFIED set can be dropped; with IndexedDB missing, failing or full, nothing is dropped and
 // history behaves exactly as before. The archive is local to this device, like history itself.
@@ -2896,7 +3001,11 @@ function accountingCoordinator() {
   _accountingTransport = globalThis.AccountingCapability?.createTransport({ rest: rawTransport }) || null;
   const transport = _accountingTransport || { enforcesAccounting: false, enforcesCancellation: false };
   _accountingCoordinator = AccountingCommand.createCoordinator({ storage: localStorage, lock: TimeAckCore.webLock,
-    compaction: (() => { const flags = accountingCompactionFlags(); if (flags.historyCut.enabled && roomCode) AccountingHistoryArchive.warm(roomCode); return flags; })(),
+    compaction: (() => {
+      const flags = accountingCompactionFlags();
+      if (flags.historyCut.minEnvelopeChars == null && roomCode) AccountingHistoryArchive.warm(roomCode);
+      return flags;
+    })(),
     identity: accountingIdentity, randomId: TimeAckCore.randomOperationId, same, transport,
     validateLocal(local, owner, operation) {
       validateAccountingFrame(local.before, owner); validateAccountingFrame(local.after, owner);
@@ -3255,7 +3364,8 @@ function hydrateAccounting() {
   if (window._accountingLegacyLoadError) return Promise.resolve(false);
   if (window._accountingSourcesSeen?.size !== 4) return Promise.resolve(false);
   const pending = accountingHasPending();
-  if ([...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured)]
+  if ([...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured),
+    ...(coordinator.failedCaptureCount(roomCode) ? coordinator.failedCaptures(roomCode) : [])]
     .some(operation => operation.input.name === 'hydrate-accounting')) return accountingOutcome(coordinator.drain());
   const committed = coordinator.snapshot().committed;
   const ref = !committed && accountingCompactionFlags().refFirstHydrate
@@ -3423,13 +3533,23 @@ function buildAccountingInput(name, before, after, { timer = false, extra = {}, 
     ...auxiliary, auxGuards, auxBefore, conflict, effects: cloneUndoValue(effects) };
 }
 
-// Storage fix F2: a full local store is reported once in plain words; nothing is deleted and the rest keeps syncing.
+function pageHeldAccountingText(count) {
+  return `${count} accounting change${count === 1 ? ' is' : 's are'} held in this page. Keep this page open while storage recovers.`;
+}
+
 let _accountingStorageFullShownAt = 0;
-function showAccountingStorageFull(stuck) {
+function showAccountingStorageFull() {
+  const held = _accountingCoordinator?.failedCaptureCount(roomCode);
+  if (held) { showToast(pageHeldAccountingText(held)); return; }
   if (Date.now() - _accountingStorageFullShownAt < 10 * 60_000) return;
   _accountingStorageFullShownAt = Date.now();
-  const count = Array.isArray(stuck) && stuck.length ? stuck.length : 1;
-  showToast(`This device's storage is full: ${count} pending change${count === 1 ? ' is' : 's are'} kept safely on this device and could not be filed yet. Nothing was deleted.`);
+  showToast("This device's storage is full. Use Check now to retry accounting when space is available.");
+}
+
+function showAccountingCaptureFailure(fallback) {
+  const held = _accountingCoordinator?.failedCaptureCount(roomCode);
+  showToast(held ? pageHeldAccountingText(held) : fallback);
+  renderTimeAckStatus();
 }
 
 function accountingOutcome(submitted) {
@@ -3437,12 +3557,12 @@ function accountingOutcome(submitted) {
   renderTimeAckStatus();
   return submitted.then(outcome => {
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
-    if (outcome.status === 'storage-full') { showAccountingStorageFull(outcome.stuck); return !!(outcome.ownSettled ?? outcome.ownApplied); }
+    if (outcome.status === 'storage-full') { showAccountingStorageFull(); return !!(outcome.ownSettled ?? outcome.ownApplied); }
     if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied)) { showToast(`Accounting retained: ${outcome.reason || outcome.status}`); return false; }
     return true;
   }).catch(error => {
     console.warn('[accounting] retained operation', error.message);
-    showToast('Accounting is unconfirmed; your pending operation is retained'); return false;
+    showAccountingCaptureFailure('Accounting is unconfirmed. Use Check now to retry.'); return false;
   }).finally(renderTimeAckStatus);
 }
 
@@ -3472,7 +3592,7 @@ function stageAccountingChange(name, reduce, options = {}) {
   const input = buildAccountingInput(name, before, after, { ...options, at });
   const dependsOn = accountingCommandDependency(coordinator, roomCode);
   try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured: options.onCaptured })); }
-  catch (error) { showToast('Accounting capture failed; the original operation is held in this page'); return Promise.resolve(false); }
+  catch (error) { showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
 }
 
 // O1: presentation derives from immutable captures; confirmed globals/caches remain ACK-only.
@@ -3750,6 +3870,7 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
         _ordinaryProvisionalRecovery = null; document.getElementById('recovery-overlay').style.display = 'none';
         renderOrdinaryProvisional(); renderTimeAckStatus(); } });
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
+    if (result.status === 'storage-full') showAccountingStorageFull();
     if (result.ownApplied && !ordinaryProvisionalState()) {
       if (kind === 'start') await showStartedTimerRuntime(task);
       else if (kind === 'resume' && running && _accountingRawTimer?._csWrite?.operationId === capturedId) {
@@ -3771,9 +3892,10 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
     return result.ownApplied || !!capturedId;
   } catch (error) {
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
-    _ordinaryProvisionalPaused = true; renderOrdinaryProvisional(); renderTimeAckStatus();
-    showToast(capturedId ? 'Original time is captured; confirmed accounting needs recovery'
-      : 'Local save failed — tracking paused; the original operation is held in this page'); return false;
+    _ordinaryProvisionalPaused = true;
+    showAccountingCaptureFailure(capturedId ? 'Accounting is unconfirmed. Use Check now to retry.'
+      : 'Local save failed. Tracking is paused.');
+    return false;
   }
 }
 
@@ -3796,8 +3918,9 @@ function stageAccountingObservation(name, facts, { eventKey, at = Date.now(), pr
     return accountingOutcome(coordinator.submit({ name, observation: { facts: cloneUndoValue(facts), frame, source } },
       { eventKey, at, dependsOn, onCaptured }));
   } catch (error) {
-    onCaptureFailure?.(error); renderTimeAckStatus();
-    showToast('Automatic time is held in this page; tracking is paused'); return Promise.resolve(false);
+    onCaptureFailure?.(error);
+    showAccountingCaptureFailure('Automatic accounting could not be captured. Tracking is paused.');
+    return Promise.resolve(false);
   }
 }
 
@@ -4082,16 +4205,16 @@ function renderTimeAckStatus(override = null) {
     el.hidden = false; el.dataset.phase = 'unconfirmed'; el.textContent = '';
     const text = document.createElement('span');
     const focusPaused = typeof focusCaptureIsPaused === 'function' && focusCaptureIsPaused();
-    const capturePaused = !!_accountingCoordinator?.failedCaptures(roomCode).length;
+    const pageHeld = _accountingCoordinator?.failedCaptureCount(roomCode) || 0;
     let legacy = false;
     try { legacy = [..._accountingCoordinator.snapshot().queue, ..._accountingCoordinator.captures(roomCode).map(item => item.captured)]
       .some(operation => operation.input.name.startsWith('legacy-')); } catch {}
-    text.textContent = window._accountingLegacyLoadError
+    text.textContent = pageHeld ? pageHeldAccountingText(pageHeld)
+      : window._accountingLegacyLoadError
       ? _accountingLegacyCaptureJobs.get(roomCode)?.length
         ? 'Legacy time could not be stored. Its original record is held in this page; logging is paused until storage recovers.'
         : 'Stored time on this device could not be confirmed. Its original data is retained; logging is paused.'
       : legacy ? 'Legacy time needs recovery review. Its original record is retained unchanged; this version does not resend legacy writes.'
-      : capturePaused ? 'Accounting could not be stored. Its original operation is held in this page; logging waits for storage recovery. Use Check now to retry.'
       : focusPaused ? 'Focus could not be stored. Its original event is held in this page; logging waits for recovery. Use Check now to retry.'
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
       : !accountingHasPending() && phoneUsageHasRequest() ? 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.'
@@ -4110,7 +4233,7 @@ function renderTimeAckStatus(override = null) {
     let hasCommand = false;
     try { hasCommand = !focusPaused && (_accountingCoordinator?.snapshot().queue.length
       || accountingCapturedCommands(_accountingCoordinator, roomCode).length); } catch { /* keep recovery visible when storage cannot be read */ }
-    if (!window._accountingLegacyLoadError && hasCommand) el.append(keep);
+    if (!pageHeld && !window._accountingLegacyLoadError && hasCommand) el.append(keep);
     return;
   }
   const op = override || (roomCode ? timeAckOpenOperation() : null);
@@ -5180,6 +5303,11 @@ async function handleRecovery(intentional) {
 }
 
 window.addEventListener('beforeunload', e => {
+  // A page can still hold a capture for an account that has since been detached.
+  if (_accountingCoordinator?.failedCaptureCount()) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
   if (running) {
     const ownerRoom = typeof timerStateOwnerRoom === 'function' ? timerStateOwnerRoom() : null;
     const key = ownerRoom && typeof accountLocalKey === 'function' ? accountLocalKey('ta3-heartbeat-ts', ownerRoom) : null;

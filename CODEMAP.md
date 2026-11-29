@@ -24,6 +24,41 @@
 - Tests: `household-my-day-model.test.js`, `partner-view-model.test.js`, `tests/household-my-day.spec.js` over
   `tests/household-env.mjs` (RTDB emulator + Meal Prep emulators); preview `scripts/serve-household-preview.mjs`.
 
+## TASK-045 accounting storage capacity and capture durability
+
+- `accountingCompactionFlags()` configures verified history archiving on normal commits.
+  Since TASK-050 (Decision 47) the default policy offers every settled kind
+  (`local-applied`, or `coalesced` with `aliasOf`) without held evidence. `cutHistory(state, { atQuota })`
+  keeps the committed frame and pending evidence intact, asks the optional `historyCut.protect(state,
+  candidates, pending)` hook which ids to keep (a throw or non-Set keeps everything), and gives
+  each checkpoint/sink a fresh id. `relieveHistory(owner)` runs one at-quota cut (batch 1, no
+  threshold) under the account lock when `drainOnce()` hits a real quota failure, then retries the drain once.
+- `index.html` `accountingArchiveProtected()` (the `protect` hook) keeps whole dependency chains
+  behind the committed record, the timer, pending items, the live Focus producer and ordinary
+  recovery; the timer write chain to its ping; candidates sharing a pending eventKey; aliases
+  of unsettled originals; and `accountingCacheWitnesses()` (sole witnesses of a stale
+  compatibility cache value). Shared helpers with `retainUnconfirmedCompatibilityCaches()`:
+  `accountingRecordCacheImages()`, `accountingCompatibilityCacheImage()`, `accountingCacheFrameKnown()`.
+- `failedCaptureCount()`, `pageHeldAccountingText()`, and `showAccountingStorageFull()`
+  distinguish page-held changes from storage-full imports. The existing accounting recheck
+  retries page-held bytes under the account lock. The page warns before unload while any
+  capture is page-held.
+- Loopback fault injection is in `tests/accounting-storage-durability.spec.js`; coordinator cut
+  units in `accounting-archive-settled.test.cjs`. Decision 45 records the quota measurements and
+  archive policy; Decision 47 the per-kind audit.
+
+## TASK-041 historical orphan-heartbeat recovery - November 24 local only
+
+`accounting-command.js`: `validateEnvelope` contains the unchanged strict envelope checks;
+`load` remains a synchronous read-only validator. `recoverOrphanObservations` runs only from
+`drainLocked` under the existing account Web Lock before normal loading. It retains exact orphan
+timestamps as deterministic existing-schema observation intake before one envelope replacement.
+Failed replacement readback stops without restoring stale bytes (DECISIONS.md decision 44).
+Original Start intake is never edited by the repair; normal import retains its existing gates.
+Affected pages may remain paused until reload/sign-in. No automatic startup repair.
+Tests: `accounting-orphan-recovery.test.js`; legacy expectation drift is documented separately
+in `TASK_041_LEGACY_TEST_EXPECTATIONS.md`. Root/www parity required; owner release approval pending.
+
 ## TASK-039 shipped accounting capability — November 2 local only
 
 New runtime file `accounting-capability.js`: `AccountingCapability.createTransport({ rest, coordinator, now })`
@@ -958,7 +993,7 @@ Depends on: Node `crypto`, `obsidian-life-ledger-sync.js`, `obsidian-life-ledger
 
 ### scripts/life-ledger-sync-worker.mjs
 Lines: external file
-Purpose: Phase 10 — the one-shot background worker CLI, meant to be invoked repeatedly by an external scheduler (see `setup-life-ledger-sync-scheduler.ps1`), never run as a long-lived daemon. Resolves config (CLI flags override `scripts/life-ledger-sync-worker.config.json`, gitignored), acquires a single-instance lock file, reads the browser-written outbox snapshot, calls `runLifeLedgerSyncCycle()` (dry-run unless `--apply` is passed), writes a full run log + `status.json` under `backupsRoot`, and writes a small truthful status file back into the outbox folder for the Settings UI to read. Review-fix hardening: (1) **intervention latch** — a real (`--apply`) cycle result of `outcome === 'intervention_required'` persists `<backupsRoot>/intervention-required.json`; every later `--apply` invocation is refused before the cycle is ever called (zero rollback-artifact prep, zero managed writes, zero receipt-directory churn) until `--clear-intervention` explicitly removes the latch (idempotent; touches nothing else). Dry runs may still observe/report state while latched but never create or clear it. (2) **lock hardening** — liveness (PID alive/dead) is authoritative over age; only an unparsable/PID-less lock falls back to a 30-minute age ceiling. Breaking a stale lock is an atomic rename-to-a-unique-tombstone (`isLockStale()` + `tryCreateLockFile()`), so two concurrent contenders racing the same stale lock can never both proceed — the loser gets a clean `ENOENT` and backs off, never an unhandled exception.
+Purpose: Phase 10 — the one-shot background worker CLI, meant to be invoked repeatedly by an external scheduler (see `setup-life-ledger-sync-scheduler.ps1`), never run as a long-lived daemon. Resolves config (CLI flags override `scripts/life-ledger-sync-worker.config.json`, gitignored), acquires a single-instance lock file, reads the browser-written outbox snapshot, calls `runLifeLedgerSyncCycle()` (dry-run unless `--apply` is passed), writes a full run log + `status.json` under `backupsRoot`, and writes a small truthful status file back into the outbox folder for the Settings UI to read. Review-fix hardening: (1) **intervention latch** — a real (`--apply`) cycle result of `outcome === 'intervention_required'` persists `<backupsRoot>/intervention-required.json`; every later `--apply` invocation is refused before the cycle is ever called (zero rollback-artifact prep, zero managed writes, zero receipt-directory churn) until `--clear-intervention` explicitly removes the latch (idempotent; touches nothing else). Dry runs may still observe/report state while latched but never create or clear it. (2) **lock hardening** — liveness (PID alive/dead) is authoritative over age; a PID-less lock falls back to a 30-minute age ceiling on its `startedAt`, and an unparsable one (e.g. an empty or partial lock left by an older worker version) on its file mtime. Every lock and claim appears only with its full nonced payload: it is written to a unique `.stale-*`-named temp and hard-linked into place (`tryCreateLockFile()`; EEXIST = held; no hard links = `lock_unsupported_filesystem` error). A stale lock is broken only by the holder of a per-generation claim file `<lock>.claim-<sha256(judged bytes)>`, which re-reads the lock through one open handle and removes it (rename to a `.stale-*` tombstone, then rm) only if it is the very file judged: same identity (dev/ino/birthtime) and same bytes, still stale (`acquireExclusiveFile()` + `readLockGeneration()` + `isGenerationStale()` + `isLockStale()`). A contender acting on an outdated verdict backs off, and a claim left by a crashed breaker is broken the same way through its own claim (DECISIONS #46, TASK-049).
 Functions: `runLifeLedgerSyncWorker()`
 Variables: `LIFE_LEDGER_SYNC_WORKER_OUTBOX_FILENAME`, `LIFE_LEDGER_SYNC_WORKER_STATUS_FILENAME`, `LIFE_LEDGER_SYNC_INTERVENTION_LATCH_FILENAME`, `LIFE_LEDGER_SYNC_INTERVENTION_LATCH_SCHEMA_VERSION`
 Depends on: Node `fs/promises`, Node `path`, Node `crypto`, `life-ledger-sync-cycle.js`

@@ -366,3 +366,69 @@ block Phase 11.6 or Phase 11.7.
 occurrence beyond this synthetic repro, effort) before a priority is assigned.
 
 ---
+
+## Storage headroom after TASK-045 (pending owner decision, 2026-11-26)
+
+**Source:** QUEUE-20261126 evidence, not a capture. TASK-045 diagnosis
+(`D:/ChronaSenseQualificationEvidence/20261126-queue/task-045/diagnosis.log`, DECISIONS #45) and the TASK-046 mixed-workload
+probe (`.../task-046/mixed-projection.json`): at E=2489 the accounting envelope holds committed entries (~1.42M chars),
+physical records (~1.44M), plus the first hydrate input (~1.44M) until the first automatic archive cut; the separate `ta3-entries` cache (~1.42M) fails at quota before that cut and fits after it. In steady state the same entries are stored three times (envelope committed + envelope physical + `ta3-entries` cache), and realistic daily use adds
+~122K chars/day, reaching the ~5.24M localStorage wall in ≈7 day-equivalents.
+
+- **Option A (in current scope):** widen automatic archive eligibility (DECISIONS #45) from Start/Stop/hydrate to settled,
+  acknowledged ping, scheduled-log, break/away, Focus and edit history, using the same verified IndexedDB archive. Buys weeks
+  to a few months; does not change the growth from entries themselves. Red zone; needs requalification (TASK-046 gates).
+- **Option B (architecture; owner approval required):** stop keeping three full copies of entries in localStorage (steady
+  state: envelope committed + envelope physical + the `ta3-entries` cache; e.g. drop or derive the `ta3-entries` cache, move
+  the committed/physical views to IndexedDB, or keep one canonical copy).
+  The lasting fix; touches entry storage and sync (red zone), needs its own design, DECISIONS entry and full qualification.
+
+**Recommendation (Claude/PM):** A before release, B approved as the next project. North-star #3 (never lose logged time)
+outweighs release speed; about a week of headroom is not a safe ship state.
+**Status:** awaiting owner ("A", "A+B", or "hold").
+
+## Android durability follow-ups from the TASK-053 emulator run (pending owner triage, 2026-11-27)
+
+**Source:** TASK-053 Android emulator verification (TEST_REPORT "TASK-053", evidence
+`D:/ChronaSenseQualificationEvidence/20261126-queue/task-053/android-emulator/`). All four behave the same on live main
+0ff39ec; none is introduced or worsened by this release, so none blocks it (coordinator classification).
+
+1. **localStorage commit window on Android WebView.** A localStorage write that already reads back was lost when the app
+   process died within ~0.8 s (14/15 trials); kept at >= 0.9 s (12/12); IndexedDB writes were kept 27/27. DECISIONS #45
+   treats "written and read back" as durable, which is not true for ~1 s on Android after any write (crash, OOM, WebView
+   update, renderer death). Candidate fix: capture/intake durability through IndexedDB (fits Option B/C, TASK-055).
+2. **Final heartbeat never runs on Android.** The last heartbeat lives in `beforeunload` (index.html ~5305), which never
+   fires on Android exits; `visibilitychange:hidden` fires on Back/Home. Candidate fix: also write on
+   `visibilitychange:hidden` (red zone: heartbeat; Hard Rules 4/6). Sharpens triage D-4.
+3. **`navigator.onLine` stays true in airplane mode** in the WebView: offline shortcuts in task-completion-sync.js
+   (~151, ~182) never trigger on the APK. Time tracking uses Firebase's connection signal and is unaffected.
+4. **Firebase SDK not bundled:** first offline launch (or after Android clears the WebView cache) throws
+   `firebase is not defined` (storage.js:1224). Signed-in offline use after a cache clear is probably broken on the APK.
+   Candidate fix: ship the Firebase SDK inside the APK/web bundle (no new dependency, a vendored copy of the pinned SDK).
+**Recommendation (Claude/PM):** schedule 1, 2 and 4 as an "Android durability" project right after this release, before
+Option B's B2; 3 is low priority.
+
+## Task reminders: smallest post-release improvement (TASK-058, pending owner decision, 2026-11-28)
+Source: owner direction 2026-11-28 (Remind step of the North Star). Full read-only assessment:
+`docs/REMINDER_ASSESSMENT_20261128.md` (file:line evidence).
+
+**Finding:** ChronaSense has no task, appointment, deadline, morning or evening reminders today. Its only notifications
+are timer "block complete" pings. Web pings do not reach a locked phone with the tab closed (service-worker
+`setTimeout`). Android native pings use OS alarms, but the plugin import likely fails silently (UNVERIFIED on device).
+The data is reminder-ready: appointments have `startMs`/`timezone`/`durationMinutes`; timed plan items have `when`.
+
+**Options:** Web Push = new infrastructure (scheduler + sender + device tokens + red-zone rules change). Android local
+notifications = keep a sideloaded APK installed and fix the likely import defect first. Calendar = most reliable on a
+locked phone, lowest upkeep. In-app only = fails the requirement.
+
+**Recommended (score: success measure 2 — commitments remembered; no new infrastructure):**
+1. Now, no code (owner): two repeating Google Calendar events, "Open My Day" (07:00) and "Plan tomorrow" (30 min before
+   plan-by), each linking to the app.
+2. Smallest build: an "Add to Google Calendar" link on each future appointment, built from its stored time
+   (`planning-continuity-ui.js`). No server, APK, OAuth, schema or rules change; not red zone. Does NOT sync edits or
+   deletes, cover all plan tasks, or add push/native notifications. Risk: stale/duplicate calendar events after edits.
+3. Separately: a 10-minute device check of native timer pings before relying on the Android path.
+
+**Owner decisions:** calendar-based reminders (yes/no); keep a sideloaded APK on the phone (yes/no); appointments only or
+also timed plan tasks; must morning/evening nudges skip when already planned (needs push or APK); approve item 2 as a
+task. Not built until approved.

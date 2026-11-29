@@ -5,6 +5,81 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-11-28 — Web-first release ready for owner decision; North Star updated
+
+Owner direction (2026-11-28): ChronaSense is a personal execution system (`docs/PROJECT.md`). Release the existing
+candidate to the **web**; no APK needed for daily use. Candidate runtime is still `5da38db` (hosted CI 46071074246,
+14/14); the branch head adds docs only. `main` is still `0ff39ec`; nothing merged or deployed.
+
+- TASK-054 (final packet) and TASK-057 (web path, `docs/RELEASE_WEB_PATH_20261128.md`) independently reviewed, held
+  `approved`. No CI/gate change for the web release.
+- TASK-058 reminders assessment done (`docs/REMINDER_ASSESSMENT_20261128.md`): no task reminders exist today; the
+  proposed smallest step is calendar-based (PROPOSALS "Task reminders"), awaiting owner decision.
+- Option B (TASK-055) stays queued after release. Android APK release and the Android durability follow-ups stay
+  separate.
+
+Waiting on the owner: stage 0-2 PC checks and merge, push (deploy), stage 4 phone checks (owner + Alyssa), the
+release decision; then Claude marks TASK-044..057 `done` from the merge SHA.
+
+---
+
+## 2026-11-27 — Final candidate 5da38db ready for owner approval (QUEUE-20261126 + -B)
+
+Candidate `5da38db` (base live main `0ff39ec`) includes Option A: every settled accounting history kind is archived
+to IndexedDB after a verified read-back. It passed full local requalification (TASK-052, independent APPROVE) and
+hosted CI run 46071074246 on `release/queue-20261126-b-rc` (14/14 required jobs). The APK `15f0f778…f884` passed
+the Android emulator checks. TASK-044..053 and 056 are held `approved`. TASK-054 (the final packet) is in `review`.
+Nothing is merged or deployed; `main` is still `0ff39ec`.
+
+**Storage is better, not solved.** Headroom is about 40–58 day-equivalents of heavy use at 2,489 entries (was about
+7). Entries are still stored three times; Option B (TASK-055) is next. Other known limits are in packet §3:
+- paused logging on a device with about 2,500 entries plus an unexplained cached entry;
+- page-held changes are lost on a forced close;
+- Android localStorage commits about 0.9 s late;
+- Android writes no final heartbeat;
+- the Firebase SDK is not bundled;
+- D-3, D-4 and D-6.
+
+Waiting on the owner (packet §4–§6):
+- the release approval;
+- the Option B questions;
+- triage of the Android follow-ups (recommended: 1, 2 and 4 before B2);
+- 11 device steps;
+- then merge, deploy and the rollback target `0ff39ec`.
+
+Packet: docs/RELEASE_PACKET_QUEUE_20261126_FINAL.md. Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/.
+
+---
+
+## 2026-11-26 — QUEUE-20261126 complete locally; release packet awaiting owner decisions
+
+The engineering queue is done on local branch `task-044-durability-integration`. Candidate `da5c4d4` is based on
+origin/main `0ff39ec`. TASK-044, 045, 046, 047 and 049 are each independently reviewed and held `approved`, because
+they are red zone. Nothing is pushed, merged or deployed. TASK-048, the release packet, is in `review`.
+
+Every required job is green locally:
+- npm test ×3: 2,567 + 455 passed, 0 failed
+- mandatory 490/490 ×5
+- wider 1,107, 0 outside the ledger
+- packaged 62/62
+- perf-profile 1/1
+- durability 3/3
+- Household 11/11
+- rules, Worker and APK parity/signature
+
+**The release is not storage-safe.** At 2,489 entries under mixed use, about 7 day-equivalents remain before the
+storage wall. A change held only in the page is lost on a forced close.
+
+Waiting on the owner:
+- (a) the storage decision: widen archive eligibility, or stop storing entries three times
+- (b) a hosted-CI push to `release/queue-20261126-rc`
+- (c) the physical-device checklist
+- (d) merge and deploy
+
+Packet: docs/RELEASE_PACKET_QUEUE_20261126.md. Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/.
+
+---
+
 ## 2026-11-02 — TASK-039 development stopped; release checklist ready
 
 Local checkpoint 3632f15: pending-sync panel no longer blocks taps (CSS only). Start-time and timeout investigations
