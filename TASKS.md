@@ -3020,7 +3020,7 @@ result (Nov27): first attempt (exact visualViewport comparison, no allowance) 11
   < 672.015625. Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-056/.
 
 ### TASK-057 - Web-first release path and phone-browser acceptance (QUEUE-20261126 + B)
-status: review
+status: approved
 owner: claude
 source: owner-direct
 priority: P0
@@ -3041,17 +3041,18 @@ acceptance:
   - [x] Owner and Alyssa phone-browser checks are short, use the live URL after the push, never fill storage on a real account
   - [x] Pre-push PC checks cover cross-device take-over and Household; sync guard before any change
   - [x] Release blockers and rollback trigger stated
-  - [ ] Independent review approves (docs-only; gate `approved` held - it governs a red-zone release)
+  - [x] Independent review approves (docs-only; gate `approved` held - it governs a red-zone release)
 
 constraints:
   - No runtime change; `git diff --name-only 5da38db HEAD` must stay `.md` only
   - No push, merge, deploy or Firebase change
 
 test steps:
-  - [ ] Independent review of every factual claim against packet/evidence/code
+  - [x] Independent review of every factual claim against packet/evidence/code
+review (Nov28, independent, c376ddc): one must-fix (M1: live 2-minute timer check missing) fixed by Claude as specified (step 11 waits >= 2 min on the live PC, then reload). Gate: approved (held) - governs a red-zone release.
 
 ### TASK-058 - Reminder capability assessment (read-only) and smallest post-release improvement
-status: todo
+status: done
 owner: claude
 source: owner-direct
 priority: P1
@@ -3065,8 +3066,9 @@ context:
   assume APK or PWA). Do not implement a new reminder system; queue the smallest justified improvement after release.
 
 acceptance:
-  - [ ] Assessment with file:line evidence and UNVERIFIED marks
-  - [ ] One recommended smallest improvement queued for owner approval (PROPOSALS), not built
+  - [x] Assessment with file:line evidence and UNVERIFIED marks
+  - [x] One recommended smallest improvement queued for owner approval (PROPOSALS), not built
+result (Nov28): docs/REMINDER_ASSESSMENT_20261128.md; proposal in planning/PROPOSALS.md "Task reminders". Nothing built.
 
 <!-- Paste new tasks above this line. -->
 

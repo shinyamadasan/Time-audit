@@ -5,6 +5,24 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-11-28 — Web-first release ready for owner decision; North Star updated
+
+Owner direction (2026-11-28): ChronaSense is a personal execution system (`docs/PROJECT.md`). Release the existing
+candidate to the **web**; no APK needed for daily use. Candidate runtime is still `5da38db` (hosted CI 46071074246,
+14/14); the branch head adds docs only. `main` is still `0ff39ec`; nothing merged or deployed.
+
+- TASK-054 (final packet) and TASK-057 (web path, `docs/RELEASE_WEB_PATH_20261128.md`) independently reviewed, held
+  `approved`. No CI/gate change for the web release.
+- TASK-058 reminders assessment done (`docs/REMINDER_ASSESSMENT_20261128.md`): no task reminders exist today; the
+  proposed smallest step is calendar-based (PROPOSALS "Task reminders"), awaiting owner decision.
+- Option B (TASK-055) stays queued after release. Android APK release and the Android durability follow-ups stay
+  separate.
+
+Waiting on the owner: stage 0-2 PC checks and merge, push (deploy), stage 4 phone checks (owner + Alyssa), the
+release decision; then Claude marks TASK-044..057 `done` from the merge SHA.
+
+---
+
 ## 2026-11-27 — Final candidate 5da38db ready for owner approval (QUEUE-20261126 + -B)
 
 Candidate `5da38db` (base live main `0ff39ec`) includes Option A: every settled accounting history kind is archived

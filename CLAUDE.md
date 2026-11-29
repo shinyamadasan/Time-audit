@@ -235,7 +235,7 @@ An approved review has **two** landing states. Pick by blast radius, not confide
 | `approved` | Approved **but red-zone** — any DO-NOT-TOUCH section (Hard Rules), timer state, entry schema, Firebase RTDB sync, auth, security, or the AI Dev OS itself. | **Held.** `main` is NOT merged; the human eyeballs the branch and merges. |
 
 Why: `main` is **live production** (GitHub Pages serves it directly) — a broken push is a broken app.
-And **lost logged time cannot be reconstructed** (north-star goal #3). A bad CSS tweak is reverted in
+And **lost logged time cannot be reconstructed** (`docs/PROJECT.md` reliability principle). A bad CSS tweak is reverted in
 a minute; a corrupted entry schema is not. When torn, choose `approved`. State which gate you picked,
 and why, at the end of the `REVIEW.md` entry.
 

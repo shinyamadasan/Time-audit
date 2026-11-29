@@ -1191,3 +1191,10 @@ merged or deployed; no Firebase access.
   no schema/rules change, so her RTDB data is untouched. Stage 1 already includes her devices.
 
 **Gate:** docs-only, but it governs a red-zone release → `approved` (held) once M1 is fixed; never `done`/auto-merge.
+
+### TASK-057 — must-fix closure (Claude, 2026-11-28)
+M1 applied as specified: step 11 now runs the timer on the **live** PC page, waits at least 2 minutes, stops, reloads
+the PC, and passes only with one entry, correct times on both devices and no "Timer was running" prompt; step 12 is a
+plain phone reload. Non-blocking note fixed: `CLAUDE.md` and `AGENTS.md` no longer cite "north-star goal #3"; they
+point to the `docs/PROJECT.md` reliability principle (same red-zone rule, wording only).
+**Verdict: approved. Gate: `approved` (held)** — the doc governs a red-zone release; the owner merges.

@@ -407,3 +407,28 @@ outweighs release speed; about a week of headroom is not a safe ship state.
    Candidate fix: ship the Firebase SDK inside the APK/web bundle (no new dependency, a vendored copy of the pinned SDK).
 **Recommendation (Claude/PM):** schedule 1, 2 and 4 as an "Android durability" project right after this release, before
 Option B's B2; 3 is low priority.
+
+## Task reminders: smallest post-release improvement (TASK-058, pending owner decision, 2026-11-28)
+Source: owner direction 2026-11-28 (Remind step of the North Star). Full read-only assessment:
+`docs/REMINDER_ASSESSMENT_20261128.md` (file:line evidence).
+
+**Finding:** ChronaSense has no task, appointment, deadline, morning or evening reminders today. Its only notifications
+are timer "block complete" pings. Web pings do not reach a locked phone with the tab closed (service-worker
+`setTimeout`). Android native pings use OS alarms, but the plugin import likely fails silently (UNVERIFIED on device).
+The data is reminder-ready: appointments have `startMs`/`timezone`/`durationMinutes`; timed plan items have `when`.
+
+**Options:** Web Push = new infrastructure (scheduler + sender + device tokens + red-zone rules change). Android local
+notifications = keep a sideloaded APK installed and fix the likely import defect first. Calendar = most reliable on a
+locked phone, lowest upkeep. In-app only = fails the requirement.
+
+**Recommended (score: success measure 2 — commitments remembered; no new infrastructure):**
+1. Now, no code (owner): two repeating Google Calendar events, "Open My Day" (07:00) and "Plan tomorrow" (30 min before
+   plan-by), each linking to the app.
+2. Smallest build: an "Add to Google Calendar" link on each future appointment, built from its stored time
+   (`planning-continuity-ui.js`). No server, APK, OAuth, schema or rules change; not red zone. Does NOT sync edits or
+   deletes, cover all plan tasks, or add push/native notifications. Risk: stale/duplicate calendar events after edits.
+3. Separately: a 10-minute device check of native timer pings before relying on the Android path.
+
+**Owner decisions:** calendar-based reminders (yes/no); keep a sideloaded APK on the phone (yes/no); appointments only or
+also timed plan tasks; must morning/evening nudges skip when already planned (needs push or APK); approve item 2 as a
+task. Not built until approved.

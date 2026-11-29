@@ -75,10 +75,11 @@ Open `https://shinyamadasan.github.io/Time-audit/` in the phone's browser and re
 9. Mark one task Done on the phone. **Pass:** it shows Done on the PC within a few seconds, and stays Done after
    reloading the phone.
 10. Add one quick capture on the phone (Brain Dump). **Pass:** it appears on the PC.
-11. Start a timer on the **PC**. **Pass:** the phone shows it running (view-only, with Take over here). Stop it on the
-    PC. **Pass:** one entry on both; the phone shows stopped.
-12. Lock the phone for at least 2 minutes, unlock, reload. **Pass:** no "Timer was running" prompt, no duplicate, no
-    error.
+11. **Live timer check (PC + phone).** On the PC open the live URL and reload it. Start a timer on the **PC**.
+    **Pass:** within a few seconds the phone shows it running (view-only, with Take over here). Wait **at least 2
+    minutes**, then Stop on the PC and reload the PC. **Pass:** exactly one entry with the right start and end, on
+    both devices; the phone shows stopped; the PC shows no "Timer was running" prompt after the reload.
+12. Reload the phone. **Pass:** no prompt, no duplicate, no error.
 13. Open `https://shinyamadasan.github.io/Time-audit/?household=1`. **Pass:** Household My Day shows; Alyssa's card is
     read-only. It shows what she shares, or says she "isn't sharing" or that sharing is unavailable; those are her
     Settings › Partner choices, unchanged by this release, not a failure.
