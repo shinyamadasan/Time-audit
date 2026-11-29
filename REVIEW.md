@@ -1125,3 +1125,69 @@ first review stated.
 ### TASK-054 — must-fix closure (Claude, 2026-11-27)
 Both re-review must-fixes were applied as specified: (1) §5(c)2 now reads `$env:TMP='D:\t'; $env:TEMP='D:\t'` (no TAB character left anywhere in the packet; verified with grep); (2) §5(d) drops the "works even if docs commits landed" claim and adds: if the revert reports conflicts, `git revert --abort`, do not push, ask Claude for a restore-to-tree commit. No other content changed. The re-reviewer verified everything else in 5be4a21 and directed the landing state.
 **Verdict: approved. Gate: `approved` (held)** — this packet governs the merge and rollback of a red-zone storage/accounting release, so the human performs the merge.
+
+---
+
+## TASK-057 review — web-first release path (docs/RELEASE_WEB_PATH_20261128.md, PROJECT.md, TASKS.md) — 2026-11-28
+
+Reviewer: independent Claude sub-agent. Commit under review: `89c208a` (docs only). Read-only on runtime; nothing pushed,
+merged or deployed; no Firebase access.
+
+**Verdict: CHANGES REQUIRED (one must-fix, M1).** Everything else checks out; small wording fixes made in this commit.
+
+### Verified
+- **No CI/gate change.** `.github/workflows/ci.yml` runs on `push` to `main` (and `release/**`, PRs). No job is
+  conditional on Android vs web; the release pins (`RELEASE_WEB_TREE`, `RELEASE_BUNDLE_TREE`, `RELEASE_RULES_SHA256`)
+  are unchanged by the docs-only commits. 14/14 = unit 1 + accounting 3+1 + wider 4+1 + packaged 1 + Conversational
+  Read Worker 1 + rules 1 + release gate 1 (packet §2.1). The doc does not claim Pages is gated by CI; it isn't (no Pages
+  workflow; Pages serves the branch). Added a sentence: Pages publishes regardless, check the push's CI run.
+- **Runtime identity.** `origin/release/queue-20261126-b-rc` = `5da38db`; `git diff --name-only 5da38db HEAD` is `.md` only.
+  Runtime diff `0ff39ec..5da38db` touches `accounting-command.js`, `index.html` (+ `www/` copies), tests, CI, Life Ledger
+  worker; `storage.js`, `sw.js`, `firebase.rules.json`, `household-*` unchanged — matches §1 row 5 and packet §1.2.
+- **Upgrade from 0ff39ec / D-3.** Triage §4.3 and the independent-review section state D-3 is reachable only from a
+  pre-accounting build and the reviewer served 0ff39ec then the candidate on one origin (offline time, offline running
+  session, online running timer: each logged once). `accounting-command.js` has been on `main` since `2188764`
+  (2026-11-03), so live web has been post-accounting for 25 days.
+- **Stale page on a phone.** `sw.js` fetch handler intercepts only `/Sounds/*.mp3`; `activate` deletes `ta3-sw` (app shell
+  retired `bdb479c`, 2026-07-08); `skipWaiting` + `clients.claim`. The only way a phone runs a pre-accounting page is a
+  tab not reloaded since ~Nov 3; stage 1 (open online, sync) covers it. Added "then reload once" to stage 1.
+- **UI strings/flows.** "Take over here" (`index.html:108`), "Timer was running" (`index.html:1698`), Household partner
+  column strictly read-only with "isn't sharing their full daily list…" and an "unavailable … connected on both sides"
+  state (`household-my-day.js:223-250`), Brain Dump is a top-level nav button (`index.html:1117`). Device id is
+  `localStorage['ta3-device-id']` (`storage.js:25`), per origin per browser profile, so a second Chrome profile is a
+  separate device; a second tab is not (the doc correctly says profile).
+- **Rollback** text matches packet §5(d) and §3.10 (revert merge, docs-only check, `sync.bat --check`, push; old version
+  reads and keeps new writes; page-held change lost by reload).
+- **localhost sign-in:** UNVERIFIED here (cannot read Firebase authorized domains). Sign-in is `signInWithPopup`
+  (`storage.js:1294`); the packet §5(c)3 stop rule for `auth/unauthorized-domain` is inherited by reference.
+
+### Must-fix
+- **M1 — steps 11–12 drop the packet §5(c)5 post-push production check and the 2-minute test cannot exercise the
+  recovery prompt.** The heartbeat recovery check fires only on the device whose heartbeat is ≥ 2 min old
+  (`index.html:14459-14470`); in step 11 the PC owns the timer and Stop is immediate, and in step 12 the phone never
+  held a heartbeat, so "no Timer was running prompt" cannot fail there. The packet's desktop production step (Start,
+  wait ≥ 2 min, Stop, reload on the live URL) is silently gone, contrary to "don't weaken required checks". Fix: in
+  step 11 say the PC is on the **live URL** (reload first), wait **at least 2 minutes** before Stop, and check after a PC
+  reload: one entry with the right times, no "Timer was running" prompt. Keep step 12 as a phone reload check or drop it.
+
+### Fixed in this review (wording)
+- Stage 1: reload once after sync (stale-page guard).
+- Step 6: clear `localhost:8000` site data in both profiles (as packet §6 step 11).
+- Stage 3: Pages is not gated by CI; check the push's CI run, red required job = blocker.
+- Steps 13/16: a "not sharing"/unavailable partner card is a sharing setting, not a failure; Alyssa changes nothing.
+  (Avoids a false FAIL and a prompt to change her sharing.)
+
+### Non-blocking notes
+- **PROJECT.md** reads faithfully to the direction as relayed (execution system, workflow, PC vs phone, phone
+  auto-tracking not a priority, success measures). The owner's original message is not in the repo, so the engineering
+  principle bullets ("Avoid endless polishing", "Challenge requests…") could not be checked word for word. Red-zone
+  wording and the Hard Rules pointer are intact. **But** `CLAUDE.md:238` and `AGENTS.md:253` cite "north-star goal #3"
+  for lost time, and old PROPOSALS cite Goals #1–#5; in the new PROJECT.md "#3" is management effort. Repoint those two
+  references to "PROJECT.md engineering principles" in a follow-up OS-doc commit (AGENTS.md is an OS doc).
+- Stage 0 "your own account works too": SMOKETEST creates test entries in real history. Acceptable as the owner's
+  choice; the doc says so implicitly.
+- TASK-057 `files:` lists STATUS.md, which `89c208a` did not change.
+- Alyssa's data: the release changes only local storage handling on whatever device she uses (archive to IndexedDB);
+  no schema/rules change, so her RTDB data is untouched. Stage 1 already includes her devices.
+
+**Gate:** docs-only, but it governs a red-zone release → `approved` (held) once M1 is fixed; never `done`/auto-merge.

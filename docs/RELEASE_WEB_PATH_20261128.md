@@ -44,8 +44,8 @@ Record PASS / FAIL plus the exact on-screen text for any FAIL. Stop at the first
 ### Stage 1 — sync guard, before anything changes (2 minutes per device)
 1. On **every device you and Alyssa use** (PC browsers, phone browsers, and the old Android app if installed), open
    ChronaSense **online** and wait until it shows synced. Check that today's latest entries appear on the PC.
-   If any device shows unsynced or pending entries that don't clear, **stop** and tell Claude. Don't update an old
-   Android app install in this release.
+   Then reload the page once on each browser. If any device shows unsynced or pending entries that don't clear,
+   **stop** and tell Claude. Don't update an old Android app install in this release.
 
 ### Stage 2 — PC, before the push (about 20 minutes)
 2. Packet §5(b) steps 1-3: bring local `main` to `0ff39ec`, run the docs-only guard, merge with a merge commit.
@@ -60,11 +60,12 @@ Record PASS / FAIL plus the exact on-screen text for any FAIL. Stop at the first
    **Pass:** Household My Day shows today's tasks; Done persists after reload; the partner card is read-only (or says
    the partner "isn't sharing their full daily list"). Then open `http://localhost:8000/` without the flag:
    normal My Day.
-6. Clean up: stop `http.server` (Ctrl+C), sign out of the second profile.
+6. Clean up: in both profiles, sign out and clear the `localhost:8000` site data; stop `http.server` (Ctrl+C).
 
 ### Stage 3 — deploy (2 minutes)
 7. Packet §5(c) step 4: `git -C C:/Users/DevLabs-Test/.t3/projects/Time-audit push origin main`. Then wait about
-   10 minutes for GitHub Pages.
+   10 minutes for GitHub Pages. Pages publishes whether or not CI passes: also check that the CI run for this push is
+   green (GitHub → Actions). A failed required job is a release blocker; tell Claude.
 
 ### Stage 4 — phones, on the live site with your real accounts (about 10 minutes each)
 Open `https://shinyamadasan.github.io/Time-audit/` in the phone's browser and reload once (pull down to refresh).
@@ -79,12 +80,14 @@ Open `https://shinyamadasan.github.io/Time-audit/` in the phone's browser and re
 12. Lock the phone for at least 2 minutes, unlock, reload. **Pass:** no "Timer was running" prompt, no duplicate, no
     error.
 13. Open `https://shinyamadasan.github.io/Time-audit/?household=1`. **Pass:** Household My Day shows; Alyssa's card is
-    read-only and shows what she shares.
+    read-only. It shows what she shares, or says she "isn't sharing" or that sharing is unavailable; those are her
+    Settings › Partner choices, unchanged by this release, not a failure.
 
 **Alyssa (her phone, her own account):**
 14. Sign in. My Day loads, and her existing tasks and entries are still there.
 15. Mark one task Done. **Pass:** stays Done after a reload, and shows Done on any other device she uses.
-16. Open the `?household=1` link. **Pass:** Household My Day shows, and your card is read-only.
+16. Open the `?household=1` link. **Pass:** Household My Day shows, and your card is read-only (as in step 13, a "not sharing"/unavailable
+    message is not a failure). She does not need to change any setting.
 
 ### If anything fails after the push
 Stop using the app for new entries on that device, write down the exact text, and tell Claude. If it is a release
