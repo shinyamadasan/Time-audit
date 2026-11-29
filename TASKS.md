@@ -3019,6 +3019,55 @@ result (Nov27): first attempt (exact visualViewport comparison, no allowance) 11
   viewport; final 30/30; mutant (CSS max-height 47.5px margin, i.e. 0.5 px overflow) fails with 672.5000267 vs
   < 672.015625. Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-056/.
 
+### TASK-057 - Web-first release path and phone-browser acceptance (QUEUE-20261126 + B)
+status: review
+owner: claude
+source: owner-direct
+priority: P0
+depends-on: TASK-054
+files: docs/RELEASE_WEB_PATH_20261128.md (new), docs/PROJECT.md (North Star), TASKS.md, STATUS.md
+
+context:
+  Owner message 2026-11-28 ("ChronaSense - Product Direction & Release Execution", section 3): release the qualified
+  candidate on release/queue-20261126-b-rc without restarting it; determine the smallest safe WEB release path using
+  existing tests and evidence; keep Android preserved but do not assume an APK; no weakened or silently bypassed
+  checks, and any web-only gate change needs explicit justification and independent review; concise real-phone browser
+  checks for the owner and Alyssa; preserve accounting durability, Household My Day, existing data and rollback safety;
+  keep Option B (TASK-055) separate. No merge, deploy, Firebase change or gate bypass without explicit owner approval.
+  Docs only (Claude-owned); the runtime stays 5da38db.
+
+acceptance:
+  - [x] Web path reuses packet section 5(b)-(d) unchanged; no CI/gate change (stated with evidence)
+  - [x] Owner and Alyssa phone-browser checks are short, use the live URL after the push, never fill storage on a real account
+  - [x] Pre-push PC checks cover cross-device take-over and Household; sync guard before any change
+  - [x] Release blockers and rollback trigger stated
+  - [ ] Independent review approves (docs-only; gate `approved` held - it governs a red-zone release)
+
+constraints:
+  - No runtime change; `git diff --name-only 5da38db HEAD` must stay `.md` only
+  - No push, merge, deploy or Firebase change
+
+test steps:
+  - [ ] Independent review of every factual claim against packet/evidence/code
+
+### TASK-058 - Reminder capability assessment (read-only) and smallest post-release improvement
+status: todo
+owner: claude
+source: owner-direct
+priority: P1
+depends-on: none (read-only); any resulting implementation task depends on the release merge
+files: none changed by the assessment; report in D:/ChronaSenseQualificationEvidence/20261128-reminders/, conclusions to planning/PROPOSALS.md
+
+context:
+  Owner message 2026-11-28, section 4: read-only assessment of current reminders: what exists, whether it works with
+  the phone locked and ChronaSense closed, what is missing, and whether Web Push, native Android notifications or an
+  existing reminder service is the simplest dependable option (compare reliability, maintenance and friction; do not
+  assume APK or PWA). Do not implement a new reminder system; queue the smallest justified improvement after release.
+
+acceptance:
+  - [ ] Assessment with file:line evidence and UNVERIFIED marks
+  - [ ] One recommended smallest improvement queued for owner approval (PROPOSALS), not built
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
