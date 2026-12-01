@@ -5988,3 +5988,16 @@ tests: focused 6/6, independent race 1/1 and guards 7/7; npm test exit 0 with do
 directory setting. Required 496 and packaged qualification continue on task-059-legacy-sync-fix from
 670a5ee. Existing release pins remain immutable; new artifact pins describe only the private fix branch.
 Phone remains unchanged; no push, merge, deployment or automatic legacy resolution. Assessment remains read-only.
+
+### TASK-059 — exact origin pressure and already-retained array source
+An aggregate-only, consented phone read measured4906726 origin characters (account3770018). At this
+pressure, a serialized empty-cache field makes the existing full legacy input differ from a later partial
+quarantine request, causing another unnecessary full-array copy. Evidence-only b5c551b reproduction
+failed visibility with a native-quota/page-held duplicate; source records remained preserved.
+changed: retainUnconfirmedCompatibilityCaches reuses its validated pending list and skips re-capture
+only for an exact raw array-source string already durable in that account's pending legacy operation.
+History and page-held records do not qualify. No legacy authority, receipt, parsing or session guard changed.
+tests: permanent same six cases strengthened to actual origin pressure and serialized cache semantics;
+no page-held duplicate allowed. Exact-pressure green1/1; fresh independent focused6/6 and guards14/14,
+APPROVE with no must-fix. Full current npm test passes; final496/package qualification continues.
+The original approved release, prior private checkpoint and all red/green evidence remain preserved.

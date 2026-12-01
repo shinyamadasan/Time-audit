@@ -4116,3 +4116,29 @@ is NOT applied by read-only consent. Required496 gate/artifact validation are pe
 Evidence: D:/ChronaSenseQualificationEvidence/20261201-legacy-sync/ (authoritative-entry*, independent-server*,
 phone-state*, large-bootstrap/, final-focused/, independent-fix-review/, qualification-npm-test-final.log).
 No personal source payloads or credentials included in the regression or commit; all synthetic fixtures.
+
+### TASK-059 — final dense-pressure source-retention correction
+Read-only diagnostic returned only aggregate origin/account character counts:4906726/3770018 and53keys;
+no other app records or authentication values copied. This accounts for competing same-origin storage.
+Control: b5c551b with dense filler alone passed. Adding the real serialized [] raw-cache field exposed
+whole-input mismatch: redundant partial quarantine capture944533chars failed natively (attempt5872135),
+committed generation1 but UI empty. Initial/later-PC/reload/reconnect visibility failed; original bytes
+remained retained. Red evidence: dense-check/nonempty-cache-evidence and nonempty-cache-results.
+Correction: exact raw-string dedup ONLY against same-account validated pending legacy queue/intake,
+with unchanged parser/session guards and without treating uncertain facts as confirmed. Permanent six
+cases now use1216000competingchars to compensate for the slightly smaller synthetic account fixture,
+and a serialized empty-redemptions source/cache. Original 2882 cache records and3217 physical records
+remain unchanged; new PC records render once, later updates/reload/reconnect remain correct, legacy
+stays pending and no duplicate becomes page-held. Focused green1/1 (18.3s).
+Fresh independent review: focused6/6 (1.1m), retention/ownership guards14/14; changed bytes/formatting,
+history-only, page-held-only and other-key evidence still capture; malformed/nonarray fail closed;
+foreign-owner envelope/intake rejected. APPROVE, no remaining must-fix. Evidence independent-dense-review/.
+Current-source npm test exits0 (documented D:/t temp environment). Final full required496 rerun and
+new packaged qualification pending here; earlier496/496 and APK/web output belonged to b5c551b,
+not a claim that the partial draft resolved the actual origin-pressure case. Logs are retained.
+Artifact tooling note: initial Android compile succeeded, but inherited PS7 module path blocked the
+builder's Windows PowerShell Archive import. Setting that child process's PSModulePath to its own
+Windows module directory fixed extraction without modifying the builder/tests; b5 package hashes
+matched. Its artifacts remain preserved, and final-source artifacts will be generated separately.
+Phone was only read; no app action/reload/sync/storage mutation, production repair write, deployment,
+source deletion or automatic Keep server version. Actual phone recovery remains pending authorization.

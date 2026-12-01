@@ -3109,25 +3109,24 @@ verification:
   - Assert original retained source survives, server entries display once, status remains honest, and reload/reconnect recover.
   - npm test plus targeted regressions and independent verification; record failures without weakening checks.
 blocker:
-  Authoritative Firebase and independent exact-record re-read confirm the December 2 Chronasense test
-  entry once, active, with an accounting write stamp. Owner explicitly consented to read-only phone
-  inspection; the capture verifies the same Auth UID/database and the target in raw data, but no
-  committed projection (generation 0). Original legacy cache has 2882 records/834299 chars; a retained
-  bootstrap intake has 3217 physical records and about 1.93M chars. Native-quota synthetic tests prove
-  intake-to-envelope duplication exceeds localStorage capacity on BOTH 0ff39ec and 670a5ee.
-  Minimal local hydration fix preserves the entire old intake and legacy sources, then captures a small
-  independent confirmed read using existing hash checks. Its derived physical beforeimage is empty;
-  coherent server data rebuilds it. Further confirmed reads work while the original intake stays stuck.
-  Independent code review APPROVE: focused 6/6, capture/preparation race 1/1, guards 7/7. Final regression
-  includes occupied origin, concurrent and later PC updates, reload/reconnect, exact preservation and
-  honest pending status. npm test passes with the existing release procedure's TMP/TEMP=D:/t (2573
-  passing Node tests, 1 existing skip; custom runner 455/455). Full 496 required gate is running.
-  Parent qualification branch/worktree: task-059-legacy-sync-fix, based on immutable 670a5ee.
-  Remaining: complete required suite/artifact qualification, then request permission to publish the
-  private fix for hosted CI under the owner's standing no-push rule. No push/merge/deploy is authorized.
-  Actual phone was ONLY inspected; recovery/rollout is not authorized by read-only consent. Original
-  phone data and both pinned commits remain unchanged. Do not claim actual phone recovery before an
-  explicitly approved rollout/recovery. Read-only mechanism assessment follows qualification; no refactor.
+  Root cause demonstrated in two local retention stages: importing the old full bootstrap read exceeds
+  quota, and re-capturing an array cache already held in durable legacy quarantine can exceed quota
+  before confirmed data reaches the view. Firebase/independent exact-record verification and consented
+  phone capture confirm matching UID/database and the target in raw data, with generation-zero display.
+  Additional consented aggregate-only capacity read: origin4906726 chars, account3770018 (53 keys).
+  Private checkpoint b5c551b passed496/496 but its lower-pressure fixture missed a second-copy failure.
+  New exact-pressure fixture (1216000 competing chars + serialized [] cache field) reproduced that
+  failure. Current minimal fix also skips ONLY exact array-source bytes already held in validated pending
+  queue/durable intake; it does not acknowledge legacy records, use history/page-held copies as proof,
+  or change parsing/session/heartbeat guards. Old full intake including3217 physical records remains.
+  Fresh independent review APPROVE: real focused6/6 and retention/ownership guards14/14. npm test
+  on current source passes with documented TMP/TEMP=D:/t. Final required496 rerun is active; final
+  packaged artifacts must be rebuilt after the new checkpoint. Prior runs/evidence are preserved.
+  Primary worktree/branch: task-059-legacy-sync-fix, based on immutable670a5ee. No push/merge/deploy
+  authorized; hosted CI needs permission to publish the private fix under the standing no-push rule.
+  Phone inspection consent was READ ONLY: no actual phone recovery, reload or app changes performed.
+  Do not claim actual affected-phone resolution before approved rollout/recovery and post-check.
+  Remaining after local qualification: read-only maintenance assessment; no refactor or next task.
 
 <!-- Paste new tasks above this line. -->
 

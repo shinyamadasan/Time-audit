@@ -123,7 +123,7 @@ for (const ref of refs) for (const concurrent of [false, true]) test(`${ref}: la
     fixture = await builder.evaluate(async ({ raw, physical }) => {
       const coordinator = accountingCoordinator(), owner = roomCode;
       const source = Object.fromEntries(['ta3-entries', 'ta3-focus-redemptions', 'ta3-timer', 'ta3-away-state',
-        'ta3-break-state', 'ta3-focus-timer', 'ta3-heartbeat-ts'].map(key => [key, key === 'ta3-entries' ? raw : null]));
+        'ta3-break-state', 'ta3-focus-timer', 'ta3-heartbeat-ts'].map(key => [key, key === 'ta3-entries' ? raw : key === 'ta3-focus-redemptions' ? '[]' : null]));
       const captured = coordinator.capture({ name: 'legacy-accounting-caches', attribution: 'unproven', source });
       await coordinator.drain();
       const legacy = coordinator.snapshot().queue.find(operation => operation.id === captured.id);
@@ -136,6 +136,7 @@ for (const ref of refs) for (const concurrent of [false, true]) test(`${ref}: la
         [AccountingCommand.BASE + ':' + owner]: JSON.stringify(envelope),
         [AccountingCommand.INTAKE + ':' + owner + ':' + intake.id]: localStorage.getItem(AccountingCommand.INTAKE + ':' + owner + ':' + intake.id)
       };
+      slots['ta3-focus-redemptions:' + owner] = '[]';
       return { slots, legacyId: legacy.id, intakeId: intake.id,
         sizes: { legacyCache: raw.length, envelope: JSON.stringify(envelope).length,
           intake: Object.values(slots)[1].length, physicalRecords: Object.keys(physical).length } };
@@ -201,7 +202,7 @@ for (const ref of refs) for (const concurrent of [false, true]) test(`${ref}: la
   });
   const observations = [];
   try {
-    const slots = concurrent ? { ...fixture.slots, '__synthetic-origin-occupancy': 'x'.repeat(600000) } : fixture.slots;
+    const slots = concurrent ? { ...fixture.slots, '__synthetic-origin-occupancy': 'x'.repeat(1216000) } : fixture.slots;
     await openPhone(phone, phoneContext, world, uid, ref, raw, 'synthetic-phone', slots);
     const verify = async label => {
       await expect.soft.poll(() => phone.evaluate(() => entries.map(entry => entry.id)), { timeout: 8000,
@@ -219,6 +220,7 @@ for (const ref of refs) for (const concurrent of [false, true]) test(`${ref}: la
           nativeQuotaFailures: window.__largeNativeQuotaFailures };
       });
       observations.push({ label, ...state });
+      expect.soft(state.failed, `${label}: no redundant quarantine copy becomes page-held`).toBe(0);
       expect.soft(state.ids.filter(id => id === 202), `${label}: confirmed PC record visible exactly once`).toHaveLength(1);
       const stored = await capture(phone, uid, raw);
       expect.soft(stored.rawPreserved, `${label}: uncertain original source bytes retained`).toBe(true);

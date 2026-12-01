@@ -2618,7 +2618,8 @@ function retainUnconfirmedCompatibilityCaches(coordinator) {
   if (!state.committed) return;
   const knownEntries = [...state.committed.value.entries], knownRedemptions = [...state.committed.value.focusRedemptions];
   const frames = [state.committed.value];
-  for (const operation of [...state.history, ...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)]) {
+  const retained = [...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)];
+  for (const operation of [...state.history, ...retained]) {
     const images = accountingRecordCacheImages(operation);
     knownEntries.push(...images.entries); knownRedemptions.push(...images.redemptions); frames.push(...images.frames);
   }
@@ -2640,7 +2641,10 @@ function retainUnconfirmedCompatibilityCaches(coordinator) {
     const counts = new Map(), byId = new Map();
     for (const item of local) counts.set(String(item.id), (counts.get(String(item.id)) || 0) + 1);
     for (const item of known) { const key = String(item.id); if (!byId.has(key)) byId.set(key, []); byId.get(key).push(item); }
-    if (local.some(record => counts.get(String(record.id)) > 1 || !byId.get(String(record.id))?.some(item => same(item, record)))) unknown[base] = raw;
+    // Already quarantined bytes stay unconfirmed without requiring another full copy to refresh the view.
+    if (local.some(record => counts.get(String(record.id)) > 1 || !byId.get(String(record.id))?.some(item => same(item, record)))
+      && !retained.some(operation => operation.input.name === 'legacy-accounting-caches'
+        && operation.input.source?.[base] === raw)) unknown[base] = raw;
   }
   for (const base of [TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer']) {
     if (base === 'ta3-focus-timer' && typeof focusCompatibilityCache !== 'function') continue;
