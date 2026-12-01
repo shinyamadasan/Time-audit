@@ -3070,6 +3070,65 @@ acceptance:
   - [x] One recommended smallest improvement queued for owner approval (PROPOSALS), not built
 result (Nov28): docs/REMINDER_ASSESSMENT_20261128.md; proposal in planning/PROPOSALS.md "Task reminders". Nothing built.
 
+### TASK-059 - Diagnose retained legacy data blocking second-device sync
+status: blocked
+owner: codex
+source: owner-direct
+priority: P0
+depends-on: none (read-only comparison of production 0ff39ec and held release 670a5ee)
+files: tests/legacy-second-device-sync.spec.js (new synthetic regression); index.html (accounting hydration only if required); storage.js (accounting sync only if required); accounting-command.js only if the proven fix requires it; generated www/ mirrors only if runtime changes; .github/workflows/ci.yml (focused regression registration/count and new runtime artifact pins only); CHANGELOG.md and TEST_REPORT.md append only; this entry.
+context:
+  Owner message 2026-12-01 in the interactive session explicitly authorizes root-cause investigation,
+  synthetic reproduction on 0ff39ec and 670a5ee, smallest necessary local fix if the release does not
+  solve it, and independent verification. PC reports synced; phone browser reports retained legacy
+  source needing resolution and lacks confirmed PC entries. Release remains held and immutable.
+  Owner follow-up in the same session: simplify the incident around the personal-execution North Star.
+  First verify Chronasense test in authoritative Firebase under the correct room using read-only access.
+  Phone inspection only if necessary AFTER server verification, with minimum interaction explained and
+  fresh explicit consent before phone access. Classify remote data, local recovery, or UI projection;
+  fix only the demonstrated cause or safely recover, independently verify with a focused regression,
+  then resume existing release qualification without expansion. After resolution, assess existing sync/
+  recovery mechanisms read-only for necessity versus redundancy/maintenance cost. No refactor,
+  deletion, safeguard weakening, architecture rewrite, or deployment without approval. Routine future
+  releases must not depend on the owner debugging devices. This follow-up governs all remaining work.
+objective:
+  Establish the exact warning and blocked-read cause, compare both pinned versions, and provide the
+  smallest safe recovery or local correction without sacrificing uncertain phone records.
+acceptance:
+  - Confirmed server records become visible on the second device, with no missing/duplicate entries.
+  - Unresolved phone-only records remain preserved, including reload and reconnect.
+  - No false saved/synced status and no bypass or automatic Keep server version.
+  - Both pinned versions are tested with synthetic data; existing release is preferred if sufficient.
+  - Any necessary correction has independent verification and recorded test evidence.
+constraints:
+  - No production data writes, deployment, push, merge, clearing storage, or mutation/replacement of 670a5ee.
+  - Prefer no code change; any local runtime correction stays within the proven accounting sync defect.
+  - Stop and record a blocker for a required schema, security-rule, destructive recovery, or architecture decision.
+verification:
+  - Deterministic loopback synthetic two-device reproduction against exact Git runtime bytes from both pins.
+  - Assert original retained source survives, server entries display once, status remains honest, and reload/reconnect recover.
+  - npm test plus targeted regressions and independent verification; record failures without weakening checks.
+blocker:
+  Authoritative Firebase and independent exact-record re-read confirm the December 2 Chronasense test
+  entry once, active, with an accounting write stamp. Owner explicitly consented to read-only phone
+  inspection; the capture verifies the same Auth UID/database and the target in raw data, but no
+  committed projection (generation 0). Original legacy cache has 2882 records/834299 chars; a retained
+  bootstrap intake has 3217 physical records and about 1.93M chars. Native-quota synthetic tests prove
+  intake-to-envelope duplication exceeds localStorage capacity on BOTH 0ff39ec and 670a5ee.
+  Minimal local hydration fix preserves the entire old intake and legacy sources, then captures a small
+  independent confirmed read using existing hash checks. Its derived physical beforeimage is empty;
+  coherent server data rebuilds it. Further confirmed reads work while the original intake stays stuck.
+  Independent code review APPROVE: focused 6/6, capture/preparation race 1/1, guards 7/7. Final regression
+  includes occupied origin, concurrent and later PC updates, reload/reconnect, exact preservation and
+  honest pending status. npm test passes with the existing release procedure's TMP/TEMP=D:/t (2573
+  passing Node tests, 1 existing skip; custom runner 455/455). Full 496 required gate is running.
+  Parent qualification branch/worktree: task-059-legacy-sync-fix, based on immutable 670a5ee.
+  Remaining: complete required suite/artifact qualification, then request permission to publish the
+  private fix for hosted CI under the owner's standing no-push rule. No push/merge/deploy is authorized.
+  Actual phone was ONLY inspected; recovery/rollout is not authorized by read-only consent. Original
+  phone data and both pinned commits remain unchanged. Do not claim actual phone recovery before an
+  explicitly approved rollout/recovery. Read-only mechanism assessment follows qualification; no refactor.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

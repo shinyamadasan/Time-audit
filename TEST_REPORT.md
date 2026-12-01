@@ -4065,3 +4065,54 @@ The Android write-then-kill row above says localStorage writes killed ≤ 0.8 s 
 listed trials add up to 15 (0 s ×3, 0.2 s ×1, 0.3 s ×3, 0.5 s ×3, 0.7 s ×3, 0.8 s ×2), of which 14 were LOST (the 0.8 s
 pair split 1 lost, 1 kept). Read it as **14 of 15**. The raw evidence (`10-write-then-kill.txt`) and the conclusion
 (a ~0.9 s localStorage commit window; IndexedDB 27 of 27 kept) are unchanged.
+
+## TASK-059 · 2026-12-01
+suite: npx playwright test tests/legacy-second-device-sync.spec.js --workers=1 (exact pinned runtime and rules served from Git; external requests blocked; real loopback RTDB emulator and synthetic auth)
+result: 8 passed, 0 failed (43.8s); 4 cases each on 0ff39ec10508b283aa5bd2b3c608080a6b4fc08c and 670a5ee4b897d6931e9381e05375aeef80b0a08d. Coverage percentage not measured.
+cases: first bootstrap/existing envelope crossed with stale server-subset/uncertain phone-only cache. Separate PC browser actually starts and saves a session, then reports synced. Phone automatically renders all confirmed server entries exactly once BEFORE manual drain/Sync. Full entry-ID set equals server set; original uncertain phone source remains byte-identical, durable and unpublished. Reload/reconnect repeat the assertions. Unresolved phone forceSyncNow returns false and visible sync-pill2 says accounting pending. No Keep server version action is invoked.
+independence: separate Codex agent authored/executed the matrix after owner approved switching from unavailable Claude. Parent separately ran the production first-bootstrap uncertain case: 1 passed (12.6s), evidence under parent-recheck. Prior complete matrix with visible status assertion: 8 passed (44.8s). Intermediate case-sensitive fixture-label failures were harness errors, corrected for existing activity capitalization, not classified as reproduced product defects.
+additional: original accounting-first-start-upgrade old-cache resolution tests passed 2/2 on unchanged working runtime; those historical synthetic tests exercise explicit manual resolution and are not used as evidence for a safe actual-phone resolution. node --check on the new spec and git diff --check pass.
+suite: npm test (unchanged working runtime based on b0bbc6f)
+result: exit 1; chain stops in node test.js: 455 tests, 452 passed, 3 failed. Failures: CLI apply uses reviewed renderer/writer for authorized test vaults; CLI apply preserves stale generated Daily cleanup; CLI apply preserves unmanaged conflicts/identical second apply. All report that Apply requires a real TEST-VAULT.md at the vault root. No runtime fix was made, and these unrelated fixture checks were not weakened. Later chained suites/browser suites did not execute; no full-suite green claim.
+environment: npm ci initially hit the existing Capacitor peer conflict; npm ci --ignore-scripts --legacy-peer-deps succeeded (same peer mode as repository CI). Emulator jar set to C:/Users/DevLabs-Test/.cache/firebase/emulators/firebase-database-emulator-v4.11.2.jar. No dependency manifest/lockfile edits.
+evidence: D:/ChronaSenseQualificationEvidence/20261201-legacy-sync/SYNTHETIC-VERIFICATION.md; eight synthetic observation JSON files; playwright-complete/.last-run.json; parent-recheck/.
+untested: actual phone contents/account/build, actual PC server receipt for Chronasense test (December 2, 2:43 AM), and the cause of its absence on the actual phone. Both screenshots show December 2. T3 browser has no accessible actual tab. No actual profile/token/production data inspected. No runtime change, pinned-commit modification, deploy, schema/rules change, clearing, or safeguard bypass. Synthetic success does not prove the owner problem solved or release deployment sufficient. TASK-059 blocked on minimum actual-state evidence; release stays held.
+
+### TASK-059 — same-account confirmation and read-only reader checks
+Owner now confirms both account emails match; no sign-out or account changes. Same account/date mismatch
+is ruled out for the supplied entry, while its actual phone absence remains unreproduced.
+Prepared evidence-only read-phone-state.mjs. Node --self-test passes source-byte preservation and auth/other-account
+exclusion checks. --browser-self-test passes in real headless Chromium with storage mutation methods and fetch
+replaced by throwing traps: raw source remains identical, failed page-held captures and legacy jobs are copied,
+auth storage excluded, localStorage unchanged. node --check passes. Initial CDP throwOnSideEffect experiment
+rejected browser storage reads; no actual device was accessed. The final reader uses reviewed read-only code,
+validated with mutation/network traps, rather than claiming V8 can enforce purity for native browser getters.
+adb devices -l found no connected devices. Actual-device invocation has not run. Script uses only local USB
+DevTools transport and closes that connection without closing/reloading the app tab; forwards removed in finally.
+No production fetch, app runtime patch, sync, recovery selection, storage clear, deploy or pinned-commit change.
+
+### TASK-059 — authoritative/consented actual-state diagnosis and fix checkpoint
+Server: exact target record read from the Auth-mapped room and independently re-read; active December 2
+entry at 02:43:35–02:44:55 Asia/Manila, stamp/revision 1. No production writes. After explicit consent,
+USB capture selected the visible matching-account tab; another ChronaSense tab was left untouched.
+Target is in its raw entry image, confirmed projection is absent, display empty, online and all 4 SDK
+sources seen. Shared raw-image attribution caveat and exact entry ID/date matching are documented.
+Native-quota red: synthetic 2882-record cache 834671 chars (actual 834299), old envelope 944809,
+bootstrap intake 1909501 with3217 physical records. Native QuotaExceededError on envelope import:
+attempted total5599520 chars. Both production and release fail only visibility; original sources stay
+durable and no false synced status. Pinned baseline evidence remains outside Git.
+Green: final focused suite on the release-based fix6/6 (59.2s), including occupied-origin+actual concurrent
+PC update during capture/preparation, subsequent PC update, reload/reconnect and full original-input
+preservation. Independent frozen focused6/6 (44.6s), precise race1/1 (11.7s), guard probes7/7. First draft
+race failed visibility only; corrected by clearing ONLY the NEW read's derived physical image. A prior
+test-source-stream/ZIP infrastructure error during source edits was disclosed and rerun with frozen source.
+Full npm test: final frozen-runtime run exit0 using documented TMP/TEMP=D:/t. Prior run on D:/t totals
+2574 Node tests:2573 passed,0 failed,1 existing skip; custom455/455. Default C: temp run failed unrelated
+Obsidian safety fixtures; unchanged tests pass under the existing release environment. Logs preserved.
+Lint:0 errors,172 existing warnings. www111-file parity, rules builder and functions shared checks pass.
+Self-review: focused change, existing helpers, no new state/schema/handlers, unchanged timer/timeline hard
+rules; independent review supports code ship, pending required/artifact/release gates. Actual phone fix
+is NOT applied by read-only consent. Required496 gate/artifact validation are pending at this checkpoint.
+Evidence: D:/ChronaSenseQualificationEvidence/20261201-legacy-sync/ (authoritative-entry*, independent-server*,
+phone-state*, large-bootstrap/, final-focused/, independent-fix-review/, qualification-npm-test-final.log).
+No personal source payloads or credentials included in the regression or commit; all synthetic fixtures.

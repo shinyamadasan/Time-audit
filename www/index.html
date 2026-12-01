@@ -3358,21 +3358,40 @@ function accountingConfirmedRead(raw, base, pending) {
   return { raw: view, evidence: Object.keys(held).length ? { heldOwnPostImages: held } : null };
 }
 
-function hydrateAccounting() {
+async function hydrateAccounting() {
   const coordinator = accountingCoordinator();
   if (!coordinator) return Promise.resolve(false);
   if (window._accountingLegacyLoadError) return Promise.resolve(false);
   if (window._accountingSourcesSeen?.size !== 4) return Promise.resolve(false);
+  const context = cloneUndoValue(accountingIdentity());
   const pending = accountingHasPending();
-  if ([...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured),
-    ...(coordinator.failedCaptureCount(roomCode) ? coordinator.failedCaptures(roomCode) : [])]
-    .some(operation => operation.input.name === 'hydrate-accounting')) return accountingOutcome(coordinator.drain());
+  let retryBootstrap = false;
+  const reads = () => [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured),
+    ...coordinator.failedCaptures(roomCode)].filter(operation => operation.input.name === 'hydrate-accounting');
+  if (reads().length) {
+    const result = await accountingOutcome(coordinator.drain());
+    if (!TimeAckCore.same(context, accountingIdentity())) return false;
+    const stuck = new Set(coordinator.stuckCaptures().map(item => item.id));
+    const held = reads();
+    // A large first read can fit in intake but not fit a second time during envelope import.
+    // Keep that original untouched; a small, independently captured confirmed read can populate
+    // the view beside it. Existing hash-checked references verify live inputs before preparation.
+    retryBootstrap = held.length > 0 && held.every(operation =>
+      stuck.has(operation.id) && operation.phase === 'captured' && !operation.dependsOn
+      && operation.input.confirmedOnly === true && operation.input.frame && operation.input.sourceCaches
+      && !hydrateHasRefs(operation.input.frame) && !hydrateHasRefs(operation.input.sourceCaches));
+    if (!retryBootstrap) return result;
+  }
   const committed = coordinator.snapshot().committed;
-  const ref = !committed && accountingCompactionFlags().refFirstHydrate
+  const frame = committed ? null : captureAccountingFrame();
+  // This new bootstrap read has no confirmed physical beforeimage; the original intake keeps
+  // its complete old image. Rebuild this derived SDK cache from the coherent server read.
+  if (retryBootstrap && frame) frame.physicalEntries = {};
+  const ref = !committed && (retryBootstrap || accountingCompactionFlags().refFirstHydrate)
     ? record => Object.fromEntries(Object.entries(record).map(([field, value]) => [field, hydrateRef(value)])) : record => record;
   return accountingOutcome(coordinator.submit({ name: 'hydrate-accounting',
     confirmedOnly: pending,
-    frame: committed ? null : ref(captureAccountingFrame()), sourceCaches: committed ? null : ref(Object.fromEntries(
+    frame: frame ? ref(frame) : null, sourceCaches: committed ? null : ref(Object.fromEntries(
       ['ta3-entries', 'ta3-focus-redemptions', TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer', 'ta3-heartbeat-ts']
         .map(base => [base, localStorage.getItem(accountLocalKey(base))]))) }));
 }

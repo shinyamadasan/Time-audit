@@ -19,7 +19,7 @@ defaults:
     shell: bash
 
 env:
-  # The accounting release suite: 442 mandatory cases plus the F1, start-stamp, pass-through, timeout and first-start upgrade specs (490).
+  # Existing 490 accounting cases plus six retained-source/second-device sync regressions.
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -31,12 +31,13 @@ env:
     tests/accounting-status-passthrough.spec.js
     tests/accounting-timeout-diagnostics.spec.js
     tests/accounting-first-start-upgrade.spec.js
-  MANDATORY_COUNT: 490
+    tests/legacy-second-device-sync.spec.js
+  MANDATORY_COUNT: 496
   # Every other browser spec (74 files). Only failures recorded in scripts/ci-known-failures.json are tolerated; they are reported.
   WIDER_COUNT: 1111
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules.
-  RELEASE_WEB_TREE: 2cec5b191d5f496f5e13af3e9c0d2904829846e54762cd0d50fc7d5c3ee26f2c
-  RELEASE_BUNDLE_TREE: f8b9fc7819bf54b304d0f1413ae0bc541b2fa5b5140520c6a0c598b9c1f8afa5
+  RELEASE_WEB_TREE: 07704594a494834064f283bf781709715bdd3e26d215394d018eb0a16a904623
+  RELEASE_BUNDLE_TREE: 0a3b8fcd721b918ba25966db5092d935bddd4f88b3e6dd53ae9b940cabb3e549
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

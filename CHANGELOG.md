@@ -5955,3 +5955,36 @@ deviations:
 - No push, merge, PR or deploy. No Firebase rules, config, credentials or production data.
 
 -> TASK-052 `review`.
+
+## TASK-059 — investigation checkpoint (branch: task-059-legacy-sync)
+changed:
+  - tests/legacy-second-device-sync.spec.js (187-line synthetic two-device comparison; no runtime change)
+  - TASKS.md (owner-direct investigation contract and specific unresolved actual-device blocker)
+tests: exact production 0ff39ec and held release 670a5ee, 4 cases each, all 8 pass; parent independently reran the production uncertain-cache case, 1 pass. npm test stops at 3 unrelated Obsidian CLI fixture failures (see TEST_REPORT).
+findings: legacyCachesOnServer refuses to retire unproven legacy evidence; retained legacy commands report legacy-source-needs-resolution. hydrateAccounting and the coordinator's confirmed-only read permit confirmed server records to update independently of that safeguard. All synthetic confirmed entries appeared automatically and exactly once, while the original uncertain phone source stayed durable and unpublished through reload/reconnect. The actual missing-PC-entry symptom was not reproduced; the warning alone does not establish its cause.
+blockers: real PC screenshot identifies Chronasense test on December 2 at 2:43 AM; phone screenshot has the same date. Need account match and minimum safe actual-state evidence before proposing a correction. No justified runtime patch or proven release-only recovery yet.
+deviations: none; no production access/data writes, clearing, automatic Keep server version, push, merge or deploy. Release 670a5ee and production comparison pin 0ff39ec unchanged. Claude verifier unavailable due to usage limit; owner explicitly authorized independent Codex verification instead.
+→ status set to `blocked` in TASKS.md; deployment remains held.
+
+### TASK-059 — actual-device capture prepared
+Owner confirmed matching account emails with no account changes; both screenshots show December 2.
+No runtime changes justified by the synthetic results. Prepared an evidence-only local CDP reader under
+D:/ChronaSenseQualificationEvidence/20261201-legacy-sync/read-phone-state.mjs to copy account-scoped
+ChronaSense source bytes, page-held captures, displayed entries and the last received SDK entry image.
+It invokes no app actions, sync, navigation, reload, storage mutation or page network request, and excludes
+Firebase auth storage. Actual phone is not connected (adb device list empty). Task remains blocked on
+physical/debug access to the existing phone tab. No further account/date interview or release action.
+
+### TASK-059 — demonstrated quota cause; minimal fix under qualification
+Authoritative Firebase and independent re-read confirm the exact December 2 entry. The consented phone
+capture shows received raw data but no committed display, with a large old bootstrap intake. Synthetic
+native localStorage quota reproduces the empty view on production and held release; no injected quota.
+changed: hydrateAccounting only (and www mirror), plus a six-case focused regression and additive
+mandatory CI registration/count 490 -> 496. Original source/intake bytes remain preserved. The fix
+reuses existing confirmed reads/hash references, fences account changes, bounds retries, and rebuilds
+the new read's derived physical image from coherent server data. No schema or coordinator rewrite.
+review: independent APPROVE; draft mutable-image race was caught, corrected and locked into regression.
+tests: focused 6/6, independent race 1/1 and guards 7/7; npm test exit 0 with documented D:/t temporary
+directory setting. Required 496 and packaged qualification continue on task-059-legacy-sync-fix from
+670a5ee. Existing release pins remain immutable; new artifact pins describe only the private fix branch.
+Phone remains unchanged; no push, merge, deployment or automatic legacy resolution. Assessment remains read-only.
