@@ -4142,3 +4142,42 @@ Windows module directory fixed extraction without modifying the builder/tests; b
 matched. Its artifacts remain preserved, and final-source artifacts will be generated separately.
 Phone was only read; no app action/reload/sync/storage mutation, production repair write, deployment,
 source deletion or automatic Keep server version. Actual phone recovery remains pending authorization.
+
+### TASK-059 — final local qualification and maintenance assessment · 2026-12-01
+Qualified runtime: cc012ac4b9af82cd790816c0a56b8c2aa95215ca (separate branch based on immutable670a5ee).
+Final mandatory suite:496 passed,0 failed,0 skipped; packaged suite:62 passed,0 failed,0 skipped.
+Full npm test: exit0;2574 Node tests,2573 passed,0 failed,1 existing skip; custom runner455/455.
+Uses existing release TMP/TEMP=D:/t environment; earlier unrelated default-temp failures remain recorded.
+Independent Codex APPROVE: focused6/6 and retention/ownership guards14/14. Source outside the two
+bootstrap functions unchanged vs670a5ee; root/www equal,111-file parity, unchanged rules and shared
+checks pass. No UI/handler/schema/architecture changes. Existing timer/timeline/heartbeat guards
+unchanged. Self-review: smallest demonstrated correction using existing helpers, no new persistent
+state or abstraction; code ship recommendation yes, subject to hosted gates and approved rollout.
+Web tree:4c1bb4fb6941f9c8ea1f64eb54c47729c8432d93f38f6e706fc4b719b9859150.
+Android bundle:e64ec46b488a15242c37b42ec8c5ee1a57b753ba92d25ebad7303fafc03c9066.
+Debug APK:46c3dfe29e2aaab4083b17fad762c6d9feed413e51e583a2f2f1a387620f9de0;6225982bytes.
+Evidence root:D:/ChronaSenseQualificationEvidence/20261201-legacy-sync/.
+Final evidence:mandatory-final-gate.log,packaged-final-gate.log,qualification-npm-test-dense-final.log,
+artifact-build-dense-final.log,qa-static-dense-final.json,independent-dense-review/final-review.json.
+Build manifest remains tied to code checkpointcc012ac; a later notes-only checkpoint does not change
+any qualified runtime/artifact bytes. Original release670a5ee and prior checkpointb5c551b preserved.
+
+Read-only maintenance assessment (no implementation or new tasks):
+- Necessary: account/owner fencing; authoritative server validation; durable pending originals;
+  acknowledgement-gated confirmed/synced status; crash recovery; verified archive-before-prune under
+  the current storage model. Each protects against lost time, cross-account writes or false success.
+- Realtime SDK listeners and coherent REST inspection serve different purposes (arrival vs validated
+  committed view). This incident does not establish that either can safely be removed.
+- Demonstrated excessive cost: full payload duplication across compatibility caches, durable intake,
+  envelope and history. The redundant re-quarantine of exact already-retained source bytes is fixed.
+  Legacy quarantine is necessary while unproven data exists, but its indefinite compatibility burden
+  should end only through a separately approved, verified migration. No automatic retirement is safe.
+- Future simplification candidate: eliminate repeated full payload storage using the existing separately
+  planned storage work. This is an assessment, not authorization to begin that work or rewrite the model.
+- Routine release checks should use automated same-profile upgrades with realistic origin occupancy,
+  offline/reconnect and retained legacy fixtures, plus server-first diagnostics. These six regressions
+  are now additive mandatory CI checks. No gate was removed or weakened; wider1111 count unchanged.
+- Remaining live acceptance: approved deployment/recovery and exact-ID phone post-check. Synthetic
+  tests prove the correction, not that the unchanged phone is already repaired. No more owner technical
+  investigation is needed at this point. Hosted CI has not run for this private candidate; publication
+  requires owner approval under the standing no-push rule. Deployment remains separately held.

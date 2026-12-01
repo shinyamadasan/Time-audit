@@ -6001,3 +6001,14 @@ tests: permanent same six cases strengthened to actual origin pressure and seria
 no page-held duplicate allowed. Exact-pressure green1/1; fresh independent focused6/6 and guards14/14,
 APPROVE with no must-fix. Full current npm test passes; final496/package qualification continues.
 The original approved release, prior private checkpoint and all red/green evidence remain preserved.
+
+### TASK-059 — final local qualification; rollout remains held
+Code checkpoint: cc012ac4b9af82cd790816c0a56b8c2aa95215ca on task-059-legacy-sync-fix, based on unchanged670a5ee.
+Final current-source gates: mandatory496/496 and packaged62/62, zero failures/skips; npm test exits0.
+Independent Codex review APPROVE, focused6/6 plus14 retention/ownership guards. Web and Android
+artifacts rebuilt from the final code; expected CI tree hashes match. Synthetic fixtures contain no
+personal records. Actual phone remains unchanged under read-only consent; no claim of live recovery.
+Read-only maintenance assessment recorded in TEST_REPORT.md; no refactor or additional task started.
+Blocker: permission to publish the private fix branch for hosted CI, followed by remaining hosted
+qualification and separately approved rollout/recovery. No push, merge or deployment performed.
+TASK-059 remains blocked because actual affected-phone acceptance requires that approved rollout.

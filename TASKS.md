@@ -3109,24 +3109,24 @@ verification:
   - Assert original retained source survives, server entries display once, status remains honest, and reload/reconnect recover.
   - npm test plus targeted regressions and independent verification; record failures without weakening checks.
 blocker:
-  Root cause demonstrated in two local retention stages: importing the old full bootstrap read exceeds
-  quota, and re-capturing an array cache already held in durable legacy quarantine can exceed quota
-  before confirmed data reaches the view. Firebase/independent exact-record verification and consented
-  phone capture confirm matching UID/database and the target in raw data, with generation-zero display.
-  Additional consented aggregate-only capacity read: origin4906726 chars, account3770018 (53 keys).
-  Private checkpoint b5c551b passed496/496 but its lower-pressure fixture missed a second-copy failure.
-  New exact-pressure fixture (1216000 competing chars + serialized [] cache field) reproduced that
-  failure. Current minimal fix also skips ONLY exact array-source bytes already held in validated pending
-  queue/durable intake; it does not acknowledge legacy records, use history/page-held copies as proof,
-  or change parsing/session/heartbeat guards. Old full intake including3217 physical records remains.
-  Fresh independent review APPROVE: real focused6/6 and retention/ownership guards14/14. npm test
-  on current source passes with documented TMP/TEMP=D:/t. Final required496 rerun is active; final
-  packaged artifacts must be rebuilt after the new checkpoint. Prior runs/evidence are preserved.
-  Primary worktree/branch: task-059-legacy-sync-fix, based on immutable670a5ee. No push/merge/deploy
-  authorized; hosted CI needs permission to publish the private fix under the standing no-push rule.
-  Phone inspection consent was READ ONLY: no actual phone recovery, reload or app changes performed.
-  Do not claim actual affected-phone resolution before approved rollout/recovery and post-check.
-  Remaining after local qualification: read-only maintenance assessment; no refactor or next task.
+  Proven local quota/projection defect; authoritative Firebase contains the exact December 2 target
+  and consented phone capture confirms the correct UID/database and received target, with no committed
+  projection. Both immutable production0ff39ec and held release670a5ee reproduce the large-bootstrap
+  visibility failure. Original source/intake bytes remain durable, including3217 physical records.
+  Separate fix code checkpoint cc012ac4b9af82cd790816c0a56b8c2aa95215ca (based on670a5ee) changes
+  ONLY hydrateAccounting and retainUnconfirmedCompatibilityCaches plus the www mirror. Compact
+  confirmed refresh and exact durable-source reuse avoid duplicate quota pressure without resolving
+  uncertain legacy records. Independent Codex APPROVE: focused6/6 and ownership/retention guards14/14.
+  Final local qualification PASS: mandatory496/496, packaged62/62, npm test exit0 with documented
+  TMP/TEMP=D:/t; parity111 files, rules/shared checks and static scope checks pass. Prior failed/draft
+  evidence is retained. Final build manifest/code commit cc012ac; CI pins match produced artifacts.
+  Primary worktree/branch: task-059-legacy-sync-fix. Original task-059-legacy-sync worktree is preserved.
+  Read-only maintenance assessment recorded in TEST_REPORT.md; no refactor or next task started.
+  Remaining: owner permission to publish this separate branch for hosted CI (standing no-push rule),
+  then required hosted gates and separately approved rollout/recovery with actual-phone post-check.
+  Phone inspection consent was READ ONLY: no phone reload, recovery choice or app changes performed.
+  Actual affected-phone resolution is NOT yet established; uncertain legacy warning may remain valid.
+  No push, merge, deployment, production repair write, clearing or modification of670a5ee authorized.
 
 <!-- Paste new tasks above this line. -->
 
