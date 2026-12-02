@@ -3129,7 +3129,7 @@ blocker:
   No push, merge, deployment, production repair write, clearing or modification of670a5ee authorized.
 
 ### TASK-060 - Household My Day as the normal home page
-status: codex
+status: review
 owner: codex
 source: owner-direct
 priority: P1
