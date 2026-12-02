@@ -35,7 +35,8 @@ async function open(browser, who = 'me', {viewport, clock, taskCount = 5} = {}) 
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, route => route.abort());
   await page.goto(env.url(who));
   await page.waitForFunction(uid => localStorage.getItem('household-preview-seeded:' + uid) === '1', PEOPLE[who].uid, {timeout: 30000});
-  await expect(page.locator('#household-mine li')).toHaveCount(taskCount, {timeout: 15000});
+  await expect.poll(() => page.evaluate(() => PlanAuthority.items(PlanAuthority.current()).length), {timeout: 15000}).toBe(taskCount);
+  await expect(page.locator('#household-mine')).toBeVisible();
   return {context, page, outside};
 }
 async function connectMeal(page, email, password = MEAL.password) {
@@ -44,13 +45,14 @@ async function connectMeal(page, email, password = MEAL.password) {
   await form.getByLabel('Meal Prep password').fill(password);
   await form.getByRole('button', {name: 'Connect Meal Prep'}).click();
 }
+const ownTask = (page, title) => page.locator('#household-mine .household-task:visible,#household-next:visible').filter({has: page.getByText(title, {exact: true})});
 const partnerCard = page => page.locator('#household-partner');
 const foodCard = page => page.locator('#household-food');
 
 test('normal home URL: own tasks, Alyssa’s shared tasks and food after sign-in', async ({browser}) => {
   const {context, page, outside} = await open(browser);
   expect(new URL(page.url()).searchParams.has('household')).toBe(false);
-  await expect(page.locator('#household-mine li')).toHaveCount(5);
+  await expect.poll(() => page.evaluate(() => PlanAuthority.items(PlanAuthority.current()).length)).toBe(5);
   await expect(partnerCard(page).getByRole('heading')).toHaveText('Alyssa (demo)’s daily tasks');
   await expect(partnerCard(page).locator('li')).toHaveCount(5);
   await expect(partnerCard(page).locator('li', {hasText: 'Book the vet'})).toContainText('Done');
@@ -60,7 +62,9 @@ test('normal home URL: own tasks, Alyssa’s shared tasks and food after sign-in
   await connectMeal(page, PEOPLE.me.email);
   const meals = foodCard(page).locator('ul').nth(0).locator('li');
   await expect(meals).toHaveText([/Lentil curry1 day left1 portion · fridge/, /Chicken and rice4 days left4 portions · fridge/, /Vegetable soup58 days left2 portions · freezer/]);
-  await expect(foodCard(page).locator('ul').nth(1).locator('li')).toHaveText([/Eggs6 pieces/, /Rice2 kg/, /Spinach1 bag/]);
+  await expect(foodCard(page).locator('.household-pantry')).toHaveCount(0);
+  await expect(foodCard(page)).not.toContainText('Quantity unknown');
+  await expect(foodCard(page).getByRole('link', {name: 'Open Meal Prep'})).toHaveAttribute('href','https://shinyamadasan.github.io/Meal-Prep/');
   await expect(foodCard(page)).not.toContainText('Old pasta bake');
   await expect(foodCard(page)).not.toContainText('Finished stew');
   await expect(foodCard(page)).not.toContainText('Used-up flour');
@@ -70,7 +74,7 @@ test('normal home URL: own tasks, Alyssa’s shared tasks and food after sign-in
 
 test('own Start, Stop and Mark done use the existing handlers; one entry is logged and state survives reload', async ({browser}) => {
   const {context, page} = await open(browser, 'me', {clock: true});
-  const row = page.locator('#household-mine li', {hasText: 'Review the budget'});
+  const row = ownTask(page, 'Review the budget');
   await row.getByRole('button', {name: 'Start: Review the budget'}).click();
   await expect(row).toContainText('Tracking now');
   await expect.poll(() => page.evaluate(() => running && typeof currentTaskPlanItemId === 'string')).toBe(true);
@@ -83,15 +87,15 @@ test('own Start, Stop and Mark done use the existing handlers; one entry is logg
   await row.getByRole('button', {name: 'Mark done: Review the budget'}).click();
   await expect(row).toContainText('Done');
   await page.reload();
-  await expect(page.locator('#household-mine li', {hasText: 'Review the budget'})).toContainText('Done', {timeout: 15000});
-  await page.locator('#household-mine li', {hasText: 'Review the budget'}).getByRole('button', {name: 'Reopen: Review the budget'}).click();
+  await expect(ownTask(page, 'Review the budget')).toContainText('Done', {timeout: 15000});
+  await ownTask(page, 'Review the budget').getByRole('button', {name: 'Reopen: Review the budget'}).click();
   await context.close();
 });
 
 test('Alyssa’s changes reach my dashboard live; her Settings › Partner consent removes and restores the full list', async ({browser}) => {
   const me = await open(browser, 'me');
   const her = await open(browser, 'alyssa');
-  await her.page.locator('#household-mine li', {hasText: 'Pick up groceries'}).getByRole('button', {name: 'Mark done: Pick up groceries'}).click();
+  await ownTask(her.page, 'Pick up groceries').getByRole('button', {name: 'Mark done: Pick up groceries'}).click();
   await expect(partnerCard(me.page).locator('li', {hasText: 'Pick up groceries'})).toContainText('Done', {timeout: 15000});
   await her.page.evaluate(() => { const t = PlanAuthority.current(); PlanAuthority.addItem({destination: t, item: createPlanItem('Call mum', '19:00', 'task')}); refreshAuthoritativePlanSurfaces(); });
   await expect(partnerCard(me.page).locator('li')).toHaveCount(6, {timeout: 15000});
@@ -109,7 +113,7 @@ test('Alyssa’s changes reach my dashboard live; her Settings › Partner conse
   await expect(partnerCard(me.page).locator('li')).toHaveCount(6, {timeout: 15000});
   await her.page.evaluate(() => showView('today'));
   // Tidy for later tests.
-  await her.page.locator('#household-mine li', {hasText: 'Pick up groceries'}).getByRole('button', {name: 'Reopen: Pick up groceries'}).click();
+  await ownTask(her.page, 'Pick up groceries').getByRole('button', {name: 'Reopen: Pick up groceries'}).click();
   await her.context.close(); await me.context.close();
 });
 
@@ -163,7 +167,8 @@ test('Meal Prep: live inventory updates, own-account-only rules, mismatched acco
   await expect(foodCard(page).locator('li')).toHaveCount(0);
   await connectMeal(page, PEOPLE.me.email);
   await expect(foodCard(page)).toContainText('Lentil curry');
-  // ChronaSense sign-out ends the Meal Prep session too.
+  // ChronaSense sign-out ends the Meal Prep session and hides any other account's page-only draft.
+  await page.locator('#command-capture-text').fill('Private unsent thought');
   // A broken unrelated panel must not postpone account cleanup until the refresh interval.
   await page.clock.install();
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
@@ -179,6 +184,8 @@ test('Meal Prep: live inventory updates, own-account-only rules, mismatched acco
     };
   });
   expect(afterSignOut).toEqual({food: 0, partner: 0});
+  await expect(page.locator('#command-capture-text')).toHaveValue('');
+  await expect(page.locator('#command-capture-text')).toBeDisabled();
   await expect(foodCard(page).locator('li')).toHaveCount(0, {timeout: 10000});
   await expect(partnerCard(page).locator('li')).toHaveCount(0);
   await context.close();
@@ -199,13 +206,15 @@ test('secondary tools stay reachable and the layout holds at 360px', async ({bro
   const {context, page} = await open(browser, 'me', {viewport: {width: 360, height: 800}});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   for (const id of ['household-mine', 'household-partner', 'household-food']) await expect(page.locator(`#${id}`)).toBeVisible();
-  await expect(page.locator('#timeline-section')).toBeVisible();
-  await page.locator('#household-secondary > summary').click();
   await expect(page.locator('#timeline-section')).toBeHidden();
   const tools = page.getByRole('navigation', {name: 'My Day tools'});
-  await tools.getByRole('button', {name: 'Time tracking'}).click();
+  await tools.getByRole('button', {name: 'Timeline & tracking'}).click();
   await expect(page.locator('#household-secondary')).toHaveAttribute('open', '');
-  await tools.getByRole('button', {name: 'Plan Tomorrow'}).click();
+  await expect(page.locator('#timeline-section')).toBeVisible();
+  await tools.getByRole('button',{name:'Log past time',exact:true}).click();
+  await expect(page.locator('#retro-overlay')).toHaveClass(/open/);
+  await page.evaluate(()=>closeModal('retro-overlay'));
+  await page.locator('#household-planning').getByRole('button', {name: 'Plan Tomorrow'}).click();
   await expect(page.locator('#plan-tomorrow-overlay')).toHaveClass(/open/);
   await context.close();
 });
@@ -217,7 +226,8 @@ test('QA regression: Start works for every own task, including ones the timeline
     for (let i = 1; i <= 12; i++) PlanAuthority.addItem({destination: t, item: createPlanItem(`Bulk ${i}`, '', 'task')});
     refreshAuthoritativePlanSurfaces();
   });
-  await expect(page.locator('#household-mine li')).toHaveCount(17);
+  await expect.poll(() => page.evaluate(() => PlanAuthority.items(PlanAuthority.current()).length)).toBe(17);
+  await page.locator('#household-rest > summary').click();
   const rendered = await page.evaluate(() => [...document.querySelectorAll('#timeline-section [data-plan-item-id]')]
     .some(row => PlanAuthority.items(PlanAuthority.current()).find(i => i.id === row.dataset.planItemId)?.task === 'Bulk 12'));
   const row = page.locator('#household-mine li', {hasText: 'Bulk 12'});
@@ -232,7 +242,7 @@ test('QA regression: Start works for every own task, including ones the timeline
     PlanAuthority.saveItems(t, PlanAuthority.rawItems(t).map(i => /^Bulk /.test(i.task) ? stampPlanItemMutation({...i, deleted: true}) : i));
     refreshAuthoritativePlanSurfaces();
   });
-  await expect(page.locator('#household-mine li')).toHaveCount(5);
+  await expect.poll(() => page.evaluate(() => PlanAuthority.items(PlanAuthority.current()).length)).toBe(5);
   await context.close();
 });
 
@@ -244,6 +254,7 @@ test('QA regression: a Meal Prep sign-in resumes after reload, and keyboard focu
   await expect(foodCard(page)).toContainText('Lentil curry', {timeout: 15000});
   await expect(foodCard(page).getByRole('form', {name: 'Connect Meal Prep'})).toHaveCount(0);
 
+  await page.locator('#household-rest > summary').click();
   const markDone = page.getByRole('button', {name: 'Mark done: Water the plants'});
   await markDone.focus();
   await page.keyboard.press('Enter');
@@ -260,19 +271,19 @@ const appNext = page => page.evaluate(() => {
   const id = todayGuidedAction().planItemId || getNextPlanItem(t)?.id;
   return items.find(i => i.id === id && !i.done)?.task || null;
 });
-test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach every column, no overflow', async ({browser}) => {
+test('mobile: Do First drives Start/Stop/Done and partner follows priorities without overflow', async ({browser}) => {
   // Keep the partner publisher connected while asserting her live name and section link.
   const peer = await open(browser, 'alyssa', {taskCount: 6});
   try {
   for (const width of [360, 390, 820]) {
     const {context, page} = await open(browser, 'me', {viewport: {width, height: 800}});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const next = page.getByRole('region', {name: 'Up next', exact: true});
+    const next = page.getByRole('region', {name: 'Do first', exact: true});
     const expected = await appNext(page);
     expect(expected).toBeTruthy();
     await expect(next.locator('.household-next-title')).toHaveText(expected);
-    await expect(page.locator('#household-mine li.is-next')).toContainText(expected);
-    const box = await next.getByRole('button', {name: /^Start .*\(Up next\)$/}).boundingBox();
+    expect(await page.locator('#household-mine li:visible').allTextContents()).not.toEqual(expect.arrayContaining([expect.stringContaining(expected)]));
+    const box = await next.getByRole('button', {name: /^Start:/}).boundingBox();
     expect(box.y + box.height).toBeLessThan(800); // Start is on the first screen
     expect(box.height).toBeGreaterThanOrEqual(44);
     await expect(partnerCard(page).getByRole('heading')).toHaveText('Alyssa (demo)’s daily tasks').catch(async error => {
@@ -283,10 +294,11 @@ test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach 
       });
       throw error;
     });
-    for (const [label, id] of [['My tasks', 'household-mine'], ['Alyssa', 'household-partner'], ['Food', 'household-food']]) {
-      await page.getByRole('navigation', {name: 'Household sections'}).getByRole('button', {name: new RegExp(`^${label}`)}).click();
-      await expect.poll(() => page.evaluate(i => { const t = document.getElementById(i).getBoundingClientRect().top; return t >= -1 && t < innerHeight - 150; }, id)).toBe(true);
-    }
+    const mineBox = await page.locator('#household-mine').boundingBox();
+    const partnerBox = await page.locator('#household-partner').boundingBox();
+    if (width <= 768) expect(partnerBox.y).toBeGreaterThanOrEqual(mineBox.y + mineBox.height);
+    else expect(Math.abs(partnerBox.y - mineBox.y)).toBeLessThan(2);
+    await expect(page.locator('#household-partner-body > ul li').first()).toBeVisible();
     // Every task control is a touch target of at least 44px.
     const small = await page.evaluate(() => [...document.querySelectorAll('#household-dashboard button')]
       .filter(b => b.offsetParent && (b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44)).map(b => b.getAttribute('aria-label') || b.textContent));
@@ -294,22 +306,22 @@ test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach 
     await context.close();
   }
   const {context, page} = await open(browser, 'me', {viewport: {width: 390, height: 844}, clock: true});
-  const next = page.getByRole('region', {name: 'Up next', exact: true});
+  const next = page.getByRole('region', {name: 'Do first', exact: true});
   const first = await appNext(page);
-  await next.getByRole('button', {name: `Start ${first} (Up next)`}).click();
-  await expect(next).toContainText('Tracking now');
-  await expect(page.locator('#household-mine li', {hasText: first})).toContainText('Tracking now');
+  await next.getByRole('button', {name: `Start: ${first}`} ).click();
+  await expect(page.locator('#household-timer')).toBeVisible();
+  await expect(page.locator('#household-timer')).toContainText(first);
   await page.clock.fastForward('02:05');
-  await next.getByRole('button', {name: `Stop ${first} (Up next)`}).click();
+  await page.locator('#household-timer').getByRole('button', {name: 'Stop', exact: true}).click();
   await expect.poll(() => page.evaluate(() => running)).toBe(false);
   // After Stop the app may pick a different next task (e.g. one now due); Up Next follows it.
   const after = await appNext(page);
   await expect(next.locator('.household-next-title')).toHaveText(after);
-  await next.getByRole('button', {name: `Mark ${after} done (Up next)`}).click();
-  await expect(page.locator('#household-mine li', {hasText: after})).toContainText('Done', {timeout: 15000});
+  await next.getByRole('button', {name: `Mark done: ${after}`} ).click();
+  await expect.poll(() => page.evaluate(task => PlanAuthority.items(PlanAuthority.current()).find(i => i.task === task)?.done, after)).toBe(true);
   await expect(next.locator('.household-next-title')).not.toHaveText(after);
-  await page.locator('#household-mine li', {hasText: after}).getByRole('button', {name: `Reopen: ${after}`}).click();
-  await expect(page.locator('#household-mine li', {hasText: after})).not.toContainText('Done', {timeout: 15000});
+  await page.getByRole('button', {name: `Reopen: ${after}`, exact: true}).click();
+  await expect.poll(() => page.evaluate(task => PlanAuthority.items(PlanAuthority.current()).find(i => i.task === task)?.done, after)).toBe(false);
   await context.close();
   } finally { await peer.context.close(); }
 });
@@ -317,16 +329,16 @@ test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach 
 test('QA regression: keyboard Start keeps focus on Stop; idle minutes do not rebuild live lists; no duplicate surfaces', async ({browser}) => {
   const {context, page} = await open(browser, 'me', {viewport: {width: 360, height: 780}, clock: true});
   await expect(page.locator('#household-secondary #accountability-details')).toHaveCount(1);
-  const row = page.locator('#household-mine li', {hasText: 'Call the bank'});
+  const row = ownTask(page, 'Call the bank');
   await row.getByRole('button', {name: 'Start: Call the bank'}).focus();
   await page.keyboard.press('Enter');
-  await expect(row.getByRole('button', {name: 'Stop: Call the bank'})).toBeFocused();
+  await expect(page.locator('#household-timer').getByRole('button', {name: 'Stop', exact: true})).toBeFocused();
   await expect(page.locator('#timer-current-task')).toBeHidden();
   await expect(page.locator('#switch-btn')).toBeHidden();
   await page.clock.fastForward('02:05');
   await page.keyboard.press('Enter');
   await expect.poll(() => page.evaluate(() => running)).toBe(false);
-  await expect(row.getByRole('button', {name: 'Start: Call the bank'})).toBeFocused();
+  await expect(page.locator('#household-next button').first()).toBeFocused();
 
   await page.evaluate(() => {
     globalThis.__liveRebuilds = 0;
@@ -335,7 +347,7 @@ test('QA regression: keyboard Start keeps focus on Stop; idle minutes do not reb
   });
   await page.clock.fastForward('03:00');
   expect(await page.evaluate(() => globalThis.__liveRebuilds)).toBe(0);
-  await expect(partnerCard(page).locator('.household-stamp')).toContainText(/updated \d+ min ago/);
+  await expect(partnerCard(page).locator('.household-stamp')).toContainText(/Last shared update: \d+ min ago/);
   await context.close();
 });
 
@@ -343,8 +355,173 @@ test('QA regression: keyboard Start keeps focus on Stop; idle minutes do not reb
 test('existing household bookmark still opens the same home', async ({browser}) => {
   const {context, page} = await open(browser);
   await page.goto(env.url() + '?household=1');
-  await expect(page.locator('#household-mine li')).toHaveCount(5);
+  await expect.poll(() => page.evaluate(() => PlanAuthority.items(PlanAuthority.current()).length)).toBe(5);
   await expect(page.locator('#household-partner')).toBeVisible();
   await expect(page.locator('#household-food')).toBeVisible();
   await context.close();
+});
+
+test('execution hierarchy: task areas stay open, followed by commitments and capture at desktop and mobile sizes', async ({browser}) => {
+  const {context,page} = await open(browser);
+  for (const width of [1440,820,390,360]) {
+    await page.setViewportSize({width,height:900});
+    const boxes = await page.evaluate(() => Object.fromEntries(['household-planning','household-mine','household-partner','household-remember','command-capture-form','household-food']
+      .map(id => {const r = document.getElementById(id).getBoundingClientRect();return [id,{x:r.x,y:r.y,bottom:r.bottom,width:r.width}];})));
+    expect(boxes['household-planning'].bottom).toBeLessThanOrEqual(boxes['household-mine'].y);
+    if (width>768) expect(Math.abs(boxes['household-mine'].y-boxes['household-partner'].y)).toBeLessThan(2);
+    else expect(boxes['household-partner'].y).toBeGreaterThanOrEqual(boxes['household-mine'].bottom);
+    expect(boxes['household-remember'].y).toBeGreaterThanOrEqual(Math.max(boxes['household-mine'].bottom,boxes['household-partner'].bottom));
+    expect(boxes['command-capture-form'].y).toBeGreaterThan(boxes['household-remember'].y);
+    expect(boxes['household-food'].y).toBeGreaterThan(boxes['command-capture-form'].y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if (width===1440 || width===390) await page.screenshot({path:test.info().outputPath(`execution-${width}.png`),fullPage:true});
+  }
+  await expect(page.locator('#household-secondary')).not.toHaveAttribute('open','');
+  await expect(page.locator('#household-mine')).toBeVisible();
+  await expect(page.locator('#household-partner')).toBeVisible();
+  await expect(page.locator('#command-priorities')).toBeHidden();
+  await expect(page.locator('#household-planning-status')).toContainText(/Tomorrow: (Planned|Not planned|Open day)/);
+  const expectedStreak = await page.evaluate(() => planningStreakForDisplay()?.current);
+  await expect(page.locator('#household-planning-status')).toContainText(`${expectedStreak}-day planning streak`);
+  await page.locator('#command-capture-text').fill('Unsubmitted thought');
+  await page.evaluate(() => HouseholdMyDay.refresh());
+  await expect(page.locator('#command-capture-text')).toHaveValue('Unsubmitted thought');
+  await page.locator('#command-capture-text').press('Enter');
+  await expect(page.locator('#command-capture-status')).toContainText('Captured');
+  await expect(page.locator('#command-capture-text')).toHaveValue('');
+  await page.screenshot({path:test.info().outputPath('execution-phone.png'),fullPage:true});
+  await context.close();
+});
+
+test('unplanned timer is always visible in the persistent strip, including after reload', async ({browser}) => {
+  const {context,page} = await open(browser,'me',{clock:true});
+  await page.locator('#household-planning').getByRole('button',{name:'Start timer',exact:true}).click();
+  await page.locator('#hero-task-input').fill('Unplanned execution proof');
+  await page.locator('#hero-task-input').press('Enter');
+  await expect(page.locator('#household-timer')).toContainText('Unplanned execution proof');
+  await expect(page.locator('#household-timer').getByRole('button',{name:'Stop',exact:true})).toBeVisible();
+  await page.clock.fastForward('02:05');
+  await expect(page.locator('#household-timer-elapsed')).not.toBeEmpty();
+  await page.reload();
+  await expect(page.locator('#household-timer')).toContainText('Unplanned execution proof');
+  await page.locator('#household-timer').getByRole('button',{name:'Stop',exact:true}).click();
+  await expect.poll(() => page.evaluate(() => running)).toBe(false);
+  await expect(page.locator('#household-timer')).toBeHidden();
+  expect(await page.evaluate(() => entries.filter(e=>!e.deleted&&e.activity==='Unplanned execution proof').length)).toBe(1);
+  await context.close();
+});
+
+test('date-only and earlier commitments stay separate from priorities, never create a plan or expose noon', async ({browser}) => {
+  const {context,page} = await open(browser);
+  const before = await page.evaluate(() => PlanAuthority.rawItems(PlanAuthority.current()));
+  const ids = await page.evaluate(() => {
+    const tz = settings.timezone, date = getDateInTZ(Date.now(),tz);
+    const results = [CommitmentsRepository.create({title:'Date-only deadline proof',date,precision:'date',timezone:tz}),
+      CommitmentsRepository.create({title:'Earlier appointment proof',date:'2020-01-01',time:'09:00',timezone:tz})];
+    if(results.some(r=>!r.ok))throw Error(JSON.stringify(results));
+    HouseholdMyDay.refresh();return results.map(r=>r.record.id);
+  });
+  await expect(page.locator('#household-remember')).toContainText('Date-only deadline proof');
+  await expect(page.locator('#household-remember')).toContainText('Date only');
+  await expect(page.locator('#household-remember')).not.toContainText('12:00');
+  await expect(page.locator('#household-remember')).toContainText('earlier commitment');
+  expect(await page.evaluate(() => PlanAuthority.rawItems(PlanAuthority.current()))).toEqual(before);
+  await page.evaluate(ids=>{for(const id of ids)CommitmentsRepository.remove(id);HouseholdMyDay.refresh();},ids);
+  await context.close();
+});
+
+test('empty plan stays empty while existing unfinished carry is suggested and requires explicit adoption', async ({browser}) => {
+  const {context,page}=await open(browser);
+  const saved=await page.evaluate(()=>{
+    const t=PlanAuthority.current(),prior=PlanAuthority.previous(t);
+    const original={today:PlanAuthority.rawItems(t),prior:PlanAuthority.rawItems(prior)};
+    PlanAuthority.saveItems(prior,[createPlanItem('Explicit carry proof','','priority')]);
+    const at=Math.max(Date.now(),...original.today.map(i=>i.updatedAt||0))+1;
+    PlanAuthority.saveItems(t,PlanAuthority.rawItems(t).map(i=>stampPlanItemMutation({...i,deleted:true},at)));refreshAuthoritativePlanSurfaces();return original;
+  });
+  await expect.poll(()=>page.evaluate(()=>PlanAuthority.items(PlanAuthority.current()).length)).toBe(0);
+  await expect(page.locator('#household-next')).toContainText('Nothing planned');
+  await expect(page.locator('#unfinished-carry')).toContainText('Explicit carry proof');
+  await page.evaluate(()=>HouseholdMyDay.refresh());
+  expect(await page.evaluate(()=>PlanAuthority.items(PlanAuthority.current()).length)).toBe(0);
+  await page.locator('#unfinished-carry').getByRole('button',{name:'Add to today: Explicit carry proof',exact:true}).click();
+  expect(await page.evaluate(()=>PlanAuthority.items(PlanAuthority.current()).filter(i=>i.task==='Explicit carry proof').length)).toBe(1);
+  await page.evaluate(saved=>{
+    const t=PlanAuthority.current();
+    for(const [target,original] of [[t,saved.today],[PlanAuthority.previous(t),saved.prior]]) {
+      const at=Math.max(Date.now(),...PlanAuthority.rawItems(target).map(i=>i.updatedAt||0),...original.map(i=>i.updatedAt||0))+1;
+      const rows=new Map(PlanAuthority.rawItems(target).map(i=>[i.id,stampPlanItemMutation({...i,deleted:true},at)]));
+      for(const item of original)rows.set(item.id,stampPlanItemMutation({...item},at));
+      PlanAuthority.saveItems(target,[...rows.values()]);
+    }
+    refreshAuthoritativePlanSurfaces();
+  },saved);
+  await context.close();
+});
+
+test('tracking strip uses existing Break, Away and Focus state rather than the prior work label or clock', async ({browser}) => {
+  const {context,page}=await open(browser,'me',{clock:true});
+  const task=ownTask(page,'Review the budget');
+  await task.getByRole('button',{name:'Start: Review the budget'}).click();
+  await expect.poll(()=>page.evaluate(()=>running)).toBe(true);
+  await page.clock.fastForward('02:05');
+  expect(await page.evaluate(()=>startBreak(5))).toBe(true);
+  await page.evaluate(()=>HouseholdMyDay.refresh());
+  await expect(page.locator('#household-timer strong')).toHaveText('Break');
+  await expect(page.locator('#household-timer-elapsed')).toHaveText(/Remaining/);
+  expect(await page.locator('#household-timer-elapsed').textContent()).toBe('Remaining '+await page.locator('#break-countdown-text').textContent());
+  await page.locator('#household-timer').getByRole('button',{name:'End break',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>running&&!breakActive)).toBe(true);
+  await page.clock.fastForward('02:05');
+  await page.locator('#household-timer').getByRole('button',{name:'Stop',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>running)).toBe(false);
+  await page.evaluate(()=>startAway('Walk'));
+  await page.clock.fastForward('02:05');
+  await page.evaluate(()=>HouseholdMyDay.refresh());
+  await expect(page.locator('#household-timer strong')).toHaveText('Walk');
+  expect(await page.locator('#household-timer-elapsed').textContent()).toBe(await page.locator('#hero-away-elapsed').textContent());
+  await page.locator('#household-timer').getByRole('button',{name:'Back to work',exact:true}).click();
+  await expect.poll(()=>page.evaluate(()=>awayActive)).toBe(false);
+  await page.evaluate(()=>enterFocusMode({task:'Focus strip proof',autoStart:true}));
+  await expect.poll(()=>page.evaluate(()=>focusModeOn)).toBe(true);
+  await page.clock.fastForward('02:05');
+  await page.evaluate(()=>{hideFocusOverlay();HouseholdMyDay.refresh();});
+  await expect(page.locator('#household-timer strong')).toHaveText('Focus strip proof');
+  expect(await page.locator('#household-timer-elapsed').textContent()).toBe('Remaining '+await page.locator('#focus-countdown').textContent());
+  await page.locator('#household-timer').getByRole('button',{name:'Open focus',exact:true}).click();
+  await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
+  await page.evaluate(()=>confirmExitFocus());
+  await expect.poll(()=>page.evaluate(()=>focusModeOn)).toBe(false);
+  await context.close();
+});
+
+test('partner incomplete tasks remain visible, completed tasks collapse, and previous-day payload is never today', async ({browser}) => {
+  const {context,page}=await open(browser);
+  const saved=await env.rtdb.read(`uid_${PEOPLE.alyssa.uid}/shared`);
+  const rows=saved.partnerView.today.dailyTasks;
+  await expect(page.locator('#household-partner-body > ul > li')).toHaveCount(rows.filter(i=>!i.done).length);
+  await expect(page.locator('#household-partner-body')).toContainText(`${rows.filter(i=>i.done).length} of ${rows.length} shared tasks completed`);
+  await expect(page.locator('#household-partner-body .household-completed')).not.toHaveAttribute('open','');
+  await expect(page.locator('#household-partner .household-stamp')).toContainText('Last shared update:');
+  const stale=structuredClone(saved);
+  stale.publisher.dateKey='2000-01-01';stale.today.dateKey='2000-01-01';stale.partnerView.today.dateKey='2000-01-01';
+  try {
+    await env.rtdb.seed(`uid_${PEOPLE.alyssa.uid}/shared`,stale);
+    await expect(page.locator('#household-partner-body')).toContainText('no current-day shared update');
+    await expect(page.locator('#household-partner li')).toHaveCount(0);
+  } finally {await env.rtdb.seed(`uid_${PEOPLE.alyssa.uid}/shared`,saved);await context.close();}
+});
+
+test('ready-food list is bounded even with more prepared meals and pantry is never rendered', async ({browser}) => {
+  const {context,page}=await open(browser);
+  const data=FOOD.me();
+  data.cookedMeals.push({...data.cookedMeals[0],id:'extra-ready',name:'Extra ready meal'});
+  try {
+    await mealPut(env.meal.me.uid,data);
+    await connectMeal(page,PEOPLE.me.email);
+    await expect(page.locator('#household-food .household-meals li')).toHaveCount(3);
+    await expect(page.locator('#household-food .household-pantry')).toHaveCount(0);
+    await expect(page.locator('#household-food')).not.toContainText('Eggs');
+    await expect(page.locator('#household-food').getByRole('link',{name:'Open Meal Prep'})).toHaveAttribute('target','_blank');
+  } finally {await mealPut(env.meal.me.uid,FOOD.me());await context.close();}
 });

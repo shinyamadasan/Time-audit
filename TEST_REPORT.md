@@ -4267,3 +4267,46 @@ npm test exit0,lint exit0,112file parity PASS. Independent Standards/Spec APPROV
 ### TASK060 artifact environment limitation
 Source70f90c1. Offline default cache missing dependencies; old cache class-loading failure; fresh C cache build fails transforming D:SDK android-36/android.jar with device-not-exist433. Failed logs preserved in .release-artifacts/task-060-compat-full,r2,r3. No local APK pass claimed.
 Expected webtree6fd06209dcfcaa7a3136dde3e14ad2c95be62142de8ffd9af445d362e0cb1e56 from Git-exported bytes;bundleb9577c5009cb5208c71914851a37018922eeaf405d509c85108925dcb5c0ca76 from prior verified actualAPK tree substituting exactly2changed runtime Gitblobs. Prior actualbundle independently rehashed equals priorpin. Required hosted build MUST produce actualartifacts,verify bothpins and packaged62. Rules/counts/baseline/gatesunchanged. No Androidinstallation.
+
+## TASK-061 · 2026-12-02
+suite: real-SDK Household Playwright suite, focused account-switch regressions, npm test, lint, runtime parity.
+result: Household19/19 PASS (household-r8.json/log,57.3s); account-switch18/18 PASS (account-switch-r1-gate.log);
+npm test exit0; lint0errors/172existingwarnings (lint-r3.log);112-file root/www parity PASS;diff-check PASS.
+coverage: no percentage measured. Synthetic identities only; every external data/auth request blocked.
+Verified normal URL, Do First deduplication, Start/Stop/Done/reload, large-plan task access, partner live
+updates/consent/revocation/reciprocal rules, separate Meal Prep identity/refusal/outage/reload, sign-out
+cleanup during injected unrelated render failure, private unsent capture hidden on sign-out, keyboard
+focus, no idle list rebuilding, mobile360/390/820 and desktop1440 ordering/overflow/touch targets,
+original capture submission and unsubmitted text preservation across refresh, tomorrow planning/streak,
+collapsed timeline and past-log access, unplanned timer/reload/one entry, date-only and earlier commitments
+without planning mutation or fabricated noon, explicit unfinished carry adoption, Break/Away/Focus strip
+identity and native clock/return controls, stale partner payload removal, prepared food bound3/no pantry.
+Screenshots: household-r8-results/household-my-day-execution-a165e-at-desktop-and-mobile-sizes-chromium/
+execution-1440.png and execution-390.png. Visual inspection confirmed compact single execution surface.
+
+Independent review: separate Standards and Spec agents reviewed against4170c5f and TASK061 contract.
+Both identified one remaining blocker: non-work strip inherited the ordinary task/elapsed. Resolved locally
+using existing mode-specific DOM clocks and existing Focus/Break/Away handlers; four focused mode/state
+cases PASS (modes-r1), then final full19/19 PASS. Earlier idle Start timer finding also resolved by existing
+chooseTodayWork() and new unplanned timer integration test. Findings were fixed by implementer; no claim
+of a separate reviewer approval of the later fix. No other source-level safety/ownership blocker reported.
+Self-review after fixes: code health PASS; would ship UI YES subject independent release gates/approval.
+QA: core accounting/storage/Focus/timeline algorithms/auth/rules unchanged; index only asset versions;
+original handlers/forms and account fences reused; safety status dock remains outside collapsed tools;
+commitment ownership/formatting uses existing authorities, page-only drafts introduce no persistent store.
+
+Failure history retained: r1 interrupted after2passes while obsolete task-row selector waited; r2 9pass/1fail
+with erroneous scalar assertion on a locator list,6notrun; r3 13pass/1fail idle input hidden,2notrun;
+r4 14pass/1fail date-only legacy day missing,1notrun; r5 15pass/1fail empty-plan fixture,3notrun;
+r6 6pass/1fail deprecated hidden log wrapper assertion,12notrun; r7 15pass/1fail empty-plan fixture with
+future mutation stamps from earlier clock-driven cases,3notrun. r8 is full final19/19,0failed/0skipped.
+Fixture deletion now uses existing tombstones and newer per-item mutation stamps; omission correctly
+never deletes synced tasks. Tests now open the intended rest/completed controls where presentation changed.
+No accounting/identity assertions, timeouts, release gates, baseline failure list or production records changed.
+
+untested: real-account/device acceptance of new UI and full hosted release qualification for new bytes.
+CI artifact pins still identify production4170c5f; release metadata/artifact qualification remains necessary
+before any deployment, not bypassed here. No push/merge/deploy/Android install or live account/data access.
+All source/evidence preserved. Nudge CORE P1 follow-up recorded only in TASK061: dependable consent-based
+specific task delivery remains unresolved/separate; retained generic nudge is labelled live encouragement.
+Evidence root:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/.

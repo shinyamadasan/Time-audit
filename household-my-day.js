@@ -2,8 +2,8 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  timerRunsForPlanItem, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder */
-// Household My Day is the default My Day home. Three columns over existing authorities:
+  timerRunsForPlanItem, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+// Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
 //                       only when the partner opted in. Read only.
@@ -18,6 +18,8 @@
   const ownerEmail = () => (typeof currentUser !== 'undefined' && currentUser && currentUser.email) || '';
   const viewerZone = () => (typeof settings !== 'undefined' && settings.timezone) || Intl.DateTimeFormat().resolvedOptions().timeZone;
   let mounted = false;
+  let captureOwner;
+  const captureDrafts = new Map(); // Page-only drafts: never transfer an account's unsent thought to another account.
   const node = (tag, text, className) => {
     const el = document.createElement(tag);
     if (text != null) el.textContent = text;
@@ -30,47 +32,156 @@
   };
   function details(target) {
     byId('household-secondary').open = true;
-    byId(target)?.scrollIntoView({block:'start'});
+    const destination = byId(target);
+    for (let el = destination; el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true;
+    destination?.scrollIntoView({block:'start'});
   }
-  const SECTIONS = [['mine','My daily tasks','My tasks'],['partner','Partner’s daily tasks','Partner'],['food','Available food at home','Food']];
   function mount() {
     const today = byId('view-today'), overview = byId('command-overview');
     if (!today || !overview) return false;
     today.classList.add('household-enabled'); document.body.classList.add('household-on');
     const root = node('section'); root.id = 'household-dashboard'; root.setAttribute('aria-label','Household My Day');
-    // Up Next: the one task to act on now, with its Start/Stop and Done controls in thumb reach.
-    const next = node('section',null,'household-next'); next.id = 'household-next';
-    next.setAttribute('aria-label','Up next'); next.setAttribute('aria-live','polite'); root.append(next);
-    // Phone: one tap to any of the three sections (they stack on a narrow screen).
-    const jump = node('nav',null,'household-jump'); jump.setAttribute('aria-label','Household sections');
-    for (const [id,,short] of SECTIONS) {
-      const link = node('button',null,'household-jump-link'); link.type = 'button'; link.id = `household-jump-${id}`;
-      link.append(node('span',short,'household-jump-name'), node('span','','household-jump-count'));
-      link.addEventListener('click', () => byId(`household-${id}`)?.scrollIntoView({block:'start', behavior:'smooth'}));
-      jump.append(link);
-    }
-    root.append(jump);
-    const grid = node('div', null, 'household-grid'); root.append(grid);
-    for (const [id,title] of SECTIONS) {
-      const card = node('section',null,'command-tile ol-day household-card'); card.id = `household-${id}`;
+    const header = node('div',null,'household-planning'); header.id = 'household-planning';
+    const status = node('span'); status.id = 'household-planning-status';
+    header.append(status, action('Plan Tomorrow', () => openPlanTomorrow()),
+      action('Start timer', () => { details('up-next'); globalThis.chooseTodayWork(); }, 'ghost'));
+    root.append(header);
+    const timer = node('section',null,'household-timer'); timer.id = 'household-timer';
+    timer.setAttribute('aria-label','Active tracking'); timer.hidden = true; root.append(timer);
+    const grid = node('div',null,'household-grid'); root.append(grid);
+    for (const [id,title] of [['mine','My priorities'],['partner','Partner’s shared tasks']]) {
+      const card = node('section',null,'command-tile household-card'); card.id = `household-${id}`;
       const heading = node('h2',title); heading.id = `${card.id}-title`; card.setAttribute('aria-labelledby',heading.id);
-      const body = node('div'); body.id = `${card.id}-body`; body.setAttribute('aria-live','polite'); card.append(heading,body); grid.append(card);
+      if (id === 'mine') {
+        const first = node('section',null,'household-next'); first.id = 'household-next'; first.setAttribute('aria-label','Do first');
+        card.append(heading, first);
+      } else card.append(heading);
+      const body = node('div'); body.id = `${card.id}-body`; body.setAttribute('aria-live','polite'); card.append(body); grid.append(card);
     }
-    const toolbar = node('nav', null, 'household-toolbar'); toolbar.setAttribute('aria-label','My Day tools');
-    toolbar.append(action('Time tracking', () => details('up-next')),
-      action('Brain Dump', () => showView('braindump')), action('Plan Tomorrow', () => openPlanTomorrow()));
+    const remember = node('section',null,'command-tile household-remember'); remember.id = 'household-remember';
+    remember.setAttribute('aria-label','Don’t forget'); root.append(remember);
+    // Move the original capture form, preserving its handler, focus and any unsaved text.
+    byId('command-preparation-state')?.parentElement.classList.add('household-legacy-summary');
+    const captureForm = byId('command-capture-form');
+    if (captureForm) {
+      captureForm.parentElement.classList.add('household-legacy-summary');
+      const capture = node('section',null,'command-tile household-capture');
+      capture.append(node('h2','Quick capture'),captureForm,byId('command-capture-status')); root.append(capture);
+    }
+    const foodCard = node('section',null,'command-tile household-card'); foodCard.id = 'household-food';
+    const foodHeading = node('h2','Food at home'); foodHeading.id = 'household-food-title';
+    foodCard.setAttribute('aria-labelledby',foodHeading.id);
+    const foodBody = node('div'); foodBody.id = 'household-food-body'; foodBody.setAttribute('aria-live','polite');
+    foodCard.append(foodHeading,foodBody); root.append(foodCard);
+    const toolbar = node('nav',null,'household-toolbar'); toolbar.setAttribute('aria-label','My Day tools');
+    toolbar.append(action('Timeline & tracking', () => details('timeline-section')),
+      action('Log past time', () => globalThis.openRetroLog()),
+      action('Brain Dump', () => showView('braindump')), action('Review day', () => globalThis.openReview()));
     root.append(toolbar);
-    const secondary = node('details'); secondary.id = 'household-secondary'; secondary.open = true;
-    secondary.append(node('summary','Time tracking, planning and day details'));
-    overview.before(root, secondary);
-    for (const id of ['command-overview','timeline-section','needs-you','intelligence-panel','so-far','unfinished-carry','planning-streak','accountability-details']) {
-      const el = byId(id); if (el && !secondary.contains(el)) secondary.append(el);
+    const secondary = node('details'); secondary.id = 'household-secondary';
+    secondary.append(node('summary','Timeline, tracking, planning and other tools'));
+    overview.before(root,secondary);
+    for (const id of ['status-banner','day-bar','daily-summary','command-overview','timeline-details','log-time-details','yesterday-review-prompt','intelligence-panel','so-far','accountability-details',
+      'calendar-plan-section','operational-plan-section','planning-continuity-section','bd-plan-tray','today-commitments','unfinished-recovery-section']) {
+      const el = byId(id); if (el) secondary.append(el);
     }
+    // Safety nudges stay outside collapsed tools. The existing empty-plan carry actions stay explicit.
+    const needs = byId('needs-you'); if (needs) remember.after(needs);
+    const carry = byId('unfinished-carry'); if (carry) byId('household-mine').append(carry);
     return true;
   }
-  function jumpCount(id, text) {
-    const el = byId(`household-jump-${id}`)?.querySelector('.household-jump-count');
-    if (el && el.textContent !== text) el.textContent = text;
+  function captureAccount() {
+    const input = byId('command-capture-text'), form = byId('command-capture-form');
+    if (!input || !form) return;
+    const account = owner();
+    if (captureOwner !== undefined && account !== captureOwner) {
+      captureDrafts.set(captureOwner,input.value);
+      input.value = captureDrafts.get(account) || '';
+      byId('command-capture-status').textContent = '';
+    }
+    captureOwner = account;
+    input.disabled = !account;
+    form.querySelector('button').disabled = !account;
+  }
+  function planningAndTimer() {
+    const status = byId('household-planning-status');
+    let prepared = null, streak = null, target = null;
+    if (owner()) {
+      target = globalThis.PlanAuthority?.upcoming();
+      if (target) prepared = PlanAuthority.preparation(target);
+      try { streak = globalThis.planningStreakForDisplay?.(); } catch { /* unavailable is honest */ }
+    }
+    const preparation = !owner() ? 'Sign in to plan' : !target ? 'Tomorrow: checking plan…'
+      : prepared?.intentionalBlank ? 'Tomorrow: Open day' : prepared ? 'Tomorrow: Planned' : 'Tomorrow: Not planned';
+    status.textContent = `${preparation}${streak ? ` · ${streak.current}-day planning streak` : owner() ? ' · Planning streak unavailable' : ''}`;
+    const bar = byId('household-timer'), remote = getActiveTimerOwnerSnapshot();
+    const shell = byId('up-next')?.dataset.state;
+    const active = owner() && (remote || running || focusModeOn || ['away','break'].includes(shell)
+      || byId('today-action-sub')?.textContent === 'Started offline — waiting to sync');
+    bar.hidden = !active || !isViewingToday();
+    const idle = byId('household-planning').querySelector('button:last-child'); idle.hidden = !!active;
+    if (!active) { bar.replaceChildren(); delete bar.dataset.renderKey; return; }
+    const guided = todayGuidedAction();
+    const mode = remote ? 'remote' : focusModeOn ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
+    const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
+      : mode === 'away' ? byId('hero-away-label')?.textContent || 'Away' : mode === 'break' ? 'Break'
+      : byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
+    const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
+      : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
+      : byId('today-action-sub')?.textContent || 'Tracking now';
+    if (changed(bar,[owner(),title,state,!!remote])) {
+      const account = owner();
+      const guard = fn => () => { if (owner() === account && isViewingToday()) return fn(); refresh(); };
+      const text = node('div',null,'household-timer-copy');
+      text.append(node('strong',title),node('span',state,'household-item-meta'));
+      const elapsed = node('span','', 'household-timer-elapsed'); elapsed.id = 'household-timer-elapsed'; text.append(elapsed);
+      bar.append(text);
+      // Dispatch through the existing primary control or native Stop, never a second timer path.
+      if (remote) bar.append(action('Take over', guard(() => byId('active-device-takeover-btn')?.click())));
+      else if (mode === 'work' && (running || state.includes('waiting to sync'))) bar.append(action('Stop', guard(async () => {
+        const focused = bar.contains(document.activeElement);
+        try { await stopAndLog(); } catch (err) { showToast(err.message); }
+        refresh();
+        if (focused) byId('household-next').querySelector('button')?.focus({preventScroll:true});
+      }), 'primary'));
+      else if (mode === 'away') bar.append(action('Back to work',guard(() => globalThis.toggleAway()),'primary'));
+      else if (mode === 'break') bar.append(action('End break',guard(() => globalThis.endBreak()),'primary'));
+      else if (mode === 'focus') bar.append(action('Open focus',guard(() => globalThis.enterFocusMode()),'primary'));
+      bar.append(action('Tracking tools', () => details('up-next'),'ghost'));
+    }
+    const elapsed = mode === 'remote' ? '' : mode === 'away' ? byId('hero-away-elapsed')?.textContent
+      : mode === 'focus' ? `Remaining ${byId('focus-countdown')?.textContent || '—'}`
+      : mode === 'break' ? `Remaining ${byId('break-countdown-text')?.textContent || '—'}` : byId('hero-elapsed')?.textContent;
+    byId('household-timer-elapsed').textContent = elapsed || '';
+  }
+  function remember() {
+    const body = byId('household-remember'), M = globalThis.CommitmentsModel, repo = globalThis.CommitmentsRepository;
+    const target = owner() && globalThis.PlanAuthority?.current();
+    let records = null;
+    try { if (target && M && repo) records = Object.values(repo.listAllRaw()); } catch { /* never show stale account content */ }
+    if (!records) {
+      if (changed(body,[owner(),'unavailable'])) { body.append(node('h2','Don’t forget')); note(body, owner() ? 'Commitments are loading or unavailable.' : 'Sign in to see your commitments.'); }
+      return;
+    }
+    // Legacy targets have no interval bounds. Ask the existing authority which day owns the instant.
+    const active = M.activeCommitments(records);
+    const current = active.filter(item => PlanAuthority.containing(item.startMs)?.id === target.id);
+    const upcoming = M.upcomingCommitments(records,Date.now());
+    const all = [...new Map([...current,...upcoming].map(item => [item.id,item])).values()];
+    const currentIds = new Set(current.map(item => item.id));
+    const earlier = active.filter(item => !currentIds.has(item.id) && M.commitmentWindow(item).endMs < Date.now()).length;
+    if (!changed(body,[owner(),target.id,all,earlier])) return;
+    body.append(node('h2','Don’t forget'));
+    if (!all.length) note(body,'No current or upcoming commitments recorded.');
+    const list = node('ul',null,'household-list'); body.append(list);
+    for (const item of all.slice(0,3)) {
+      // Date-only commitments must never expose the model's synthetic noon anchor as a real time.
+      const time = M.formatCommitmentTime(item);
+      const row = taskRow(item.title, `${item.date}${time ? ` · ${time}` : ' · Date only'} · ${item.timezone}`,false);
+      list.append(row);
+    }
+    if (earlier) note(body,`${earlier} earlier ${earlier === 1 ? 'commitment' : 'commitments'} recorded. Review if still relevant.`);
+    body.append(action('All commitments & planning', () => details('planning-continuity-section'), 'ghost'));
   }
   // A re-render keeps keyboard focus on the equivalent control (same id or accessible name).
   let pendingFocus = null;
@@ -137,9 +248,9 @@
     const body = byId('household-mine-body'), hero = byId('household-next');
     const idle = (key, message, heroMessage) => {
       if (changed(body,key)) note(body,message);
+      if (byId('unfinished-carry')) byId('unfinished-carry').hidden = true;
       if (changed(hero,key)) { hero.hidden = !heroMessage; if (heroMessage) hero.append(node('p',heroMessage,'household-next-empty')); }
-      jumpCount('mine','');
-    };
+      };
     if (!owner()) return idle('signed-out','Sign in to see your tasks.', null);
     const target = globalThis.PlanAuthority?.current();
     if (!target) return idle('loading','Loading your plan…', null);
@@ -153,15 +264,22 @@
     try { remote = getActiveTimerOwnerSnapshot(); } catch { remote = null; }
     const elsewhere = !!remote;
     const next = pickNext(items, target, timerItem, focusItem);
+    const guided = todayGuidedAction();
+    const routineAction = guided.action === 'startTodayRoutineAction()';
+    const active = !byId('household-timer').hidden;
+    const carry = byId('unfinished-carry'); if (carry) carry.hidden = !!items.length || !carry.textContent.trim();
     const left = items.filter(item => !item.done).length;
-    jumpCount('mine', items.length ? `${left} left` : '');
     const scope = owner(), account = accountLocalKey('command-center');
     const current = item => owner() === scope && accountLocalKey('command-center') === account
       && PlanAuthority.current()?.id === target.id && isViewingToday() && isTimelineTargetEditable(target)
       && PlanAuthority.items(target).some(candidate => candidate.id === item.id);
     async function invoke(item, fn) {
+      const fromHero = byId('household-mine').contains(document.activeElement);
       if (!current(item)) { refresh(); return; }
-      try { await fn(); } catch (err) { showToast(err.message); } finally { refresh(); }
+      try { await fn(); } catch (err) { showToast(err.message); } finally {
+        refresh();
+        if (fromHero && !byId('household-timer').hidden) byId('household-timer').querySelector('button')?.focus({preventScroll:true});
+      }
     }
     const start = item => () => invoke(item, () => globalThis.DailyCommandCenter.startTask(target.id,item.id,account));
     const stop = item => () => invoke(item, () => stopAndLog()); // the hero's own Stop path
@@ -171,8 +289,8 @@
       : item.id === focusItem ? 'In focus session' : labels[index];
 
     // Up Next hero.
-    if (changed(hero,[owner(),target.id,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],left])) {
-      hero.hidden = false;
+    if (changed(hero,[owner(),target.id,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],left,active,routineAction && guided])) {
+      hero.hidden = active;
       if (elsewhere) {
         hero.classList.remove('is-tracking');
         hero.append(node('p','Tracking on another device','household-next-label'),
@@ -181,28 +299,38 @@
         const row = node('div',null,'household-next-actions');
         const take = action('Time tracking', () => details('up-next'), 'primary');
         take.setAttribute('aria-label','Open Time tracking to take over (Up next)'); row.append(take); hero.append(row);
+      } else if (routineAction) {
+        hero.append(node('p','Do first','household-next-label'),node('div',guided.task || guided.title,'household-next-title'),node('p',guided.sub,'household-note'),
+          action(guided.button || 'Start', () => byId('today-action-primary')?.click(),'primary'));
       } else if (!next) {
         hero.classList.remove('is-tracking');
         hero.append(node('p', items.length ? 'All done for today.' : 'Nothing planned for today.', 'household-next-empty'));
       } else {
         const tracking = next.id === timerItem;
         hero.classList.toggle('is-tracking', tracking);
-        hero.append(node('p', tracking ? 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Up next', 'household-next-label'),
+        hero.append(node('p', tracking ? 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
           node('div', next.task, 'household-next-title'),
-          node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} of ${items.length} left`, 'household-next-meta'));
+          node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} tasks left in full plan`, 'household-next-meta'));
         const row = node('div',null,'household-next-actions');
-        if (tracking) { const b = action('■ Stop', stop(next), 'primary'); b.setAttribute('aria-label', `Stop ${next.task} (Up next)`); row.append(b); }
-        else if (next.id !== focusItem) { const b = action('▶ Start', start(next), 'primary'); b.setAttribute('aria-label', `Start ${next.task} (Up next)`); row.append(b); }
-        const d = action('✓ Done', toggle(next)); d.setAttribute('aria-label', `Mark ${next.task} done (Up next)`); row.append(d);
+        if (tracking) { const b = action('■ Stop', stop(next), 'primary'); b.setAttribute('aria-label', `Stop: ${next.task}`); row.append(b); }
+        else if (next.id !== focusItem) { const b = action('▶ Start', start(next), 'primary'); b.setAttribute('aria-label', `Start: ${next.task}`); row.append(b); }
+        const d = action('✓ Done', toggle(next)); d.setAttribute('aria-label', `Mark done: ${next.task}`); row.append(d);
         hero.append(row);
       }
     }
 
     // Full list: compact rows.
-    if (!changed(body,[owner(),target.id,items,labels,timerItem,focusItem,elsewhere,next?.id])) return;
+    const restOpen = byId('household-rest')?.dataset.day === target.id && byId('household-rest')?.dataset.owner === owner() && byId('household-rest').open;
+    if (!changed(body,[owner(),target.id,items,labels,timerItem,focusItem,elsewhere,next?.id,active,routineAction])) return;
     if (!items.length) { note(body,'Nothing planned for your current day. Use Plan Tomorrow or + Add.'); return; }
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
+    const rest = node('details',null,'household-rest'); rest.id = 'household-rest';
+    rest.dataset.day = target.id; rest.dataset.owner = owner(); rest.open = !!restOpen;
+    rest.append(node('summary','Other tasks & completed work'));
+    const remaining = node('ul',null,'household-list household-tasks'); rest.append(remaining);
+    const priorities = new Set(items.filter(item => planItemKindOf(item) === 'priority').slice(0,3).map(item => item.id));
     for (const [index,item] of items.entries()) {
+      if (!active && !routineAction && item.id === next?.id) continue;
       const row = taskRow(item.task, `${item.when || 'Anytime'} · ${status(item, index)}`, item.done);
       row.dataset.itemId = item.id;
       if (item.id === timerItem && !elsewhere) row.classList.add('is-active');
@@ -215,8 +343,9 @@
       } else if (!item.done && item.id !== focusItem && !elsewhere) {
         row.append(iconButton(`Start: ${item.task}`, '▶', start(item), 'household-play'));
       }
-      list.append(row);
+      (priorities.has(item.id) ? list : remaining).append(row);
     }
+    if (remaining.children.length) body.append(rest);
   }
 
   // ── Column 2: partner tasks (their own /shared projection; strictly read only — no controls here;
@@ -233,10 +362,6 @@
   function partnerTasks() {
     const body = byId('household-partner-body');
     const view = partnerState();
-    jumpCount('partner', view.state === 'ready' ? `${view.items.filter(item => !item.done).length} left` : '');
-    const jumpName = byId('household-jump-partner')?.querySelector('.household-jump-name');
-    const firstName = view.name ? view.name.split(/\s+/)[0] : 'Partner';
-    if (jumpName && jumpName.textContent !== firstName) jumpName.textContent = firstName;
     if (!changed(body,[owner(),view])) return tickStamps(body);
     const name = view.name || 'Your partner';
     byId('household-partner-title').textContent = view.name ? `${view.name}’s daily tasks` : 'Partner’s daily tasks';
@@ -245,19 +370,25 @@
       loading:`Loading ${name}’s shared day…`,
       unavailable:`${name}’s shared day is unavailable. Partner sharing has to be connected on both sides in Settings › Partner.`,
       'not-published':`${name} hasn’t shared a day yet.`,
-      stale:`${name} hasn’t opened ChronaSense today, so there is no current list.`,
+      stale:`${name} has no current-day shared update. The previous list is not shown as today’s work.`,
       'not-shared':`${name} isn’t sharing their full daily list, only their top 3 priorities. They can turn it on in their own Settings › Partner.`,
       error:'The shared list could not be read safely. Nothing is shown rather than a partial list.'
     };
     if (view.state === 'ready') {
-      stamp(body,'Read only · updated ',view.updatedAt);
+      stamp(body,'Read only · Last shared update: ',view.updatedAt);
+      const completed = view.items.filter(item => item.done).length;
+      note(body, `${completed} of ${view.items.length} shared tasks completed.`);
       if (!view.items.length) note(body,'Nothing planned for their current day.');
       const list = node('ul',null,'household-list household-tasks'); body.append(list);
+      const completedList = node('details',null,'household-completed'); completedList.append(node('summary',`Completed (${completed})`));
+      const doneList = node('ul',null,'household-list household-tasks'); completedList.append(doneList);
+      if (view.items.length && completed === view.items.length) note(body,'All shared tasks completed.');
       for (const item of view.items) {
         const row = taskRow(item.title,`${item.when || 'Anytime'} · ${item.done ? 'Done' : item.status}`, item.done);
         const mark = node('span', item.done ? '✓' : '', 'household-check household-check-static'); mark.setAttribute('aria-hidden','true');
-        row.prepend(mark); list.append(row);
+        row.prepend(mark); (item.done ? doneList : list).append(row);
       }
+      if (completed) body.append(completedList);
     } else {
       note(body, messages[view.state] || messages.error);
       if (view.state === 'stale' && view.updatedAt) stamp(body, 'Last update ', view.updatedAt);
@@ -287,7 +418,6 @@
     if (!owner()) { if (changed(body,'signed-out')) note(body,'Sign in to see food at home.'); return; }
     const today = getDateInTZ(Date.now(), viewerZone());
     const view = model.food(foodSource ? foodSource.snapshot(today) : {state:'not-configured'});
-    jumpCount('food', view.state === 'ready' ? `${view.meals.length} ${view.meals.length === 1 ? 'meal' : 'meals'}` : '');
     if (!changed(body,[owner(),view])) return tickStamps(body);
     const messages = {
       'not-configured':'Meal Prep is not connected on this device yet.',
@@ -308,7 +438,7 @@
     body.append(node('h3','Ready to eat'));
     if (!view.meals.length) note(body,'No prepared meals available.');
     const meals = node('ul',null,'household-list household-meals'); body.append(meals);
-    for (const meal of view.meals) {
+    for (const meal of view.meals.slice(0,3)) {
       const freshness = meal.daysLeft == null ? 'Freshness unknown' : meal.daysLeft === 0 ? 'Use today' : `${meal.daysLeft} ${meal.daysLeft === 1 ? 'day' : 'days'} left`;
       const urgency = meal.daysLeft == null ? '' : meal.daysLeft <= 0 ? ' is-urgent' : meal.daysLeft <= 1 ? ' is-soon' : '';
       const portions = meal.portions == null ? 'Portions unknown' : `${meal.portions} ${meal.portions === 1 ? 'portion' : 'portions'}`;
@@ -317,14 +447,9 @@
         node('div', `${portions} · ${meal.storage}`, 'household-item-meta'));
       meals.append(row);
     }
-    const pantryHeading = node('h3','Pantry ingredients'); pantryHeading.className = 'household-pantry-heading';
-    body.append(pantryHeading);
-    if (!view.ingredients.length) note(body,'No ingredients recorded.');
-    const ingredients = node('ul',null,'household-pantry'); body.append(ingredients);
-    for (const ingredient of view.ingredients) {
-      const chip = node('li'); chip.append(node('span', ingredient.name, 'household-pantry-name'), node('span', ingredient.quantity, 'household-pantry-qty'));
-      ingredients.append(chip);
-    }
+    const openMeal = node('a','Open Meal Prep ↗','household-meal-link');
+    openMeal.href = 'https://shinyamadasan.github.io/Meal-Prep/'; openMeal.target = '_blank'; openMeal.rel = 'noopener noreferrer';
+    body.append(openMeal);
     body.append(action('Disconnect Meal Prep', () => foodSource.disconnect(), 'ghost household-disconnect'));
   }
 
@@ -334,7 +459,9 @@
     foodSource?.bind(owner(), ownerEmail());
     const root = byId('household-dashboard'); root.hidden = !isViewingToday();
     if (root.hidden) return;
-    ownTasks(); partnerTasks(); food();
+    captureAccount(); planningAndTimer(); ownTasks(); partnerTasks(); remember(); food();
+    const nudge = byId('partner-card')?.querySelector('[onclick="sendNudge()"]');
+    if (nudge) { nudge.textContent = 'Nudge · live encouragement'; nudge.title = 'Short-lived in-app encouragement, not a task reminder or reliable offline delivery.'; }
     restoreFocus();
   }
   globalThis.HouseholdMyDay = Object.freeze({refresh});

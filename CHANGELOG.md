@@ -6056,3 +6056,17 @@ blockers: publication qualification pending;no deployment authorized.
 deviations: none;owner approved added file scope.
 
 TASK060 metadata:artifact pins calculated for70f90c1 runtime. Local packaging blocked by D:SDK I/O;required hosted build must verify actual artifacts and packaged tests before release.
+
+## TASK-061 — implementation complete (branch: task-061-household-execution)
+changed:
+  - household-my-day.js: one execution surface; planning/streak, sticky native-mode tracking, visible
+    incomplete shared tasks/progress, separate commitments, original capture, bounded meals and tools.
+  - household-my-day.css: responsive two-column/stacked hierarchy, compact controls, collapsed detail UI.
+  - index.html: two UI asset version references only; generated www mirrors match.
+  - tests/household-my-day.spec.js: approved new UI expectations plus seven focused regression cases.
+  - CODEMAP.md: UI anchors and existing authority/handler paths; TASK061 owner-direct contract/follow-up.
+tests: Household19/19 and account-switch18/18 PASS; npm test exit0;lint0errors/172existingwarnings;parity112.
+blockers: no implementation blocker after review findings fixed/tested; full hosted release qualification
+  and separate owner deployment approval remain. No push or deployment performed.
+deviations: none. Dependable task-specific nudges recorded CORE P1 after this release, not implemented.
+→ status set to review in TASKS.md

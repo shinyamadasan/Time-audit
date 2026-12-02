@@ -3202,6 +3202,59 @@ qualification-correction:
   Fresh artifact build/pins and hosted qualification next; no production approval/merge/deploy.
   Evidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
 
+### TASK-061 - Shared household execution homepage
+status: review
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: none (production base4170c5f includes TASK060)
+context:
+  Owner instruction in current interactive session2026-12-02 approves revised design plus final
+  hierarchy: compact date/planning header and active timer, own priorities and visible incomplete
+  partner tasks first; Don't Forget and Quick Capture immediately below. One bounded UI task.
+objective:
+  Consolidate My Day into one responsive household execution surface using existing authorities/actions.
+files:
+  household-my-day.js; household-my-day.css; index.html (asset versions and UI-only anchors if needed);
+  daily-command-center.js (UI-only wiring if necessary); generated www mirrors of touched runtime;
+  tests/household-my-day.spec.js; tests/household-env.mjs (synthetic fixtures only);
+  household-home.test.js; CODEMAP.md (UI anchors only); CHANGELOG.md and TEST_REPORT.md append-only; this own TASKS.md entry.
+acceptance:
+  - Own Do First and up to3 priorities; direct Start/Done; no duplicate hero/task presentation.
+  - Partner incomplete shared tasks visible alongside own on desktop, directly below on mobile;
+    completed subset expandable, honest shared progress/freshness, consent/read-only/account fencing.
+  - Compact existing tomorrow preparation and planning streak near top, no redundant bottom streak.
+  - Idle small timer access; active persistent task/elapsed/Stop strip including unplanned work;
+    existing Focus/break/away/remote takeover and all tracking tools remain accessible.
+  - Separate Don't Forget from existing commitment authorities; existing empty-plan carry/adoption
+    controls preserve explicit choice without auto planning. Quick Capture directly below task areas.
+  - Food bounded ready meals, no pantry inventory; full inventory stays in Meal Prep.
+  - Collapse detailed tracking/timeline/reviews/secondary surfaces; no stacked duplicate dashboard;
+    accounting/sync blocking warnings stay visible. Desktop/mobile keyboard/touch practical.
+constraints:
+  - No push/merge/deploy without separate owner approval. No accounting/storage/auth/rules/data or
+    architecture changes; no new recommendation/notification infrastructure or real-account writes.
+  - Preserve all existing records, consents, separate Meal Prep authentication and prior evidence.
+  - Stop only for genuine functional/safety blocker; no additional design cycle.
+verification:
+  - Focused real-SDK synthetic Household interaction suite on normal URL: hierarchy, own/partner tasks,
+    completion, unplanned/planned timer, empty/overdue states, capture, planning, tools, consent,
+    sign-out/account isolation, meal bounds, mobile layout and keyboard; no production requests.
+  - npm test, lint, root/www parity and diff check; self-review/QA; independent Standards+Spec review.
+  - Record failures honestly; preserve assertions outside intentionally superseded UI expectations.
+followup-priority:
+  After this UI release: dependable consent-based task-specific nudges. CORE unresolved requirement,
+  not implemented here. Existing generic nudge is short-lived encouragement, not dependable delivery.
+  Separate future scope/approval required; no new execution task or notification infrastructure now.
+
+result:
+  Local UI candidate complete: focusedHousehold19/19,account-switch18/18,npmtestexit0,lint0errors,
+  172existingwarnings,112fileparity,diffcheckPASS. Independent Standards/Spec review findings resolved
+  and covered by focused mode/idle tests; no separate post-fix reviewer approval claim.
+  No accounting/storage/auth/notification/Firebase changes; index only2assetversions; no push/deploy.
+  Hosted release qualification/artifact metadata and separate owner deployment approval remain required.
+  Evidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
