@@ -249,8 +249,8 @@ them by name, not number.
   multi-device double-logging. Do not remove it "because only one device is in use".
 - **Timer restore block (INIT)** — restore timer state from localStorage **before** `renderToday()`,
   or the restored timer renders invisible.
-- **Never lose logged time.** Entry schema, RTDB sync, and crash recovery are red-zone (north-star
-  goal #3). A lost log cannot be reconstructed — nobody remembers what they did at 2:15pm last week.
+- **Never lose logged time.** Entry schema, RTDB sync, and crash recovery are red-zone (`docs/PROJECT.md`
+  reliability principle). A lost log cannot be reconstructed — nobody remembers what they did at 2:15pm last week.
 - **Keep `CODEMAP.md` current** when code structure moves — see CLAUDE.md for exactly when (and when
   not to).
 - **Use stable anchors** in `CHANGELOG.md` / `TEST_REPORT.md` — function names and CODEMAP section

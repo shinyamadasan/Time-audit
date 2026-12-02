@@ -3,52 +3,42 @@
 > North star. What this is and why. Read on first/onboarding sessions. Changes rarely.
 
 ## What it is
-A **personal time-audit system** built for radical honesty about where your time actually goes.
-A configurable timer pings you (default 30 min) and asks one question — *what were you just doing?*
-You log it and move on. Gaps get filled automatically from phone and browser activity, and the
-record turns into behavioural insight.
+**ChronaSense is the owner's personal execution system.** It helps decide what matters, remember what was committed
+to, take action, and keep improving, while needing as little management as possible. (Owner direction, 2026-11-28.
+This is the standard every product and engineering decision is judged against.)
 
-## Who it's for
-People who suspect their time is leaking and want **evidence, not vibes**. Mobile-first, used across
-phone (Android), desktop browser, and a browser extension — the same day's record, everywhere.
+Core workflow: **Capture → Prioritize → Plan → Remind → Execute → Review → Improve.**
 
-## Core value loop
-1. Timer runs → pings at the interval.
-2. You log what you were doing (quick log · voice · preset · recent chip).
-3. Gaps are filled — Android UsageStats, the browser extension, or retroactive logging.
-4. Entries sync in real time across every device (timer, away state, break state included).
-5. Insight turns the record into behaviour change (awareness signals, escalation, weekly review).
+Time tracking is useful supporting functionality, not the product's primary purpose.
 
-## North-star goals (for triage scoring)
-Ranked. Triage scores each captured idea against these — an item that serves a higher goal outranks
-a cosmetic one **regardless of how appealing it sounds**. Update this list as priorities shift.
+## The daily experience it must deliver
+- At night: help decide tomorrow's most important priorities.
+- On waking: show exactly what matters, with no second planning session.
+- Remind about scheduled tasks, commitments and deadlines at the right times.
+- Make taking action and marking things complete effortless.
+- Recover unfinished tasks without unnecessary reorganization.
+- Review actual progress and improve the next plan.
 
-1. **Make logging frictionless.**
-   The ping → log → move-on loop must take *seconds*. Every extra tap is a reason to stop logging,
-   and a skipped log is a hole in the truth. (Why voice input, presets, recent chips, and the quick-log
-   modal exist.)
+## Devices
+- **PC:** where the owner primarily works and tracks time.
+- **Phone:** viewing My Day, receiving reliable task reminders, quick updates, household coordination.
+- Automatic tracking of other phone apps is **not** a priority.
 
-2. **Capture the truth — no silent gaps.**
-   A time audit with holes *lies to you*. Auto-tracking (Android UsageStats + browser extension), gap
-   detection, and retroactive logging exist so the record is complete, not flattering.
+## Success measures (for triage scoring, in order)
+1. Important priorities completed.
+2. Commitments remembered and fulfilled.
+3. Time and effort required to manage ChronaSense (lower is better).
 
-3. **Never lose logged time.**
-   Real-time RTDB sync across devices, plus crash recovery. **A lost log cannot be reconstructed** —
-   nobody remembers what they were doing at 2:15pm last Tuesday. Gone is gone.
-
-4. **Insight must change behaviour.**
-   The point isn't the log, it's the awareness. Feedback (`insights.js` — awareness signals,
-   escalation, weekly insight) must be honest, timely and actionable — not vanity dashboards.
-
-5. **Stay simple & maintainable.**
-   Vanilla JS, no framework, no build step. Respect `CODEMAP.md` and the fragile sections
-   (see `CLAUDE.md` Hard Rules).
-
-## What makes it different
-- **Interval ping, not a stopwatch** — you don't have to remember to start anything.
-- **Gaps get filled for you** — phone + browser tracking means the record survives your forgetfulness.
-- **Cross-device real time** — timer, away and break state are live on every device at once.
-- **Behavioural feedback, not dashboards** — the app pushes awareness at you, it doesn't wait to be read.
+## Engineering principles
+- Execution over organization.
+- Reliability over feature quantity. **Never lose logged time or a commitment**: a lost record cannot be
+  reconstructed (accounting durability, RTDB sync and crash recovery stay red zone; see CLAUDE.md Hard Rules).
+- Less user management over more configuration.
+- Reuse existing capabilities before building anything new.
+- No redundant dashboards, systems or infrastructure.
+- Avoid endless polishing and refactoring.
+- Challenge requests that don't meaningfully improve productivity.
+- Stay simple and maintainable: vanilla JS, no framework, no build step; respect `CODEMAP.md`.
 
 ## Non-goals (deliberately not building)
 - No framework / no build step — vanilla JS stays.

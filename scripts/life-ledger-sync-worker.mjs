@@ -119,20 +119,48 @@ async function resolveConfig(options, { cwd = process.cwd() } = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Single-instance lock (Review Findings 3 & 4)
+// Single-instance lock (Review Findings 3 & 4, TASK-049)
 //
 // Finding 4 — liveness is authoritative, never overridden by age:
 //   - a lock with a parsable, confirmed-LIVE pid is held, full stop, regardless of age.
 //   - a lock with a parsable, confirmed-DEAD pid is stale and reclaimable, regardless of age.
-//   - a lock whose content can't even be parsed / has no usable pid falls back to the age
-//     ceiling as a documented, conservative last resort (liveness cannot be established any
-//     other way here).
+//   - a lock whose content parses but has no usable pid falls back to the age ceiling
+//     (its startedAt) as a documented, conservative last resort.
+//   - a lock whose content does not parse at all (an empty or partial file left by an older
+//     worker version that died between creating and writing it, or a foreign file) is aged by
+//     the file's own mtime against the same ceiling (TASK-049).
 //
-// Finding 3 — atomic takeover: breaking a stale lock is a rename-to-a-unique-tombstone, not an
-// unconditional rm+open. `fs.rename` on a shared source path is atomic — if two contenders both
-// judge the same lock stale and both attempt to rename it away, exactly one rename succeeds; the
-// loser gets ENOENT (the source is already gone) and backs off safely as "already running",
-// never throwing an unhandled exception and never allowing both contenders through.
+// TASK-049 — a takeover removes only the exact stale lock generation that was judged. The
+// earlier rename-to-tombstone takeover moved whatever file sat at the lock path at rename time,
+// so a contender holding a stale verdict could rename away a winner's FRESH lock and both would
+// proceed. Three rules now make that impossible:
+//   1. Publication. A lock or claim name only ever appears already holding its full payload,
+//      which carries a random nonce: the payload is written to a unique temp file, then
+//      hard-linked into place (`link()` fails with EEXIST if the name exists — one atomic step on
+//      NTFS and POSIX alike). There is no empty or half-written window, so no two generations this
+//      worker creates ever share bytes. A filesystem without hard links (FAT/exFAT, some network
+//      shares) gets a clear `lock_unsupported_filesystem` error, never a weaker fallback.
+//   2. Judgment. Bytes, age and file identity (dev, ino, birthtime) are read through ONE open
+//      handle, so a verdict never mixes one file's bytes with a later file's mtime; and a name
+//      whose bytes changed between a read by name and the handle read is never judged stale.
+//   3. Removal. A judged-stale generation is removed only under its per-generation CLAIM,
+//      `<file>.claim-<sha256(judged bytes)>`, itself created by rule 1. Under the claim the name is
+//      re-read through one handle and removed only if it is the very file judged (same identity
+//      AND same bytes) and still stale; then a new lock is published by rule 1.
+// Why this is exclusive: the only things that ever remove a lock are its own holder's release and
+// the holder of that generation's claim, and the claim excludes every other remover. A live
+// generation created after the verdict has different bytes (rule 1) and a different identity, so
+// it is never mistaken for the judged one — not even when the judged one was an old empty file,
+// whose bytes and claim name every empty file shares. A live holder's lock is never removed, and
+// while it exists no `link()` can create the name.
+//
+// Crash recovery is the same rule applied one level up: a claim file carries its own pid and
+// nonce, and a claim left behind by a contender that died mid-takeover is judged by exactly the
+// same liveness/age rules and broken through ITS OWN claim (`<claim>.claim-<sha256>`). Each extra
+// level exists only because the level below was abandoned by a dead process, so a dead holder or
+// a dead breaker can never wedge the lock permanently. Every removal is a rename to a unique
+// `<lock>.stale-<pid>-<ms>-<hex>` tombstone (frees the name at once even if another contender
+// has the file open on Windows; the retention tool prunes these) followed by an rm.
 // ---------------------------------------------------------------------------
 
 function pidIsRunning(pid) {
@@ -153,52 +181,120 @@ function isLockStale(existing) {
   return ageMs >= STALE_LOCK_MS;
 }
 
-async function tryCreateLockFile(lockPath, payload) {
+function newLockPayload() {
+  return JSON.stringify({
+    pid: process.pid,
+    startedAt: new Date().toISOString(),
+    hostname: process.env.COMPUTERNAME || process.env.HOSTNAME || null,
+    nonce: crypto.randomUUID()
+  });
+}
+
+// A unique `<lock>.stale-<pid>-<ms>-<hex>` name. It is used for removal tombstones and for the
+// publication temp file, so anything a crash leaves under it is pruned by the retention tool.
+function tombstonePathFor(lockPath) {
+  return `${lockPath}.stale-${process.pid}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+// Error codes with which link() reports "this filesystem has no hard links" (Windows reports
+// ERROR_INVALID_FUNCTION on FAT/exFAT as EISDIR).
+const LINK_UNSUPPORTED_CODES = new Set(['EPERM', 'ENOTSUP', 'EOPNOTSUPP', 'ENOSYS', 'EISDIR', 'EXDEV']);
+
+// Rule 1 (publication): makes `filePath` appear already holding a full, nonced payload, or not at
+// all. Returns false when the name already exists.
+async function tryCreateLockFile(filePath, lockPath) {
+  const tempPath = tombstonePathFor(lockPath);
   try {
-    const handle = await fs.open(lockPath, 'wx');
-    await handle.writeFile(payload, 'utf8');
-    await handle.close();
-    return true;
+    await fs.writeFile(tempPath, newLockPayload(), { encoding: 'utf8', flag: 'wx' });
+    try {
+      await fs.link(tempPath, filePath);
+      return true;
+    } catch (err) {
+      if (err.code === 'EEXIST') return false;
+      if (LINK_UNSUPPORTED_CODES.has(err.code)) {
+        throw new LifeLedgerSyncWorkerError('lock_unsupported_filesystem',
+          `Cannot create ${filePath}: the single-instance lock needs hard links, which this filesystem refused (${err.code}). Put backupsRoot on NTFS (or another filesystem with hard links).`);
+      }
+      throw err;
+    }
+  } finally {
+    // The temp is never at a lock or claim name; one left behind is pruned by retention.
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+  }
+}
+
+// Rule 2 (judgment): a lock (or claim) generation is described from ONE open handle (its bytes,
+// age and identity all belong to the same file), and it counts as settled only if those bytes
+// equal a read of the name made just before the handle was opened. A name whose content changed
+// while it was being judged is therefore never taken for an abandoned one. Null: it is gone.
+async function readLockGeneration(filePath) {
+  let rawByName;
+  let handle;
+  try {
+    rawByName = await fs.readFile(filePath, 'utf8');
+    handle = await fs.open(filePath, 'r');
   } catch (err) {
-    if (err.code === 'EEXIST') return false;
+    if (err.code === 'ENOENT') return null;
     throw err;
+  }
+  try {
+    const raw = await handle.readFile('utf8');
+    const stats = await handle.stat({ bigint: true });
+    return {
+      raw,
+      settled: raw === rawByName,
+      identity: `${stats.dev}:${stats.ino}:${stats.birthtimeNs}`,
+      mtimeMs: Number(stats.mtimeMs)
+    };
+  } finally {
+    await handle.close();
+  }
+}
+
+function isGenerationStale(generation) {
+  if (!generation.settled) return false; // changed while being judged: someone is alive there
+  let parsed;
+  try {
+    parsed = JSON.parse(generation.raw);
+  } catch {
+    return Date.now() - generation.mtimeMs >= STALE_LOCK_MS;
+  }
+  return isLockStale(parsed);
+}
+
+async function removeViaTombstone(filePath, lockPath) {
+  const tombstonePath = tombstonePathFor(lockPath);
+  await fs.rename(filePath, tombstonePath);
+  await fs.rm(tombstonePath, { force: true });
+}
+
+// Creates `filePath` exclusively, breaking it first only if it holds a stale generation.
+// Returns true when this process now owns `filePath`; false means "someone else does" (skip).
+async function acquireExclusiveFile(filePath, lockPath) {
+  if (await tryCreateLockFile(filePath, lockPath)) return true;
+  const judged = await readLockGeneration(filePath);
+  if (!judged || !isGenerationStale(judged)) return false;
+
+  const generation = crypto.createHash('sha256').update(judged.raw).digest('hex').slice(0, 16);
+  const claimPath = `${filePath}.claim-${generation}`;
+  if (!(await acquireExclusiveFile(claimPath, lockPath))) return false; // another contender is breaking it
+  try {
+    // Rule 3 (removal): only the very file judged — same identity AND bytes — and still stale.
+    const current = await readLockGeneration(filePath);
+    if (!current) return false; // already broken and released by an earlier claimant
+    if (current.identity !== judged.identity || current.raw !== judged.raw) return false; // a later generation
+    if (!isGenerationStale(current)) return false;
+    await removeViaTombstone(filePath, lockPath);
+    return await tryCreateLockFile(filePath, lockPath);
+  } finally {
+    await removeViaTombstone(claimPath, lockPath);
   }
 }
 
 async function acquireLock(backupsRoot) {
   await fs.mkdir(backupsRoot, { recursive: true });
   const lockPath = path.join(backupsRoot, LOCK_FILENAME);
-  const payload = JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), hostname: process.env.COMPUTERNAME || process.env.HOSTNAME || null });
-
-  if (await tryCreateLockFile(lockPath, payload)) return lockPath;
-
-  // A lock already exists. Decide staleness from its content.
-  let existing;
-  try {
-    existing = JSON.parse(await fs.readFile(lockPath, 'utf8'));
-  } catch {
-    existing = null;
-  }
-  if (!isLockStale(existing)) {
-    return null; // held by a live (or unverifiable-and-fresh) owner — caller should skip this cycle
-  }
-
-  // Atomic takeover attempt: claim the stale lock by renaming it to a name only this process
-  // could have generated. If another contender wins the rename first, ours gets ENOENT here —
-  // that is a clean "lost the race", not an error.
-  const tombstonePath = `${lockPath}.stale-${process.pid}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-  try {
-    await fs.rename(lockPath, tombstonePath);
-  } catch (err) {
-    if (err.code === 'ENOENT') return null; // another contender already took it over
-    throw err;
-  }
-  await fs.rm(tombstonePath, { force: true });
-
-  // We exclusively cleared the stale lock. Create our own — if some third process somehow beat
-  // us to a brand-new lock in this narrow window, back off safely rather than fight over it.
-  if (await tryCreateLockFile(lockPath, payload)) return lockPath;
-  return null;
+  return (await acquireExclusiveFile(lockPath, lockPath)) ? lockPath : null;
 }
 
 async function releaseLock(lockPath) {

@@ -5753,3 +5753,262 @@ deviations: Claude implemented (Codex provider unavailable in this environment).
   Meal Prep app, inert without production configuration. Cache key `household-food-source.js?v=20261125-household-v1g`.
 - `docs/RELEASE_TASK_043_WEB.md`: controlled web release, Meal Prep production checks and rollback.
 - Separate branch `task-043-meal-prep-activation` adds `household-meal-config.js` (production origin only); approval required.
+
+## TASK-041 - blocked investigation checkpoint (branch: task-041-orphan-heartbeat-recovery)
+changed:
+  - TASKS.md: owner-direct contract recorded; status blocked on the approved failure-preservation guarantee.
+  - accounting-orphan-recovery.test.js: historical-corruption reproducer and two fail-closed controls; intentionally red, not wired into npm test.
+  - TASK_041_LEGACY_TEST_EXPECTATIONS.md: five pre-existing stale quota expectations documented separately; legacy tests unchanged.
+  - TEST_REPORT.md: local regression results, fault-model evidence and independent Claude safety review.
+tests: existing accounting subset 46/46; new reproducer 2/3; original staged-effects 51/56; npm test stopped at unrelated Obsidian test-vault failures.
+blockers: after a successful smaller envelope write with failed readback, restoring original bytes is not guaranteed under quota/concurrent unlocked writers. A conditional facts-preserving route exists, but needs an explicit owner-approved contract decision.
+deviations: no runtime implementation, schema change, validation weakening or release candidate. Local evidence-only checkpoint authorized by owner; no merge, push or deployment. One independent review cycle used; second not started.
+-> status set to `blocked` in TASKS.md; owner approval required before continuing.
+
+## TASK-041 - local implementation qualified, release held (branch: task-041-orphan-heartbeat-recovery)
+changed:
+  - accounting-command.js and generated www/accounting-command.js: exact historical orphan observation recovery before load in drainLocked; deterministic original-device intake/readback, then one validated envelope replacement. No unsafe restoration after unconfirmed readback.
+  - Existing strict envelope validator extracted unchanged to validateEnvelope; synchronous load/snapshot/restore remain read-only and fail closed. Original Start/history/timestamps and acknowledgment gates preserved.
+  - accounting-orphan-recovery.test.js and package.json: focused regression coverage wired into npm test; no legacy expectation or unrelated runtime change.
+  - DECISIONS.md decision 44 records the owner's revised preservation contract and accepted reload/sign-in limit; CODEMAP.md records the new helpers.
+tests: focused 46/46; combined accounting/ACK/mirror subset 186/186; existing browser/emulator 7/7; real Chromium Web Lock/reload and historical-build carry-over probes passed. Fresh Claude implementation QA APPROVE, no blockers.
+blockers: full npm test still stops at three pre-existing Obsidian test-vault fixture failures; original staged-effects remains 51/56 with the same five separately documented stale expectations. No unrelated fixes attempted.
+deviations: owner expressly approved local checkpoints and revised preservation; only local work performed. Review limit respected (two cycles total). Root/www byte-identical; main untouched; no production, rules, push, merge or deployment.
+-> status held `blocked` for broader release qualification, not an unresolved recovery implementation finding. Owner release approval required.
+
+## TASK-042 - test maintenance complete; release qualification blocked (branch: task-042-release-qualification)
+changed:
+  - test.js: canonicalize two disposable Obsidian vault fixtures; unchanged production marker/path safety checks. Baseline and candidate reproduce the same original failures and both pass corrected fixtures.
+  - accounting-hazards/staged-effects.test.js: correct exactly five obsolete quota-throws expectations, retaining readback rejection and strengthening retained-fact, acknowledgment and once-only recovery assertions.
+  - package.json: include staged-effects in the existing npm test chain; no runtime or dependency changes.
+tests: complete npm test exit 0, 3003 passed / 0 failed / 1 existing opt-in skip; baseline/candidate staged-effects 56/56 each; independent test-only QA APPROVE. Mandatory accounting browser run 489/490, with the remaining Check now click timeout reproduced 4/5 times on both baseline and candidate.
+blockers: mandatory Focus interaction qualification remains red; wider suite 801 passed / 303 failed, including 298 recorded known and 2 history-only failures; of 3 outside-ledger failures, 2 MV3 fixture-parent failures pass corrected-environment reruns, while an owner-scale Stop/profile timeout remains unqualified against baseline. CI count 1071 versus actual 1104 and old artifact pins require review. Android native project unavailable; packaged 62-case gate, hosted CI and real-device acceptance unperformed. No failing cases removed, skipped or relabelled green.
+deviations: later Obsidian-sync fixtures use a canonical long-path TMP/TEMP environment instead of unrelated source edits; pinned rules verifier passes 9/9 on authoritative LF Git export but two exact-byte checks fail on Windows CRLF. Cached dependencies reused, none installed. TASK-041 runtime remains exactly b18cc52, root/www parity preserved; no production, push, merge or deploy.
+-> status set to `blocked` in TASKS.md for outstanding release gates, not a new TASK-041 recovery defect. Local test-maintenance checkpoint only.
+
+## TASK-042 continuation - qualification test/CI checkpoint (branch: task-042-release-qualification)
+changed:
+  - tests/accounting-staged-effects.spec.js: schedule callback availability on the real Check now click, preserving all original ACK/effect/remote assertions and adding activation proof.
+  - scripts/verify-installed-rules.test.js: use LF paired release fixture; explicitly reject CRLF without changing production verification or rules.
+  - .github/workflows/ci.yml: verified 1104-case/73-file wider count and independently reviewed b18cc52 expected web/native-bundle fingerprints; mandatory/package gates and failure ledger untouched.
+tests: full npm 3003 passed / zero failed / one existing opt-in skip; mandatory 490/490 and official classifier PASS; rules/ACK/emulator 142/142; Focus candidate 10/10, baseline 6/6, independent Claude 12/12; lint/parity/shared checks, Worker 55/55 and dry-run bundle pass. Independent test/CI QA APPROVE; reviewed runtime unchanged.
+blockers: owner-scale Stop baseline attribution pending; generated Android project cannot build without unavailable API36/AGP8.13.0/Gradle8.14.3 offline tooling; APK-extracted bundle/62 packaged cases, hosted CI and real-device acceptance unperformed. Expected artifact hashes do not claim APK qualification.
+deviations: none to runtime. Existing cached Capacitor generated only ignored native output; no install, external download, production, merge, push or deployment. Original failing reports and independent reviewer provenance correction retained in TEST_REPORT.
+-> TASKS remains `codex` while the independent baseline attribution completes; this is a local test/CI checkpoint, not release authorization.
+
+## TASK-042 continuation - local toolchain boundary
+changed: own TASKS status/blockers and TEST_REPORT append only; code checkpoint 835f182 retained.
+tests: all490 mandatory cases, all142 rules cases, full npm, worker/dry-run, SDK23/23, mutation43/43 and existing superseded-classification gates pass as recorded; no new skips or relaxed assertions.
+blockers: actual APK/packaged62-case qualification requires unavailable API36/Gradle8.14.3/AGP8.13.0 tooling and owner-provided caches or expanded download/install authority. Physical devices/hosted CI unavailable; independent baseline Stop attribution still active, wider gate not declared green.
+deviations: none; existing-tool native generation/offline sync completed, no new infrastructure/install/network/production/runtime/push/merge/deploy. Independent test/CI QA APPROVE, APK explicitly unqualified.
+-> TASKS status `blocked` for a genuine resource boundary, not a routine implementation decision.
+
+## TASK-042 - final independent quota attribution (documentation checkpoint)
+changed: own TASKS blocker and TEST_REPORT append only; reviewed runtime/test/CI checkpoint unchanged.
+tests: unchanged baseline owner-scale profile reproduces the candidate failure at GROW35; read-only baseline/candidate diagnostics show the same quota ceiling and durable original-operation retention. Raw failed runs preserved, not relabelled passing.
+blockers: the original workload still fails required wider CI despite correct fail-closed retention; APK/toolchain/device/hosted gates remain as recorded. Delegated claim that the profile is absent from CI corrected against the actual collector and raw report. No automatic waiver, workload shrink or compaction flag.
+deviations: none; no new implementation, runtime/review cycle, production, push, merge, deployment, installation or external download. Local release remains NO-GO; TASKS stays `blocked`.
+
+## TASK-041/042 November26 - real APK gate cleared; release NO-GO
+changed: owner TASK-042 contract/status and appended qualification evidence only; application/runtime and release configuration frozen. Official Android toolchain locally scoped on D after safe disk remediation; no global environment/shared-source modifications.
+tests: real Gradle-built c7c6eb9 debug APK/extraction matches all three pins; original package62/62 and fresh independent62/62 PASS, no skips/flakes/retries. Independent APK/provenance/signature review APPROVE for that artifact only. Fresh npm3003 passes/zero failures/one existing skip; P0 subset68/68; main Household/partner28/28 and111-file mirror integrity verified separately.
+blockers: fresh Stop review retracts prior blanket durability claim: original failed capture is page-held/not proven durable; coordinator PathB vanishes on reload and device-safe toast misleads. Required original40-round gate stays red/unwaived, needs owner-approved red-zone capacity/durability/truthful-status work. Qualified old-base APK omits merged Householdmain0ff39ec; no combined integration/adoption authorized or tested. Physical devices/Agent access and candidate-hosted CI remain unrun.
+deviations: SDK/build-dependency downloads explicitly owner-authorized from official sources,785 Maven checksum checks independently repeated. Initial ENOSPC/partial export invalidated and preserved; only own hash-verified archives/toolchain moved to local fixed D. Environment-only PS module fix, no source patch, workload shrink, test assertion relaxation or compaction flag. No production, secrets, push, merge or deployment.
+-> TASKS stays `blocked`; local APK qualification is not release authorization. See TEST_REPORT November26 completion and superseding Stop attribution.
+
+## TASK-044 November26 - TASK-041/042 integrated onto Household main (local branch only)
+changed: merge 9eb6cf2 of task-042-release-qualification (a5de93e) onto origin/main 0ff39ec; doc conflicts unioned; package.json = main plus accounting-orphan-recovery and staged-effects tests in npm test. Queue QUEUE-20261126 recorded in TASKS.md.
+tests: runtime-mirror OK; npm test exit 0 (2561 node + 455 custom, 0 failed, 1 skip) with long-path TMP on D:.
+-> TASK-044 `approved` (held); TASK-045 `codex`. No push, merge or deploy.
+
+## TASK-045 — ready for review (branch: task-044-durability-integration)
+changed:
+  - accounting-command.js and index.html, with their www mirrors: automatic, verified archiving of settled ordinary receipts under storage pressure. Page-held captures show their count, warn before unload and retry through the account lock.
+  - tests/accounting-storage-durability.spec.js: loopback fault injection for durable intake, page-held capture, native unload confirmation, reload, multi-tab recovery and archive failure.
+  - DECISIONS.md decision 45 records the pre-code quota diagnosis and archive policy. CODEMAP.md records the new entry points.
+tests: focused browser 3/3, accounting Node 195/195, npm test 3016 passed with one existing skip, original owner-scale profile 1/1, mandatory browser 490/490. Mirror, lint and diff checks passed. See TEST_REPORT.md.
+blockers: none for implementation handoff. Independent review is pending.
+deviations: verification used the long-path D: temp directory and the existing loopback emulator. The mandatory launcher had a path-selection error and a post-run metadata append error. The three actual runs and their reports passed.
+→ status set to `review` in TASKS.md
+
+## TASK-046 November26 - combined-tree qualification (Codex start, Claude takeover as implementer/tester)
+changed: `.github/workflows/ci.yml` pins only (commit 0dc2a07): WIDER_COUNT 1104->1107 (the 3 TASK-045 durability cases), RELEASE_WEB_TREE bf81c9e5..1dfe and RELEASE_BUNDLE_TREE 6c73eb28..c275 (the APK built from 120dba5; independently re-derived from raw git blobs). MANDATORY_COUNT, MANDATORY_SPECS and RELEASE_RULES_SHA256 unchanged. TEST_REPORT.md section appended; this entry; TASKS.md TASK-046 status. No runtime, test, ledger, skip or timeout change.
+tests: npm 3016/0; mirror, lint, rules 142/142, fences 23/23, mutation 43/43; Worker 55/55 (worktree is authoritative; the standalone copy lacked .git and ../../functions inputs); release build, raw-blob parity and APK signature PASS; packaged 62/62; perf-profile 1/1; durability 3/3; wider 1107 aggregate classifier PASS with 0 outside the ledger (quiet shards 1 and 3 plus Codex shards 2 and 4); Household 11/11 on HEAD and on pre-TASK-045; mixed-workload headroom about 7 day-equivalents at E=2489 (review F1 wording fixed: compatibility-cache writes failed on days 0-1, no accounting write failed).
+blockers: mandatory 490 is not clean. The 490/490 combination recheck-1 + head-r2 + shard 3 passes, but `accounting-staged-effects.spec.js:1474` (Focus terminal Learning frontier; after reload, the break phase is not restored within 30s) timed out in 2 of 5 HEAD shard-2 runs and 0 of 3 pre-TASK-045 runs, and passed 0/100 failures in isolation on each tree. It is unattributed and handed to review. The O1 and owner-stall outside-ledger results reproduce identically on pre-TASK-045 under load or pass on both trees when quiet, so they are environmental.
+deviations: Codex ran gates concurrently, which produced load-only failures. Claude reran one worker at a time on an idle machine and kept every original run. Root-written probe outputs (owner-scale.json, integration-clean.json) were moved to evidence. One of Claude's quiet wider-1 runs was stopped deliberately to run a quiet A/B and kept as `claude-wider-1-aborted.*`. No push, merge, PR or deploy.
+-> TASK-046 `review`.
+
+## TASK-047 November26 - required CI jobs on the combined candidate (Claude as implementer/tester; Codex out of quota)
+changed: `tests/accounting-staged-effects.spec.js` only (commit 3d8c9f9, test-only). The Focus terminal Learning frontier test now holds the Stop PATCH before it reaches the emulator. On release it drops the original page's request and delivers the reloaded page's resubmitted Stop. It also asserts that, after the reload, the Stop is resubmitted and held, the original op is still queued, the phase is `break` and the server timer is not stopped. Existing assertions are unchanged; no runtime, timeout, retry, skip or ledger change. TEST_REPORT.md section appended (including the archive warm-up correction); this entry; TASKS.md TASK-047 status/result.
+tests: 200 ms-pause variant: pre-fix 8/8 failed, fixed 20/20 passed. Quiet full shard 2: 5/5 at 264/264. Shard 1 186/186, shard 3 40/40, `required 490` PASS for all five combinations. npm test 3016/0 (r2, r3); rules 142/142, 3/3, 1/1, 23/23, 43/43; packaged pins OK and 62/62; Worker 55/55 and bundle; wider 1107 aggregate 0 outside the ledger (four quiet shards). Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-047/.
+blockers: the required `unit` job's `npm test` is intermittently red, about 5/40 runs of `scripts/life-ledger-sync-worker.test.js` (pre-existing, 4/40 on origin/main 0ff39ec). The cause is a time-of-check/time-of-use race in `acquireLock()` (`scripts/life-ledger-sync-worker.mjs`): a contender holding a stale verdict renames the winner's fresh lock away. The fix is runtime code outside TASK-047 scope, so it is left for a scoping decision. Nothing was weakened.
+deviations: the first mandatory launcher produced an empty spec list from the CRLF ci.yml. Its bash loop survived the task stop and ran concurrently with the corrected launcher. All of that output is kept under `concurrent-contaminated/` and excluded from the quiet proof; the quiet set was rerun with a per-run process check. The first pin-check launcher mis-extracted the pins (CR, then `grep -P`); a Node rerun passed. No push, merge, PR or deploy.
+-> TASK-047 `blocked` (Focus fix ready for review; one out-of-scope required-CI blocker).
+
+## TASK-049 November26 - Life Ledger worker stale-lock takeover race (Claude as implementer/tester; Codex out of quota)
+changed: `scripts/life-ledger-sync-worker.mjs` lock section only. `acquireLock()` now calls `acquireExclusiveFile()`. That function breaks a stale lock only through a `wx` claim file named after that lock generation, `<lock>.claim-<sha256(judged bytes)[0..16]>`. Under the claim it re-reads the lock and removes it only if the bytes still equal the bytes it judged. Then it creates its own lock with `wx`. A claim abandoned by a dead breaker is broken the same way through its own claim. New helpers: `judgeLockFile()` (an unparsable lock is aged by file mtime, so a lock still being written is never broken), `removeViaTombstone()` (rename to the existing `.stale-*` tombstone pattern, then rm) and `newLockPayload()` (adds a random `nonce`). `isLockStale()` and `tryCreateLockFile()` are unchanged. `scripts/life-ledger-sync-worker.test.js` gets three tests appended; its first 27,126 bytes are byte-identical. CODEMAP lock-hardening sentence; DECISIONS #46.
+tests: the new regression fails 20/20 on the old code and passes after the fix. The whole worker file passed 200/200 consecutive runs (21/21 each). A mutant without the byte check is caught. The six sibling life-ledger-sync files pass. npm test passes: 2,564 Node-runner tests (1 existing skip) and 455/455 custom. Lint has 0 errors. Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-049/.
+behaviour change: an unparsable lock (for example empty, from a worker that crashed between `wx` and its write) is recovered after 30 minutes by file mtime instead of at once. A lock with a pid, or without a pid but with a `startedAt`, is judged exactly as before.
+residue: a breaker that dies after its target is gone leaves a few-byte `.claim-*` file that nothing reads and retention does not prune. `isBackupsRootLockLive()` is unchanged.
+deviations: none. No push, merge, deploy, scheduler install or `--apply` run.
+-> TASK-049 `review`.
+
+## TASK-049 November26 round 2 - empty-generation ABA closed (Claude as implementer/tester; Codex out of quota)
+changed: `scripts/life-ledger-sync-worker.mjs` lock section only.
+- Publication: `tryCreateLockFile(filePath, lockPath)` writes the nonced payload to a unique `.stale-*`-named temp, `fs.link()`s it to the lock or claim name (EEXIST = held), then removes the temp. A lock or claim therefore never exists empty or partial.
+- Unsupported filesystems: when hard links are refused (`EPERM/ENOTSUP/EOPNOTSUPP/ENOSYS/EISDIR/EXDEV`), it throws `lock_unsupported_filesystem`. There is no `wx` fallback.
+- Judgment: the new `readLockGeneration()` replaces `judgeLockFile()`. It reads the name, then reads bytes plus bigint `dev:ino:birthtimeNs` and mtime through one open handle. A generation counts as settled only if both reads agree. The new `isGenerationStale()` holds the judgment.
+- Removal: under the claim, the lock is removed only if it has the same identity and the same bytes as the judged generation and is still stale.
+- `tombstonePathFor()` is factored out. `isLockStale()`, `newLockPayload()`, the claim naming and the tombstone pattern are unchanged.
+
+`scripts/life-ledger-sync-worker.test.js`: three tests are appended (empty-lock ABA, empty-claim ABA, no-hard-links error). The 806854c blob (35,499 bytes, LF) is a byte-identical prefix. DECISIONS #46: the proof is corrected and rewritten around the three rules. CODEMAP: lock-hardening sentence.
+tests: on the round-1 worker the round-2 file runs 21 pass / 3 fail. Both ABA regressions fail ("two workers were inside the lock at once"; "D removed X's live claim"). After the fix it runs 24/24, and **200/200** consecutive runs of the worker file failed 0 times. Mutants: rule 1 reverted → 23/1 (only the no-hard-links test fails); identity check removed → 24/24. Each rule closes the race on its own. Six sibling files pass. npm test passes: exit 0, 2,567 Node-runner passed, 0 failed, 1 existing skip; custom 455/455. Lint: 0 errors, 172 baseline warnings. Evidence: D:/ChronaSenseQualificationEvidence/20261126-queue/task-049/round2/.
+behaviour change: a backupsRoot on a filesystem without hard links now fails loudly instead of locking. A publication temp left behind by a crash matches the retention tool's tombstone pattern, so retention prunes it.
+deviations: the reviewer's probe gates on `fs.stat(lock)`, which the worker no longer calls, so the probe would hang rather than test anything. The appended regression reproduces the same interleaving with implementation-neutral gates (before the claim is created; after the new lock name appears). No push, merge, deploy, scheduler install or `--apply` run.
+-> TASK-049 `review`.
+
+## TASK-050 · 2026-11-27 · Archive every settled accounting history kind (Option A)
+- accounting-command.js, index.html (+ www mirrors): automatic archive eligibility widened from Start/Stop/hydrate to
+  every settled kind per DECISIONS #47; whole causal chains, the timer write chain, aliases and cache witnesses
+  protected; at the storage wall a verified quota cut can free room so a page-held capture becomes durable.
+- Tests: accounting-archive-settled.test.cjs (wired into npm test), two new storage-durability browser cases.
+- Docs: DECISIONS #47 per-kind audit; CODEMAP.
+
+## TASK-050 November27 - implementer addendum (Claude as implementer/tester; Codex out of quota; supersedes the short coordinator entry above where they differ)
+changed:
+- `accounting-command.js`:
+  - `cutHistory(state, { atQuota })` now calls an optional page `historyCut.protect(state, candidates, pending)` hook. If the hook throws or returns something other than a Set, every record is kept.
+  - Checkpoint and sink ids are now fresh against every live, queued, source and dropped id. This fixes a pre-existing bug: a cut at the same generation reused `ckpt-<gen>-<n>` and made the envelope unreadable.
+  - A walk no longer folds a sink into itself.
+  - New `relieveHistory(owner)`: after a real quota failure, `drainOnce()` runs one verified cut under the account lock (batch 1, no threshold) and retries the drain once. This resolves the TASK-045 MINOR. `drainLocked` now marks capture-unconfirmed results with `quota` when the flush failed on quota.
+- `index.html`, accounting archive section only:
+  - The automatic policy now offers every settled kind: `local-applied`, or `coalesced` with `aliasOf`, and no held `evidence`.
+  - New `accountingArchiveProtected()` keeps four groups:
+    1. Whole dependency chains behind the committed record, the timer, every pending item, the live Focus producer and ordinary recovery. This answers the coordinator's TASK-051 triage note.
+    2. The timer write chain back to its ping.
+    3. Records sharing an eventKey with a pending item, and aliases of unsettled originals.
+    4. Cache witnesses, via new `accountingCacheWitnesses()`.
+  - `retainUnconfirmedCompatibilityCaches()` is refactored, behaviour preserved, onto the shared `accountingRecordCacheImages()`, `accountingCompatibilityCacheImage()` and `accountingCacheFrameKnown()`.
+- `www/` mirrored.
+- New `accounting-archive-settled.test.cjs` (6 tests), wired into `npm test`.
+- `tests/accounting-storage-durability.spec.js`: 4 cases appended (7 in total):
+  - all kinds with protections;
+  - at-wall relief through real IndexedDB;
+  - lineage regression, in two variants (expired resume false/true).
+- DECISIONS #47 (per-kind audit) and the #45 known-limit amendment. CODEMAP TASK-045 section.
+
+tests: see the TEST_REPORT TASK-050 section.
+- Unit: 5/6 red on 98b32b4; 6/6 green.
+- Browser: 2 red on 98b32b4 (all 30 kinds stayed live); 7/7 green.
+- Mutants M1–M5 and M1+M2 are each caught.
+- Mixed probe at E=2489: 27,389.75 chars/day from day 2, or 26.49 day-equivalents with the unchanged day-end estimator. The peak/minimum estimator gives about 12.7–13.4K/day and about 50 day-equivalents. Before this change: 122,276/day and about 7 day-equivalents.
+- Forward migration from 0ff39ec and da5c4d4 envelopes loses nothing.
+- Gate counts: see TEST_REPORT.
+
+behaviour change:
+- Settled pings, logs, edits, Focus, break/away, undo, native-usage and recovery records now leave the envelope once a verified IndexedDB copy exists and nothing that is still pending, cached or displayed walks them.
+- At a real quota failure, one extra verified cut may run before the page-held notice.
+
+residue:
+- The da5c4d4-shape pre-existing stall: a legacy capture larger than what relief can free stays page-held. The pre-A tree behaves identically.
+- Remaining growth of about 13K/day is entry duplication plus drop-map keys. This is Option B (TASK-055).
+- Another tab's live Focus chain is covered only by the coordinator's direct-dependency pin.
+- The CI pin `WIDER_COUNT` 1107 and the release pins need refreshing for the 4 new durability tests in TASK-052. `MANDATORY_COUNT` 490 is unchanged because the durability spec is not mandatory. ci.yml is not touched.
+
+deviations:
+- `docs/OFFLINE_TIME_LOSS_TRIAGE_20261126.md` (TASK-051) was left uncommitted and unedited.
+- The migration verifier's archive-count check was made conditional after two runs: a cut cannot run below keep 50 plus batch 25 unless relief ran, and a pre-A control archives nothing. The four final candidate/control runs used one harness version (v1). The later 0ff39ec pre-A control used v2, which differs only in making `failedCaptureCount` optional, because 0ff39ec predates it (`migration/harness.sha256`).
+- No push, merge, PR or deploy. No Firebase rules, config, credentials or production data.
+
+-> TASK-050 `review` (already set by the coordinator in 0744ea2).
+## TASK-052 November27 - full local requalification of the Option A candidate (Claude as tester; Codex out of quota)
+changed:
+- `.github/workflows/ci.yml` only, in 1d216ff (made by the previous agent, verified here):
+  - `RELEASE_WEB_TREE` → `2cec5b19…6f2c` and `RELEASE_BUNDLE_TREE` → `f8b9fc78…afa5`. These equal the manifest of the APK built from cd48824 and were independently re-derived from raw blobs.
+  - `WIDER_COUNT` 1107 → 1111: the 4 TASK-050 durability cases.
+  - `RELEASE_RULES_SHA256` and `MANDATORY_COUNT` are unchanged.
+  - `git diff --name-only cd48824 1d216ff` = ci.yml, so www/ and the runtime are byte-identical to the build commit.
+- No runtime, test or Firebase change. Scratch harnesses live only in the evidence directory.
+
+tests: TEST_REPORT TASK-052. Evidence: `D:/ChronaSenseQualificationEvidence/20261126-queue/task-052/`. Results:
+- unit/static/rules/worker green;
+- mandatory 490/490;
+- wider r1 aggregate PASS (1111; 0 outside the baseline);
+- Household 11/11;
+- packaged 62/62 r3 with pins OK;
+- APK sha256 `15f0f7787510cfb0b1c51ea7e1adc2bc4fb3aa4085d39beba9280af10054f884` (v2 debug signature verified);
+- perf 1/1 and durability 7/7;
+- mixed minima/maxima 57.6/49.1 day-equivalents;
+- fault injection 6/6;
+- forward migration and control pass;
+- rollback 4/4, with the R2C control.
+
+findings:
+- `daily-command-center.spec.js :: Plan Tomorrow uses the approved desktop modal…` is a pre-existing sub-pixel flake outside the baseline: 10/20 on the candidate, 8/20 on 0ff39ec. It made the clean shard-4 re-run's aggregate exit 1. It was not allow-listed. It needs a planned test fix, because it can redden hosted CI.
+- Rollback to 0ff39ec loses nothing durable. The limits are in TEST_REPORT. Page-held captures are lost on any reload (#45). The R2-shape legacy pause is pre-existing and identical in the same-version control.
+
+deviations:
+- Two scratch harnesses were corrected after their first run. Both r1 versions are preserved by hash.
+  - F2: window injection instead of polling.
+  - Rollback: R2C control and a page-held/durable split. R1 stays strict.
+- Superseded runs are kept and labelled: packaged r1 and r2, wider-4 r1, fault r1, rollback r1.
+- No push, merge, PR or deploy. No Firebase rules, config, credentials or production data.
+
+-> TASK-052 `review`.
+
+## TASK-059 — investigation checkpoint (branch: task-059-legacy-sync)
+changed:
+  - tests/legacy-second-device-sync.spec.js (187-line synthetic two-device comparison; no runtime change)
+  - TASKS.md (owner-direct investigation contract and specific unresolved actual-device blocker)
+tests: exact production 0ff39ec and held release 670a5ee, 4 cases each, all 8 pass; parent independently reran the production uncertain-cache case, 1 pass. npm test stops at 3 unrelated Obsidian CLI fixture failures (see TEST_REPORT).
+findings: legacyCachesOnServer refuses to retire unproven legacy evidence; retained legacy commands report legacy-source-needs-resolution. hydrateAccounting and the coordinator's confirmed-only read permit confirmed server records to update independently of that safeguard. All synthetic confirmed entries appeared automatically and exactly once, while the original uncertain phone source stayed durable and unpublished through reload/reconnect. The actual missing-PC-entry symptom was not reproduced; the warning alone does not establish its cause.
+blockers: real PC screenshot identifies Chronasense test on December 2 at 2:43 AM; phone screenshot has the same date. Need account match and minimum safe actual-state evidence before proposing a correction. No justified runtime patch or proven release-only recovery yet.
+deviations: none; no production access/data writes, clearing, automatic Keep server version, push, merge or deploy. Release 670a5ee and production comparison pin 0ff39ec unchanged. Claude verifier unavailable due to usage limit; owner explicitly authorized independent Codex verification instead.
+→ status set to `blocked` in TASKS.md; deployment remains held.
+
+### TASK-059 — actual-device capture prepared
+Owner confirmed matching account emails with no account changes; both screenshots show December 2.
+No runtime changes justified by the synthetic results. Prepared an evidence-only local CDP reader under
+D:/ChronaSenseQualificationEvidence/20261201-legacy-sync/read-phone-state.mjs to copy account-scoped
+ChronaSense source bytes, page-held captures, displayed entries and the last received SDK entry image.
+It invokes no app actions, sync, navigation, reload, storage mutation or page network request, and excludes
+Firebase auth storage. Actual phone is not connected (adb device list empty). Task remains blocked on
+physical/debug access to the existing phone tab. No further account/date interview or release action.
+
+### TASK-059 — demonstrated quota cause; minimal fix under qualification
+Authoritative Firebase and independent re-read confirm the exact December 2 entry. The consented phone
+capture shows received raw data but no committed display, with a large old bootstrap intake. Synthetic
+native localStorage quota reproduces the empty view on production and held release; no injected quota.
+changed: hydrateAccounting only (and www mirror), plus a six-case focused regression and additive
+mandatory CI registration/count 490 -> 496. Original source/intake bytes remain preserved. The fix
+reuses existing confirmed reads/hash references, fences account changes, bounds retries, and rebuilds
+the new read's derived physical image from coherent server data. No schema or coordinator rewrite.
+review: independent APPROVE; draft mutable-image race was caught, corrected and locked into regression.
+tests: focused 6/6, independent race 1/1 and guards 7/7; npm test exit 0 with documented D:/t temporary
+directory setting. Required 496 and packaged qualification continue on task-059-legacy-sync-fix from
+670a5ee. Existing release pins remain immutable; new artifact pins describe only the private fix branch.
+Phone remains unchanged; no push, merge, deployment or automatic legacy resolution. Assessment remains read-only.
+
+### TASK-059 — exact origin pressure and already-retained array source
+An aggregate-only, consented phone read measured4906726 origin characters (account3770018). At this
+pressure, a serialized empty-cache field makes the existing full legacy input differ from a later partial
+quarantine request, causing another unnecessary full-array copy. Evidence-only b5c551b reproduction
+failed visibility with a native-quota/page-held duplicate; source records remained preserved.
+changed: retainUnconfirmedCompatibilityCaches reuses its validated pending list and skips re-capture
+only for an exact raw array-source string already durable in that account's pending legacy operation.
+History and page-held records do not qualify. No legacy authority, receipt, parsing or session guard changed.
+tests: permanent same six cases strengthened to actual origin pressure and serialized cache semantics;
+no page-held duplicate allowed. Exact-pressure green1/1; fresh independent focused6/6 and guards14/14,
+APPROVE with no must-fix. Full current npm test passes; final496/package qualification continues.
+The original approved release, prior private checkpoint and all red/green evidence remain preserved.
+
+### TASK-059 — final local qualification; rollout remains held
+Code checkpoint: cc012ac4b9af82cd790816c0a56b8c2aa95215ca on task-059-legacy-sync-fix, based on unchanged670a5ee.
+Final current-source gates: mandatory496/496 and packaged62/62, zero failures/skips; npm test exits0.
+Independent Codex review APPROVE, focused6/6 plus14 retention/ownership guards. Web and Android
+artifacts rebuilt from the final code; expected CI tree hashes match. Synthetic fixtures contain no
+personal records. Actual phone remains unchanged under read-only consent; no claim of live recovery.
+Read-only maintenance assessment recorded in TEST_REPORT.md; no refactor or additional task started.
+Blocker: permission to publish the private fix branch for hosted CI, followed by remaining hosted
+qualification and separately approved rollout/recovery. No push, merge or deployment performed.
+TASK-059 remains blocked because actual affected-phone acceptance requires that approved rollout.

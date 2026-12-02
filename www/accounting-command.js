@@ -133,6 +133,11 @@
       const raw = readStored(key(owner));
       if (raw != null && validatedRaw.get(owner) === raw) return JSON.parse(raw);
       const state = raw == null ? { v: VERSION, owner, generation: 0, committed: null, queue: [], history: [] } : JSON.parse(raw);
+      validateEnvelope(state, owner);
+      if (raw != null) validatedRaw.set(owner, raw);
+      return state;
+    }
+    function validateEnvelope(state, owner) {
       if (state?.v !== VERSION || state.owner !== owner || !Array.isArray(state.queue)
         || !Array.isArray(state.history) || !Number.isSafeInteger(state.generation) || state.generation < 0
         || state.sources != null && !Array.isArray(state.sources)
@@ -159,8 +164,6 @@
           || Object.entries(state.effectReceipts).some(([id, receipt]) => receipt?.v !== 1
             || !state.history.some(op => op.id === receipt.operationId && op.proposal?.effects?.some(effect => effect.id === id))))
         || !validDropMaps(state)) throw Error('Unreadable accounting envelope');
-      if (raw != null) validatedRaw.set(owner, raw);
-      return state;
     }
     function validDropMaps(state) {
       const plain = value => value == null || typeof value === 'object' && !Array.isArray(value);
@@ -197,6 +200,56 @@
         }).sort((a, b) => a.captured.at - b.captured.at
           || Number(a.captured.phase === 'source-result') - Number(b.captured.phase === 'source-result') || a.slot.localeCompare(b.slot));
     }
+    function recoverOrphanObservations(context) {
+      const owner = context.owner, raw = readStored(key(owner));
+      if (raw == null || validatedRaw.get(owner) === raw) return;
+      const state = JSON.parse(raw);
+      let unreadable;
+      try { validateEnvelope(state, owner); validatedRaw.set(owner, raw); return; }
+      catch (error) { unreadable = error; }
+      if (!Array.isArray(state?.queue) || !Array.isArray(state.history)
+        || !state.provisionalObserved || typeof state.provisionalObserved !== 'object'
+        || Array.isArray(state.provisionalObserved)) throw unreadable;
+      const held = [...state.queue, ...state.history];
+      const orphans = Object.entries(state.provisionalObserved).filter(([id]) => !held.some(operation => operation?.id === id));
+      if (!orphans.length) throw unreadable;
+      const candidate = clone(state);
+      for (const [id] of orphans) delete candidate.provisionalObserved[id];
+      validateEnvelope(candidate, owner);
+      const intake = captures(owner), observations = [];
+      const live = [...held, ...state.sources || []];
+      for (const [id, at] of orphans) {
+        const source = intake.find(item => item.slot === prefix(owner) + id);
+        const start = source?.captured;
+        if (!start || start.id !== id || start.phase !== 'captured' || start.source != null
+          || start.input.ordinary?.v !== 1 || start.input.ordinary.kind !== 'start' || start.input.compacted != null
+          || !Number.isSafeInteger(start.at) || start.at <= 0 || !Number.isSafeInteger(at) || at < start.at
+          || typeof start.device !== 'string' || !start.device || !Number.isSafeInteger(start.generation) || start.generation < 0
+          || live.some(operation => operation.id === id) || Object.hasOwn(state.droppedIds || {}, id)
+          || start.eventKey && (Object.hasOwn(state.droppedEventKeys || {}, start.eventKey)
+            || live.some(operation => operation.eventKey === start.eventKey))) throw unreadable;
+        const observationId = `orphan-${sha256Hex(`${owner}\n${id}\n${at}`).slice(0, 40)}`;
+        if (live.some(operation => operation.id === observationId) || Object.hasOwn(state.droppedIds || {}, observationId)) throw unreadable;
+        const observation = { v: VERSION, owner, uid: start.uid, device: start.device, generation: start.generation,
+          id: observationId, at, eventKey: null, dependsOn: null, input: { name: 'ordinary-heartbeat', sourceId: id },
+          local: null, phase: 'provisional-observation' };
+        const sourceRaw = readStored(source.slot);
+        if (sourceRaw == null || !same(JSON.parse(sourceRaw), start)) throw Error('Accounting recovery Start changed');
+        observations.push({ slot: prefix(owner) + observationId, raw: JSON.stringify(observation), sourceSlot: source.slot, sourceRaw });
+      }
+      for (const observation of observations) {
+        const existing = readStored(observation.slot);
+        if (existing != null && existing !== observation.raw) throw Error('Accounting recovery observation identity changed');
+        if (existing == null) storage.setItem(observation.slot, observation.raw);
+        if (readStored(observation.slot) !== observation.raw) throw Error('Accounting recovery observation readback failed');
+      }
+      if (!attached(context)) throw Error('Accounting recovery detached');
+      if (readStored(key(owner)) !== raw) throw Error('Accounting recovery envelope changed');
+      for (const observation of observations) {
+        if (readStored(observation.sourceSlot) !== observation.sourceRaw) throw Error('Accounting recovery Start changed');
+      }
+      save(candidate);
+    }
     // Unique intake slots avoid an unlocked read/modify/write race before the first Web Lock await.
     // Their removal follows durable import into the single authoritative projection/command envelope.
     function capture(input, { eventKey = null, local = null, dependsOn = null, at = Date.now(), source = false, provisionalObservation = false, onCaptured = null } = {}) {
@@ -220,6 +273,12 @@
     }
     // A failed synchronous capture remains an original page-held fact. No later command may
     // send until this fact has passed durable readback in its original account/device partition.
+    function failedCaptureCount(owner = null) {
+      if (owner == null) return failed.size;
+      let count = 0;
+      for (const { record } of failed.values()) if (record.owner === owner) count++;
+      return count;
+    }
     function failedCaptures(owner) {
       return [...failed.values()].map(item => clone(item.record)).filter(item => item.owner === owner)
         .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
@@ -476,18 +535,22 @@
       if (archived instanceof Map) return archived.has(op.id) && same(archived.get(op.id), op);
       return typeof archived.has === 'function' && archived.has(op.id);
     }
-    function cutHistory(state) {
+    // atQuota (TASK-050): the same cut, run on its own after a real quota failure so a page-held or stuck capture can
+    // find room. It ignores the envelope threshold and drops verified records in batches of one; nothing else differs.
+    function cutHistory(state, { atQuota = false } = {}) {
       const config = compaction.historyCut;
       const keep = Math.max(50, Number.isSafeInteger(config.keepOps) ? config.keepOps : 200);
-      const batch = Number.isSafeInteger(config.batch) ? Math.max(1, config.batch) : 50;
+      const batch = atQuota ? 1 : Number.isSafeInteger(config.batch) ? Math.max(1, config.batch) : 50;
       const plain = state.history.filter(op => !isCheckpoint(op));
       if (plain.length <= keep + batch) return 0;
+      if (!atQuota && config.minEnvelopeChars && (readStored(key(state.owner))?.length || 0) < config.minEnvelopeChars) return 0;
       const pinned = new Set([state.committed?.operationId, state.committed?.value?.serverTimer?._csWrite?.operationId,
         ...(state.effects || []).map(effect => effect.operationId),
         ...Object.values(state.effectReceipts || {}).map(receipt => receipt.operationId),
         ...Object.keys(state.provisionalObserved || {})]);
-      for (const item of [...state.queue, ...state.sources || [], ...captures(state.owner).map(entry => entry.captured),
-        ...[...failed.values()].map(entry => entry.record)]) {
+      const pending = [...state.queue, ...state.sources || [], ...captures(state.owner).map(entry => entry.captured),
+        ...[...failed.values()].map(entry => entry.record)];
+      for (const item of pending) {
         for (const id of [item.dependsOn, item.aliasOf, item.source?.requestDependency, item.sourceId, item.input?.sourceId]) if (id) pinned.add(id);
       }
       const nativeNewest = {};
@@ -496,9 +559,19 @@
       }
       for (const op of Object.values(nativeNewest)) pinned.add(op.id);
       const newest = new Set(plain.slice(-keep).map(op => op.id));
-      const eligible = plain.filter(op => !newest.has(op.id) && !pinned.has(op.id) && !op.resolution
-        && !/^legacy-/.test(op.input?.name || '') && (SETTLED.includes(op.phase) || op.phase === 'coalesced' && !!op.aliasOf));
+      let eligible = plain.filter(op => !newest.has(op.id) && !pinned.has(op.id) && !op.resolution
+        && !/^legacy-/.test(op.input?.name || '') && (SETTLED.includes(op.phase) || op.phase === 'coalesced' && !!op.aliasOf)
+        && (!config.eligible || config.eligible(op)));
       if (eligible.length < batch) return 0;
+      // The page names further records its readers still walk (config.protect). It reads state, candidates and the
+      // pending items without changing them (they are not cloned: the envelope is large). Any failure keeps everything.
+      if (typeof config.protect === 'function') {
+        let kept;
+        try { kept = config.protect(state, eligible, pending); } catch { return 0; }
+        if (!(kept instanceof Set)) return 0;
+        eligible = eligible.filter(op => !kept.has(op.id));
+        if (eligible.length < batch) return 0;
+      }
       let archived = null;
       try { archived = config.archived?.(state.owner) || null; } catch { archived = null; }
       try { config.onCandidates?.(state.owner, clone(eligible.filter(op => !archived || !archivedCopyMatches(archived, op)))); } catch {}
@@ -512,10 +585,19 @@
         for (const id of [op.dependsOn, op.aliasOf, op.source?.requestDependency]) if (id && drop.has(id) && !starts.includes(id)) starts.push(id);
       }
       const checkpoints = [], visitedBy = new Map();
+      // A checkpoint id is new to this envelope. A commit cut is the only cut at its generation, so this is the
+      // original `ckpt-<generation>-<n>`; a quota cut at the same generation gets a numeric suffix instead.
+      const taken = new Set([...state.history, ...state.queue, ...state.sources || []].map(op => op.id)
+        .concat(Object.keys(state.droppedIds || {})));
+      const freshId = (base, tail = '') => {
+        let id = base + tail;
+        for (let n = 1; taken.has(id); n++) id = `${base}-${n}${tail}`;
+        taken.add(id); return id;
+      };
       for (const [n, start] of starts.entries()) {
         const walk = walkFrom(state, start);
         if (!walk) return 0; // fail safe: an incomplete walk means nothing is dropped
-        const id = `ckpt-${state.generation}-${n}`;
+        const id = freshId(`ckpt-${state.generation}-${n}`);
         checkpoints.push({ v: VERSION, id, owner: state.owner, uid: state.owner.slice(4), device: 'checkpoint', at: Date.now(),
           phase: 'fenced-reconciled', input: { name: 'checkpoint', compacted: 1, digestV: DIGEST_V, covers: walk.visited.length },
           settledWrites: walk.ancestry, dependsOn: null });
@@ -523,9 +605,10 @@
       }
       // A dropped record no edge reaches still needs a target: a later replay of it is retired against it.
       // One sink for the envelope's lifetime: reuse the existing one so cuts never accumulate sinks.
-      let sink = state.history.find(op => isCheckpoint(op) && op.id.endsWith('-sink'))?.id || null;
+      // A sink a new walk passed through is folded below, so it cannot receive new ids.
+      let sink = state.history.find(op => isCheckpoint(op) && op.id.endsWith('-sink') && !visitedBy.has(op.id))?.id || null;
       const target = id => visitedBy.get(id) || (sink ||= (() => {
-        const record = { v: VERSION, id: `ckpt-${state.generation}-sink`, owner: state.owner, uid: state.owner.slice(4),
+        const record = { v: VERSION, id: freshId(`ckpt-${state.generation}`, '-sink'), owner: state.owner, uid: state.owner.slice(4),
           device: 'checkpoint', at: Date.now(), phase: 'fenced-reconciled',
           input: { name: 'checkpoint', compacted: 1, digestV: DIGEST_V, covers: 0 }, settledWrites: {}, dependsOn: null };
         checkpoints.push(record); return record.id;
@@ -723,21 +806,40 @@
       drains.set(partition, work);
       return work.promise;
     }
+    // TASK-050: after a real quota failure the verified cut runs once on its own, under this same lock, and the drain
+    // is retried once if it freed room. A cut that cannot run, or a save that fails, leaves the envelope unchanged.
+    function relieveHistory(owner) {
+      if (compaction.historyCut?.enabled !== true) return 0;
+      try {
+        const next = load(owner), dropped = cutHistory(next, { atQuota: true });
+        if (dropped) save(next);
+        return dropped;
+      } catch { return 0; }
+    }
     function drainOnce(context) {
       return lock(context.owner, async () => {
-        try { return await drainLocked(context); }
-        catch (error) {
-          if (!isQuotaError(error)) throw error;
-          return { status: 'storage-full', reason: 'local-storage-full', retained: true, stuck: pruneStuck() };
+        let relieved = false;
+        for (;;) {
+          let result;
+          try { result = await drainLocked(context); }
+          catch (error) {
+            if (!isQuotaError(error)) throw error;
+            result = { status: 'storage-full', reason: 'local-storage-full', retained: true, stuck: pruneStuck() };
+          }
+          const full = result.status === 'storage-full' || result.status === 'capture-unconfirmed' && result.quota === true;
+          if (!full || relieved || !attached(context) || !relieveHistory(context.owner)) return result;
+          relieved = true;
         }
       });
     }
     function drainLocked(context) {
       return (async () => {
         if (!attached(context)) return { status: 'detached', retained: true };
+        recoverOrphanObservations(context);
         const state = load(context.owner);
         try { flushFailedCaptures(context); }
         catch (error) {
+          const quota = isQuotaError(error);
           // Read-only recovery may observe a peer Stop while original facts cannot be stored.
           // It never sends, retires or gives a dependency receipt to those page-held facts.
           const refresh = [...state.queue, ...captures(context.owner).map(item => item.captured)]
@@ -753,7 +855,7 @@
           // The queue/history now durably owns this read; its intake cannot replay the receipt.
           storage.removeItem(prefix(context.owner) + refresh.id);
           if (!settled) await settleOne(state, refresh, context);
-          return { status: 'capture-unconfirmed', reason: error.message, retained: true };
+          return { status: 'capture-unconfirmed', reason: error.message, retained: true, ...(quota ? { quota } : {}) };
         }
         importCaptures(state); // receipt recheck is inside this same lock
         if (state.committed) { validateProjection(clone(state.committed.value), context.owner); apply(clone(state.committed.value), clone(state.committed)); }
@@ -864,7 +966,7 @@
         const state = load(observation.owner); importCaptures(state); return true;
       });
     }
-    return { capture, failedCaptures, reserveSource: (input, options) => capture(input, { ...options, source: true }), completeSource,
+    return { capture, failedCaptureCount, failedCaptures, reserveSource: (input, options) => capture(input, { ...options, source: true }), completeSource,
       submit, drain, cancel, runEffects, restore, snapshot, observeProvisional, captures: owner => clone(captures(owner)),
       stuckCaptures: () => pruneStuck().map(clone) };
   }
