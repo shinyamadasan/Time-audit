@@ -3148,6 +3148,7 @@ files:
   tests/household-env.mjs; household-home.test.js(new); package.json(test/lint registration only);
   tests/accounting-account-successors.spec.js and tests/accounting-qualification-closure.spec.js
   (qualification-only Auth shim multi-listener correction;all assertions/protocol checks unchanged);
+  CODEMAP.md(activation description only); .github/workflows/ci.yml(two verified artifact pins only);
   CHANGELOG.md and TEST_REPORT.md append only; this own TASKS.md entry.
 acceptance:
   - Normal landing URL renders own tasks,partner sharing state and available food connection.
@@ -3156,7 +3157,8 @@ acceptance:
   - Prepared production MealPrep config included for normal production web home,never local/test hosts.
   - Existing synthetic household tests exercise normal URL;focused default/config tests and npm test pass.
 constraints:
-  - Local implementation/testing only,no push/merge/deploy or live account access/data/config changes.
+  - Owner follow-up authorizes prepared metadata and feature-branch publication/hostedCI only.
+  - No main merge,deploy or live account access/data/config changes.
   - No phonecleanup,OptionB,Android/reminder work,architectural rewrite or automaticsharing/sign-in.
   - Stop on a required external permission/security/config decision;record any live integration limits.
 verification:
@@ -3183,8 +3185,9 @@ qualification:
   Earlier478/18andD:I/O/zero-countfailuresdisclosedinTEST_REPORT;no assertion/gateweakening.
   Stablefinalproof:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
   publication-metadata.patch there preparesonlyCODEMAPwording+2CIhashpins;NOTappliedbecauseoutside
-  originalimplementationfilelist. Needownerpublication/preparationapprovalbeforeapplyingandpushing
-  featurebranchforhostedCI. No push/merge/deploy orliveaccountaccess performed. LiveMealPrepAPI/
+  originalimplementationfilelist. Owner nowexplicitlyapprovedpreparedmetadata+featurebranchpush
+  forhostedCIonlyinthissession. Appliedonlyrevieweddescription+twoverifiedpins;hostedCIpending.
+  No merge/deploy orliveaccountaccess authorized. LiveMealPrepAPI/
   AppCheck/referrer/accountsignin+partnerconsentremainpreproductionlimits. Productionmain394a22c.
 
 <!-- Paste new tasks above this line. -->
