@@ -6012,3 +6012,47 @@ Read-only maintenance assessment recorded in TEST_REPORT.md; no refactor or addi
 Blocker: permission to publish the private fix branch for hosted CI, followed by remaining hosted
 qualification and separately approved rollout/recovery. No push, merge or deployment performed.
 TASK-059 remains blocked because actual affected-phone acceptance requires that approved rollout.
+
+## TASK-060 — done (branch: task-060-household-home)
+changed:
+  - household-my-day.js +www:removeopt-in guard;normalURL shows HouseholdMyDay.
+  - household-meal-config.js +www:reuseprepared12-line production-origin-only config withoutqueryguard.
+  - index.html +www:loadconfigafterfoodadapter,beforerenderer;versionrendererasset.
+  - package.json:focusedtest/lintregistration;household-home.test.js:7configuration/loadordercases.
+  - householdtestenv/spec:exercise normalURL andlegacybookmarks;keep partnerpublisher connected
+    duringmobiletest,with6tasksafterearlierfixtureaddition. Existingassertionspreserved.
+tests:Household12/12;accounting14/14;Nodeconfig/wiring11/11;npmtestPASS;lint0errors;parity112PASS.
+blockers:none forlocalcode;review/productionqualification/deployment remainheld.
+deviations:none. No liveaccountread/write,push,merge,deploy,phonecleanuporunrelatedwork.
+-> statusreview in TASKS.md.
+
+### TASK-060 — independent review/qualification complete; publication held
+TwoexistingaccountswitchAuthshimssupportedonecallbackonly;defaultHouseholdlegitimatelyregistersa
+secondlistener. Correctedbothshims toSet+unsubscribe/broadcast;alltestassertionsunchanged.
+FreshindependentreviewAPPROVEonStandardsandSpec. Finalfull496/496,packaged62/62,focused18/18PASS.
+Runtimeunchangedfc47391;all112builtwebhashesmatch. Node11/11/parityPASS;earlierunit/householdPASS.
+Initialgate478/18andD:I/Ore-runfailuresdisclosed;validfinalevidenceonC:aslisted inTEST_REPORT.
+Preparedpublicationmetadataoutside repo:CODEMAPdescription+twohashpins;requiresownerpreparation/
+featurepushauthorization. No push/merge/deploy/liveaccountaccess orphonechanges. Statusreview.
+
+### TASK-060 — owner-approved metadata and feature publication preparation
+Owner approved finalizing prepared release metadata and publishing featurebranch for hostedCI only.
+Applied exactlyCODEMAPactivationdescription andtwoCIexpectedartifacthashes. Actualqualifiedweb/
+bundlemanifestpins match;rulespin/tests/counts/baseline/gates unchanged;all112runtimeblobs unchanged.
+Sourcebasis6e5a57d,productionruntimefc47391,parent/live main394a22c. No productionmerge/deploy,
+Firebase mutation,liveaccountaccess orAndroidinstallation authorized/performed. HostedCI mustpass
+on published exacthead beforefinal release recommendation. Evidencecontinues inC:qualificationroot.
+
+### TASK-060 — hosted gate blocked; correction prepared
+Hosted e3f177c wider gate exposes default-home compatibility regressions. Local two-line probe restores tools visibility and canonical account refresh;127/135 formerly failing cases now pass. Standards review requires independent account-reset hook; remaining duplicate selectors need scoped test locators. Additional-file patch prepared externally pending owner approval under AGENTS.md. No deployment; baseline and all assertions preserved. See TEST_REPORT.md and task blocker for evidence.
+
+## TASK-060 — bounded compatibility correction (branch: task-060-household-home)
+changed:
+  - household-my-day.js: outer tools visible initially; remove redundant Auth observer.
+  - storage.js rebindAccountLocalState: refresh Household first in independently caught callbacks.
+  - Three approved browser specs scope duplicate controls; Household tests verify initial tool access and immediate account cleanup during unrelated render failure. Generated www mirrors match.
+tests: mandatory496/496,Household12/12,npmtest andlint exit0;formerly failing wider134pass+one isolatedpass;hosted full classifier pending.
+blockers: publication qualification pending;no deployment authorized.
+deviations: none;owner approved added file scope.
+
+TASK060 metadata:artifact pins calculated for70f90c1 runtime. Local packaging blocked by D:SDK I/O;required hosted build must verify actual artifacts and packaged tests before release.

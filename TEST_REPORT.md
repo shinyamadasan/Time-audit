@@ -4181,3 +4181,89 @@ Read-only maintenance assessment (no implementation or new tasks):
   tests prove the correction, not that the unchanged phone is already repaired. No more owner technical
   investigation is needed at this point. Hosted CI has not run for this private candidate; publication
   requires owner approval under the standing no-push rule. Deployment remains separately held.
+
+## TASK-060 · 2026-12-02
+suite:npm test(TMP/TEMP=D:/t),household SDK emulators,targeted accounting,Nodeconfig/wiring.
+result:npmtestexit0;Household12passed/0failed;accounting14passed/0failed;Node11passed/0failed.
+Lint0errors/172existingwarnings;runtime112-filemirrorparity;gitdiffcheckPASS.
+Evidence:D:/ChronaSenseQualificationEvidence/20261202-household-home/.
+Final logs:household-r4.log,npm-test-r2.log,accounting.log,node-focused.log,lint-r2.log.
+Household tests covernormalURL,syntheticreciprocalsharing,Start/Stop/Done/reload,foodlivereads,
+separateaccountsignin/identitymismatch/refusal/outage,mobile360/390/820pxnavigation,keyboardfocus,
+oldhouseholdbookmarks. All non-loopbackproductiondata/authrequestsblocked;realemulatorrules enforced.
+Failurespreserved:firsthouseholdrunincorrectexternalJARpathcorrectedusingexistingcache;r2mobile
+assumedpeerpublisherremainedconnectedafterclosingit;r3newpeerfixtureexpected5thoughprevious
+fixtureadded6thtask. Fixedpublisherlifetimeandexplicit6taskexpectation,noassertionremoved/weakened.
+Firstnpmtestcaughtnewconfigmissinglintregistration;addedit andunchangedwiringchecksnowpass.
+Selfreview:smallproductiondelta,reuseexistingauth/projections/handlers,no persistentstateornew
+architecture. Inline timer/heartbeat/timeline code unchanged;storage/coordinator/rules/SW/foodand
+partnermodels unchanged. QA:no newCSS/inputs/IDs/handlerrefs;scriptorder/origingateschecked;mobile
+interactionsverifiedsynthetically. Codeshiprecommendationyes,subjecttoreview/releasequalification.
+CODEMAPcurrentlydescribesoldopt-in/activationstate;maintainerbookkeepingneeded,nofunctionsmoved.
+untested:liveMealPrepAPIkey/referrer/AppCheck/rulesandrealaccountsignin/sharing. No liveactivation.
+CIartifactpins stilldescribe394a22c;newpins/fullhostedqualificationandownerdeploymentapprovalneeded
+beforepublication. Localonlyhandoff,notreleasequalification. Phonecleanupremainspaused/separate.
+
+### TASK-060 — integrated qualification findings; no publication
+Fullgate onreviewedfc47391:496ran,478pass,18fail,0skip;strictgateFAIL. All18accountswitchingfixtures
+useoneAuthcallbackslot;makingHouseholddefaultaddslegitimatesecondlistenerandoverwritesappcallback
+inmock. CorrectedONLYtwofixtures tocallbackSet/unsubscribe+notifyall,allassertionsunchanged,no
+productionauth/privacy/protocolchange. FreshindependentStandards+SpecreviewsAPPROVEcorrection.
+Packagedfullgate62/62PASS;actualweb/bundle/rulesmatchpreparedpins. Sourcehomepageunchanged.
+FirstfocusedrerunproducedtruncatedJSONwithPowerShell device-not-existoutputerror;firstfullrerun
+collected0testswith2loadererrors—strictcountFAIL,notapass. FurtherNodeD:outputwriteUNKNOWNerror
+establishesenvironmentI/Oissue. Originalsretained;isolatedC:output/temp rerunsinprogress. No source
+workaroundorcacheclearing. Focused18andfull496rerunsmustpassbeforestatusreview/publication.
+Newoutputs:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
+
+### TASK-060 — final independent review and local qualification PASS · 2026-12-02
+Standards:APPROVE,0blocking;existingCODEMAPopt-in/absent-configdescriptionneedsmaintainerupdate.
+Spec:APPROVE,0findings. Bothfreshfixture-onlyreviewsalsoAPPROVE;no productionauthchanges andall
+accountpartitioning/assertions remainintact. CorrectedshimsnowmatchSDKmultiplesubscription/unsub.
+Finalstrictgates:496ran/496passed/0failed/0skipped;62packagedran/62passed/0failed/0skipped;
+focusedformerlyfailing18/18PASS. C:Nodeconfig/wiring11/11PASS and112-fileparityPASS.
+All112packagedwebfileshash-matchHEADwwwblobs;runtimeidenticalfc47391. Webtree9117d83a528d768ca00025a8b1aa0cbe86550c9493e43129ca3236a6f49b68c9;
+bundletreee429051b16dee98d1962ec25402c3345200287dfdb02037a83ebd7cc2575bf4d;rulesunchanged93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00.
+Finalevidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/
+final-local-qualification.json,mandatory-home-r3-gate.log,packaged-r2-gate.log,account-switch-r2-gate.log,
+release-manifest.json,node-focused.log,parity.log,fixture-independent-review.json.
+Failurehistorypreservedinthisreport/tooltranscripts:initialfullgate478pass/18fail;missingmulti-listener
+supportintwoshimswasdemonstratedandcorrectedonlyinfixtures. Firstre-runtruncatedoutputand0-test
+loadererrorsstrictlyfailed. D:Node/WinAPIread/write/copyerrorspersisted;noclearingorappworkaround.
+NewvalidproofonC:. Attempts copyingoldDlogsfailed;oldpathsuntouched,notclaimedportable/backedup.
+OriginalHousehold12/12/npmtestPASSstillapplytounchangedproductioncode;7configtestsremainregistered.
+CIpins/CODEMAPpublicationpatchpreparedoutside repo;notapplied,publishedordeployed. Completehosted
+qualification,liveconnectionreadinessandfinalownerapprovalremainbeforeproduction. No testallowlist,
+counts,assertionsor safeguardsweakened. Statusreview;phoneincidentstaysclosed,separatefromhomepage.
+
+### TASK-060 — owner-approved metadata and feature publication preparation
+Owner approved finalizing prepared release metadata and publishing featurebranch for hostedCI only.
+Applied exactlyCODEMAPactivationdescription andtwoCIexpectedartifacthashes. Actualqualifiedweb/
+bundlemanifestpins match;rulespin/tests/counts/baseline/gates unchanged;all112runtimeblobs unchanged.
+Sourcebasis6e5a57d,productionruntimefc47391,parent/live main394a22c. No productionmerge/deploy,
+Firebase mutation,liveaccountaccess orAndroidinstallation authorized/performed. HostedCI mustpass
+on published exacthead beforefinal release recommendation. Evidencecontinues inC:qualificationroot.
+
+### TASK-060 — hosted compatibility qualification blocked · 2026-12-02
+Hosted CI 46936027125 on e3f177c: required accounting496 and packaged62 pass; wider1111 ran,676 passed,435 failed,135 outside unchanged baseline. No baseline/count/gate changes.
+Two local compatibility changes (outer tools wrapper open; redundant Auth observer removed) produce focused2/2 after red0/2. Wider failing-case rerun135:127 pass,8 fail,0 skipped. Seven failures are unscoped duplicate-control selectors; one priority-cap timeout is being checked separately.
+Independent Spec APPROVE; Standards BLOCK: renderToday/DCC exception can defer account cleanup until2second tick. Prepared external patch adds one independent Household refresh item to existing storage reset callback list and scopes selectors in3test files. Not applied: these files exceed current task allowlist. Owner scope approval requested; task blocked, no production commit/push/deploy or data mutation.
+Evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/ (compat-probe-red.json,compat-probe-green.json,compat-135.json,hosted-new-failures.json,proposed-account-hook-and-selectors.patch). Earlier successful local evidence is for previous runtime; new runtime requires fresh artifacts/pins/review/qualification.
+
+TASK060 follow-up: priority-cap case passed unchanged with one worker in20.9s (same30s test limit). The earlier four-worker timeout remains a failed result, not waived. Seven duplicate-selector failures and account-reset review blocker remain.
+
+### TASK-060 bounded correction approved and applied · 2026-12-02
+Owner explicitly approved storage reset hook and selector scoping in3test files. First independently caught account-reset callback now refreshes Household, before renderToday can throw; extra Auth observer removed; outer tools wrapper open by default. Stored data/protocol/rules unchanged.
+Fresh Standards APPROVE and Spec APPROVE. Review nits addressed: comment names independent reset hook; fault test explicitly pauses clock. Household test now waits for server-published initial lists rather than fixed1500ms.
+Node npm test exit0; lint exit0;112-file parity PASS. Focused135 at4workers:134pass,1 priority-cap timeout (unchanged solo case previously passed20.9s). Sequential rerun in progress. Mandatory496 in progress.
+Household attempts preserved:r1 3pass/1fail/8skip; r2 0pass/1fail/11skip; r3 3pass/1fail/8skip; r4 4pass/1fail/7skip. Partner assertions showed timing variation; r4 reached fault check and exposed synthetic throw propagating from a second render path. Fault harness now catches ONLY that exact injected error and restores renderer, retaining immediate zero-food/partner assertions. r5 in progress. No failures waived, no publication.
+Evidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
+
+### TASK060 bounded correction local qualification complete
+Mandatory496/496 PASS,0fail/0skip (mandatory-compat-gate.log). Household r10:12/12 PASS,0fail/0skip; paused-clock synthetic panel exception leaves zero food/partner records immediately after signout. Mobile exact-role selector preserves intended Up next region when both surfaces visible. Added partner-heading assertion and failure-only synthetic state diagnostics retain all prior invariants.
+Formerly failing wider cases:134/135 pass in sequential run; sole priority-cap30s timeout passed unchanged in isolated rerun24.1s. Earlier concurrent failures remain recorded, not waived; complete hosted1111 classifier still required.
+npm test exit0,lint exit0,112file parity PASS. Independent Standards/Spec APPROVE. Self-review:minimum independent accountreset callback,existing guards/data authorities untouched. QA:hard-rule timer/heartbeat/overlap/protocol code unchanged;no new storagekeys/CSS/productionwrites. Local code ship recommendationYES subject fresh artifacts and required hosted qualification. No production merge/deploy. r8 was interrupted after quoting error prevented intended selector edit; incomplete JSON is not a test pass.
+
+### TASK060 artifact environment limitation
+Source70f90c1. Offline default cache missing dependencies; old cache class-loading failure; fresh C cache build fails transforming D:SDK android-36/android.jar with device-not-exist433. Failed logs preserved in .release-artifacts/task-060-compat-full,r2,r3. No local APK pass claimed.
+Expected webtree6fd06209dcfcaa7a3136dde3e14ad2c95be62142de8ffd9af445d362e0cb1e56 from Git-exported bytes;bundleb9577c5009cb5208c71914851a37018922eeaf405d509c85108925dcb5c0ca76 from prior verified actualAPK tree substituting exactly2changed runtime Gitblobs. Prior actualbundle independently rehashed equals priorpin. Required hosted build MUST produce actualartifacts,verify bothpins and packaged62. Rules/counts/baseline/gatesunchanged. No Androidinstallation.

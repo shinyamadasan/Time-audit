@@ -526,8 +526,8 @@ test('task checkbox and promotion preserve identity without fabricating evidence
   await openApp(page);
   await addSecondaryTask(page, 'Identity stays put');
   const original = await page.evaluate(() => window.PlanAuthority.items(window.PlanAuthority.current())[0].id);
-  await revealAgendaItem(page.getByRole('button', { name: 'Mark done: Identity stays put', includeHidden: true }));
-  await page.getByRole('button', { name: 'Mark done: Identity stays put', includeHidden: true }).click();
+  await revealAgendaItem(page.locator('#timeline-section').getByRole('button', { name: 'Mark done: Identity stays put', includeHidden: true }));
+  await page.locator('#timeline-section').getByRole('button', { name: 'Mark done: Identity stays put', includeHidden: true }).click();
   const checked = await page.evaluate(() => ({
     item: window.PlanAuthority.items(window.PlanAuthority.current())[0],
     entries: JSON.parse(localStorage.getItem('ta3-entries:uid_pc-user')),

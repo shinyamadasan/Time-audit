@@ -1,7 +1,7 @@
 # ChronaSense — CODEMAP
 > index.html structural reference. Generated 2026-05-07. Update when adding/moving sections.
 
-## TASK-043 Household My Day V1 (local candidate, opt-in `?household=1`)
+## TASK-043 / TASK-060 Household My Day (default home in the local TASK-060 candidate)
 
 - `household-my-day.js`: mounts the three columns above `#command-overview` on My Day and moves the
   existing overview/timeline/details into `#household-secondary`. Own tasks read `PlanAuthority.current()`;
@@ -13,8 +13,10 @@
 - `household-my-day-model.js`: pure `partner()` / `food()` state model (every non-ready state carries no data).
 - `household-food-source.js`: `HouseholdFoodSource` — Meal Prep connection on a separate named Firebase app;
   `configure()` (no built-in config), `bind(owner,email)`, `connect`, `disconnect`, `snapshot`, `subscribe`.
-- Production Meal Prep config is NOT in this branch: `household-meal-config.js` (calls `configure()` only on
-  https://shinyamadasan.github.io with `?household=1`) lives on `task-043-meal-prep-activation`.
+- `household-meal-config.js` reuses the prepared production Meal Prep configuration and calls
+  `configure()` only on https://shinyamadasan.github.io. TASK-060 includes it on the normal home URL;
+  local/test hosts remain unconfigured unless their harness supplies an emulator configuration.
+  Partner sharing consent and separate Meal Prep sign-in remain required.
 - `meal-ready-food.js`: read-only extraction of Meal Prep `getReadyFoodSuggestions` ranking (`MealReadyFood.project`).
 - `partner-view-model.js`: `buildPartnerViewDailyTask`; projection/validation carry `today.dailyTasksShared`
   + `today.dailyTasks` only when the publisher opted in.

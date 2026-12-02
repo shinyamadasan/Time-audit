@@ -1,9 +1,9 @@
-/* global URLSearchParams, PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
+/* global PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
   timerRunsForPlanItem, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder */
-// Household My Day V1 (opt-in: ?household=1). Three columns over existing authorities:
+// Household My Day is the default My Day home. Three columns over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
 //                       only when the partner opted in. Read only.
@@ -11,7 +11,6 @@
 //                       Meal Prep ready-food projection. Read only.
 // No new task or food store, no write to the partner or to Meal Prep.
 (() => {
-  if (new URLSearchParams(location.search).get('household') !== '1') return;
   const byId = id => document.getElementById(id);
   const model = globalThis.HouseholdMyDayModel;
   const foodSource = globalThis.HouseholdFoodSource;
@@ -61,7 +60,7 @@
     toolbar.append(action('Time tracking', () => details('up-next')),
       action('Brain Dump', () => showView('braindump')), action('Plan Tomorrow', () => openPlanTomorrow()));
     root.append(toolbar);
-    const secondary = node('details'); secondary.id = 'household-secondary';
+    const secondary = node('details'); secondary.id = 'household-secondary'; secondary.open = true;
     secondary.append(node('summary','Time tracking, planning and day details'));
     overview.before(root, secondary);
     for (const id of ['command-overview','timeline-section','needs-you','intelligence-panel','so-far','unfinished-carry','planning-streak','accountability-details']) {
@@ -341,7 +340,7 @@
   globalThis.HouseholdMyDay = Object.freeze({refresh});
   foodSource?.subscribe(refresh);
   refresh();
-  try { globalThis.firebase?.auth().onAuthStateChanged(() => refresh()); } catch { /* No auth SDK yet; the tick still re-checks ownership. */ }
+  // Account rebinds refresh this view independently before other panels; normal renders refresh it too.
   // Day rollover, sign-out and running-timer labels are re-checked even without a source event.
   setInterval(refresh, 2000);
 })();

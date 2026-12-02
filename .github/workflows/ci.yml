@@ -36,8 +36,8 @@ env:
   # Every other browser spec (74 files). Only failures recorded in scripts/ci-known-failures.json are tolerated; they are reported.
   WIDER_COUNT: 1111
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules.
-  RELEASE_WEB_TREE: 4c1bb4fb6941f9c8ea1f64eb54c47729c8432d93f38f6e706fc4b719b9859150
-  RELEASE_BUNDLE_TREE: e64ec46b488a15242c37b42ec8c5ee1a57b753ba92d25ebad7303fafc03c9066
+  RELEASE_WEB_TREE: 6fd06209dcfcaa7a3136dde3e14ad2c95be62142de8ffd9af445d362e0cb1e56
+  RELEASE_BUNDLE_TREE: b9577c5009cb5208c71914851a37018922eeaf405d509c85108925dcb5c0ca76
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

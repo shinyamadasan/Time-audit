@@ -3128,6 +3128,80 @@ blocker:
   Actual affected-phone resolution is NOT yet established; uncertain legacy warning may remain valid.
   No push, merge, deployment, production repair write, clearing or modification of670a5ee authorized.
 
+### TASK-060 - Household My Day as the normal home page
+status: review
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: none (base main394a22c already includes Household My Day and TASK059 fix)
+context:
+  Owner approved in this interactive session2026-12-02: prepare locally the proposed bounded change
+  making Household My Day the default homepage, connecting existing shared tasks and Meal Prep food,
+  testing it before a separately approved deployment. Earlier homepage direction: own tasks,wife's
+  tasks,availablefood should be the landingpage. Preserve prior work and pausedphonecleanup separately.
+objective:
+  Normal home URL shows the existing three-section Household view without a special querystring;
+  reuse existing read-only partner/food authorities and prepared Meal Prep activation configuration.
+files:
+  household-my-day.js; household-meal-config.js(new,from existing activation branch); index.html
+  (Household script loading only); generatedwww mirrors; tests/household-my-day.spec.js;
+  tests/household-env.mjs; household-home.test.js(new); package.json(test/lint registration only);
+  tests/accounting-account-successors.spec.js and tests/accounting-qualification-closure.spec.js
+  (qualification-only Auth shim multi-listener correction;all assertions/protocol checks unchanged);
+  CODEMAP.md(activation description only); .github/workflows/ci.yml(two verified artifact pins only);
+  CHANGELOG.md and TEST_REPORT.md append only; this own TASKS.md entry.
+  Owner-approved bounded extension (2026-12-02): storage.js (one Household refresh callback in
+  existing account-reset path); tests/daily-command-center.spec.js, tests/my-day-daily-workflow.spec.js,
+  tests/planning-continuity.spec.js (selector scoping only). No stored-data/sync-rule/assertion changes.
+acceptance:
+  - Normal landing URL renders own tasks,partner sharing state and available food connection.
+  - Existing ?household=1 links still work;timer/timeline and task Start/Stop/Done remain accessible.
+  - Partner tasks remain read-only and consent-gated;MealPrep remains separate-auth and read-only.
+  - Prepared production MealPrep config included for normal production web home,never local/test hosts.
+  - Existing synthetic household tests exercise normal URL;focused default/config tests and npm test pass.
+constraints:
+  - Owner follow-up authorizes prepared metadata and feature-branch publication/hostedCI only.
+  - No main merge,deploy or live account access/data/config changes.
+  - No phonecleanup,OptionB,Android/reminder work,architectural rewrite or automaticsharing/sign-in.
+  - Stop on a required external permission/security/config decision;record any live integration limits.
+verification:
+  - Node origin/config regression;real SDK household emulator suite on normal URL;runtime parity/lint.
+  - npm test in existing release TMP/TEMP environment;focused accounting regression as relevant.
+  - Self-review and QA checks;handoff statusreview with local evidence and separate deployment hold.
+
+result:
+  PASS local:Household12/12;targetedaccounting14/14;Nodeconfig/wiring11/11;npmtestexit0;
+  lint0errors/172existingwarnings;runtimeparity112files. No storage/protocol/rules changes.
+  DefaultURL shows existinghouseholdhome;bookmarks work. Separatefoodsignin/partnerconsent preserved.
+  Before publication:independentreview,maintainerCODEMAPactivationnotebookkeeping,newartifactpins,
+  fullreleasequalificationandexplicitownerdeploymentapproval. No productionactivation/phonecleanup.
+  Full496gate onfc47391:478pass/18fail,allaccountswitching. These twofixtures heldonlyoneAuth
+  listener;defaultHousehold addsalegitimatesecondlistener,overwritingtheappAuthcallbackinshims.
+  Correctfixtures tosupportmultiplelisteners/unsubscribe,matchingtheSDK;no assertionloosening,
+  no productionAuthchanges. Focused18andfull496rerunrequired;newindependentreviewbeforehandoff.
+  Evidence:D:/ChronaSenseQualificationEvidence/20261202-household-home/.
+
+qualification:
+  Finalruntimeunchangedfromfc47391;twoAuthfixtureobservercorrections independentlyapprovedonboth
+  Standards/Specaxes. Finalfull496/496PASS,packaged62/62PASS,focused18/18PASS,0failed/0skipped.
+  All112builtwebfiles matchGitblobs;newweb/bundlepinscalculatedandactualbuildverified;rulesunchanged.
+  Earlier478/18andD:I/O/zero-countfailuresdisclosedinTEST_REPORT;no assertion/gateweakening.
+  Stablefinalproof:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
+  publication-metadata.patch there preparesonlyCODEMAPwording+2CIhashpins;NOTappliedbecauseoutside
+  originalimplementationfilelist. Owner nowexplicitlyapprovedpreparedmetadata+featurebranchpush
+  forhostedCIonlyinthissession. Appliedonlyrevieweddescription+twoverifiedpins;hostedCIpending.
+  No merge/deploy orliveaccountaccess authorized. LiveMealPrepAPI/
+  AppCheck/referrer/accountsignin+partnerconsentremainpreproductionlimits. Productionmain394a22c.
+
+qualification-correction:
+  Owner-approved bounded correction applied; fresh Standards and Spec APPROVE.
+  npm test/lint exit0;112file parity PASS;mandatory496/496 and Household12/12 PASS.
+  Formerly failing wider134 pass sequentially;sole priority timeout passes unchanged alone24.1s.
+  Earlier failures preserved in TEST_REPORT and C: evidence; full hosted classifier still required.
+  Independent account-reset hook clears food/partner despite unrelated panel failure with clock paused.
+  Fresh artifact build/pins and hosted qualification next; no production approval/merge/deploy.
+  Evidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

@@ -60,12 +60,12 @@ async function open(page, world, uid, device = 'proof-device', waitForOnline = t
     if (localStorage.getItem('__proof-offline-sdk') === '1') app.database().goOffline();
     const tokens=${JSON.stringify({alice:token('alice'),bob:token('bob')})};
     const userFor=uid=>({uid,displayName:'Local proof',email:'proof@example.invalid',getIdToken:()=>Promise.resolve(tokens[uid])});
-    let callback,sequence=0;const auth={currentUser:userFor(${JSON.stringify(uid)}),onAuthStateChanged:fn=>{callback=fn;setTimeout(()=>fn(auth.currentUser),0);return()=>{};},signOut:async()=>{auth.currentUser=null;callback(null);}};
+    let sequence=0;const callbacks=new Set();const auth={currentUser:userFor(${JSON.stringify(uid)}),onAuthStateChanged:fn=>{callbacks.add(fn);setTimeout(()=>{if(callbacks.has(fn))fn(auth.currentUser);},0);return()=>callbacks.delete(fn);},signOut:async()=>{auth.currentUser=null;for(const fn of callbacks)fn(null);}};
     firebase.auth=()=>auth;
     window.__selectProofAccount=uid=>{
       fbDb.goOffline();
       const next=initialize(${JSON.stringify(config)},'account-proof-'+(++sequence)).database();next.useEmulator('127.0.0.1',${emulator.port},{mockUserToken:tokens[uid]});next.INTERNAL.forceWebSockets();
-      fbDb=next;auth.currentUser=userFor(uid);callback(auth.currentUser);
+      fbDb=next;auth.currentUser=userFor(uid);for(const fn of callbacks)fn(auth.currentUser);
     };
     firebase.auth.GoogleAuthProvider=class{};firebase.auth.GoogleAuthProvider.credential=()=>({});
   })();` }));

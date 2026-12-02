@@ -156,7 +156,7 @@ test('a whole day: night plan, morning dashboard, start, complete, learning', as
   }
   await addLearningRoutine(page);
 
-  await page.getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
+  await page.locator('#command-overview').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
   await expect(page.locator('#plan-tomorrow-overlay')).toHaveClass(/open/);
   await expect(page.locator('#plan-tomorrow-date')).toContainText('Thursday, November 19');
   // Tonight's captures are not lost here: the planner says they are waiting to be sorted.
@@ -291,7 +291,7 @@ test('Plan Tomorrow keeps an unsaved draft across a trip to Brain Dump and back'
   await ready(page);
   await page.locator('#command-capture-text').fill('Renew the passport');
   await page.locator('#command-capture-text').press('Enter');
-  await page.getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
+  await page.locator('#command-overview').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
   const overlay = page.locator('#plan-tomorrow-overlay');
   await expect(overlay).toHaveClass(/open/);
   const add = page.locator('#plan-tomorrow-add');
@@ -360,7 +360,7 @@ test('a priority already carried in Plan Tomorrow is not offered again next morn
   });
   // Thursday evening: carry one of them in Plan Tomorrow, leave the other.
   await moveClockTo(page, MORNING + 13 * 3600000);
-  await page.getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
+  await page.locator('#command-overview').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
   const overlay = page.locator('#plan-tomorrow-overlay');
   await expect(overlay).toHaveClass(/open/);
   if (!(await overlay.locator('details[data-pt-fold="unfinished"]').evaluate(d => d.open))) await overlay.locator('details[data-pt-fold="unfinished"] > summary').click();
