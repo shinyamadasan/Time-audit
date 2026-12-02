@@ -6025,3 +6025,12 @@ tests:Household12/12;accounting14/14;Nodeconfig/wiring11/11;npmtestPASS;lint0err
 blockers:none forlocalcode;review/productionqualification/deployment remainheld.
 deviations:none. No liveaccountread/write,push,merge,deploy,phonecleanuporunrelatedwork.
 -> statusreview in TASKS.md.
+
+### TASK-060 — independent review/qualification complete; publication held
+TwoexistingaccountswitchAuthshimssupportedonecallbackonly;defaultHouseholdlegitimatelyregistersa
+secondlistener. Correctedbothshims toSet+unsubscribe/broadcast;alltestassertionsunchanged.
+FreshindependentreviewAPPROVEonStandardsandSpec. Finalfull496/496,packaged62/62,focused18/18PASS.
+Runtimeunchangedfc47391;all112builtwebhashesmatch. Node11/11/parityPASS;earlierunit/householdPASS.
+Initialgate478/18andD:I/Ore-runfailuresdisclosed;validfinalevidenceonC:aslisted inTEST_REPORT.
+Preparedpublicationmetadataoutside repo:CODEMAPdescription+twohashpins;requiresownerpreparation/
+featurepushauthorization. No push/merge/deploy/liveaccountaccess orphonechanges. Statusreview.

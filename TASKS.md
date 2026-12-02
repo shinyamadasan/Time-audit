@@ -3146,6 +3146,8 @@ files:
   household-my-day.js; household-meal-config.js(new,from existing activation branch); index.html
   (Household script loading only); generatedwww mirrors; tests/household-my-day.spec.js;
   tests/household-env.mjs; household-home.test.js(new); package.json(test/lint registration only);
+  tests/accounting-account-successors.spec.js and tests/accounting-qualification-closure.spec.js
+  (qualification-only Auth shim multi-listener correction;all assertions/protocol checks unchanged);
   CHANGELOG.md and TEST_REPORT.md append only; this own TASKS.md entry.
 acceptance:
   - Normal landing URL renders own tasks,partner sharing state and available food connection.
@@ -3168,7 +3170,22 @@ result:
   DefaultURL shows existinghouseholdhome;bookmarks work. Separatefoodsignin/partnerconsent preserved.
   Before publication:independentreview,maintainerCODEMAPactivationnotebookkeeping,newartifactpins,
   fullreleasequalificationandexplicitownerdeploymentapproval. No productionactivation/phonecleanup.
+  Full496gate onfc47391:478pass/18fail,allaccountswitching. These twofixtures heldonlyoneAuth
+  listener;defaultHousehold addsalegitimatesecondlistener,overwritingtheappAuthcallbackinshims.
+  Correctfixtures tosupportmultiplelisteners/unsubscribe,matchingtheSDK;no assertionloosening,
+  no productionAuthchanges. Focused18andfull496rerunrequired;newindependentreviewbeforehandoff.
   Evidence:D:/ChronaSenseQualificationEvidence/20261202-household-home/.
+
+qualification:
+  Finalruntimeunchangedfromfc47391;twoAuthfixtureobservercorrections independentlyapprovedonboth
+  Standards/Specaxes. Finalfull496/496PASS,packaged62/62PASS,focused18/18PASS,0failed/0skipped.
+  All112builtwebfiles matchGitblobs;newweb/bundlepinscalculatedandactualbuildverified;rulesunchanged.
+  Earlier478/18andD:I/O/zero-countfailuresdisclosedinTEST_REPORT;no assertion/gateweakening.
+  Stablefinalproof:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
+  publication-metadata.patch there preparesonlyCODEMAPwording+2CIhashpins;NOTappliedbecauseoutside
+  originalimplementationfilelist. Needownerpublication/preparationapprovalbeforeapplyingandpushing
+  featurebranchforhostedCI. No push/merge/deploy orliveaccountaccess performed. LiveMealPrepAPI/
+  AppCheck/referrer/accountsignin+partnerconsentremainpreproductionlimits. Productionmain394a22c.
 
 <!-- Paste new tasks above this line. -->
 
