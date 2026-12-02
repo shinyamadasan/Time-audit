@@ -4181,3 +4181,25 @@ Read-only maintenance assessment (no implementation or new tasks):
   tests prove the correction, not that the unchanged phone is already repaired. No more owner technical
   investigation is needed at this point. Hosted CI has not run for this private candidate; publication
   requires owner approval under the standing no-push rule. Deployment remains separately held.
+
+## TASK-060 · 2026-12-02
+suite:npm test(TMP/TEMP=D:/t),household SDK emulators,targeted accounting,Nodeconfig/wiring.
+result:npmtestexit0;Household12passed/0failed;accounting14passed/0failed;Node11passed/0failed.
+Lint0errors/172existingwarnings;runtime112-filemirrorparity;gitdiffcheckPASS.
+Evidence:D:/ChronaSenseQualificationEvidence/20261202-household-home/.
+Final logs:household-r4.log,npm-test-r2.log,accounting.log,node-focused.log,lint-r2.log.
+Household tests covernormalURL,syntheticreciprocalsharing,Start/Stop/Done/reload,foodlivereads,
+separateaccountsignin/identitymismatch/refusal/outage,mobile360/390/820pxnavigation,keyboardfocus,
+oldhouseholdbookmarks. All non-loopbackproductiondata/authrequestsblocked;realemulatorrules enforced.
+Failurespreserved:firsthouseholdrunincorrectexternalJARpathcorrectedusingexistingcache;r2mobile
+assumedpeerpublisherremainedconnectedafterclosingit;r3newpeerfixtureexpected5thoughprevious
+fixtureadded6thtask. Fixedpublisherlifetimeandexplicit6taskexpectation,noassertionremoved/weakened.
+Firstnpmtestcaughtnewconfigmissinglintregistration;addedit andunchangedwiringchecksnowpass.
+Selfreview:smallproductiondelta,reuseexistingauth/projections/handlers,no persistentstateornew
+architecture. Inline timer/heartbeat/timeline code unchanged;storage/coordinator/rules/SW/foodand
+partnermodels unchanged. QA:no newCSS/inputs/IDs/handlerrefs;scriptorder/origingateschecked;mobile
+interactionsverifiedsynthetically. Codeshiprecommendationyes,subjecttoreview/releasequalification.
+CODEMAPcurrentlydescribesoldopt-in/activationstate;maintainerbookkeepingneeded,nofunctionsmoved.
+untested:liveMealPrepAPIkey/referrer/AppCheck/rulesandrealaccountsignin/sharing. No liveactivation.
+CIartifactpins stilldescribe394a22c;newpins/fullhostedqualificationandownerdeploymentapprovalneeded
+beforepublication. Localonlyhandoff,notreleasequalification. Phonecleanupremainspaused/separate.

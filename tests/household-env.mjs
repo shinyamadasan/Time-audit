@@ -202,7 +202,7 @@ export async function startHouseholdEnv({port = 0, seed = true, link = true} = {
   const base = `${LOCAL}:${server.address().port}`;
   return {
     base, rtdb, meal, emulatorPort: emulator.port,
-    url: (who = 'me') => `${base}/?household=1${who === 'alyssa' ? '&as=alyssa' : ''}`,
+    url: (who = 'me') => `${base}/${who === 'alyssa' ? '?as=alyssa' : ''}`,
     async stop() { await new Promise(r => server.close(r)); emulator.stop(); if (mealChild) mealChild.kill(); },
   };
 }

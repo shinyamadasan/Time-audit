@@ -3128,6 +3128,48 @@ blocker:
   Actual affected-phone resolution is NOT yet established; uncertain legacy warning may remain valid.
   No push, merge, deployment, production repair write, clearing or modification of670a5ee authorized.
 
+### TASK-060 - Household My Day as the normal home page
+status: review
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: none (base main394a22c already includes Household My Day and TASK059 fix)
+context:
+  Owner approved in this interactive session2026-12-02: prepare locally the proposed bounded change
+  making Household My Day the default homepage, connecting existing shared tasks and Meal Prep food,
+  testing it before a separately approved deployment. Earlier homepage direction: own tasks,wife's
+  tasks,availablefood should be the landingpage. Preserve prior work and pausedphonecleanup separately.
+objective:
+  Normal home URL shows the existing three-section Household view without a special querystring;
+  reuse existing read-only partner/food authorities and prepared Meal Prep activation configuration.
+files:
+  household-my-day.js; household-meal-config.js(new,from existing activation branch); index.html
+  (Household script loading only); generatedwww mirrors; tests/household-my-day.spec.js;
+  tests/household-env.mjs; household-home.test.js(new); package.json(test/lint registration only);
+  CHANGELOG.md and TEST_REPORT.md append only; this own TASKS.md entry.
+acceptance:
+  - Normal landing URL renders own tasks,partner sharing state and available food connection.
+  - Existing ?household=1 links still work;timer/timeline and task Start/Stop/Done remain accessible.
+  - Partner tasks remain read-only and consent-gated;MealPrep remains separate-auth and read-only.
+  - Prepared production MealPrep config included for normal production web home,never local/test hosts.
+  - Existing synthetic household tests exercise normal URL;focused default/config tests and npm test pass.
+constraints:
+  - Local implementation/testing only,no push/merge/deploy or live account access/data/config changes.
+  - No phonecleanup,OptionB,Android/reminder work,architectural rewrite or automaticsharing/sign-in.
+  - Stop on a required external permission/security/config decision;record any live integration limits.
+verification:
+  - Node origin/config regression;real SDK household emulator suite on normal URL;runtime parity/lint.
+  - npm test in existing release TMP/TEMP environment;focused accounting regression as relevant.
+  - Self-review and QA checks;handoff statusreview with local evidence and separate deployment hold.
+
+result:
+  PASS local:Household12/12;targetedaccounting14/14;Nodeconfig/wiring11/11;npmtestexit0;
+  lint0errors/172existingwarnings;runtimeparity112files. No storage/protocol/rules changes.
+  DefaultURL shows existinghouseholdhome;bookmarks work. Separatefoodsignin/partnerconsent preserved.
+  Before publication:independentreview,maintainerCODEMAPactivationnotebookkeeping,newartifactpins,
+  fullreleasequalificationandexplicitownerdeploymentapproval. No productionactivation/phonecleanup.
+  Evidence:D:/ChronaSenseQualificationEvidence/20261202-household-home/.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

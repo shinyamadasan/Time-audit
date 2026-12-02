@@ -6012,3 +6012,16 @@ Read-only maintenance assessment recorded in TEST_REPORT.md; no refactor or addi
 Blocker: permission to publish the private fix branch for hosted CI, followed by remaining hosted
 qualification and separately approved rollout/recovery. No push, merge or deployment performed.
 TASK-059 remains blocked because actual affected-phone acceptance requires that approved rollout.
+
+## TASK-060 — done (branch: task-060-household-home)
+changed:
+  - household-my-day.js +www:removeopt-in guard;normalURL shows HouseholdMyDay.
+  - household-meal-config.js +www:reuseprepared12-line production-origin-only config withoutqueryguard.
+  - index.html +www:loadconfigafterfoodadapter,beforerenderer;versionrendererasset.
+  - package.json:focusedtest/lintregistration;household-home.test.js:7configuration/loadordercases.
+  - householdtestenv/spec:exercise normalURL andlegacybookmarks;keep partnerpublisher connected
+    duringmobiletest,with6tasksafterearlierfixtureaddition. Existingassertionspreserved.
+tests:Household12/12;accounting14/14;Nodeconfig/wiring11/11;npmtestPASS;lint0errors;parity112PASS.
+blockers:none forlocalcode;review/productionqualification/deployment remainheld.
+deviations:none. No liveaccountread/write,push,merge,deploy,phonecleanuporunrelatedwork.
+-> statusreview in TASKS.md.

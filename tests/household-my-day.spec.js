@@ -18,7 +18,7 @@ test.beforeAll(async ({browser}) => {
 });
 test.afterAll(async () => { await env?.stop(); });
 
-async function open(browser, who = 'me', {viewport, clock} = {}) {
+async function open(browser, who = 'me', {viewport, clock, taskCount = 5} = {}) {
   const context = await browser.newContext(viewport ? {viewport} : {});
   const page = await context.newPage();
   if (clock) await page.clock.install();
@@ -32,7 +32,7 @@ async function open(browser, who = 'me', {viewport, clock} = {}) {
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, route => route.abort());
   await page.goto(env.url(who));
   await page.waitForFunction(uid => localStorage.getItem('household-preview-seeded:' + uid) === '1', PEOPLE[who].uid, {timeout: 30000});
-  await expect(page.locator('#household-mine li')).toHaveCount(5, {timeout: 15000});
+  await expect(page.locator('#household-mine li')).toHaveCount(taskCount, {timeout: 15000});
   return {context, page, outside};
 }
 async function connectMeal(page, email, password = MEAL.password) {
@@ -44,8 +44,9 @@ async function connectMeal(page, email, password = MEAL.password) {
 const partnerCard = page => page.locator('#household-partner');
 const foodCard = page => page.locator('#household-food');
 
-test('three sections: all own tasks, Alyssa’s full shared list, and Meal Prep food after sign-in', async ({browser}) => {
+test('normal home URL: own tasks, Alyssa’s shared tasks and food after sign-in', async ({browser}) => {
   const {context, page, outside} = await open(browser);
+  expect(new URL(page.url()).searchParams.has('household')).toBe(false);
   await expect(page.locator('#household-mine li')).toHaveCount(5);
   await expect(partnerCard(page).getByRole('heading')).toHaveText('Alyssa (demo)’s daily tasks');
   await expect(partnerCard(page).locator('li')).toHaveCount(5);
@@ -233,6 +234,9 @@ const appNext = page => page.evaluate(() => {
   return items.find(i => i.id === id && !i.done)?.task || null;
 });
 test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach every column, no overflow', async ({browser}) => {
+  // Keep the partner publisher connected while asserting her live name and section link.
+  const peer = await open(browser, 'alyssa', {taskCount: 6});
+  try {
   for (const width of [360, 390, 820]) {
     const {context, page} = await open(browser, 'me', {viewport: {width, height: 800}});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -272,6 +276,7 @@ test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach 
   await page.locator('#household-mine li', {hasText: after}).getByRole('button', {name: `Reopen: ${after}`}).click();
   await expect(page.locator('#household-mine li', {hasText: after})).not.toContainText('Done', {timeout: 15000});
   await context.close();
+  } finally { await peer.context.close(); }
 });
 
 test('QA regression: keyboard Start keeps focus on Stop; idle minutes do not rebuild live lists; no duplicate surfaces', async ({browser}) => {
@@ -296,5 +301,15 @@ test('QA regression: keyboard Start keeps focus on Stop; idle minutes do not reb
   await page.clock.fastForward('03:00');
   expect(await page.evaluate(() => globalThis.__liveRebuilds)).toBe(0);
   await expect(partnerCard(page).locator('.household-stamp')).toContainText(/updated \d+ min ago/);
+  await context.close();
+});
+
+// Existing bookmarked opt-in URLs must still reach the same home after it becomes the default.
+test('existing household bookmark still opens the same home', async ({browser}) => {
+  const {context, page} = await open(browser);
+  await page.goto(env.url() + '?household=1');
+  await expect(page.locator('#household-mine li')).toHaveCount(5);
+  await expect(page.locator('#household-partner')).toBeVisible();
+  await expect(page.locator('#household-food')).toBeVisible();
   await context.close();
 });

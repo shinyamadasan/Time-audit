@@ -1,9 +1,9 @@
-/* global URLSearchParams, PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
+/* global PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
   timerRunsForPlanItem, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder */
-// Household My Day V1 (opt-in: ?household=1). Three columns over existing authorities:
+// Household My Day is the default My Day home. Three columns over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
 //                       only when the partner opted in. Read only.
@@ -11,7 +11,6 @@
 //                       Meal Prep ready-food projection. Read only.
 // No new task or food store, no write to the partner or to Meal Prep.
 (() => {
-  if (new URLSearchParams(location.search).get('household') !== '1') return;
   const byId = id => document.getElementById(id);
   const model = globalThis.HouseholdMyDayModel;
   const foodSource = globalThis.HouseholdFoodSource;
