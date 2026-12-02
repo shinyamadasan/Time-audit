@@ -12,7 +12,10 @@ test.beforeAll(async ({browser}) => {
   // Each person's own client publishes their day once (Alyssa first, so mine sees hers).
   for (const who of ['alyssa', 'me']) {
     const {context, page} = await open(browser, who);
-    await page.waitForTimeout(1500);
+    await expect.poll(async () => {
+      const shared = await env.rtdb.read(`uid_${PEOPLE[who].uid}/shared`);
+      return shared?.partnerView?.today?.dailyTasks?.length;
+    }, {timeout: 15000}).toBe(5);
     await context.close();
   }
 });
@@ -118,7 +121,14 @@ test('rules: only the reciprocal partner can read the shared day; unlinking remo
   expect((await fetch(privatePlans)).status).toBe(401); // the partner never reads her private plan store
 
   const {context, page} = await open(browser);
-  await expect(partnerCard(page).locator('li')).toHaveCount(6);
+  await expect(partnerCard(page).locator('li')).toHaveCount(6).catch(async error => {
+    error.message += '\nSynthetic partner state: ' + JSON.stringify({
+      server: await env.rtdb.read(`uid_${PEOPLE.alyssa.uid}/shared`),
+      client: await page.evaluate(() => ({read: partnerSharedReadState?.state,
+        summary: partnerShared, view: partnerViewShared, text: document.getElementById('household-partner').innerText})),
+    });
+    throw error;
+  });
   await env.rtdb.seed(`uid_${PEOPLE.alyssa.uid}/partnerUid`, null); // Alyssa disconnects on her side
   await expect(partnerCard(page).locator('li')).toHaveCount(0, {timeout: 15000});
   await expect(partnerCard(page)).toContainText(/unavailable|Connect a partner/);
@@ -154,7 +164,21 @@ test('Meal Prep: live inventory updates, own-account-only rules, mismatched acco
   await connectMeal(page, PEOPLE.me.email);
   await expect(foodCard(page)).toContainText('Lentil curry');
   // ChronaSense sign-out ends the Meal Prep session too.
-  await page.evaluate(() => __householdTest.auth.signOut());
+  // A broken unrelated panel must not postpone account cleanup until the refresh interval.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
+  const afterSignOut = await page.evaluate(async () => {
+    const renderRoutines = renderDailyRoutines;
+    renderDailyRoutines = () => { throw new Error('Synthetic unrelated panel failure'); };
+    try { await __householdTest.auth.signOut(); }
+    catch (error) { if (error.message !== 'Synthetic unrelated panel failure') throw error; }
+    finally { renderDailyRoutines = renderRoutines; }
+    return {
+      food: document.querySelectorAll('#household-food li').length,
+      partner: document.querySelectorAll('#household-partner li').length,
+    };
+  });
+  expect(afterSignOut).toEqual({food: 0, partner: 0});
   await expect(foodCard(page).locator('li')).toHaveCount(0, {timeout: 10000});
   await expect(partnerCard(page).locator('li')).toHaveCount(0);
   await context.close();
@@ -175,6 +199,9 @@ test('secondary tools stay reachable and the layout holds at 360px', async ({bro
   const {context, page} = await open(browser, 'me', {viewport: {width: 360, height: 800}});
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   for (const id of ['household-mine', 'household-partner', 'household-food']) await expect(page.locator(`#${id}`)).toBeVisible();
+  await expect(page.locator('#timeline-section')).toBeVisible();
+  await page.locator('#household-secondary > summary').click();
+  await expect(page.locator('#timeline-section')).toBeHidden();
   const tools = page.getByRole('navigation', {name: 'My Day tools'});
   await tools.getByRole('button', {name: 'Time tracking'}).click();
   await expect(page.locator('#household-secondary')).toHaveAttribute('open', '');
@@ -240,7 +267,7 @@ test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach 
   for (const width of [360, 390, 820]) {
     const {context, page} = await open(browser, 'me', {viewport: {width, height: 800}});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const next = page.getByRole('region', {name: 'Up next'});
+    const next = page.getByRole('region', {name: 'Up next', exact: true});
     const expected = await appNext(page);
     expect(expected).toBeTruthy();
     await expect(next.locator('.household-next-title')).toHaveText(expected);
@@ -248,6 +275,14 @@ test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach 
     const box = await next.getByRole('button', {name: /^Start .*\(Up next\)$/}).boundingBox();
     expect(box.y + box.height).toBeLessThan(800); // Start is on the first screen
     expect(box.height).toBeGreaterThanOrEqual(44);
+    await expect(partnerCard(page).getByRole('heading')).toHaveText('Alyssa (demo)’s daily tasks').catch(async error => {
+      error.message += '\nSynthetic mobile partner state: ' + JSON.stringify({
+        server: await env.rtdb.read(`uid_${PEOPLE.alyssa.uid}/shared`),
+        client: await page.evaluate(() => ({read: partnerSharedReadState?.state,
+          summary: partnerShared, view: partnerViewShared, text: document.getElementById('household-partner').innerText})),
+      });
+      throw error;
+    });
     for (const [label, id] of [['My tasks', 'household-mine'], ['Alyssa', 'household-partner'], ['Food', 'household-food']]) {
       await page.getByRole('navigation', {name: 'Household sections'}).getByRole('button', {name: new RegExp(`^${label}`)}).click();
       await expect.poll(() => page.evaluate(i => { const t = document.getElementById(i).getBoundingClientRect().top; return t >= -1 && t < innerHeight - 150; }, id)).toBe(true);
@@ -259,7 +294,7 @@ test('mobile: Up Next drives Start/Stop/Done with one hand, section links reach 
     await context.close();
   }
   const {context, page} = await open(browser, 'me', {viewport: {width: 390, height: 844}, clock: true});
-  const next = page.getByRole('region', {name: 'Up next'});
+  const next = page.getByRole('region', {name: 'Up next', exact: true});
   const first = await appNext(page);
   await next.getByRole('button', {name: `Start ${first} (Up next)`}).click();
   await expect(next).toContainText('Tracking now');

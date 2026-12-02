@@ -477,7 +477,7 @@ function rebindAccountLocalState() {
   // account's in-memory state and editors, and Reflect's weekly forms and the Life view re-render from the
   // new owner. This covers the five account-scoped stores' own UI (and the Review modal above) only — it is
   // NOT an app-wide DOM guarantee: e.g. the Life view still renders the device-global Life Ledger.
-  [renderToday, typeof renderWeek === 'function' && document.getElementById('view-week')?.classList.contains('active') && renderWeek,
+  [globalThis.HouseholdMyDay?.refresh, renderToday, typeof renderWeek === 'function' && document.getElementById('view-week')?.classList.contains('active') && renderWeek,
    typeof renderSettings === 'function' && renderSettings, globalThis.refreshTomorrowView,
    globalThis.resetLearningPlansForAccount, globalThis.resetCapabilityCareerForAccount, globalThis.resetDailyRoutinesForAccount,
    typeof renderReflectView === 'function' && renderReflectView, globalThis.renderLifeView]

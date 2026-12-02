@@ -6042,3 +6042,15 @@ bundlemanifestpins match;rulespin/tests/counts/baseline/gates unchanged;all112ru
 Sourcebasis6e5a57d,productionruntimefc47391,parent/live main394a22c. No productionmerge/deploy,
 Firebase mutation,liveaccountaccess orAndroidinstallation authorized/performed. HostedCI mustpass
 on published exacthead beforefinal release recommendation. Evidencecontinues inC:qualificationroot.
+
+### TASK-060 — hosted gate blocked; correction prepared
+Hosted e3f177c wider gate exposes default-home compatibility regressions. Local two-line probe restores tools visibility and canonical account refresh;127/135 formerly failing cases now pass. Standards review requires independent account-reset hook; remaining duplicate selectors need scoped test locators. Additional-file patch prepared externally pending owner approval under AGENTS.md. No deployment; baseline and all assertions preserved. See TEST_REPORT.md and task blocker for evidence.
+
+## TASK-060 — bounded compatibility correction (branch: task-060-household-home)
+changed:
+  - household-my-day.js: outer tools visible initially; remove redundant Auth observer.
+  - storage.js rebindAccountLocalState: refresh Household first in independently caught callbacks.
+  - Three approved browser specs scope duplicate controls; Household tests verify initial tool access and immediate account cleanup during unrelated render failure. Generated www mirrors match.
+tests: mandatory496/496,Household12/12,npmtest andlint exit0;formerly failing wider134pass+one isolatedpass;hosted full classifier pending.
+blockers: publication qualification pending;no deployment authorized.
+deviations: none;owner approved added file scope.

@@ -3129,7 +3129,7 @@ blocker:
   No push, merge, deployment, production repair write, clearing or modification of670a5ee authorized.
 
 ### TASK-060 - Household My Day as the normal home page
-status: review
+status: codex
 owner: codex
 source: owner-direct
 priority: P1
@@ -3150,6 +3150,9 @@ files:
   (qualification-only Auth shim multi-listener correction;all assertions/protocol checks unchanged);
   CODEMAP.md(activation description only); .github/workflows/ci.yml(two verified artifact pins only);
   CHANGELOG.md and TEST_REPORT.md append only; this own TASKS.md entry.
+  Owner-approved bounded extension (2026-12-02): storage.js (one Household refresh callback in
+  existing account-reset path); tests/daily-command-center.spec.js, tests/my-day-daily-workflow.spec.js,
+  tests/planning-continuity.spec.js (selector scoping only). No stored-data/sync-rule/assertion changes.
 acceptance:
   - Normal landing URL renders own tasks,partner sharing state and available food connection.
   - Existing ?household=1 links still work;timer/timeline and task Start/Stop/Done remain accessible.
@@ -3189,6 +3192,15 @@ qualification:
   forhostedCIonlyinthissession. Appliedonlyrevieweddescription+twoverifiedpins;hostedCIpending.
   No merge/deploy orliveaccountaccess authorized. LiveMealPrepAPI/
   AppCheck/referrer/accountsignin+partnerconsentremainpreproductionlimits. Productionmain394a22c.
+
+qualification-correction:
+  Owner-approved bounded correction applied; fresh Standards and Spec APPROVE.
+  npm test/lint exit0;112file parity PASS;mandatory496/496 and Household12/12 PASS.
+  Formerly failing wider134 pass sequentially;sole priority timeout passes unchanged alone24.1s.
+  Earlier failures preserved in TEST_REPORT and C: evidence; full hosted classifier still required.
+  Independent account-reset hook clears food/partner despite unrelated panel failure with clock paused.
+  Fresh artifact build/pins and hosted qualification next; no production approval/merge/deploy.
+  Evidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
 
 <!-- Paste new tasks above this line. -->
 

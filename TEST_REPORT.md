@@ -4243,3 +4243,23 @@ bundlemanifestpins match;rulespin/tests/counts/baseline/gates unchanged;all112ru
 Sourcebasis6e5a57d,productionruntimefc47391,parent/live main394a22c. No productionmerge/deploy,
 Firebase mutation,liveaccountaccess orAndroidinstallation authorized/performed. HostedCI mustpass
 on published exacthead beforefinal release recommendation. Evidencecontinues inC:qualificationroot.
+
+### TASK-060 — hosted compatibility qualification blocked · 2026-12-02
+Hosted CI 46936027125 on e3f177c: required accounting496 and packaged62 pass; wider1111 ran,676 passed,435 failed,135 outside unchanged baseline. No baseline/count/gate changes.
+Two local compatibility changes (outer tools wrapper open; redundant Auth observer removed) produce focused2/2 after red0/2. Wider failing-case rerun135:127 pass,8 fail,0 skipped. Seven failures are unscoped duplicate-control selectors; one priority-cap timeout is being checked separately.
+Independent Spec APPROVE; Standards BLOCK: renderToday/DCC exception can defer account cleanup until2second tick. Prepared external patch adds one independent Household refresh item to existing storage reset callback list and scopes selectors in3test files. Not applied: these files exceed current task allowlist. Owner scope approval requested; task blocked, no production commit/push/deploy or data mutation.
+Evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/ (compat-probe-red.json,compat-probe-green.json,compat-135.json,hosted-new-failures.json,proposed-account-hook-and-selectors.patch). Earlier successful local evidence is for previous runtime; new runtime requires fresh artifacts/pins/review/qualification.
+
+TASK060 follow-up: priority-cap case passed unchanged with one worker in20.9s (same30s test limit). The earlier four-worker timeout remains a failed result, not waived. Seven duplicate-selector failures and account-reset review blocker remain.
+
+### TASK-060 bounded correction approved and applied · 2026-12-02
+Owner explicitly approved storage reset hook and selector scoping in3test files. First independently caught account-reset callback now refreshes Household, before renderToday can throw; extra Auth observer removed; outer tools wrapper open by default. Stored data/protocol/rules unchanged.
+Fresh Standards APPROVE and Spec APPROVE. Review nits addressed: comment names independent reset hook; fault test explicitly pauses clock. Household test now waits for server-published initial lists rather than fixed1500ms.
+Node npm test exit0; lint exit0;112-file parity PASS. Focused135 at4workers:134pass,1 priority-cap timeout (unchanged solo case previously passed20.9s). Sequential rerun in progress. Mandatory496 in progress.
+Household attempts preserved:r1 3pass/1fail/8skip; r2 0pass/1fail/11skip; r3 3pass/1fail/8skip; r4 4pass/1fail/7skip. Partner assertions showed timing variation; r4 reached fault check and exposed synthetic throw propagating from a second render path. Fault harness now catches ONLY that exact injected error and restores renderer, retaining immediate zero-food/partner assertions. r5 in progress. No failures waived, no publication.
+Evidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task060-qualification-r3/.
+
+### TASK060 bounded correction local qualification complete
+Mandatory496/496 PASS,0fail/0skip (mandatory-compat-gate.log). Household r10:12/12 PASS,0fail/0skip; paused-clock synthetic panel exception leaves zero food/partner records immediately after signout. Mobile exact-role selector preserves intended Up next region when both surfaces visible. Added partner-heading assertion and failure-only synthetic state diagnostics retain all prior invariants.
+Formerly failing wider cases:134/135 pass in sequential run; sole priority-cap30s timeout passed unchanged in isolated rerun24.1s. Earlier concurrent failures remain recorded, not waived; complete hosted1111 classifier still required.
+npm test exit0,lint exit0,112file parity PASS. Independent Standards/Spec APPROVE. Self-review:minimum independent accountreset callback,existing guards/data authorities untouched. QA:hard-rule timer/heartbeat/overlap/protocol code unchanged;no new storagekeys/CSS/productionwrites. Local code ship recommendationYES subject fresh artifacts and required hosted qualification. No production merge/deploy. r8 was interrupted after quoting error prevented intended selector edit; incomplete JSON is not a test pass.
