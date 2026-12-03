@@ -2,7 +2,7 @@
 
 Prepared 2026-12-03 (owner-direct, interactive). **Red-zone (auth).** Deployment requires the owner's explicit approval
 and is run by the owner. Nothing in this package deploys, migrates, revokes or writes production data.
-Revision 8 addresses the seven independent reviews (REVIEW.md, "TASK-040 release review").
+Revision 9 addresses the eight independent reviews (REVIEW.md, "TASK-040 release review").
 
 ## 1. Exact difference: deployed Worker vs proposed release
 
@@ -47,8 +47,8 @@ Revision 8 addresses the seven independent reviews (REVIEW.md, "TASK-040 release
 
 ## 3. Deployment procedure (owner runs every step; stage → verify → promote)
 
-Helper: `D:/ChronaSenseQualificationEvidence/20261203-task040/release-040.mjs`, revision 8,
-sha256 `436d6e94e2679d2166c3862415cab34701cfa2656bea42269396f47bcc6aeefe`. It never writes a vars file and never
+Helper: `D:/ChronaSenseQualificationEvidence/20261203-task040/release-040.mjs`, revision 9,
+sha256 `1a2201ed8102c45c78b130b759163f49a0140f7783d71b7a4fc7c22ae2ad2d71`. It never writes a vars file and never
 prints Wrangler output (stdout is parsed for JSON or the version-id line; failures print a fixed message).
 Every Wrangler call runs the installed, reviewed Wrangler 4.149.0 (refused otherwise) with an **allow-list
 environment**: only the OS variables needed to find the user profile, Wrangler's stored login (`%APPDATA%\xdg.config`
@@ -58,9 +58,13 @@ account, CI or output override can reach Wrangler. Each call also passes the ver
 `c2fd08ff…` = the reviewed file, unchanged since `7e019e7`; also refused if it contains `account_id` or `env`), `--name chronasense-conversational-bridge` and an empty `--env-file`; the helper
 refuses to run while `.env`, `.env.local` or `.dev.vars` exists in the worker directory (Wrangler would otherwise
 auto-load them).
-Staged versions get no production traffic. `wrangler.jsonc` has `preview_urls: false`; if preview URLs were ever
-enabled on the live Worker in the dashboard, a staged version could also have a preview URL, which still requires
-OAuth like production. Traffic moves (promote, rollback) are **traffic-only**: `versions deploy` runs with a derived copy of the reviewed
+Staged versions get no production traffic. Two live, non-versioned facts make the upload itself safe, and G2 reads
+both through the Cloudflare API (the same endpoints Wrangler 4.149.0 uses) immediately before uploading, refusing on
+`true`, missing or unreadable: **Version URLs are disabled** (`subdomain.previews_enabled === false`; otherwise the
+unverified upload would be reachable at once at its version URL with production bindings, whatever `preview_urls`
+says locally), and **no `cf:service=` / `cf:environment=` script tag exists** (otherwise the upload would rewrite the
+live tags, which a rollback does not restore). If either check fails, nothing is uploaded: stop and ask Claude; turning
+Version URLs off is an owner decision made in the dashboard. G0b reports the same two facts in advance. Traffic moves (promote, rollback) are **traffic-only**: `versions deploy` runs with a derived copy of the reviewed
 config without its `observability` block (pinned sha256 `590249e6…`). With no logpush, tail-consumer or observability
 setting defined, Wrangler 4.149.0 skips its post-deploy PATCH of non-versioned settings, so the live Worker's
 observability/logpush/tail settings are never changed by this procedure. G0a proves the derived config loads with a
@@ -89,20 +93,30 @@ function Invoke-Release040 { node D:\ChronaSenseQualificationEvidence\20261203-t
   → PASS. The helper fetches **by version id** (`GET …/workers/workers/chronasense-conversational-bridge/versions/f7f96ac1-…?include=modules`)
   and requires: the response's own `id` is f7f96ac1; exactly one module, `index.js`; its bytes hash to `66a8c689…`
   (the `7e019e7` bundle); and f7f96ac1 at 100% before and after. That proves both the live code and the rollback
-  target's code. This is evidence for section 1, not a safety dependency: what gets deployed is proven in G2
-  independently. FAIL → STOP and send Claude the saved `live-module-*.js` for a diff review.
+  target's code. It also reports `versionUrlsDisabled` and `noServiceOrEnvironmentTags` (both must be true; G2
+  re-checks them). The module proof is evidence for section 1, not a safety dependency: what gets deployed is proven
+  in G2 independently. FAIL → STOP and send Claude the saved `live-module-*.js` for a diff review.
 - **G1 merge:** owner merges the approved `task-040-release` branch (tests + docs; Worker source already on `main`).
-- **G2 stage:** `Invoke-Release040 stage b2eda994b4d8f524 180f046bf46aeb0613f1caee39004cb663115903bae71c264c0a70afd22c1d2d`.
+- **G2 stage:** with the same masked-token pattern as G0b (the token is used only for the two read-only API reads;
+  it is never passed to Wrangler):
+
+  ```powershell
+  try {
+    $env:CLOUDFLARE_API_TOKEN = [System.Net.NetworkCredential]::new('', (Read-Host 'Read-only Cloudflare token' -AsSecureString)).Password
+    Invoke-Release040 stage b2eda994b4d8f524 180f046bf46aeb0613f1caee39004cb663115903bae71c264c0a70afd22c1d2d
+  } finally { Remove-Item Env:CLOUDFLARE_API_TOKEN -ErrorAction SilentlyContinue }
+  ```
+
   First voids any earlier approval record. Refuses unless the newest *deployable* version in `wrangler versions list` is f7f96ac1 (so Wrangler's
   secret inheritance copies the live HMAC secret) and live is f7f96ac1 at 100% with its six plaintext values present
-  and unchanged. Uploads a new version with exactly those six `--var`s (`wrangler versions upload`, no traffic), then
+  and unchanged, and the two upload-safety reads above pass. Uploads a new version with exactly those six `--var`s (`wrangler versions upload`, no traffic), then
   requires: the bytes Wrangler built into `--outdir` and uploaded hash to the reviewed bundle; the staged version is
   exactly the next version number after f7f96ac1; the exact 8-binding set with identical values and the HMAC secret;
   runtime compatibility date `2026-10-09` and flags exactly `["global_fetch_strictly_public"]` (required for Claude's
   CIMD client registration; the same check runs on the live baseline in G0a and on every version the helper
   promotes, rolls back to or post-checks); live still f7f96ac1. Only if all pass does it atomically write `staged-approval.json` (version id, bundle hash,
-  fingerprint). On FAIL nothing is approved and the staged version serves no traffic. **Do not re-run stage** after a
-  FAIL or STOP that followed the upload: live stays f7f96ac1 (nothing to roll back), but a new upload would no longer
+  fingerprint). On FAIL nothing is approved and the staged version serves no traffic. **Do not re-run stage** after any
+  FAIL or STOP once the upload began (the helper prints this on every such failure): live stays f7f96ac1 (nothing to roll back), but a new upload would no longer
   inherit the HMAC secret from f7f96ac1, so the helper refuses it. Stop and send Claude the report; a retry needs a
   re-reviewed procedure. The unapproved version stays idle in the version list.
 - **G3 promote:** `Invoke-Release040 promote <stagedId> b2eda994b4d8f524` → requires the matching approval record, live still f7f96ac1

@@ -1220,7 +1220,7 @@ independent reviews (Codex, fresh context each):
 follow-up (pre-existing, not in this release): consent GET displays the Access subject verified at GET while the POST
 grants the subject verified at POST without comparing them; a token still acts only as its own subject. Proposal:
 reject approval when the subject changed and restart consent. Route through planning; not built here.
-gate: pending the rev-8 independent re-check; on PASS `approved` (held, red-zone auth). Deployment, the reconnect exception and Alyssa's activation are owner decisions.
+gate: pending the rev-9 independent re-check; on PASS `approved` (held, red-zone auth). Deployment, the reconnect exception and Alyssa's activation are owner decisions.
   - rev 4 REJECT: inherited API-origin overrides and config account_id precedence; unknown traffic state when the
     post-deploy readback fails. -> rev 5: API-origin/credential overrides stripped, verified config passed explicitly
     (refused with account_id/env), pinned PowerShell rollback fallback; every non-confirmed promote/rollback outcome
@@ -1244,3 +1244,10 @@ gate: pending the rev-8 independent re-check; on PASS `approved` (held, red-zone
     settings -> Wrangler 4.149.0 maybePatchSettings skips the PATCH), proven loadable by a preflight --dry-run (deployment
     list unchanged before/after: 10, d501ef4a). SHOULD-FIX: stage-failure recovery (do not re-stage; stop) documented and
     printed; Worker README links the TASK-040 runbook.
+  - rev 8 REJECT: live Version URLs (if enabled) would expose the unverified upload at once; upload rewrites
+    cf:service=/cf:environment= tags. -> rev 9: stage reads subdomain.previews_enabled (must be exactly false) and the
+    script tags (no cf:service=/cf:environment=) via the read-only token immediately before uploading and refuses
+    otherwise (nothing uploaded); G0b reports both in advance; token never reaches Wrangler (allow-list env). SHOULD-FIX:
+    every failure after the upload begins prints the same do-not-re-stage instruction; promote's missing-approval text no
+    longer says to re-run stage. Verified: stage without a token refuses before upload (versions list unchanged: 10,
+    latest f7f96ac1).
