@@ -4351,3 +4351,17 @@ root cause: repeated focus/scroll traversal of long expanded tools with smooth-s
 assertions: three priority adds, rejected fourth with explicit text, ten actual secondary adds, 13 DOM rows, Task 10 text and exact priorities/tasks/commitment counts unchanged. Whole suite passes, so no remaining local planning failures to classify or baseline expansion.
 untested: hosted rerun and independent review pending parent; no production/device access. No artifact rebuild needed (test-only change). Existing hosted 400c evidence remains historical, including sole outsider; no hosted PASS claim for this correction.
 evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/outsider-scroll-root-cause.md; outsider-scroll-trace-comparison.json; outsider-diagnosis-original/ and outsider-diagnosis-instant/ traces; outsider-original-load.json and outsider-instant-load.json; outsider-planning-whole.json; outsider-npm-test.log; outsider-lint.log. Temporary original Git-byte probe removed. Earlier evidence preserved.
+
+## TASK-040 release qualification · 2026-12-03
+suite: workers/chronasense-conversational-bridge `npm test` on task-040-release (origin/main 2491b0a + test commit).
+result: 62 passed, 0 failed, 0 skipped (55 before; +7 in test/task-040-release.test.js, real workers-oauth-provider
+  1.2.1 over in-memory KV, real Worker fetch handler, real Access JWT verification and HMAC signing; only the Access
+  JWKS, CIMD documents and Action API are served over a fetch stub). `npm run check:bundle` dry run OK, no upload.
+  `git diff --check` clean.
+mutation: requiredScopes reverted to [READ_SCOPE] -> 2 failures (oauth config + release advertising), restored.
+bundle: release dry-run index.js sha256 180f046b… = origin/main bundle; differs from the 7e019e7 bundle by exactly the
+  requiredScopes line.
+production (read-only, names/booleans only): active f7f96ac1 at 100%, exact 8-binding set, second subject present and
+  distinct from owner, deploy gate accepts live values, HMAC secret and OAUTH_KV unchanged; combined value fingerprint
+  b2eda994b4d8f524. Live 401 challenge and protected-resource scopes = chronasense:read (pre-TASK-040).
+not run: deploy, live consent, live Claude reconnect, any production write (owner-gated, see TASK_040_RELEASE.md).

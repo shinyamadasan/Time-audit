@@ -2397,12 +2397,23 @@ verification:
   - Red then green specs; npm test; release-artifact suite; independent review.
 
 ### TASK-040 - Claude connector requests plan write on connect
-status: in-progress
+status: review
 owner: claude
 source: owner-direct
-priority: P2
+priority: P0 (release preparation, 2026-12-03)
 depends-on: none
-files: workers/chronasense-conversational-bridge/src/index.js, workers/chronasense-conversational-bridge/test/oauth.test.js (and other worker tests only if the change breaks them), workers/chronasense-conversational-bridge/README.md (scope note only), TASKS.md (this entry), CHANGELOG.md, TEST_REPORT.md
+files: workers/chronasense-conversational-bridge/src/index.js, workers/chronasense-conversational-bridge/test/oauth.test.js (and other worker tests only if the change breaks them), workers/chronasense-conversational-bridge/README.md (scope note only), TASKS.md (this entry), CHANGELOG.md, TEST_REPORT.md; release preparation adds workers/chronasense-conversational-bridge/test/task-040-release.test.js, TASK_040_RELEASE.md, REVIEW.md
+release-context:
+  Owner message 2026-12-03 (interactive): prepare TASK-040 for production release so Alyssa's regular Claude app has
+  the same supported planning capabilities as the owner's ChatGPT integration. Authorized: preparation, local
+  implementation if necessary, testing, independent QA and review. Required: exact live-vs-release diff; review of
+  bundled grant handling, required scopes and second-user authorization; CHRONASENSE_SECOND_SUBJECT preserved without
+  exposing it; owner ChatGPT compatibility without unnecessary reconnection; tests for account isolation, read-only
+  grants, plan-write grants, unauthorized writes, refresh and idempotency; smallest deploy + rollback procedure;
+  review of Alyssa's calendar activation (legacy tasks, history, household sharing) with a user guide; post-deploy
+  acceptance checklist for both accounts; GO/NO-GO with evidence. Stop conditions: no automatic migration of her
+  account, no change to her real tasks, no grant revocation, no weakened authorization, no deploy without the
+  owner's explicit approval, no feature-scope expansion.
 context:
   Owner messages 2026-11-13 (session claude/chronasense-schedule-t2kayk): the owner wants Claude to be able to add
   schedule items ("2-4 pm pickleball"). Claude's connector asks only for the scope the worker's 401 challenge names, which
@@ -2417,6 +2428,9 @@ acceptance:
   - [ ] The consent page for a read + plan.write request states the plan-write grant (existing text path).
   - [ ] Worker tests updated for the new default and still pass; the read-only-grant refusal is covered by a test.
   - [ ] Impact documented: existing read-only grants must reconnect.
+        (2026-12-03 correction, verified against workers-oauth-provider 1.2.1 and test/task-040-release.test.js:
+        existing grants are not invalidated; a read-only grant keeps reading and refreshing and must reconnect only
+        to GAIN plan write. A client may still request read only: the server offers plan write, it never forces it.)
 constraints:
   - Red-zone (auth/security): held at `approved` for the owner's merge. NO deploy, no Cloudflare change, no secret or
     production data change. Deploy is a separate owner approval via scripts/deploy.mjs.
