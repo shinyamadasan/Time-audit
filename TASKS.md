@@ -3298,6 +3298,162 @@ qualification-recovery-authorization-2026-12-03:
   No accounting, Firebase, authentication rules, user data, unrelated architecture, merge or deployment.
   Earlier HOLD/STOP is historical qualification evidence; this explicit owner instruction resumes work.
 
+### TASK-062 - Investigate retained phone Start at 4:05 AM
+status: codex
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: none
+context:
+  Owner current-session instruction reports new post-TASK061 phone Accounting unconfirmed,
+  paused retained offline Start Work 4:05 AM while PC tracks Finish Obsidian and Grapify setup.
+  Treat as distinct incident; TASK061 real-account acceptance remains pending.
+objective:
+  Establish exact deployed phone bytes, pending operation lineage/receipt and phone-only facts,
+  verify PC ownership unaffected; prepare only demonstrated minimal safe correction locally.
+files:
+  This TASKS entry; append CHANGELOG/TEST_REPORT; evidence-only diagnostics and synthetic regression
+  tests. Runtime correction scope to be recorded only after demonstrated cause, within existing
+  accounting/ownership/status entry points and matching www mirrors; no broad rewrite.
+acceptance:
+  - Evidence distinguishes cross-device ownership, offline ACK, storage limits and other causes.
+  - Determine Firebase receipt and phone-only time without modifying either or exposing credentials.
+  - Preserve all pending/source records; no clearing, discard, Keep server version or timer takeover.
+  - Any proven bug gets smallest local correction, focused regression and independent verification
+    of Start/Stop, ownership, task visibility and reload/reconnect recovery.
+  - Review mobile warning prominence without hiding necessary safety messages or homepage redesign.
+constraints:
+  No production writes, Firebase/config/rules/auth changes, pushes/merge/deployment, broad accounting
+  rewrite, old-history import or unrelated work. Existing diagnostics first; fresh device access
+  only with explicit consent and necessity. Stop for new scope/security or irreversible recovery.
+verification:
+  Read-only account-scoped operation/source snapshots and server receipt comparison if consented;
+  synthetic deterministic reproduction on deployed2491; meaningful regression tests and independent
+  review before local candidate handoff. No claim of actual-device resolution from synthetic tests.
+progress:
+  Existing archived phone diagnostics predate this new operation; read-only phone consent requested.
+  Await consent before accessing real phone. Source alone shows paused provisional Start can coexist
+  with remote timer ownership; this is not yet evidence of the specific cause or receipt.
+
+source-synthetic-checkpoint:
+  NinecasesPASSagainstcopieddeployed2491functions; noactualdevicecauseorbugestablished.
+  Divergedcommittedpeertimerreproducesremoteowner+pausedprovisionalStart+genericunconfirmed;
+  pendingACKaloneleavesprovisionaltrackingrunning. Pauseexceptions/lineagefailurealsopossible.
+  Syntheticfacts/PCownershippreserved; selectorreloadsimulationnottransport/reconnectproof.
+  Freshphoneconsentstillpending; noactualdevice/Firebaseinspectionorruntimechangeperformed.
+  Needexactphoneexecutingversion,raw4:05operationandlineage,page-heldfacts,all-pathserver
+  receiptandcurrentPCtimerbeforechoosingfix. Do notinvokeaccountingCoordinator()getter,
+  render/retry/recovery/takeoverfunctions duringreadonlyinspection; theycanmutate.
+  Evidence task062/source-synthetic/REPORT.md. Noquota/legacy/rootcauseassumption.
+
+remote-first-owner-direction:
+  OwnerchallengedUSBnecessity; performserver/syntheticinvestigationfirst, nofreshdeviceaccess.
+  ExistingAuthlookupmatchedpreviousverifiedroomUID. RTDBread401Unauthorized; existingCLIrefresh
+  rejectedinvalidcredentialsrequiresreauth. Noauthoritativedataobtained; notanabsencereceiptclaim.
+  Additionalcurrentproductionruntimeintegratedemulator8/8PASS: peerconflictretention, failedheartbeat
+  recovery, lateStartACK/Stop, lostreply/reload. Prior9selectorcasesPASS. Noruntimebugestablished.
+  RecommendrestoreexistingFirebaseCLIloginthenfinishscopedservercorrelationbeforedecidingUSB.
+  Localunsentoperation/lineage/pageheld/cachedcodecannotbeinferredfromserver; identifyexactessential
+  missingfactonlyafterserverreads. Evidence task062/REMOTE-FIRST-REPORT.md andremote-first-findings.json.
+  Phone/proddatauntouched; no sourcechanges, recovery, deploymentornewproject.
+
+official-cli-read-checkpoint:
+  Ownerapprovedofficialdeveloperauthrestoration. Officialdatabase:getSUCCEEDEDwithoutownerlogin;
+  priorcustomreadererrorsdidNOTestablishexpiredcredentialorpermissiondenial; earlierconclusioncorrected.
+  ScopedserverreadsconfirmPCrunningreportedtaskstart04:01:48ManilaDec4, update04:16, rev46;
+  13entries, two cancellationmarkers, noentrytimestamp04:05. DoesnotproveStartneverlanded.
+  BLOCKER exactphonependingoperationID/preimage/dependency/phase/observationsnotavailableonserver;
+  cannotdeterminephone-onlyfactsorall-pathreceiptfromcurrenttimeralone. ExistingpreparedUSBcapture
+  isonepracticalreadonlytransport; ownerfreshconsentstillrequired. No recovery/fix authorizedbyfacts.
+  Security: CLIJSONlistingunexpectedlyemittedtokensintotooloutput; notsavedintoartifacts/notes,
+  avoidrepeat, adviseownerinvalidateexposedCLIauthorizationbeforefurtheruse. No credentialfilesread.
+  Evidence task062/OFFICIAL-READ-CONCLUSION.md, official-read-conclusion.json andprivatescopedreads.
+  Phone/proddatauntouched. No runtimeedits/testsrepeat/deployment; oneconclusionspecificblocker.
+
+final-owner-direction-phases:
+  Ownerauthorizesofficialrevocation/replacementofexposeddeveloperCLIcredentials andjustifiednarrow
+  readonlyphonecapture; requestphysicalUSBauthorizationonlywhennecessary. Preservependingfacts,
+  confirmedPCtimerandhistory; recommendsmallestsaferecovery, no destructiveaction/deployment.
+  AfterseparatelyapprovedresolutionverifyrealPCstart/phoneview, guardedphoneactionduringPCownership,
+  andoffline/reconnectwithoutloss/duplication/developerrecovery. Real workflow acceptance notsyntheticCI.
+  Boundedreadonlycomplexityassessmentofownership/localaccounting/recovery: causesofrecurrence,
+  necessaryvsduplicatedsafeguards, minimalimprovementvsredesignrisk. No architecturalimplementation,
+  ruleschanges/homepageredesign/unrelatedwork. Bringonlygenuineauthorizationdecisionsandoneevidence
+  recommendation. Localdiagnostic/evidenceandthisowncontractupdatesauthorized; no credentialsinnotes.
+
+developer-session-replacement-checkpoint:
+  Officialfirebase logoutreportedLoggedout; Windowsprocessabnormalexitaftercompletion.
+  Officiallogin:list(text-only,suppressedpayload)subsequentlyexit0reportsnoauthorizedaccounts.
+  No credentialfilesread/tokenvalueslogged. Officialrevocationattempted; remotestatusnotindependently
+  attested. Officialfirebase login --reauthpreparedremoteOAuthsession; ownersecurecodehandoffrequired.
+  Initialsecurecard60secondstimeoutwithoutanswer; offerextendedcard, neveraskcodeinchat.
+  Evidence task062/developer-session-replacement-state.json. No phone/proddataaccessorappchange.
+  Continuejustifiedreadonlyphonecaptureaftersecurityreplacement; realworkflowtestsafterapproved
+  resolution; readonlycomplexityassessmentremainswithinownerfinalthreephases, no implementation.
+
+replacement-verified-awaiting-physical-usb:
+  OwnercompletedofficialFirebaseGooglelogin; post-successNodeWindowsassertionwasnotauthentication
+  failure. IndependentofficialdatabaseGETexit0success provesreplacementusable, noassertiononread.
+  PCtimerstillrunning,sameownerandtaskstartaspriorread. No prodwrite/deviceaccess.
+  ADBdeviceenumerationempty: physicalconnectionisnecessaryforjustifiedreadonlypendingcapture.
+  Passiveaccount-scopedcapturepreparedandselftested: preservesrawbytes, excludesauth/settings/
+  otheraccounts, refuseswrongowner, nevercallsinitializer/render/retry/recovery. Notrunonphone.
+  BLOCKER connectpreviouslyauthorizedphonewithChronaSensetabunchanged; authorizeUSBdebugging
+  onlyifAndroidrequests. Aftercapturecompareactualoperationreceiptbeforeproposingresolution.
+  Phase2realworkflowafterapprovedresolution; Phase3boundedreadonlyassessmentafterward.
+
+actual-phone-evidence-captured:
+  Ownerconnectedknownphone; justifiedreadonlycapturecomplete, no refresh/retry/takeover/recovery.
+  SixexecutingrelevantJShashesmatchdeployed2491. QueueoneStart4:05:35.422, conflict
+  ordinary-timer-source-changed; expectedoldstoppedtimerrev42 vsconfirmedrunningPCtimerrev48.
+  No proposal/sealedrequest/entryrecordwrites, captures0/pageheld0/legacyerrornull/pausedflagfalse.
+  Provisionalobservationretained17.474seconds, notassumedcontinuousuntilnow. All13confirmedphone
+  physicalrecordsexactlymatchfreshFirebase13; PCownerandoriginal4:01:48startunchanged.
+  Exactoperationmarkerabsentserver; combinewithpre-sendconflictcodeorder, notabsencealone.
+  Two byte-identical JSON-restorablelocalcopiesverified; SHAmanifestphone-archive-verification.json.
+  Independentconflict/recoveryreviewrunning via T3; do NOT chooseKeepserver: sourceguardsmayrefuse
+  newerPCstateafterwritingfence. Norecoverypathapprovedandexecuted. No productiondatachanges.
+  Phase2realworkflowAFTERapprovedresolution; Phase3readonlyassessmentAFTERresolution remainspending.
+  Evidence task062/phone-readonly-1796331582507,actual-operation-summary.json andprivate serverreads.
+
+independent-cause-confirmed-recovery-disposition-decision:
+  IndependentreviewAPPROVEScauseclassificationexpectedpre-sendownership/sourceconflict, notquota,
+  legacyreplayorordinaryACKdelay. BLOCKSexistingKeepserverrecovery: syntheticrealcoordinatorwrites
+  cancellationfencethenremainscancelling(unreconciled-local-accounting/newer-account-state guards).
+  FourfocusedchecksPASS; guardsvalidationstubnotfullUIproof. No actualrecoveryperformed.
+  No supportedexistingnon-destructiveprocedure demonstrated; do not manualsixkeycleanupagain.
+  Smallestproposal explicitnarrownever-sealedStartresolution retainsoriginalStartand17.474seconds
+  inexistingdurableevidence, followsauthoritativePC/historywithoutoverwriting; allotherguardsremain.
+  BLOCKER ownerdispositionofprovisionalphonefacts: retainasarchivedattempt ratherthanconfirmed
+  worktime (notautoimport/duplicatePCtime). Mustobtainthisgenuinedatadecisionbeforepreparing
+  concrete live recovery. Noarchitecture/prodmutation/deployapproved. Phase2/3pendingresolution.
+  Evidence independent-current-conflict-review.md andindependent-current-conflict-synthetic.log.
+
+approved-local-correction-contract:
+  Ownercurrentinstructionapproves17.474secondattemptasarchivedUNCONFIRMEDevidence, notconfirmed
+  workhistory; explicitlyauthorizesoneboundedlocalcorrectiontoTASK062, no liverecovery/mutation,
+  push/merge/deploy. Preserveoriginaloperation/identity/preimage/observationsdurablyandverifiably.
+  Objective: explicitpredictableuserrecoveryfornever-sealedstalephoneStart/coherentactivepeer,
+  preservePC/history, no storageclear/time duplication; reload/reconnectandfutureequivalentcases.
+  Localbranch task-062-phone-start-resolution in existingcleanreleasecheckout based2491b0a.
+  Additionalallowedfiles: accounting-command.js (narrowexplicitresolution/lifecycleguard only),
+  index.html (existingreconciliation/status/actionareas only), exactwwwmirrors; focusednewregression
+  browser/Node tests, existingaccountingtestsifnecessary; appendCHANGELOG/TEST_REPORT andownentry.
+  Reuseexistingdurableevidence/history/archiveandlocking. No newstoragearchitecture/schemarewrite,
+  no broadguardrelaxation, rules/auth/storagecleanup/homepageredesign/unrelatedfiles.
+  Acceptance: alloriginalfactsdurablyreadbackbeforeactionableprojection; retainconfirmedremote
+  owner/history; no completedentrycreatedfromattempt; scopeaccount/device/headandrejectambiguous
+  sent/sealed/receipted/descendant/intake/pageheld/effect/focus/auxiliarycases. Explicituseraction,
+  noauto-retirement. ExistingKeepservernotusedasworkaround. No originalsource rebasing/rewriting.
+  Verification: regressionred→greenagainstdeployedbase, realSDKemulatorsyntheticstalephone/activePC,
+  archive/readback failure, reload/reconnect/lostreply/accountswitch/concurrency/races, exactentries
+  no duplicateconfirmedtime, taskvisibilityandordinaryStartStop; npmtest/lint/parity plusindependent
+  Standards+Specandpreservation/ownershipreview. Do notweakentestsorbaselines. Localcandidateonly.
+  Stopforgenuineadditionalpolicy/architecture/securitydecision, notroutineengineeringchoices.
+qualification-metadata-scope:
+  .github/workflows/ci.yml onlyifneededtoaddnewmandatoryregressionfile/countsandpinexpected
+  releasebytes; no job/gateweakening orbaselinechange. Actualhostedbuildstillrequiredlater.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
