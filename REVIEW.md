@@ -1220,9 +1220,14 @@ independent reviews (Codex, fresh context each):
 follow-up (pre-existing, not in this release): consent GET displays the Access subject verified at GET while the POST
 grants the subject verified at POST without comparing them; a token still acts only as its own subject. Proposal:
 reject approval when the subject changed and restart consent. Route through planning; not built here.
-gate: pending the rev-5 independent re-check; on PASS `approved` (held, red-zone auth). Deployment, the reconnect exception and Alyssa's activation are owner decisions.
+gate: pending the rev-6 independent re-check; on PASS `approved` (held, red-zone auth). Deployment, the reconnect exception and Alyssa's activation are owner decisions.
   - rev 4 REJECT: inherited API-origin overrides and config account_id precedence; unknown traffic state when the
     post-deploy readback fails. -> rev 5: API-origin/credential overrides stripped, verified config passed explicitly
     (refused with account_id/env), pinned PowerShell rollback fallback; every non-confirmed promote/rollback outcome
     STOPs with TRAFFIC STATE UNKNOWN or the actual state plus reconciliation; G4 adds Alyssa's existing-connection
     read; PowerShell function renamed (H collides with Get-History alias); pruning wording aligned.
+  - rev 5 REJECT: Wrangler auto-loads .env/.env.local into process.env (can restore stripped overrides); other
+    destination variables (compliance region, OAuth token URL/auth domain); fallback rollback unpinned. -> rev 6:
+    allow-list child environment (OS profile/temp/login variables only), explicit empty --env-file, refusal while
+    .env/.env.local/.dev.vars exist, pinned Wrangler 4.149.0, manual fallback replaced by the dashboard rollback;
+    module token account must equal the pinned account; reconciliation commands printed with full arguments.

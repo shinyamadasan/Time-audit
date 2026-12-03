@@ -2,7 +2,7 @@
 
 Prepared 2026-12-03 (owner-direct, interactive). **Red-zone (auth).** Deployment requires the owner's explicit approval
 and is run by the owner. Nothing in this package deploys, migrates, revokes or writes production data.
-Revision 5 addresses the four independent reviews (REVIEW.md, "TASK-040 release review").
+Revision 6 addresses the five independent reviews (REVIEW.md, "TASK-040 release review").
 
 ## 1. Exact difference: deployed Worker vs proposed release
 
@@ -47,15 +47,21 @@ Revision 5 addresses the four independent reviews (REVIEW.md, "TASK-040 release 
 
 ## 3. Deployment procedure (owner runs every step; stage → verify → promote)
 
-Helper: `D:/ChronaSenseQualificationEvidence/20261203-task040/release-040.mjs`, revision 5,
-sha256 `4195d6195e5644bbf23dd1608114c84a9ad66666d6cb33059dd5710715e71178`. It never writes a vars file and never
-prints Wrangler output (stdout is parsed for JSON or the version-id line; failures print a fixed message). Every
-Wrangler call is pinned to account `cfe71b38…`, Worker `chronasense-conversational-bridge` and the verified
-`wrangler.jsonc` (refused if it contains `account_id` or `env`, which would override the pin). API-origin and
-credential overrides (`CLOUDFLARE_API_BASE_URL`, `CF_API_BASE_URL`, API token/key/email env vars) are removed, so
-Wrangler talks to the production API with its own login. Log sanitization is forced, structured session output
-disabled, CI name/env overrides removed and the debug log kept in a temporary directory that is always deleted. `wrangler.jsonc` has
-`preview_urls: false`, so a staged version has no preview URL and receives no production traffic.
+Helper: `D:/ChronaSenseQualificationEvidence/20261203-task040/release-040.mjs`, revision 6,
+sha256 `d7f05effb1abe64e58cb86c2095db7ed0e4f21d910a25039e3ee6c15baf4e3da`. It never writes a vars file and never
+prints Wrangler output (stdout is parsed for JSON or the version-id line; failures print a fixed message).
+Every Wrangler call runs the installed, reviewed Wrangler 4.149.0 (refused otherwise) with an **allow-list
+environment**: only the OS variables needed to find the user profile, Wrangler's stored login (`%APPDATA%\xdg.config`
+plus Windows Credential Manager) and temp space, plus the pinned account `cfe71b38…`, forced log sanitization and a
+temporary debug-log directory that is always deleted. No API origin, compliance region, OAuth endpoint, token,
+account, CI or output override can reach Wrangler. Each call also passes the verified `wrangler.jsonc` (refused if it
+contains `account_id` or `env`), `--name chronasense-conversational-bridge` and an empty `--env-file`; the helper
+refuses to run while `.env`, `.env.local` or `.dev.vars` exists in the worker directory (Wrangler would otherwise
+auto-load them).
+Staged versions get no production traffic. `wrangler.jsonc` has `preview_urls: false`; if preview URLs were ever
+enabled on the live Worker in the dashboard, a staged version could also have a preview URL, which still requires
+OAuth like production. When traffic moves (promote or rollback), Wrangler also re-applies the non-versioned
+`observability` settings from `wrangler.jsonc`, which are the same as the live baseline's.
 
 Use the release worktree for G0 and G2–G4 (its worker directory is byte-identical to `main` after the G1 merge; the
 helper verifies the uploaded bundle hash regardless). In PowerShell:
@@ -69,7 +75,8 @@ function Invoke-Release040 { node D:\ChronaSenseQualificationEvidence\20261203-t
 - **G0a preflight (read-only):** `Invoke-Release040 preflight` → PASS, fingerprint `b2eda994b4d8f524`. `Invoke-Release040 live old` → PASS.
 - **G0b live module (mandatory evidence, read-only):** with a read-only token, `$env:CLOUDFLARE_API_TOKEN = '<token>'`, then
   `Invoke-Release040 module 66a8c6897624990fbad30b85569626da1fe386d9102b3a0b5f60c2d57a2c7eca` → PASS; then
-  `Remove-Item Env:CLOUDFLARE_API_TOKEN`. The endpoint is script-scoped (no version selector); the helper ties it to
+  `Remove-Item Env:CLOUDFLARE_API_TOKEN`. The token's single account must equal the pinned account. The endpoint is
+  script-scoped (no version selector); the helper ties it to
   f7f96ac1 only by the same single version being at 100% before and after the fetch, and requires a multipart response
   with exactly one `index.js` part. This is evidence for section 1, not a safety dependency: what gets deployed is proven
   in G2 independently. FAIL → STOP and send Claude the saved `live-module-*.js` for a diff review.
@@ -84,9 +91,9 @@ function Invoke-Release040 { node D:\ChronaSenseQualificationEvidence\20261203-t
   fingerprint). On FAIL nothing is approved and the staged version serves no traffic.
 - **G3 promote:** `Invoke-Release040 promote <stagedId> b2eda994b4d8f524` → requires the matching approval record, live still f7f96ac1
   and the staged bindings, then `wrangler versions deploy <stagedId>@100%` and confirms it is active. Any other outcome (Wrangler failure, failed readback, unexpected or split traffic)
-  STOPs with **TRAFFIC STATE UNKNOWN** or the actual state, plus the reconciliation: postcheck the TASK-040 id; else
-  postcheck f7f96ac1; else roll back (helper or the pinned fallback below) and postcheck f7f96ac1. If the TASK-040
-  version is the one at 100%, complete all of G4.
+  STOPs with **TRAFFIC STATE UNKNOWN** or the actual state, and prints the exact reconciliation commands with full
+  arguments: postcheck the TASK-040 id (PASS → complete all of G4); else postcheck f7f96ac1 (PASS → live unchanged);
+  else roll back and postcheck f7f96ac1; if the helper cannot complete, use the dashboard rollback below.
 - **G4 post-check:** `Invoke-Release040 postcheck b2eda994b4d8f524 <stagedId>` and `Invoke-Release040 live new` → PASS. Then, within minutes, through
   the **existing** connections (no reconnect): the owner's ChatGPT `get_today` and Alyssa's current Claude `get_today`
   each return their own data. This is the authenticated end-to-end proof that the inherited HMAC secret matches the
@@ -94,14 +101,11 @@ function Invoke-Release040 { node D:\ChronaSenseQualificationEvidence\20261203-t
 
 **Rollback** (moves 100% back to f7f96ac1, whose code and bindings are its own versioned copy; KV untouched):
 `Invoke-Release040 rollback b2eda994b4d8f524` (refuses unless f7f96ac1 still has the six identical values), then
-`Invoke-Release040 postcheck b2eda994b4d8f524 f7f96ac1-c237-4bda-ba1f-b31ea42636ea` and `Invoke-Release040 live old` → PASS. Fallback if the helper
-is unavailable (PowerShell, from the worker directory; same pinning as the helper):
-
-```powershell
-Remove-Item Env:CLOUDFLARE_API_BASE_URL, Env:CF_API_BASE_URL, Env:CLOUDFLARE_API_TOKEN, Env:CF_API_TOKEN -ErrorAction SilentlyContinue
-$env:CLOUDFLARE_ACCOUNT_ID = 'cfe71b380f1da708c0517e375804c619'
-npx wrangler versions deploy f7f96ac1-c237-4bda-ba1f-b31ea42636ea@100% --name chronasense-conversational-bridge --config .\wrangler.jsonc --yes
-```
+`Invoke-Release040 postcheck b2eda994b4d8f524 f7f96ac1-c237-4bda-ba1f-b31ea42636ea` and `Invoke-Release040 live old` → PASS. Fallback if the helper cannot
+complete (no local environment involved): Cloudflare dashboard → Workers & Pages → `chronasense-conversational-bridge`
+→ Deployments → roll back to version `f7f96ac1-c237-4bda-ba1f-b31ea42636ea`; then, once the helper works again,
+`Invoke-Release040 postcheck b2eda994b4d8f524 f7f96ac1-c237-4bda-ba1f-b31ea42636ea` (or confirm in the dashboard that
+f7f96ac1 serves 100%).
 Grants created with plan write while the release was live keep plan write after rollback (stored scope; the old
 code honours it, as for ChatGPT today). Rollback cannot undo a calendar activation or any plan write.
 Concurrency: only the owner deploys this Worker; every mutating step re-checks the active and latest version
