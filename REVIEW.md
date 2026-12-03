@@ -1220,7 +1220,7 @@ independent reviews (Codex, fresh context each):
 follow-up (pre-existing, not in this release): consent GET displays the Access subject verified at GET while the POST
 grants the subject verified at POST without comparing them; a token still acts only as its own subject. Proposal:
 reject approval when the subject changed and restart consent. Route through planning; not built here.
-gate: pending the rev-7 independent re-check; on PASS `approved` (held, red-zone auth). Deployment, the reconnect exception and Alyssa's activation are owner decisions.
+gate: pending the rev-8 independent re-check; on PASS `approved` (held, red-zone auth). Deployment, the reconnect exception and Alyssa's activation are owner decisions.
   - rev 4 REJECT: inherited API-origin overrides and config account_id precedence; unknown traffic state when the
     post-deploy readback fails. -> rev 5: API-origin/credential overrides stripped, verified config passed explicitly
     (refused with account_id/env), pinned PowerShell rollback fallback; every non-confirmed promote/rollback outcome
@@ -1237,3 +1237,10 @@ gate: pending the rev-7 independent re-check; on PASS `approved` (held, red-zone
     (2026-10-09, [global_fetch_strictly_public]) in every version check (live preflight PASS includes it); concurrency
     text states the actual re-checks and a serial-run rule; rollback reconciliation includes `live old` and dashboard
     confirmation. Negative test: one-byte config change -> STOP sha256 mismatch.
+  - rev 7 REJECT: G0b script-scoped fetch did not prove f7f96ac1's code; token typed on the PowerShell command line;
+    promote/rollback let Wrangler PATCH live observability settings unverified. -> rev 8: G0b fetches by version id
+    (?include=modules), requires result.id = f7f96ac1, one index.js module and f7f96ac1 at 100% before/after; token via
+    masked Read-Host in try/finally; promote/rollback use a pinned traffic-only config (no observability/logpush/tail
+    settings -> Wrangler 4.149.0 maybePatchSettings skips the PATCH), proven loadable by a preflight --dry-run (deployment
+    list unchanged before/after: 10, d501ef4a). SHOULD-FIX: stage-failure recovery (do not re-stage; stop) documented and
+    printed; Worker README links the TASK-040 runbook.

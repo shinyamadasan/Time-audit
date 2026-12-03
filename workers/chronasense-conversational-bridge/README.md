@@ -13,6 +13,8 @@ This Worker preserves TASK-009's five read tools, TASK-010's Brain Dump create a
 
 ## Deployment
 
+**TASK-040 release:** follow `TASK_040_RELEASE.md` (repository root) section 3 instead of `npm run deploy`. It stages, verifies and promotes with `wrangler versions` and keeps all six plaintext bindings, including `CHRONASENSE_SECOND_SUBJECT`.
+
 Deploy only with `npm run deploy` (`scripts/deploy.mjs`), never a plain `wrangler deploy`: during the TASK-011 rollout a plain deploy deleted the five plaintext bindings below and `--keep-vars` did not restore them. The script reads them from an untracked `.deploy-vars.json` (gitignored; shape in `deploy-vars.example.json`, placeholders only), refuses a missing, malformed, unexpected or secret entry, passes all five explicitly as `--var`, and prints the plan with every value redacted. Without flags it only validates and prints; `--dry-run` compiles (`wrangler deploy --dry-run`, nothing uploaded); `--confirm` deploys and is an owner-authorized production action. After a real deploy, verify the five bindings on the new version and that `/authorize` renders. `CHRONASENSE_WORKER_HMAC_KEY_HEX` stays a Cloudflare secret (`wrangler secret put`), never in the vars file.
 
 ## Deployment configuration
