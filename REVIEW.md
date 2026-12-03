@@ -1251,3 +1251,22 @@ gate: pending the rev-9 independent re-check; on PASS `approved` (held, red-zone
     every failure after the upload begins prints the same do-not-re-stage instruction; promote's missing-approval text no
     longer says to re-run stage. Verified: stage without a token refuses before upload (versions list unchanged: 10,
     latest f7f96ac1).
+  - rev 9 review (2026-12-03): **PASS**. Independent reviewer: fresh Claude instance, model `claude-opus-5-5`
+    (effort xhigh), separate T3 conversation with no inherited builder context, read-only. Run on Claude Account 2 under
+    a one-time owner-approved exception (main account out of usage; Codex unavailable until 2026-12-10). An earlier
+    Claude rev-9 attempt on the main account stopped at its usage limit without a verdict and is not counted.
+    Evidence: worktree HEAD ca69fa9, clean; helper sha256 1a2201ed...2d71 and wrangler.jsonc sha256 c2fd08ff...e56a match
+    the runbook; `npm test` 62/62; `preflight` PASS (fingerprint b2eda994b4d8f524, runtimeExact true,
+    trafficOnlyDeployDryRunOk true); `live old` PASS (scope chronasense:read); versions list 10, newest #14 f7f96ac1,
+    deployment d501ef4a f7f96ac1 at 100%, unchanged after the dry-run. All eight earlier REJECT findings verified
+    resolved with helper line evidence. Rev-8 fixes traced against Wrangler 4.149.0 (getWorkerSubdomain 164630-164644,
+    preUploadApiChecks 180431-180436, applyServiceAndEnvironmentTags 169606-169626, tag PATCH only on change
+    181457-181466); no other live-affecting side effect of `versions upload` for this config; `--var` values with
+    colons survive (219859-219865). Release bundle differs from 7e019e7 only by the requiredScopes line;
+    requiredScopes feeds only the metadata/401 challenge; per-tool scope checks (src/mcp.js:154-170), subject allowlist,
+    per-subject signing unchanged; release revokes no grants. MUST-FIX: none.
+    SHOULD-FIX (non-blocking, accepted for this release): (1) uploadSafety tag check treats a missing
+    default_environment.script as "no tags" and api() does not check success === true; not exploitable because
+    Wrangler's own destructuring throws on that shape before any upload; left unchanged so the reviewed helper hash
+    stays valid. (2) TASKS.md TASK-040 constraint named scripts/deploy.mjs; aligned to the runbook in this commit.
+    Gate: `approved` (red-zone: auth/OAuth scopes). Held for the owner's merge and explicit deploy approval.

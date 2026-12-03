@@ -2397,7 +2397,7 @@ verification:
   - Red then green specs; npm test; release-artifact suite; independent review.
 
 ### TASK-040 - Claude connector requests plan write on connect
-status: review
+status: approved
 owner: claude
 source: owner-direct
 priority: P0 (release preparation, 2026-12-03)
@@ -2433,7 +2433,8 @@ acceptance:
         to GAIN plan write. A client may still request read only: the server offers plan write, it never forces it.)
 constraints:
   - Red-zone (auth/security): held at `approved` for the owner's merge. NO deploy, no Cloudflare change, no secret or
-    production data change. Deploy is a separate owner approval via scripts/deploy.mjs.
+    production data change. Deploy is a separate owner approval via the TASK_040_RELEASE.md runbook
+    (release-040.mjs stage/promote), not scripts/deploy.mjs.
   - No new tools, no change to tool behavior, no change to plan write semantics.
   - STOP if the OAuth library cannot express this without a wider change.
 verification:
