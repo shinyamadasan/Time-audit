@@ -4335,3 +4335,10 @@ result: exact258 passed/0 failed/0 skipped/0 flaky; Household19/19. Affected551:
 npm test exit0 using required C TMP/TEMP; initial invocation without those variables failed Obsidian temp tests and is retained. Lint0 errors/172 existing warnings; parity112 byte-identical; diffcheckPASS.
 untested: actual Android rebuild/pin, full hosted qualification, parent independent review and physical-device QA. No release approval.
 evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/recovery-root-causes.md and final258.json/log, household-hydrated.log, final-affected-classification.json, final-simplification-classification.json, final-npm-c-temp.log.
+
+## TASK-061 · 2026-12-03 · expected artifact pins
+Verified new source web e3f64b8e617f11fad973d443134312ad7de7cf131c3158494306fe584b452ad4
+and expected bundle ffa26b711cadb8222768cb221216eb3daebf8f149beaf3caa605182016c288cc.
+Prior hosted892c control reproduced exactly. This is source-pin proof, not a new APK build.
+Evidence: task061/recovery-source-pin-proof.json; independent reviews approve bounded corrections.
+Required hosted artifact extraction and full qualification pending.

@@ -6099,3 +6099,9 @@ tests: original 258 outsiders all pass; Household 19/19; affected 551 run plus f
 blockers: none for local independent review; hosted qualification and actual Android bundle pin remain required.
 deviations: no baseline/accounting/auth/rules/Firebase source changes; no push/merge/deploy.
 → status set to review in TASKS.md
+
+## TASK-061 — qualification artifact pin follow-up
+Independent Standards+Spec approve bounded6d44be6 corrections for feature CI only.
+Updated expected Android bundle pin from exact Git web bytes plus Capacitor files; method
+reproduces prior actual hosted bundle hash. Actual new hosted build/extraction remains required.
+No baseline, gate, runtime or production changes in this follow-up.
