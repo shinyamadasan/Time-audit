@@ -2,7 +2,7 @@
 
 Prepared 2026-12-03 (owner-direct, interactive). **Red-zone (auth).** Deployment requires the owner's explicit approval
 and is run by the owner. Nothing in this package deploys, migrates, revokes or writes production data.
-Revision 6 addresses the five independent reviews (REVIEW.md, "TASK-040 release review").
+Revision 7 addresses the six independent reviews (REVIEW.md, "TASK-040 release review").
 
 ## 1. Exact difference: deployed Worker vs proposed release
 
@@ -47,15 +47,15 @@ Revision 6 addresses the five independent reviews (REVIEW.md, "TASK-040 release 
 
 ## 3. Deployment procedure (owner runs every step; stage → verify → promote)
 
-Helper: `D:/ChronaSenseQualificationEvidence/20261203-task040/release-040.mjs`, revision 6,
-sha256 `d7f05effb1abe64e58cb86c2095db7ed0e4f21d910a25039e3ee6c15baf4e3da`. It never writes a vars file and never
+Helper: `D:/ChronaSenseQualificationEvidence/20261203-task040/release-040.mjs`, revision 7,
+sha256 `6b53ca36c91baed623b191153214f8bc7f54efa5fca520032ca6a28291c28ab3`. It never writes a vars file and never
 prints Wrangler output (stdout is parsed for JSON or the version-id line; failures print a fixed message).
 Every Wrangler call runs the installed, reviewed Wrangler 4.149.0 (refused otherwise) with an **allow-list
 environment**: only the OS variables needed to find the user profile, Wrangler's stored login (`%APPDATA%\xdg.config`
 plus Windows Credential Manager) and temp space, plus the pinned account `cfe71b38…`, forced log sanitization and a
 temporary debug-log directory that is always deleted. No API origin, compliance region, OAuth endpoint, token,
-account, CI or output override can reach Wrangler. Each call also passes the verified `wrangler.jsonc` (refused if it
-contains `account_id` or `env`), `--name chronasense-conversational-bridge` and an empty `--env-file`; the helper
+account, CI or output override can reach Wrangler. Each call also passes the verified `wrangler.jsonc` (pinned by sha256
+`c2fd08ff…` = the reviewed file, unchanged since `7e019e7`; also refused if it contains `account_id` or `env`), `--name chronasense-conversational-bridge` and an empty `--env-file`; the helper
 refuses to run while `.env`, `.env.local` or `.dev.vars` exists in the worker directory (Wrangler would otherwise
 auto-load them).
 Staged versions get no production traffic. `wrangler.jsonc` has `preview_urls: false`; if preview URLs were ever
@@ -87,7 +87,9 @@ function Invoke-Release040 { node D:\ChronaSenseQualificationEvidence\20261203-t
   and unchanged. Uploads a new version with exactly those six `--var`s (`wrangler versions upload`, no traffic), then
   requires: the bytes Wrangler built into `--outdir` and uploaded hash to the reviewed bundle; the staged version is
   exactly the next version number after f7f96ac1; the exact 8-binding set with identical values and the HMAC secret;
-  live still f7f96ac1. Only if all pass does it atomically write `staged-approval.json` (version id, bundle hash,
+  runtime compatibility date `2026-10-09` and flags exactly `["global_fetch_strictly_public"]` (required for Claude's
+  CIMD client registration; the same check runs on the live baseline in G0a and on every version the helper
+  promotes, rolls back to or post-checks); live still f7f96ac1. Only if all pass does it atomically write `staged-approval.json` (version id, bundle hash,
   fingerprint). On FAIL nothing is approved and the staged version serves no traffic.
 - **G3 promote:** `Invoke-Release040 promote <stagedId> b2eda994b4d8f524` → requires the matching approval record, live still f7f96ac1
   and the staged bindings, then `wrangler versions deploy <stagedId>@100%` and confirms it is active. Any other outcome (Wrangler failure, failed readback, unexpected or split traffic)
@@ -108,8 +110,12 @@ complete (no local environment involved): Cloudflare dashboard → Workers & Pag
 f7f96ac1 serves 100%).
 Grants created with plan write while the release was live keep plan write after rollback (stored scope; the old
 code honours it, as for ChatGPT today). Rollback cannot undo a calendar activation or any plan write.
-Concurrency: only the owner deploys this Worker; every mutating step re-checks the active and latest version
-immediately before acting and STOPs on any change.
+Concurrency: only the owner deploys this Worker, and the steps are run one at a time (never two helper commands or a
+dashboard action in parallel). `stage` re-checks the live and latest-uploaded version before uploading and again
+before approving; `promote` re-checks that f7f96ac1 is still active and the target's bindings immediately before
+deploying, then reads back. A remaining read-then-act window exists between that check and Wrangler's deploy call;
+it is closed by the serial-run rule, not by the helper. `rollback` deliberately proceeds from any state (its job is
+to recover from uncertain ones), after verifying f7f96ac1's values.
 
 **Accepted residuals (owner's own PC):** the six plaintext values are passed to the local Wrangler child as `--var`
 arguments, as in the repository's approved `scripts/deploy.mjs` used for every earlier rollout, so they are visible
