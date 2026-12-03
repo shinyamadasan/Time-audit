@@ -6070,3 +6070,32 @@ blockers: no implementation blocker after review findings fixed/tested; full hos
   and separate owner deployment approval remain. No push or deployment performed.
 deviations: none. Dependable task-specific nudges recorded CORE P1 after this release, not implemented.
 → status set to review in TASKS.md
+
+## TASK-061 — hosted qualification HOLD (branch: task-061-household-execution)
+changed:
+  - Prepared local, uncommitted verified web/APK-bundle pins and test-only navigation to the
+    deliberately collapsed secondary tools / visible Plan Tomorrow and Start timer controls.
+  - Runtime remains exact0287825. Main remains4170c5f. All original hosted failures preserved.
+tests: accounting496/496pass; wider258outsidebaseline; packaged62unrun; local partial subset76/82pass.
+blockers: required hosted gates fail; partial corrections are incomplete and unqualified.
+deviations: no baseline, count, timeout, accounting, Firebase, authorization or production changes.
+→ status set to `blocked` in TASKS.md; no merge/deploy.
+
+## TASK-061 — qualification recovery in progress (local, uncommitted)
+changed:
+  - Existing browser specs and my-day-tools/agenda-actions helpers use visible secondary disclosure paths and household controls; original data/behavior assertions and baseline preserved.
+  - Household Bulk 12 confirmation assertion polls the same expected confirmed task.
+tests: exact original outsiders 230 passed / 28 failed / 0 skipped; subsequent focused navigation corrections pass separately; Household final 19/19; npm test exit0; lint0errors; parity112.
+blockers: qualification remains incomplete; unresolved cases and evidence grouped in incident archive task061/recovery-root-causes.md.
+deviations: no runtime change, push, commit, merge or deploy; status remains codex pending completion.
+
+## TASK-061 — bounded qualification recovery (local review candidate)
+changed:
+  - household-my-day.js ownTasks: preserve explicit remaining carry choices after an item is planned (1 line); www mirror and index asset token.
+  - Browser navigation/helpers: visible secondary disclosures, current household planning/task/routine controls, exact partner View day, keyboard modality and completed end scroll; original behavior assertions preserved.
+  - Synthetic Household harness waits for modules/initial plan hydration before fixture seeding.
+  - CI web tree recomputed from staged blobs; Android bundle remains prior hosted pin pending parent actual build.
+tests: original 258 outsiders all pass; Household 19/19; affected 551 run plus full corrected simplification file: 96 unchanged-baseline failures, zero remaining outsiders; npm test/lint/parity/diff check pass.
+blockers: none for local independent review; hosted qualification and actual Android bundle pin remain required.
+deviations: no baseline/accounting/auth/rules/Firebase source changes; no push/merge/deploy.
+→ status set to review in TASKS.md

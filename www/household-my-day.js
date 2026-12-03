@@ -267,7 +267,7 @@
     const guided = todayGuidedAction();
     const routineAction = guided.action === 'startTodayRoutineAction()';
     const active = !byId('household-timer').hidden;
-    const carry = byId('unfinished-carry'); if (carry) carry.hidden = !!items.length || !carry.textContent.trim();
+    const carry = byId('unfinished-carry'); if (carry) carry.hidden = !carry.textContent.trim();
     const left = items.filter(item => !item.done).length;
     const scope = owner(), account = accountLocalKey('command-center');
     const current = item => owner() === scope && accountLocalKey('command-center') === account

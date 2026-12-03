@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Single Plan Authority V1 — the cross-consumer agreement gate.
 //
 // Every planning surface is asked, in a real browser, about the SAME governed
@@ -105,6 +106,7 @@ async function openApp(page, { now = SEVEN_PM, boundaryStore = null, plans = '{}
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object');
   await page.evaluate(() => { document.getElementById('today-commitments').hidden = false; });
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 async function addTodayPriority(page, task) {

@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -92,6 +93,7 @@ async function today(page, options = {}) {
   await openApp(page, { routines: routineState([]), ...options });
   await page.locator('[data-pt-action="close"]').first().click();
   await page.evaluate(() => { renderTodayPlan(); renderDailyRoutines(); });
+  await openMyDayTools(page);
 }
 
 test('compact Now and Anytime routines execute without rendered cards', async ({ page }) => {
@@ -99,7 +101,7 @@ test('compact Now and Anytime routines execute without rendered cards', async ({
     await today(page, { routines: routineState([routine({ mode, time: '00:00' })]) });
     await expect(page.locator('#routine-details')).not.toHaveAttribute('open');
     await page.evaluate(() => document.getElementById('daily-routines-list').replaceChildren());
-    await page.locator('#today-action-primary').click();
+    await page.locator('#household-next').getByRole('button').click();
     expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ta3-daily-routines-v1:uid_plan-user')).manual).length)).toBe(1);
     expect(await page.evaluate(() => entries.length)).toBe(0);
   }
@@ -233,7 +235,7 @@ test('rendered before/after phone and desktop hierarchy', async ({ page }) => {
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       if(version==='after') {
         await expect(page.locator('#needs-you')).toBeHidden();
-        await expect(page.locator('#today-action-primary')).toBeVisible();
+        await expect(page.locator('#household-mine').getByRole('button', {name:/^Start:/}).first()).toBeVisible();
         await expect(page.locator('#up-next')).not.toContainText('Advisor');
       }
     }

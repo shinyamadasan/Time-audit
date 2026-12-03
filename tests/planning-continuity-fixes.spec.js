@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Planning Continuity V1 — FIX FIRST browser regressions (B2, B3, B4).
 // Same harness as tests/planning-continuity.spec.js, copied rather than shared because
 // this repo's specs are self-contained files.
@@ -93,6 +94,7 @@ async function openApp(page, { now = NOW, boundaryStore = BOUNDARY_STORE, plans 
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object' && typeof window.CommitmentsRepository === 'object');
   await page.evaluate(() => { document.getElementById('today-commitments').hidden = false; });
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 const strip = page => page.locator('#plan-strip');

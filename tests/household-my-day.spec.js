@@ -233,7 +233,7 @@ test('QA regression: Start works for every own task, including ones the timeline
   const row = page.locator('#household-mine li', {hasText: 'Bulk 12'});
   await row.getByRole('button', {name: 'Start: Bulk 12'}).click();
   await expect(row).toContainText('Tracking now');
-  expect(await page.evaluate(() => running && PlanAuthority.items(PlanAuthority.current()).find(i => i.id === currentTaskPlanItemId)?.task)).toBe('Bulk 12');
+  await expect.poll(() => page.evaluate(() => running && PlanAuthority.items(PlanAuthority.current()).find(i => i.id === currentTaskPlanItemId)?.task)).toBe('Bulk 12');
   test.info().annotations.push({type: 'timeline-rendered-bulk-12', description: String(rendered)});
   await row.getByRole('button', {name: 'Stop: Bulk 12'}).click();
   await expect.poll(() => page.evaluate(() => running)).toBe(false);

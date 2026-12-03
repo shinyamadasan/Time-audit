@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // tests/today-persistent-sections.spec.js
 //
 // Today Persistent Sections V1 — Timeline and Accountability are visible on Today by
@@ -124,6 +125,7 @@ async function openApp(page, { entries = [], plans = {}, settings = {}, partnerU
   await page.waitForFunction(() => typeof window.quickRetroLog === 'function' && !!document.getElementById('timeline-blocks'));
   await expect(page.locator('#today-date')).not.toHaveText('');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 test.describe('Today Persistent Sections V1', () => {
@@ -160,6 +162,7 @@ test.describe('Today Persistent Sections V1', () => {
     await openApp(page, { partnerUid: 'partner-1' });
     await page.reload();
     await page.waitForFunction(() => typeof window.quickRetroLog === 'function' && !!document.getElementById('timeline-blocks'));
+    await openMyDayTools(page);
     await expect(page.locator('#timeline-details')).toHaveAttribute('open');
     await expect(page.locator('#accountability-details')).toBeVisible();
   });
@@ -181,7 +184,7 @@ test.describe('Today Persistent Sections V1', () => {
 
   test('H: View day still opens the existing Partner View', async ({ page }) => {
     await openApp(page, { partnerUid: 'partner-1' });
-    await page.getByRole('button', { name: 'View day' }).click();
+    await page.getByRole('button', { name: 'View day', exact: true }).click();
     await expect(page.locator('#partner-view-screen')).toBeVisible();
   });
 
@@ -222,7 +225,7 @@ test.describe('Today Persistent Sections V1', () => {
     await expect(page.getByRole('button', { name: 'Previous My Day' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Next My Day' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Choose My Day date' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'View day' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'View day', exact: true })).toBeVisible();
   });
 
   test('no horizontal overflow and adequate tap targets at mobile width', async ({ page }) => {
@@ -232,7 +235,7 @@ test.describe('Today Persistent Sections V1', () => {
     expect(overflow).toBe(false);
     const calendarBox = await page.getByRole('button', { name: 'Choose My Day date' }).boundingBox();
     expect(calendarBox.height).toBeGreaterThanOrEqual(40);
-    const partnerBox = await page.getByRole('button', { name: 'View day' }).boundingBox();
+    const partnerBox = await page.getByRole('button', { name: 'View day', exact: true }).boundingBox();
     expect(partnerBox.height).toBeGreaterThanOrEqual(40);
   });
 });

@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Calendar Day + Extended My Day V1 — browser coverage for the NEW UI surfaces
 // (Plan-by-deadline settings, intentional off-day, the My Day date-break divider,
 // and the carryover-from-prior-plan section) that node --test cannot exercise
@@ -117,6 +118,7 @@ async function openApp(page, { now, boundary = true, plans = null } = {}) {
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object' && typeof window.PlanByDeadlineSync === 'object');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 async function setClockAndReload(page, ms) {

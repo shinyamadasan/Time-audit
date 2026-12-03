@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Planning Continuity V1 — the UX surfaces, in a real browser.
 //
 // Covers what unit tests structurally cannot: that the Top 3 cap and the uncapped
@@ -116,6 +117,7 @@ async function openApp(page, { now = NOW, boundaryStore = BOUNDARY_STORE, plans 
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object' && typeof window.CommitmentsRepository === 'object');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 async function seedCommandDay(page) {
@@ -152,6 +154,7 @@ test('compact cards reveal one detail, preserve descriptions on edit/reload, and
   await form.getByRole('button',{name:'Save',exact:true}).click();
   await page.reload();
   await page.waitForFunction(() => !!globalThis.DailyCommandCenter);
+  await openMyDayTools(page);
   await rows.nth(1).locator('summary').click();
   await expect(rows.nth(1).locator('.command-description')).toHaveText('Edited description <literal text>');
   expect(await rows.nth(1).getAttribute('data-plan-item-id')).toBe(seeded.ids[1]);
@@ -199,7 +202,7 @@ test('tracking uses the selected canonical item and refuses a second active sess
 test('Plan Tomorrow uses the approved desktop modal and existing preparation flow', async ({page}) => {
   await openApp(page);
   await seedCommandDay(page);
-  await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   const modal = page.locator('.plan-tomorrow-modal');
   await expect(modal).toBeVisible();
   const size = await modal.boundingBox();
@@ -225,7 +228,7 @@ test('desktop and phone show real responsive dashboard and compact/expanded time
   for (const width of [1440,390]) {
     await page.setViewportSize({width,height:1000});
     await page.evaluate(()=>refreshMyDayTimeline());
-    await expect(page.locator('#command-priorities')).toBeVisible();
+    await expect(page.locator('#household-mine')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const app = await page.locator('.app').boundingBox();
     if (width===1440) expect(app.width).toBeGreaterThan(1100);
@@ -238,7 +241,7 @@ test('desktop and phone show real responsive dashboard and compact/expanded time
       await row.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
       await page.screenshot({path:testInfo.outputPath('application-mobile-detail.png')});
     }
-    await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+    await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
     await expect(page.locator('#plan-tomorrow-title')).toBeInViewport({ratio:1});
     if(width===390)await expect.poll(()=>page.locator('.plan-tomorrow-modal').evaluate(el=>Math.round(el.getBoundingClientRect().top))).toBe(0);
     else expect((await page.locator('.plan-tomorrow-modal').boundingBox()).width).toBe(880);
@@ -307,7 +310,7 @@ test('an asynchronous launch cannot be double-started from another agenda card',
 
 test('carrying a described priority into Plan Tomorrow preserves its context',async({page})=>{
   await openApp(page);await seedCommandDay(page);
-  await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await page.locator('[data-pt-fold="unfinished"]>summary').click();
   const carry=page.locator('.pt-reconcile-row').filter({hasText:'Plan next week'}).locator('[data-pt-action="carry"]');
   await carry.click();
@@ -354,7 +357,7 @@ test('TASK-033 actual product review captures',async({page})=>{
       await page.screenshot({path:path.join(output,'my-day-mobile-detail.png'),animations:'disabled'});
       await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
     }
-    await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+    await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
     if(label==='desktop'){await addTomorrowPriority(page,'Prepare the proposal');await addTomorrowPriority(page,'Make room for deep work');}
     await page.screenshot({path:path.join(output,`planner-${label}.png`),animations:'disabled'});
     await page.locator('[data-pt-action="close"]').first().click();
@@ -367,13 +370,14 @@ test('TASK-033 actual product review captures',async({page})=>{
 test('TASK-033 readable compact planner keeps Save, editing and keyboard exit usable across viewports',async({page})=>{
   await openApp(page);await seedCommandDay(page);
   const agenda=page.locator('#timeline-blocks .command-card summary').first();
+  await page.keyboard.press('Tab');
   await agenda.focus();await expect(agenda).toHaveCSS('outline-offset','-4px');
   await page.keyboard.press('Enter');await expect(agenda.locator('..')).toHaveAttribute('open','');
   await page.keyboard.press('Escape');await expect(agenda).toBeFocused();
   const results=[];
   for(const [width,height,label]of[[1920,1080,'desktop'],[1366,768,'laptop'],[768,1024,'tablet'],[390,844,'phone'],[683,384,'200-percent-css-viewport']]){
     await page.setViewportSize({width,height});
-    await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+    await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
     if(label==='desktop'){await addTomorrowPriority(page,'Prepare a clear proposal');await addTomorrowPriority(page,'Leave room for deep work');}
     await page.evaluate(()=>document.fonts.ready);
     expect(await page.evaluate(()=>document.fonts.check('400 16px "Chrona Inter"'))).toBe(true);
@@ -395,7 +399,7 @@ test('TASK-033 readable compact planner keeps Save, editing and keyboard exit us
     await page.locator('[data-pt-notes]').first().fill('A short, useful note.');
     await page.keyboard.press('Escape');await expect(page.locator('#pt-exit')).toBeVisible();
     await page.locator('[data-pt-exit="keep"]').click();
-    await expect(page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true})).toBeFocused();
+    await expect(page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true})).toBeFocused();
     results.push({label,width,height,...metrics});
   }
   await fs.writeFile(path.join(APP_ROOT,`${process.env.QUALITY_REVIEW_DIR || 'review-artifacts/task-033-product-quality'}/LAYOUT_CHECKS.json`),JSON.stringify(results,null,2)+'\n');
@@ -403,7 +407,7 @@ test('TASK-033 readable compact planner keeps Save, editing and keyboard exit us
 
 test('TASK-031 read-only Q1/Q2 source review preserves the same-tab planning draft and partial input',async({page,context})=>{
   await openApp(page);const source=await seedConsiderations(page);
-  await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await addTomorrowPriority(page,'Owner chosen priority');
   await page.locator('#plan-tomorrow-add input[name="task"]').fill('Unsubmitted thought');
   await expect(page.locator('.pt-candidate')).toHaveCount(4);
@@ -421,12 +425,12 @@ test('TASK-031 read-only Q1/Q2 source review preserves the same-tab planning dra
 });
 
 test('TASK-031 draft reload, Escape and explicit discard retain exact unsaved item identity',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await addTomorrowPriority(page,'Recover after reload');
   const id=await page.locator('[data-pt-item]').getAttribute('data-pt-item');
   await page.locator('.pt-edit summary').click();await page.locator('[data-pt-notes]').fill('Notes <literal>');
   await page.keyboard.press('Escape');await expect(page.locator('#pt-exit')).toBeVisible();await page.locator('[data-pt-exit="stay"]').click();
-  page.once('dialog',dialog=>dialog.accept());await page.reload();await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  page.once('dialog',dialog=>dialog.accept());await page.reload();await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await expect(page.locator('[data-pt-item]')).toHaveAttribute('data-pt-item',id);
   await page.locator('.pt-edit summary').click();await expect(page.locator('[data-pt-notes]')).toHaveValue('Notes <literal>');
   await page.locator('[data-pt-action="close"]').first().click();await page.locator('[data-pt-exit="discard"]').click();
@@ -435,18 +439,18 @@ test('TASK-031 draft reload, Escape and explicit discard retain exact unsaved it
 });
 
 test('TASK-031 offline outcome is local-only and repeated Save does not write twice',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Keep the local save');
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Keep the local save');
   await page.evaluate(()=>{const original=PlanAuthority.confirmPreparation;window.__saves031=0;PlanAuthority.confirmPreparation=(...args)=>{window.__saves031++;const result=original(...args);return {...result,syncPromise:Promise.resolve(false)};};});
   await page.locator('#plan-tomorrow-confirm').click();await expect(page.locator('#pt-save-status')).toContainText('sync not confirmed');
   await page.locator('#plan-tomorrow-confirm').evaluate(el=>el.click());expect(await page.evaluate(()=>window.__saves031)).toBe(1);
   await expect(page.locator('#plan-tomorrow-overlay')).toHaveClass(/open/);
   const items=await page.evaluate(()=>PlanAuthority.items(PlanAuthority.upcoming()));expect(items).toHaveLength(1);expect(items[0].task).toBe('Keep the local save');
-  await page.locator('[data-pt-action="close"]').first().click();await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await page.locator('[data-pt-action="close"]').first().click();await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await expect(page.locator('#pt-save-status')).toContainText('sync not confirmed');expect(await page.locator('[data-pt-item]').getAttribute('data-pt-item')).toBe(items[0].id);
 });
 
 test('TASK-031 failed preparation preserves draft and a successful retry keeps its identity',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Retry unchanged identity');
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Retry unchanged identity');
   const id=await page.locator('[data-pt-item]').getAttribute('data-pt-item');
   await page.locator('.pt-edit summary').click();await page.locator('[data-pt-title]').fill('Edited before retry');await page.locator('[data-pt-notes]').fill('Literal <notes> retained');
   await page.evaluate(()=>{window.__confirm031=PlanAuthority.confirmPreparation;PlanAuthority.confirmPreparation=()=>{throw new Error('Controlled preparation failure');};});
@@ -458,7 +462,7 @@ test('TASK-031 failed preparation preserves draft and a successful retry keeps i
 });
 
 test('TASK-031 changed source plan is not overwritten; latest review preserves unsaved choices',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'My unsaved outcome');
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'My unsaved outcome');
   const remote=await page.evaluate(()=>{const target=PlanAuthority.upcoming();const item=createPlanItem('Change from another device','','task');PlanAuthority.addItem({destination:target,item});return JSON.stringify(PlanAuthority.rawItems(target));});
   await page.locator('#plan-tomorrow-confirm').click();await expect(page.locator('#plan-tomorrow-error')).toContainText('changed at source');
   expect(await page.evaluate(()=>JSON.stringify(PlanAuthority.rawItems(PlanAuthority.upcoming())))).toBe(remote);
@@ -466,7 +470,7 @@ test('TASK-031 changed source plan is not overwritten; latest review preserves u
 });
 
 test('TASK-031 personal-day transition blocks re-owning the original planning draft',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Keep original Personal Day');
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Keep original Personal Day');
   const heading=await page.locator('#plan-tomorrow-date').textContent();
   const id=await page.evaluate(()=>PlanAuthority.upcoming().id);
   await page.evaluate(()=>{const now=Date.now();Date.now=()=>now+86400000;});
@@ -479,7 +483,7 @@ test('TASK-031 integrated planner screenshots and mobile keyboard-height geometr
   const errors=[];page.on('pageerror',err=>errors.push(err.message));
   await openApp(page,{now:Date.parse('2026-10-26T19:00:00+08:00')});await seedCommandDay(page);await seedConsiderations(page);
   for(const [width,height,label]of[[1920,1080,'desktop'],[1366,768,'laptop'],[390,844,'mobile']]){
-    await page.setViewportSize({width,height});await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+    await page.setViewportSize({width,height});await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
     if(label==='desktop'){await addTomorrowPriority(page,'Prepare the proposal');await addTomorrowPriority(page,'Make room for deep work');}
     const modal=await page.locator('.plan-tomorrow-modal').boundingBox(),save=await page.locator('#plan-tomorrow-confirm').boundingBox();
     expect(modal.width).toBe(width===390?390:880);expect(save.y+save.height).toBeLessThanOrEqual(height);expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
@@ -496,10 +500,10 @@ test('TASK-031 integrated planner screenshots and mobile keyboard-height geometr
 });
 
 test('TASK-031 explicit discard and fresh-plan replacement cannot recapture old form input',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await page.locator('#plan-tomorrow-add input[name="task"]').fill('Explicitly discarded input');
   await page.locator('[data-pt-action="close"]').first().click();await page.locator('[data-pt-exit="discard"]').click();
-  await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await expect(page.locator('#plan-tomorrow-add input[name="task"]')).toHaveValue('');
+  await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await expect(page.locator('#plan-tomorrow-add input[name="task"]')).toHaveValue('');
   await page.locator('#plan-tomorrow-add input[name="task"]').fill('Discard on fresh plan');
   await page.evaluate(()=>PlanAuthority.addItem({destination:PlanAuthority.upcoming(),item:createPlanItem('Canonical task','','task')}));
   await page.locator('#plan-tomorrow-confirm').click();await page.locator('[data-pt-action="latest"]').click();
@@ -508,14 +512,14 @@ test('TASK-031 explicit discard and fresh-plan replacement cannot recapture old 
 });
 
 test('TASK-031 Normal to Rescue round trip preserves unsubmitted form text',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await page.locator('#plan-tomorrow-add input[name="task"]').fill('Partial normal-mode priority');
   await page.locator('[data-pt-mode="rescue"]').click();await page.locator('[data-pt-mode="normal"]').click();
   await expect(page.locator('#plan-tomorrow-add input[name="task"]')).toHaveValue('Partial normal-mode priority');
 });
 
 test('TASK-031 pending save freezes mode changes and late settlement does not steal navigation',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Pending confirmation');
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Pending confirmation');
   await page.evaluate(()=>{const original=PlanAuthority.confirmPreparation;PlanAuthority.confirmPreparation=(...args)=>({...original(...args),syncPromise:new Promise(resolve=>window.__resolveSave031=resolve)});});
   await page.locator('#plan-tomorrow-confirm').click();await expect(page.locator('#pt-save-status')).toHaveText('Saved on this device · sync pending');
   expect(await page.locator('.pt-scroll').evaluate(el=>el.inert)).toBe(true);
@@ -527,7 +531,7 @@ test('TASK-031 pending save freezes mode changes and late settlement does not st
 });
 
 for(const change of['account','day'])test(`TASK-031 reason blur immediately after ${change} change performs no source write`,async({page})=>{
-  await openApp(page);await seedCommandDay(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await openApp(page);await seedCommandDay(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await page.locator('[data-pt-fold="unfinished"]>summary').click();await expect(page.locator('.pt-reconcile-reason').first()).toBeVisible();
   const result=await page.evaluate(change=>{
     const field=document.querySelector('.pt-reconcile-reason');const original=PlanAuthority.saveItems;let writes=0;
@@ -540,7 +544,7 @@ for(const change of['account','day'])test(`TASK-031 reason blur immediately afte
 });
 
 test('TASK-031 late sync acknowledgement cannot update the next account checkpoint',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Owner scoped pending save');
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();await addTomorrowPriority(page,'Owner scoped pending save');
   await page.evaluate(()=>{const original=PlanAuthority.confirmPreparation;PlanAuthority.confirmPreparation=(...args)=>({...original(...args),syncPromise:new Promise(resolve=>window.__resolveSave031=resolve)});});
   await page.locator('#plan-tomorrow-confirm').click();await expect(page.locator('#pt-save-status')).toContainText('sync pending');
   const checkpoint=await page.evaluate(()=>sessionStorage.getItem('ta3-plan-tomorrow-draft-v1:uid_pc-user'));
@@ -551,7 +555,7 @@ test('TASK-031 late sync acknowledgement cannot update the next account checkpoi
 });
 
 test('TASK-031 normal sync item/key ordering and Firebase null pruning do not fabricate a source conflict',async({page})=>{
-  await openApp(page);await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await openApp(page);await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await addTomorrowPriority(page,'First outcome');await addTomorrowPriority(page,'Second outcome');
   await page.evaluate(()=>{
     const confirm=PlanAuthority.confirmPreparation,rawItems=PlanAuthority.rawItems;
@@ -604,7 +608,7 @@ test('TASK-033 visual refinement keeps one main action and all phone destination
 test('TASK-033 visual refinement discovers read-only suggestions and keeps full-height sheet controls clear',async({page})=>{
   await page.setViewportSize({width:390,height:844});
   await openApp(page,{now:Date.parse('2026-10-26T19:00:00+08:00')});await seedCommandDay(page);const source=await seedConsiderations(page);
-  await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await addTomorrowPriority(page,'Prepare the proposal');
   await expect(page.locator('#plan-tomorrow-title')).toHaveText('Plan your next day');
   const date=await page.locator('#plan-tomorrow-date').textContent();
@@ -629,7 +633,7 @@ test('TASK-033 visual refinement discovers read-only suggestions and keeps full-
   }
   await page.keyboard.press('Escape');await page.locator('[data-pt-exit="keep"]').click();
   await page.setViewportSize({width:390,height:844});
-  await page.locator('#command-overview').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
+  await page.locator('#household-planning').getByRole('button',{name:'Plan Tomorrow',exact:true}).click();
   await expect(page.locator('.pt-oneoff-task').first()).toHaveText('Prepare the proposal');
   await expect(page.locator('#plan-tomorrow-date')).toHaveText(date);
 });

@@ -3255,6 +3255,49 @@ result:
   Hosted release qualification/artifact metadata and separate owner deployment approval remain required.
   Evidence:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/.
 
+qualification-corrections:
+  Owner approved exact0287825 feature push and required hosted qualification in the current session,
+  including independent review of necessary corrections. Initial run46988469008 proves actual web
+  and APK bundle hashes, but old expected pins prevent packaged62 from running. Wider outsider
+  failures include navigation to newly collapsed tools and removed duplicate planning controls.
+  Allowed correction scope: .github/workflows/ci.yml (only verified web/bundle pins);
+  tests/my-day-tools.mjs (user-visible secondary-tool navigation helper); affected existing wider
+  specs (navigation/visible replacement selectors only, preserving behavioral/data assertions,
+  baseline keys, counts and gates). No runtime correction without a demonstrated functional defect.
+  Preserve0287825 as ancestor and requalify any corrected candidate; no merge/deploy authorized.
+
+qualification-result:
+  HOLD exact028782577700ca42fc89e7d8a1720d244f7fc9ad, run46988469008 (all14jobs finished).
+  Accounting496/496pass0skip. Wider1111:552pass559fail0skip; unchanged classifier reports
+  258outsidebaseline,299known,2history-only,15baseline now passing. Packaged actual build
+  succeeded, but old expected web/bundle pins blocked all62packaged specs; no packagedPASS claim.
+  Full seven artifacts and14joblogs preserved at task061/hosted-46988469008-summary.md and
+  hosted-46988469008-qualification.json under ChronaSenseIncidentArchive. Expected main remains
+  4170c5fe35e3a9bb5f9ac91d584ffcc63d6de3f5; remote feature and localHEAD remain exact0287825.
+  Local partial qualification corrections are UNCOMMITTED/UNPUSHED: two verified metadata pins,
+  test-only helper and13legacy spec navigation updates. No runtime changes. Representative red2/2
+  now pass2/2; exploratory82outside-baseline subset gives76pass6fail, not full qualification.
+  These partial changes do not resolve all258; remaining failures must not be waived/rebaselined.
+  Focus repeated-reopen case also failed3/3 on unchanged production4170 in isolated synthetic
+  comparison checkout; eventual-count diagnostic still failed. This does not establish root cause
+  or authorize an accounting change. No source fix, baseline edit, reset, merge or deployment.
+  STOP: candidate fails required gates; preserve local partial correction evidence for bounded follow-up.
+  Independent fresh Standards+Spec review APPROVE partial metadata/navigation patch only (0blockers);
+  no release approval. Patch+SHA/review archived in partial-correction-independent-review.json.
+
+qualification-recovery-authorization-2026-12-03:
+  Owner explicitly authorizes one bounded recovery of this existing implementation: group all258
+  outsiders by proved root cause; distinguish actual interaction/accessibility defects, obsolete
+  navigation and unrelated existing problems. Preserve approved single execution surface.
+  Finish partial corrections and minimal UI accessibility/interaction corrections where demonstrated;
+  allowed files extend to affected existing browser specs/test helpers, UI-only source wiring and
+  www mirrors, and build hash metadata. Preserve all behavioral assertions, baseline, counts and gates.
+  Run focused regressions, independently review final corrections, then push reviewed corrections to
+  existing task-061-household-execution branch solely for full hosted qualification. Iterate routine
+  fixes without partial approval requests. Stop for genuinely new scope/security blocker.
+  No accounting, Firebase, authentication rules, user data, unrelated architecture, merge or deployment.
+  Earlier HOLD/STOP is historical qualification evidence; this explicit owner instruction resumes work.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

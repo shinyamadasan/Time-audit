@@ -4310,3 +4310,28 @@ before any deployment, not bypassed here. No push/merge/deploy/Android install o
 All source/evidence preserved. Nudge CORE P1 follow-up recorded only in TASK061: dependable consent-based
 specific task delivery remains unresolved/separate; retained generic nudge is labelled live encouragement.
 Evidence root:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/.
+
+## TASK-061 · 2026-12-02 · exact candidate hosted qualification
+suite: hosted CI run46988469008 on028782577700ca42fc89e7d8a1720d244f7fc9ad
+result: HOLD. Accounting496/496pass; wider1111 ran,552passed559failed0skipped;
+  unchanged classifier258outsidebaseline,299known,2history-only. Packaged build succeeded,
+  stale expected hash pins prevented all62packaged specs. All14logs/seven artifacts archived.
+local diagnosis: representative navigation red2failed -> test-navigation correction2passed;
+  exploratory outsider subset82 ran76passed6failed. Unchanged production Focus comparison3/3failed;
+  five-second eventual-count diagnostic alsofailed. No claim of proved Focus root cause.
+untested: partial metadata/navigation corrections have no hosted qualification; other outsider
+  failures remain. No full-candidate PASS, no waiver/baseline change and no deployment.
+evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/hosted-46988469008-summary.md
+
+## TASK-061 · 2026-12-03 bounded qualification recovery
+suite: npm test; lint; www parity; original258 outsider subset; affected groups; synthetic real-SDK Household
+result: npm test exit0; lint0errors172warnings; parity112; exact outsider run230passed28failed0skipped; four affected groups93passed5failed. Later selected reload/calendar6/6, whole-day1/1 and planner1/1 pass; Household final19/19.
+untested: frozen final full affected suite/full hosted qualification outstanding. Initial Household runs failed; retained alongside final19/19 and isolated idle pass. No failure waivers, baseline changes or accounting fixes.
+evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/recovery-root-causes.md and recovery-*.json/log. HEAD remains028782577700ca42fc89e7d8a1720d244f7fc9ad; dirty local candidate is not review-ready or committed.
+
+## TASK-061 · 2026-12-03 · bounded recovery final
+suite: frozen original258 outsiders (two workers), real-SDK Household, full30 affected browser files plus corrected full simplification file, npm test, lint, parity, diff check
+result: exact258 passed/0 failed/0 skipped/0 flaky; Household19/19. Affected551:454 passed/97 failed (96 baseline + obsolete routine selector); corrected full simplification rerun13 passed/6 baseline failures/0 outsiders. Final per-file aggregate455 passed/96 baseline failures; no single fresh551 pass claim.
+npm test exit0 using required C TMP/TEMP; initial invocation without those variables failed Obsidian temp tests and is retained. Lint0 errors/172 existing warnings; parity112 byte-identical; diffcheckPASS.
+untested: actual Android rebuild/pin, full hosted qualification, parent independent review and physical-device QA. No release approval.
+evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/recovery-root-causes.md and final258.json/log, household-hydrated.log, final-affected-classification.json, final-simplification-classification.json, final-npm-c-temp.log.

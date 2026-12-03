@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -166,6 +167,7 @@ async function openApp(page, { learningPlanRaw = null } = {}) {
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof window.renderLearningPlans === 'function' && !!globalThis.SopUI && !!globalThis.PlanAuthority?.current());
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 /** Adds untimed (Anytime) tasks to the current My Day through the app's own plan API. */

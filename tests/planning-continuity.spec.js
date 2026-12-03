@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Planning Continuity V1 — the UX surfaces, in a real browser.
 //
 // Covers what unit tests structurally cannot: that the Top 3 cap and the uncapped
@@ -113,6 +114,7 @@ async function openApp(page, { now = NOW, boundaryStore = BOUNDARY_STORE, plans 
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object' && typeof window.CommitmentsRepository === 'object');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 const strip = page => page.locator('#timeline-anytime');

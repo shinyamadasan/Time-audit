@@ -112,7 +112,10 @@ function bootstrap({who, rtdbPort, ns, seed}) {
   app.database().INTERNAL.forceWebSockets();
   const user = {uid: person.uid, displayName: person.displayName, email: person.email, emailVerified: true, photoURL: '', getIdToken: () => Promise.resolve(idToken)};
   const listeners = new Set();
-  const auth = {currentUser: user, onAuthStateChanged(cb) { listeners.add(cb); setTimeout(() => cb(auth.currentUser), 0); return () => listeners.delete(cb); },
+  const auth = {currentUser: user, onAuthStateChanged(cb) { listeners.add(cb); const ready = setInterval(() => {
+      if (!globalThis.SharedAccountabilityModel || !globalThis.PartnerViewModel) return;
+      clearInterval(ready); cb(auth.currentUser);
+    }, 10); return () => { clearInterval(ready); listeners.delete(cb); }; },
     async signOut() { auth.currentUser = null; listeners.forEach(cb => cb(null)); }};
   const realAuth = firebase.auth;
   firebase.auth = target => target && target.name !== '[DEFAULT]' ? realAuth(target) : auth;
@@ -130,10 +133,16 @@ function bootstrap({who, rtdbPort, ns, seed}) {
   // Synthetic first-run: add this person's tasks through the app's own plan authority, once,
   // and opt in to full-list sharing through the app's own consent control.
   const seedKey = 'household-preview-seeded:' + person.uid;
+  let initialPlans;
+  app.database().ref('rooms/uid_' + person.uid + '/plans').once('value').then(snap => { initialPlans = snap.val() || {}; });
   const timer = setInterval(() => {
     try {
       if (globalThis.getChronaSenseRoomCode?.() !== 'uid_' + person.uid || !globalThis.PlanAuthority?.current()
         || PlanAuthority.authorityState?.() !== 'legacy' || typeof createPlanItem !== 'function') return;
+      if (initialPlans === undefined) return;
+      const remoteItems = initialPlans[planTodayKey()]?.items || [];
+      const localIds = new Set(PlanAuthority.items(PlanAuthority.current()).map(item => item.id));
+      if (Object.values(remoteItems).some(item => item && !item.deleted && !localIds.has(item.id))) return;
       clearInterval(timer);
       if (localStorage.getItem(seedKey)) return;
       const target = PlanAuthority.current();

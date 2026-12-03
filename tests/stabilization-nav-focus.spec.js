@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Stabilization 2026-11-19: Focus never traps navigation; one nav shell on every page.
 // Harness copied from my-day-daily-workflow.spec.js (synthetic account, no network).
 //
@@ -178,6 +179,7 @@ test('Focus with unresolved accounting: Exit is refused but Hide leaves the sess
   await expect(page.locator('#view-braindump')).toHaveClass(/active/);
   await page.locator('#nav-today').click();
   await expect(page.locator('#up-next')).toContainText('Focus session running');
+  await openMyDayTools(page);
   await page.locator('#up-next').getByRole('button', { name: 'Open focus', exact: true }).click();
   await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
   await expect(page.locator('#focus-intention-text')).toHaveText('Write the project brief');

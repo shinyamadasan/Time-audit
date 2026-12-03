@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Brain Dump Production UX Correction V1 — browser coverage for the owner's
 // exact production usage.
 //
@@ -127,6 +128,7 @@ async function openApp(page, { now, initialRemote = null } = {}) {
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object' && typeof window.BrainDumpUI === 'object' && typeof window.BrainDumpSync === 'object');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
   // Record every toast so a test can assert on exactly what the owner was told.
   await page.evaluate(() => {
     window.__toasts = [];

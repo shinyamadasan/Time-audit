@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // tests/wife-shared-accountability.spec.js
 //
 // Wife / Shared Accountability V1 — client-integration tests.
@@ -315,7 +316,8 @@ test.describe('Wife/Shared Accountability V1', () => {
 
     await bob.waitForFunction(() => document.getElementById('partner-card')?.textContent.includes('Open day'));
     const cardText = await bob.evaluate(() => document.getElementById('partner-card').textContent);
-    await bob.getByRole('button', { name: 'View day' }).click();
+    await openMyDayTools(bob);
+    await bob.getByRole('button', { name: 'View day', exact: true }).click();
     const cardHtml = await bob.evaluate(() => document.getElementById('partner-view-screen').innerHTML);
     const detailText = await bob.evaluate(() => document.getElementById('partner-view-screen').textContent);
 
@@ -358,7 +360,8 @@ test.describe('Wife/Shared Accountability V1', () => {
     });
     await settle(alice); await settle(bob);
     await bob.waitForFunction(() => document.getElementById('partner-card')?.textContent.includes('Not planned'));
-    await bob.getByRole('button', { name: 'View day' }).click();
+    await openMyDayTools(bob);
+    await bob.getByRole('button', { name: 'View day', exact: true }).click();
     await bob.waitForFunction(() => document.getElementById('partner-view-screen').textContent.includes('Some priority'));
 
     // Alice disconnects.

@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // TASK-017: real UI/authority/sync modules; synthetic accounts and recording Firebase transport.
 // The recording transport and account/clock harness match calendar-native-plan-identity.spec.js.
 import { test, expect } from '@playwright/test';
@@ -152,6 +153,7 @@ async function openApp(page, { now = at(SUN, '11:00'), boundary = true, operatio
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object' && typeof window.CalendarPlanLive === 'object' && typeof window.PlanByDeadlineSync === 'object' && !!window.__fbTest);
   await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_account-a');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 const SOURCE_DATE = '2026-09-23';

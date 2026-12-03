@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // My Day daily workflow, end to end, in the real UI (synthetic account, no network).
 //
 // One simulated day: at night capture ideas, set up a learning routine and plan tomorrow; next
@@ -112,7 +113,10 @@ async function boot(page) {
 }
 
 
-const ready = page => page.waitForFunction(() => !!globalThis.PlanAuthority?.current() && typeof openPlanTomorrow === 'function' && !!globalThis.DailyCommandCenter?.refreshWork);
+const ready = async page => {
+  await page.waitForFunction(() => !!globalThis.PlanAuthority?.current() && typeof openPlanTomorrow === 'function' && !!globalThis.DailyCommandCenter?.refreshWork);
+  if (await page.locator('#view-today').evaluate(el => el.classList.contains('active'))) await openMyDayTools(page);
+};
 const work = (page, key) => page.locator(`#command-work [data-work-line="${key}"] span`);
 const entries = page => page.evaluate(uid => JSON.parse(localStorage.getItem(`ta3-entries:${uid}`) || '[]').filter(e => !e.deleted), UID);
 const planCard = (page, title) => page.locator('#timeline-section [data-plan-item-id]').filter({ hasText: title }).filter({ hasText: 'Planned' }).first();
@@ -156,7 +160,7 @@ test('a whole day: night plan, morning dashboard, start, complete, learning', as
   }
   await addLearningRoutine(page);
 
-  await page.locator('#command-overview').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
+  await page.locator('#household-planning').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
   await expect(page.locator('#plan-tomorrow-overlay')).toHaveClass(/open/);
   await expect(page.locator('#plan-tomorrow-date')).toContainText('Thursday, November 19');
   // Tonight's captures are not lost here: the planner says they are waiting to be sorted.
@@ -182,22 +186,22 @@ test('a whole day: night plan, morning dashboard, start, complete, learning', as
   await expect(planCard(page, 'Draft the quarterly report')).toBeVisible();
 
   // ── Start the first task, work 25 min, then Mark done WHILE the timer runs ─────────────────
-  await page.locator('#up-next').getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.locator('#up-next').getByRole('button', { name: /Stop/ })).toBeVisible();
+  await page.locator('#household-mine').getByRole('button', { name: /^Start:/ }).first().click();
+  await expect(page.locator('#household-timer').getByRole('button', { name: /Stop/ })).toBeVisible();
   await page.evaluate(() => window.__e2eShift(25 * 60000));
   await markDone(page, 'Write the project brief');
   // Mark done stops and logs the running timer (it used to keep running into the next morning).
-  await expect(page.locator('#up-next').getByRole('button', { name: /Stop/ })).toHaveCount(0);
+  await expect(page.locator('#household-timer').getByRole('button', { name: /Stop/ })).toHaveCount(0);
   await expect(work(page, 'tasks')).toHaveText('Tasks · 1/2 done');
   await expect.poll(async () => (await entries(page)).filter(e => e.activity === 'Write the project brief').map(e => e.blockIntervalMin)).toEqual([25]);
   expect(await page.evaluate(() => running)).toBe(false);
 
   // ── Second task: Start, Stop (logged), then Mark done ──────────────────────────────────────
   await expect(page.locator('#up-next')).toContainText('Draft the quarterly report');
-  await page.locator('#up-next').getByRole('button', { name: 'Start', exact: true }).click();
-  await expect(page.locator('#up-next').getByRole('button', { name: /Stop/ })).toBeVisible();
+  await page.locator('#household-mine').getByRole('button', { name: /^Start:/ }).first().click();
+  await expect(page.locator('#household-timer').getByRole('button', { name: /Stop/ })).toBeVisible();
   await page.evaluate(() => window.__e2eShift(40 * 60000));
-  await page.locator('#up-next').getByRole('button', { name: /Stop/ }).click();
+  await page.locator('#household-timer').getByRole('button', { name: /Stop/ }).click();
   await expect(page.locator('#toast')).toContainText('Logged · Draft the quarterly report · 40m');
   await markDone(page, 'Draft the quarterly report');
   await expect(work(page, 'tasks')).toHaveText('Tasks · 2/2 done');
@@ -260,14 +264,14 @@ test('offline: a provisional Start shows as running, and Mark done stops it', as
   await expect(page.locator('#up-next')).toContainText('Pay the electricity bill');
   // The connection drops: sync attempts fail, so a Start is provisional.
   await page.evaluate(() => localStorage.setItem('__e2e-net', JSON.stringify({ failWrites: true })));
-  await page.locator('#up-next').getByRole('button', { name: 'Start', exact: true }).click();
+  await page.locator('#household-mine').getByRole('button', { name: /^Start:/ }).first().click();
   await expect(page.locator('#today-action-strip')).toContainText('Started offline — waiting to sync');
   await expect(page.locator('#today-action-primary')).toHaveText('Stop');
   // The fixed status dock (offline notice) never hides the page: scrolled to the end, the last
   // content of My Day sits above it, so no card's buttons are stuck underneath.
   await expect(page.locator('#ordinary-provisional')).toBeVisible();
   const gap = await page.evaluate(async () => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
+    window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'});
     await new Promise(r => setTimeout(r, 400));
     const view = document.querySelector('.view.active');
     const last = [...view.querySelectorAll('*')].filter(el => el.offsetParent && el.getBoundingClientRect().height > 0)
@@ -291,7 +295,7 @@ test('Plan Tomorrow keeps an unsaved draft across a trip to Brain Dump and back'
   await ready(page);
   await page.locator('#command-capture-text').fill('Renew the passport');
   await page.locator('#command-capture-text').press('Enter');
-  await page.locator('#command-overview').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
+  await page.locator('#household-planning').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
   const overlay = page.locator('#plan-tomorrow-overlay');
   await expect(overlay).toHaveClass(/open/);
   const add = page.locator('#plan-tomorrow-add');
@@ -360,7 +364,7 @@ test('a priority already carried in Plan Tomorrow is not offered again next morn
   });
   // Thursday evening: carry one of them in Plan Tomorrow, leave the other.
   await moveClockTo(page, MORNING + 13 * 3600000);
-  await page.locator('#command-overview').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
+  await page.locator('#household-planning').getByRole('button', { name: 'Plan Tomorrow', exact: true }).click();
   const overlay = page.locator('#plan-tomorrow-overlay');
   await expect(overlay).toHaveClass(/open/);
   if (!(await overlay.locator('details[data-pt-fold="unfinished"]').evaluate(d => d.open))) await overlay.locator('details[data-pt-fold="unfinished"] > summary').click();
