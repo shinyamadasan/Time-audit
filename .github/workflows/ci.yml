@@ -19,7 +19,7 @@ defaults:
     shell: bash
 
 env:
-  # Existing 490 accounting cases plus six retained-source/second-device sync regressions.
+  # Existing 490 accounting cases, six retained-source/second-device sync regressions and 24 TASK-062 superseded-Start cases.
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -32,7 +32,8 @@ env:
     tests/accounting-timeout-diagnostics.spec.js
     tests/accounting-first-start-upgrade.spec.js
     tests/legacy-second-device-sync.spec.js
-  MANDATORY_COUNT: 496
+    tests/accounting-superseded-start.spec.js
+  MANDATORY_COUNT: 520
   # Every other browser spec (74 files). Only failures recorded in scripts/ci-known-failures.json are tolerated; they are reported.
   WIDER_COUNT: 1111
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules.
