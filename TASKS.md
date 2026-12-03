@@ -2414,6 +2414,9 @@ release-context:
   acceptance checklist for both accounts; GO/NO-GO with evidence. Stop conditions: no automatic migration of her
   account, no change to her real tasks, no grant revocation, no weakened authorization, no deploy without the
   owner's explicit approval, no feature-scope expansion.
+  Owner message 2026-12-03 (interactive), after rev-9 PASS: "Approve deploy" (owner runs gates G0a-G4 one at a time,
+  Claude verifies each output) and approves the narrowly scoped reconnect exception for Alyssa's Claude, subject to
+  her consent and the documented grant-retention behavior (runbook section 5). No other scope.
 context:
   Owner messages 2026-11-13 (session claude/chronasense-schedule-t2kayk): the owner wants Claude to be able to add
   schedule items ("2-4 pm pickleball"). Claude's connector asks only for the scope the worker's 401 challenge names, which
