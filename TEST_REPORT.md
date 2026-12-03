@@ -4351,3 +4351,30 @@ root cause: repeated focus/scroll traversal of long expanded tools with smooth-s
 assertions: three priority adds, rejected fourth with explicit text, ten actual secondary adds, 13 DOM rows, Task 10 text and exact priorities/tasks/commitment counts unchanged. Whole suite passes, so no remaining local planning failures to classify or baseline expansion.
 untested: hosted rerun and independent review pending parent; no production/device access. No artifact rebuild needed (test-only change). Existing hosted 400c evidence remains historical, including sole outsider; no hosted PASS claim for this correction.
 evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/outsider-scroll-root-cause.md; outsider-scroll-trace-comparison.json; outsider-diagnosis-original/ and outsider-diagnosis-instant/ traces; outsider-original-load.json and outsider-instant-load.json; outsider-planning-whole.json; outsider-npm-test.log; outsider-lint.log. Temporary original Git-byte probe removed. Earlier evidence preserved.
+
+## TASK-062 · 2026-12-03 · explicit archive of a superseded never-sent phone Start
+suite: tests/accounting-superseded-start.spec.js (real Firebase SDK + local RTDB emulator, synthetic data only); mandatory accounting suite
+  ($MANDATORY_SPECS, one worker); wider browser suite (75 other spec files, 3 workers) judged by scripts/ci-test-report.mjs legacy 1111;
+  npm test; npm run lint; npm run check:www-parity.
+red→green: same 24-case spec served with runtime from deployed 2491b0a (index.html 3cf21628…, accounting-command.js 01150d6f…): 24 failed / 0 passed.
+  Served with the inherited WIP bcf5e65: 8 failed / 16 passed (every success path; the exact-equality Away/Break guard refuses the real PC
+  re-stamp). Current: 24/24 passed; repeat-each=2 48/48; two-tab case repeat-each=3 3/3.
+coverage: stale phone Start + running PC-owned timer (+ inactive Away/Break re-stamped by the peer) → explicit action → original operation and
+  17.474 s observation archived (IndexedDB read back) and kept in the envelope history record, fence true, phone follows PC timer and task text,
+  PC timer/Away/Break/entries unchanged, no entry from the attempt; reload; history cut never drops it; afterwards ordinary Start/Stop logs exactly
+  one new entry (2 total). Refusals with byte-identical envelope and no fence: archive write/read failure, child, intake, effect/source, sealed,
+  attempted, wrong device, wrong head, sent, quota, page-held, account switch, active Away, rewound Away revision, stopped peer. Lost fence reply,
+  fence read failure, peer race, archive race (each resumes after reload with one record/one archive row); offline refusal then reconnect; two tabs
+  settle exactly once; UI offers only "Archive unconfirmed attempt" (not Keep server) and nothing retires without the click.
+result: mandatory 520 passed / 0 failed / 0 flaky (23.4 min). npm test exit 0 (node:test 2580 pass, 0 fail, 1 skipped; 455/455 standalone);
+  lint exit 0; parity 112 files byte-identical. Wider: 1111 ran, 811 passed, 300 failed = 297 known baseline + 2 history-only + 1 outside baseline:
+  daily-use-reliability S1 "expired-timer recovery reopened ONLINE clears the heartbeat" (heartbeat still set right after the click under load).
+  It does not touch the changed code paths; it passed 10/10 isolated (1 worker), 10/10 (3 workers), and in a whole-file rerun (judged: 0 outside
+  baseline, 22 known). Recorded, not waived; hosted CI must confirm. 17 baseline tests now pass.
+pins: RELEASE_WEB_TREE 0287f07a…e37f (build-release-artifacts --skip-android at dcbe99d, 112 files, only the two runtime files differ);
+  RELEASE_BUNDLE_TREE 031c1809…f456 derived from the same blobs + two empty Capacitor files (method reproduces prior pin ffa26b71… at 2491b0a);
+  rules unchanged. Not an APK build.
+untested: hosted CI, real Android build, real phone/PC workflow (no device or Firebase access in this task).
+evidence: D:/ChronaSenseQualificationEvidence/20261203-task062/ (focused-*.log, red-against-base-2491b0a.log, red-against-prior-wip-bcf5e65.log,
+  mandatory-accounting.log, wider.log/json, wider-judged.log, outsider-s1-rerun-*.log, daily-use-reliability-rerun.log, npm-test.log, lint.log,
+  parity.log, release-web-dcbe99d/, bundle-tree-derived.txt).

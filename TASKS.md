@@ -3299,7 +3299,7 @@ qualification-recovery-authorization-2026-12-03:
   Earlier HOLD/STOP is historical qualification evidence; this explicit owner instruction resumes work.
 
 ### TASK-062 - Investigate retained phone Start at 4:05 AM
-status: codex
+status: review
 owner: codex
 source: owner-direct
 priority: P1
@@ -3453,6 +3453,14 @@ approved-local-correction-contract:
 qualification-metadata-scope:
   .github/workflows/ci.yml onlyifneededtoaddnewmandatoryregressionfile/countsandpinexpected
   releasebytes; no job/gateweakening orbaselinechange. Actualhostedbuildstillrequiredlater.
+implementation-checkpoint-2026-12-03:
+  Local candidate on task-062-phone-start-resolution (claude2 continuing Codex/account1 WIP, owner-approved).
+  Coordinator archiveSupersededStart + page projectSupersededOrdinaryStart/archiveSupersededOrdinaryStart; status action
+  "Archive unconfirmed attempt" for the lone superseded Start only. Corrected inherited WIP: real PC re-stamps inactive
+  Away/Break, so exact equality refused the actual incident; now inactive+newer-revision only. Scope stays a RUNNING peer
+  timer: a stopped peer is refused (button offered, refusal toast) — owner decision if that case must also be covered.
+  Focused 24/24 (red base24/24, prior WIP8/24); mandatory520/520; npm test/lint/parity pass; wider 1 outsider (S1 heartbeat,
+  passes isolated/file rerun). CODEMAP function lists not updated (outside allowed files). See CHANGELOG/TEST_REPORT TASK-062.
 
 <!-- Paste new tasks above this line. -->
 
