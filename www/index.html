@@ -3438,6 +3438,10 @@ function accountingAcceptedUndo(operation) {
 function projectSupersededOrdinaryStart(raw, operation, committed) {
   validateOrdinaryAccounting(operation);
   const input = operation.input, same = TimeAckCore.same, live = captureAccountingFrame();
+  const revision = value => value?._csWrite?.revision || 0;
+  // Starting its timer, the peer re-stamps inactive Away/Break. Inactive states hold no time; active ones stay refused.
+  const auxSuperseded = (now, before) => same(now || null, before || null) || !!now && !now.active && !before?.active
+    && (now.ownerRoom == null || now.ownerRoom === operation.owner) && revision(now) > revision(before);
   if (window._accountingLegacyLoadError || timeAckOpenOperation()
     || typeof focusCaptureIsPaused === 'function' && focusCaptureIsPaused()
     || window._accountingSourcesSeen?.size !== 4
@@ -3446,8 +3450,8 @@ function projectSupersededOrdinaryStart(raw, operation, committed) {
     || input.timerBefore?.running || !raw.timer?.running || raw.timer.mode === 'focus'
     || raw.timer.ownerDeviceId === operation.device || raw.timer.ownerRoom !== operation.owner
     || !(raw.timer._csWrite?.revision > (input.timerBefore?._csWrite?.revision || 0))
-    || !same(raw.awayState || null, input.auxBefore.awayState || null)
-    || !same(raw.breakState || null, input.auxBefore.breakState || null)) throw Error('peer-start-resolution-unproven');
+    || !auxSuperseded(raw.awayState, input.auxBefore.awayState)
+    || !auxSuperseded(raw.breakState, input.auxBefore.breakState)) throw Error('peer-start-resolution-unproven');
   const namesOperation = value => value && typeof value === 'object' &&
     (value._csWrite?.operationId === operation.id || Object.values(value).some(namesOperation));
   if (namesOperation(raw)) throw Error('start-receipt-identity-ambiguous');
@@ -3472,9 +3476,9 @@ async function archiveSupersededOrdinaryStart() {
     });
     if (!TimeAckCore.same(context, accountingIdentity())) return;
     showToast(result.status === 'start-archived' ? 'Attempt archived as unconfirmed; following the other device'
-      : 'Attempt retained; archive resolution is still unconfirmed');
+      : 'Attempt retained; archive needs a confirmed running timer on the other device. Check now, then try again');
   } catch {
-    if (TimeAckCore.same(context, accountingIdentity())) showToast('Attempt retained; archive resolution is still unconfirmed');
+    if (TimeAckCore.same(context, accountingIdentity())) showToast('Attempt retained; archive needs a confirmed running timer on the other device. Check now, then try again');
   } finally {
     archiveSupersededOrdinaryStart.busy = false;
     if (TimeAckCore.same(context, accountingIdentity())) renderTimeAckStatus();
@@ -4306,10 +4310,10 @@ function renderTimeAckStatus(override = null) {
     // (its guards refuse the newer account timer after fencing), so it is not offered here. Safety messages above win.
     let supersededStart = false;
     try {
-      const head = _accountingCoordinator?.snapshot().queue[0];
-      supersededStart = head?.resolution === 'archive-unconfirmed-start'
-        || head?.input.ordinary?.kind === 'start' && head.phase === 'conflict'
-          && head.reason === 'ordinary-timer-source-changed' && !head.proposal;
+      const queue = _accountingCoordinator?.snapshot().queue || [], head = queue[0];
+      // Only a lone head; any other held command keeps the generic recovery exactly as before.
+      supersededStart = queue.length === 1 && (head.resolution === 'archive-unconfirmed-start' || head.input.ordinary?.kind === 'start' && head.phase === 'conflict'
+          && head.reason === 'ordinary-timer-source-changed' && head.replannable === true && !head.proposal && !head.dependsOn);
     } catch {}
     const safetyHeld = pageHeld || window._accountingLegacyLoadError || legacy || focusPaused || accountingTransportRefused();
     if (supersededStart && !safetyHeld) {

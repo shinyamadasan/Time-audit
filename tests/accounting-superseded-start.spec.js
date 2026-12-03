@@ -93,6 +93,27 @@ async function receipt(page, id) {
   return page.evaluate(id => accountingCoordinator().snapshot().history.filter(op => op.id === id), id);
 }
 
+// The real PC re-stamped inactive Away/Break (newer revisions, otherwise unchanged) when it started its timer.
+async function peerRestampsAux(page, world, uid, original) {
+  const aux = await page.evaluate(op => Object.fromEntries(['awayState', 'breakState'].map(path => {
+    const before = op.input.auxBefore[path], shape = before || (path === 'breakState' ? { active: false } : { active: false, ownerRoom: op.owner });
+    const once = TimeAckCore.stamp(before, { ...shape, active: false }, 'op_peer_aux_062a');
+    return [path, TimeAckCore.stamp(once, { ...once }, 'op_peer_aux_062b')];
+  })), original);
+  for (const [path, value] of Object.entries(aux)) await world.seed(`rooms/uid_${uid}/${path}`, JSON.parse(JSON.stringify(value)));
+  return aux;
+}
+
+// Listener-driven refreshes land asynchronously: wait until the confirmed view holds the peer state, then stay quiet.
+async function settledOn(page, peer, aux) {
+  await page.waitForFunction(({ peer, aux }) => {
+    const value = accountingCoordinator().snapshot().committed?.value;
+    return !!value && TimeAckCore.same(value.serverTimer, peer) && TimeAckCore.same(value.serverAway, aux.awayState)
+      && TimeAckCore.same(value.serverBreak, aux.breakState) && !accountingCoordinator().captures(roomCode).length;
+  }, JSON.parse(JSON.stringify({ peer, aux })));
+  await page.evaluate(() => accountingCoordinator().drain());
+}
+
 async function conflict(page, world, uid) {
   await open(page, world, uid); await pinned(page);
   const pattern = `http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`;
@@ -108,8 +129,10 @@ async function conflict(page, world, uid) {
     startedAt: op.at - 60000, taskStartTime: op.at - 60000, blockStartTime: op.at - 60000
   }, 'op_peer_start_062'), original);
   await world.seed(`rooms/uid_${uid}/timer`, peer);
+  const aux = await peerRestampsAux(page, world, uid, original);
   await page.unroute(pattern); await page.evaluate(() => accountingCoordinator().drain());
-  return { original, peer };
+  await settledOn(page, peer, aux);
+  return { original, peer, aux };
 }
 
 test('explicit archive retains original Start and exact observation after reload without changing peer timer', async ({ page }) => {
@@ -132,8 +155,10 @@ test('explicit archive retains original Start and exact observation after reload
     startedAt: op.at - 60000, taskStartTime: op.at - 60000, blockStartTime: op.at - 60000
   }, 'op_peer_start_062'), original);
   await world.seed(`rooms/uid_${uid}/timer`, peer);
+  const aux = await peerRestampsAux(page, world, uid, original);
   await page.unroute(pattern);
   await page.evaluate(() => accountingCoordinator().drain());
+  await settledOn(page, peer, aux);
   const head = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
   expect(head).toMatchObject({ id: original.id, phase: 'conflict', reason: 'ordinary-timer-source-changed' });
   await page.evaluate(() => archiveSupersededOrdinaryStart());
@@ -146,6 +171,7 @@ test('explicit archive retains original Start and exact observation after reload
   expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(peer);
   expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual({e_77:confirmed});
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${original.id}`)).toBe(true);
+  for (const [path, value] of Object.entries(aux)) expect(await world.read(`rooms/uid_${uid}/${path}`)).toEqual(JSON.parse(JSON.stringify(value)));
   await page.reload(); await pinned(page);
   expect(await page.evaluate(async id => (await AccountingHistoryArchive.read(roomCode)).find(op=>op.id===id).evidence.provisionalObservedAt, original.id)).toBe(T0+17474);
   expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(peer);
@@ -178,7 +204,7 @@ test('explicit archive retains original Start and exact observation after reload
   expect(entries).toHaveLength(2);
 });
 
-for (const fault of ['archive-failure', 'archive-read-failure', 'child', 'intake', 'effect', 'sealed', 'attempted', 'wrong-device', 'wrong-head', 'sent', 'quota', 'page-held', 'account-switch', 'auxiliary']) {
+for (const fault of ['archive-failure', 'archive-read-failure', 'child', 'intake', 'effect', 'sealed', 'attempted', 'wrong-device', 'wrong-head', 'sent', 'quota', 'page-held', 'account-switch', 'auxiliary', 'aux-rewound']) {
   test(`refuses ${fault} before writing a fence or retiring facts`, async ({page}) => {
     const uid = 'refuse_' + fault.replaceAll('-', '_'), world = await emulator.fresh(rules);
     const {original, peer} = await conflict(page, world, uid);
@@ -198,6 +224,9 @@ for (const fault of ['archive-failure', 'archive-read-failure', 'child', 'intake
         const store=AccountingHistoryArchive.store;
         AccountingHistoryArchive.store=async (...args)=>{await store(...args);_syncGeneration++;};
       }
+      // An Away/Break that changed without a newer peer revision is not a proven peer supersession.
+      if(fault==='aux-rewound') {const inspect=_accountingTransport.inspect;_accountingTransport.inspect=async (...args)=>{const raw=await inspect(...args);
+        return {...raw,awayState:{...(raw.awayState||{active:false,ownerRoom:roomCode}),deviceName:'rewound',_csWrite:{v:1,baseExists:false,baseRevision:0,revision:0,operationId:'op_rewound_062'}}};};}
       if(fault==='auxiliary') {const inspect=_accountingTransport.inspect;_accountingTransport.inspect=async (...args)=>({...await inspect(...args),awayState:{active:true,ownerRoom:roomCode,startedAt:Date.now()}});}
       if (fault === 'intake') c.capture({name:'hydrate-accounting',confirmedOnly:true});
       if (['child','effect','sealed','attempted','wrong-device','sent'].includes(fault)) {
@@ -226,7 +255,7 @@ for (const fault of ['archive-failure', 'archive-read-failure', 'child', 'intake
 for (const fault of ['lost-fence-reply', 'fence-read-failure', 'peer-race', 'archive-race']) {
   test(`${fault} retains evidence and supports explicit safe retry`, async ({page}) => {
     const uid = fault.replaceAll('-', '_'), world = await emulator.fresh(rules);
-    const {original, peer} = await conflict(page, world, uid);
+    const {original, peer, aux} = await conflict(page, world, uid);
     const result = await page.evaluate(async fault => {
       const transport = _accountingTransport, inspect = transport.inspect, cancel = transport.cancel;
       const store = AccountingHistoryArchive.store;
@@ -248,7 +277,7 @@ for (const fault of ['lost-fence-reply', 'fence-read-failure', 'peer-race', 'arc
     expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(peer);
     if(['fence-read-failure','peer-race','archive-race'].includes(fault)) {
       // Reload mid-resolution: the retained head (and, after a fence, its durable resolution marker) resumes safely.
-      await page.reload();await pinned(page);
+      await page.reload();await pinned(page);await settledOn(page, peer, aux);
       await page.evaluate(()=>archiveSupersededOrdinaryStart());
       const after = await page.evaluate(async id=>({queue:accountingCoordinator().snapshot().queue.length,
         record:accountingCoordinator().snapshot().history.filter(op=>op.id===id),archive:(await AccountingHistoryArchive.read(roomCode)).filter(op=>op.id===id)}),original.id);
@@ -324,14 +353,15 @@ test('offline the archive action refuses without a fence; after reconnect the sa
 
 test('two tabs pressing archive together settle the attempt exactly once', async ({ page }) => {
   const uid = 'two_tabs_archive', world = await emulator.fresh(rules);
-  const { original, peer } = await conflict(page, world, uid);
+  const { original, peer, aux } = await conflict(page, world, uid);
   const second = await page.context().newPage();
   second.on('pageerror', error => console.error('[runtime-pageerror]', error.message));
-  await open(second, world, uid); await pinned(second);
+  await open(second, world, uid); await pinned(second); await settledOn(second, peer, aux); await settledOn(page, peer, aux);
   await Promise.all([page.evaluate(() => archiveSupersededOrdinaryStart()), second.evaluate(() => archiveSupersededOrdinaryStart())]);
+  await page.evaluate(() => accountingCoordinator().drain());
   const state = await page.evaluate(id => { const s = accountingCoordinator().snapshot();
-    return { queue: s.queue.length, records: s.history.filter(op => op.id === id).length }; }, original.id);
-  expect(state).toEqual({ queue: 0, records: 1 });
+    return { queue: s.queue.map(op => op.input.name), records: s.history.filter(op => op.id === id).length }; }, original.id);
+  expect(state).toEqual({ queue: [], records: 1 });
   expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(peer);
   expect(await world.read(`rooms/uid_${uid}/entries`)).toBeNull();
   await second.close();
