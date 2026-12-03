@@ -1220,4 +1220,4 @@ independent reviews (Codex, fresh context each):
 follow-up (pre-existing, not in this release): consent GET displays the Access subject verified at GET while the POST
 grants the subject verified at POST without comparing them; a token still acts only as its own subject. Proposal:
 reject approval when the subject changed and restart consent. Route through planning; not built here.
-gate: `approved` (held) — red-zone auth. Deployment, the reconnect exception and Alyssa's activation are owner decisions.
+gate: pending the rev-4 independent re-check; on PASS `approved` (held, red-zone auth). Deployment, the reconnect exception and Alyssa's activation are owner decisions.
