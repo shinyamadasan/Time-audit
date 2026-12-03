@@ -1198,3 +1198,26 @@ the PC, and passes only with one entry, correct times on both devices and no "Ti
 plain phone reload. Non-blocking note fixed: `CLAUDE.md` and `AGENTS.md` no longer cite "north-star goal #3"; they
 point to the `docs/PROJECT.md` reliability principle (same red-zone rule, wording only).
 **Verdict: approved. Gate: `approved` (held)** — the doc governs a red-zone release; the owner merges.
+
+## TASK-040 release review · 2026-12-03 · branch task-040-release (Claude, Reviewer)
+scope: release of origin/main's Worker (requiredScopes read + plan.write) replacing live f7f96ac1; QA tests 16436e3
+(Codex); release package TASK_040_RELEASE.md and untracked gate helper release-040.mjs (Claude).
+code verdict: APPROVE. One-line runtime diff vs 7e019e7 (`src/index.js:18`); bundle diff = that line. In
+workers-oauth-provider 1.2.1 requiredScopes only shapes the challenge and protected-resource metadata; stored grant
+scopes govern every token (no invalidation, no widening; per-tool scope checks unchanged). Grant coexistence and
+second-user binding unchanged and covered. 62/62 worker tests; mutation (revert scope) caught by 2 tests.
+independent reviews (Codex, fresh context each):
+  - rev 1 REJECT: optional live-module check; second subject optional at --confirm; reconnect vs no-revocation;
+    checklist created a receipt pre-activation. -> rev 2.
+  - rev 2 REJECT: module check not version-tied; rebuild at deploy; helper output/cleanup gaps; grant-count tool
+    unreliable. -> rev 3 (stage -> verify -> promote via wrangler versions; no grant reads; owner decision).
+  - rev 3 REJECT: approval written before verification (real bug); name/account pinning; HMAC inheritance source;
+    uncertain promote; argv exposure; reconnect wording. -> rev 4: approval record written atomically only after all
+    checks; voided at stage start; account and name pinned; latest uploaded must be f7f96ac1 and staged = next number;
+    uncertain-promote reporting; forced log sanitization; independent cleanup; reconnect BLOCKED pending a separate owner
+    exception with full impact. Accepted residuals (argv on owner PC, same as approved deploy.mjs; module bytes not
+    fetchable per version) documented in TASK_040_RELEASE.md §3.
+follow-up (pre-existing, not in this release): consent GET displays the Access subject verified at GET while the POST
+grants the subject verified at POST without comparing them; a token still acts only as its own subject. Proposal:
+reject approval when the subject changed and restart consent. Route through planning; not built here.
+gate: `approved` (held) — red-zone auth. Deployment, the reconnect exception and Alyssa's activation are owner decisions.
