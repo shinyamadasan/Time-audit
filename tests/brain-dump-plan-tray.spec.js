@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // TASK-015 — Unified My Day + Brain Dump V1: the My Day planning tray (#bd-plan-tray).
 //
 // Harness: tests/brain-dump-production-ux.spec.js's real-ordering stub (a committed
@@ -169,6 +170,7 @@ async function openApp(page, { now, fresh = true } = {}) {
     && typeof window.BrainDumpSync === 'object' && globalThis.getChronaSenseRoomCode?.() === `uid_${uid}`
     && window.PlanAuthority.authorityState() === 'legacy', UID);
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
   await page.evaluate(() => {
     window.__toasts = [];
     const original = window.showToast;

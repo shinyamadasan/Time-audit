@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Personal Day Boundary Live Wiring V1 — browser coverage for the two NEW UI
 // surfaces (the Settings section and the personal-day planning panes), which
 // node --test cannot exercise because they render DOM.
@@ -80,6 +81,7 @@ async function openApp(page, { now = EIGHT_AM, boundaryStore = null, plans = '{}
   await page.waitForFunction(() => typeof window.PersonalDayBoundaryLive === 'object' && typeof window.renderPersonalDayBoundarySettings === 'function');
   await page.evaluate(() => { document.getElementById('today-commitments').hidden = false; });
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 const openSettings = page => page.evaluate(() => showView('settings'));

@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Tomorrow View V1 — a read-only projection of plans[tomorrowKey] on the main Today surface, next
 // to a Today/Tomorrow toggle. Harness mirrors tests/daily-reconciliation.spec.js and
 // tests/plan-tomorrow-ui.spec.js (same firebase stub, same localStorage seeding contract).
@@ -79,6 +80,7 @@ async function openApp(page, { plans = {}, routines = routineState([]), entries 
   await page.waitForFunction(() => typeof openPlanTomorrow === 'function' && typeof getPlanTomorrowAppContext === 'function');
   await page.evaluate(() => { document.getElementById('today-commitments').hidden = false; });
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 test.describe('Navigation', () => {

@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Calendar-Native Plan Identity V1 — production-equivalent browser coverage.
 //
 // The page loads the app's REAL modules through the import map; the only fakes are Firebase (a
@@ -173,6 +174,7 @@ async function openApp(page, { now, boundary = true, operationalPlans = null, le
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object' && typeof window.CalendarPlanLive === 'object' && typeof window.PlanByDeadlineSync === 'object' && !!window.__fbTest);
   await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_account-a');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 /** Moves the frozen clock and makes every surface re-derive from it (what the 60s tick does). */

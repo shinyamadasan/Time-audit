@@ -1,30 +1,28 @@
 # ChronaSense — CODEMAP
 > index.html structural reference. Generated 2026-05-07. Update when adding/moving sections.
 
-## TASK-043 / TASK-060 Household My Day (default home in the local TASK-060 candidate)
+## TASK-043 / TASK-060 / TASK-061 Household execution home
 
-- `household-my-day.js`: mounts the three columns above `#command-overview` on My Day and moves the
-  existing overview/timeline/details into `#household-secondary`. Own tasks read `PlanAuthority.current()`;
-  Start → `DailyCommandCenter.startTask`, Stop → `stopAndLog`, Mark done → `toggleTimelinePlanDone`.
-  Partner column reads storage.js globals `partnerShared` / `partnerViewShared` / `partnerSharedReadState`.
-  Mobile-first layout (UX pass): `#household-next` Up Next hero (`pickNext()` = running/focus item, else
-  `todayGuidedAction().planItemId`, else `getNextPlanItem()`), `.household-jump` section links (≤1000px,
-  `jumpCount()`), compact rows via `taskRow()` / `iconButton()`; tools nav sits under the three columns.
-- `household-my-day-model.js`: pure `partner()` / `food()` state model (every non-ready state carries no data).
-- `household-food-source.js`: `HouseholdFoodSource` — Meal Prep connection on a separate named Firebase app;
-  `configure()` (no built-in config), `bind(owner,email)`, `connect`, `disconnect`, `snapshot`, `subscribe`.
-- `household-meal-config.js` reuses the prepared production Meal Prep configuration and calls
-  `configure()` only on https://shinyamadasan.github.io. TASK-060 includes it on the normal home URL;
-  local/test hosts remain unconfigured unless their harness supplies an emulator configuration.
-  Partner sharing consent and separate Meal Prep sign-in remain required.
-- `meal-ready-food.js`: read-only extraction of Meal Prep `getReadyFoodSuggestions` ranking (`MealReadyFood.project`).
-- `partner-view-model.js`: `buildPartnerViewDailyTask`; projection/validation carry `today.dailyTasksShared`
-  + `today.dailyTasks` only when the publisher opted in.
-- `index.html`: `setPartnerDailyTaskSharing()` + `#partner-share-daily-tasks` (Settings › Partner);
-  `buildPartnerViewProjectionForPublish()` adds `dailyTasks` when `settings.partnerShareDailyTasks`.
-- `storage.js` `initPartnerSharedListener()`: sets `partnerSharedReadState` (loading/received/denied).
-- Tests: `household-my-day-model.test.js`, `partner-view-model.test.js`, `tests/household-my-day.spec.js` over
-  `tests/household-env.mjs` (RTDB emulator + Meal Prep emulators); preview `scripts/serve-household-preview.mjs`.
+- `household-my-day.js` mounts `#household-dashboard` above the original tracking tools on normal My Day.
+  `mount()` moves the original capture form, explicit unfinished carry controls, and secondary tools;
+  it never clones handlers or creates a task store. `planningAndTimer()` displays the existing tomorrow
+  preparation, planning streak and guarded active tracking strip; `captureAccount()` fences page-only
+  unsent drafts by account. `ownTasks()` uses `PlanAuthority`, `todayGuidedAction()` and the existing
+  Start/Stop/Done handlers. `partnerTasks()` shows consent-gated incomplete shared tasks and shared
+  completion progress, with completed rows expandable. `remember()` formats existing CommitmentsModel
+  projections through the bound CommitmentsRepository. `food()` bounds prepared meals to three and links
+  to Meal Prep; it never renders pantry inventory. `#household-secondary` retains tracking/timeline,
+  planning, routines, reviews and other original tools. Root `household-my-day.css` defines this layout.
+- `household-my-day-model.js` validates food and partner state; stale/denied/mismatched state carries no
+  usable records. `partnerSharedReadState` in storage.js fences the current partner listener.
+- `household-food-source.js` is the existing separate-auth, read-only Meal Prep adapter;
+  `household-meal-config.js` configures it only on https://shinyamadasan.github.io.
+  `meal-ready-food.js` supplies the existing prepared-meal ranking. Sign-in and sharing remain explicit.
+- `partner-view-model.js` projects full tasks only with `settings.partnerShareDailyTasks`; Settings ›
+  Partner retains `setPartnerDailyTaskSharing()`. Generic `sendNudge()` is short-lived in-app
+  encouragement, not dependable task delivery; task-specific nudges remain separately scoped.
+- Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
+  real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
 
 ## TASK-045 accounting storage capacity and capture durability
 

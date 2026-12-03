@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Planning Continuity V1 — PRODUCTION commitment-sync wiring, in a real browser.
 //
 // The unit suite (commitments-sync.test.js) builds the bridge with fake deps, so it
@@ -165,6 +166,7 @@ test('creating a commitment runs a transaction at rooms/<room>/commitments/<id>'
 test('adding a commitment through the UI form reaches Firebase through the real wiring', async ({ page }) => {
   await openSignedIn(page);
   await page.evaluate(() => window.__fbTest.setConnected(true));
+  await openMyDayTools(page);
   const section = page.locator('#planning-continuity-section');
   await section.getByRole('button', { name: '＋ Add' }).click();
   await section.getByRole('button', { name: 'Commitment' }).click();

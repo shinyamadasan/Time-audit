@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -88,10 +89,11 @@ async function openApp(page, { timezone = 'Etc/UTC', routines = [], plans = {}, 
 }
 
 
-async function today(page, options = {}) {
+async function today(page, { tools = true, ...options } = {}) {
   await openApp(page, { routines: routineState([]), ...options });
   await page.locator('[data-pt-action="close"]').first().click();
   await page.evaluate(() => { renderTodayPlan(); renderDailyRoutines(); });
+  if (tools) await openMyDayTools(page);
 }
 
 test('no-plan day starts ordinary admin without a planning ceremony or skill inference', async ({ page }) => {
@@ -204,13 +206,15 @@ test('Learning plans without a scheduled occurrence create no daily obligation',
 });
 
 test('Today keeps one primary action usable at phone and desktop widths', async ({ page }) => {
-  await today(page);
+  await today(page, { tools: false });
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(page.locator('#hero-task-input')).toBeVisible();
+    await expect(page.locator('#household-planning').getByRole('button', { name: 'Start timer', exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/today-${width}.png`, fullPage: false, animations: 'disabled' });
   }
+  await page.locator('#household-planning').getByRole('button', { name: 'Start timer', exact: true }).click();
+  await expect(page.locator('#hero-task-input')).toBeVisible();
 });
 
 test('Focus on a manual routine hands off its label without claiming completion', async ({ page }) => {

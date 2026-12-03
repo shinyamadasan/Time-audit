@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -114,6 +115,7 @@ async function open(page) {
   }, { now: NOW });
   await page.goto(appUrl);
   await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_account-a' && globalThis.PlanAuthority?.authorityState() === 'legacy' && typeof globalThis.renderIntelligence === 'function' && !!window.BrainDumpRepository);
+  await openMyDayTools(page);
   await page.locator('#intelligence-panel > summary').click();
   await expect(page.locator('#intelligence-root')).toContainText('Calendar today 2026-10-07');
 }

@@ -141,6 +141,8 @@ test('clicking through completes onboarding, persists the flag, and lands on a u
 
   // Today is the landing surface with an obvious next action available.
   await expect(page.locator('#view-today')).toHaveClass(/active/);
+  await expect(page.locator('#household-dashboard')).toBeVisible();
+  await page.locator('#household-planning').getByRole('button', { name: 'Start timer', exact: true }).click();
   await expect(page.locator('#up-next')).toBeVisible();
 
   // No-plan path is usable straight away — free-text Start, nothing forced.

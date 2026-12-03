@@ -6056,3 +6056,60 @@ blockers: publication qualification pending;no deployment authorized.
 deviations: none;owner approved added file scope.
 
 TASK060 metadata:artifact pins calculated for70f90c1 runtime. Local packaging blocked by D:SDK I/O;required hosted build must verify actual artifacts and packaged tests before release.
+
+## TASK-061 — implementation complete (branch: task-061-household-execution)
+changed:
+  - household-my-day.js: one execution surface; planning/streak, sticky native-mode tracking, visible
+    incomplete shared tasks/progress, separate commitments, original capture, bounded meals and tools.
+  - household-my-day.css: responsive two-column/stacked hierarchy, compact controls, collapsed detail UI.
+  - index.html: two UI asset version references only; generated www mirrors match.
+  - tests/household-my-day.spec.js: approved new UI expectations plus seven focused regression cases.
+  - CODEMAP.md: UI anchors and existing authority/handler paths; TASK061 owner-direct contract/follow-up.
+tests: Household19/19 and account-switch18/18 PASS; npm test exit0;lint0errors/172existingwarnings;parity112.
+blockers: no implementation blocker after review findings fixed/tested; full hosted release qualification
+  and separate owner deployment approval remain. No push or deployment performed.
+deviations: none. Dependable task-specific nudges recorded CORE P1 after this release, not implemented.
+→ status set to review in TASKS.md
+
+## TASK-061 — hosted qualification HOLD (branch: task-061-household-execution)
+changed:
+  - Prepared local, uncommitted verified web/APK-bundle pins and test-only navigation to the
+    deliberately collapsed secondary tools / visible Plan Tomorrow and Start timer controls.
+  - Runtime remains exact0287825. Main remains4170c5f. All original hosted failures preserved.
+tests: accounting496/496pass; wider258outsidebaseline; packaged62unrun; local partial subset76/82pass.
+blockers: required hosted gates fail; partial corrections are incomplete and unqualified.
+deviations: no baseline, count, timeout, accounting, Firebase, authorization or production changes.
+→ status set to `blocked` in TASKS.md; no merge/deploy.
+
+## TASK-061 — qualification recovery in progress (local, uncommitted)
+changed:
+  - Existing browser specs and my-day-tools/agenda-actions helpers use visible secondary disclosure paths and household controls; original data/behavior assertions and baseline preserved.
+  - Household Bulk 12 confirmation assertion polls the same expected confirmed task.
+tests: exact original outsiders 230 passed / 28 failed / 0 skipped; subsequent focused navigation corrections pass separately; Household final 19/19; npm test exit0; lint0errors; parity112.
+blockers: qualification remains incomplete; unresolved cases and evidence grouped in incident archive task061/recovery-root-causes.md.
+deviations: no runtime change, push, commit, merge or deploy; status remains codex pending completion.
+
+## TASK-061 — bounded qualification recovery (local review candidate)
+changed:
+  - household-my-day.js ownTasks: preserve explicit remaining carry choices after an item is planned (1 line); www mirror and index asset token.
+  - Browser navigation/helpers: visible secondary disclosures, current household planning/task/routine controls, exact partner View day, keyboard modality and completed end scroll; original behavior assertions preserved.
+  - Synthetic Household harness waits for modules/initial plan hydration before fixture seeding.
+  - CI web tree recomputed from staged blobs; Android bundle remains prior hosted pin pending parent actual build.
+tests: original 258 outsiders all pass; Household 19/19; affected 551 run plus full corrected simplification file: 96 unchanged-baseline failures, zero remaining outsiders; npm test/lint/parity/diff check pass.
+blockers: none for local independent review; hosted qualification and actual Android bundle pin remain required.
+deviations: no baseline/accounting/auth/rules/Firebase source changes; no push/merge/deploy.
+→ status set to review in TASKS.md
+
+## TASK-061 — qualification artifact pin follow-up
+Independent Standards+Spec approve bounded6d44be6 corrections for feature CI only.
+Updated expected Android bundle pin from exact Git web bytes plus Capacitor files; method
+reproduces prior actual hosted bundle hash. Actual new hosted build/extraction remains required.
+No baseline, gate, runtime or production changes in this follow-up.
+
+## TASK-061 — remaining hosted outsider navigation repair (branch: task-061-household-execution)
+changed:
+  - tests/planning-continuity.spec.js (submitTaskForm explicitly scrolls Add into view instantly before normal actionability-checked click; 11 added/3 replaced lines). Repeated-add helpers and fourth refusal use it.
+tests: planning-continuity 46/46 pass; target 6/6 pass under 3-worker load; unchanged control 0/6 (30s timeouts). All 13 UI adds, fourth refusal and exact DOM/domain count assertions preserved.
+blockers: hosted requalification remains required after independent review; no release approval.
+deviations: none; no runtime/artifact/baseline changes, no push/merge/deploy. Existing TASKS checkpoint and unrelated dirty files preserved.
+Self-review: scoped Code Health and AI QA pass; would ship this test navigation correction: yes. No new runtime handlers, schema, CSS or hard-rule paths. Evidence: ChronaSenseIncidentArchive/task061/outsider-scroll-root-cause.md. Existing TASK-061 status remains review.

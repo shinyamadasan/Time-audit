@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Tomorrow Timeline Preview V1 — a read-only projection of tomorrow's plan onto the lower-page
 // Timeline slot, replacing Today's actual Timeline + action controls whenever the Tomorrow tab is
 // selected. Harness mirrors tests/tomorrow-view.spec.js exactly (same firebase stub, same
@@ -80,6 +81,7 @@ async function openApp(page, { plans = {}, routines = routineState([]), entries 
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof openPlanTomorrow === 'function' && typeof getPlanTomorrowAppContext === 'function');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
   // The permanent switcher is removed from the normal My Day page. This suite
   // unhides the retained secondary preview surface to regression-test its
   // read-only projection directly.

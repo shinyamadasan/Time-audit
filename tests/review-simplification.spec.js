@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
 import http from 'node:http';
@@ -81,6 +82,7 @@ async function openApp(page, { timezone = 'Etc/UTC', routines = [], plans = {}, 
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof openPlanTomorrow === 'function' && typeof getPlanTomorrowAppContext === 'function');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
   await page.evaluate(() => openPlanTomorrow());
   await expect(page.locator('#plan-tomorrow-overlay')).toHaveClass(/open/);
 }

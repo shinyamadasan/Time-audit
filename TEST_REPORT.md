@@ -4267,3 +4267,87 @@ npm test exit0,lint exit0,112file parity PASS. Independent Standards/Spec APPROV
 ### TASK060 artifact environment limitation
 Source70f90c1. Offline default cache missing dependencies; old cache class-loading failure; fresh C cache build fails transforming D:SDK android-36/android.jar with device-not-exist433. Failed logs preserved in .release-artifacts/task-060-compat-full,r2,r3. No local APK pass claimed.
 Expected webtree6fd06209dcfcaa7a3136dde3e14ad2c95be62142de8ffd9af445d362e0cb1e56 from Git-exported bytes;bundleb9577c5009cb5208c71914851a37018922eeaf405d509c85108925dcb5c0ca76 from prior verified actualAPK tree substituting exactly2changed runtime Gitblobs. Prior actualbundle independently rehashed equals priorpin. Required hosted build MUST produce actualartifacts,verify bothpins and packaged62. Rules/counts/baseline/gatesunchanged. No Androidinstallation.
+
+## TASK-061 · 2026-12-02
+suite: real-SDK Household Playwright suite, focused account-switch regressions, npm test, lint, runtime parity.
+result: Household19/19 PASS (household-r8.json/log,57.3s); account-switch18/18 PASS (account-switch-r1-gate.log);
+npm test exit0; lint0errors/172existingwarnings (lint-r3.log);112-file root/www parity PASS;diff-check PASS.
+coverage: no percentage measured. Synthetic identities only; every external data/auth request blocked.
+Verified normal URL, Do First deduplication, Start/Stop/Done/reload, large-plan task access, partner live
+updates/consent/revocation/reciprocal rules, separate Meal Prep identity/refusal/outage/reload, sign-out
+cleanup during injected unrelated render failure, private unsent capture hidden on sign-out, keyboard
+focus, no idle list rebuilding, mobile360/390/820 and desktop1440 ordering/overflow/touch targets,
+original capture submission and unsubmitted text preservation across refresh, tomorrow planning/streak,
+collapsed timeline and past-log access, unplanned timer/reload/one entry, date-only and earlier commitments
+without planning mutation or fabricated noon, explicit unfinished carry adoption, Break/Away/Focus strip
+identity and native clock/return controls, stale partner payload removal, prepared food bound3/no pantry.
+Screenshots: household-r8-results/household-my-day-execution-a165e-at-desktop-and-mobile-sizes-chromium/
+execution-1440.png and execution-390.png. Visual inspection confirmed compact single execution surface.
+
+Independent review: separate Standards and Spec agents reviewed against4170c5f and TASK061 contract.
+Both identified one remaining blocker: non-work strip inherited the ordinary task/elapsed. Resolved locally
+using existing mode-specific DOM clocks and existing Focus/Break/Away handlers; four focused mode/state
+cases PASS (modes-r1), then final full19/19 PASS. Earlier idle Start timer finding also resolved by existing
+chooseTodayWork() and new unplanned timer integration test. Findings were fixed by implementer; no claim
+of a separate reviewer approval of the later fix. No other source-level safety/ownership blocker reported.
+Self-review after fixes: code health PASS; would ship UI YES subject independent release gates/approval.
+QA: core accounting/storage/Focus/timeline algorithms/auth/rules unchanged; index only asset versions;
+original handlers/forms and account fences reused; safety status dock remains outside collapsed tools;
+commitment ownership/formatting uses existing authorities, page-only drafts introduce no persistent store.
+
+Failure history retained: r1 interrupted after2passes while obsolete task-row selector waited; r2 9pass/1fail
+with erroneous scalar assertion on a locator list,6notrun; r3 13pass/1fail idle input hidden,2notrun;
+r4 14pass/1fail date-only legacy day missing,1notrun; r5 15pass/1fail empty-plan fixture,3notrun;
+r6 6pass/1fail deprecated hidden log wrapper assertion,12notrun; r7 15pass/1fail empty-plan fixture with
+future mutation stamps from earlier clock-driven cases,3notrun. r8 is full final19/19,0failed/0skipped.
+Fixture deletion now uses existing tombstones and newer per-item mutation stamps; omission correctly
+never deletes synced tasks. Tests now open the intended rest/completed controls where presentation changed.
+No accounting/identity assertions, timeouts, release gates, baseline failure list or production records changed.
+
+untested: real-account/device acceptance of new UI and full hosted release qualification for new bytes.
+CI artifact pins still identify production4170c5f; release metadata/artifact qualification remains necessary
+before any deployment, not bypassed here. No push/merge/deploy/Android install or live account/data access.
+All source/evidence preserved. Nudge CORE P1 follow-up recorded only in TASK061: dependable consent-based
+specific task delivery remains unresolved/separate; retained generic nudge is labelled live encouragement.
+Evidence root:C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/.
+
+## TASK-061 · 2026-12-02 · exact candidate hosted qualification
+suite: hosted CI run46988469008 on028782577700ca42fc89e7d8a1720d244f7fc9ad
+result: HOLD. Accounting496/496pass; wider1111 ran,552passed559failed0skipped;
+  unchanged classifier258outsidebaseline,299known,2history-only. Packaged build succeeded,
+  stale expected hash pins prevented all62packaged specs. All14logs/seven artifacts archived.
+local diagnosis: representative navigation red2failed -> test-navigation correction2passed;
+  exploratory outsider subset82 ran76passed6failed. Unchanged production Focus comparison3/3failed;
+  five-second eventual-count diagnostic alsofailed. No claim of proved Focus root cause.
+untested: partial metadata/navigation corrections have no hosted qualification; other outsider
+  failures remain. No full-candidate PASS, no waiver/baseline change and no deployment.
+evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/hosted-46988469008-summary.md
+
+## TASK-061 · 2026-12-03 bounded qualification recovery
+suite: npm test; lint; www parity; original258 outsider subset; affected groups; synthetic real-SDK Household
+result: npm test exit0; lint0errors172warnings; parity112; exact outsider run230passed28failed0skipped; four affected groups93passed5failed. Later selected reload/calendar6/6, whole-day1/1 and planner1/1 pass; Household final19/19.
+untested: frozen final full affected suite/full hosted qualification outstanding. Initial Household runs failed; retained alongside final19/19 and isolated idle pass. No failure waivers, baseline changes or accounting fixes.
+evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/recovery-root-causes.md and recovery-*.json/log. HEAD remains028782577700ca42fc89e7d8a1720d244f7fc9ad; dirty local candidate is not review-ready or committed.
+
+## TASK-061 · 2026-12-03 · bounded recovery final
+suite: frozen original258 outsiders (two workers), real-SDK Household, full30 affected browser files plus corrected full simplification file, npm test, lint, parity, diff check
+result: exact258 passed/0 failed/0 skipped/0 flaky; Household19/19. Affected551:454 passed/97 failed (96 baseline + obsolete routine selector); corrected full simplification rerun13 passed/6 baseline failures/0 outsiders. Final per-file aggregate455 passed/96 baseline failures; no single fresh551 pass claim.
+npm test exit0 using required C TMP/TEMP; initial invocation without those variables failed Obsidian temp tests and is retained. Lint0 errors/172 existing warnings; parity112 byte-identical; diffcheckPASS.
+untested: actual Android rebuild/pin, full hosted qualification, parent independent review and physical-device QA. No release approval.
+evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/recovery-root-causes.md and final258.json/log, household-hydrated.log, final-affected-classification.json, final-simplification-classification.json, final-npm-c-temp.log.
+
+## TASK-061 · 2026-12-03 · expected artifact pins
+Verified new source web e3f64b8e617f11fad973d443134312ad7de7cf131c3158494306fe584b452ad4
+and expected bundle ffa26b711cadb8222768cb221216eb3daebf8f149beaf3caa605182016c288cc.
+Prior hosted892c control reproduced exactly. This is source-pin proof, not a new APK build.
+Evidence: task061/recovery-source-pin-proof.json; independent reviews approve bounded corrections.
+Required hosted artifact extraction and full qualification pending.
+
+## TASK-061 · 2026-12-03 · remaining hosted priority-cap timeout
+suite: npm test; npm run lint; Playwright planning-continuity whole suite; repeated priority-cap control/probe; runtime-mirror --check; git diff --check
+result: npm test exit 0; lint exit 0 (0 errors/172 existing warnings); planning-continuity 46 passed, 0 failed/skipped; 112 runtime mirrors byte-identical; diff check passes. Coverage not measured.
+proof: unchanged traced test passes 24.1s but records 31 unstable retries across form-button clicks (17,489ms). Instant scroll navigation before ordinary Add click yields 18.1s, zero unstable retries (11,611ms). No force click or CSS override. Three-worker six-repeat corrected run passes 6/6 (20.777–25.035s); same original Git-byte control fails 6/6 with unchanged 30s timeout (31.683–32.782s including teardown). Concurrent full suite target passes 22.662s. Both stress runs overlapped other checks; measurements establish local red/green under contention, not hosted success.
+root cause: repeated focus/scroll traversal of long expanded tools with smooth-scrolling causes actionability stability retries; accumulated navigation and synchronous submit rendering exhaust the deadline under load. Explicit instant scroll precondition removes measured movement retries without changing app behavior. Runtime rendering still has a cost and was not rewritten.
+assertions: three priority adds, rejected fourth with explicit text, ten actual secondary adds, 13 DOM rows, Task 10 text and exact priorities/tasks/commitment counts unchanged. Whole suite passes, so no remaining local planning failures to classify or baseline expansion.
+untested: hosted rerun and independent review pending parent; no production/device access. No artifact rebuild needed (test-only change). Existing hosted 400c evidence remains historical, including sole outsider; no hosted PASS claim for this correction.
+evidence: C:/Users/DevLabs-Test/Documents/ChronaSenseIncidentArchive/task061/outsider-scroll-root-cause.md; outsider-scroll-trace-comparison.json; outsider-diagnosis-original/ and outsider-diagnosis-instant/ traces; outsider-original-load.json and outsider-instant-load.json; outsider-planning-whole.json; outsider-npm-test.log; outsider-lint.log. Temporary original Git-byte probe removed. Earlier evidence preserved.

@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -144,6 +145,7 @@ async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, 
   await page.waitForFunction(() => typeof window.quickRetroLog === 'function' && !!document.getElementById('timeline-blocks'));
   await expect(page.locator('#today-date')).not.toHaveText('');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
   // Existing INIT clears unfocused autofill fields after 800ms. Finish startup before opening forms;
   // the separate baseline startup draft-clear race remains, and all form assertions stay unchanged.
   await page.waitForTimeout(850);

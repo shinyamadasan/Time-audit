@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Plan Time Range + Faster Scheduling V1 — an optional start+length ("9:00–10:30 AM") on top of
 // Quick Time V1's start-only `when`, plus quick preset chips for both. Harness mirrors
 // tests/plan-tomorrow-ui.spec.js (same firebase stub, same localStorage seeding contract) since
@@ -76,6 +77,7 @@ async function openApp(page, { plans = {}, entries = [], routines = routineState
   await page.waitForFunction(() => typeof openPlanTomorrow === 'function' && typeof getPlanTomorrowAppContext === 'function');
   await page.evaluate(() => { document.getElementById('today-commitments').hidden = false; });
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 async function openPlanTomorrowWith(page, items) {

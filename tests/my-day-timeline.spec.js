@@ -1,3 +1,4 @@
+import { openMyDayTools } from './my-day-tools.mjs';
 // Planning Continuity V1 — My Day timeline, in a real browser.
 //
 // Reproduces the owner's screenshot. Asia/Manila, 18:00 boundary. The current My Day is
@@ -129,6 +130,7 @@ async function openApp(page, { now, boundary = '18:00', timezone = TZ }) {
   await page.goto(appUrl);
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object');
   await expect(page.locator('#signin-overlay')).toBeHidden();
+  await openMyDayTools(page);
 }
 
 async function setClock(page, ms) {
