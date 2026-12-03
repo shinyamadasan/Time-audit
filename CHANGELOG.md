@@ -6105,3 +6105,11 @@ Independent Standards+Spec approve bounded6d44be6 corrections for feature CI onl
 Updated expected Android bundle pin from exact Git web bytes plus Capacitor files; method
 reproduces prior actual hosted bundle hash. Actual new hosted build/extraction remains required.
 No baseline, gate, runtime or production changes in this follow-up.
+
+## TASK-061 — remaining hosted outsider navigation repair (branch: task-061-household-execution)
+changed:
+  - tests/planning-continuity.spec.js (submitTaskForm explicitly scrolls Add into view instantly before normal actionability-checked click; 11 added/3 replaced lines). Repeated-add helpers and fourth refusal use it.
+tests: planning-continuity 46/46 pass; target 6/6 pass under 3-worker load; unchanged control 0/6 (30s timeouts). All 13 UI adds, fourth refusal and exact DOM/domain count assertions preserved.
+blockers: hosted requalification remains required after independent review; no release approval.
+deviations: none; no runtime/artifact/baseline changes, no push/merge/deploy. Existing TASKS checkpoint and unrelated dirty files preserved.
+Self-review: scoped Code Health and AI QA pass; would ship this test navigation correction: yes. No new runtime handlers, schema, CSS or hard-rule paths. Evidence: ChronaSenseIncidentArchive/task061/outsider-scroll-root-cause.md. Existing TASK-061 status remains review.

@@ -127,18 +127,26 @@ async function openTaskForm(page) {
   return form;
 }
 
+async function submitTaskForm(form) {
+  const add = form.getByRole('button', { name: 'Add', exact: true });
+  // The long expanded tools page uses smooth scrolling. Finish navigation before
+  // clicking so repeated adds do not spend the test budget waiting for motion.
+  await add.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  await add.click();
+}
+
 async function addPriority(page, task) {
   const form = await openTaskForm(page);
   await form.locator('input[name="title"]').fill(task);
   await form.locator('select[name="kind"]').selectOption('priority');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await submitTaskForm(form);
 }
 
 async function addSecondaryTask(page, task) {
   const form = await openTaskForm(page);
   await form.locator('input[name="title"]').fill(task);
   await form.locator('select[name="kind"]').selectOption('task');
-  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await submitTaskForm(form);
 }
 
 async function seedThreePriorities(page, date = null) {
@@ -170,7 +178,7 @@ test('3 priorities fill the cap, a 4th is refused with an explicit message, and 
   // The 4th priority is REFUSED, and says what to do instead — never silently dropped.
   const fourth = await openTaskForm(page);
   await fourth.locator('input[name="title"]').fill('Fourth');
-  await fourth.getByRole('button', { name: 'Add', exact: true }).click();
+  await submitTaskForm(fourth);
   await expect(fourth).toContainText('Top 3 is already full');
   await fourth.getByRole('button', { name: 'Cancel' }).click();
 
