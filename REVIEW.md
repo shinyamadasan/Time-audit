@@ -1198,3 +1198,199 @@ the PC, and passes only with one entry, correct times on both devices and no "Ti
 plain phone reload. Non-blocking note fixed: `CLAUDE.md` and `AGENTS.md` no longer cite "north-star goal #3"; they
 point to the `docs/PROJECT.md` reliability principle (same red-zone rule, wording only).
 **Verdict: approved. Gate: `approved` (held)** — the doc governs a red-zone release; the owner merges.
+
+## TASK-062 review · 2026-12-03 · explicit archive of a superseded never-sent phone Start (branch task-062-phone-start-resolution, 2491b0a..01501be)
+
+Independent reviewer (claude2, review only; this account was used on owner approval relayed by the orchestrating thread).
+Scope: Standards + Spec + data preservation/ownership, plus the owner's added direction (stopped-PC case, S1, recurrence).
+Read: the TASK-062 contract (approved-local-correction-contract, qualification-metadata-scope), the full runtime diff
+(`accounting-command.js` `archiveSupersededStart`; `index.html` `projectSupersededOrdinaryStart`,
+`archiveSupersededOrdinaryStart` and the `renderTimeAckStatus` branch), the 24-case spec, ci.yml, CHANGELOG/TEST_REPORT.
+I checked the incident capture for field names and revisions only. No contents were copied.
+
+### Verdict: CHANGES REQUIRED. TASKS.md status should go back to `codex`; I left that to the coordinating thread. The gate stays `approved` (held, red zone) once the must-fixes pass.
+
+The running-PC path is sound. It preserves data, stays inside ownership and is narrow. Three defects block approval. The
+stopped-PC case is still a trap. A second future conflict on the same phone is refused for ever. The refusal message
+tells the user to start a PC timer. The owner has rejected all three outcomes.
+
+### What I ran (scratch copies under D:/t/rev062, nothing in the repo)
+- **New spec:** 24/24 pass at 01501be. Served with the 2491b0a runtime it fails 24/24, but only with
+  `ReferenceError: archiveSupersededOrdinaryStart is not defined`. That red proves the function is missing, not that
+  the trap exists. The earlier independent review covers the Keep-server failure.
+- **Mandatory suite** (`$MANDATORY_SPECS`, 1 worker): 520 passed, 0 failed (22.2 min).
+- **Checks:** `npm test` exit 0, `npm run lint` exit 0, `check:www-parity` OK (112 files). The root and www mirrors are
+  byte-identical.
+- **Pins recomputed independently:** `build-release-artifacts.mjs --skip-android` gives web tree `e3f64b8e…` at 2491b0a
+  (equal to the old pin) and `0287f07a…` at 01501be (equal to the new pin). For the bundle tree I took the
+  `git -c core.autocrlf=false archive <c> www` export plus the two empty Capacitor files. That method reproduces the old
+  pin `ffa26b71…` at 2491b0a and gives `031c1809…` at 01501be (equal to the new pin). The rules SHA is unchanged.
+  ci.yml changes only the spec list, the 496→520 count and the two pins. No gate, job or baseline changed, and
+  `ci-known-failures.json` and `firebase.rules.json` are untouched.
+- **Incident shape:** the real head passes every coordinator predicate: lone head, `phase: conflict`,
+  `ordinary-timer-source-changed`, `replannable: true`, `start-timer` with `ordinary {v:1, kind:'start'}`, 0 records and
+  0 effects, no proposal/attempts/dependsOn/authority/source, no history references, and only its own
+  `provisionalObserved` key (+17,474 ms). The peer is a running, non-focus timer at rev 48 > base rev 42, owned by
+  another device in the same room. Away was re-stamped inactive 46→52 with `ownerRoom`, and Break inactive 42→48 without
+  `ownerRoom`. Both pass the relaxed check. The phone's committed frame already follows the PC timer.
+
+### Data preservation and ownership (running PC): verified
+- **Order:** a pure dry-run projection runs first. Then the original operation and observation are written to the
+  IndexedDB archive and read back by exact equality. The local state is rechecked. A durable
+  `resolution: archive-unconfirmed-start` marker is saved with the evidence and `replannable: false`, so drain never
+  resends it. Then the existing permanent fence is written, read back authoritatively with an unchanged peer timer, the
+  state is rechecked, and one `commitProjection` (`fenced-reconciled`, `deliverEffects:false`, `settledWrites:{}`) runs.
+- **Failure handling:** every failure before the marker leaves the envelope byte-identical, which the spec asserts for 15
+  faults. Failures after the marker resume only from identical evidence. The original operation is never rebased, and
+  nothing in storage is cleared.
+- **History cut:** `cutHistory` never drops the record, because `op.resolution` is excluded and its id is pinned through
+  `provisionalObserved`.
+- **What the phone writes:** only `timeAckCancellations/<id>`. The tests assert that the PC timer, Away/Break and entries
+  are unchanged, and that the entry count is exactly 0/1/2.
+- **Account and device scoping:** the account is re-attached after every await. The page compares identity before any
+  toast or render. Lock and two-tab behaviour settle exactly once.
+- **Never landed:** the operation was never sealed (no proposal, no attempts). `namesOperation(raw)` rules out a receipt,
+  and the permanent fence prevents any later landing.
+- **Hard Rules:** no heartbeat, `doPing`, restore-order, `_todayRenderKey` or crash-IIFE code was touched. The projection
+  is applied through the existing `commitProjection` → `apply` path.
+
+### Away/Break relaxation: acceptable as written
+It accepts only `same(now, before)`, or: `now` inactive, `before` inactive, `ownerRoom` null or this account, and a
+strictly higher revision. These are refused:
+- an active Away/Break
+- a deleted state (`now == null`)
+- a revision rollback or an equal revision with different bytes (the `aux-rewound` case)
+- another account's room
+
+An inactive state carries no time (`accountingConfirmedFrame` derives `awayActive` only from `active === true`). Any
+Away time the PC logged would be an entry, and entries must match the server exactly. The phone writes no aux state, and
+the second projection after the fence re-checks aux, so an Away that turns active mid-flow is refused. It cannot accept
+a genuinely different live peer state.
+
+### Must-fix
+**M1 — the stopped-PC case is a permanent trap. Add one narrow branch, because the evidence is sufficient.**
+A real Stop (`storage.js` `buildTimerPublication` with `stopped:true`) writes `timer = {running:false, stopped:true,
+ownerDeviceId:null (absent in RTDB), lastTask:null, updatedBy:<stopping device>, ownerRoom, _csWrite{revision,
+operationId:S}}`. Stop-and-log and intentional recovery write the logged entry in the same staged patch, so the entry
+carries `_csWrite.operationId === S` (`validProposal` stamps every patch record with the operation id).
+
+Scratch probe at 01501be with that realistic shape: the phone hydrates the stopped timer and the PC entry, still offers
+"Archive unconfirmed attempt", and every press throws `peer-start-resolution-unproven`. The head stays in conflict, drain
+keeps it, and the only offers are a button that always fails and a toast saying to start a PC timer.
+
+The evidence proves what the owner asked:
+- (a) **Superseded:** the timer revision is higher than the Start's `timerBefore` revision (existing check), and
+  `updatedBy` is not this device.
+- (b) **Stopped and its session confirmed:** the server holds `stopped:true`, and a confirmed entry carries the same
+  operationId `S`. This proves the stop and its logged session were one atomic peer command. It does not prove the
+  stopping device was the session's owner, because a stopped record has no owner field. That proof is not needed: the
+  phone writes nothing but its fence.
+- (c) **Never landed:** same proof as the running case.
+
+Required change (`projectSupersededOrdinaryStart` only; the coordinator is unchanged):
+```js
+const timer = raw.timer || {}, stopId = timer._csWrite?.operationId;
+const peerRunning = timer.running === true && timer.mode !== 'focus'
+  && typeof timer.ownerDeviceId === 'string' && timer.ownerDeviceId !== operation.device;
+const peerStopped = timer.running === false && timer.stopped === true && timer.ownerDeviceId == null && timer.mode == null
+  && typeof timer.updatedBy === 'string' && !!timer.updatedBy && timer.updatedBy !== operation.device
+  && typeof stopId === 'string' && stopId !== operation.id
+  && Object.values(raw.entries || {}).some(e => e?._csWrite?.operationId === stopId && Number.isFinite(e.tsStart) && e.ts > e.tsStart);
+// replace `!raw.timer?.running || raw.timer.mode === 'focus' || raw.timer.ownerDeviceId === operation.device`
+// with `!(peerRunning || peerStopped)`; keep the ownerRoom, revision, aux, namesOperation and live-equality checks.
+```
+I applied this in a scratch copy. A stop with the entry archives (fence true, 1 entry, phone stopped). A stop without the
+entry is still refused, and the 24 existing cases still pass.
+
+Tests to add:
+- a realistic stop (shape above) with an entry stamped S → archived, exact entries, timer and aux unchanged (compare
+  with RTDB nulls stripped), fence true, survives a reload
+- the same stop with no entry → refused, envelope byte-identical, no fence
+- `updatedBy` equal to this device → refused
+- an entry stamped with a different op → refused
+- the stop arriving between the first inspect and the post-fence read → marker kept, and a retry completes
+
+Replace the current `stopped peer` case, whose `{...peer, running:false}` shape no real client writes.
+
+Still not provable, so it stays refused (I propose no weakening):
+- a stop that logs no entry (a session under 1 minute, or discard/reset)
+- a later re-stamp of the stopped timer by another operation
+- a peer on a version that does not co-stamp
+In these cases the server holds only "another device wrote a newer stopped timer". No confirmed artifact proves a peer
+session or its stop. **Missing evidence:** a confirmed record, written atomically with the stop, that names the stopped
+session. Covering it would need a data-model addition (for example a stop receipt). That is outside this task and is an
+owner decision.
+
+**M2 — after one archive, every later superseded Start on that phone is refused for ever.**
+Eligibility requires `Object.keys(state.provisionalObserved).every(key => key === id)`. Nothing removes
+`provisionalObserved` keys of settled operations (`commitProjection` keeps them, and `cutHistory` pins them).
+
+Scratch probe: archive one Start, let the peer stop, then make a second stale Start against a new peer timer. Before the
+second press, `provisionalObserved` holds both ids, and the press refuses (queue stays at 1). By code reading (not probed), any phone that ever had an
+observed offline Start that later landed normally is in the same position. The incident phone (one key) is unaffected
+today, but would be trapped by the next equivalent conflict.
+
+Fix the eligibility check. Do not prune storage:
+- allow other keys only when each belongs to a `state.history` operation in `local-applied` or `fenced-reconciled`
+- keep refusing keys that belong to queue, intake or source operations
+
+Test: two sequential occurrences on one page and after a reload, and a lingering key of a settled normal Start.
+
+**M3 — the copy must not steer recovery to "start a PC timer".**
+Both refusal toasts say "archive needs a confirmed running timer on the other device". Replace them with a neutral
+retained message, for example "Attempt retained; the other device's confirmed state is not proven yet. Use Check now,
+then try again." After M1, the stopped case resolves in the same click. If you need a separate message for the refused
+no-entry stop, name what is missing and do not tell the user to act on the PC.
+
+### Should-fix (non-blocking)
+- **Missing refusal tests:**
+  - a server record stamped with the Start's operation id (`namesOperation`, the "receipted" case in the contract)
+  - Focus active or `raw.timer.mode === 'focus'`
+  - a history record that names the id
+  - a real uid switch (the current case only bumps the generation)
+- **UI gate:** gate the status branch on `head.device === syncedDeviceId` and the head's uid. Today a lone head from an
+  old device id shows the archive button, which always refuses, and hides the generic recovery.
+- **Confirmation:** the fence is irreversible. A two-step confirm, matching Keep server's arm/confirm, would be
+  consistent.
+- **Second-tab toast:** when another tab has already archived the head, the second tab shows the refusal toast. Show
+  nothing, or "already archived", instead.
+- **CODEMAP:** CODEMAP.md does not list the three new functions. Claude owns CODEMAP.md and will add them after the
+  rework settles the line ranges.
+
+### Wider-suite outlier: daily-use-reliability S1 ("expired-timer recovery reopened ONLINE clears the heartbeat")
+**Conclusion: this is a test race that already exists on base. The diff does not cause it. The baseline is unchanged.**
+- **Mechanism:** `handleRecovery` is async. It awaits `stageAccountingObservation` → `coordinator.submit` → `drain`,
+  which takes the account Web Lock (`TimeAckCore.webLock`, which goes through the browser process). Only then does it
+  call `_stopHeartbeat`. The test reads `localStorage` right after `click()` with a non-retrying `toBeNull()`. The value
+  CI received, `1791939900003`, is exactly the heartbeat written at T0+5 min, so the handler had not finished yet.
+- **Reproduction:** with Web Lock grants delayed by 50 ms or 300 ms, S1 fails 6/6 on base and 6/6 on head, with the
+  same received value. With no injected delay at 4 workers it failed 1/6 on **base** and 0/6 on head.
+- **Load runs:** at 8 workers × 40 repeats × 2 rounds it passed 80/80 on base and 80/80 on head.
+- **CPU throttling does not reproduce it** (20× throttling: 0 premature reads on either). The cause is latency in the
+  browser-process lock, not renderer CPU.
+- **Relation to the diff:** the diff adds only synchronous work (one snapshot read) inside `renderTimeAckStatus`, which
+  this path calls. No await, no lock and no heartbeat code changed. Click→clear medians at cpu=1 and cpu=6 match within
+  noise.
+- **Recommended test fix** (separate task, not done here): `await expect.poll(() => state(page).then(s => s.heartbeat)).toBeNull()`.
+  F-2 and F-3 share the pattern.
+
+### Owner questions
+- **Case 1, PC timer running when the user presses:** correct and safe as built. The attempt is archived, the phone
+  follows the PC, and nothing is written except the fence.
+- **Case 2, PC timer already stopped:** a trap at 01501be. M1 adds a safe recovery for every stop that logged its
+  session. A stop with no entry stays refused, for the missing evidence stated in M1.
+- **Recurrence:** after M1–M3, the correction covers future lone never-sent Start conflicts against a running peer or a
+  logged peer stop, repeated occurrences, and reloads (a marked head resumes). It does not prevent the conflict, which
+  cannot be prevented offline. These cases still trap the phone, outside this contract:
+  - an offline Start **plus** a later offline Stop or other child (a queue of 2; descendants are excluded by contract).
+    This is the most likely real recurrence and needs its own owner-approved task.
+  - a peer in Focus, or Away/Break active (refused until it ends)
+  - a peer stop with no entry (M1)
+- **Stopped-PC open risk recommendation:** this is a must-fix, not acceptable. The workaround (start a PC timer) adds
+  artificial data and is rejected by the owner, and the evidence for a safe branch exists.
+
+### Reviewer changes
+None to code, tests or CI. Only this REVIEW.md entry. All scratch probes stayed in D:/t/rev062 (outside the repo).
+
+**Gate when the must-fixes pass:** `approved` (held). This is red zone: accounting command lifecycle, a permanent
+server fence, the entry/timer projection, and the AI Dev OS release pins. Never `done` or auto-merge.
