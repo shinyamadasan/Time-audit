@@ -668,7 +668,7 @@ for (const pcState of ['running', 'stopped-and-logged']) {
       return { pending: accountingCoordinator().snapshot().queue.map(op => `${op.input.ordinary?.kind || op.input.name}:${op.phase}`),
         status: el.hidden ? null : el.querySelector('span')?.textContent ?? el.textContent,
         following: { running, owner: running ? timerOwnerDeviceId : null },
-        archivedObservedAt: (await globalThis.AccountingHistoryArchive?.read(roomCode) || []).find(op => op.id === id)?.evidence?.provisionalObservedAt ?? null };
+        archivedObservedAt: (typeof AccountingHistoryArchive === 'object' && await AccountingHistoryArchive.read(roomCode) || []).find(op => op.id === id)?.evidence?.provisionalObservedAt ?? null };
     }, original.id);
     outcome.fence = await fenceOf(world, uid, original.id);
     expect.soft({ offered, ...outcome }).toEqual({ offered: ['Check now', 'Archive unconfirmed attempt'], pending: [], status: null,
