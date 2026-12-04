@@ -3299,7 +3299,7 @@ qualification-recovery-authorization-2026-12-03:
   Earlier HOLD/STOP is historical qualification evidence; this explicit owner instruction resumes work.
 
 ### TASK-062 - Investigate retained phone Start at 4:05 AM
-status: review
+status: codex
 owner: codex
 source: owner-direct
 priority: P1
