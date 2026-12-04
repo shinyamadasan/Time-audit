@@ -940,7 +940,10 @@
             || item.sourceId === id || item.source?.requestDependency === id || item.input?.sourceId === id)
           && !Object.hasOwn(state.droppedIds || {}, id)
           && Number.isSafeInteger(observedAt) && observedAt >= original.at
-          && Object.keys(state.provisionalObserved || {}).every(key => key === id);
+          // Observation keys of settled Starts stay pinned for ever (never pruned); they must not block a later
+          // occurrence. Any key of a queued, intake or source operation still refuses.
+          && Object.keys(state.provisionalObserved || {}).every(key => key === id || state.history.some(item => item.id === key
+            && (item.phase === 'local-applied' || item.phase === 'fenced-reconciled')));
         if (!eligible() || transport.enforcesAccounting !== true || transport.enforcesCancellation !== true
           || typeof transport.cancel !== 'function') return refuse();
         const evidence = resumed ? clone(operation.evidence) : { originalOperation: clone(original), provisionalObservedAt: observedAt,
