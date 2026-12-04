@@ -1394,3 +1394,191 @@ None to code, tests or CI. Only this REVIEW.md entry. All scratch probes stayed 
 
 **Gate when the must-fixes pass:** `approved` (held). This is red zone: accounting command lifecycle, a permanent
 server fence, the entry/timer projection, and the AI Dev OS release pins. Never `done` or auto-merge.
+
+## TASK-062 re-review (round 2) · 2026-12-03 · branch task-062-phone-start-resolution, a74ac51..c9c85ae (overall 2491b0a..c9c85ae)
+
+Independent reviewer (claude2, review only; this account was used on owner approval relayed by the orchestrating thread).
+Read: the TASK-062 contract, the round-1 must-fixes M1–M3 and should-fixes, the round-2 runtime diff (`accounting-command.js`
+eligibility; `index.html` `projectSupersededOrdinaryStart`, `archiveSupersededOrdinaryStart`, the `renderTimeAckStatus`
+branch), the 37-case spec, ci.yml, CODEMAP block, CHANGELOG/TEST_REPORT round 2. Incident files: field shapes only.
+Scratch work stayed in D:/t/rev062r2. Two temporary scratch specs were run in the worktree and deleted (the worktree is clean).
+
+### Verdict: APPROVED. Gate `approved` (held, red zone). TASKS.md TASK-062 status is set to `approved`. No must-fixes.
+
+M1–M3 are fixed as specified. Both owner cases are safe with the PC on the **live** build. Nothing else is written.
+
+### Live PC (2491b0a) Stop stamp: YES, verified by code and by a mixed-build emulator run
+- **Code at 2491b0a:** the Stop button calls `stopAndLog()` (index.html:307 and :7503). An ordinary running timer goes
+  to `captureOrdinaryTimer('stop')` (index.html:4634–4636). That function drafts the logged entry and the stopped timer
+  into ONE input (index.html:3863–3884, `extra:{stopped:true, lastTask:null, ownerRoom}`). The coordinator's
+  `validProposal` refuses any patch record not stamped with the operation id (accounting-command.js:459–462). So the
+  stopped timer and the entry it logs carry the same `_csWrite.operationId`.
+- **Mixed run:** the PC page was served the exported 2491b0a tree and the phone was served c9c85ae, against one RTDB
+  emulator. The PC pressed the real Stop (`stopAndLog()`) after 10 minutes. On the server:
+  - `timer {running:false, stopped:true, updatedBy:'peer-device', no owner/mode, rev 2, op S}`
+  - `entries/e_<ts> {_csWrite.operationId: S, rev 1, tsStart < ts}`
+  On the phone: status offered `Check now` and `Archive unconfirmed attempt`; arm → confirm gave "Attempt archived as
+  unconfirmed; following the other device"; queue empty; IndexedDB archive present; fence true; server timer and
+  entries byte-equal to what the PC wrote.
+  - The same result holds after the PC reloads (no re-stamp of the stopped timer or entry).
+  - PC still running: archived, and the phone follows the PC.
+- **Conclusion:** case 2 is NOT refused on the real devices. It resolves whenever the PC Stop logged its session and
+  that entry has not been edited since.
+
+### M1 stopped-peer branch: verified, including attempts to break it
+The predicate is exactly the round-1 evidence: running false, `stopped:true`, no owner or mode, `updatedBy` another
+device, Stop op ≠ the Start's id, and a confirmed entry with that same op id, a finite `tsStart` and `ts > tsStart`. The
+ownerRoom, revision, aux, `namesOperation` and post-fence live-equality checks are kept.
+
+Every refusal below left the envelope unchanged, wrote no fence, and showed the neutral toast.
+
+| Attempt | How it was checked | Result |
+|---|---|---|
+| Entry from an unrelated op | spec | refused |
+| Stop by this same device | spec | refused |
+| Stop with no entry | spec, and a live-build PC stop under 1 minute | refused |
+| Discard/reset on the live PC (`resetTimer`: stopped timer, no entry) | mixed run | refused |
+| Logged entry later **edited** on the live PC (entry re-stamped by the edit op) | mixed run | refused |
+| Logged entry later **deleted** on the live PC (entry re-stamped by the edit op) | mixed run | refused |
+| Stopped timer re-stamped by a later op | probe | refused |
+| Foreign `ownerRoom` | probe | refused; the phone also never commits that timer |
+| Revision rollback | revision check kept; round-1 `aux-rewound` case | still refused |
+| Account switch | spec | refused |
+| Stop landing between the first read and the post-fence read | spec | marker kept; the retry completes |
+
+### M2: verified
+- **Code:** other `provisionalObserved` keys pass only when a `state.history` record with that id is `local-applied`
+  or `fenced-reconciled`. Queued, intake and source work is still refused by the unchanged guards
+  (`queue.length === 1`, no captures, no failed captures, no sources, no effects). Any other key (an orphan, or an
+  operation in another phase) still blocks. Nothing is pruned or deleted: the diff changes only the predicate.
+- **Spec:** two sequential conflicts on one page both archive. Both evidence records read back from the envelope and
+  from IndexedDB, both fences are true, and the result is the same after a reload. A lingering key of a normally
+  landed Start does not block.
+
+### M3 and should-fixes: verified
+- **Copy:** the refusal toast is neutral ("Attempt retained; it can't be archived yet. Use Check now and try again.").
+  No copy points to the other device.
+- **Two-press confirm:** the first press only arms the action (no fence). The second press passes the rendered head id.
+- **UI gate:** the branch requires `head.device === me.device && head.uid === me.uid`. A head from an old device id
+  keeps Keep server version.
+- **Second tab:** gets "Attempt already archived as unconfirmed".
+- **Safety messages:** they still win, because `safetyHeld` is unchanged.
+- **Refusal tests:** the four added refusals (receipted, Focus peer, history naming the id, uid switch) pass. CODEMAP
+  now has the TASK-062 block.
+
+### Data preservation, ownership, isolation, entry counts: re-checked after round 2
+- **What the phone writes:** only `timeAckCancellations/<id>`, in every spec case and every mixed run. Timer, entries
+  and Away/Break are byte-equal to the peer's.
+- **No confirmed entry from the attempt.** Entry counts are exact: 0/1 in the spec cases, and 1 then 2 in the owner
+  scenario, where a later phone Start/Stop logs exactly one new entry.
+- **Evidence kept:** the original operation and the 17.474 s observation are kept in the history record and in
+  IndexedDB.
+- **Ownership checks are not weakened:** the running branch is unchanged, and the stopped branch requires another
+  device, this room and a newer revision.
+
+### ci.yml: verified
+Only these changed:
+- the mandatory spec list and count, 520 → 533 (`--list`: 533 tests in 12 files)
+- the comment
+- the two pins
+
+I recomputed the pins with my own script: `git archive <c> index.html www`, `computeClosure` + `sw.js` (web), and
+`www` + two empty Capacitor files (bundle).
+
+| Commit | Web tree | Bundle tree |
+|---|---|---|
+| 2491b0a | `e3f64b8e…` | `ffa26b71…` |
+| 01501be | `0287f07a…` | `031c1809…` |
+| c9c85ae | `031fcf0e…ebdb` | `f273c113…d328` |
+
+- The c9c85ae pins match ci.yml. The 2491b0a and 01501be values match the earlier pins, which validates the method.
+- The rules SHA `93f0a774…` is unchanged.
+- Jobs, gates, `WIDER_COUNT 1111`, `scripts/` and `firebase.rules.json` are unchanged.
+- The bundle pin is a proxy for the APK-extracted tree. Hosted CI must confirm it.
+
+### Runs (logs in D:/t/rev062r2)
+- **New spec at c9c85ae:** 37/37 and 37/37 (1.3 min each).
+- **Red at 2491b0a:** 36 failed / 1 passed. Most fail with a missing function, but both owner scenarios show the real
+  trap through the UI: `pending ["start:conflict"]`, offered `["Check now","Keep server version"]`, the generic
+  unconfirmed status, fence null, nothing archived.
+- **Red at 01501be:** 11 failed / 26 passed. The stopped-and-logged owner scenario shows the stopped-PC trap: Archive is
+  offered, the Start stays in conflict, the fence is null and the next Start/Stop returns false. The other failures are
+  the new copy, UI, M2 and gate cases.
+- **Mandatory suite:** 533 passed / 0 failed (23.5 min, 1 worker, run concurrently with other probes).
+- **`npm test`:** exit 0, 0 failures, 1 existing skip.
+- **Lint:** exit 0 (0 errors, 172 existing warnings).
+- **Parity:** 112 files byte-identical. The root and www runtime files are identical.
+- **Mixed-build runs:** 9 cases, all as described above.
+
+### Wider-suite outlier: `accounting-storage-durability` "failed capture shows the actual count…"
+**Conclusion: this is a test-harness race in the Chrome DevTools Protocol and Playwright that already exists on base.
+The app does not navigate and the Stop completes correctly. The diff cannot affect it. The baseline is unchanged.**
+
+**Reproduced on both, under the same load.** Base and head ran at the same time, each with `-g` on this test,
+6 workers, repeat-each:
+- 12 each: base 1/12 and head 1/12 failed, with the identical error at line 174
+  (`page.evaluate(() => stopAndLog())`).
+- Location-neutral, with both trees exported to D:, 30 each: base 1/30 and head 1/30.
+- Head served from C: failed somewhat more often (8/90 against 2/90 on D:). That is not significant (Fisher p≈0.1),
+  and it disappears when both run from the same disk.
+
+**Mechanism:**
+1. **The raw protocol error is not a navigation.** I ran with `DEBUG=pw:protocol`. The `Runtime.callFunctionOn
+   (awaitPromise:true)` for that evaluate returned `{"code":-32000,"message":"Promise was collected"}`.
+   Playwright 1.61's `rewriteError` (playwright-core coreBundle.js:35101–35102) turns every non-JS, non-session-closed
+   protocol error into "Execution context was destroyed, most likely because of a navigation."
+2. **No navigation happened.**
+   - The Playwright trace has no new document request and no frame event.
+   - After the error, the page still had a window marker set just before the call, with the same `timeOrigin` and URL.
+   - The after-failure snapshot is the same URL.
+3. **The app finished the Stop.** I watched the chain with weak-only instrumentation (FinalizationRegistry, which does
+   not change reachability). In all 4 instrumented failures (3 head, 1 base):
+   - `stopAndLog`, `captureOrdinaryTimer`, `coordinator.submit`/`drain`, every Web Lock request and every fetch
+     **resolved**.
+   - The Stop promise resolved `ok` about 470 ms after the call. V8 collected it only afterwards.
+   - `running` is false, and the account heartbeat key is gone, so `_stopHeartbeat` ran (Hard Rule 4 holds).
+
+   The protocol reported the awaited promise as collected even though the page settled it. This is a garbage-collection
+   race between the inspector's weak handle and delivery of the result, under the memory pressure of about 12 parallel
+   browsers. The Stop evaluate is the longest and most allocation-heavy await in this test, so it is the one that loses.
+4. **Why the diff cannot affect it.** The diff does not touch `stopAndLog`, `captureOrdinaryTimer`,
+   `ordinaryCaptureSettles`, `submit`/`drain`/`lock` or the transport. The only diff code on this path is the
+   synchronous superseded-head check in `renderTimeAckStatus`. That check is false here, because the head is a
+   page-held Start and not a conflict. It adds only one small `accountingIdentity()` clone; `snapshot()` was already
+   called at base.
+
+**Recommended test fix (separate task, not done here):** do not return the long Stop promise from `page.evaluate`.
+Start it, store its result on `window`, and use `expect.poll` to wait for the result.
+
+### Sub-cases that remain refused (correctly), with the missing evidence
+In all of them the phone keeps the Start, writes nothing and shows the neutral retained toast.
+
+| Sub-case | Missing evidence |
+|---|---|
+| A PC Stop that logged no entry: session under 1 minute, or Discard/reset (both verified with the live build) | A confirmed record, written atomically with the Stop, that names the stopped session |
+| A PC Stop whose logged entry was later edited or deleted on the PC (verified with the live build: the edit re-stamps the entry) | Any confirmed record that still carries the Stop's operation id. Only the Stop's own co-stamped record proves it, and it was overwritten |
+| A stopped timer re-stamped by a later operation | The Stop op id on the timer, matched by a co-stamped confirmed entry |
+| A stopped timer of another account room | Same-account ownership |
+| A stop written by this same device | A peer session (none exists) |
+| A peer in Focus, or Away/Break active | A settled inactive peer state; refused until it ends |
+| An offline Start **plus** a later offline child (a queue of 2) | Outside this contract; needs its own owner-approved task (the most likely real recurrence) |
+
+### Should-fix (non-blocking; owner decision)
+- **Refusal copy for permanent cases.** The same toast says "try again" even where a retry can never succeed: the
+  no-entry stop, an edited or deleted entry, a re-stamped timer. The owner asked that unsafe sub-cases stay refused
+  with the precise missing evidence. That evidence is recorded here and in TASKS.md, but the phone does not show it. A
+  distinct neutral message would avoid a pointless retry loop, for example: "Attempt retained; the other device's stop
+  has no logged session to confirm it." It must not suggest acting on the PC.
+- **Regression for the live-PC case.** Add a mixed-build owner scenario (PC served the 2491b0a runtime) to the spec,
+  so the live-PC Stop stamp is checked in CI and not only in this review. The PC may still be on the old cached build
+  when the recovery is run.
+- **Real-incident note.** The 4:05 AM case is case 1 (the PC was last confirmed running), which resolves. If the owner
+  stops the PC first, the archive also resolves, as long as the logged entry is not edited before the phone archives.
+
+### Reviewer changes
+This REVIEW.md entry, and TASK-062 `status: review` → `approved` in TASKS.md. No code, test or CI changes.
+
+**Gate: `approved` (held).** This is red zone: the accounting command lifecycle, a permanent server fence, the
+entry/timer projection, and the release pins. Not `done`, no auto-merge. The human merges after hosted CI (APK bundle
+tree) and the real phone/PC workflow (TASK-062 Phase 2). No push, merge, deploy or production access was done in this
+review.
