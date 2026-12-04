@@ -19,7 +19,7 @@ defaults:
     shell: bash
 
 env:
-  # Existing 490 accounting cases plus six retained-source/second-device sync regressions.
+  # Existing 490 accounting cases, six retained-source/second-device sync regressions and 37 TASK-062 superseded-Start cases.
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -32,12 +32,13 @@ env:
     tests/accounting-timeout-diagnostics.spec.js
     tests/accounting-first-start-upgrade.spec.js
     tests/legacy-second-device-sync.spec.js
-  MANDATORY_COUNT: 496
+    tests/accounting-superseded-start.spec.js
+  MANDATORY_COUNT: 533
   # Every other browser spec (74 files). Only failures recorded in scripts/ci-known-failures.json are tolerated; they are reported.
   WIDER_COUNT: 1111
-  # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules.
-  RELEASE_WEB_TREE: e3f64b8e617f11fad973d443134312ad7de7cf131c3158494306fe584b452ad4
-  RELEASE_BUNDLE_TREE: ffa26b711cadb8222768cb221216eb3daebf8f149beaf3caa605182016c288cc
+  # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 local candidate (2491b0a + accounting-command.js/index.html).
+  RELEASE_WEB_TREE: 031fcf0e254313d381a26211368b976ef187dac1a78c7e23be362326aad6ebdb
+  RELEASE_BUNDLE_TREE: f273c1139a1c004440f08634abe662aed3b2f71ee0c639eb649b3cc67f68d328
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

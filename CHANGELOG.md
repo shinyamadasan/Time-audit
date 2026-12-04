@@ -6113,3 +6113,56 @@ tests: planning-continuity 46/46 pass; target 6/6 pass under 3-worker load; unch
 blockers: hosted requalification remains required after independent review; no release approval.
 deviations: none; no runtime/artifact/baseline changes, no push/merge/deploy. Existing TASKS checkpoint and unrelated dirty files preserved.
 Self-review: scoped Code Health and AI QA pass; would ship this test navigation correction: yes. No new runtime handlers, schema, CSS or hard-rule paths. Evidence: ChronaSenseIncidentArchive/task061/outsider-scroll-root-cause.md. Existing TASK-061 status remains review.
+
+## TASK-062 — explicit archive of a superseded never-sent phone Start (branch: task-062-phone-start-resolution, base 2491b0a)
+changed:
+  - accounting-command.js `createCoordinator().archiveSupersededStart(id, {projectPeer, retain})` (new, exported beside `cancel`): under the account lock,
+    only for the lone queue head of this account/device that is an unsealed, never-attempted ordinary Start conflict `ordinary-timer-source-changed`
+    (no dependency/alias/proposal/attempts/authority/source/records/effects, no sources/effects/intake/page-held captures, no history reference,
+    only its own provisional observation). Order: dry-run peer projection → retain original operation + observation as evidence and read it back
+    → recheck → durable `resolution: archive-unconfirmed-start` marker (`replannable: false`, so no drain retries it) → existing permanent
+    cancellation fence → authoritative read (fence present, peer timer unchanged) → recheck → one `commitProjection` (`phase: fenced-reconciled`,
+    `authority: permanent-operation-fence`, `deliverEffects: false`, `settledWrites: {}`, `evidence`). Any failure leaves the head retained;
+    a marked head resumes only with identical evidence. Generic `cancel`/Keep server is unchanged.
+  - index.html [Accounting bridge]: `projectSupersededOrdinaryStart` (peer must be a running, non-focus, same-room timer owned by another device at a
+    newer revision than the Start's base; Away/Break equal or re-stamped inactive at a newer revision; no server record naming the operation; live
+    entries/redemptions/phone usage equal confirmed; no Away/Break/Focus/legacy/open Undo) and `archiveSupersededOrdinaryStart` (stores the evidence
+    in the existing `AccountingHistoryArchive` and reads it back; one attempt per page). `renderTimeAckStatus`: for that lone head it shows
+    "This Start conflicts with another device. Archive the attempt as unconfirmed evidence to follow its confirmed timer; no work time will be added."
+    with **Archive unconfirmed attempt** instead of Keep server version; safety messages still win; any other held command keeps the prior recovery.
+  - Correction of the inherited WIP (bcf5e65 → 87be0b4): the real account shows the PC re-stamping inactive awayState/breakState when it starts its
+    timer (only `_csWrite` differs), so the WIP's byte-equality guard would have refused the actual incident; now narrowly accepted (inactive + newer).
+  - www/ mirrors (byte parity); tests/accounting-superseded-start.spec.js (24 real-SDK emulator cases); .github/workflows/ci.yml registers it as
+    mandatory (496 → 520) and re-pins RELEASE_WEB_TREE/RELEASE_BUNDLE_TREE (rules unchanged).
+tests: see TEST_REPORT TASK-062. Focused 24/24 (red 24/24 on 2491b0a, 8/24 on the prior WIP); mandatory 520/520; npm test, lint, parity pass.
+blockers: none for review. Not done: CODEMAP.md function lists (outside this task's allowed files), hosted CI/APK build, real-phone resolution.
+deviations: no Firebase/rules/auth/storage-cleanup/homepage changes; no push/merge/deploy; Keep server not used.
+
+## TASK-062 round 2 — review must-fixes M1–M3 (branch: task-062-phone-start-resolution, bc611e9 → see TEST_REPORT)
+changed:
+  - M1 index.html `projectSupersededOrdinaryStart`: the peer may be (a) a running, non-Focus timer owned by another device, as before, or
+    (b) a peer Stop proven by its own logged session: `running:false`, `stopped:true`, no owner/mode, `updatedBy` another device, its `_csWrite`
+    Stop id ≠ the Start's id, and a confirmed entry (`tsStart` finite, `ts > tsStart`) stamped with the same Stop id (one atomic peer command).
+    The same-room, newer-revision, Away/Break, `namesOperation` and live-equality checks are unchanged. A stop with no such entry stays refused.
+  - M2 accounting-command.js `archiveSupersededStart` eligibility: other `provisionalObserved` keys no longer refuse when each belongs to a
+    `state.history` operation in `local-applied` or `fenced-reconciled`; keys of queued, intake or source operations still refuse. No storage
+    is pruned or cleared.
+  - M3 neutral refusal toast "Attempt retained; it can't be archived yet. Use Check now and try again." (no instruction to act on another device);
+    a second tab whose head was already archived by another tab shows "Attempt already archived as unconfirmed".
+  - Should-fixes: status archive branch gated on `head.device === syncedDeviceId` and the head's uid (another device id keeps the generic
+    recovery); the button arms first ("Archive unconfirmed attempt" → "Confirm archive attempt") because the fence is permanent; the page passes
+    the head id it rendered for; CODEMAP.md TASK-062 block lists the three functions.
+  - tests/accounting-superseded-start.spec.js 24 → 37 cases: logged peer Stop archives (+reload); three refused Stops (no entry, stopped by this
+    device, entry of another op); Stop landing between reads (marker kept, retry completes); two sequential conflicts on one phone (+reload);
+    lingering key of a normally landed Start; refusals receipted / focus peer / history names id / uid switch; other-device head; two owner
+    scenarios through the status UI with a real second page as the PC (running; stopped-and-logged, then phone Start/Stop logs). The unrealistic
+    `{...peer, running:false}` stopped case is replaced.
+  - www/ mirrors resynced (the interrupted builder had left www/index.html behind the root); .github/workflows/ci.yml MANDATORY_COUNT 520 → 533
+    and RELEASE_WEB_TREE/RELEASE_BUNDLE_TREE re-pinned (rules SHA, jobs, gates, baseline unchanged).
+  - Continuation note: the inherited uncommitted diff (backup round2-snapshot/uncommitted.diff) was reviewed; one broken spec edit (duplicate
+    `const RETAINED`, lost `toasts` helper) was repaired, and the owner-scenario archive lookup reads the page-scope const.
+tests: see TEST_REPORT TASK-062 round 2.
+blockers: none for review. Still refused by design (missing evidence: a confirmed record, written atomically with the Stop, that names the stopped
+  session): a peer Stop that logged no entry, a stopped timer later re-stamped by another operation, a peer that does not co-stamp. Not done: hosted
+  CI, APK build, real-device resolution.
+deviations: no Firebase/rules/auth/storage-cleanup/baseline changes; no push/merge/deploy; Keep server not used.

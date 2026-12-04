@@ -914,6 +914,68 @@
         return { ...result, capturedId: operation.id, ownApplied, ownSettled: ownApplied || elided.has(operation.id) || nowhere };
       });
     }
+    // Explicit only: retain the never-sent attempt before fencing or projecting peer state.
+    function archiveSupersededStart(id, { projectPeer, retain }) {
+      const context = clone(identity());
+      if (!context) return Promise.resolve({ status: 'detached', retained: true });
+      return lock(context.owner, async () => {
+        const refuse = () => ({ status: 'start-archive-unconfirmed', retained: true });
+        if (!attached(context)) return refuse();
+        let state = load(context.owner), operation = state.queue[0];
+        const resumed = operation?.resolution === 'archive-unconfirmed-start';
+        const original = resumed ? operation.evidence?.originalOperation : operation;
+        const observedAt = state.provisionalObserved?.[id] ?? original?.at;
+        const eligible = () => attached(context) && operation?.id === id
+          && operation.device === context.device && operation.uid === context.uid
+          && original?.phase === 'conflict' && original.reason === 'ordinary-timer-source-changed'
+          && original.replannable === true && original.input.ordinary?.kind === 'start'
+          && original.input.ordinary.v === 1 && original.input.name === 'start-timer'
+          && !original.dependsOn && !original.aliasOf && !original.proposal
+          && !Object.hasOwn(original, 'attempts') && !original.authority && !original.source
+          && !original.evidence && !original.resolution
+          && !original.input.records?.length && !original.input.effects?.length
+          && state.queue.length === 1 && !state.sources?.length && !state.effects?.length
+          && !captures(context.owner).length && !failedCaptures(context.owner).length
+          && !state.history.some(item => item.id === id || item.dependsOn === id || item.aliasOf === id
+            || item.sourceId === id || item.source?.requestDependency === id || item.input?.sourceId === id)
+          && !Object.hasOwn(state.droppedIds || {}, id)
+          && Number.isSafeInteger(observedAt) && observedAt >= original.at
+          // Observation keys of settled Starts stay pinned for ever (never pruned); they must not block a later
+          // occurrence. Any key of a queued, intake or source operation still refuses.
+          && Object.keys(state.provisionalObserved || {}).every(key => key === id || state.history.some(item => item.id === key
+            && (item.phase === 'local-applied' || item.phase === 'fenced-reconciled')));
+        if (!eligible() || transport.enforcesAccounting !== true || transport.enforcesCancellation !== true
+          || typeof transport.cancel !== 'function') return refuse();
+        const evidence = resumed ? clone(operation.evidence) : { originalOperation: clone(original), provisionalObservedAt: observedAt,
+          disposition: 'archived-unconfirmed-attempt' };
+        if (evidence.provisionalObservedAt !== observedAt) return refuse();
+        if (resumed && !same(operation, { ...clone(original), evidence, resolution: 'archive-unconfirmed-start', replannable: false })) return refuse();
+        const archived = { ...clone(original), evidence, resolution: 'archive-unconfirmed-start' };
+        const before = clone(state);
+        let raw = await inspect(context);
+        let projection = await projectPeer(clone(raw), clone(original), clone(state.committed));
+        validateProjection(clone(projection), context.owner);
+        if (!await retain(context.owner, clone(archived))) return refuse();
+        // Intake writers do not take this lock. Recheck all local facts after every async boundary.
+        state = load(context.owner); operation = state.queue[0];
+        if (!same(state, before) || !eligible()) return refuse();
+        if (!resumed) update(state, operation, { resolution: 'archive-unconfirmed-start', evidence,
+          replannable: false });
+        const fencedState = clone(state), peerTimer = clone(raw.timer);
+        try { await transport.cancel(context.owner, id); } catch { /* authoritative read decides */ }
+        raw = await inspect(context);
+        if (raw.timeAckCancellations?.[id] !== true || !same(raw.timer, peerTimer)) return refuse();
+        projection = await projectPeer(clone(raw), clone(original), clone(state.committed));
+        validateProjection(clone(projection), context.owner);
+        state = load(context.owner); operation = state.queue[0];
+        if (!same(state, fencedState) || !eligible()) return refuse();
+        const generation = commitProjection(state, operation, projection, context, {
+          phase: 'fenced-reconciled', deliverEffects: false, effectName: 'archive-unconfirmed-start',
+          authority: 'permanent-operation-fence', settledWrites: {}, evidence,
+        });
+        return { status: 'start-archived', id, generation, retained: false };
+      });
+    }
     function cancel(id) {
       const context = clone(identity());
       if (!context) return Promise.resolve({ status: 'detached', retained: true });
@@ -967,7 +1029,7 @@
       });
     }
     return { capture, failedCaptureCount, failedCaptures, reserveSource: (input, options) => capture(input, { ...options, source: true }), completeSource,
-      submit, drain, cancel, runEffects, restore, snapshot, observeProvisional, captures: owner => clone(captures(owner)),
+      submit, drain, cancel, archiveSupersededStart, runEffects, restore, snapshot, observeProvisional, captures: owner => clone(captures(owner)),
       stuckCaptures: () => pruneStuck().map(clone) };
   }
   root.AccountingCommand = { VERSION, PROTOCOL, BASE, INTAKE, DIGEST_V, clone, pathValue, pathAllowed, createCoordinator,

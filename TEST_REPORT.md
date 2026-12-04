@@ -4365,3 +4365,65 @@ production (read-only, names/booleans only): active f7f96ac1 at 100%, exact 8-bi
   distinct from owner, deploy gate accepts live values, HMAC secret and OAUTH_KV unchanged; combined value fingerprint
   b2eda994b4d8f524. Live 401 challenge and protected-resource scopes = chronasense:read (pre-TASK-040).
 not run: deploy, live consent, live Claude reconnect, any production write (owner-gated, see TASK_040_RELEASE.md).
+
+## TASK-062 · 2026-12-03 · explicit archive of a superseded never-sent phone Start
+suite: tests/accounting-superseded-start.spec.js (real Firebase SDK + local RTDB emulator, synthetic data only); mandatory accounting suite
+  ($MANDATORY_SPECS, one worker); wider browser suite (75 other spec files, 3 workers) judged by scripts/ci-test-report.mjs legacy 1111;
+  npm test; npm run lint; npm run check:www-parity.
+red→green: same 24-case spec served with runtime from deployed 2491b0a (index.html 3cf21628…, accounting-command.js 01150d6f…): 24 failed / 0 passed.
+  Served with the inherited WIP bcf5e65: 8 failed / 16 passed (every success path; the exact-equality Away/Break guard refuses the real PC
+  re-stamp). Current: 24/24 passed; repeat-each=2 48/48; two-tab case repeat-each=3 3/3.
+coverage: stale phone Start + running PC-owned timer (+ inactive Away/Break re-stamped by the peer) → explicit action → original operation and
+  17.474 s observation archived (IndexedDB read back) and kept in the envelope history record, fence true, phone follows PC timer and task text,
+  PC timer/Away/Break/entries unchanged, no entry from the attempt; reload; history cut never drops it; afterwards ordinary Start/Stop logs exactly
+  one new entry (2 total). Refusals with byte-identical envelope and no fence: archive write/read failure, child, intake, effect/source, sealed,
+  attempted, wrong device, wrong head, sent, quota, page-held, account switch, active Away, rewound Away revision, stopped peer. Lost fence reply,
+  fence read failure, peer race, archive race (each resumes after reload with one record/one archive row); offline refusal then reconnect; two tabs
+  settle exactly once; UI offers only "Archive unconfirmed attempt" (not Keep server) and nothing retires without the click.
+result: mandatory 520 passed / 0 failed / 0 flaky (23.4 min). npm test exit 0 (node:test 2580 pass, 0 fail, 1 skipped; 455/455 standalone);
+  lint exit 0; parity 112 files byte-identical. Wider: 1111 ran, 811 passed, 300 failed = 297 known baseline + 2 history-only + 1 outside baseline:
+  daily-use-reliability S1 "expired-timer recovery reopened ONLINE clears the heartbeat" (heartbeat still set right after the click under load).
+  It does not touch the changed code paths; it passed 10/10 isolated (1 worker), 10/10 (3 workers), and in a whole-file rerun (judged: 0 outside
+  baseline, 22 known). Recorded, not waived; hosted CI must confirm. 17 baseline tests now pass.
+pins: RELEASE_WEB_TREE 0287f07a…e37f (build-release-artifacts --skip-android at dcbe99d, 112 files, only the two runtime files differ);
+  RELEASE_BUNDLE_TREE 031c1809…f456 derived from the same blobs + two empty Capacitor files (method reproduces prior pin ffa26b71… at 2491b0a);
+  rules unchanged. Not an APK build.
+untested: hosted CI, real Android build, real phone/PC workflow (no device or Firebase access in this task).
+evidence: D:/ChronaSenseQualificationEvidence/20261203-task062/ (focused-*.log, red-against-base-2491b0a.log, red-against-prior-wip-bcf5e65.log,
+  mandatory-accounting.log, wider.log/json, wider-judged.log, outsider-s1-rerun-*.log, daily-use-reliability-rerun.log, npm-test.log, lint.log,
+  parity.log, release-web-dcbe99d/, bundle-tree-derived.txt).
+
+## TASK-062 round 2 · 2026-12-03 · review must-fixes M1–M3 (stopped peer, later occurrences, neutral copy)
+suite: tests/accounting-superseded-start.spec.js (37 cases, real Firebase SDK + local RTDB emulator, synthetic data only); mandatory accounting
+  suite ($MANDATORY_SPECS, 12 files, one worker); wider browser suite (scripts/ci-run-wider.mjs 1 1, judged by ci-test-report.mjs legacy 1111);
+  npm test; npm run lint; npm run check:www-parity.
+red→green (same 37-case spec, runtime swapped via TASK062_BASE_RUNTIME):
+  - deployed 2491b0a (index.html 3cf21628…, accounting-command.js 01150d6f…): 36 failed / 1 passed (the other-device-head gate test, which base
+    satisfies trivially). Both owner scenarios fail through the status UI with the trap: pending ["start:conflict"], offered
+    ["Check now","Keep server version"], status "Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for
+    confirmation.", fence null, nothing archived.
+  - prior candidate 01501be: 11 failed / 26 passed. Stopped-and-logged owner scenario shows the stopped-PC trap: "Archive unconfirmed attempt" is
+    offered but the Start stays pending (start:conflict, fence null) and the phone's next Start/Stop return false (logging paused). Also red: the
+    logged-stop, refused-stop texts, stop race, two occurrences, lingering key, other-device gate, arm/confirm and second-tab toast cases.
+  - head: 37/37 (run 1, 1.1 min) and 37/37 (run 2, 1.2 min).
+coverage added: logged peer Stop (timer + entry stamped by one Stop) → archived, exact timer/entries/Away/Break unchanged, fence true, survives
+  reload; refused with byte-identical envelope and no fence: Stop with no entry, Stop with updatedBy = this device, entry stamped by another op;
+  Stop landing between the first read and the post-fence read → marker kept, retry completes; two sequential conflicts on one phone → both
+  archived, both evidence records read back from the envelope and IndexedDB, also after reload; a lingering observation key of a normally landed
+  Start does not block; receipted / Focus peer / history naming the id / uid switch refused; a head from another device id keeps the generic
+  recovery; two tabs → one "Attempt already archived as unconfirmed", one archive; owner scenarios with a real second page as the PC (running;
+  stopped-and-logged then a new phone Start/Stop logs exactly one more entry).
+result: mandatory 533 passed / 0 failed / 0 flaky (22.5 min). npm test exit 0 (node:test 2580 pass, 0 fail, 1 skipped); lint exit 0 (0 errors,
+  172 existing warnings); parity 112 files byte-identical.
+  Wider: 1111 ran, 811 passed, 300 failed = 297 known baseline + 2 history-only + 1 outside baseline:
+  accounting-storage-durability "failed capture shows the actual count and retries the exact facts without a second press" (page.evaluate
+  "Execution context was destroyed" at stopAndLog after a 45 s polled retry, 37.7 s under 3-worker load). Its queue head is a page-held Start
+  (not a conflict), so the TASK-062 branch does not apply. Reruns: isolated 10/10, whole file 3 workers × 3 = 21/21. Recorded, not waived;
+  hosted CI must confirm. 17 baseline tests now pass. Round 1's S1 outsider did not recur.
+pins: RELEASE_WEB_TREE 031fcf0e…ebdb (build-release-artifacts --skip-android --commit 567989e; the same method gives the prior 0287f07a… at
+  01501be); RELEASE_BUNDLE_TREE f273c113…d328 (git -c core.autocrlf=false archive <c> www + two empty Capacitor files, 114 files; the method
+  reproduces ffa26b71… at 2491b0a and 031c1809… at 01501be). Rules SHA unchanged. MANDATORY_COUNT 520 → 533 (--list: 533 tests in 12 files).
+untested: hosted CI, real Android build, real phone/PC workflow (no device or Firebase access).
+evidence: D:/ChronaSenseQualificationEvidence/20261203-task062/round2/ (inherited-uncommitted-at-start.diff, head-focused-try1.log,
+  red-base-2491b0a.log, red-prev-01501be.log, runtime-01501be/, head-green-run1.log, head-green-run2.log, mandatory-accounting.log, wider.log,
+  wider.json, wider-judged.log, outsider-isolated-x10.log, outsider-file-3w-x3.log, npm-test.log, lint.log, parity.log).

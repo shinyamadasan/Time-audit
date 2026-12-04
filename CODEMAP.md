@@ -101,6 +101,19 @@ Versioned tests: `tests/accounting-focus-authority-v1.spec.js`; originals and fa
 Governed generation `20261031-task039-focus-authority-v1`. This supersedes the acceptance STOP below
 only for this bounded amendment; full G1–G9/release remain incomplete. Guardian NOT RUN / NOT PASSED.
 
+## TASK-062 superseded never-sent phone Start — explicit archive
+
+- `accounting-command.js` `archiveSupersededStart(id, { projectPeer, retain })` (coordinator, under the
+  account Web Lock): lone never-sealed `start-timer` head in `ordinary-timer-source-changed` conflict →
+  retain original operation + provisional observation (read back) → durable `archive-unconfirmed-start`
+  marker → permanent fence → authoritative re-read → one `fenced-reconciled` projection. Observation keys
+  of settled (`local-applied`/`fenced-reconciled`) history operations do not block a later occurrence.
+- index.html (near `accountingConfirmedFrame`, ~3438–3510): `projectSupersededOrdinaryStart()` proves the
+  peer superseded the Start — a running non-Focus peer timer, or a peer Stop whose confirmed entry carries
+  the same Stop operation id — then projects the confirmed frame; `archiveSupersededOrdinaryStart(headId)`
+  is the page action (arm/confirm button in `renderTimeAckStatus()`, gated on this device and account).
+  Tests: `tests/accounting-superseded-start.spec.js`.
+
 ## TASK-039 unified accounting — local O1 checkpoint, blocked Focus acceptance
 
 October 30: the owner approved O1, resolving the prior ordinary offline acceptance conflict.

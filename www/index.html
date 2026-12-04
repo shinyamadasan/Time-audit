@@ -3434,6 +3434,76 @@ function accountingAcceptedUndo(operation) {
   return undo;
 }
 
+// TASK-062: separate explicit disposition; generic Keep server guards stay unchanged.
+function projectSupersededOrdinaryStart(raw, operation, committed) {
+  validateOrdinaryAccounting(operation);
+  const input = operation.input, same = TimeAckCore.same, live = captureAccountingFrame();
+  const revision = value => value?._csWrite?.revision || 0;
+  // Starting its timer, the peer re-stamps inactive Away/Break. Inactive states hold no time; active ones stay refused.
+  const auxSuperseded = (now, before) => same(now || null, before || null) || !!now && !now.active && !before?.active
+    && (now.ownerRoom == null || now.ownerRoom === operation.owner) && revision(now) > revision(before);
+  // Superseded by a peer: its running (non-focus) timer, or its Stop proven by the confirmed entry the same Stop
+  // operation logged (one atomic peer command). A stop with no such entry proves no peer session: refused.
+  const timer = raw.timer || {}, stopId = timer._csWrite?.operationId;
+  const peerRunning = timer.running === true && timer.mode !== 'focus'
+    && typeof timer.ownerDeviceId === 'string' && timer.ownerDeviceId !== operation.device;
+  const peerStopped = timer.running === false && timer.stopped === true && timer.ownerDeviceId == null && timer.mode == null
+    && typeof timer.updatedBy === 'string' && !!timer.updatedBy && timer.updatedBy !== operation.device
+    && typeof stopId === 'string' && stopId !== operation.id
+    && Object.values(raw.entries || {}).some(e => e?._csWrite?.operationId === stopId && Number.isFinite(e.tsStart) && e.ts > e.tsStart);
+  if (window._accountingLegacyLoadError || timeAckOpenOperation()
+    || typeof focusCaptureIsPaused === 'function' && focusCaptureIsPaused()
+    || window._accountingSourcesSeen?.size !== 4
+    || input.before.running || input.before.focus || input.after.focus
+    || input.before.awayActive || input.after.awayActive || input.before.breakActive || input.after.breakActive
+    || input.timerBefore?.running || !(peerRunning || peerStopped) || timer.ownerRoom !== operation.owner
+    || !(timer._csWrite?.revision > (input.timerBefore?._csWrite?.revision || 0))
+    || !auxSuperseded(raw.awayState, input.auxBefore.awayState)
+    || !auxSuperseded(raw.breakState, input.auxBefore.breakState)) throw Error('peer-start-resolution-unproven');
+  const namesOperation = value => value && typeof value === 'object' &&
+    (value._csWrite?.operationId === operation.id || Object.values(value).some(namesOperation));
+  if (namesOperation(raw)) throw Error('start-receipt-identity-ambiguous');
+  validateAccountingFrame(live, operation.owner);
+  if (!same(live.physicalEntries, raw.entries || {})
+    || !accountingFieldUnchanged('focusRedemptions', live.focusRedemptions, Object.values(raw.focusRedemptions || {}))
+    || live.focus || live.awayActive || live.breakActive) throw Error('additional-facts-need-resolution');
+  if (!committed || !same(live.phoneUsage, committed.value.phoneUsage)) throw Error('auxiliary-facts-need-resolution');
+  return accountingConfirmedFrame(raw, live, operation.owner, true);
+}
+async function archiveSupersededOrdinaryStart(headId = null) {
+  const coordinator = _accountingCoordinator, context = cloneUndoValue(accountingIdentity());
+  if (!coordinator || !context || archiveSupersededOrdinaryStart.busy) return;
+  archiveSupersededOrdinaryStart.busy = true; // one explicit attempt at a time per page
+  // Neutral and truthful: never steer recovery toward creating time on another device.
+  const retained = 'Attempt retained; it can\'t be archived yet. Use Check now and try again.';
+  let id = null;
+  // Another tab may already have archived this head: say so instead of reporting a refusal.
+  const refusal = () => {
+    try {
+      const state = coordinator.snapshot();
+      if (id && !state.queue.some(op => op.id === id)
+        && state.history.some(op => op.id === id && op.resolution === 'archive-unconfirmed-start')) return 'Attempt already archived as unconfirmed';
+    } catch { /* storage unreadable: report the retained attempt */ }
+    return retained;
+  };
+  try {
+    id = headId || coordinator.snapshot().queue[0]?.id || null; // the head the button was rendered for
+    const result = await coordinator.archiveSupersededStart(id, {
+      projectPeer: projectSupersededOrdinaryStart,
+      retain: async (owner, record) => {
+        await AccountingHistoryArchive.store(owner, [record]);
+        return (await AccountingHistoryArchive.read(owner)).some(item => item.id === record.id && TimeAckCore.same(item, record));
+      }
+    });
+    if (!TimeAckCore.same(context, accountingIdentity())) return;
+    showToast(result.status === 'start-archived' ? 'Attempt archived as unconfirmed; following the other device' : refusal());
+  } catch {
+    if (TimeAckCore.same(context, accountingIdentity())) showToast(refusal());
+  } finally {
+    archiveSupersededOrdinaryStart.busy = false;
+    if (TimeAckCore.same(context, accountingIdentity())) renderTimeAckStatus();
+  }
+}
 function reconcileAccountingServer(raw, operation) {
   // Keep server version for a previous version's caches, a held read, or a scheduled block that was never sent:
   // the server copy is the record (P4: device-only data may be discarded).
@@ -4256,7 +4326,30 @@ function renderTimeAckStatus(override = null) {
     let hasCommand = false;
     try { hasCommand = !focusPaused && (_accountingCoordinator?.snapshot().queue.length
       || accountingCapturedCommands(_accountingCoordinator, roomCode).length); } catch { /* keep recovery visible when storage cannot be read */ }
-    if (!pageHeld && !window._accountingLegacyLoadError && hasCommand) el.append(keep);
+    // TASK-062: a never-sent Start superseded by another device's timer. Keep server version cannot settle it
+    // (its guards refuse the newer account timer after fencing), so it is not offered here. Safety messages above win.
+    let supersededStart = false, supersededId = null;
+    try {
+      const queue = _accountingCoordinator?.snapshot().queue || [], head = queue[0], me = accountingIdentity();
+      // Only a lone head of this device and account; any other held command keeps the generic recovery exactly as before.
+      supersededStart = queue.length === 1 && !!me && head.device === me.device && head.uid === me.uid && (head.resolution === 'archive-unconfirmed-start' || head.input.ordinary?.kind === 'start' && head.phase === 'conflict'
+          && head.reason === 'ordinary-timer-source-changed' && head.replannable === true && !head.proposal && !head.dependsOn);
+      supersededId = supersededStart ? head.id : null;
+    } catch {}
+    const safetyHeld = pageHeld || window._accountingLegacyLoadError || legacy || focusPaused || accountingTransportRefused();
+    if (supersededStart && !safetyHeld) {
+      text.textContent = 'This Start conflicts with another device. Archive the attempt as unconfirmed evidence to follow its confirmed timer; no work time will be added.';
+      const archive = document.createElement('button');
+      archive.type = 'button'; archive.className = 'btn sm ghost'; archive.textContent = 'Archive unconfirmed attempt';
+      archive.disabled = !!archiveSupersededOrdinaryStart.busy;
+      // The fence is permanent: arm, then confirm (as Keep server version does).
+      let armedArchive = false;
+      archive.onclick = () => {
+        if (!armedArchive) { armedArchive = true; archive.textContent = 'Confirm archive attempt'; return; }
+        archive.disabled = true; archiveSupersededOrdinaryStart(supersededId);
+      };
+      el.append(archive);
+    } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand) el.append(keep);
     return;
   }
   const op = override || (roomCode ? timeAckOpenOperation() : null);
