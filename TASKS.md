@@ -3299,7 +3299,7 @@ qualification-recovery-authorization-2026-12-03:
   Earlier HOLD/STOP is historical qualification evidence; this explicit owner instruction resumes work.
 
 ### TASK-062 - Investigate retained phone Start at 4:05 AM
-status: codex
+status: review
 owner: codex
 source: owner-direct
 priority: P1
@@ -3461,6 +3461,13 @@ implementation-checkpoint-2026-12-03:
   timer: a stopped peer is refused (button offered, refusal toast) — owner decision if that case must also be covered.
   Focused 24/24 (red base24/24, prior WIP8/24); mandatory520/520; npm test/lint/parity pass; wider 1 outsider (S1 heartbeat,
   passes isolated/file rerun). CODEMAP function lists not updated (outside allowed files). See CHANGELOG/TEST_REPORT TASK-062.
+review-round2-checkpoint-2026-12-03:
+  M1 stopped peer accepted only when its Stop is proven by a confirmed entry stamped with the same Stop op (updatedBy another device); M2
+  settled-history observation keys no longer block a later occurrence (no pruning); M3 neutral toast "Attempt retained; it can't be archived
+  yet. Use Check now and try again."; arm/confirm, device+uid gate, second-tab toast, CODEMAP block. Focused 37/37 x2 (red: base 36/37 failed
+  with UI trap, 01501be 11 failed incl. stopped-PC trap); mandatory 533/533; npm test/lint/parity pass; wider 1 outsider (storage-durability
+  failed-capture, navigation under load; 10/10 isolated, 21/21 file). Still refused: peer Stop with no logged entry, re-stamped stopped timer,
+  non-co-stamping peer (missing a confirmed record written atomically with the Stop naming the session). See CHANGELOG/TEST_REPORT round 2.
 
 <!-- Paste new tasks above this line. -->
 
