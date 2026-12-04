@@ -3470,7 +3470,7 @@ function projectSupersededOrdinaryStart(raw, operation, committed) {
   if (!committed || !same(live.phoneUsage, committed.value.phoneUsage)) throw Error('auxiliary-facts-need-resolution');
   return accountingConfirmedFrame(raw, live, operation.owner, true);
 }
-async function archiveSupersededOrdinaryStart() {
+async function archiveSupersededOrdinaryStart(headId = null) {
   const coordinator = _accountingCoordinator, context = cloneUndoValue(accountingIdentity());
   if (!coordinator || !context || archiveSupersededOrdinaryStart.busy) return;
   archiveSupersededOrdinaryStart.busy = true; // one explicit attempt at a time per page
@@ -3487,7 +3487,7 @@ async function archiveSupersededOrdinaryStart() {
     return retained;
   };
   try {
-    id = coordinator.snapshot().queue[0]?.id || null;
+    id = headId || coordinator.snapshot().queue[0]?.id || null; // the head the button was rendered for
     const result = await coordinator.archiveSupersededStart(id, {
       projectPeer: projectSupersededOrdinaryStart,
       retain: async (owner, record) => {
@@ -4328,12 +4328,13 @@ function renderTimeAckStatus(override = null) {
       || accountingCapturedCommands(_accountingCoordinator, roomCode).length); } catch { /* keep recovery visible when storage cannot be read */ }
     // TASK-062: a never-sent Start superseded by another device's timer. Keep server version cannot settle it
     // (its guards refuse the newer account timer after fencing), so it is not offered here. Safety messages above win.
-    let supersededStart = false;
+    let supersededStart = false, supersededId = null;
     try {
       const queue = _accountingCoordinator?.snapshot().queue || [], head = queue[0], me = accountingIdentity();
       // Only a lone head of this device and account; any other held command keeps the generic recovery exactly as before.
       supersededStart = queue.length === 1 && !!me && head.device === me.device && head.uid === me.uid && (head.resolution === 'archive-unconfirmed-start' || head.input.ordinary?.kind === 'start' && head.phase === 'conflict'
           && head.reason === 'ordinary-timer-source-changed' && head.replannable === true && !head.proposal && !head.dependsOn);
+      supersededId = supersededStart ? head.id : null;
     } catch {}
     const safetyHeld = pageHeld || window._accountingLegacyLoadError || legacy || focusPaused || accountingTransportRefused();
     if (supersededStart && !safetyHeld) {
@@ -4345,7 +4346,7 @@ function renderTimeAckStatus(override = null) {
       let armedArchive = false;
       archive.onclick = () => {
         if (!armedArchive) { armedArchive = true; archive.textContent = 'Confirm archive attempt'; return; }
-        archive.disabled = true; archiveSupersededOrdinaryStart();
+        archive.disabled = true; archiveSupersededOrdinaryStart(supersededId);
       };
       el.append(archive);
     } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand) el.append(keep);
