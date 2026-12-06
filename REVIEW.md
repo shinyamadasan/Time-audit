@@ -1950,3 +1950,114 @@ would fail intermittently.
 This entry, and TASK-063 `status: review` → `codex`. No runtime, test or CI change. Gate when re-approved: **`approved`
 (held)**, because this is red zone: auth UI at startup, the `onAuthStateChanged` handler and the release CI gates.
 It is not `done` and does not auto-merge.
+
+## TASK-063 re-review (round 3) · 2026-12-06 · branch task-063-m1-startup-acceptance, 0e7df12..df8eca2 (overall 0063549..df8eca2)
+
+Reviewer: Claude (independent; did not build it). Evidence: `D:/ChronaSenseQualificationEvidence/20261206-task063-review/round3/`
+(`chain.sh`/`chain.log`, `mandatory.sh`, `make-reviewer-negatives.cjs`/`run-negatives.sh`, `judge-negatives.mjs`, `judge-neg/`,
+`negative-evidence/`). I re-ran every number below myself, with TMP/TEMP=D:/t. No production access, real account, push or merge.
+No runtime, test or CI file changed. The scratch specs were generated, run and deleted (`git status` afterwards shows only the
+pre-existing untracked `review-artifacts/`). Round 3 is the single commit df8eca2. There are no follow-up commits.
+
+**Verdict: APPROVED.** Round-2 must-fix 1 (flaky mandatory "C1-2 takeover pc->phone") is fixed and the root cause is
+established. The round-2 nit (the judge read only the first error) is fixed. No assertion was weakened. There is no runtime change.
+
+### Must-fix 1 (deterministic Take over → Stop): verified
+**Root cause: proven to the level that matters. It is a harness/CDP artefact, not a navigation and not an app fault.**
+- `node_modules/playwright-core` is 1.61.0. In `lib/coreBundle.js:35093-35104`, `rewriteError` (crExecutionContext) throws
+  "Execution context was destroyed, most likely because of a navigation." for every protocol error that is neither a JS
+  evaluation error nor session-closed. A CDP `-32000 "Promise was collected"` is therefore relabelled exactly as observed.
+- I checked the builder's `probe-protocol-errors.log` myself:
+  - It contains exactly 5 `{"code":-32000,"message":"Promise was collected"}`, one per failure in 5/20, and 0
+    `executionContextDestroyed`.
+  - Each failing session shows only 2 `executionContextsCleared` (its two initial page loads) before the error. Each
+    passing test shows 4 (loads plus `reloadBoth`). 5×2 + 15×4 = 70, which matches the 70 in the log. No context was cleared at
+    the press.
+- I tabulated all 20 per-run probe files (`takeover-probe-evidence/`). In all 5 failures:
+  - a window marker and `performance.timeOrigin` were unchanged (same document);
+  - the dedicated CDP session saw no navigation, destroyed, cleared, crash or detach event;
+  - `stopAndLog()` settled `true`;
+  - `running` was false.
+- Not established: why V8 collected the awaited promise. The fix removes the mechanism entirely: no app promise is awaited
+  over the protocol in this spec any more. So this does not block.
+
+**Harness change: no weakening. It is stricter.**
+- Assertions before and after:
+  - "Stop after Take over was accepted" was `press(to,'stop') === true`. It is now: exactly one new `stop-and-log`
+    operation in `to`'s history, in phase `local-applied`, and the stopped server timer's `_csWrite.operationId`,
+    `updatedBy` and the single server entry's `_csWrite.operationId` are that same operation id.
+  - The `within` accept condition additionally requires an empty `to` queue and a new Stop op.
+  - "both stopped", "no device left with a pending press" and `expectExactlyOneEntry` (server and both devices, also after
+    reloading both) are unchanged.
+  - Every other test still uses `press()` with identical return values (`true`/`false`/`'threw: …'`/`'pending'`).
+  - The ACCEPTANCE GAP section is byte-identical across my 3 runs, the builder's run and my round-2 run (md5 `7a6d3e17…` by
+    the same extraction).
+- The click is real. `household-my-day.js:141-143` renders the "Active tracking" Stop, which calls `stopAndLog()`, the app's
+  only Stop path. Exactly one click is made, and it is never retried. If the button is absent, the click times out after
+  SETTLE_MS and the test fails loudly.
+- `ready()` drain and the C1-7 retention read go through the same `settle()`. The results are equivalent: a drain that is not
+  `true` throws, and anything other than `true` fails the retention check.
+- Polling is bounded by the same window and returns `'pending'`. If the page were replaced mid-poll,
+  `window.__xdPresses[id]` would throw.
+- My scratch negatives (pc->phone; `negative-n*.log`, `negative-evidence/`):
+  - **N1, refused Stop.** The app's own refusal state (`_accountingLegacyLoadError`, so `stopAndLog()` returns false through
+    `timeAckBlocks`) was set right before the click. It fails at "phone: Stop after Take over was accepted" with
+    `stops: []`. This is not a silent pass.
+  - **N2, a press that never settles.** `takeOverActiveTimer` never resolves. It fails after the bounded window at "Take
+    over was accepted" with `"pending"`.
+  - **N3, an extra `stopAndLog()` right after the click.** It passes legitimately: the app made the second call a no-op.
+    There was one Stop op, `local-applied`, and one entry written by that op. So the exactly-one-op assertion could not be
+    exercised with a real second op without a runtime change. Its `toEqual(['local-applied'])` would reject two.
+  - The builder's offline negative (`stops []`) is consistent with N1.
+
+### Nit (judge reads only the first error): fixed
+- `ci-test-report.mjs:97-98` waives a gap only when the test is `unexpected` and every attempt has at least one error with
+  every error's first line equal to `failing`. Only acceptance mode uses `failures`. For `required` mode, the old and new
+  judge produce byte-identical output on the builder's mandatory report.
+- Self-test: 16/16. The new self-test run against the round-2 judge (`git show 0e7df12`) gives 15/16, failing exactly the
+  hook case.
+- My negatives, mutations of the builder's real `acc-1.json` (`judge-neg/`):
+  - unmodified: exit 0;
+  - a gap at its recorded line plus an afterEach ENOENT second error: **exit 1**, listed under "failing somewhere other than
+    their recorded assertion: 1";
+  - a C1-7 retry attempt with an extra TypeError: exit 1;
+  - empty `errors` with a different `error`: exit 1;
+  - the recorded error duplicated: exit 0, which is acceptable because it is the same assertion.
+
+### M2 observation entry: accurate in substance, does not hide an M1 defect
+- The banner is the generic `renderTimeAckStatus` text, shown whenever `accountingHasPending()` (`index.html:2912`, `:4456`).
+  That is accounting status UX. M1's constraints forbid accounting changes and its `index.html` scope is the sign-in, INIT
+  and Settings areas. No time is lost, and "Keep server version" needs two clicks (arm, then confirm). So M2 is the right owner.
+- The hydrate correlation claim holds: `hydrate-accounting` was queued after Take over in r1, r17, r19 (pass) and r4 (fail).
+- Small inaccuracy, should-fix for whoever next edits the entry (not blocking): "sometimes followed by a second short flash".
+  In the builder's own 20 probe runs the second flash occurs **20/20**: first showing 113–140 ms, second 35–69 ms.
+- Not measured: whether other presses (Start, edit) show the same banner. Recommend Claude records the observation in
+  `planning/ROADMAP.md` Known Issues for M2.
+- Related (reported, not built): `tests/accounting-storage-durability.spec.js:174` awaits `stopAndLog()` inside
+  `page.evaluate`, which has the same artefact (builder: 2/24). It needs its own task, through normal planning.
+
+### Numbers (reviewer runs at df8eca2)
+- Both C1-2 takeover scenarios with `--repeat-each=20`: **40/40 passed** (pc->phone 20/20, phone->pc 20/20), 0 retries,
+  0 flaky (`takeover-x20.*`). Round 2 had 4 failures in 18 runs.
+- Full acceptance spec ×3 (`acceptance 18`): each run had 18 ran, 13 passed, 5 gaps at their recorded assertions, 0 outside
+  the list, 0 gaps failing elsewhere; **judge exit 0 in all 3**.
+- Runtime: `git diff 0e7df12..HEAD` (and against the working tree) is empty for `index.html`, `storage.js`,
+  `accounting-command.js`, `www/`, `firebase.rules.json`, `.github/` and `package.json`. The pins are unchanged by
+  construction.
+- `npm test` exit 0. Lint 0 errors, 172 existing warnings. Parity OK (112 files).
+- Mandatory accounting suite (run because `scripts/` changed): **533/533**, `required 533` exit 0 (24.0 min).
+- Not re-run: the startup spec, wider suite and startup profile. No runtime or startup-spec change; my round-2 numbers stand.
+
+### Not verified
+- Hosted CI: the acceptance job and artifact upload have never run on GitHub.
+- The packaged release spec and APK.
+- A real Android or PC device.
+- Real Firebase Auth restore timing.
+- The V8-level reason the promise was collected (moot for this spec).
+
+### Reviewer changes
+This entry, and TASK-063 `status: review` → `approved`. **Gate: `approved` (held), not `done`.** This is red zone:
+- the startup auth UI and the `onAuthStateChanged` handler (`storage.js`);
+- the release CI gates (`ci.yml` acceptance and release-gate jobs, `ci-test-report.mjs`).
+
+`main` is not merged. The owner reviews the branch and merges it by hand.
