@@ -26,16 +26,16 @@
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 
-- `index.html` `<head>`: an inline `<style>` (sign-in overlay states) and the **STARTUP TRUTH & PROFILE** script
-  defining `window.ChronaStartup`: `mark()`, `authResolved(signedIn)`, `accountBound()`, `observeRender(render)`,
+- `index.html` `<head>`: the **STARTUP TRUTH & PROFILE** script (right after the meta tags, before the main stylesheet)
+  and an inline `<style>` (sign-in overlay states). The script defines `window.ChronaStartup`: `mark()`, `authResolved(signedIn)`, `accountBound()`, `observeRender(render)`,
   `readLaunches(done)`, `renderSettings()`; internal `setState()`, `withStore()`, `save()`, `idle()`. It runs before
   the body, reads only the device-local boolean `ta3-auth-session-hint` and sets `<html data-signin-state>`:
   `restoring` (hint present: "Restoring your session..."), `signin` (no hint / Firebase reported no user), `slow`
   (15 s without an auth report: "Still restoring your session..." with the Google button beneath). The overlay itself
   (`#signin-overlay`, now with `#signin-restoring`) still covers the app until auth resolves.
 - Marks (`performance.mark('chronasense:<name>')`): navigation-start, firebase-sdk-ready (inline script after the
-  Firebase SDK tags), auth-resolved, account-bound, my-day-rendered (`renderToday` wrapped by `observeRender` right after
-  `installPerfInstrumentation()`), first-idle. The last 20 launches (marks, long tasks, `falseSigninMs`, outcome; no
+  Firebase SDK tags), auth-resolved, account-bound, my-day-rendered (first `renderToday` completed after `accountBound()`; `renderToday`
+  wrapped by `observeRender` right after `installPerfInstrumentation()`), first-idle. The last 20 launches (marks, long tasks, `falseSigninMs`, outcome; no
   uid/email) are kept in IndexedDB `chronasense-startup-profile` (never localStorage, never synced) and listed
   read-only in Settings › Account & Sync › `#startup-profile` (rendered on open).
 - `storage.js` `onAuthStateChanged`: calls `ChronaStartup.authResolved(!!user)` first and `accountBound()` after
