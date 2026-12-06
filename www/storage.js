@@ -1240,7 +1240,8 @@ function initAutoSync() {
   // Auth state drives everything — signed in = synced, signed out = show login
   firebase.auth().onAuthStateChanged(user => {
     // TASK-063: startup mark + the device-local "a session was restored here" hint (a boolean, no uid/email).
-    globalThis.ChronaStartup?.authResolved(!!user);
+    // Measurement only: it must never be able to break or block auth handling, so any throw is swallowed here.
+    try { globalThis.ChronaStartup?.authResolved(!!user); } catch { /* measurement only */ }
     if (user) {
       currentUser = user;
       const nextRoom = 'uid_' + user.uid;
@@ -1251,7 +1252,7 @@ function initAutoSync() {
       roomCode = nextRoom;
       // Load THIS account's entries/settings/plans before startSync() can push or merge anything.
       if (_localStateOwner !== roomCode) rebindAccountLocalState();
-      globalThis.ChronaStartup?.accountBound();
+      try { globalThis.ChronaStartup?.accountBound(); } catch { /* measurement only */ }
       document.getElementById('signin-overlay').style.display = 'none';
       updateAuthUI(user);
       startSync();
@@ -1272,7 +1273,7 @@ function initAutoSync() {
       // No account owns local state now: drop the previous account's entries/settings/plans
       // from memory (its slots stay stored) and make every older listener/callback inert.
       rebindAccountLocalState();
-      globalThis.ChronaStartup?.accountBound();
+      try { globalThis.ChronaStartup?.accountBound(); } catch { /* measurement only */ }
       // The previous account's Personal Day cache is no longer the active one: recompute everything
       // that derives from it (PlanAuthority, Settings, Today/My Day) so none of it lingers.
       if (typeof globalThis.refreshPersonalDayBoundaryLive === 'function') globalThis.refreshPersonalDayBoundaryLive();
