@@ -6,7 +6,8 @@
 // firebase.rules.json. Synthetic data only; every non-loopback request is aborted. Actions call the same handlers the
 // app's buttons call (_startTimer / stopAndLog / takeOverActiveTimer / saveRetroEntry / deleteEntry / addPlanItem /
 // togglePlanDone / PlanAuthority.updateItem) on the live page, and results are read from the page, its rendered DOM
-// and the emulator.
+// and the emulator. The Stop after Take over is a real click on the visible Stop button. No app promise is ever
+// awaited inside page.evaluate: a press is started by a short evaluate and its settled value is polled (see press()).
 //
 // Scenarios whose behaviour is not met today are listed in scripts/cross-device-acceptance-gaps.json and reported as
 // "ACCEPTANCE GAP (not met)" by `scripts/ci-test-report.mjs acceptance`; they are never reported as passing. Every
@@ -115,7 +116,8 @@ async function openDevice(browser, world, name) {
 async function ready(device) {
   await device.page.waitForFunction(owner => globalThis.getChronaSenseRoomCode?.() === owner && _timeAckOnline?.online, `uid_${UID}`, { timeout: 30000 });
   await device.page.waitForFunction(() => window._accountingSourcesSeen?.size === 4, null, { timeout: 30000 });
-  await device.page.evaluate(() => accountingCoordinator().drain());
+  const drained = await settle(device, 'drain', null, 30000);
+  if (drained !== true) throw new Error(`${device.name}: accounting drain did not settle (${JSON.stringify(drained)})`);
 }
 
 async function reloadBoth(...devices) {
@@ -137,10 +139,31 @@ async function advance(world, devices, ms) {
   for (const device of devices) await device.page.evaluate(offset => localStorage.setItem('__xd-offset', String(offset)), world.clockOffset);
 }
 
-/** Presses an app action and returns its promise result, or 'pending' if it has not settled within `ms`. */
+/**
+ * Presses an app action and returns its settled result, or 'pending' if it has not settled within `ms`.
+ *
+ * The press is started by one short evaluate and its outcome is then read by short synchronous polls; the harness
+ * never awaits the app's promise inside page.evaluate. Why (TASK-063 round 3 diagnosis): Chromium can answer a
+ * Runtime.callFunctionOn(awaitPromise) with CDP -32000 "Promise was collected" even though the page settles the
+ * awaited promise, and Playwright 1.61 rewrites every such protocol error as "Execution context was destroyed, most
+ * likely because of a navigation." No navigation, reload or context swap happens (same document, no
+ * executionContextDestroyed/Cleared, no frameNavigated); the press itself completed. The settled value is exactly
+ * the handler's return value, as before, and nothing is pressed twice.
+ */
 async function press(device, action, arg = null, ms = SETTLE_MS) {
-  return device.page.evaluate(async ({ action, arg, ms }) => {
+  return settle(device, action, arg, ms);
+}
+async function settle(device, action, arg, ms) {
+  const id = await device.page.evaluate(({ action, arg }) => {
     const actions = {
+      drain: async () => { await accountingCoordinator().drain(); return true; },
+      // Read-only: is the original intent still in the queue, the history or the IndexedDB archive?
+      retainsIntent: async intent => {
+        const state = accountingCoordinator().snapshot();
+        const archived = typeof AccountingHistoryArchive !== 'undefined' ? await AccountingHistoryArchive.read(roomCode) : [];
+        return [...state.queue, ...state.history, ...archived].some(op => op.input?.ordinary?.kind === 'start' && op.input?.timer?.lastTask === intent
+          || JSON.stringify(op.input || {}).includes(intent));
+      },
       start: task => _startTimer(task),
       stop: () => stopAndLog(),
       takeOver: () => takeOverActiveTimer(), // the non-owning device's primary action ("Take over here")
@@ -165,10 +188,23 @@ async function press(device, action, arg = null, ms = SETTLE_MS) {
         return true;
       },
     };
+    const record = { id: (window.__xdPressSeq = (window.__xdPressSeq || 0) + 1), done: false, value: undefined };
+    (window.__xdPresses ||= {})[record.id] = record;
     const run = Promise.resolve().then(() => actions[action](arg)).then(value => value, error => `threw: ${error?.message || error}`);
     window.__xdLast = run;
-    return Promise.race([run, new Promise(resolve => setTimeout(() => resolve('pending'), ms))]);
-  }, { action, arg, ms });
+    run.then(value => { record.done = true; record.value = value; });
+    return record.id; // returned synchronously: no page promise is awaited over the protocol
+  }, { action, arg });
+  const deadline = Date.now() + ms;
+  for (;;) {
+    const state = await device.page.evaluate(id => {
+      const record = window.__xdPresses[id];
+      return record.done ? { done: true, value: record.value } : { done: false };
+    }, id);
+    if (state.done) return state.value;
+    if (Date.now() >= deadline) return 'pending';
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
 }
 
 /** Starts an action without waiting for it (an offline press may wait for the network by design). */
@@ -310,12 +346,25 @@ for (const [a, b] of directions) test(`C1-2 takeover ${a}->${b}: Start on ${a}, 
     expect({ running: owned.to.running, task: owned.to.task, start: owned.to.start, serverOwner: owned.timer?.ownerDeviceId, serverTask: owned.timer?.lastTask },
       `${to.name} owns the same session after Take over (same task and original start)`)
       .toEqual({ running: true, task, start: source.start, serverOwner: `synthetic-${to.name}`, serverTask: task });
-    const stopped = await press(to, 'stop');
-    note(`${to.name} Stop result`, stopped);
-    expect(stopped, `${to.name}: Stop after Take over was accepted`).toBe(true);
-    const state = await within(SETTLE_MS, async () => ({ from: await view(from), to: await view(to), timer: await serverTimer(devices.world), server: await serverEntries(devices.world) }),
-      s => !s.from.running && !s.to.running && !s.timer?.running && s.server.filter(entry => entry.activity === task).length === 1);
+    // Stop is pressed the way a user presses it: one trusted click on the visible Stop button, right after Take over
+    // (no wait for the accounting queue to empty). Its acceptance is then read from observable state, never from an
+    // awaited page promise (see press()). Exactly one Stop press is made; it is never retried.
+    const stopOps = () => to.page.evaluate(() => accountingCoordinator().snapshot().history
+      .filter(op => op.input.name === 'stop-and-log').map(op => ({ id: op.id, phase: op.phase })));
+    const stopsBefore = (await stopOps()).map(op => op.id);
+    // My Day's "Active tracking" bar: its Stop dispatches to stopAndLog(), the app's only Stop path.
+    await to.page.getByRole('region', { name: 'Active tracking' }).getByRole('button', { name: 'Stop', exact: true }).click({ timeout: SETTLE_MS });
+    const state = await within(SETTLE_MS, async () => ({ from: await view(from), to: await view(to), timer: await serverTimer(devices.world),
+      server: await serverEntries(devices.world), stops: (await stopOps()).filter(op => !stopsBefore.includes(op.id)) }),
+    s => !s.from.running && !s.to.running && !s.timer?.running && s.server.filter(entry => entry.activity === task).length === 1
+      && !s.to.queue.length && s.stops.length > 0);
     note('after Take over + Stop', state);
+    // "Stop accepted", observed: this click created exactly one Stop operation on `to`, it was applied, and that very
+    // operation is what stopped the server timer and wrote the one server entry.
+    const written = state.server.filter(entry => entry.activity === task);
+    expect({ stops: state.stops.map(op => op.phase), timerWrittenBy: state.timer?._csWrite?.operationId, timerUpdatedBy: state.timer?.updatedBy,
+      entryWrittenBy: written.map(entry => entry._csWrite?.operationId) }, `${to.name}: Stop after Take over was accepted`)
+      .toEqual({ stops: ['local-applied'], timerWrittenBy: state.stops[0]?.id, timerUpdatedBy: `synthetic-${to.name}`, entryWrittenBy: [state.stops[0]?.id] });
     expect({ [from.name]: state.from.running, [to.name]: state.to.running, serverRunning: !!state.timer?.running }, 'Take over then Stop stops the timer on both devices')
       .toEqual({ [from.name]: false, [to.name]: false, serverRunning: false });
     expect({ [from.name]: state.from.queue, [to.name]: state.to.queue }, 'no device is left with a blocked or pending press').toEqual({ [from.name]: [], [to.name]: [] });
@@ -513,12 +562,7 @@ for (const [stale, peer] of directions) test(`C1-7 stale ${stale}: ${stale} offl
     expect({ running: !!recovered.timer?.running, task: recovered.timer?.lastTask, start: recovered.timer?.taskStartTime, entries: recovered.server.length },
       'no duplicate: the server keeps the winning running timer and no entry is invented').toEqual({ running: true, task: winner, start: confirmed.start, entries: 0 });
     expect(recovered.late.entries, `no duplicate: ${late.name} shows no invented entry`).toEqual([]);
-    const retained = await late.page.evaluate(async intent => {
-      const coordinator = accountingCoordinator(), state = coordinator.snapshot();
-      const archived = typeof AccountingHistoryArchive !== 'undefined' ? await AccountingHistoryArchive.read(roomCode) : [];
-      return [...state.queue, ...state.history, ...archived].some(op => op.input?.ordinary?.kind === 'start' && op.input?.timer?.lastTask === intent
-        || JSON.stringify(op.input || {}).includes(intent));
-    }, intent);
+    const retained = await settle(late, 'retainsIntent', intent, SETTLE_MS);
     expect(retained, `${late.name} retains its original Start intent`).toBe(true);
     expect(await pageText(late), `${late.name} shows its original intent to the user`).toContain(intent);
     // Gap assertion for C1-7 (its first line is the recorded `failing` identifier).

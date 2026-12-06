@@ -4555,3 +4555,57 @@ pins:
 untested: hosted CI (the new steps and the artifact upload have never run on GitHub); YAML checked by eye only, no parser available
   locally; the packaged release spec and APK; real devices; real Firebase Auth restore timing.
 stray files: integration-clean.json, owner-scale.json and perf-profile.json written by the wider suite were moved to round2/stray/.
+
+## TASK-063 round 3 · 2026-12-06 · re-review must-fix (flaky Take over -> Stop), base 0e7df12
+All runs with TMP/TEMP=D:/t. Evidence: D:/ChronaSenseQualificationEvidence/20261206-task063/round3/ (chain.sh, chain.log; probe
+generators make-r3-probe.cjs, run-probe.sh, run-durability-probe.sh, make-negative.cjs; scratch specs generated, run and deleted).
+diagnosis (C1-2 takeover pc->phone, "page.evaluate: Execution context was destroyed"):
+  - Runtime search: index.html, storage.js and every root runtime .js contain no location.reload/replace/assign/href=, document.open/write,
+    window.open, form submit, meta refresh, controllerchange or signInWithRedirect. Service workers are blocked in the spec.
+  - Instrumented probe of the unchanged round-2 spec (Take over -> press(stop)), --repeat-each=20, workers 1, DEBUG=pw:protocol:
+    5/20 failed with the reviewer's error (more often than the reviewer's 4/18, plausibly from the logging load).
+    - Raw protocol: exactly 5 responses {"code":-32000,"message":"Promise was collected"}, one per failure (probe-protocol-errors.log).
+      Playwright 1.61 crExecutionContext rewriteError (playwright-core coreBundle.js:35101-35102) turns every non-JS, non-session-closed
+      protocol error into "Execution context was destroyed, most likely because of a navigation."
+    - In every failure, a CDP session on the phone (Runtime + Page domains) saw no executionContextDestroyed/Cleared, frameNavigated,
+      frameStartedLoading, frameRequestedNavigation, documentOpened, frameDetached or targetCrashed after the press, and Playwright
+      saw no framenavigated or crash. A window marker and performance.timeOrigin set before the press were unchanged afterwards, so it
+      is the same document.
+    - The Stop itself completed: in all 5 failures the app's stopAndLog() promise settled `true` 196-205 ms after the press (page clock),
+      the error reached the test 199-210 ms after it, and the end state was correct (both stopped, empty queues, one entry with the original start).
+    - Conclusion: a CDP/Playwright harness artefact of awaiting a page promise over the protocol; not a navigation, reload, frame swap or
+      app fault. Traces: probe-failure-traces/; per-run evidence: takeover-probe-evidence/.
+  - accounting-storage-durability.spec.js:174 (`page.evaluate(() => { …; return stopAndLog(); })`), unchanged spec, same HEAD, -g on
+    that test, --repeat-each=24, 6 workers, DEBUG=pw:protocol: 2/24 failed at line 174 with the same message. Raw protocol: exactly 2
+    "Promise was collected" responses, 0 executionContextDestroyed, and 72 frameNavigated = the 3 expected loads per run x 24 (no extra
+    navigation). Same cause as the takeover failure (and as the DEBUG=pw:protocol finding in REVIEW.md "TASK-062 re-review (round 2)").
+    Not changed here: the spec is outside the TASK-063 file list. Recommended as its own task: the same fire-and-poll press.
+observation (M2, recorded, not hidden; also in scripts/cross-device-acceptance-gaps.json `observations`):
+  - The "Accounting is unconfirmed. Your original pending operation is retained … Check now / Keep server version" frame is the generic
+    pending-status banner (renderTimeAckStatus, shown whenever accountingHasPending()). A MutationObserver on #time-ack-status showed it in
+    20/20 probe runs, passing and failing alike, for 113-140 ms while the device's own stop-and-log was in flight (queue
+    'stop-and-log:accepted'), sometimes followed by a second short flash, then hidden. It is ordinary product behaviour on every Stop,
+    not a fault and not tied to the harness failure. The hydrate-accounting still queued after Take over does not predict failure
+    (queued in 3 passing runs and 1 of 5 failing runs). UX: an ordinary in-flight press reads as a fault and offers a recovery action.
+    Owning milestone M2; no runtime change in M1.
+harness fix: see CHANGELOG TASK-063 round 3 (fire-and-poll press; real click on the "Active tracking" Stop; observable, stricter Stop
+  acceptance). Negative check (scratch copy, phone set offline right before the click): fails at "phone: Stop after Take over was
+  accepted" with stops [] (negative-offline-stop.log).
+stability:
+  - Both C1-2 takeover scenarios, --repeat-each=20, workers 1: 40/40 passed (phone->pc 20/20, pc->phone 20/20), 0 flaky
+    (takeover-x20.json/.log).
+  - Full acceptance spec x3 (`acceptance 18`): each run 18 ran, 13 passed, 5 gaps at their recorded assertions, 0 failures outside the
+    list, 0 gaps failing elsewhere; judge exit 0 all 3. The 3 summaries are byte-identical (md5 1854f0a6…); the ACCEPTANCE GAP
+    sections equal round 2's (md5 a8e622f6…).
+  - accounting-storage-durability not re-run 20x: its harness was not changed (see above).
+judge: scripts/ci-test-report.test.js 16/16 (+2: a gap attempt at its recorded line plus a second hook error exits 1; a failed gap
+  attempt with no recorded error exits 1). The hook case fails against the round-2 judge (15/16), as intended.
+E1:
+  - npm test exit 0: node:test 2597 tests, 2596 pass, 0 fail, 1 skipped.
+  - lint 0 errors, 172 existing warnings. Parity OK (112 files).
+  - Mandatory accounting suite 533/533 (22.3 min), `required 533` exit 0.
+  - tests/startup-truthful-signin.spec.js 7/7, `required 7` exit 0.
+  - Wider suite and startup profile not re-run: no runtime change (only the spec, the judge and its self-test, and the gaps JSON).
+pins: unchanged (no runtime or CI workflow change).
+untested: hosted CI; real devices; the durability spec's harness fix (not made).
+stray files: none written to the worktree; probe outputs under D:/t were copied to round3/.

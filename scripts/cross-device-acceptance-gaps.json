@@ -37,5 +37,12 @@
       "observed": "After reconnecting, the PC keeps showing its own offline Start as paused provisional tracking ('Tracking paused — original offline time retained') instead of the phone's running task; its queue holds start-timer in phase 'conflict' (reason 'ordinary-timer-source-changed') and it recovers only via the explicit TASK-062 archive button. Safety invariants asserted before the gap assertion and holding: the server keeps the phone's running timer with its start, no entry is invented or duplicated, and the PC retains its original intent and shows it.",
       "milestone": "M2 (sync slice S1: superseded offline intent adopted/archived automatically with a visible notice; the sync trap)"
     }
+  ],
+  "observations": [
+    {
+      "scenario": "C1-2 takeover (both directions): Take over, then Stop pressed immediately on the same device",
+      "observed": "Not a gap: the scenario passes (Stop accepted, both stopped, empty queues, exactly one entry with the original start, also after reload). Product observation: on EVERY Stop, the pressing device briefly shows the generic pending banner \"Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.\" with Check now / Keep server version while its own stop-and-log is in flight (first showing 113-140 ms in the emulator, sometimes followed by a second short flash; 20/20 instrumented runs, passing and failing alike, TASK-063 round 3). The wording reads as a fault and offers a recovery action during a normal press. Unrelated to the round-2 harness failure (CDP Promise was collected), and not caused by the hydrate-accounting still queued after Take over (still queued in 3 passing runs and 1 of 5 failing runs).",
+      "milestone": "M2 (status UX: an ordinary in-flight press should read as saving, not as unconfirmed accounting; no runtime change in M1)"
+    }
   ]
 }

@@ -10,7 +10,9 @@
 //   acceptance <count> <report...> TASK-063 C2: exactly <count> cross-device acceptance scenarios must run. A failure
 //                                 listed in scripts/cross-device-acceptance-gaps.json is printed as
 //                                 "ACCEPTANCE GAP (not met)", never as passed, but only while it fails at its recorded
-//                                 assertion: every attempt's first error line must equal the gap's `failing` text. A
+//                                 assertion: every attempt must have failed, and the first line of EVERY error of that
+//                                 attempt must equal the gap's `failing` text (a second error, such as a failing hook,
+//                                 is never waived with the gap). A
 //                                 listed gap that fails anywhere else (another assertion, a timeout, a crash) or is
 //                                 flaky, a listed gap that now passes, a listed gap that did not run, a gap with no
 //                                 `failing` text, any unlisted failure and any skip fail the job.
@@ -28,7 +30,8 @@ if (!['required', 'legacy', 'acceptance'].includes(mode) || !rest.length || (exp
 }
 
 const results = new Map();
-// Per test: the first line of each attempt's first error (ANSI colours and the "Error: " prefix removed), or null.
+// Per test, per attempt: the first line of every error of that attempt (ANSI colours and the "Error: " prefix
+// removed); an empty list for an attempt without an error.
 const failures = new Map();
 const firstErrorLine = error => String(error?.message ?? error?.value ?? '').replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0]
   .replace(/^Error: /, '').trim();
@@ -38,10 +41,8 @@ const collect = suite => {
     const status = test.status === 'expected' ? 'passed' : test.status;
     if (results.has(key)) key = `${key} [${results.size}]`;
     results.set(key, status);
-    failures.set(key, (test.results || []).map(result => {
-      const error = result.errors?.[0] || result.error;
-      return error ? firstErrorLine(error) : null;
-    }));
+    failures.set(key, (test.results || []).map(result =>
+      (result.errors?.length ? result.errors : result.error ? [result.error] : []).map(firstErrorLine)));
   }
   for (const child of suite.suites || []) collect(child);
 };
@@ -91,9 +92,10 @@ if (mode === 'required') {
   const unpinned = record.gaps.filter(gap => typeof gap.failing !== 'string' || !gap.failing.trim()).map(gap => gap.test);
   const testTitle = key => key.split(' :: ').slice(1).join(' :: ').replace(/ \[\d+\]$/, '');
   const ran = new Set([...results.keys()].map(testTitle));
-  // A listed gap is waived only when it failed on every attempt (not flaky) at exactly its recorded assertion.
+  // A listed gap is waived only when it failed on every attempt (not flaky) and every error of every attempt is
+  // exactly its recorded assertion.
   const atRecordedAssertion = key => results.get(key) === 'unexpected' && failures.get(key).length > 0
-    && failures.get(key).every(line => line === gaps.get(testTitle(key)).failing);
+    && failures.get(key).every(lines => lines.length > 0 && lines.every(line => line === gaps.get(testTitle(key)).failing));
   const gapFailures = failed.filter(key => gaps.has(testTitle(key)));
   const stillGaps = gapFailures.filter(atRecordedAssertion);
   const elsewhere = gapFailures.filter(key => !atRecordedAssertion(key));
@@ -122,7 +124,7 @@ if (mode === 'required') {
   section('Failures outside the gap list', outside.map(key => `- ${key}`));
   section('Listed gaps that failed somewhere other than their recorded assertion (a new failure, not the gap)', elsewhere.map(key =>
     [`- ${key} (${results.get(key)})`, `  - recorded: ${gaps.get(testTitle(key)).failing}`,
-      ...failures.get(key).map((line, attempt) => `  - attempt ${attempt + 1}: ${line ?? '(passed)'}`)].join('\n')));
+      ...failures.get(key).map((lines, attempt) => `  - attempt ${attempt + 1}: ${lines.length ? lines.join(' | ') : '(passed)'}`)].join('\n')));
   section('Listed gaps without a recorded failing assertion: add `failing` to scripts/cross-device-acceptance-gaps.json', unpinned.map(name => `- ${name}`));
   section('Listed gaps that now pass: remove them from scripts/cross-device-acceptance-gaps.json so they become mandatory', nowPassing.map(key => `- ${key}`));
   section('Listed gaps that did not run', missing.map(name => `- ${name}`));

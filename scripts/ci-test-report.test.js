@@ -90,6 +90,23 @@ test('NEGATIVE: a gap whose failing line only starts with the recorded text fail
   assert.equal(judge(tests).status, 1);
 });
 
+test('NEGATIVE: a gap attempt failing at its recorded assertion AND with a second error (e.g. a hook) fails CI', () => {
+  const tests = baseline();
+  const attempt = failedAttempt(firstGap.failing);
+  attempt.errors.push(playwrightError('ENOENT: afterEach could not write the evidence file'));
+  tests.set(firstGap.test, { status: 'unexpected', results: [attempt] });
+  const { status, out } = judge(tests);
+  assert.equal(status, 1, out);
+  assert.match(out, /listed gaps failing somewhere other than their recorded assertion \(blocking\): 1/);
+  assert.match(out, /afterEach could not write the evidence file/);
+});
+
+test('NEGATIVE: a failed gap attempt with no recorded error fails CI', () => {
+  const tests = baseline();
+  tests.set(firstGap.test, { status: 'unexpected', results: [{ status: 'failed', errors: [] }] });
+  assert.equal(judge(tests).status, 1);
+});
+
 test('NEGATIVE: a timeout inside a gap scenario fails CI', () => {
   const tests = baseline();
   tests.set(firstGap.test, { status: 'unexpected', results: [{ status: 'timedOut', errors: [{ message: 'Test timeout of 120000ms exceeded.' }] }] });

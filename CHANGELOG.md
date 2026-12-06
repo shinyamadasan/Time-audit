@@ -6250,3 +6250,32 @@ changed:
 tests: see TEST_REPORT TASK-063 round 2.
 blockers: none. The 5 acceptance gaps remain M2.
 deviations: package.json changed (one test added to the npm test chain), not in the TASK-063 file list; required by npm-test-wiring.test.js.
+
+## TASK-063 round 3 — re-review must-fix (branch: task-063-m1-startup-acceptance, 0e7df12..)
+changed:
+  - Root cause of the flaky mandatory "C1-2 takeover pc->phone" (diagnosis in TEST_REPORT TASK-063 round 3): a test-harness/CDP
+    artefact, not app behaviour. The harness awaited the app's Stop promise inside page.evaluate; Chromium answered that
+    Runtime.callFunctionOn(awaitPromise) with CDP -32000 "Promise was collected" even though the page settled it `true`, and
+    Playwright 1.61 rewrites every such protocol error as "Execution context was destroyed, most likely because of a navigation."
+    No navigation, reload or context swap occurs; the runtime has no reload/navigation call at all.
+  - tests/cross-device-acceptance.spec.js:
+    - press() no longer awaits an app promise over the protocol: one short evaluate starts the action and returns an id, short
+      synchronous polls read its settled value (identical return values: true / false / 'threw: …' / 'pending' after the same
+      window). Nothing is pressed twice. The same fire-and-poll path (settle()) now also runs ready()'s accounting drain and the
+      C1-7 read-only "original intent retained" check, the other two awaited evaluates in the spec.
+    - C1-2 takeover (both directions): Stop is now one trusted click on My Day's "Active tracking" Stop button (which dispatches to
+      stopAndLog()), right after Take over and without waiting for the queue, i.e. as a user presses it. "Stop after Take over was
+      accepted" is asserted from observable state and is stricter than before: the click created exactly one new stop-and-log
+      operation on that device, it reached `local-applied`, and that same operation id wrote the stopped server timer
+      (updatedBy = that device) and the one server entry. Every other assertion is unchanged (both stopped, empty queues on both
+      devices, exactly one entry with the original start on the server and both devices, also after reloading both).
+  - scripts/ci-test-report.mjs (review nit): a listed gap is waived only when every attempt failed and EVERY error of every attempt
+    (not only the first) is exactly the recorded `failing` line; a second error such as a failing hook now blocks. Two new self-test
+    cases in scripts/ci-test-report.test.js (16 cases; the hook case fails against the round-2 judge).
+  - scripts/cross-device-acceptance-gaps.json: new `observations` entry (not a gap; the judge ignores it) recording the M2 status-UX
+    observation: every ordinary Stop briefly shows "Accounting is unconfirmed … Keep server version" while it is in flight.
+  - No runtime, rules, CI workflow or pin change. tests/accounting-storage-durability.spec.js unchanged (same proven cause; outside the
+    TASK-063 file list, reported only).
+tests: see TEST_REPORT TASK-063 round 3.
+blockers: none. The 5 acceptance gaps remain M2.
+deviations: none.
