@@ -3524,17 +3524,26 @@ acceptance:
   B2 Auth flow, persistence, providers, account isolation and listener teardown unchanged; no account data rendered
      before auth resolves; sign-out still shows sign-in immediately; first-ever visit (no hint) shows sign-in as today.
   C1 tests/cross-device-acceptance.spec.js on the RTDB emulator, two browser contexts = two devices, same synthetic
-     account, real app pages: (1) Start on phone -> PC shows running <= 3 s; (2) Stop on PC -> phone stopped, exactly
-     one confirmed entry with the phone's start, on both devices, still exactly one after reloading both;
-     (3) entry edit on one device visible on the other <= 3 s; (4) task add and Done on one device visible on the
-     other <= 3 s and after reload; (5) phone offline Start while PC starts a different task, phone reconnects ->
-     phone recovers with no button press and no developer step, no duplicate, evidence retained; (6) offline Stop on
-     phone, reconnect -> exactly one entry; (7) competing Stop on both devices at once -> exactly one entry.
-     Synthetic data only.
-  C2 Scenarios that fail on current main are listed in scripts/cross-device-acceptance-gaps.json (scenario, observed
-     failure, owning milestone). CI runs the suite as a required job: a failure NOT in the gaps file fails CI; a listed
-     gap that still fails is printed as "ACCEPTANCE GAP (not met)" in the job summary, never as passed; a listed gap
-     that now passes is printed so it can be removed. The job title states acceptance is not met while any gap remains.
+     account, real app pages, synthetic data only. Each scenario in both directions (phone->PC and PC->phone) where
+     meaningful:
+     (1) Start on either device -> the other mirrors the same timer (task, start instant) <= 3 s;
+     (2) Stop on either device -> both stopped, exactly one confirmed entry with the original start, still exactly one
+         after reloading both;
+     (3) record (manual/quick log), edit and delete an entry on one device -> the other reflects it <= 3 s and after
+         reload, no resurrection of the deleted entry;
+     (4) task create, complete (Done) and update (title/time) on one device -> the other reflects it <= 3 s and after
+         reload;
+     (5) simultaneous actions: Start on both at once; Stop on both at once -> one timer / exactly one entry;
+     (6) offline reconnection: offline Start then reconnect; offline Stop then reconnect -> exactly one entry, nothing
+         lost;
+     (7) stale operation: phone goes offline, starts, PC starts a different task, phone reconnects -> phone recovers
+         with no button press and no developer step, no duplicate, original intent retained and visible.
+  C2 Every scenario that passes on current main is a MANDATORY gate immediately (any failure fails CI). Scenarios that
+     fail on main are listed in scripts/cross-device-acceptance-gaps.json (scenario, observed failure, owning
+     milestone); a listed gap that still fails is printed as "ACCEPTANCE GAP (not met)" in the job summary, never as
+     passed; a listed gap that now passes fails the job until it is removed from the list (so it becomes mandatory).
+     A failure not in the list fails CI. The job title states acceptance is not met while any gap remains. No
+     milestone that changes a gap's behaviour may be released while that gap still fails.
   C3 The CI summary also lists, under "critical cross-device known failures", every entry of
      scripts/ci-known-failures.json in daily-use-reliability, timer-away-account-isolation, time-ack-unknown-hazards,
      focus-reload-recovery and remaining-remote-account-isolation that still fails, labelled as unmet acceptance.
