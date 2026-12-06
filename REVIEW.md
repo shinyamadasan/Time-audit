@@ -1807,3 +1807,146 @@ synced, so none is expected).
 This entry; TASK-063 `status: review` → `codex`; and `scripts/ci-known-failures.json` (17 genuinely passing tests
 removed). No runtime, test or CI workflow change. Gate when re-approved: **`approved` (held)**. This is red zone:
 auth UI at startup, the `onAuthStateChanged` handler and the release CI gates. It is not `done` and does not auto-merge.
+
+## TASK-063 re-review (round 2) · 2026-12-06 · branch task-063-m1-startup-acceptance, 1da0817..5d1536b (overall 0063549..5d1536b)
+
+Reviewer: Claude (independent; did not build it). Evidence: `D:/ChronaSenseQualificationEvidence/20261206-task063-review/round2/`
+(`chain.sh`, `chain.log`). I re-ran every number below myself, with TMP/TEMP=D:/t. No production access, real account,
+push or merge. No runtime, test or CI file was changed. The scratch probe specs were generated, run and deleted, and
+their generators are in the evidence folder.
+
+**Verdict: CHANGES REQUIRED (one must-fix).** Round-1 must-fix 1–3 and every should-fix are done correctly. But the new
+mandatory scenario "C1-2 takeover pc->phone" is flaky: it failed in 2 of my 3 full acceptance runs, so the release gate
+would fail intermittently.
+
+### Round-1 items: verified
+**Must-fix 1, gap judge pinned: done.**
+- `scripts/ci-test-report.mjs` waives a listed gap only when the test is `unexpected` and every attempt's first error
+  line equals the gap's `failing` text. ANSI colours and the "Error: " prefix are stripped before comparing.
+- A gap list with no `failing`, or a blank one, is itself blocking.
+- The self-test `scripts/ci-test-report.test.js` passes 14/14.
+- My own negative reports were mutations of the builder's real `acc-head-1.json`
+  (`reviewer-judge-negatives.mjs`, `judge-neg/`). The unmodified report exits 0. Each of these exits 1:
+  - the gap text with changed letter case;
+  - a C1-7 gap failing at its retention invariant;
+  - a thrown TypeError inside a gap;
+  - a gap with no recorded error;
+  - a gap with an empty results array;
+  - Stop returning `"pending"` instead of `false` (the recorded text embeds the return value);
+  - a mandatory scenario failing with exactly a gap's recorded text;
+  - a gap list missing `failing` on one gap;
+  - a gap list whose `failing` is whitespace only.
+- My real runs also exercised the judge: runs 2 and 3 correctly exited 1 on the unlisted mandatory failure (below).
+- Nit: the judge reads only `errors[0]` of each attempt. If an attempt fails at the recorded line and also has a
+  second error (for example a failing afterEach evidence write), that second error is waived with the gap. Reported
+  only; the spec uses no `expect.soft`.
+- The `package.json` change is acceptable scope. It is one appended `&& node --test scripts/ci-test-report.test.js`,
+  and `npm-test-wiring.test.js` requires every `scripts/*.test.js` to be in the npm test chain. The change is also
+  declared as a deviation in the CHANGELOG.
+
+**Must-fix 2, invariants before the gap assertion: done, and they are meaningful.**
+- C1-2 (refused Stop, `:265-273`):
+  - the invariant runs only when Stop returned `false`, which is the recorded case. Any other return value changes the
+    gap message, and that blocks;
+  - there is no entry on the server or on either device;
+  - the server timer is running with the original task and `taskStartTime`.
+- C1-5 (`:418-421`): no entry on the server or on either device, and the server timer is running for one of the two
+  pressed tasks.
+- C1-7 (`:513-523`):
+  - the server keeps the winner's task, its start and 0 entries;
+  - no invented entry appears on the stale device;
+  - the original intent is retained in the queue, history or archive, and is visible in the page text.
+- I broke two invariants in a scratch copy: an invented server entry in C1-5, and a lost intent in C1-7. The judge
+  exited 1, with both listed under "failing somewhere other than their recorded assertion (blocking): 2" and attempt 1
+  showing the invariant's message (`invariant-break.*`).
+
+**Must-fix 3, C1-2 gap text: accurate.**
+- `index.html:261/263/8268` holds "View only until you take over." and "Take over here".
+- `stopAndLog()` is pressed directly and returns `false`; nothing is written. The text names the mandatory Take over
+  scenario.
+
+**Should-fix items: done.**
+- New mandatory "C1-2 takeover" in both directions. It asserts:
+  - Take over accepted and ownership moved, with the same task and original start;
+  - Stop accepted, and both devices and the server stopped;
+  - empty queues;
+  - exactly one entry with the original `tsStart` on the server and both devices, again after reloading both.
+- Phone identity:
+  - the trace shows the context running the Pixel 7 Android UA with `isMobile: true`;
+  - server timers record `deviceName` "phone" and "PC" (8/8 each in run 1).
+- CI artifact upload added; the judge step no longer pipes its exit code.
+- try/catch at the call site (`storage.js:1243/1255/1276`, www parity).
+- DECISIONS 48 is accurate: database `chronasense-startup-profile`, store `launches` (`index.html:21`), hint key
+  boolean only.
+- The CHANGELOG correction (314 → 297) is present.
+
+**Runtime and pins: verified.**
+- Since my round-1 review (7df5b43), the only runtime change is f60154e: `storage.js` and `www/storage.js`. `index.html`
+  is byte-identical.
+- Web tree, from `build-release-artifacts.mjs --skip-android --commit`: 7df5b43 = b4425ca9… (old pin), and f60154e and
+  HEAD both = `112923f3…9b49ace`, which matches ci.yml.
+- Bundle tree, derived independently with shell tools only (git archive www + the TASK-060 cordova files, sha256 list):
+  0063549 = f273c113… and 7df5b43 = f99ea40d… (both old pins); HEAD = `f539603c…a461a37`, which matches ci.yml.
+- Rules unchanged since 0063549, sha `93f0a774…`.
+- ci.yml parsed with a YAML library:
+  - `release-gate.needs` includes `acceptance-gaps` and `acceptance`;
+  - the acceptance job runs, in order: the judge self-test, startup (`required 7`), the scenarios with `if: always()`,
+    the judge (`acceptance 18`, exit code preserved) and `upload-artifact@v4` with `if: always()`;
+  - `ACCEPTANCE_COUNT` is 18.
+
+### Numbers (reviewer runs at 5d1536b)
+- Cross-device acceptance ×3 (`acceptance 18`):
+  - run 1: 13 passed, 5 gaps, judge exit 0;
+  - runs 2 and 3: 12 passed, 5 gaps, 1 failure outside the list, judge **exit 1**.
+  - The 5 gaps failed at their recorded assertions with every invariant holding in all 3 runs. The ACCEPTANCE GAP
+    sections are byte-identical across my 3 runs and the builder's `acc-head-1` (md5 3e01a45d…).
+- `tests/startup-truthful-signin.spec.js`: 7/7, `required 7` exit 0.
+- `npm test`: exit 0, including the judge self-test 14/14. Lint: 0 errors, 172 existing warnings. Parity OK (112
+  files).
+- Mandatory accounting suite: 533/533, `required 533` exit 0.
+- Not re-run: the wider suite and the startup profile. The runtime delta is three try/catch wrappers, and the
+  builder's round-2 wider run (0 outside the baseline) stands as reported.
+
+### Must-fix (status → codex)
+1. **Make the new mandatory "C1-2 takeover pc->phone" deterministic before it gates releases.**
+   (`tests/cross-device-acceptance.spec.js:313`)
+   - **Observed.** `press(to, 'stop')` on the phone failed with `page.evaluate: Execution context was destroyed, most
+     likely because of a navigation.`
+     - Full runs: it failed in runs 2 and 3 and passed in run 1.
+     - `--repeat-each=5` of both takeover tests (`takeover-repeat.*`): 1 failure in 5 for pc->phone; phone->pc passed
+       5/5.
+     - A probe with `--repeat-each=10` (`takeover-probe.*`): 1 failure in 10.
+     - In total, pc->phone failed 4 times in 18 of my executions. The builder's 4 runs all passed.
+   - **The app outcome is correct.** In the probed failure (`takeover-probe-failure.json`):
+     - no main-frame `framenavigated` fired until the test's own reload, and the page did not crash;
+     - 12 s later both devices and the server were stopped, with empty queues;
+     - there was exactly one entry with the original start on the server and both devices, also after reloading both.
+     So this is a harness failure in the press, not lost time.
+   - **Unexplained observation, to resolve too.** The last screencast frame of the first failure
+     (`takeover-failure-phone-last-frame.jpeg`) shows the phone with "Accounting is unconfirmed. Your original pending
+     operation is retained … Check now / Keep server version" just after the Stop. In that run the "after Take over"
+     view still had `hydrate-accounting` in phase `captured` when Stop was pressed (~30 ms later).
+   - **Fix:**
+     - Root-cause why the phone's evaluation context is replaced without a navigation.
+     - Make the press robust without weakening the scenario. Two acceptable approaches:
+       - fire the Stop without awaiting it inside the evaluate, then poll its settled result from the page;
+       - wait for an empty queue after Take over before pressing Stop, if the cause is the pending hydrate.
+     - Do **not** retry the Stop press, which could hide a double Stop.
+     - Keep every existing assertion: Stop accepted, both stopped, empty queues, exactly one entry with the original
+       start, also after reload.
+     - If the "Accounting is unconfirmed" banner after a fast Take over → Stop is real product behaviour, record it as
+       an observation in TEST_REPORT (owning milestone M2), not hide it.
+   - **Re-run evidence:** both takeover scenarios with `--repeat-each=20`, with no failure; then the acceptance spec ×3
+     with the judge (exit 0 each). No runtime change is expected; if there is one, re-derive the pins.
+
+### Not verified
+- Hosted CI: the new steps and the artifact upload have never run on GitHub.
+- The packaged release spec and APK.
+- A real Android or PC device.
+- Real Firebase Auth restore timing.
+- The root cause of the destroyed context (left to must-fix 1).
+
+### Reviewer changes
+This entry, and TASK-063 `status: review` → `codex`. No runtime, test or CI change. Gate when re-approved: **`approved`
+(held)**, because this is red zone: auth UI at startup, the `onAuthStateChanged` handler and the release CI gates.
+It is not `done` and does not auto-merge.
