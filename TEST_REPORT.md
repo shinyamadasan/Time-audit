@@ -4711,3 +4711,50 @@ evidence: D:/ChronaSenseQualificationEvidence/20261206-task063/compat/
   - mixed/: *.json, *.log, *.summary.md, chain.log, evidence-{1,2,all-new,all-old}/;
   - upgrade-rollback/: compat-{1,2}.json/.log/.summary.md, chain.log, evidence-{1,2}/;
   - static-persistence-diff.txt, mixed-spec.diff, git-rollback/.
+
+## TASK-063 cache token · 2026-12-06 · storage.js + governed group → ?v=20261206-task063-m1 (base 07d1bf0)
+All runs with TMP/TEMP=D:/t on 07d1bf0 plus the token bump (working tree, identical to the commit). Evidence:
+D:/ChronaSenseQualificationEvidence/20261206-task063/m1-token/ (chain.sh, chain.log).
+references:
+  - `git diff --name-only 0063549 07d1bf0`: the runtime files changed are index.html and storage.js (+ www mirrors). No .css or other
+    .js changed.
+  - grep: `storage.js?v=` appears only in index.html and www/index.html, both now 20261206-task063-m1. No reference to
+    `storage.js?v=20261120-storage-recovery-v2` remains.
+  - The old token remains only on the 15 unchanged non-governed files listed in CHANGELOG.
+pins:
+  - Method checked first:
+    - web: build-release-artifacts.mjs --skip-android --commit gives 112923f3… at 07d1bf0 and 031fcf0e… at 0063549;
+    - bundle: round2/bundle-tree.mjs (git archive www + cordova.js/cordova_plugins.js from the task-059-legacy-sync-fix TASK-060
+      artifact) gives f539603c… at 07d1bf0 and f273c113… at 0063549.
+    Both reproduce the old pins exactly.
+  - New, computed on the token-bump snapshot eddea30 (git stash create; its index.html blob equals the commit's):
+    - web 2db8a4b706b93fd6dad550cb4d41c7fd515f413f5a27f325ac9e46c84312e57e (112 files; only index.html differs from 07d1bf0);
+    - bundle 577b72f850ea02b7849946e310279d4c6ec9eec910eec8a959ddb65fa1f25894.
+    release-manifest-snapshot.json is in the evidence folder. Rules SHA 93f0a774… is unchanged.
+E1:
+  - npm test exit 0: node:test 2597 tests, 2596 pass, 0 fail, 1 skipped. personal-day-boundary-web-runtime.test.js passes 16/16.
+  - lint 0 errors (172 existing warnings). Parity OK (112 files, www byte-identical).
+  - tests/startup-truthful-signin.spec.js x1: 7/7, `required 7` exit 0.
+  - tests/cross-device-acceptance.spec.js x1: 18 ran, 13 passed, 5 failed (the listed gaps). `acceptance 18` exit 0, 0 failures
+    outside the list, 0 gaps failing elsewhere.
+  - Mandatory accounting suite: 533/533 (23 min), `required 533` exit 0.
+mixed cache (compat-token-cache.spec.js + run-token-cache.sh; the compat helpers verbatim, plus a URL-keyed HTTP cache):
+  - Model: Playwright routing disables Chromium's own HTTP cache. So the route stores each non-HTML response under its full URL
+    (including ?v=) and answers any later request for that URL from the stored bytes, as a max-age hit would. index.html is always
+    fetched.
+  - Sequence:
+    1. An M1 session sets the hint and logs 2 entries.
+    2. Cache on; 0063549 (live) is loaded, so all 110 non-HTML URLs are cached with 0063549 bytes.
+    3. Deploy: index.html of the candidate is fetched, everything else may hit the cache. Firebase reports signed out after 300 ms.
+  - Control 07d1bf0 (old token): `storage.js?v=20261120-storage-recovery-v2` is a cache hit with bytes equal to 0063549's storage.js.
+    Sign-in button after 15 086 ms (in-page first sign-in frame 15 013 ms, 883 "Restoring" frames). The hint stays. This reproduces the
+    finding.
+  - Candidate eddea30 (new token): it requests `storage.js?v=20261206-task063-m1`, a cache miss, so the response is the candidate's
+    storage.js (equalsNext true, equalsOld false). Sign-in button after 1 479 ms (in-page 816 ms). The hint is cleared after the null
+    report (designed B1 path).
+    - 42 misses: storage.js + the 41 governed URLs. 68 hits: all on files unchanged since 0063549, so their bytes are the candidate's.
+    - No page errors in either run. 2/2 pass.
+  - The first attempt (token-cache-1-INVALID-harness-bug.*) is NOT evidence: the cache stayed enabled into the second test's setup
+    launch, so that M1 session ran a cached old storage.js and set no hint. Fixed by resetting the cache at the start of each test, then
+    rerun.
+untested: hosted CI; a real browser HTTP cache on GitHub Pages (emulated above); the packaged release spec and APK; real devices.

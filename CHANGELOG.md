@@ -6279,3 +6279,33 @@ changed:
 tests: see TEST_REPORT TASK-063 round 3.
 blockers: none. The 5 acceptance gaps remain M2.
 deviations: none.
+## TASK-063 cache token — new index.html can no longer pair with an HTTP-cached old storage.js (branch: task-063-m1-startup-acceptance, 07d1bf0..)
+changed:
+  - Fixes the LOW finding in TEST_REPORT "TASK-063 compatibility and rollback". Between 0063549 and 07d1bf0 the only changed runtime
+    files are index.html and storage.js, both still on `?v=20261120-storage-recovery-v2`. So within the GitHub Pages max-age window, a
+    new index.html could run an HTTP-cached old storage.js. That old file never calls authResolved(false), so a signed-out device with
+    a session hint waited 15 s for sign-in.
+  - index.html + www/index.html (byte-identical): storage.js now loads as `storage.js?v=20261206-task063-m1`.
+    - The repo's enforced release rule (personal-day-boundary-web-runtime.test.js: "every entry tag for the group, and storage.js,
+      carries the SAME release token as the map and the meta") moves the governed Personal Day / plan group with it.
+    - Moved: the pdb-release meta, every non-Brain-Dump import-map entry, the 11 governed entry tags (daily-routines-ui,
+      learning-plan-ui, capability-career-ui, coarse-life-evidence-ui/-sync, personal-day-boundary-live/-ui, calendar-plan-ui,
+      operational-plan-ui, commitments-sync, planning-continuity-ui), the ?pdbdiag diagnostics import and the token in the map's comment.
+    - These modules' bytes are unchanged; the move costs one cache miss each.
+  - Unchanged files outside the governed group keep the old token: style.css, plan-tomorrow.css, planning-continuity.css,
+    daily-command-center.css, time-ack.js, browser-extension/entry-physical-keys.js, accounting-command.js, accounting-capability.js,
+    sop-ui.js, plan-tomorrow-ui.js, windows-hud-bridge.js, plan-by-deadline-ui.js, focus-mode.js, my-day-work-model.js and
+    daily-command-center.js. No other loader references storage.js: sw.js caches only audio, and nothing else has a `storage.js?v=`.
+  - personal-day-boundary-web-runtime.test.js: CURRENT_RELEASE = '20261206-task063-m1', with a comment. The old token is deliberately
+    NOT added to PREVIOUS_RELEASES, because the unchanged non-governed files above still use it and that list forbids any reference.
+  - .github/workflows/ci.yml: RELEASE_WEB_TREE 112923f3… → 2db8a4b706b93fd6dad550cb4d41c7fd515f413f5a27f325ac9e46c84312e57e;
+    RELEASE_BUNDLE_TREE f539603c… → 577b72f850ea02b7849946e310279d4c6ec9eec910eec8a959ddb65fa1f25894; one comment line. Rules SHA and
+    counts are unchanged.
+  - No JavaScript, CSS, rules or sw.js byte changed.
+tests: see TEST_REPORT "TASK-063 cache token".
+blockers: none. The 5 acceptance gaps remain M2.
+deviations:
+  - The brief said "do not bump unchanged files", but storage.js cannot move alone: the release test and the token comment in
+    index.html require the governed group to share its token. So the unchanged governed modules moved too. Unchanged non-governed files
+    did not.
+  - personal-day-boundary-web-runtime.test.js changed (CURRENT_RELEASE), which is required by that rule.

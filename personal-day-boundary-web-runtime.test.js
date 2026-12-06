@@ -279,7 +279,12 @@ test('every entry tag for the group, and storage.js, carries the SAME release to
 // My Day learning + execution candidate (SOP-linked Execution) adds sop-model/sop-repository/sop-ui to the
 // import map and changes daily-routines-ui.js and index.html, so the whole governed group moves together.
 // Its interim candidate token was published in a local candidate mbox, so it is retired like a shipped one.
-const CURRENT_RELEASE = '20261120-storage-recovery-v2';
+// TASK-063 M1 changes storage.js and index.html (truthful startup: authResolved). A new index.html beside an
+// HTTP-cached old storage.js delays sign-in 15 s for a signed-out device with a session hint, so storage.js and
+// the governed group move to a new generation. '20261120-storage-recovery-v2' is NOT added to PREVIOUS_RELEASES:
+// unchanged files outside the governed group (style.css, time-ack.js, accounting-*.js, focus-mode.js, ...) keep
+// that token, since their bytes did not change and bumping them would only cost a cache miss.
+const CURRENT_RELEASE = '20261206-task063-m1';
 const BRAIN_DUMP_RELEASE = '20261111-my-day-capture-v1';
 // Brain Dump entry tokens that were published (on main or a candidate branch) and must never be reused.
 // (Its round-1 entries also used '20261002-brain-dump-eisenhower-v1-fix1', which is still the governed
