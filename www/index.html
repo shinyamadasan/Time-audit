@@ -6,45 +6,11 @@
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
 <meta name="pdb-release" content="20261120-storage-recovery-v2">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="ChronaSense">
-<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
-<link rel="manifest" id="pwa-manifest">
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="daily-routines.css?v=20260907">
-<link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20260831-capability-career-v1">
-<link rel="stylesheet" href="partner-view.css?v=20260912-partner-view-v1">
-<link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="brain-dump-tray.css?v=20261111-my-day-capture-v1">
-<link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="household-my-day.css?v=20261202-execution-v1">
-<style>
-/* TASK-063 — truthful startup: the sign-in overlay states. The state lives on <html> (set in <head> below),
-   so the body never paints "Continue with Google" while a remembered session is being restored. */
-.signin-restoring{display:none;flex-direction:column;align-items:center;gap:14px;font-size:14px;color:var(--muted);margin-bottom:24px}
-.signin-spinner{width:22px;height:22px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--deep);animation:signin-spin 0.9s linear infinite}
-@keyframes signin-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion: reduce){.signin-spinner{animation:none}}
-.signin-restoring-slow{display:none}
-html[data-signin-state="restoring"] .signin-restoring,
-html[data-signin-state="slow"] .signin-restoring{display:flex}
-html[data-signin-state="restoring"] #signin-overlay .signin-google-btn,
-html[data-signin-state="restoring"] #signin-overlay .signin-note{display:none}
-html[data-signin-state="slow"] .signin-restoring-now{display:none}
-html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
-.startup-profile-row{font-family:var(--mono);font-size:10px;line-height:1.5;color:var(--muted);padding:3px 0;border-bottom:1px solid var(--border)}
-</style>
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
 // ══════════════════════════════════════════════════════
-// Runs in <head>, before the body exists. It reads ONE device-local boolean hint (no uid, no email) to choose
+// Runs in <head> before any stylesheet (so it never waits for CSS or delays parsing), before the body exists. It reads ONE device-local boolean hint (no uid, no email) to choose
 // what the sign-in overlay says while Firebase restores the session, and records device-local startup marks.
 // It never reads or writes account data, timer, entry or accounting state, and never touches localStorage
 // beyond the hint: the last 20 launch profiles live in IndexedDB so they can never consume the localStorage
@@ -57,7 +23,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
   var hint = false;
   try { hint = localStorage.getItem(HINT_KEY) === '1'; } catch (e) { hint = false; }
   var launch = { v: 1, at: Date.now(), hint: hint, outcome: null, marks: {}, falseSigninMs: null, longTasks: 0, longTaskMs: 0 };
-  var resolved = false, rendered = false, saved = false, signinShownAt = null, slowTimer = null;
+  var resolved = false, bound = false, rendered = false, saved = false, signinShownAt = null, slowTimer = null;
   var now = function () { try { return performance.now(); } catch (e) { return 0; } };
 
   function mark(name) {
@@ -138,12 +104,12 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
       setTimeout(function () { if (!rendered) idle(); }, 20000);
     },
     /** Called once the auth callback has bound this account's (or the empty) device-local state. */
-    accountBound: function () { if (resolved) mark('account-bound'); },
-    /** Wraps renderToday so the first My Day render after auth is marked; the render itself is unchanged. */
+    accountBound: function () { if (resolved) { bound = true; mark('account-bound'); } },
+    /** Wraps renderToday so the first My Day render completed after auth bound the account is marked; the render itself is unchanged. */
     observeRender: function (render) {
       return function () {
         var result = render.apply(this, arguments);
-        if (resolved && !rendered) { rendered = true; mark('my-day-rendered'); idle(); }
+        if (bound && !rendered) { rendered = true; mark('my-day-rendered'); idle(); }
         return result;
       };
     },
@@ -179,6 +145,40 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
   };
 })();
 </script>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ChronaSense">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
+<link rel="manifest" id="pwa-manifest">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=20261120-storage-recovery-v2">
+<link rel="stylesheet" href="daily-routines.css?v=20260907">
+<link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
+<link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
+<link rel="stylesheet" href="capability-career.css?v=20260831-capability-career-v1">
+<link rel="stylesheet" href="partner-view.css?v=20260912-partner-view-v1">
+<link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
+<link rel="stylesheet" href="planning-continuity.css?v=20261120-storage-recovery-v2">
+<link rel="stylesheet" href="brain-dump-tray.css?v=20261111-my-day-capture-v1">
+<link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
+<link rel="stylesheet" href="household-my-day.css?v=20261202-execution-v1">
+<style>
+/* TASK-063 — truthful startup: the sign-in overlay states. The state lives on <html> (set in <head> below),
+   so the body never paints "Continue with Google" while a remembered session is being restored. */
+.signin-restoring{display:none;flex-direction:column;align-items:center;gap:14px;font-size:14px;color:var(--muted);margin-bottom:24px}
+.signin-spinner{width:22px;height:22px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--deep);animation:signin-spin 0.9s linear infinite}
+@keyframes signin-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.signin-spinner{animation:none}}
+.signin-restoring-slow{display:none}
+html[data-signin-state="restoring"] .signin-restoring,
+html[data-signin-state="slow"] .signin-restoring{display:flex}
+html[data-signin-state="restoring"] #signin-overlay .signin-google-btn,
+html[data-signin-state="restoring"] #signin-overlay .signin-note{display:none}
+html[data-signin-state="slow"] .signin-restoring-now{display:none}
+html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
+.startup-profile-row{font-family:var(--mono);font-size:10px;line-height:1.5;color:var(--muted);padding:3px 0;border-bottom:1px solid var(--border)}
+</style>
 </head>
 <body>
 <div id="desktop-layout">

@@ -139,6 +139,7 @@ test('remembered session: "Restoring your session..." replaces sign-in until Fir
   }
   expect(launch.marks['auth-resolved']).toBeGreaterThanOrEqual(1500);
   expect(launch.marks['my-day-rendered']).toBeGreaterThanOrEqual(launch.marks['auth-resolved']);
+  expect(launch.marks['my-day-rendered']).toBeGreaterThanOrEqual(launch.marks['account-bound']);
   expect(launch.marks['first-idle']).toBeGreaterThanOrEqual(launch.marks['my-day-rendered']);
   expect(await page.evaluate(() => performance.getEntriesByName('chronasense:auth-resolved', 'mark').length)).toBe(1);
 });
