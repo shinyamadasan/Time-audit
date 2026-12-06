@@ -5,7 +5,12 @@
 //   required <count> <report...>  fails unless exactly <count> tests ran and every one passed (no skip, no flake)
 //   legacy <count|any> <report...> requires exactly <count> tests to have run, then compares failures with
 //                                 scripts/ci-known-failures.json; fails on any failure or skip outside that
-//                                 recorded baseline. Known failures are listed, never hidden.
+//                                 recorded baseline. Known failures are listed, never hidden. Those in the
+//                                 critical cross-device specs are also listed as unmet acceptance (TASK-063 C3).
+//   acceptance <count> <report...> TASK-063 C2: exactly <count> cross-device acceptance scenarios must run. A failure
+//                                 listed in scripts/cross-device-acceptance-gaps.json is printed as
+//                                 "ACCEPTANCE GAP (not met)", never as passed; a listed gap that now passes, a listed
+//                                 gap that did not run, any unlisted failure and any skip fail the job.
 // A Markdown summary goes to stdout and, in GitHub Actions, to the job summary.
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -13,8 +18,8 @@ import { appendFileSync, readFileSync } from 'node:fs';
 const [mode, ...rest] = process.argv.slice(2);
 const countArg = rest.shift();
 const expectedCount = mode === 'legacy' && countArg === 'any' ? null : Number(countArg);
-if (!['required', 'legacy'].includes(mode) || !rest.length || (expectedCount !== null && !Number.isInteger(expectedCount))) {
-  console.error('usage: ci-test-report.mjs required <count> <report.json...> | legacy <count|any> <report.json...>');
+if (!['required', 'legacy', 'acceptance'].includes(mode) || !rest.length || (expectedCount !== null && !Number.isInteger(expectedCount))) {
+  console.error('usage: ci-test-report.mjs required <count> <report.json...> | legacy <count|any> <report.json...> | acceptance <count> <report.json...>');
   process.exit(2);
 }
 
@@ -31,15 +36,19 @@ for (const file of rest) for (const suite of JSON.parse(readFileSync(file, 'utf8
 
 const by = status => [...results].filter(([, value]) => value === status).map(([key]) => key).sort();
 const passed = by('passed'), failed = [...by('unexpected'), ...by('flaky')].sort(), skipped = by('skipped');
-const lines = [`## ${mode === 'required' ? 'Required' : 'Wider browser suite against known failures'} Playwright result`, '',
+const title = { required: 'Required', legacy: 'Wider browser suite against known failures', acceptance: 'Cross-device acceptance' }[mode];
+const lines = [`## ${title} Playwright result`, '',
   `ran ${results.size}, passed ${passed.length}, failed ${failed.length}, skipped ${skipped.length}`, ''];
 let ok;
+// TASK-063 C3: the specs whose known failures are critical cross-device behaviour, reported as unmet acceptance.
+const CRITICAL_CROSS_DEVICE = ['daily-use-reliability.spec.js', 'timer-away-account-isolation.spec.js', 'time-ack-unknown-hazards.spec.js',
+  'focus-reload-recovery.spec.js', 'remaining-remote-account-isolation.spec.js'];
 
 if (mode === 'required') {
   ok = results.size === expectedCount && passed.length === expectedCount;
   lines.push(`expected exactly ${expectedCount} passing tests: ${ok ? 'PASS' : 'FAIL'}`, '');
   for (const key of [...failed, ...skipped]) lines.push(`- ${results.get(key)}: ${key}`);
-} else {
+} else if (mode === 'legacy') {
   const record = JSON.parse(readFileSync(new URL('./ci-known-failures.json', import.meta.url), 'utf8'));
   const historyOnly = new Set(record.historyOnly.tests), baseline = new Set([...record.playwright, ...historyOnly]);
   const outside = failed.filter(key => !baseline.has(key));
@@ -57,6 +66,40 @@ if (mode === 'required') {
   section('Baseline tests now passing', nowPassing);
   section('History-only fixtures', unrunnable);
   section('Known baseline failures still failing', known);
+  const critical = known.filter(key => CRITICAL_CROSS_DEVICE.includes(key.split(' :: ')[0]));
+  lines.push('### Critical cross-device known failures (unmet acceptance, not passing)', '',
+    critical.length ? `${critical.length} recorded known failure(s) in ${CRITICAL_CROSS_DEVICE.join(', ')} still fail. Each is an unmet acceptance criterion:`
+      : 'None of the recorded known failures in these specs failed in this report.', '',
+    ...critical.map(key => `- UNMET ACCEPTANCE: ${key}`), '');
+} else {
+  const record = JSON.parse(readFileSync(new URL('./cross-device-acceptance-gaps.json', import.meta.url), 'utf8'));
+  const gaps = new Map(record.gaps.map(gap => [gap.test, gap]));
+  const testTitle = key => key.split(' :: ').slice(1).join(' :: ').replace(/ \[\d+\]$/, '');
+  const ran = new Set([...results.keys()].map(testTitle));
+  const stillGaps = failed.filter(key => gaps.has(testTitle(key)));
+  const outside = failed.filter(key => !gaps.has(testTitle(key)));
+  const nowPassing = passed.filter(key => gaps.has(testTitle(key)));
+  const missing = [...gaps.keys()].filter(name => !ran.has(name));
+  const countOk = results.size === expectedCount;
+  ok = countOk && outside.length === 0 && nowPassing.length === 0 && missing.length === 0 && skipped.length === 0;
+  lines.splice(0, 1, `## Cross-device acceptance: ${stillGaps.length ? `NOT MET (${stillGaps.length} acceptance gap${stillGaps.length === 1 ? '' : 's'})` : 'met'}`);
+  lines.push(`expected ${expectedCount} scenarios to run: ${countOk ? 'yes' : 'NO'}`,
+    `mandatory scenarios passed: ${passed.length - nowPassing.length}`,
+    `acceptance gaps still failing (reported, NOT passed): ${stillGaps.length}`,
+    `failures outside the gap list (blocking): ${outside.length}`,
+    `listed gaps that now pass (blocking until removed from the list): ${nowPassing.length}`,
+    `listed gaps that did not run (blocking): ${missing.length}`, '',
+    'A milestone that changes the behaviour of a listed gap may not be released while that gap still fails.', '');
+  const section = (heading, items) => { if (items.length) lines.push(`### ${heading}`, '', ...items, ''); };
+  section('ACCEPTANCE GAP (not met)', stillGaps.map(key => {
+    const gap = gaps.get(testTitle(key));
+    return [`- ACCEPTANCE GAP (not met): ${testTitle(key)}`, `  - observed: ${gap.observed}`, `  - owning milestone: ${gap.milestone}`].join('\n');
+  }));
+  section('Failures outside the gap list', outside.map(key => `- ${key}`));
+  section('Listed gaps that now pass: remove them from scripts/cross-device-acceptance-gaps.json so they become mandatory', nowPassing.map(key => `- ${key}`));
+  section('Listed gaps that did not run', missing.map(name => `- ${name}`));
+  section('Skipped', skipped.map(key => `- ${key}`));
+  section('Mandatory scenarios passed', passed.filter(key => !gaps.has(testTitle(key))).map(key => `- PASS: ${testTitle(key)}`));
 }
 
 const text = `${lines.join('\n')}\n`;
