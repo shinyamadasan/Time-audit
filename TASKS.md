@@ -3488,7 +3488,7 @@ review-round2-checkpoint-2026-12-03:
   non-co-stamping peer (missing a confirmed record written atomically with the Stop naming the session). See CHANGELOG/TEST_REPORT round 2.
 
 ### TASK-063 - M1: truthful measured startup + critical cross-device acceptance suite
-status: review
+status: approved
 owner: codex
 source: owner-direct
 priority: P1

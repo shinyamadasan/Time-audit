@@ -2061,3 +2061,82 @@ This entry, and TASK-063 `status: review` → `approved`. **Gate: `approved` (he
 - the release CI gates (`ci.yml` acceptance and release-gate jobs, `ci-test-report.mjs`).
 
 `main` is not merged. The owner reviews the branch and merges it by hand.
+
+## TASK-063 re-review (round 4) · 2026-12-06 · branch task-063-m1-startup-acceptance, 3754460..cd1d3b1 (overall 0063549..cd1d3b1)
+Reviewer: claude2 (independent). Scope: 07d1bf0 (compatibility and rollback evidence, TEST_REPORT only) and cd1d3b1 (storage.js
+cache-token bump). Verdict: **APPROVED**. Evidence: D:/ChronaSenseQualificationEvidence/20261206-task063/review-r4/.
+
+### 07d1bf0: TEST_REPORT only, claims backed by evidence
+- `git diff --stat 3754460 07d1bf0`: TEST_REPORT.md only (+102).
+- Persisted data: my own grep of `git diff 0063549 HEAD -- storage.js index.html` for storage, IndexedDB, cookie, caches and
+  Firebase write calls finds only the `ta3-auth-session-hint` get/set/remove and the `chronasense-startup-profile` IndexedDB. This
+  matches static-persistence-diff.txt.
+- Upgrade and rollback: compat-1 and compat-2 each 17/17 passed, `required 17` exit 0. The titles are 1 inventory, 6 upgrade
+  (3 states, each with a 0063549->0063549 control), 6 rollback and 4 mixed-generation, as the report states.
+- Mixed old/new clients: 6 runs (all-new, all-old, 2 per mixed direction), judge exit 0 on all, each 18 ran / 13 passed / 5 gaps /
+  0 outside. The gap sections hash identically across all 6 (md5 7a6d3e17…), as claimed.
+- Mixed generation: googleAfterMs 15088 / 15092 (new index + old storage.js, signed out) and 640 / 651 (old index), as claimed.
+- git rollback: git-rollback.log is the valid run. I checked its scratch objects in the object store:
+  - merge af12ce0 has parents 0063549 and 3754460, tree 0d6660b8 = the 3754460 tree;
+  - revert fc9c528 and range revert 22cfc8e both have tree e7cc0caa = `0063549^{tree}`.
+  git-rollback-attempt1-INVALID.log shows the merge aborting on a dirty CRLF checkout. The report excludes it explicitly and
+  relies on no claim from it.
+  - Note: local `main` is 394a22c (stale). origin/main is 0063549, the live base used throughout. HEAD is 20 commits ahead and
+    fast-forwardable.
+
+### cd1d3b1: token-only, justified, minimal
+- `git diff --stat 07d1bf0 cd1d3b1` touches 7 files: ci.yml, CHANGELOG.md, TASKS.md (approved -> review),
+  personal-day-boundary-web-runtime.test.js, TEST_REPORT.md, index.html and www/index.html.
+- index.html (3754460 vs HEAD) is token-only:
+  - replacing `20261206-task063-m1` with `20261120-storage-recovery-v2` in the HEAD file makes `diff` against the 3754460 file empty;
+  - a generic `20YYMMDD-*` token strip is also empty;
+  - 51 lines out, 51 in.
+- Root/www parity: HEAD root and www are byte-identical, and the worktree equals HEAD.
+- The group move is required. `personal-day-boundary-web-runtime.test.js:211` asserts that storage.js and the 11 governed entry
+  tags carry the same token as the map and the meta, so storage.js cannot move alone.
+  - New token: storage.js, the 11 entry tags, 36 import-map entries, the diagnostics import, the pdb-release meta and the map comment.
+  - Old token: only the 15 non-governed files listed in CHANGELOG. The web manifests show no byte change since 0063549 in any of
+    them, so a cached copy is the current bytes and nothing was bumped needlessly.
+- No stale reference: `storage.js?v=` appears only in index.html and www/index.html, both on the new token. git grep finds the old
+  token outside index.html only in the test comment.
+- Convention deviation, accepted: the old token is not appended to PREVIOUS_RELEASES. It is still live on the unchanged non-governed
+  files, and the test asserts `!html.includes(old)`. The line-211 test still prevents any governed URL from regressing to it.
+  - Follow-up for the next generation that touches those 15 files: bump them, then retire the token.
+- Token-cache evidence is valid:
+  - the snapshot eddea30 has the same index.html and storage.js blobs as cd1d3b1 (only ci.yml differs);
+  - the valid run serves `storage.js?v=20261206-task063-m1` as a miss, with sign-in after 1479 ms, against the control's 15086 ms;
+  - the INVALID harness-bug run is excluded.
+
+### Pins re-derived (repo method: build-release-artifacts.mjs --skip-android --commit; bundle-tree.mjs + TASK-060 cordova files)
+| commit | web tree | bundle tree |
+|---|---|---|
+| 0063549 | 031fcf0e… | f273c113… (old pin reproduced) |
+| 07d1bf0 | 112923f3… | f539603c… (old pin reproduced) |
+| cd1d3b1 | **2db8a4b706b93fd6dad550cb4d41c7fd515f413f5a27f325ac9e46c84312e57e** | **577b72f850ea02b7849946e310279d4c6ec9eec910eec8a959ddb65fa1f25894** |
+- Both HEAD values equal ci.yml.
+- Rules SHA 93f0a77424e7… is unchanged at all three commits, with 112 web files.
+- Web manifest diff: 07d1bf0->cd1d3b1 = [index.html]; 0063549->cd1d3b1 = [index.html, storage.js].
+
+### Numbers (reviewer runs at cd1d3b1, TMP/TEMP=D:/t)
+- `npm test` exit 0: 2597 tests, 2596 pass, 0 fail, 1 skipped (personal-day-boundary-web-runtime included).
+- Parity OK: 112 files, www byte-identical.
+- Judge self-test (scripts/ci-test-report.test.js): 16/16.
+- tests/startup-truthful-signin.spec.js x1: 7/7, `required 7` exit 0.
+- tests/cross-device-acceptance.spec.js x1: 18 ran, 13 passed, the 5 listed gaps failed. `acceptance 18` exit 0, with 0 failures
+  outside the list and 0 gaps failing elsewhere. Playwright exit 1 is expected for the gaps.
+- Mandatory accounting suite: **533/533** (23.3 min), `required 533` exit 0.
+- The worktree is unchanged by the runs; only the pre-existing untracked review-artifacts/ is present.
+
+### Not verified
+- Hosted CI: the acceptance and release-gate jobs.
+- The packaged release spec, the APK, and the bundle pin against a real `cap add android` build (the bundle was re-derived with the
+  TASK-060 cordova files, as the builder did).
+- Real GitHub Pages HTTP cache (emulated), real devices, real Firebase Auth restore.
+
+### Reviewer changes
+This entry, and TASK-063 `status: review` → `approved`. **Gate: `approved` (held), not `done`.** It is still red zone:
+- the startup auth UI and the `onAuthStateChanged` path in storage.js;
+- the release pins and acceptance gates in ci.yml;
+- the governed module cache generation.
+
+`main` is not merged. The owner reviews the branch and merges it by hand.
