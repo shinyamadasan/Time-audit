@@ -4516,3 +4516,42 @@ evidence:
     mandatory-head.*, npm-test-head.log, wider-head.*, judge-*, lint.log, parity.log, profile-before*, profile-after*.
   - final-19fe942/: final-acc-*, final-startup-*, final-mandatory.*, final-profile-after.*, npm-test-final.log, final-lint.log,
     final-parity.log.
+
+## TASK-063 round 2 · 2026-12-06 · review must-fix (runtime f60154e, harness/CI 93649be)
+All runs with TMP/TEMP=D:/t, chain at 93649be. Evidence: D:/ChronaSenseQualificationEvidence/20261206-task063/round2/ (chain.sh, chain.log).
+judge:
+  - scripts/ci-test-report.test.js: 14/14 pass (judge-selftest.log). It includes the negative case: a gap failing at a different
+    assertion exits 1 and is listed as a new failure, not as the gap. Other cases: a prefix-only match, a timeout in a gap, a different
+    assertion on a retry, a flaky gap, a now-passing gap, an unlisted failure, a flaky mandatory scenario, count ±1, a dropped gap and a
+    skipped gap all exit 1. Two attempts both at the recorded line exit 0.
+  - Real-report mutations of acc-head-1.json (judge-negatives.mjs, judge-real-*): unmodified 0; gap at a different assertion 1;
+    gap timeout 1; gap passes 1; mandatory Take over scenario fails 1; count 17 1; count 19 1. All as expected.
+C1/C2 acceptance (`acceptance 18`):
+  - HEAD 3/3 runs: 18 ran, 13 passed, 5 failed, judge exit 0. 0 failures outside the list, 0 gaps failing elsewhere.
+  - Base 0063549 runtime (CROSS_DEVICE_REF, same spec) 1 run: the same result, judge exit 0.
+  - The ACCEPTANCE GAP sections are byte-identical across the 3 HEAD runs and the base run (md5 a8e622f6…).
+  - The 5 gaps each fail at their recorded assertion, and every safety invariant now asserted before it held in all 4 runs.
+  - Mandatory (13): the previous 11 plus C1-2 takeover phone->pc and pc->phone. Both stopped, exactly one entry with the original start
+    on the server and both devices, still one after reloading both, no pending queue. Passes on HEAD and on 0063549.
+  - Phone identity: with the mobile UA the phone's server timer now carries deviceName 'phone' (it was 'PC' with the desktop UA). No
+    result changed: the same 5 gaps at the same assertions, and the same mandatory passes plus the 2 new ones.
+startup spec: 3/3 runs 7/7, `required 7` exit 0.
+E1:
+  - npm test exit 0: node:test 2595 tests, 2594 pass, 0 fail, 1 skipped (+14 = the judge self-test).
+  - lint 0 errors, 172 existing warnings. Parity OK (112 files).
+  - Mandatory accounting suite 533/533 (23.0 min), `required 533` exit 0.
+  - Wider (ci-run-wider.mjs 1 1, ACCEPTANCE_SPECS excluded): 1111 ran, 812 passed, 299 failed: 297 known, 2 history-only, 0 outside the
+    baseline, 0 baseline tests now passing; `legacy 1111` exit 0. 103 UNMET ACCEPTANCE lines.
+  - accounting-storage-durability:130 "failed capture shows the actual count … " (assertion at line 174): passed in this run (36.7 s).
+    It is a known intermittent and did not recur here; one run is not proof it is fixed.
+pins:
+  - Method reproduced first: build-release-artifacts.mjs --skip-android --commit gives web 031fcf0e… (0063549) and b4425ca9… (19fe942).
+    git archive www + cordova.js/cordova_plugins.js from .release-artifacts/task-060-fc47391-full/android (task-059-legacy-sync-fix
+    worktree) gives bundle f273c113… (0063549) and f99ea40d… (19fe942). Both match the old pins.
+  - f60154e: web 112923f3a734b235a85b9c0a5400a8d78477042565d377b7efe9a23239b49ace; bundle
+    f539603cb04130688d3d9274586ea34b5bae35ed7e2421f3d66cfd22cd461a37. The only web file differing from 19fe942 is storage.js. Rules SHA
+    93f0a774… unchanged (release-manifest-f60154e.json, bundle-tree.mjs).
+  - The startup profile was not re-run: the only runtime change is a try/catch around three calls that do not throw.
+untested: hosted CI (the new steps and the artifact upload have never run on GitHub); YAML checked by eye only, no parser available
+  locally; the packaged release spec and APK; real devices; real Firebase Auth restore timing.
+stray files: integration-clean.json, owner-scale.json and perf-profile.json written by the wider suite were moved to round2/stray/.

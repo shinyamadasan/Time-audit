@@ -6195,7 +6195,9 @@ changed:
     - each gap is printed as "ACCEPTANCE GAP (not met)" with the observed failure and the owning milestone;
     - the job fails on a wrong count, an unlisted failure, a listed gap that passes, a listed gap that did not run, or a skip.
   - C3 ci-test-report.mjs legacy mode adds "Critical cross-device known failures (unmet acceptance, not passing)". It lists each still-failing
-    known failure in the 5 named specs as "UNMET ACCEPTANCE:". scripts/ci-known-failures.json is unchanged.
+    known failure in the 5 named specs as "UNMET ACCEPTANCE:". scripts/ci-known-failures.json was not changed by the implementer;
+    CORRECTION (round 2): the reviewer then reduced it from 314 to 297 recorded failures (1da0817), removing 17 tests that genuinely pass
+    (4/4 runs each), which are now mandatory.
   - D1 new scripts/startup-profile.mjs (`--ref <git ref|working> --runs N --auth-ms --entries --out`): CDP 4x CPU, 9 Mbps/70 ms, 390x844,
     cold (new context) and warm (reload), signed-out and signed-in. It reports medians and ranges.
   - tests/startup-truthful-signin.spec.js (7 cases), covering:
@@ -6220,3 +6222,31 @@ deviations:
     locally. RTDB is the real emulator.
   - The measurement-only head script now runs before the large <style> block (19fe942).
   - No accounting/timer/sync-write/rules/auth-provider/persistence/schema change. No push, merge or deploy. Synthetic data only.
+
+## TASK-063 round 2 — review must-fix (branch: task-063-m1-startup-acceptance, 1da0817..)
+changed:
+  - f60154e storage.js (+ www/ mirror): the three ChronaStartup calls inside onAuthStateChanged (authResolved, accountBound x2) are each
+    wrapped in try/catch at the call site. Measurement only; auth flow, binding and overlay handling unchanged.
+  - ci.yml re-pin for f60154e (storage.js is the only web-tree difference from 19fe942; rules SHA unchanged):
+    RELEASE_WEB_TREE b4425ca9… → 112923f3a734b235a85b9c0a5400a8d78477042565d377b7efe9a23239b49ace,
+    RELEASE_BUNDLE_TREE f99ea40d… → f539603cb04130688d3d9274586ea34b5bae35ed7e2421f3d66cfd22cd461a37.
+  - Must-fix 1: scripts/cross-device-acceptance-gaps.json gives every gap `failing`, the first line of its expected failing assertion.
+    scripts/ci-test-report.mjs acceptance waives a gap only if every attempt fails with exactly that line (ANSI and "Error: " stripped).
+    A gap failing elsewhere (another assertion, timeout, crash), a flaky gap and a gap without `failing` now block CI.
+    New scripts/ci-test-report.test.js (14 cases; in npm test, which the npm-test-wiring rule requires, so package.json changed by one
+    `&& node --test scripts/ci-test-report.test.js`; also a step in the CI acceptance job).
+  - Must-fix 2: tests/cross-device-acceptance.spec.js asserts the safety invariants before each gap assertion:
+    C1-2 refused Stop → no entry on the server or either device, server timer running with the original task and start;
+    C1-5 simultaneous start → no entry on the server or either device, one running server timer for one of the two pressed tasks;
+    C1-7 → server keeps the winner's running timer and start, 0 entries, no invented entry on the stale device, original intent retained
+    and shown. The gap assertion messages are unchanged.
+  - Must-fix 3: C1-2 gap text corrected (the non-owning device offers Take over, not Stop; the direct Stop is refused, nothing is lost;
+    Take over then Stop saves exactly one entry). Scenario names now say "in one press".
+  - Should-fix: new mandatory "C1-2 takeover a->b" in both directions (ACCEPTANCE_COUNT 16 → 18); the phone context is an Android Chrome
+    phone (Pixel 7 UA, isMobile, hasTouch, 390x844, DPR 3); the acceptance job uploads startup.json, acceptance.json, the judge summary
+    and test-results/cross-device-acceptance/ as artifact `cross-device-acceptance`, and the judge step no longer pipes its exit code.
+  - DECISIONS.md 48 (startup profile in IndexedDB, never localStorage); CODEMAP TASK-063 section updated.
+  - The TASK-063 line on scripts/ci-known-failures.json is corrected above (reviewer reduced it 314 → 297).
+tests: see TEST_REPORT TASK-063 round 2.
+blockers: none. The 5 acceptance gaps remain M2.
+deviations: package.json changed (one test added to the npm test chain), not in the TASK-063 file list; required by npm-test-wiring.test.js.
