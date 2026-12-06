@@ -24,6 +24,161 @@
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261111-my-day-capture-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="household-my-day.css?v=20261202-execution-v1">
+<style>
+/* TASK-063 — truthful startup: the sign-in overlay states. The state lives on <html> (set in <head> below),
+   so the body never paints "Continue with Google" while a remembered session is being restored. */
+.signin-restoring{display:none;flex-direction:column;align-items:center;gap:14px;font-size:14px;color:var(--muted);margin-bottom:24px}
+.signin-spinner{width:22px;height:22px;border-radius:50%;border:2px solid var(--border2);border-top-color:var(--deep);animation:signin-spin 0.9s linear infinite}
+@keyframes signin-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.signin-spinner{animation:none}}
+.signin-restoring-slow{display:none}
+html[data-signin-state="restoring"] .signin-restoring,
+html[data-signin-state="slow"] .signin-restoring{display:flex}
+html[data-signin-state="restoring"] #signin-overlay .signin-google-btn,
+html[data-signin-state="restoring"] #signin-overlay .signin-note{display:none}
+html[data-signin-state="slow"] .signin-restoring-now{display:none}
+html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
+.startup-profile-row{font-family:var(--mono);font-size:10px;line-height:1.5;color:var(--muted);padding:3px 0;border-bottom:1px solid var(--border)}
+</style>
+<script>
+// ══════════════════════════════════════════════════════
+// STARTUP TRUTH & PROFILE (TASK-063)
+// ══════════════════════════════════════════════════════
+// Runs in <head>, before the body exists. It reads ONE device-local boolean hint (no uid, no email) to choose
+// what the sign-in overlay says while Firebase restores the session, and records device-local startup marks.
+// It never reads or writes account data, timer, entry or accounting state, and never touches localStorage
+// beyond the hint: the last 20 launch profiles live in IndexedDB so they can never consume the localStorage
+// quota the accounting storage wall measures. Every step is try/catch; a failure only loses a measurement.
+(function () {
+  'use strict';
+  var HINT_KEY = 'ta3-auth-session-hint', SLOW_MS = 15000, LIMIT = 20;
+  var DB_NAME = 'chronasense-startup-profile', STORE = 'launches', RECORD = 'recent';
+  var root = document.documentElement;
+  var hint = false;
+  try { hint = localStorage.getItem(HINT_KEY) === '1'; } catch (e) { hint = false; }
+  var launch = { v: 1, at: Date.now(), hint: hint, outcome: null, marks: {}, falseSigninMs: null, longTasks: 0, longTaskMs: 0 };
+  var resolved = false, rendered = false, saved = false, signinShownAt = null, slowTimer = null;
+  var now = function () { try { return performance.now(); } catch (e) { return 0; } };
+
+  function mark(name) {
+    var at = now();
+    try { performance.mark('chronasense:' + name); } catch (e) { /* measurement only */ }
+    if (launch.marks[name] == null) launch.marks[name] = Math.round(at);
+  }
+  function setState(state) {
+    if ((state === 'signin' || state === 'slow') && signinShownAt === null) signinShownAt = now();
+    root.setAttribute('data-signin-state', state);
+  }
+  function withStore(mode, use) {
+    try {
+      if (!window.indexedDB) return use(null);
+      var request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = function () { request.result.createObjectStore(STORE); };
+      request.onerror = function () { use(null); };
+      request.onsuccess = function () {
+        var db = request.result;
+        try {
+          var tx = db.transaction(STORE, mode);
+          tx.oncomplete = tx.onabort = tx.onerror = function () { db.close(); };
+          use(tx.objectStore(STORE));
+        } catch (e) { db.close(); use(null); }
+      };
+    } catch (e) { use(null); }
+  }
+  function save() {
+    if (saved) return;
+    saved = true;
+    var record = JSON.parse(JSON.stringify(launch));
+    withStore('readwrite', function (store) {
+      if (!store) return;
+      var read = store.get(RECORD);
+      read.onsuccess = function () {
+        var list = Array.isArray(read.result) ? read.result : [];
+        list.push(record);
+        store.put(list.slice(-LIMIT), RECORD);
+      };
+    });
+  }
+  function idle() {
+    var done = function () { mark('first-idle'); save(); };
+    try { if (window.requestIdleCallback) { requestIdleCallback(done, { timeout: 10000 }); return; } } catch (e) { /* fall through */ }
+    setTimeout(done, 0);
+  }
+
+  try { performance.mark('chronasense:navigation-start', { startTime: 0 }); } catch (e) { /* measurement only */ }
+  launch.marks['navigation-start'] = 0;
+  try {
+    new PerformanceObserver(function (list) {
+      if (saved) return;
+      list.getEntries().forEach(function (entry) { launch.longTasks += 1; launch.longTaskMs += Math.round(entry.duration); });
+    }).observe({ type: 'longtask', buffered: true });
+  } catch (e) { /* long tasks are not observable here */ }
+
+  // A remembered session shows a truthful loading state; nobody is ever stuck behind it.
+  setState(hint ? 'restoring' : 'signin');
+  if (hint) slowTimer = setTimeout(function () { if (!resolved) setState('slow'); }, Math.max(0, SLOW_MS - now()));
+
+  window.ChronaStartup = {
+    HINT_KEY: HINT_KEY,
+    mark: mark,
+    /** Called by onAuthStateChanged (storage.js) with whether Firebase reported a user. */
+    authResolved: function (signedIn) {
+      try {
+        if (signedIn) { if (localStorage.getItem(HINT_KEY) !== '1') localStorage.setItem(HINT_KEY, '1'); }
+        else localStorage.removeItem(HINT_KEY);
+      } catch (e) { /* the hint is a convenience only */ }
+      if (!signedIn) setState('signin');
+      if (resolved) return;
+      resolved = true;
+      clearTimeout(slowTimer);
+      mark('auth-resolved');
+      launch.outcome = signedIn ? 'signed-in' : 'signed-out';
+      // How long a launch that turned out signed in displayed "Continue with Google" first (target 0).
+      if (signedIn) launch.falseSigninMs = signinShownAt === null ? 0 : Math.round(now() - signinShownAt);
+      setTimeout(function () { if (!rendered) idle(); }, 20000);
+    },
+    /** Called once the auth callback has bound this account's (or the empty) device-local state. */
+    accountBound: function () { if (resolved) mark('account-bound'); },
+    /** Wraps renderToday so the first My Day render after auth is marked; the render itself is unchanged. */
+    observeRender: function (render) {
+      return function () {
+        var result = render.apply(this, arguments);
+        if (resolved && !rendered) { rendered = true; mark('my-day-rendered'); idle(); }
+        return result;
+      };
+    },
+    /** Read-only list for Settings > Sync details. */
+    readLaunches: function (done) {
+      withStore('readonly', function (store) {
+        if (!store) { done([]); return; }
+        var read = store.get(RECORD);
+        read.onsuccess = function () { done(Array.isArray(read.result) ? read.result : []); };
+        read.onerror = function () { done([]); };
+      });
+    },
+    renderSettings: function () {
+      var host = document.getElementById('startup-profile-list');
+      if (!host) return;
+      var ms = function (value) { return value == null ? '—' : value + ' ms'; };
+      window.ChronaStartup.readLaunches(function (list) {
+        host.textContent = '';
+        if (!list.length) { host.textContent = 'No launches recorded on this device yet.'; return; }
+        list.slice().reverse().forEach(function (item) {
+          var row = document.createElement('div'), marks = item.marks || {};
+          row.className = 'startup-profile-row';
+          var when = '';
+          try { when = new Date(item.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { when = ''; }
+          row.textContent = [when, item.outcome === 'signed-in' ? 'signed in' : item.outcome === 'signed-out' ? 'signed out' : 'unresolved',
+            'auth ' + ms(marks['auth-resolved']), 'My Day ' + ms(marks['my-day-rendered']), 'idle ' + ms(marks['first-idle']),
+            'long tasks ' + (item.longTasks || 0) + ' (' + (item.longTaskMs || 0) + ' ms)',
+            item.outcome === 'signed-in' ? 'sign-in shown ' + ms(item.falseSigninMs) : ''].filter(Boolean).join(' · ');
+          host.appendChild(row);
+        });
+      });
+    }
+  };
+})();
+</script>
 </head>
 <body>
 <div id="desktop-layout">
@@ -908,6 +1063,10 @@
       </div>
       <div class="sync-devices" id="sync-devices" style="margin-top:6px"></div>
       <div class="sync-event-log" id="sync-event-log" style="display:none"></div>
+      <details id="startup-profile" style="margin-top:8px" ontoggle="if (this.open && window.ChronaStartup) ChronaStartup.renderSettings()">
+        <summary style="font-size:11px;color:var(--muted);cursor:pointer">Startup timings on this device (last 20 launches)</summary>
+        <div id="startup-profile-list" style="margin-top:6px"></div>
+      </details>
       <div style="margin-top:8px">
         <button class="btn sm ghost" id="template-sync-doctor-btn" onclick="runTemplateSyncDoctor()">Template sync doctor</button>
         <pre id="template-sync-doctor-results" style="display:none;margin-top:8px;white-space:pre-wrap;font-size:10px;line-height:1.45;color:var(--muted);background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:10px;font-family:var(--mono)"></pre>
@@ -1101,6 +1260,11 @@
   <div class="signin-logo">⏱</div>
   <div class="signin-app-name">ChronaSense</div>
   <div class="signin-tagline">It shows you exactly where your life is going every day.</div>
+  <div class="signin-restoring" id="signin-restoring" role="status" aria-live="polite">
+    <div class="signin-spinner" aria-hidden="true"></div>
+    <span class="signin-restoring-now">Restoring your session...</span>
+    <span class="signin-restoring-slow">Still restoring your session...</span>
+  </div>
   <button class="signin-google-btn" onclick="signIn()">
     <svg width="20" height="20" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58z"/></svg>
     Continue with Google
@@ -1763,6 +1927,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
 <!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261120-storage-recovery-v2
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
@@ -14409,6 +14574,8 @@ function installPerfInstrumentation() {
   scanDataDoctorEntries = perfWrap('scanDataDoctorEntries', scanDataDoctorEntries);
 }
 installPerfInstrumentation();
+// TASK-063: marks the first My Day render after auth for the device-local startup profile (render unchanged).
+if (globalThis.ChronaStartup) renderToday = globalThis.ChronaStartup.observeRender(renderToday);
 
 // ══════════════════════════════════════════════════════
 // INTENTION SYNC
