@@ -1654,3 +1654,156 @@ This REVIEW.md entry, and TASK-062 `status: review` → `approved` in TASKS.md. 
 entry/timer projection, and the release pins. Not `done`, no auto-merge. The human merges after hosted CI (APK bundle
 tree) and the real phone/PC workflow (TASK-062 Phase 2). No push, merge, deploy or production access was done in this
 review.
+
+## TASK-063 review · 2026-12-06 · M1 truthful startup + cross-device acceptance (branch task-063-m1-startup-acceptance, 0063549..7df5b43)
+
+Reviewer: Claude (independent; did not build it). Evidence: `D:/ChronaSenseQualificationEvidence/20261206-task063-review/`.
+Every number below was re-run by the reviewer, with TMP/TEMP=D:/t. No production access, real account, push or merge.
+
+**Verdict: CHANGES REQUIRED.** The runtime part (A1/B1/B2/D1) is correct and I would approve it as it stands. The
+must-fix items are all in the test harness. The C2 gap judge accepts any failure in a listed gap scenario, not the
+recorded one, so a new failure inside a gap scenario would be waived silently.
+
+### What I verified
+
+**B1/B2 truthful sign-in: correct.**
+- `index.html:9-146` is the head script. It reads one boolean key, `ta3-auth-session-hint`. It holds no uid or email.
+  The startup spec asserts that the hint and the stored profiles contain no uid, email or display name.
+- `storage.js:1243` sets the hint on a user report and removes it on a null report. A null report always selects
+  `signin`. Sign-out and first visit show the button immediately (spec cases 2, 3 and 5).
+- With a hint, the button appears after 15 s under "Still restoring your session...".
+- A signed-out user can't be left on the spinner:
+  - auth reports null → button;
+  - auth never reports (SDK fails to load, or INIT throws before `initAutoSync`) → button at 15 s. Today that case
+    shows a button that cannot work anyway.
+  - `authResolved` cannot throw: every storage call inside it is wrapped in try/catch.
+- Account binding, `teardownRoomListeners()`, `rebindAccountLocalState()`, the overlay show/hide lines, the provider and
+  persistence are untouched. The diff only adds three optional calls (`storage.js:1243/1254/1275`).
+- The overlay still covers the app until the existing handler hides it, after the account is bound, so another
+  account's state cannot flash.
+- An account switch (A → null → B, or A → B) behaves as before. The hint is not tied to an account.
+- No code enumerates `ta3-` keys in a way that could sync or scope the hint. I checked the only two
+  `localStorage.key()` loops (`index.html:9606`, `personal-day-boundary-diagnostics.js:82`).
+
+**A1 profile store (IndexedDB): cannot affect accounting.**
+- It opens IndexedDB only at first idle, after My Day renders, as one capped record. It never uses localStorage, so the
+  storage-wall quota is untouched.
+- Every call is in try/catch. Spec case 7 breaks `indexedDB.open` and refuses the hint write; sign-in still works.
+- Hard Rule 6: the heartbeat crash-detection IIFE is unchanged and still runs before any app init. The head script
+  runs earlier but reads only the hint and sets an attribute; it touches no heartbeat, timer or entry key.
+- Hard Rule 8: the `renderToday` wrap (`index.html:14578`) only reassigns the function, before `initAutoSync()`. It
+  makes no call, so the timer-restore → `renderToday()` order is unchanged.
+- Rollback: 0063549 ignores the hint key and the IndexedDB database. Nothing account-scoped or synced is written.
+
+**D1 startup cost: not meaningful.**
+- `scripts/startup-profile.mjs`, 2 interleaved rounds of `--runs 3` per ref: 6 launches per configuration.
+- Medians in ms, 0063549 → 7df5b43:
+
+| configuration | auth | ready | first idle | long tasks | long-task ms | false sign-in ms |
+|---|---|---|---|---|---|---|
+| signed-in warm | 3237 → 3263 | 3331 → 3341 | 3396 → 3406 | 3 → 4 | 287 → 327 | 2650–2721 → **0** (6/6) |
+| signed-in cold | 3299 → 3328 | 3436 → 3469 | 3543 → 3579 | 5 → 5 | 1235 → 1236 | 2759–2922 → **0** (6/6) |
+
+- Signed-in warm is within +10 ms on ready and idle. Signed-out cold/warm is ±50 ms in both directions between rounds.
+- The only consistent change is about one extra long task on a warm signed-in launch (+40 ms in total). That is
+  within noise, but worth checking on a real device.
+
+**C1/C2 harness: real, but the judge is too loose.**
+- The 11 mandatory scenarios genuinely assert the contract:
+  - two real app pages in two contexts, on one synthetic uid against the real RTDB emulator and rules;
+  - exact entry lists by `tsStart` on both devices and on the server;
+  - reloads of both devices;
+  - a deleted entry is absent after reload on both devices and on the server;
+  - tasks checked by id, title, time and done.
+- `tests/cross-device-acceptance.spec.js` 3× at HEAD: 16 ran, 11 passed and the same 5 gaps failed each time. The judge
+  exited 0 in all 3 runs. The ACCEPTANCE GAP sections are byte-identical across my runs. Failing assertions:
+  C1-2 ×2 "stops the timer on both devices (Stop returned false)" (everything still running); C1-5 "both devices
+  show the same single running timer" (loser shows its own task); C1-7 ×2 "shows the running task confirmed by …"
+  (stale device shows its own offline intent and start).
+- Judge negative checks, mutating a real report: a listed gap that passes, a mandatory failure, a mandatory flaky, a
+  dropped mandatory, a dropped gap, a skipped gap, count 15 and count 17 all exit 1. A failure can't be turned into a
+  pass.
+- **Classification of "Stop on the non-owning device is refused".** This is real behaviour of the app's intended
+  ownership design, and the test bypasses the intended Take over path.
+  - On the non-owning device the UI offers no Stop at all. The primary action is "Take over" (`takeOverActiveTimer()`),
+    and the banner says "View only until you take over". The test calls `stopAndLog()` directly.
+  - The reviewer ran a probe that was not committed: Take over → Stop on the other device, both directions. Each time
+    both devices stopped, exactly one server entry was written with the original `tsStart`, and still exactly one on
+    both devices after reload.
+  - So this is a real gap against the owner's contract ("Start on phone, Stop on PC" in one action), but there is no
+    data loss: today's path is two presses.
+- The other 3 gaps are real product failures, correctly classified as M2:
+  - C1-5: the devices still disagree after 10 s, and the loser's queue holds `unknown`/`original-source-changed`.
+  - C1-7: the stale device stays on its paused provisional intent with `conflict`, until the TASK-062 archive button.
+
+**C3/E1 CI: correct.**
+- Baseline not weakened. The pins reproduce exactly with the builder's method (`build-release-artifacts.mjs
+  --skip-android --commit`; bundle = `git archive www` plus the two cordova files from an earlier artifact):
+  - web 0063549 = 031fcf0e… (old pin) and 7df5b43 = b4425ca9… (new pin);
+  - bundle 0063549 = f273c113… (old) and 7df5b43 = f99ea40d… (new);
+  - between them the web trees differ only in `index.html` and `storage.js`. Rules SHA unchanged.
+- `acceptance-gaps` and `acceptance` are both in `release-gate.needs`. ACCEPTANCE_SPECS are excluded from the wider
+  shards, so WIDER_COUNT stays 1111. MANDATORY_COUNT stays 533.
+- npm test exit 0 (node:test 2580 pass, 0 fail, 1 skipped). Lint: 0 errors, 172 existing warnings. Parity OK
+  (112 files).
+- Mandatory accounting suite: 533/533, `required 533` exit 0.
+- `tests/startup-truthful-signin.spec.js` 3×: 7/7 each run, `required 7` exit 0.
+- Wider suite once at 7df5b43 (`ci-run-wider.mjs 1 1`, `legacy 1111`):
+  - 1111 ran, 812 passed, 299 failed: 297 known, 2 history-only, **0 outside the baseline**.
+  - 103 "UNMET ACCEPTANCE" lines.
+  - The known intermittent `accounting-storage-durability` "failed capture shows the actual count…" (assertion at
+    line 174) **passed in this run**. It did not recur; it is reported, not hidden.
+- **Reviewer change to the baseline.** The 17 "baseline tests now passing" passed in the wider run and in 3 further
+  repeats (`--repeat-each=3 --workers=3`), 4/4 each. I removed them from `scripts/ci-known-failures.json` (314 → 297
+  recorded), so they are now required. 4 of them are critical cross-device tests in `daily-use-reliability`.
+- Re-judging my wider report against the new baseline: exit 0, 0 outside, 0 now-passing.
+- The TASK-063 CHANGELOG line "ci-known-failures.json is unchanged" is superseded by this reviewer change.
+
+### Must-fix (status → codex)
+1. **Pin each gap to its recorded failure** (`scripts/ci-test-report.mjs:79-80`, `scripts/cross-device-acceptance-gaps.json`).
+   - Today any failure of a listed test counts as "the gap". Proof: at 9dfc597 the C1-5 `observed` text said "Both
+     devices converge on the same running timer", which was false. The judge still passed it (`acc-base-*.summary.md`
+     against my runs); the text was only corrected by hand in ebd0ab5.
+   - Fix: add the expected failing assertion message to each gap (for example `"failing": "phone shows the running task
+     confirmed by pc"`). The judge must treat a listed test that fails with any other first error as a blocking
+     unlisted failure.
+   - Add a negative check for that case, next to the existing judge checks.
+2. **Gate the safety invariants that still hold inside the gap scenarios, before the gap assertion.** They now run
+   after it, so they are never evaluated while the gap fails. Use hard expects, so that under item 1 a violation is a
+   different, blocking failure:
+   - C1-2 non-owner Stop (`tests/cross-device-acceptance.spec.js:255`): the refused Stop writes no entry anywhere, and
+     the server timer keeps running with the original start. Nothing is lost.
+   - C1-5 simultaneous start (`:359`): no entry is created (`:363` moved first), and the server holds exactly one
+     running timer.
+   - C1-7 (`:448`): the server keeps the winner's timer with 0 entries (`:451`), and the original intent is retained
+     (`:458`). Both move before the "recovers" assertion.
+3. **Correct the C1-2 gap text.** Record that the non-owning device's UI offers no Stop, only "Take over", and that the
+   test presses `stopAndLog()` directly. Also record that the intended Take over → Stop path yields exactly one entry
+   with the original start (reviewer-verified above). The owner can then see that the gap is "one-press Stop on
+   another device", not "Stop loses time".
+
+Re-run after the fix: the acceptance spec 3× plus the judge negative checks (gap with a different failure, plus the
+existing ones). No runtime change is expected, so the pins, mandatory and wider results above stay valid as long as
+`index.html` and `storage.js` are byte-identical.
+
+### Should-fix (non-blocking)
+- Add a mandatory scenario "Take over then Stop on the other device → exactly one entry, also after reload", in both
+  directions. It passes today, and it is the only way to stop from the other device until M2.
+- The "phone" context uses a desktop user agent: a phone-owned timer shows as "💻 Desktop is active" on the PC. Give the
+  phone context a mobile UA with `isMobile`/`hasTouch`, so mobile code paths are exercised.
+- Upload the acceptance JSON and the per-scenario evidence as CI artifacts.
+- `storage.js:1243`: wrap the `authResolved` call in try/catch at the call site. It cannot throw today, but measurement
+  code should never be able to block the auth handler. The long-task observer is never disconnected (nit).
+- DECISIONS.md: add an entry for "startup profile in IndexedDB, not localStorage (storage-wall quota)". Claude owns
+  this; it is not done in this review.
+
+### Not verified
+Hosted CI (the new jobs have never run on GitHub), the packaged release spec and APK, a real Android or PC device,
+the real Firebase Auth restore timing and its event order (the stub reports once; a null-then-user sequence on
+Android would show sign-in for that launch and clear the hint), and mixed-build two-device runs (M1 writes nothing
+synced, so none is expected).
+
+### Reviewer changes
+This entry; TASK-063 `status: review` → `codex`; and `scripts/ci-known-failures.json` (17 genuinely passing tests
+removed). No runtime, test or CI workflow change. Gate when re-approved: **`approved` (held)**. This is red zone:
+auth UI at startup, the `onAuthStateChanged` handler and the release CI gates. It is not `done` and does not auto-merge.
