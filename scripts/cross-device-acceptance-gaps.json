@@ -17,7 +17,7 @@
     {
       "test": "C1-5 simultaneous start: Start pressed on phone and pc at the same moment -> one timer, both devices agree, no entry",
       "scenario": "C1 (5) Start on both devices at once",
-      "observed": "Both devices converge on the same running timer and no entry is created, but the device whose Start lost the race keeps a start-timer operation in phase 'unknown' (reason 'original-source-changed') after 10 s, so it is left with an unresolved press. Which device loses varies run to run.",
+      "observed": "Both Starts return true. After 10 s the devices still disagree: the winner shows its confirmed timer (the server timer), while the device whose Start lost the race keeps showing its OWN task as provisional tracking, with a start-timer operation in phase 'unknown' (reason 'original-source-changed'). No entry is created. Which device loses varies run to run (failing assertion: 'both devices show the same single running timer').",
       "milestone": "M2 (sync slice S1: Start as a transaction on the current server value; a superseded Start is adopted/archived and never blocks the queue)"
     },
     {
