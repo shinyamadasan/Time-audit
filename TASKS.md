@@ -3487,6 +3487,74 @@ review-round2-checkpoint-2026-12-03:
   failed-capture, navigation under load; 10/10 isolated, 21/21 file). Still refused: peer Stop with no logged entry, re-stamped stopped timer,
   non-co-stamping peer (missing a confirmed record written atomically with the Stop naming the session). See CHANGELOG/TEST_REPORT round 2.
 
+### TASK-063 - M1: truthful measured startup + critical cross-device acceptance suite
+status: codex
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: none (owner removed the TASK-062 acceptance dependency on 2026-12-06; TASK-062 stays open)
+context:
+  Owner instruction 2026-12-06 (Professional App Quality Goal, M1): "I approve local M1 development ... Make critical
+  cross-device acceptance tests part of M1. Start on phone, Stop on PC, save exactly one entry, reconnect, and recover
+  competing device actions. Existing known failures for these critical behaviors must not be silently waived as passing
+  acceptance ... Build M1 locally with independent review and measured before/after evidence. Then return the reviewed
+  candidate and proposed release gate." Not approved: production deployment, live-data recovery, architecture changes.
+  Assessment: D:/ChronaSenseResearch/ENGINEERING_ASSESSMENT_20261205.md (F2: #signin-overlay visible by default and
+  hidden only in onAuthStateChanged(user), storage.js:1241-1253; owner sees "Continue with Google" on every Android
+  reopen, then it disappears without input). Proof scenarios: branch proof-two-client-sync, proofs/two-client-sync/.
+objective:
+  (A) Measure startup on-device; (B) replace the false sign-in screen during session restore with a truthful loading
+  state; (C) a two-device acceptance suite for the critical cross-device contract whose current failures are reported
+  as acceptance gaps, never as passes; (D) measured before/after evidence.
+files:
+  index.html (Sign-in overlay markup/CSS; INIT/startup; Settings > Sync details display), storage.js (onAuthStateChanged
+  handler only: marks + overlay state), www/ mirrors, new tests/cross-device-acceptance.spec.js, new
+  tests/startup-truthful-signin.spec.js, new scripts/cross-device-acceptance-gaps.json, scripts/ci-test-report.mjs and
+  .github/workflows/ci.yml (new job + summary only), new scripts/startup-profile.mjs, CODEMAP.md, CHANGELOG.md,
+  TEST_REPORT.md.
+acceptance:
+  A1 Startup marks via performance.mark/measure: navigation start, Firebase SDK ready, auth resolved (user or null),
+     account local state bound, first My Day render after auth, first idle after render. Last 20 launches kept
+     device-locally (capped, try/catch, never blocks or alters accounting/storage-wall behaviour, no uid/account
+     data, never synced), shown read-only in Settings > Sync details.
+  B1 A signed-in user never sees "Continue with Google" while Firebase restores the session: a device-local boolean
+     hint (no uid/email) set when a user is reported and cleared on a null report selects "Restoring your session..."
+     instead. Sign-in shows only after Firebase reports no user. If restore exceeds 15 s, show the sign-in button
+     beneath "Still restoring your session..." so nobody is stuck.
+  B2 Auth flow, persistence, providers, account isolation and listener teardown unchanged; no account data rendered
+     before auth resolves; sign-out still shows sign-in immediately; first-ever visit (no hint) shows sign-in as today.
+  C1 tests/cross-device-acceptance.spec.js on the RTDB emulator, two browser contexts = two devices, same synthetic
+     account, real app pages: (1) Start on phone -> PC shows running <= 3 s; (2) Stop on PC -> phone stopped, exactly
+     one confirmed entry with the phone's start, on both devices, still exactly one after reloading both;
+     (3) entry edit on one device visible on the other <= 3 s; (4) task add and Done on one device visible on the
+     other <= 3 s and after reload; (5) phone offline Start while PC starts a different task, phone reconnects ->
+     phone recovers with no button press and no developer step, no duplicate, evidence retained; (6) offline Stop on
+     phone, reconnect -> exactly one entry; (7) competing Stop on both devices at once -> exactly one entry.
+     Synthetic data only.
+  C2 Scenarios that fail on current main are listed in scripts/cross-device-acceptance-gaps.json (scenario, observed
+     failure, owning milestone). CI runs the suite as a required job: a failure NOT in the gaps file fails CI; a listed
+     gap that still fails is printed as "ACCEPTANCE GAP (not met)" in the job summary, never as passed; a listed gap
+     that now passes is printed so it can be removed. The job title states acceptance is not met while any gap remains.
+  C3 The CI summary also lists, under "critical cross-device known failures", every entry of
+     scripts/ci-known-failures.json in daily-use-reliability, timer-away-account-isolation, time-ack-unknown-hazards,
+     focus-reload-recovery and remaining-remote-account-isolation that still fails, labelled as unmet acceptance.
+     The baseline itself is not weakened, re-pinned or shrunk except for tests that genuinely pass.
+  D1 scripts/startup-profile.mjs: repeatable local profile (390x844, 4x CPU throttle, 9 Mbps/70 ms) for signed-out
+     and signed-in synthetic-emulator launches, cold and warm, reporting time to auth resolved, My Day rendered,
+     long tasks. Before (0063549) and after numbers recorded in TEST_REPORT.md; the false sign-in exposure time
+     (ms a signed-in launch shows "Continue with Google") measured before and after (target 0).
+  E1 npm test, lint, parity, mandatory accounting suite (533) and wider suite pass with no new failure outside the
+     recorded baseline; existing CI pins updated only for the intended runtime change.
+constraints:
+  No accounting, timer-command, sync-write, Firebase rules, auth provider/persistence or entry-schema change. No fix of
+  the sync trap here (that is M2). No production access, pushes to main, deployment, or real-account data. Read
+  CODEMAP.md first; never read index.html in full. Hard Rules 1-11 apply (heartbeat IIFE order, timer restore before
+  renderToday). Vanilla JS, no build step. Keep root/www byte parity. If a C1 scenario cannot be expressed without an
+  architecture change, record it as a gap with the exact reason rather than changing runtime behaviour.
+test steps:
+  npm test; mandatory accounting suite; tests/cross-device-acceptance.spec.js and tests/startup-truthful-signin.spec.js
+  x3 consecutive; wider suite comparison; scripts/startup-profile.mjs before/after.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
