@@ -4427,3 +4427,92 @@ untested: hosted CI, real Android build, real phone/PC workflow (no device or Fi
 evidence: D:/ChronaSenseQualificationEvidence/20261203-task062/round2/ (inherited-uncommitted-at-start.diff, head-focused-try1.log,
   red-base-2491b0a.log, red-prev-01501be.log, runtime-01501be/, head-green-run1.log, head-green-run2.log, mandatory-accounting.log, wider.log,
   wider.json, wider-judged.log, outsider-isolated-x10.log, outsider-file-3w-x3.log, npm-test.log, lint.log, parity.log).
+
+## TASK-063 · 2026-12-06 · M1 truthful measured startup + critical cross-device acceptance suite
+suites:
+  - tests/startup-truthful-signin.spec.js (7 cases). Real app, synthetic auth stub.
+  - tests/cross-device-acceptance.spec.js (16 scenarios). Two browser contexts, one synthetic uid, local RTDB emulator, synthetic data only.
+  - mandatory accounting suite ($MANDATORY_SPECS, 12 files, one worker).
+  - wider suite (ci-run-wider.mjs, judged by `legacy 1111`).
+  - npm test; npm run lint; npm run check:www-parity.
+  - scripts/startup-profile.mjs.
+runtime commits:
+  - 8bfae8c is the first runtime; 19fe942 is the final runtime (the mark-order fix and the head script moved before the stylesheet).
+  - ef18989 holds the final pins. Later commits touch only docs.
+C1/C2 acceptance, 3 consecutive runs each, judged by `ci-test-report.mjs acceptance 16`:
+  - main 0063549 (CROSS_DEVICE_REF): 3/3 runs gave 16 ran, 11 passed, 5 failed. The 5 failures are exactly the gap list. Judge exit 0 each run.
+  - 8bfae8c/ebd0ab5: 3/3 runs, the same result.
+  - final 19fe942: 3/3 runs, the same result.
+  - The ACCEPTANCE GAP lines are byte-identical across base and final runs (same md5).
+  - Mandatory, passing on main and HEAD (11): C1-1 start phone->pc and pc->phone; C1-2 same-device Stop phone->phone and pc->pc
+    (both devices stopped, one entry, also after reload); C1-3 entries record/edit/delete both directions (no resurrection
+    after reload); C1-4 tasks create/Done/update both directions; C1-5 simultaneous Stop (one entry); C1-6 offline Start and offline Stop with
+    reconnect (exactly one entry).
+  - ACCEPTANCE GAP (not met), all owned by M2 (sync slice S1). Observed text is in scripts/cross-device-acceptance-gaps.json.
+    1. C1-2 stop phone->pc: stopAndLog() on the non-owner PC returns false. The timer keeps running on both devices and the server, and no
+       entry is written.
+    2. C1-2 stop pc->phone: the same failure, with the phone as the non-owner.
+    3. C1-5 simultaneous start: both Starts return true, but the devices still disagree after 10 s. The loser shows its own provisional task
+       (start-timer phase 'unknown', 'original-source-changed'), and which device loses varies.
+    4. C1-7 stale phone: after reconnecting, the phone shows "Tracking paused — original offline time retained", with start-timer in phase
+       'conflict' ('ordinary-timer-source-changed'). It recovers only via the TASK-062 archive button. No duplicate entry.
+    5. C1-7 stale pc: the same failure, with the PC as the stale device.
+  - Judge negative checks:
+    - a listed gap forced to pass → exit 1, "Listed gaps that now pass";
+    - an unlisted failure → exit 1;
+    - a wrong count → exit 1.
+    - Files: judge-gap-passes.*, judge-unlisted-fails.*.
+startup spec: 7/7 on each of 3 runs at 8bfae8c, and 7/7 on each of 3 runs at 19fe942 (`required 7`, exit 0).
+  - Covered: no "Continue with Google" frame and no account data before auth on a remembered session; falseSigninMs 0; mark order
+    navigation-start < firebase-sdk-ready < auth-resolved ≤ account-bound ≤ my-day-rendered ≤ first-idle.
+  - Also covered: first visit shows sign-in; an expired hint shows sign-in after the null report; at 15 s, "Still restoring your session..."
+    with the button; sign-out shows sign-in immediately and clears the hint; 20-launch cap with no uid/email and a read-only list;
+    IndexedDB failure plus a refused hint write still signs in.
+D1 startup profile (390x844, 4x CPU, 9 Mbps/70 ms; synthetic auth restore 800 ms; RTDB emulator). Values are medians of 5 runs, in ms.
+  Cells read before 0063549 → after 19fe942.
+
+  | configuration    | auth resolved | ready        | first idle   | long tasks (n / ms)    | false sign-in ms |
+  |------------------|---------------|--------------|--------------|------------------------|------------------|
+  | signed-out cold  | 3321 → 3370   | 3378 → 3425  | 3487 → 3500  | 5 / 1087 → 5 / 1099    | n/a              |
+  | signed-out warm  | 3218 → 3249   | 3256 → 3286  | 3265 → 3300  | 2 / 188 → 2 / 188      | n/a              |
+  | signed-in cold   | 3324 → 3360   | 3463 → 3503  | 3576 → 3920  | 4 / 1135 → 5 / 1263    | 2839 → 0         |
+  | signed-in warm   | 3236 → 3270   | 3314 → 3348  | 3347 → 3383  | 3 / 259 → 3 / 266      | 2684 → 0         |
+
+  - "Ready" means the overlay is gone and My Day is visible (signed-in), or the Google button is visible (signed-out).
+  - False sign-in exposure fell from about 2.7–2.8 s to 0 ms in every signed-in run (range 0–0). The target is met.
+  - Cost: auth, ready and warm timings are +30–50 ms. A same-session re-run of the base varied by up to about 90 ms on these (for example
+    signed-in cold auth 3390, idle 3873), so this is within noise.
+  - Signed-in cold first idle is about +340 ms against the first base run but only about +50 ms against the base re-run (3873). It is not
+    proven to be a regression; a hosted or real-device measurement should confirm.
+  - At 8bfae8c the head script ran after the large <style> block, and cold launches showed 7–8 long tasks instead of 4–5 (similar total
+    ms). Disabling the IndexedDB save did not change that. Moving the script before the stylesheet (19fe942) brought the count back to 5
+    (5–5 signed-in, 4–5 signed-out).
+  - App marks at 19fe942 are ordered in all 20 runs (my-day-rendered ≥ account-bound). Example: sdk-ready 1497, auth 3183, bound 3248,
+    rendered 3410, idle 3430.
+E1:
+  - npm test exit 0: node:test 2580 pass, 0 fail, 1 skipped, both at 8bfae8c and at 19fe942.
+  - lint exit 0: 0 errors, 172 existing warnings.
+  - parity OK: 112 files byte-identical.
+  - Mandatory: 533/533 at 8bfae8c (24.2 min) and 533/533 at 19fe942 (23.6 min), `required 533` exit 0.
+  - Wider (runtime 8bfae8c, ACCEPTANCE_SPECS excluded as in CI):
+    - 1111 ran, 812 passed, 299 failed: 297 known baseline, 2 history-only, 0 outside the baseline.
+    - 17 baseline tests now pass. scripts/ci-known-failures.json was not shrunk; that is for the reviewer.
+    - C3 section: 103 "UNMET ACCEPTANCE" lines from the 5 critical specs.
+    - The wider suite was not re-run after 19fe942. That change only moves the measurement script and narrows one mark condition, and the
+      mandatory, startup, acceptance and npm suites were re-run on it.
+pins:
+  - RELEASE_WEB_TREE b4425ca9a8615d38aa4e4833621adc400b98a9301fd87bb192f8d06a5dabb76b, from build-release-artifacts.mjs --skip-android
+    --commit 19fe942 with core.autocrlf=false.
+  - RELEASE_BUNDLE_TREE f99ea40db935a7ee275572ec9064a5195b39842e13010f6acb2891078383c606, from a git archive of www plus cordova.js and
+    cordova_plugins.js from the TASK-060 android artifact. The same method reproduces f273c113… at 0063549.
+  - Rules SHA, MANDATORY_COUNT 533 and WIDER_COUNT 1111 are unchanged. New counts: ACCEPTANCE_COUNT 16, STARTUP_COUNT 7.
+untested:
+  - hosted CI (the new acceptance job has not run on GitHub);
+  - the packaged release spec (no android/ project locally);
+  - a real Android or PC device, and the real Firebase Auth restore time (no Auth emulator, so the stub is synthetic);
+  - an APK build.
+evidence:
+  - D:/ChronaSenseQualificationEvidence/20261206-task063/: acc-base-{1,2,3}.*, acc-head-{1,2,3}.*, acceptance-evidence/, startup-head-*,
+    mandatory-head.*, npm-test-head.log, wider-head.*, judge-*, lint.log, parity.log, profile-before*, profile-after*.
+  - final-19fe942/: final-acc-*, final-startup-*, final-mandatory.*, final-profile-after.*, npm-test-final.log, final-lint.log,
+    final-parity.log.

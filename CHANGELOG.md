@@ -6166,3 +6166,57 @@ blockers: none for review. Still refused by design (missing evidence: a confirme
   session): a peer Stop that logged no entry, a stopped timer later re-stamped by another operation, a peer that does not co-stamp. Not done: hosted
   CI, APK build, real-device resolution.
 deviations: no Firebase/rules/auth/storage-cleanup/baseline changes; no push/merge/deploy; Keep server not used.
+
+## TASK-063 — M1 truthful measured startup + critical cross-device acceptance suite (branch: task-063-m1-startup-acceptance, base 0063549)
+changed:
+  - A1 index.html: an inline measurement-only head script (`window.ChronaStartup`, CODEMAP "TASK-063 truthful startup") runs before the
+    stylesheet. It sets `performance.mark('chronasense:<name>')` for navigation-start, firebase-sdk-ready (inline script after the
+    auth-compat tag), auth-resolved, account-bound, my-day-rendered and first-idle. my-day-rendered is the first renderToday() that completes
+    after account-bound; renderToday is wrapped after installPerfInstrumentation() and its behaviour is unchanged. first-idle comes from
+    requestIdleCallback, with a 20 s fallback. It also records long tasks (PerformanceObserver), the outcome, and falseSigninMs (ms the
+    "Continue with Google" state was shown before a signed-in result). The last 20 launches are kept in IndexedDB
+    `chronasense-startup-profile`/`launches` (one capped record). Every storage call is in try/catch and fire-and-forget. No uid or email is
+    stored and nothing is synced. A read-only `<details id="startup-profile">` under #sync-event-log in Settings > Sync details lists the
+    launches; rows are built with textContent.
+  - B1 index.html: overlay markup adds `#signin-restoring` (spinner, "Restoring your session...", "Still restoring your session...").
+    `<html data-signin-state>` is restoring | slow | signin. When restoring, CSS hides the Google button and the note. After 15 s the state
+    becomes slow: the button shows beneath "Still restoring your session...". The device-local boolean hint `ta3-auth-session-hint`
+    (localStorage value '1') is set when a user is reported and removed on a null report. A null report always switches the state to signin.
+  - B2 storage.js: only the onAuthStateChanged handler changed, with three optional calls:
+    `globalThis.ChronaStartup?.authResolved(!!user)` first, and `accountBound()` after rebindAccountLocalState() in both branches.
+    Auth provider, persistence, overlay show/hide lines, account isolation and listener teardown are unchanged. No account data renders
+    before auth because the overlay still covers the app until the existing handler hides it.
+  - C1 new tests/cross-device-acceptance.spec.js (16 scenarios). It uses the real app on the RTDB emulator: phone 390x844 and PC 1280x900
+    contexts, one synthetic uid, a shared clock offset, and CROSS_DEVICE_REF to run the same suite against a git ref.
+    Scenarios: start x2, stop x2, entries record/edit/delete x2, tasks create/Done/update x2, simultaneous start, simultaneous stop,
+    offline Start and offline Stop with reconnect, and stale operation x2. Evidence is JSON per scenario.
+  - C2 new scripts/cross-device-acceptance-gaps.json (5 gaps, see TEST_REPORT). New `acceptance` mode in scripts/ci-test-report.mjs:
+    - the heading reads "Cross-device acceptance: NOT MET (N acceptance gaps)";
+    - each gap is printed as "ACCEPTANCE GAP (not met)" with the observed failure and the owning milestone;
+    - the job fails on a wrong count, an unlisted failure, a listed gap that passes, a listed gap that did not run, or a skip.
+  - C3 ci-test-report.mjs legacy mode adds "Critical cross-device known failures (unmet acceptance, not passing)". It lists each still-failing
+    known failure in the 5 named specs as "UNMET ACCEPTANCE:". scripts/ci-known-failures.json is unchanged.
+  - D1 new scripts/startup-profile.mjs (`--ref <git ref|working> --runs N --auth-ms --entries --out`): CDP 4x CPU, 9 Mbps/70 ms, 390x844,
+    cold (new context) and warm (reload), signed-out and signed-in. It reports medians and ranges.
+  - tests/startup-truthful-signin.spec.js (7 cases), covering:
+    - remembered session: no Google-button frame, no account data before auth, mark order, falseSigninMs 0;
+    - first visit; expired hint; the 15 s fallback; sign-out;
+    - the 20-launch cap with no uid/email and the read-only list;
+    - IndexedDB open throwing plus a refused hint write.
+  - .github/workflows/ci.yml:
+    - new jobs `acceptance-gaps` (gap count) and `acceptance`. The title is dynamic, "Required / cross-device acceptance NOT MET -
+      N acceptance gaps listed (...)". The startup spec is judged `required 7`, the acceptance spec `acceptance 16`. Both new jobs gate
+      release-gate. ACCEPTANCE_SPECS are excluded from the wider shards so they do not run twice.
+    - RELEASE_WEB_TREE re-pinned 031fcf0e… → b4425ca9…dabb76b and RELEASE_BUNDLE_TREE f273c113… → f99ea40d…383c606 for the runtime at
+      19fe942.
+    - Rules SHA, MANDATORY_COUNT 533, WIDER_COUNT 1111 and the known-failure baseline are unchanged.
+  - CODEMAP.md: new section "TASK-063 truthful startup + cross-device acceptance (M1)".
+tests: see TEST_REPORT TASK-063.
+blockers: none for review. The 5 acceptance gaps belong to M2 (sync slice S1) and are reported, not fixed, per the task.
+deviations:
+  - The profile ring is stored in IndexedDB, not localStorage. Reason: it never competes with the accounting envelope for the localStorage
+    quota (storage-wall behaviour stays untouched), and a failed open is ignored. Suggested DECISIONS.md entry for Claude.
+  - The auth restore in the spec and the profile is a synthetic stub (800 ms in the profile), because no Firebase Auth emulator is available
+    locally. RTDB is the real emulator.
+  - The measurement-only head script now runs before the large <style> block (19fe942).
+  - No accounting/timer/sync-write/rules/auth-provider/persistence/schema change. No push, merge or deploy. Synthetic data only.
