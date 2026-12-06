@@ -4609,3 +4609,105 @@ E1:
 pins: unchanged (no runtime or CI workflow change).
 untested: hosted CI; real devices; the durability spec's harness fix (not made).
 stray files: none written to the worktree; probe outputs under D:/t were copied to round3/.
+
+## TASK-063 compatibility and rollback · 2026-12-06 · tester (claude1), candidate 3754460, base/live 0063549
+Owner requirement per milestone: verify existing data, pending operations, concurrent old/new clients and rollback behaviour; a git
+revert alone does not prove persisted data can roll back. All runs local: RTDB emulator, synthetic uid, synthetic auth stub, loopback
+only, TMP/TEMP=D:/t. No runtime change, push, merge or production access. Harness kept OUT of tests/ (ci-run-wider.mjs runs every
+tests/*.spec.js, so a new spec would change WIDER_COUNT 1111); everything is in D:/ChronaSenseQualificationEvidence/20261206-task063/compat/
+and runs from an uncommitted <worktree>/.compat-run/ copy (removed after the runs).
+1 data written by M1 — PASS
+  - Static (static-persistence-diff.txt, runtime-0063549..3754460.diff): the runtime diff touches index.html, storage.js and their
+    byte-identical www/ mirrors only. firebase.rules.json, sw.js, accounting-*.js and time-ack.js are unchanged. The only persistence calls
+    added are: localStorage get/set/remove of `ta3-auth-session-hint` ('1' or absent), and IndexedDB `chronasense-startup-profile` v1,
+    store `launches`, key `recent`. No Firebase write, sessionStorage, cookie or Cache Storage call was added.
+  - Dynamic (compat-upgrade-rollback.spec.js "1 inventory", 2/2 runs): the same actions ran on each build (2 manual logs, Start, Stop,
+    Start, reopen). Every persisted store was diffed by key and by recursive format (record ids folded).
+    - localStorage keys added by 3754460: exactly [ta3-auth-session-hint]. Removed: none. Format changes in existing keys: none. This
+      includes ta3-accounting-state-v1:uid_* (the accounting envelope), settings and entries.
+    - IndexedDB added: exactly chronasense-startup-profile (v1, [launches]). chronasense-life-ledger-sync is unchanged.
+    - sessionStorage keys, Cache Storage and cookies: unchanged.
+    - RTDB room: the same top-level keys and the same format for entries, timer, accounting and devices.
+    - The profile record holds no uid, room code, email, display name or entry text.
+    - No page errors.
+2 upgrade 0063549 -> 3754460 — PASS (2/2 runs, each with an 0063549 -> 0063549 control that passes the same assertions)
+  - Setup: a profile made on 0063549 with 2 entries plus one of three states:
+    - a confirmed running timer;
+    - an offline Start (queued start-timer, phase captured, a provisional running timer);
+    - an offline Stop of a confirmed timer (queued stop-and-log).
+  - It was reopened on 3754460 on the same origin, with Firebase restoring the session after 800 ms. Pending cases were reopened offline.
+  - Results:
+    - Entries, timer frame (task, start, owner, provisional) and queued operation ids are preserved.
+    - The accounting localStorage bytes are byte-identical before and after opening the new build.
+    - The user is signed in with no input and the overlay is gone. No page errors.
+    - After reconnecting, the pending Start is confirmed on the server with its original offline start instant, and a later Stop
+      writes exactly one entry with that start. The pending Stop settles to exactly one entry with the original start, and the server
+      timer is stopped. Both logged entries exist exactly once on the server and on the device.
+  - The first launch after the upgrade has no hint yet, because 0063549 never writes one. It shows "Continue with Google" for about 1 s
+    (50-52 frames) until auth reports, the same as the control (51-52). The second launch on 3754460 shows 0 Google frames and shows
+    "Restoring your session...". So after deploy, the false sign-in disappears from the second launch per device, not the first.
+3 concurrent old/new clients — PASS (mixed/, run-mixed.sh; make-mixed-spec.mjs + mixed-spec.diff)
+  - The committed acceptance spec was copied, and only build serving changed: each device is served its own ref from its own origin.
+    Scenarios, titles and assertion messages are byte-identical. A guard aborts the run if a device is not running its assigned build.
+  - The unchanged judge `ci-test-report.mjs acceptance 18` gave exit 0 on every run:
+    - all-new (3754460) x1, all-old (0063549) x1;
+    - phone 0063549 + PC 3754460 x2, phone 3754460 + PC 0063549 x2.
+  - Every run: 18 ran, 13 passed, the same 5 gaps at their recorded assertions, 0 failures outside the list, 0 gaps failing elsewhere.
+  - The per-scenario outcome set of every mixed run is identical to all-new. The ACCEPTANCE GAP sections are byte-identical across all
+    6 summaries (md5 7a6d3e17… over the gap section).
+  - Covered: Start/Stop mirror, exactly one entry, entries record/edit/delete, task add/update/Done, Take over then Stop, simultaneous
+    Stop and offline reconnect all pass in both mixed directions. No difference from the all-new run.
+4 rollback 3754460 -> 0063549 -> 3754460 on the SAME origin — PASS (2/2 runs, 6 tests)
+  - Setup: a profile used on 3754460 with the hint set, ≥1 startup timing stored, 2 entries, and one of: a running timer, a pending offline
+    Start, or a pending offline Stop. It was then opened with 0063549 (auth restores after 800 ms).
+  - On 0063549:
+    - The signed-in user is restored and the overlay hides. No page errors.
+    - Entries, timer and queue ids are intact, and the accounting bytes are byte-identical.
+    - 0063549 ignores the leftover hint and profile database, and leaves both in place. It shows its usual sign-in flash during restore,
+      as it does today.
+  - Pending operations settle correctly on 0063549 when reconnected there, and also when carried offline back to 3754460 and reconnected
+    there. In both cases: no duplicate entry, original start kept, both logged entries exactly once.
+  - Forward again on 3754460: data intact. The hint survived, so there are 0 Google frames ("Restoring" shown). The launch list holds
+    exactly 2, because 0063549 launches add none.
+  - Signed out after rollback (session expired): 0063549 shows the normal sign-in screen with the Google button, no restoring text and no
+    error, and leaves the hint untouched. Sign-out on 0063549 shows sign-in immediately.
+  - Signed out, then forward to 3754460 with the stale hint: "Restoring your session..." shows only until Firebase reports no user (auth
+    mark ~680 ms; 20-21 restoring frames). Then sign-in with the Google button appears and the hint is cleared. This is the designed
+    expired-hint path (B1).
+5 git-level rollback — PASS (git-rollback/git-rollback.sh, git-rollback.log)
+  - 0063549 (= origin/main) is an ancestor of 3754460, so main can fast-forward (18 commits, 0 merges).
+  - Proved in a throwaway detached worktree (no node_modules, removed without --force, nothing pushed, no branch created):
+    - A: `git merge --no-ff 3754460` (scratch merge af12ce0; its tree equals the candidate's, 19 files changed), then `git revert -m 1
+      af12ce0`. Result tree e7cc0caa… equals the 0063549 tree; git diff is 0 lines.
+    - B: fast-forward to 3754460, then `git revert --no-commit 0063549..HEAD` and commit. Result tree e7cc0caa… equals the 0063549 tree.
+      index.html, storage.js, the www mirrors, ci.yml (pins), rules and sw.js are identical to 0063549.
+  - The first attempt (git-rollback-attempt1-INVALID.log) was vacuous and is NOT evidence. A `-c core.autocrlf=false` override made the
+    fresh CRLF checkout look dirty, so the merge aborted and the checks compared 0063549 with itself. The script now verifies that HEAD
+    moved and that the tree changed.
+  - Data side: the code revert leaves `ta3-auth-session-hint` and the `chronasense-startup-profile` database on devices. Check 4 shows
+    0063549 works with both present; nothing synced or account-scoped needs migration either way (Decision 48 holds).
+mixed generation (index.html and storage.js from different builds) — 4/4 tests pass (app usable, no errors), with one finding below
+  - This can happen only from the HTTP cache: both URLs keep the same `?v=20261120-storage-recovery-v2` and sw.js caches only audio.
+  - Old index.html + new storage.js: `ChronaStartup?.` is a no-op. Signed in and signed out both behave like 0063549 (the Google button
+    appears at ~650 ms).
+  - New index.html + old storage.js, signed in: works. The state stays 'restoring' under the hidden overlay, which is harmless.
+  - New index.html + old storage.js, signed OUT, with the hint present: old storage.js never calls authResolved(false), so the Google
+    button stays hidden behind "Restoring your session..." until the 15 s fallback. Measured googleAfterMs 15088 / 15092, after which
+    "Still restoring..." shows with the button. Nobody is stuck, but sign-in is delayed by 15 s.
+data-compatibility risks found:
+  - None for logged time, entries, the accounting envelope, pending operations or RTDB. Formats are unchanged and survive upgrade, rollback
+    and forward byte-for-byte.
+  - LOW (UX, mixed generation only): new index.html with cached old storage.js, signed out, hint present → sign-in delayed 15 s. It needs
+    a deploy-time cache mix plus a signed-out device that had a session. It is not possible in a Capacitor bundle, where both ship together.
+    Possible mitigations, for the reviewer, not made here: bump the storage.js `?v=` token with M1, or let the head script fall back to
+    sign-in when the overlay is displayed without authResolved.
+  - Expected, not a defect: the first launch after the upgrade still shows the old false sign-in once per device, because no hint exists
+    yet. A sign-out on 0063549 during a rollback leaves a stale hint, which costs one "Restoring" display until Firebase reports no user.
+untested: real devices and the real Firebase Auth restore; hosted CI; the Android/Capacitor web view (the same-origin switch was
+  emulated with one loopback origin in Chromium).
+evidence: D:/ChronaSenseQualificationEvidence/20261206-task063/compat/
+  - scripts: make-mixed-spec.mjs, playwright.compat.config.mjs, compat-upgrade-rollback.spec.js, run-mixed.sh, run-compat.sh,
+    git-rollback/git-rollback.sh;
+  - mixed/: *.json, *.log, *.summary.md, chain.log, evidence-{1,2,all-new,all-old}/;
+  - upgrade-rollback/: compat-{1,2}.json/.log/.summary.md, chain.log, evidence-{1,2}/;
+  - static-persistence-diff.txt, mixed-spec.diff, git-rollback/.
