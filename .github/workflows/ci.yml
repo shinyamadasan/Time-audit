@@ -34,11 +34,18 @@ env:
     tests/legacy-second-device-sync.spec.js
     tests/accounting-superseded-start.spec.js
   MANDATORY_COUNT: 533
+  # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
+  ACCEPTANCE_SPECS: >-
+    tests/cross-device-acceptance.spec.js
+    tests/startup-truthful-signin.spec.js
+  ACCEPTANCE_COUNT: 16
+  STARTUP_COUNT: 7
   # Every other browser spec (74 files). Only failures recorded in scripts/ci-known-failures.json are tolerated; they are reported.
   WIDER_COUNT: 1111
-  # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 local candidate (2491b0a + accounting-command.js/index.html).
-  RELEASE_WEB_TREE: 031fcf0e254313d381a26211368b976ef187dac1a78c7e23be362326aad6ebdb
-  RELEASE_BUNDLE_TREE: f273c1139a1c004440f08634abe662aed3b2f71ee0c639eb649b3cc67f68d328
+  # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (8bfae8c).
+  # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
+  RELEASE_WEB_TREE: 9ac3085540ac1fd3e41d073a4d0d4204690c14ddba236eb2548c68bb9609b91c
+  RELEASE_BUNDLE_TREE: 028925bb77ac540b68e517108eadea2a9ade93ab97938a807154525862046f37
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
@@ -201,7 +208,7 @@ jobs:
 
   release-gate:
     name: Required / release gate
-    needs: [unit, rules, accounting, accounting-count, packaged, worker, regression, regression-report]
+    needs: [unit, rules, accounting, accounting-count, packaged, worker, regression, regression-report, acceptance-gaps, acceptance]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -213,6 +220,52 @@ jobs:
             const bad = Object.entries(JSON.parse(process.env.NEEDS)).filter(([, job]) => job.result !== "success");
             for (const [name, job] of bad) console.log(`${name}: ${job.result}`);
             process.exit(bad.length ? 1 : 0);'
+
+  # ------------------------------------------------------- TASK-063 cross-device acceptance -------------------------------------------------------
+  # Every scenario not listed in scripts/cross-device-acceptance-gaps.json is mandatory. A listed gap that still fails is printed as
+  # "ACCEPTANCE GAP (not met)", never as passed; a listed gap that now passes fails this job until it is removed from the list.
+  acceptance-gaps:
+    name: Cross-device acceptance gap count
+    runs-on: ubuntu-latest
+    outputs:
+      gaps: ${{ steps.count.outputs.gaps }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: count
+        run: echo "gaps=$(node -e 'console.log(require("./scripts/cross-device-acceptance-gaps.json").gaps.length)')" >> "$GITHUB_OUTPUT"
+
+  acceptance:
+    name: ${{ needs.acceptance-gaps.outputs.gaps != '0' && format('Required / cross-device acceptance NOT MET - {0} acceptance gaps listed (mandatory scenarios and truthful startup must pass)', needs.acceptance-gaps.outputs.gaps) || 'Required / cross-device acceptance met' }}
+    needs: acceptance-gaps
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci --legacy-peer-deps
+      - run: npx playwright install --with-deps chromium
+      - run: npm run provision:rtdb-emulator
+      - name: Truthful startup (all mandatory)
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: startup.json
+        run: npx playwright test tests/startup-truthful-signin.spec.js --workers=1 --forbid-only --reporter=list,json
+      - if: always()
+        run: node scripts/ci-test-report.mjs required "$STARTUP_COUNT" startup.json
+      - name: Cross-device scenarios (judged against the gap list in the next step)
+        if: always()
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: acceptance.json
+        run: npx playwright test tests/cross-device-acceptance.spec.js --workers=1 --forbid-only --reporter=list,json || echo "playwright exit $? (judged next)"
+      - name: Cross-device acceptance against scripts/cross-device-acceptance-gaps.json
+        if: always()
+        run: node scripts/ci-test-report.mjs acceptance "$ACCEPTANCE_COUNT" acceptance.json
 
   regression:
     name: Required / wider browser suite (shard ${{ matrix.shard }}/4)
@@ -238,6 +291,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run provision:rtdb-emulator
       - name: Every other browser spec; fails on any failure outside scripts/ci-known-failures.json
+        env:
+          MANDATORY_SPECS: ${{ env.MANDATORY_SPECS }} ${{ env.ACCEPTANCE_SPECS }}
         run: node scripts/ci-run-wider.mjs ${{ matrix.shard }} 4
       - if: always()
         uses: actions/upload-artifact@v4
