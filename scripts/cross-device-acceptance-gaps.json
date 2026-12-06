@@ -1,35 +1,40 @@
 {
-  "note": "TASK-063 C2. Cross-device acceptance scenarios (tests/cross-device-acceptance.spec.js) that FAIL on main 0063549, observed identically on 3 consecutive runs on 0063549 and on the TASK-063 candidate (see TEST_REPORT.md). Each is reported by `scripts/ci-test-report.mjs acceptance` as 'ACCEPTANCE GAP (not met)', never as passed. A listed gap that starts passing fails CI until it is removed here, so it becomes mandatory. Any failure not listed here fails CI. Remove an entry only when the scenario genuinely passes; never add one to silence a regression. No milestone that changes a gap's behaviour may be released while that gap still fails.",
+  "note": "TASK-063 C2. Cross-device acceptance scenarios (tests/cross-device-acceptance.spec.js) that FAIL on main 0063549, observed identically on 3 consecutive runs on 0063549 and on the TASK-063 candidate (see TEST_REPORT.md). Each gap is pinned to its expected failing assertion: `failing` is the first line of that assertion's expect message, and `scripts/ci-test-report.mjs acceptance` waives the scenario ONLY when every attempt fails with exactly that line. It is then reported as 'ACCEPTANCE GAP (not met)', never as passed. The same scenario failing anywhere else (one of the safety invariants asserted before the gap assertion, a timeout, a crash), a listed gap that starts passing, and any failure not listed here fail CI. Remove an entry only when the scenario genuinely passes (it then becomes mandatory); never add one, or change `failing`, to silence a regression. No milestone that changes a gap's behaviour may be released while that gap still fails.",
   "spec": "tests/cross-device-acceptance.spec.js",
   "gaps": [
     {
       "test": "C1-2 stop phone->pc: Start on phone, Stop on pc -> both stopped, exactly one confirmed entry with the original start, also after reload",
-      "scenario": "C1 (2) Stop on the other device (phone started, PC stops)",
-      "observed": "stopAndLog() on the PC returns false (a non-owner Stop is refused unless the user first presses Take over); the timer keeps running on the phone, the PC and the server, and no entry is written.",
+      "scenario": "C1 (2) Stop on the other device in one press (phone started, PC stops)",
+      "failing": "Stop pressed on pc stops the timer on both devices (Stop returned false)",
+      "observed": "The contract is one Stop on either device; today that is not possible on the device that does not own the timer. On the non-owning PC the app offers no Stop: its primary action is \"Take over\" and the banner reads \"View only until you take over\". The test presses Stop directly (stopAndLog()), which is refused (returns false). Safety invariants asserted before the gap assertion and holding: no entry is written on the server or on either device, and the server timer keeps running with the original task and start, so nothing is lost. The path the app offers, Take over then Stop on the PC, stops both devices and saves exactly one entry with the original start, also after reloading both (mandatory scenario 'C1-2 takeover phone->pc'). The gap is a one-press Stop from the other device, not lost time.",
       "milestone": "M2 (sync slice S1: any device may Stop the current session, docs/SYNC_DESIGN_20261203.md item 4)"
     },
     {
       "test": "C1-2 stop pc->phone: Start on pc, Stop on phone -> both stopped, exactly one confirmed entry with the original start, also after reload",
-      "scenario": "C1 (2) Stop on the other device (PC started, phone stops)",
-      "observed": "stopAndLog() on the phone returns false (a non-owner Stop is refused unless the user first presses Take over); the timer keeps running on the PC, the phone and the server, and no entry is written.",
+      "scenario": "C1 (2) Stop on the other device in one press (PC started, phone stops)",
+      "failing": "Stop pressed on phone stops the timer on both devices (Stop returned false)",
+      "observed": "The contract is one Stop on either device; today that is not possible on the device that does not own the timer. On the non-owning phone the app offers no Stop: its primary action is \"Take over\" and the banner reads \"View only until you take over\". The test presses Stop directly (stopAndLog()), which is refused (returns false). Safety invariants asserted before the gap assertion and holding: no entry is written on the server or on either device, and the server timer keeps running with the original task and start, so nothing is lost. The path the app offers, Take over then Stop on the phone, stops both devices and saves exactly one entry with the original start, also after reloading both (mandatory scenario 'C1-2 takeover pc->phone'). The gap is a one-press Stop from the other device, not lost time.",
       "milestone": "M2 (sync slice S1: any device may Stop the current session, docs/SYNC_DESIGN_20261203.md item 4)"
     },
     {
       "test": "C1-5 simultaneous start: Start pressed on phone and pc at the same moment -> one timer, both devices agree, no entry",
       "scenario": "C1 (5) Start on both devices at once",
-      "observed": "Both Starts return true. After 10 s the devices still disagree: the winner shows its confirmed timer (the server timer), while the device whose Start lost the race keeps showing its OWN task as provisional tracking, with a start-timer operation in phase 'unknown' (reason 'original-source-changed'). No entry is created. Which device loses varies run to run (failing assertion: 'both devices show the same single running timer').",
+      "failing": "both devices show the same single running timer",
+      "observed": "Both Starts return true. After 10 s the devices still disagree: the winner shows its confirmed timer (the server timer), while the device whose Start lost the race keeps showing its OWN task as provisional tracking, with a start-timer operation in phase 'unknown' (reason 'original-source-changed'). Which device loses varies run to run. Safety invariants asserted before the gap assertion and holding: no entry on the server or either device, and the server holds exactly one running timer for one of the two pressed tasks.",
       "milestone": "M2 (sync slice S1: Start as a transaction on the current server value; a superseded Start is adopted/archived and never blocks the queue)"
     },
     {
       "test": "C1-7 stale phone: phone offline Start, pc starts another task, phone reconnects -> recovers with no button press, no duplicate, original intent retained and visible",
       "scenario": "C1 (7) stale operation, phone is the stale device",
-      "observed": "After reconnecting, the phone keeps showing its own offline Start as paused provisional tracking ('Tracking paused — original offline time retained') instead of the PC's running task; its queue holds start-timer in phase 'conflict' (reason 'ordinary-timer-source-changed') and it recovers only via the explicit TASK-062 archive button. The server keeps the PC timer and no entry is duplicated.",
+      "failing": "phone shows the running task confirmed by pc",
+      "observed": "After reconnecting, the phone keeps showing its own offline Start as paused provisional tracking ('Tracking paused — original offline time retained') instead of the PC's running task; its queue holds start-timer in phase 'conflict' (reason 'ordinary-timer-source-changed') and it recovers only via the explicit TASK-062 archive button. Safety invariants asserted before the gap assertion and holding: the server keeps the PC's running timer with its start, no entry is invented or duplicated, and the phone retains its original intent and shows it.",
       "milestone": "M2 (sync slice S1: superseded offline intent adopted/archived automatically with a visible notice; the sync trap)"
     },
     {
       "test": "C1-7 stale pc: pc offline Start, phone starts another task, pc reconnects -> recovers with no button press, no duplicate, original intent retained and visible",
       "scenario": "C1 (7) stale operation, PC is the stale device",
-      "observed": "After reconnecting, the PC keeps showing its own offline Start as paused provisional tracking ('Tracking paused — original offline time retained') instead of the phone's running task; its queue holds start-timer in phase 'conflict' (reason 'ordinary-timer-source-changed') and it recovers only via the explicit TASK-062 archive button. The server keeps the phone timer and no entry is duplicated.",
+      "failing": "pc shows the running task confirmed by phone",
+      "observed": "After reconnecting, the PC keeps showing its own offline Start as paused provisional tracking ('Tracking paused — original offline time retained') instead of the phone's running task; its queue holds start-timer in phase 'conflict' (reason 'ordinary-timer-source-changed') and it recovers only via the explicit TASK-062 archive button. Safety invariants asserted before the gap assertion and holding: the server keeps the phone's running timer with its start, no entry is invented or duplicated, and the PC retains its original intent and shows it.",
       "milestone": "M2 (sync slice S1: superseded offline intent adopted/archived automatically with a visible notice; the sync trap)"
     }
   ]

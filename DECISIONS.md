@@ -1173,3 +1173,19 @@ Evidence is in `task-050/migration/`.
 - The cut sees only this tab's page-held captures and Focus/recovery roots. A Stop page-held in another tab whose dependency is older than the newest 50 records can lose that dependency to this tab's cut; the Stop then stays visible and held as `ordinary-predecessor-unproven`, not lost (TASK-050 review LOW 1).
 
 ---
+
+## 48. The startup profile is kept device-locally in IndexedDB, never in localStorage (December 6, 2026, TASK-063)
+
+TASK-063 A1 keeps the last 20 measured launches (performance marks, long-task counts, outcome and false-sign-in time) so that startup can be compared on a real device. They are stored as one capped record in the IndexedDB database `chronasense-startup-profile`, object store `launches`, and shown read-only in Settings > Sync details.
+
+**Why IndexedDB, not localStorage.** localStorage is where the accounting envelope lives, and its origin quota is the storage wall that Decisions 45 and 47 manage, where a page-held capture must stay visible and retryable. Measurement data written to localStorage would compete with accounting for that quota and could bring the wall closer on exactly the devices being measured. In IndexedDB it cannot take localStorage quota from accounting.
+
+**Boundaries:**
+- The record holds no account data: no uid, email, display name, entry or task. It is the same for every account on the device and is not part of the account-scoped local state.
+- It is never synced: nothing about it is written to RTDB or any other remote store.
+- It is opened only at first idle after My Day has rendered. Every call is in try/catch and fire-and-forget, so a missing, blocked or failing IndexedDB loses only the profile and never delays, alters or blocks startup, auth handling or accounting. The calls inside the auth handler are wrapped at the call site too.
+- The only startup value kept in localStorage is the boolean session hint `ta3-auth-session-hint` ('1' or absent, no uid or email). It selects the truthful "Restoring your session..." state before Firebase reports, because it must be readable synchronously by the head script before any stylesheet.
+
+**Rollback:** builds without TASK-063 ignore both the database and the hint key. Nothing account-scoped or synced is written, so no migration is needed either way.
+
+---

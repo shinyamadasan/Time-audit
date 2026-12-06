@@ -1,19 +1,25 @@
 // TASK-063 C1 — the critical cross-device contract, as acceptance tests.
 //
-// Two browser contexts are two devices ("phone" at 390x844, "pc" at 1280x900) signed in to the SAME synthetic
-// account, each running the real app page against the real RTDB emulator loaded with the real firebase.rules.json.
-// Synthetic data only; every non-loopback request is aborted. Actions call the same handlers the app's buttons call
-// (_startTimer / stopAndLog / saveRetroEntry / deleteEntry / addPlanItem / togglePlanDone / PlanAuthority.updateItem)
-// on the live page, and results are read from the page, its rendered DOM and the emulator.
+// Two browser contexts are two devices signed in to the SAME synthetic account: "phone" has a mobile identity (390x844,
+// isMobile, hasTouch, an Android Chrome user agent, so the app labels it "📱 Mobile" / deviceName 'phone') and "pc" is
+// desktop Chrome at 1280x900. Each runs the real app page against the real RTDB emulator loaded with the real
+// firebase.rules.json. Synthetic data only; every non-loopback request is aborted. Actions call the same handlers the
+// app's buttons call (_startTimer / stopAndLog / takeOverActiveTimer / saveRetroEntry / deleteEntry / addPlanItem /
+// togglePlanDone / PlanAuthority.updateItem) on the live page, and results are read from the page, its rendered DOM
+// and the emulator.
 //
 // Scenarios whose behaviour is not met today are listed in scripts/cross-device-acceptance-gaps.json and reported as
 // "ACCEPTANCE GAP (not met)" by `scripts/ci-test-report.mjs acceptance`; they are never reported as passing. Every
 // other scenario is a mandatory gate. Test titles are the gap keys: do not rename them casually.
+// Each gap is pinned to the first line of its expected failing assertion (the expect message, recorded as `failing` in
+// the gap list). A gap scenario that fails anywhere else blocks CI. So inside a gap scenario the safety invariants that
+// still hold today (nothing lost, nothing duplicated) are asserted BEFORE the gap assertion, with different messages:
+// a broken invariant is a different, blocking failure. Do not reword a gap assertion's message without updating the list.
 //
 // CROSS_DEVICE_REF=<commit> serves that commit's runtime bytes (git show) instead of the working tree, so the same
 // scenarios can be measured against a base build. Time windows: <= 3 s for mirroring a Start, an entry or a task
 // change from the press (C1 1/3/4); 10 s to settle a Stop or simultaneous presses; 15 s after reconnecting.
-import { test, expect } from '@playwright/test';
+import { test, expect, devices as playwrightDevices } from '@playwright/test';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
@@ -61,8 +67,12 @@ test.afterAll(async () => {
 
 // ── devices ────────────────────────────────────────────────────────────────────────────────────────────────────────
 async function openDevice(browser, world, name) {
-  const viewport = name === 'phone' ? { width: 390, height: 844 } : { width: 1280, height: 900 };
-  const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'America/Phoenix', viewport });
+  // The phone is an Android Chrome phone (mobile UA, touch, mobile viewport), so mobile code paths run and the app
+  // labels it a phone. The desktop context keeps Playwright's Desktop Chrome identity.
+  const identity = name === 'phone'
+    ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: playwrightDevices['Pixel 7'].userAgent }
+    : { viewport: { width: 1280, height: 900 } };
+  const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'America/Phoenix', ...identity });
   await context.route('**/*', route => {
     const u = new URL(route.request().url());
     return ['localhost', '127.0.0.1'].includes(u.hostname) && [String(emulator.port), new URL(origin).port].includes(u.port)
@@ -133,6 +143,7 @@ async function press(device, action, arg = null, ms = SETTLE_MS) {
     const actions = {
       start: task => _startTimer(task),
       stop: () => stopAndLog(),
+      takeOver: () => takeOverActiveTimer(), // the non-owning device's primary action ("Take over here")
       addTask: task => { document.getElementById('plan-task').value = task; addPlanItem(); return true; },
       doneTask: id => { togglePlanDone(id); return true; },
       updateTask: ({ id, task, when }) => { globalThis.PlanAuthority.updateItem({ sourceTarget: currentPlanTarget(), itemId: id,
@@ -251,20 +262,66 @@ for (const [a, b] of directions) for (const stopOn of ['same', 'other']) {
         && [from.name, to.name].every(name => !s[name].running && s[name].entries.filter(entry => entry.activity === task).length === 1);
       const state = await within(SETTLE_MS, settled, one);
       note('after Stop', state);
+      if (stopped === false) {
+        // Safety invariant of a refused Stop (today: a direct Stop on the non-owning device), asserted BEFORE the gap
+        // assertion: nothing is written and nothing is lost; the server timer keeps running with the original start.
+        expect(state.server.filter(entry => entry.activity === task), `refused Stop on ${stopper.name}: no entry is written on the server`).toEqual([]);
+        for (const name of [from.name, to.name]) expect(state[name].entries.filter(entry => entry.activity === task),
+          `refused Stop on ${stopper.name}: no entry is written on ${name}`).toEqual([]);
+        expect({ running: !!state.timer?.running, task: state.timer?.lastTask, start: state.timer?.taskStartTime },
+          `refused Stop on ${stopper.name}: the server timer keeps running with the original start`).toEqual({ running: true, task, start: source.start });
+      }
+      // Gap assertion for C1-2 Stop on the other device (its first line is the recorded `failing` identifier).
       expect({ [from.name]: state[from.name].running, [to.name]: state[to.name].running, serverRunning: !!state.timer?.running },
         `Stop pressed on ${stopper.name} stops the timer on both devices (Stop returned ${JSON.stringify(stopped)})`)
         .toEqual({ [from.name]: false, [to.name]: false, serverRunning: false });
-      const confirmed = state.server.filter(entry => entry.activity === task);
-      expect(confirmed.map(entry => entry.tsStart), 'exactly one confirmed entry with the original start').toEqual([source.start]);
-      for (const device of [from, to]) expect((await view(device)).entries.filter(entry => entry.activity === task).map(entry => entry.tsStart),
-        `${device.name} shows exactly that one entry`).toEqual([source.start]);
-      await reloadBoth(from, to);
-      for (const device of [from, to]) expect((await view(device)).entries.filter(entry => entry.activity === task).map(entry => entry.tsStart),
-        `${device.name} still shows exactly one entry after reload`).toEqual([source.start]);
-      expect((await serverEntries(devices.world)).filter(entry => entry.activity === task)).toHaveLength(1);
+      await expectExactlyOneEntry(devices.world, [from, to], task, source.start);
     } finally { await devices.close(); }
   });
 }
+
+/** Exactly one confirmed entry for `task` with `start`: on the server and on both devices, and again after reloading both. */
+async function expectExactlyOneEntry(world, pairOfDevices, task, start) {
+  const confirmed = (await serverEntries(world)).filter(entry => entry.activity === task);
+  expect(confirmed.map(entry => entry.tsStart), 'exactly one confirmed entry with the original start').toEqual([start]);
+  for (const device of pairOfDevices) expect((await view(device)).entries.filter(entry => entry.activity === task).map(entry => entry.tsStart),
+    `${device.name} shows exactly that one entry`).toEqual([start]);
+  await reloadBoth(...pairOfDevices);
+  for (const device of pairOfDevices) expect((await view(device)).entries.filter(entry => entry.activity === task).map(entry => entry.tsStart),
+    `${device.name} still shows exactly one entry after reload`).toEqual([start]);
+  expect((await serverEntries(world)).filter(entry => entry.activity === task).map(entry => entry.tsStart), 'the server still holds exactly one entry after reload')
+    .toEqual([start]);
+}
+
+// The path the app offers today on the non-owning device: its primary action is "Take over", then Stop. Mandatory.
+for (const [a, b] of directions) test(`C1-2 takeover ${a}->${b}: Start on ${a}, Take over then Stop on ${b} -> both stopped, exactly one confirmed entry with the original start, also after reload`, async ({ browser }) => {
+  const devices = await pair(browser);
+  try {
+    const from = devices[a], to = devices[b];
+    const task = `Synthetic ${a} session`;
+    const source = await startAndMirror(from, to, task);
+    await advance(devices.world, [from, to], 25 * MIN);
+    const tookOver = await press(to, 'takeOver');
+    note(`${to.name} Take over result`, tookOver);
+    expect(tookOver, `${to.name}: Take over was accepted`).toBe(true);
+    const owned = await within(SETTLE_MS, async () => ({ to: await view(to), timer: await serverTimer(devices.world) }),
+      s => s.to.running && s.to.owner === `synthetic-${to.name}` && s.timer?.ownerDeviceId === `synthetic-${to.name}`);
+    note('after Take over', owned);
+    expect({ running: owned.to.running, task: owned.to.task, start: owned.to.start, serverOwner: owned.timer?.ownerDeviceId, serverTask: owned.timer?.lastTask },
+      `${to.name} owns the same session after Take over (same task and original start)`)
+      .toEqual({ running: true, task, start: source.start, serverOwner: `synthetic-${to.name}`, serverTask: task });
+    const stopped = await press(to, 'stop');
+    note(`${to.name} Stop result`, stopped);
+    expect(stopped, `${to.name}: Stop after Take over was accepted`).toBe(true);
+    const state = await within(SETTLE_MS, async () => ({ from: await view(from), to: await view(to), timer: await serverTimer(devices.world), server: await serverEntries(devices.world) }),
+      s => !s.from.running && !s.to.running && !s.timer?.running && s.server.filter(entry => entry.activity === task).length === 1);
+    note('after Take over + Stop', state);
+    expect({ [from.name]: state.from.running, [to.name]: state.to.running, serverRunning: !!state.timer?.running }, 'Take over then Stop stops the timer on both devices')
+      .toEqual({ [from.name]: false, [to.name]: false, serverRunning: false });
+    expect({ [from.name]: state.from.queue, [to.name]: state.to.queue }, 'no device is left with a blocked or pending press').toEqual({ [from.name]: [], [to.name]: [] });
+    await expectExactlyOneEntry(devices.world, [from, to], task, source.start);
+  } finally { await devices.close(); }
+});
 
 // ── (3) Entries: record, edit, delete ──────────────────────────────────────────────────────────────────────────────
 for (const [a, b] of directions) test(`C1-3 entries ${a}->${b}: record, edit and delete an entry on ${a} -> ${b} reflects each within 3 s and after reload, no resurrection`, async ({ browser }) => {
@@ -356,11 +413,17 @@ test('C1-5 simultaneous start: Start pressed on phone and pc at the same moment 
     const state = await within(SETTLE_MS, agree, s => s.phone.running && s.pc.running && s.phone.task === s.pc.task && s.phone.start === s.pc.start
       && s.timer?.running && s.phone.queue.length === 0 && s.pc.queue.length === 0);
     note('after simultaneous start', state);
+    // Safety invariants, asserted BEFORE the gap assertion: two Starts create no entry anywhere and the server holds
+    // exactly one running timer, which is one of the two pressed tasks.
+    expect(state.server, 'no entry is created by two Starts').toEqual([]);
+    expect({ phone: state.phone.entries, pc: state.pc.entries }, 'no device shows an entry created by two Starts').toEqual({ phone: [], pc: [] });
+    expect({ running: !!state.timer?.running, oneOfThePressedTasks: ['Synthetic phone race', 'Synthetic pc race'].includes(state.timer?.lastTask) },
+      'the server holds exactly one running timer, for one of the two pressed tasks').toEqual({ running: true, oneOfThePressedTasks: true });
+    // Gap assertion for C1-5 simultaneous start (its first line is the recorded `failing` identifier).
     expect({ phone: [state.phone.running, state.phone.task], pc: [state.pc.running, state.pc.task] }, 'both devices show the same single running timer')
       .toEqual({ phone: [true, state.timer?.lastTask], pc: [true, state.timer?.lastTask] });
     expect(state.phone.start, 'same start instant on both devices').toBe(state.pc.start);
     expect({ phone: state.phone.queue, pc: state.pc.queue }, 'no device is left with a blocked or pending press').toEqual({ phone: [], pc: [] });
-    expect(state.server, 'no entry is created by two Starts').toEqual([]);
   } finally { await devices.close(); }
 });
 
@@ -445,10 +508,11 @@ for (const [stale, peer] of directions) test(`C1-7 stale ${stale}: ${stale} offl
       const panel = document.getElementById('ordinary-provisional');
       return panel && !panel.hidden ? panel.textContent : null;
     }) });
-    expect({ task: recovered.late.task, start: recovered.late.start }, `${late.name} shows the running task confirmed by ${other.name}`)
-      .toEqual({ task: winner, start: confirmed.start });
-    expect(recovered.late.queue, `${late.name} recovered with no button press (no blocked or pending operation)`).toEqual([]);
-    expect([recovered.timer?.lastTask, recovered.server.length], 'no duplicate: one running timer, no entry invented').toEqual([winner, 0]);
+    // Safety invariants, asserted BEFORE the gap assertion: the server keeps the winner's timer, no entry is invented
+    // or duplicated, and the stale device keeps its original intent and shows it to the user.
+    expect({ running: !!recovered.timer?.running, task: recovered.timer?.lastTask, start: recovered.timer?.taskStartTime, entries: recovered.server.length },
+      'no duplicate: the server keeps the winning running timer and no entry is invented').toEqual({ running: true, task: winner, start: confirmed.start, entries: 0 });
+    expect(recovered.late.entries, `no duplicate: ${late.name} shows no invented entry`).toEqual([]);
     const retained = await late.page.evaluate(async intent => {
       const coordinator = accountingCoordinator(), state = coordinator.snapshot();
       const archived = typeof AccountingHistoryArchive !== 'undefined' ? await AccountingHistoryArchive.read(roomCode) : [];
@@ -457,5 +521,9 @@ for (const [stale, peer] of directions) test(`C1-7 stale ${stale}: ${stale} offl
     }, intent);
     expect(retained, `${late.name} retains its original Start intent`).toBe(true);
     expect(await pageText(late), `${late.name} shows its original intent to the user`).toContain(intent);
+    // Gap assertion for C1-7 (its first line is the recorded `failing` identifier).
+    expect({ task: recovered.late.task, start: recovered.late.start }, `${late.name} shows the running task confirmed by ${other.name}`)
+      .toEqual({ task: winner, start: confirmed.start });
+    expect(recovered.late.queue, `${late.name} recovered with no button press (no blocked or pending operation)`).toEqual([]);
   } finally { await devices.close(); }
 });

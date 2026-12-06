@@ -9,8 +9,12 @@
 //                                 critical cross-device specs are also listed as unmet acceptance (TASK-063 C3).
 //   acceptance <count> <report...> TASK-063 C2: exactly <count> cross-device acceptance scenarios must run. A failure
 //                                 listed in scripts/cross-device-acceptance-gaps.json is printed as
-//                                 "ACCEPTANCE GAP (not met)", never as passed; a listed gap that now passes, a listed
-//                                 gap that did not run, any unlisted failure and any skip fail the job.
+//                                 "ACCEPTANCE GAP (not met)", never as passed, but only while it fails at its recorded
+//                                 assertion: every attempt's first error line must equal the gap's `failing` text. A
+//                                 listed gap that fails anywhere else (another assertion, a timeout, a crash) or is
+//                                 flaky, a listed gap that now passes, a listed gap that did not run, a gap with no
+//                                 `failing` text, any unlisted failure and any skip fail the job.
+//                                 Self-test: scripts/ci-test-report.test.js.
 // A Markdown summary goes to stdout and, in GitHub Actions, to the job summary.
 
 import { appendFileSync, readFileSync } from 'node:fs';
@@ -24,11 +28,20 @@ if (!['required', 'legacy', 'acceptance'].includes(mode) || !rest.length || (exp
 }
 
 const results = new Map();
+// Per test: the first line of each attempt's first error (ANSI colours and the "Error: " prefix removed), or null.
+const failures = new Map();
+const firstErrorLine = error => String(error?.message ?? error?.value ?? '').replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0]
+  .replace(/^Error: /, '').trim();
 const collect = suite => {
   for (const spec of suite.specs || []) for (const test of spec.tests || []) {
-    const key = `${spec.file} :: ${spec.title}`;
+    let key = `${spec.file} :: ${spec.title}`;
     const status = test.status === 'expected' ? 'passed' : test.status;
-    results.set(results.has(key) ? `${key} [${results.size}]` : key, status);
+    if (results.has(key)) key = `${key} [${results.size}]`;
+    results.set(key, status);
+    failures.set(key, (test.results || []).map(result => {
+      const error = result.errors?.[0] || result.error;
+      return error ? firstErrorLine(error) : null;
+    }));
   }
   for (const child of suite.suites || []) collect(child);
 };
@@ -74,28 +87,43 @@ if (mode === 'required') {
 } else {
   const record = JSON.parse(readFileSync(new URL('./cross-device-acceptance-gaps.json', import.meta.url), 'utf8'));
   const gaps = new Map(record.gaps.map(gap => [gap.test, gap]));
+  // A gap without its recorded failing assertion would waive any failure, so the list itself is invalid.
+  const unpinned = record.gaps.filter(gap => typeof gap.failing !== 'string' || !gap.failing.trim()).map(gap => gap.test);
   const testTitle = key => key.split(' :: ').slice(1).join(' :: ').replace(/ \[\d+\]$/, '');
   const ran = new Set([...results.keys()].map(testTitle));
-  const stillGaps = failed.filter(key => gaps.has(testTitle(key)));
+  // A listed gap is waived only when it failed on every attempt (not flaky) at exactly its recorded assertion.
+  const atRecordedAssertion = key => results.get(key) === 'unexpected' && failures.get(key).length > 0
+    && failures.get(key).every(line => line === gaps.get(testTitle(key)).failing);
+  const gapFailures = failed.filter(key => gaps.has(testTitle(key)));
+  const stillGaps = gapFailures.filter(atRecordedAssertion);
+  const elsewhere = gapFailures.filter(key => !atRecordedAssertion(key));
   const outside = failed.filter(key => !gaps.has(testTitle(key)));
   const nowPassing = passed.filter(key => gaps.has(testTitle(key)));
   const missing = [...gaps.keys()].filter(name => !ran.has(name));
   const countOk = results.size === expectedCount;
-  ok = countOk && outside.length === 0 && nowPassing.length === 0 && missing.length === 0 && skipped.length === 0;
+  ok = countOk && unpinned.length === 0 && outside.length === 0 && elsewhere.length === 0 && nowPassing.length === 0
+    && missing.length === 0 && skipped.length === 0;
   lines.splice(0, 1, `## Cross-device acceptance: ${stillGaps.length ? `NOT MET (${stillGaps.length} acceptance gap${stillGaps.length === 1 ? '' : 's'})` : 'met'}`);
   lines.push(`expected ${expectedCount} scenarios to run: ${countOk ? 'yes' : 'NO'}`,
     `mandatory scenarios passed: ${passed.length - nowPassing.length}`,
     `acceptance gaps still failing (reported, NOT passed): ${stillGaps.length}`,
     `failures outside the gap list (blocking): ${outside.length}`,
+    `listed gaps failing somewhere other than their recorded assertion (blocking): ${elsewhere.length}`,
+    `listed gaps without a recorded failing assertion (blocking): ${unpinned.length}`,
     `listed gaps that now pass (blocking until removed from the list): ${nowPassing.length}`,
     `listed gaps that did not run (blocking): ${missing.length}`, '',
     'A milestone that changes the behaviour of a listed gap may not be released while that gap still fails.', '');
   const section = (heading, items) => { if (items.length) lines.push(`### ${heading}`, '', ...items, ''); };
   section('ACCEPTANCE GAP (not met)', stillGaps.map(key => {
     const gap = gaps.get(testTitle(key));
-    return [`- ACCEPTANCE GAP (not met): ${testTitle(key)}`, `  - observed: ${gap.observed}`, `  - owning milestone: ${gap.milestone}`].join('\n');
+    return [`- ACCEPTANCE GAP (not met): ${testTitle(key)}`, `  - failing assertion (as recorded): ${gap.failing}`,
+      `  - observed: ${gap.observed}`, `  - owning milestone: ${gap.milestone}`].join('\n');
   }));
   section('Failures outside the gap list', outside.map(key => `- ${key}`));
+  section('Listed gaps that failed somewhere other than their recorded assertion (a new failure, not the gap)', elsewhere.map(key =>
+    [`- ${key} (${results.get(key)})`, `  - recorded: ${gaps.get(testTitle(key)).failing}`,
+      ...failures.get(key).map((line, attempt) => `  - attempt ${attempt + 1}: ${line ?? '(passed)'}`)].join('\n')));
+  section('Listed gaps without a recorded failing assertion: add `failing` to scripts/cross-device-acceptance-gaps.json', unpinned.map(name => `- ${name}`));
   section('Listed gaps that now pass: remove them from scripts/cross-device-acceptance-gaps.json so they become mandatory', nowPassing.map(key => `- ${key}`));
   section('Listed gaps that did not run', missing.map(name => `- ${name}`));
   section('Skipped', skipped.map(key => `- ${key}`));

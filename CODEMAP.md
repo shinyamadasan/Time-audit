@@ -39,10 +39,12 @@
   uid/email) are kept in IndexedDB `chronasense-startup-profile` (never localStorage, never synced) and listed
   read-only in Settings › Account & Sync › `#startup-profile` (rendered on open).
 - `storage.js` `onAuthStateChanged`: calls `ChronaStartup.authResolved(!!user)` first and `accountBound()` after
-  each `rebindAccountLocalState()`; nothing else in auth/sync changed.
+  each `rebindAccountLocalState()`, each in its own try/catch (measurement can never break auth handling); nothing else
+  in auth/sync changed.
 - Tests/tooling: `tests/startup-truthful-signin.spec.js`; `tests/cross-device-acceptance.spec.js` (two contexts =
   phone + PC, same synthetic account, RTDB emulator; `CROSS_DEVICE_REF=<commit>` serves that commit) judged by
-  `scripts/ci-test-report.mjs acceptance` against `scripts/cross-device-acceptance-gaps.json`;
+  `scripts/ci-test-report.mjs acceptance` against `scripts/cross-device-acceptance-gaps.json` (each gap pinned to its
+  `failing` assertion line; any other failure blocks; self-test `scripts/ci-test-report.test.js`, in npm test);
   `scripts/startup-profile.mjs` (D1 profile, `--ref`). CI job `acceptance` in `.github/workflows/ci.yml`.
 
 ## TASK-045 accounting storage capacity and capture durability

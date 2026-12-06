@@ -38,14 +38,15 @@ env:
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
     tests/startup-truthful-signin.spec.js
-  ACCEPTANCE_COUNT: 16
+  ACCEPTANCE_COUNT: 18
   STARTUP_COUNT: 7
   # Every other browser spec (74 files). Only failures recorded in scripts/ci-known-failures.json are tolerated; they are reported.
   WIDER_COUNT: 1111
-  # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (19fe942).
+  # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
-  RELEASE_WEB_TREE: b4425ca9a8615d38aa4e4833621adc400b98a9301fd87bb192f8d06a5dabb76b
-  RELEASE_BUNDLE_TREE: f99ea40db935a7ee275572ec9064a5195b39842e13010f6acb2891078383c606
+  # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
+  RELEASE_WEB_TREE: 112923f3a734b235a85b9c0a5400a8d78477042565d377b7efe9a23239b49ace
+  RELEASE_BUNDLE_TREE: f539603cb04130688d3d9274586ea34b5bae35ed7e2421f3d66cfd22cd461a37
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
@@ -252,6 +253,8 @@ jobs:
       - run: npm ci --legacy-peer-deps
       - run: npx playwright install --with-deps chromium
       - run: npm run provision:rtdb-emulator
+      - name: Self-test of the acceptance judge (a gap failing at any other assertion must fail CI)
+        run: node --test scripts/ci-test-report.test.js
       - name: Truthful startup (all mandatory)
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: startup.json
@@ -265,7 +268,24 @@ jobs:
         run: npx playwright test tests/cross-device-acceptance.spec.js --workers=1 --forbid-only --reporter=list,json || echo "playwright exit $? (judged next)"
       - name: Cross-device acceptance against scripts/cross-device-acceptance-gaps.json
         if: always()
-        run: node scripts/ci-test-report.mjs acceptance "$ACCEPTANCE_COUNT" acceptance.json
+        # The judge's exit code is the step's result (no pipe, so it cannot be masked); the summary is kept for the artifact.
+        run: |
+          set +e
+          node scripts/ci-test-report.mjs acceptance "$ACCEPTANCE_COUNT" acceptance.json > acceptance-summary.md
+          judged=$?
+          cat acceptance-summary.md
+          exit $judged
+      - name: Upload the acceptance reports, judge summary and per-scenario evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cross-device-acceptance
+          path: |
+            startup.json
+            acceptance.json
+            acceptance-summary.md
+            test-results/cross-device-acceptance/
+          if-no-files-found: warn
 
   regression:
     name: Required / wider browser suite (shard ${{ matrix.shard }}/4)
