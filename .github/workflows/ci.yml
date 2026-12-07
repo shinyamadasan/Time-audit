@@ -53,11 +53,11 @@ env:
   # TASK-064 review fix (ba865c5): calendar-plan-repository.js only (lossless read copies); was web b17a99bf..., bundle 6d6c8ef0... at 54fa2eb.
   # TASK-065 (b17b697): timer-command.js added; accounting-command.js, focus-mode.js, index.html (+ ?v= 20261207-task065-m2
   # on those three) changed, root and www/; was web 1cd261f0..., bundle 6682cbed... at 7e86d4a (same method reproduces both). Rules unchanged.
-  # TASK-065 rework (0ebfb36): accounting-command.js, timer-command.js, index.html, household-my-day.js/.css (+ ?v=
-  # 20261207-task065-m2r on those four), root and www/; was web 580afaf8..., bundle 6e461fcf... at c7c78ce (same method
-  # reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: 1020ad1a386461218c956b9d2d2a7f25cc608f156e9bbc241531f09b9fb75053
-  RELEASE_BUNDLE_TREE: 0d9a15aa3e677d7ea5cc3609a141686ce4cf64680a79d047dfff1dc5baa5e04c
+  # TASK-065 rework (0ebfb36 + 20f6ec9): accounting-command.js, timer-command.js, index.html, household-my-day.js/.css
+  # (+ ?v= 20261207-task065-m2r on those four), root and www/; was web 580afaf8..., bundle 6e461fcf... at c7c78ce (same
+  # method reproduces both; 0ebfb36 alone gave 1020ad1a... / 0d9a15aa...). Rules unchanged.
+  RELEASE_WEB_TREE: 66d4a096ec23a2369a3ac17724f5f319f1bbfc9f5e8aaa698d9555e95759571d
+  RELEASE_BUNDLE_TREE: b9136fc34639af6163f0565fe120478142afca4742399037ccf4a9ebacc86dda
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

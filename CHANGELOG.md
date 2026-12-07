@@ -6482,3 +6482,17 @@ risks:
     the ACK and shown, not prevented (a timer guard would refuse the owner's pings). DECISIONS #49.
   - Gaps under 1 s are evidence only, not "Log this time". Sub-minute entries show as 1 minute in minute-based outputs
     (insights maps, focus wallet); the entry keeps exact tsStart/ts (DECISIONS #49).
+
+### TASK-065 rework, part 2 — MF6 liveness (20f6ec9), after hosted CI 47930713337
+- Hosted CI 47930713337 (head 8c12752) failed on the MF6 consequence: Keep-server tests for Quick Save / Undo / an
+  ordinary Start (timer commands) in accounting-staged-effects (4 x2) and accounting-release-artifacts (1 x4). A head
+  refused Keep server could also stay blocked in an unclassified conflict with no recovery action.
+- drainLocked now holds such a head (`timer-command-unresolved`, original archived byte-exact first, non-blocking,
+  Archive / Log this time) after a completed authoritative read; never offline, never under the kill switch.
+- `timeAckUserAction('keep-server')` without an id targets the current head (eligibility re-checked).
+- updated mandatory assertions (behaviour intentionally changed by MF6): the five Keep-server tests first assert the
+  refusal with no fence, then prove the unchanged pre-M2 fence mechanics under the kill switch.
+- Pins for 20f6ec9: web 66d4a096…, bundle b9136fc3… (same method; reproduces c7c78ce).
+- Wider shard 1 in 47930713337 also failed accounting-storage-durability "failed capture shows the actual count…" with
+  "Execution context was destroyed" during stopAndLog; it passes locally and passed in 47894408268. Re-checked in the
+  next hosted run (BUILD_EVIDENCE.md "Rework").
