@@ -317,3 +317,81 @@ test('malformed or invalid storage throws exactly as before, on every call, and 
   storage.setItem(AUTH_KEY, goodAuth);
   assert.equal(repository.status().status, 'active');
 });
+
+// TASK-064 review must-fix 1: reads must equal a fresh JSON.parse of the same raw bytes for EVERY value the JSON
+// parser accepts — a deep nesting the old path read fine, -0, and 1e400 (parsed as Infinity) — through every
+// public read, on the first (memo-filling) call and on later (memo-hit) calls, with and without structuredClone.
+function deepNest(depth) { let v = 'leaf'; for (let i = 0; i < depth; i++) v = [v]; return v; }
+function withRawPlans(mutate) {
+  const { storage, repository } = seeded();
+  const raw = storage.getItem(PLANS_KEY);
+  const env = JSON.parse(raw);
+  mutate(env.plans['cal1:2026-11-02'].items);
+  let text = JSON.stringify(env);
+  text = text.replace('"__NEGZERO__"', '-0').replace('"__HUGE__"', '1e400');
+  storage.setItem(PLANS_KEY, text);
+  return { storage, repository, text };
+}
+const sameAsFreshParse = (actual, expected) => assert.ok(Object.is(JSON.stringify(actual), JSON.stringify(expected)) && deepIs(actual, expected));
+function deepIs(a, b) {
+  const stack = [[a, b]];
+  while (stack.length) {
+    const [x, y] = stack.pop();
+    if (typeof x !== 'object' || x === null || typeof y !== 'object' || y === null) { if (!Object.is(x, y)) return false; continue; }
+    if (Array.isArray(x) !== Array.isArray(y)) return false;
+    const kx = Object.keys(x), ky = Object.keys(y);
+    if (kx.length !== ky.length || kx.some((k, i) => k !== ky[i])) return false;
+    for (const k of kx) stack.push([x[k], y[k]]);
+  }
+  return true;
+}
+
+for (const withStructuredClone of [true, false]) {
+  test(`edge values read identically to a fresh parse (structuredClone ${withStructuredClone ? 'available' : 'unavailable'})`, () => {
+    const saved = globalThis.structuredClone;
+    if (!withStructuredClone) globalThis.structuredClone = undefined;
+    try {
+      const { storage, repository, text } = withRawPlans(items => { items[0].extra = { neg: '__NEGZERO__', huge: '__HUGE__' }; items[1].deep = deepNest(1500); });
+      assert.ok(text.includes('-0') && text.includes('1e400'));
+      for (let call = 0; call < 3; call++) {
+        const fresh = JSON.parse(storage.getItem(PLANS_KEY));
+        const one = repository.read('2026-11-02');
+        sameAsFreshParse(one, fresh.plans['cal1:2026-11-02']);
+        assert.ok(Object.is(one.items[0].extra.neg, -0));
+        assert.equal(one.items[0].extra.huge, Infinity);
+        sameAsFreshParse(repository.listAllRaw(), fresh.plans);
+        assert.equal(Object.isFrozen(one), false);
+      }
+    } finally { globalThis.structuredClone = saved; }
+  });
+}
+
+test('a structuredClone refusal falls back to a lossless re-parse of the same bytes, on every call', () => {
+  const saved = globalThis.structuredClone;
+  globalThis.structuredClone = () => { throw new RangeError('Maximum call stack size exceeded'); };
+  try {
+    const { storage, repository } = withRawPlans(items => { items[1].deep = deepNest(3000); items[0].extra = { neg: '__NEGZERO__' }; });
+    for (let call = 0; call < 3; call++) {
+      const fresh = JSON.parse(storage.getItem(PLANS_KEY));
+      sameAsFreshParse(repository.read('2026-11-02'), fresh.plans['cal1:2026-11-02']);
+      sameAsFreshParse(repository.listAllRaw(), fresh.plans);
+      sameAsFreshParse(repository.listAllActivationsRaw(), Object.values(fresh.facts || JSON.parse(storage.getItem(AUTH_KEY)).facts));
+      assert.equal(repository.status().status, 'active');
+    }
+  } finally { globalThis.structuredClone = saved; }
+});
+
+// Expected statuses verified against c0f1b76 (the pre-TASK-064 repository) on the same stored bytes:
+// a deep extra field on the ENVELOPE is ignored (active); one on a FACT fails fact validation (invalid).
+for (const [where, expected] of [['envelope', 'active'], ['fact', 'invalid']]) {
+  test(`an authority slot with a deeply nested extra field on the ${where} keeps its baseline status (${expected}) on every call`, () => {
+    const { storage, repository } = seeded();
+    const env = JSON.parse(storage.getItem(AUTH_KEY));
+    if (where === 'envelope') env.extra = deepNest(1500); else env.facts[Object.keys(env.facts)[0]].extra = deepNest(1500);
+    storage.setItem(AUTH_KEY, JSON.stringify(env));
+    for (let call = 0; call < 3; call++) {
+      assert.equal(repository.status().status, expected);
+      if (expected === 'active') sameAsFreshParse(repository.listAllActivationsRaw(), Object.values(JSON.parse(storage.getItem(AUTH_KEY)).facts));
+    }
+  });
+}

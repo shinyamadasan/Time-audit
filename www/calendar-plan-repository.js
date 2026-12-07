@@ -123,47 +123,58 @@ function parseAuthorityEnvelope(raw, key) {
 // re-validated, so a stale result can never be served. A slot that is absent,
 // malformed or invalid is never remembered: it answers (or throws) exactly as before,
 // on every call. The remembered envelope is deep-frozen and NEVER handed out: every
-// public read returns a fresh copy (cloneStored), so no caller can mutate it and every
+// public read returns a fresh copy (copyView), so no caller can mutate it and every
 // caller still gets its own object, as it did when each read parsed afresh. Write
 // paths keep reading a freshly parsed envelope — they are rare and unchanged.
 const ENVELOPE_MEMO_LIMIT = 16;
 const plansMemo = new Map();
 const authorityMemo = new Map();
 
+// Iterative (explicit stack): any nesting depth the JSON parser accepted is frozen without a call-stack limit.
 function deepFreeze(value) {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value);
-    Object.keys(value).forEach(k => deepFreeze(value[k]));
+  const stack = [value];
+  while (stack.length) {
+    const v = stack.pop();
+    if (v && typeof v === 'object' && !Object.isFrozen(v)) {
+      Object.freeze(v);
+      for (const k of Object.keys(v)) stack.push(v[k]);
+    }
   }
   return value;
 }
 
-/** A fresh, mutable copy of a JSON-derived value (structure, -0 and own "__proto__" keys kept). */
-function cloneStored(value) {
-  if (value === null || typeof value !== 'object') return value;
-  return typeof globalThis.structuredClone === 'function' ? globalThis.structuredClone(value) : JSON.parse(JSON.stringify(value));
-}
-
+/** A memo-backed view: the validated (possibly shared, frozen) envelope plus the exact raw bytes it came from. */
 function memoRead(memo, storage, key, parse) {
   const raw = storage.getItem(key);
-  if (raw === null) { memo.delete(key); return parse(raw, key); }
+  if (raw === null) { memo.delete(key); return { raw, envelope: parse(raw, key), fresh: true }; }
   const hit = memo.get(key);
-  if (hit && hit.raw === raw) return hit.envelope;
+  if (hit && hit.raw === raw) return hit;
   memo.delete(key);
-  const envelope = deepFreeze(parse(raw, key)); // throws exactly as before; nothing is remembered then
+  const envelope = parse(raw, key); // throws exactly as before; nothing is remembered then
   if (memo.size >= ENVELOPE_MEMO_LIMIT) memo.clear();
-  memo.set(key, { raw, envelope });
-  return envelope;
+  const entry = { raw, envelope: deepFreeze(envelope) };
+  memo.set(key, entry);
+  return entry;
 }
 
-/** Read-only: the validated plans envelope, possibly shared and frozen — never return it or any part uncopied. */
-function viewPlansEnvelope(storage, key) {
-  return memoRead(plansMemo, storage, key, parsePlansEnvelope);
+/** The caller's own mutable copy of pick(envelope), identical to what a fresh JSON.parse of the same raw
+ *  bytes gives (the pre-TASK-064 read). structuredClone is lossless for JSON values (-0, 1e400 parsed as
+ *  Infinity, own "__proto__" keys); if it is unavailable or refuses (e.g. a nesting depth it cannot copy),
+ *  the same raw bytes are parsed afresh instead, so the result can never differ from the baseline read. */
+function copyView(view, parse, key, pick) {
+  if (view.fresh) return pick(view.envelope);
+  if (typeof globalThis.structuredClone === 'function') {
+    try { return globalThis.structuredClone(pick(view.envelope)); } catch { /* fall through: lossless re-parse */ }
+  }
+  return pick(parse(view.raw, key));
 }
 
-/** Read-only: the validated authority envelope, possibly shared and frozen — never return it or any part uncopied. */
-function viewAuthorityEnvelope(storage, key) {
-  return memoRead(authorityMemo, storage, key, parseAuthorityEnvelope);
+function readPlansCopy(storage, key, pick) {
+  return copyView(memoRead(plansMemo, storage, key, parsePlansEnvelope), parsePlansEnvelope, key, pick);
+}
+
+function readAuthorityCopy(storage, key, pick) {
+  return copyView(memoRead(authorityMemo, storage, key, parseAuthorityEnvelope), parseAuthorityEnvelope, key, pick);
 }
 
 export function createCalendarPlanRepository(deps = {}) {
@@ -234,14 +245,14 @@ export function createCalendarPlanRepository(deps = {}) {
       const planId = calendarPlanId(dateKey);
       const key = activeKeyFor(plansBaseKey);
       if (key === null) return null;
-      return cloneStored(viewPlansEnvelope(storage, key).plans[planId] || null);
+      return readPlansCopy(storage, key, envelope => envelope.plans[planId] || null);
     },
 
     /** Sync/derivation-only: every locally known plan, keyed by plan id. */
     listAllRaw() {
       const key = activeKeyFor(plansBaseKey);
       if (key === null) return {};
-      return cloneStored({ ...viewPlansEnvelope(storage, key).plans });
+      return readPlansCopy(storage, key, envelope => ({ ...envelope.plans }));
     },
 
     /** Items only. @param {string} dateKey @param {object[]} items @param {{updatedBy:string, now?:number}} context */
@@ -315,7 +326,7 @@ export function createCalendarPlanRepository(deps = {}) {
     listAllActivationsRaw() {
       const key = activeKeyFor(authorityBaseKey);
       if (key === null) return [];
-      return cloneStored(Object.values(viewAuthorityEnvelope(storage, key).facts));
+      return readAuthorityCopy(storage, key, envelope => Object.values(envelope.facts));
     },
 
     /** The account's effective activation (the earliest fact), or null. Never throws for a
@@ -331,8 +342,8 @@ export function createCalendarPlanRepository(deps = {}) {
       const key = activeKeyFor(authorityBaseKey);
       if (key === null) return { status: 'inactive', activation: null, factCount: 0 };
       try {
-        const facts = Object.values(viewAuthorityEnvelope(storage, key).facts);
-        const activation = cloneStored(effectiveActivation(facts));
+        const facts = readAuthorityCopy(storage, key, envelope => Object.values(envelope.facts));
+        const activation = effectiveActivation(facts);
         return { status: activation ? 'active' : 'inactive', activation, factCount: facts.length };
       } catch (err) {
         return { status: 'invalid', activation: null, factCount: 0, error: err.message };
