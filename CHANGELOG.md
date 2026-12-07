@@ -6431,5 +6431,10 @@ risks:
   - End-to-end coverage gaps (unit-tested only): an owner ping in flight during a peer Stop (classifier tests), a held
     command next to an entry edit / scheduled block / ping (coordinator disjoint-dependent test; the browser test covers a
     new Start/Stop only), and the "offline" fault (classification needs a fresh read R, so offline never reaches it).
+  - Two tabs of one device pressing "Log this time" within the same few milliseconds: the later capture is coalesced
+    (`aliasOf`, never executed) when its facts match; if the two clocks differ, its facts differ (updatedAt/at) and the
+    coordinator keeps it as an `occurrence-changed` conflict, which shows the generic recovery banner (Keep server
+    version is offered for that non-timer head). No time is lost or duplicated: the entry id is the span end and the
+    second command is never applied over the first. Seen once in hosted CI (run 47890895209, coalesced variant).
   - Read-back mismatch is the same coordinator path as archive refused (`retainAccountingOriginal` returns false); it is
     unit-tested through that path, not by corrupting IndexedDB in a browser.

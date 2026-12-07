@@ -260,7 +260,15 @@ test('an uncovered offline Start is archived and its time is offered once: "Log 
   await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toHaveCount(0);
   expect(Object.values(await world.read(`rooms/uid_${uid}/entries`)).filter(row => row.activity === 'Work')).toHaveLength(1);
   // A second device (another origin's storage) never sees this device's notice, so it cannot log it again.
-  expect(await page.evaluate(() => accountingCoordinator().snapshot().history.filter(op => op.eventKey?.startsWith('kept:')).length)).toBe(1);
+  // Exactly one kept:<id> command executed. A press from the other tab that was captured before it saw the first one is
+  // recorded only as a `coalesced` alias of it (never executed); one that came later met the settled one and staged nothing.
+  const kept = await page.evaluate(() => { const state = accountingCoordinator().snapshot();
+    return { queue: state.queue.filter(op => op.eventKey?.startsWith('kept:')).length,
+      history: state.history.filter(op => op.eventKey?.startsWith('kept:')).map(op => ({ id: op.id, phase: op.phase, aliasOf: op.aliasOf ?? null })) }; });
+  expect(kept.queue).toBe(0);
+  const executed = kept.history.filter(op => op.phase !== 'coalesced');
+  expect(executed).toEqual([expect.objectContaining({ phase: 'local-applied' })]);
+  for (const alias of kept.history.filter(op => op.phase === 'coalesced')) expect(alias.aliasOf).toBe(executed[0].id);
 });
 
 // A Stop the phone pressed offline at 04:35 after the PC had already stopped the same session at 04:20 and logged it.

@@ -4863,6 +4863,12 @@ gates:
     C1-2 stop pc->phone, C1-5 simultaneous start, C1-7 stale phone, C1-7 stale pc (ref-7e86d4a.log). So the 5 closures
     are caused by this change, not by harness drift.
   - tests/startup-truthful-signin.spec.js 7/7, `required 7` exit 0 (acceptance job).
+  - Hosted CI run 47890895209 (c7b4ae1): everything green except accounting shard 3/3, 1 failure: test 2 ("Log this
+    time" double tap + two tabs) asserted one `kept:` history record and found 2. The server held exactly 1 entry (the
+    assertion before it passed); the second record was the other tab's capture, coalesced as an alias of the first by
+    the coordinator (never executed). The race does not occur locally (frozen clock, timing). The assertion now requires
+    exactly one executed (local-applied) kept command, with any others coalesced aliases of it, and no kept command left
+    in the queue; 5/5 locally with --repeat-each=5. Re-run: see the next CI run in the final report.
   - tests/accounting-superseded-start.spec.js (TASK-062) with the kill switch: 37/37.
 new browser tests (tests/accounting-stale-command.spec.js, 10, x1 user, mandatory):
   1. phone's exact stuck shape, FIRST LOAD (fixture written by the app with the kill switch on, flag removed, reload):
