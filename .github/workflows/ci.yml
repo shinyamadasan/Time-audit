@@ -46,8 +46,9 @@ env:
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
   # TASK-063 cache token: index.html only (storage.js + governed group ?v= -> 20261206-task063-m1); was web 112923f3..., bundle f539603c... at 07d1bf0.
-  RELEASE_WEB_TREE: 2db8a4b706b93fd6dad550cb4d41c7fd515f413f5a27f325ac9e46c84312e57e
-  RELEASE_BUNDLE_TREE: 577b72f850ea02b7849946e310279d4c6ec9eec910eec8a959ddb65fa1f25894
+  # TASK-064 (54fa2eb): personal-day-boundary-model.js, plan-tomorrow-model.js, calendar-plan-repository.js + governed ?v= -> 20261206-task064-m1; was web 2db8a4b7..., bundle 577b72f8... at c0f1b76.
+  RELEASE_WEB_TREE: b17a99bf92a3e8f5b94d978d7d4496fa891b608306e9598d2c663876f657fc1c
+  RELEASE_BUNDLE_TREE: 6d6c8ef0a6083d460218663c06114865ecedf12356c8f46058cfc7016cabdd68
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

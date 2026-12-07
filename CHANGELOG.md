@@ -6309,3 +6309,50 @@ deviations:
     index.html require the governed group to share its token. So the unchanged governed modules moved too. Unchanged non-governed files
     did not.
   - personal-day-boundary-web-runtime.test.js changed (CURRENT_RELEASE), which is required by that rule.
+
+## TASK-064 — Startup CPU: remove repeated timezone/plan-envelope work (branch: task-064-startup-cpu, c0f1b76..)
+changed:
+  - Problem (owner phone, live c0f1b76): warm reopen 27-38 s, main thread saturated ~47 s with only 28 calendar plans and
+    150 items. Two costs grew with plans x refreshes: every civil-time helper constructed a new Intl.DateTimeFormat per
+    call (tzOffsetMinutes alone ~45k times per startup in the harness), and every calendar-plan read JSON.parsed and
+    re-validated the WHOLE plans slot (~6k times) and authority slot (~4k times).
+  - personal-day-boundary-model.js: `cachedFormatter(kind, locale, options, zone)` keeps one Intl.DateTimeFormat per zone
+    string for tzOffsetMinutes / formatDateKey / formatHHMM. validOperationalDayTimezone remembers zones that resolved
+    (`VALID_ZONES`). It is bounded (64) and remembers only successful constructions: an invalid zone answers false or
+    throws on every call exactly as before. Non-string zones (undefined = host default) are always constructed fresh.
+  - plan-tomorrow-model.js: the same for validPlanTimezone / localPlanDate (`planDateFormatters`, bounded, success only).
+  - calendar-plan-repository.js: the read paths (read, listAllRaw, listAllActivationsRaw, activation, status) use
+    `viewPlansEnvelope` / `viewAuthorityEnvelope`.
+    - The memo is keyed by storage key and holds the exact raw string. Any different string (own write, another tab,
+      sync merge, removal) is re-parsed and re-validated.
+    - Absent, malformed or invalid slots are never remembered and throw the same messages as before.
+    - The remembered envelope is deep-frozen and never handed out. Public reads return `cloneStored` copies
+      (structuredClone, with a JSON fallback), so each caller still gets its own mutable object, as when every read
+      parsed afresh.
+    - Write and merge paths still parse freshly (`readPlansEnvelope` = `parsePlansEnvelope(storage.getItem(key))`), so
+      their behaviour and return values are untouched.
+  - www/ mirror (scripts/runtime-mirror.mjs --write) and functions/shared mirror (scripts/functions-shared.mjs --write,
+    required by `npm test`; same behaviour-identical change, nothing deployed).
+  - index.html + www/index.html: the governed ?v= token moves 20261206-task063-m1 -> 20261206-task064-m1 (pdb-release
+    meta, import map, governed entry tags, storage.js, diagnostics import; 51 occurrences). The release test requires one
+    shared token. personal-day-boundary-web-runtime.test.js: CURRENT_RELEASE bumped, task063-m1 retired in
+    PREVIOUS_RELEASES (no URL keeps it).
+    - plan-tomorrow-model.js is not in the import map (pre-existing), so a device may run an HTTP-cached old copy for
+      one max-age window. That copy is identical in behaviour, only slower.
+  - .github/workflows/ci.yml: RELEASE_WEB_TREE 2db8a4b7... -> b17a99bf92a3e8f5b94d978d7d4496fa891b608306e9598d2c663876f657fc1c,
+    RELEASE_BUNDLE_TREE 577b72f8... -> 6d6c8ef0a6083d460218663c06114865ecedf12356c8f46058cfc7016cabdd68 (re-derived for
+    54fa2eb with build-release-artifacts' own treeManifest; the same method reproduces the c0f1b76 pins exactly). Rules SHA
+    and counts unchanged.
+  - New startup-cpu-cache.test.js (in npm test); scripts/startup-profile.mjs `--plans realistic`, `--deadline-days`,
+    `--count-calls`, `--modes`, settled metric; new scripts/startup-profile-plans.mjs (tooling only).
+  - Not changed: accounting-command.js, time-ack.js, accounting-capability.js, timer state, entry schema, Firebase writes/
+    rules, auth, heartbeat, doPing, crash recovery, sync write paths, TASK-063 marks. No UI change. Step 2c (refresh
+    coalescing / per-render memo) not done: (a)+(b) met the long-task target.
+tests: see TEST_REPORT "TASK-064". Evidence: D:/ChronaSenseQualificationEvidence/20261206-task064/BUILD_EVIDENCE.md.
+blockers: none.
+deviations:
+  - The harness target "My Day ready <= 2 s warm" is not met: 3652 ms before and after. In the harness, auth itself
+    resolves at ~3240 ms (synthetic 800 ms restore plus SDK load under the throttle), and My Day renders ~410 ms after auth
+    in both builds. Long-task ms to settled fell 91% (warm) / 89% (cold).
+  - The realistic seed includes a Plan-by-Deadline revision 60 days old, an assumption: the owner's profile shows the
+    streak walk, but the revision's real age is unknown.

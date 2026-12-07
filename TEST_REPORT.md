@@ -4758,3 +4758,61 @@ mixed cache (compat-token-cache.spec.js + run-token-cache.sh; the compat helpers
     launch, so that M1 session ran a cached old storage.js and set no hint. Fixed by resetting the cache at the start of each test, then
     rerun.
 untested: hosted CI; a real browser HTTP cache on GitHub Pages (emulated above); the packaged release spec and APK; real devices.
+
+## TASK-064 · 2026-12-06 · startup CPU: formatter reuse + calendar envelope memo (base c0f1b76, runtime 54fa2eb)
+Builder: claude1. TMP/TEMP=D:/t. Evidence: D:/ChronaSenseQualificationEvidence/20261206-task064/ (BUILD_EVIDENCE.md,
+profiles/, gates/).
+reproduction:
+  - scripts/startup-profile.mjs --plans realistic: 28 calendar plans / 150 items (2/3 timed, Asia/Manila), 1 authority
+    fact, 3 legacy operational plans, 1 Plan-by-Deadline revision 60 days old (assumed age). Seeded through the app's own
+    repositories into localStorage and the emulator room. Browser in Asia/Manila. Existing 4x CPU throttle.
+  - Without the deadline revision, c0f1b76 did not reproduce (~1.4 s cold / 0.3 s warm of long tasks). With it, c0f1b76
+    stays busy past the 90 s cap with ~37 s of long tasks, matching the phone (main thread saturated ~47 s).
+profile (median of 5, min-max; signed-in; realistic seed; "settled" = 3 s without a long task, cap 90 s):
+  - warm c0f1b76: auth 3240, My Day ready 3652, first idle 3920, long-task ms to idle 791, settled 89324 (cap),
+    long-task ms to settled 37353 (36346-39437).
+  - warm 54fa2eb: auth 3242, My Day ready 3652, first idle 3923, long-task ms to idle 812, settled 9118,
+    long-task ms to settled 3335 (3061-3653) -> -91.1%.
+  - cold c0f1b76: ready 3521, settled 89556 (cap), long-task ms to settled 37662. cold 54fa2eb: ready 3556,
+    settled 9035, long-task ms to settled 4230 -> -88.8%.
+  - Target "long-task ms -80%": MET on the settled window. Long-task ms to first idle is unchanged (the storm starts after
+    first idle).
+  - Target "My Day ready <= 2 s warm": NOT MET (3652 ms before and after). In the harness auth resolves at ~3240 ms, which
+    is out of scope; My Day renders ~410 ms after auth in both builds.
+  - Control without plans (TASK-063 configuration): no regression beyond noise (see BUILD_EVIDENCE §2).
+  - Per step (1 run, warm, long-task ms to settled): baseline ~37 s; (a) formatters only 8806 (still not settled at the
+    90 s cap); (a)+(b) 3127, settled 8454.
+call counts (--count-calls, median of 3, warm, until settled; baseline window = 90 s cap):
+  - whole plans-envelope parses 6115 -> 65; authority parses 4116 -> 2; validateActivationFact 8232 -> 2010;
+    tzOffsetMinutes 45118 -> 30082 (now reuses one formatter); validOperationalDayTimezone 21961 -> 10695;
+    validPlanTimezone/localPlanDate 8712 -> 2240.
+  - Renders per startup unchanged (renderToday 9 -> 9), so step 2c (refresh coalescing) was not needed.
+equivalence (startup-cpu-cache.test.js, 12/12, ~42 s, in npm test):
+  - cached == uncached twin (same module source, cache bypassed) == verbatim c0f1b76 resolveLocalWallClock/tzOffsetMinutes:
+    every 15 min on +/-1 day of each 2026 transition of America/New_York, Europe/London, Australia/Lord_Howe (30 min);
+    the sweep is checked to include ambiguous and nonexistent readings. Also Asia/Manila, Phoenix, Kolkata, Chatham, UTC.
+  - currentOperationalDay, nextBoundaryInstant, operationalDayInterval and overlappingCalendarDates equal the twin across a
+    year and hourly around transitions, for legacy and 04:00 boundaries.
+  - Invalid zones (Not/AZone, Mars/Olympus, '', '   ', 'UTC:', '+05:30', typos) answer false / throw the same class and
+    message on every call, x3 rounds, and never poison a valid zone; non-string zones answer the same as a fresh
+    formatter; localPlanDate / validPlanTimezone equal the twin.
+  - Envelope: reads equal a fresh JSON.parse; every call returns its own unfrozen object; mutating anything returned by
+    read/listAllRaw/listAllActivationsRaw/activation/status, or by write/mergeRemote, never reaches later reads or
+    storage; own writes, another tab's writes and a removed slot are always seen; no cross-talk between accounts or
+    storages; malformed JSON, unsupported schema and invalid id keys throw the identical message x3 and recover when
+    fixed; corrupt authority -> status 'invalid', activation() null, x3.
+gates:
+  - npm test exit 0: node:test 2609 tests, 2608 pass, 0 fail, 1 skipped (TASK-063: 2597; +12 = the new file).
+    personal-day-boundary-web-runtime.test.js passes with the new token. The first full run stopped at the functions/
+    shared mirror check; that mirror was regenerated with scripts/functions-shared.mjs --write and the full chain was
+    rerun clean (gates/npm-test.log).
+  - lint 0 errors (172 existing warnings). www parity OK. functions/shared matches.
+  - tests/startup-truthful-signin.spec.js: 7/7, `required 7` exit 0.
+  - tests/cross-device-acceptance.spec.js: 18 ran, 13 passed, 5 failed = exactly the 5 listed gaps, each at its recorded
+    assertion. `acceptance 18` exit 0, 0 failures outside the list. Acceptance stays NOT MET (5 gaps, unchanged).
+  - Mandatory accounting suite (12 specs from ci.yml): 533/533, `required 533` exit 0.
+  - Wider browser suite (known-failure baseline): not run locally; hosted CI regression shards judge it against
+    scripts/ci-known-failures.json (unchanged by this task). See the CI run in the final report.
+pins: RELEASE_WEB_TREE b17a99bf…, RELEASE_BUNDLE_TREE 6d6c8ef0… for 54fa2eb. Method as TASK-063: build-release-artifacts
+  --skip-android for web; git archive www + task-059 cordova files for the bundle. It reproduces the c0f1b76 pins
+  2db8a4b7… / 577b72f8… exactly. Rules SHA unchanged.

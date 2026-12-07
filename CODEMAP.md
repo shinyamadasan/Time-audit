@@ -46,6 +46,9 @@
   `scripts/ci-test-report.mjs acceptance` against `scripts/cross-device-acceptance-gaps.json` (each gap pinned to its
   `failing` assertion line; any other failure blocks; self-test `scripts/ci-test-report.test.js`, in npm test);
   `scripts/startup-profile.mjs` (D1 profile, `--ref`). CI job `acceptance` in `.github/workflows/ci.yml`.
+  TASK-064: `scripts/startup-profile.mjs --plans realistic` seeds the owner-shaped plan data built by
+  `scripts/startup-profile-plans.mjs` (`realisticPlanSeed`; `--count-calls` uses its `instrumentSource` to count hot
+  calls in the SERVED source only) and reports the "settled" point (3 s without a long task).
 
 ## TASK-045 accounting storage capacity and capture durability
 
@@ -511,7 +514,12 @@ Firebase: `rooms/$roomId/brainDump/$captureId` is owner-only and governed by the
   (`effectiveActivation`: earliest `(activatedAtMs, id)` provenance plus minimum `activationDate` routing
   bound), `calendarAuthorityForDate`.
 - `calendar-plan-repository.js`: room-scoped plans + activation facts, owner-guarded, validating (an invalid
-  item throws before anything is written), no fallback to any legacy store.
+  item throws before anything is written), no fallback to any legacy store. TASK-064: read paths go through
+  `viewPlansEnvelope`/`viewAuthorityEnvelope` (memo keyed by storage key + exact raw string, deep-frozen, never
+  returned: `read`/`listAllRaw`/`listAllActivationsRaw`/`status` hand out `cloneStored` copies); write paths keep the
+  fresh `readPlansEnvelope`/`readAuthorityEnvelope` (= `parse*Envelope(storage.getItem(key))`).
+  `personal-day-boundary-model.js` / `plan-tomorrow-model.js` reuse one Intl formatter per zone string
+  (`cachedFormatter`; `planDateFormatters`) and remember only zones that resolved (TASK-064).
 - `calendar-plan-sync.js`: `rooms/<room>/calendarPlans/<id>` (per-record transaction, per-item merge) and
   `rooms/<room>/calendarPlanAuthority/<factId>`; listener generation/room guards, explicit per-room authority
   hydration proof, account-switch reset, hydrate, foreign-room teardown. Authority facts hydrate before

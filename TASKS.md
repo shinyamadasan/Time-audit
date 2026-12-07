@@ -3564,6 +3564,50 @@ test steps:
   npm test; mandatory accounting suite; tests/cross-device-acceptance.spec.js and tests/startup-truthful-signin.spec.js
   x3 consecutive; wider suite comparison; scripts/startup-profile.mjs before/after.
 
+### TASK-064 - Startup CPU: remove repeated timezone/plan-envelope work
+status: review
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: none
+context:
+  Owner 2026-12-05 Fast Startup goal: "My Day usable within 2 seconds on a typical warm launch". Measured phone profile
+  2026-12-06 (owner's Android phone, live c0f1b76): warm reopen 27-38 s, main thread saturated ~47 s; 28 calendar plans,
+  150 items, 1 calendar-authority fact, Asia/Manila. CPU profile D:/ChronaSenseQualificationEvidence/20261206-task064/
+  phone-cpu-profile-summary.txt: top self time tzOffsetMinutes (new Intl.DateTimeFormat per call), resolveLocalWallClock,
+  readPlansEnvelope (JSON.parse + validation of the whole plans slot per read), itemInstants, validateActivationFact via
+  readAuthorityEnvelope. Owner-direct instruction relayed 2026-12-06 by the orchestrating Claude thread (builder brief):
+  local only, push only release/task-064-startup-cpu.
+objective:
+  Remove the repeated per-call Intl formatter construction and whole-envelope re-parsing that make startup CPU scale
+  with plans x refreshes, behaviour-identical, smallest changes first, measured after each.
+files:
+  personal-day-boundary-model.js, plan-tomorrow-model.js, calendar-plan-repository.js (+ www/ mirrors), index.html and
+  www/index.html (?v= release token only: 20261206-task063-m1 -> 20261206-task064-m1),
+  personal-day-boundary-web-runtime.test.js (release token), new startup-cpu-cache.test.js, package.json (test chain),
+  scripts/startup-profile.mjs + new scripts/startup-profile-plans.mjs (tooling only), .github/workflows/ci.yml (release
+  web/bundle pins only), CODEMAP.md, CHANGELOG.md, TEST_REPORT.md.
+acceptance:
+  - [x] Harness reproduces the baseline with a realistic plan seed (>= 28 calendar plans, ~150 items incl. timed, Asia/
+        Manila, one authority fact, operational plans) under the 4x CPU throttle, with call counts of the hot functions.
+  - [x] Intl.DateTimeFormat instances reused per (zone, options); invalid zones answer false / throw exactly as before
+        on every call (failures never cached).
+  - [x] Parsed+validated calendar envelopes memoized by exact raw string per key; changed string re-parsed; malformed
+        or invalid storage throws exactly as before; callers can never mutate the memo (fresh copies returned).
+  - [x] Equivalence tests: cached == uncached over DST sweeps (America/New_York, Europe/London, Australia/Lord_Howe,
+        Asia/Manila) and invalid zones; envelope invalidation, malformed JSON, mutation safety.
+  - [x] npm test, mandatory accounting suite, cross-device acceptance + startup-truthful-signin as CI runs them;
+        known-failure baseline not grown; the 5 cross-device acceptance gaps unchanged (NOT MET).
+  - [ ] Harness target: My Day ready <= 2 s warm (NOT MET in the harness: auth itself resolves at ~3.3 s there; see
+        TEST_REPORT) and long-task ms reduced >= 80% vs baseline (MET on the settled window; see TEST_REPORT).
+constraints:
+  No change to accounting-command.js, time-ack.js, accounting-capability.js, timer state, entry schema, Firebase writes/
+  rules, auth, heartbeat, doPing, crash recovery, sync write paths or TASK-063 startup-mark semantics. No UI change. No
+  production access, no push to main, no deploy.
+test steps:
+  npm test; mandatory accounting suite; tests/startup-truthful-signin.spec.js and tests/cross-device-acceptance.spec.js
+  judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
