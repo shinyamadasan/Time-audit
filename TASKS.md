@@ -3614,7 +3614,7 @@ test steps:
   judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
 
 ### TASK-065 - M2: self-recovering timer commands
-status: codex
+status: review
 owner: codex
 source: owner-direct
 priority: P1

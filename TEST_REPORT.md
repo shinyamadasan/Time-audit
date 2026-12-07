@@ -4868,7 +4868,11 @@ gates:
     assertion before it passed); the second record was the other tab's capture, coalesced as an alias of the first by
     the coordinator (never executed). The race does not occur locally (frozen clock, timing). The assertion now requires
     exactly one executed (local-applied) kept command, with any others coalesced aliases of it, and no kept command left
-    in the queue; 5/5 locally with --repeat-each=5. Re-run: see the next CI run in the final report.
+    in the queue; 5/5 locally with --repeat-each=5.
+  - Hosted CI run 47894408268 (265386a, workflow_dispatch): success, every required job green. Accounting suite
+    `ran 543, passed 543`; packaged release bytes 62/62 (pins hold); startup 7/7; cross-device acceptance 18/18 "met",
+    0 gaps; wider browser suite: 0 failures outside the recorded baseline, 0 baseline tests now passing; release gate
+    success.
   - tests/accounting-superseded-start.spec.js (TASK-062) with the kill switch: 37/37.
 new browser tests (tests/accounting-stale-command.spec.js, 10, x1 user, mandatory):
   1. phone's exact stuck shape, FIRST LOAD (fixture written by the app with the kill switch on, flag removed, reload):
