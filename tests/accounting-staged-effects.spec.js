@@ -1961,6 +1961,13 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => undoLastAction())).toBe(false);
     const original = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
     await page.unroute(pattern);
+    // TASK-065 review must-fix 6: Keep server is never offered for a timer command (Undo restores the timer), and a
+    // direct call is refused without a fence. The kill switch restores the pre-M2 recovery whose fence is proved below.
+    await page.evaluate(() => renderTimeAckStatus());
+    await expect(page.getByRole('button', { name: 'Keep server version', exact: true })).toHaveCount(0);
+    expect(await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).toMatchObject({ status: 'resolution-unavailable', reason: 'keep-server-not-offered' });
+    expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${original.id}`)).toBeNull();
+    await page.evaluate(() => { localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'); renderTimeAckStatus(); });
     const cancelPattern = `http://127.0.0.1:${emulator.port}/rooms/uid_${uid}/timeAckCancellations/*.json*`;
     await page.route(cancelPattern, async route => { await route.fetch(); return route.abort('failed'); });
     await page.getByRole('button', { name: 'Keep server version', exact: true }).click();
@@ -2000,6 +2007,9 @@ for (const uid of ['alice', 'bob']) {
       expect(await page.evaluate(() => _doQuickSave('Writing', 'deep'))).toBe(false);
       const original = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
       expect(original.phase).toBe('accepted');
+      // TASK-065 must-fix 6: refused for a timer command (Save restarts the timer); the kill switch restores it.
+      expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('keep-server-not-offered');
+      await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
       expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).status).toBe('fenced-reconciled');
       await page.evaluate(() => window.__restoreAccountingStorage());
       expect(await acknowledgedUndo(page)).toBe(true);
@@ -2027,6 +2037,9 @@ for (const uid of ['alice', 'bob']) {
       expect(original.phase).toBe('accepted');
       expect(await page.evaluate(() => lastUndoAction)).toEqual(undoBefore);
       expect((await remote(world, uid)).entries[0].deleted).toBe(true);
+      // TASK-065 must-fix 6: refused for a timer command (Undo restores the timer); the kill switch restores it.
+      expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('keep-server-not-offered');
+      await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
       expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).status).toBe('fenced-reconciled');
       expect(await page.evaluate(() => lastUndoAction)).toBeNull();
       expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.filter(op => op.input.name !== 'hydrate-accounting').length)).toBe(0);
@@ -2042,6 +2055,10 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => _doQuickSave('Writing', 'deep'))).toBe(false);
     const original = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
     await page.unroute(pattern);
+    // TASK-065 must-fix 6: refused for a timer command before anything else; under the kill switch the pre-M2 refusal
+    // (captured time needs resolution) still protects the span.
+    expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('keep-server-not-offered');
+    await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
     expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('captured-time-needs-resolution');
     const pending = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
     expect(pending.input).toEqual(original.input); expect(pending.proposal).toEqual(original.proposal);

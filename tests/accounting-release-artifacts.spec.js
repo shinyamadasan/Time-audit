@@ -250,6 +250,10 @@ for (const artifact of artifacts) {
         await expect.poll(async () => (await queued(page))[0]?.phase).toBe('unknown');
         const [{ id }] = await queued(page);
         await page.unroute(roomPattern(uid));
+        // TASK-065 review must-fix 6: refused for a timer command (no fence); the kill switch restores the pre-M2 recovery.
+        await page.evaluate(() => timeAckUserAction('keep-server'));
+        expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${id}`)).toBeNull();
+        await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
         await page.evaluate(() => timeAckUserAction('keep-server'));
         await expect.poll(() => world.read(`rooms/uid_${uid}/timeAckCancellations/${id}`)).toBe(true);
         const late = await fetch(`${emulator.base}/rooms/uid_${uid}.json?ns=${world.name}&auth=${token(uid)}`, { method: 'PATCH', body });

@@ -4667,6 +4667,8 @@ async function timeAckUserAction(kind, headId = undefined) {
   if (!context || !coordinator) return;
   // Review must-fix 6: the command that rendered the button must still be the head and still eligible when the user acts
   // (the coordinator checks the same again under its lock).
+  // No id (a direct call): the current head, re-checked the same way.
+  if (kind === 'keep-server' && headId === undefined) headId = coordinator.snapshot().queue[0]?.id;
   if (kind === 'keep-server' && (headId === undefined || !accountingKeepServerOffered(headId))) {
     showToast('That choice is no longer available; nothing was changed');
     renderTimeAckStatus(); return;
@@ -4766,6 +4768,7 @@ const ACCOUNTING_HOLD_TEXT = {
   'held-predecessor': 'it depends on a change kept for review',
   'timer-command-stale': 'the timer changed on another device',
   'timer-command-conflict': 'the server copy of this time changed first',
+  'timer-command-unresolved': 'it could not be applied as pressed',
   'edit-source-changed': 'the entry changed on another device',
   'identity-ambiguous': 'the server copy could not be matched exactly',
   'operation-identity-ambiguous': 'the server copy could not be matched exactly',

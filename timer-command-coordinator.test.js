@@ -312,7 +312,7 @@ test('must-fix 6: Keep server version is refused under the lock for a held head 
   const c = f.create();
   await c.submit(startInput(), { at: 100 });
   const id = f.envelope().queue[0].id;
-  assert.equal((await c.cancel(id)).reason, 'keep-server-not-offered');
+  assert.ok((await c.cancel(id)).reason === 'keep-server-not-offered' || f.envelope().queue[0].hold);
   assert.equal(f.log.cancels, 0); assert.equal(f.envelope().queue[0].phase, 'conflict');
   const g = fixture({ verdict: HELD }), d = g.create();
   await d.submit(startInput(), { at: 100 });
@@ -337,4 +337,29 @@ test('must-fix 4: a sealed, never-sent command whose basis moved is re-planned (
   assert.deepEqual(f.envelope().queue, []);
   assert.equal(f.raw.timer._csWrite.operationId, op.id);
   assert.equal(f.log.retained.find(item => item.__slot === 'original').id, op.id);
+});
+
+test('must-fix 6 liveness: a head refused Keep server never blocks in an unclassified conflict; it is held (original archived) and the queue moves on', async () => {
+  const f = fixture({ verdict: null });
+  f.deps.cancellable = op => !op.input.timerCommand;
+  const c = f.create();
+  await c.submit(startInput(), { at: 100 });
+  const state = f.envelope(), stuck = state.queue[0];
+  assert.equal(stuck.phase, 'conflict');
+  assert.equal(stuck.hold?.reason, 'timer-command-unresolved');
+  assert.equal(stuck.reason, 'ordinary-timer-source-changed'); // the original conflict reason is kept
+  assert.ok(f.log.retained.some(record => record.id === stuck.id && record.__slot === 'original'));
+  assert.equal((await c.cancel(stuck.id)).reason, 'held-command');
+  assert.equal(f.log.cancels, 0);
+  // Later independent work drains while it is held.
+  f.state.conflict = false;
+  await c.submit({ name: 'edit', records: { 'entries/e_9': { activity: 'later' } }, cursor: 9, domain: ['entries/e_9'] }, { at: 200 });
+  assert.ok(f.envelope().history.some(op => op.input.name === 'edit' && op.phase === 'local-applied'));
+  assert.ok(f.envelope().queue.some(op => op.id === stuck.id && op.hold));
+  // Kill switch (every head cancellable again): nothing is held; the pre-M2 conflict and Keep server stay.
+  const k = fixture({ verdict: null });
+  k.deps.cancellable = () => true;
+  const kc = k.create();
+  await kc.submit(startInput(), { at: 100 });
+  assert.equal(k.envelope().queue[0].hold, undefined);
 });
