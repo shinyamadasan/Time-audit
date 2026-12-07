@@ -3613,6 +3613,90 @@ test steps:
   npm test; mandatory accounting suite; tests/startup-truthful-signin.spec.js and tests/cross-device-acceptance.spec.js
   judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
 
+### TASK-065 - M2: self-recovering timer commands
+status: codex
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: none (TASK-063 M1 and TASK-064 are on main at 7e86d4a)
+context:
+  Owner instruction 2026-12-06 (relayed by the orchestrating Claude thread "Recover ChronaSense Engineering Queue",
+  where the owner gave it): "Once M1 is accepted, proceed to M2 as the top engineering priority: eliminate the general
+  stale-command recovery trap, preserve original evidence, and restore reliable phone/PC operation. No unrelated
+  features or architectural rewrite." Owner decisions 2026-12-07 (same thread; recorded in
+  D:/ChronaSenseResearch/M2_DESIGN_20261207.md "Owner decisions"):
+  Q1 a Start/Stop PROVEN overtaken by another device is archived automatically (original copied to the IndexedDB
+     archive and read back BEFORE any state change), with a visible notice and no button;
+  Q2 offline time no confirmed session covers stays visible with one-tap "Log this time" (exactly one entry even on a
+     double tap or two devices); never logged automatically;
+  Q3 T3 (one-press Stop from either device) is IN this milestone and ships in the same release as T1/T2;
+  Q4 a delayed scheduled block whose slot is already covered by tracked work is archived, not written.
+  Design (binding): D:/ChronaSenseResearch/M2_DESIGN_20261207.md (root cause §1, classification §2, held evidence §3,
+  phone first load §4, invariants I1-I5 §5, gaps §6, split §7). Red zone: review gate `approved` (held merge).
+objective:
+  Replace the permanent stale-command traps (`ordinary-timer-source-changed`, `original-source-changed`) with send-time
+  classification against the fresh authoritative read: settle proven outcomes automatically (already applied, rebase
+  with the same op id, superseded = archive + fence + follow the server), keep ambiguous ones as durable, visible,
+  non-blocking held evidence resolved by "Log this time" / "Archive" (never "Keep server version"), and allow a
+  one-press Stop on either device.
+files:
+  new timer-command.js + timer-command.test.js (wired into npm test); accounting-command.js (classify hook in
+  settleOne, settleSuperseded, held-op handling in drainLocked); index.html (prepareOrdinaryAccounting rebase,
+  coordinator wiring, scheduled-log coverage re-check, gates that ignore held ops, renderTimeAckStatus notices / Kept
+  for review / Saving..., stopAndLog non-owner Stop, script tag + ?v= token); www/ mirrors; scripts/runtime-mirror /
+  release closure only if a new runtime file must be listed; new tests/accounting-stale-command.spec.js (phone fixture,
+  held evidence, one-press Stop, mixed-build and rollback); tests/accounting-superseded-start.spec.js (only where the
+  intended behaviour changes); scripts/cross-device-acceptance-gaps.json (remove only gaps that genuinely pass);
+  .github/workflows/ci.yml (mandatory list, counts and release pins only); CODEMAP.md, DECISIONS.md, CHANGELOG.md,
+  TEST_REPORT.md.
+sub-tasks:
+  T1 Classify stale timer commands and auto-settle proven outcomes (design §7 T1).
+     acceptance:
+     - [ ] A fixture with the phone's exact shape (a Start in `conflict` / `ordinary-timer-source-changed`,
+           replannable, no proposal, + 2 `scheduled-log` dependents, `provisionalObserved` = at + 17,474 ms; the server
+           has a peer session that covers it) settles on the first online drain with no button: the Start is in
+           history as `fenced-reconciled` / `archive-unconfirmed-start`, `evidence.originalOperation` byte-equal to the
+           fixture, the IndexedDB copy equal and read back BEFORE the fence, the fence true; each block created once,
+           receipted, or archived as covered (Q4); queue empty; no "Accounting is unconfirmed" / "Tracking paused"; a
+           notice naming "Work" and the Start time; confirmed entries byte-identical.
+     - [ ] C1-5 simultaneous start and both C1-7 stale scenarios pass and are removed from the gaps file (mandatory).
+     - [ ] Unproven capability, offline, IndexedDB failure, read-back mismatch or fence failure -> no settlement and
+           no fence; a kill/reload between steps resumes to exactly one settlement (I2, I3).
+     - [ ] Superseded writes nothing to timer, Away/Break or entries; rebase writes one CAS PATCH carrying the
+           original op id and `at`; a time-neutral Away/Break re-stamp (87be0b4 shape) rebases.
+     - [ ] "Keep server version" is not offered while the queue head is a timer operation.
+  T2 Held evidence that never blocks; resolution without Keep server (design §7 T2).
+     acceptance:
+     - [ ] A held op stays in `queue` (phase `conflict` + `hold`), never re-sent, no fence while held; with it present
+           a new Start/Stop, an entry edit, a scheduled block and a ping succeed on the same device.
+     - [ ] A disjoint dependent of a held op settles; a non-disjoint one is held, never sent on a wrong basis.
+     - [ ] A held Start next to a new Start never sets `_accountingLegacyLoadError`.
+     - [ ] "Log this time" creates exactly 1 entry on double tap, two tabs or two devices; the held op then settles
+           as superseded with its original bytes. "Archive" settles as superseded. Keep server never offered for
+           ordinary or held ops. An in-flight own press reads "Saving..." instead of the generic banner.
+     - [ ] I5: the 7e86d4a build treats held ops as conflicts and loses nothing.
+  T3 One-press Stop on either device (design §7 T3).
+     acceptance:
+     - [ ] Both C1-2 Stop-on-the-other-device scenarios pass (both stopped, exactly 1 entry with the original start,
+           also after reload) and are removed from the gaps file.
+     - [ ] An owner ping in flight during a peer Stop settles as superseded (covered) with no queue block.
+     - [ ] The doPing guard is unchanged; the owner side stops its heartbeat when a peer Stop is applied.
+constraints:
+  Design §7: no change to firebase.rules.json, auth, entry schema, the doPing guard (Hard Rule 7), heartbeat stop paths
+  (Hard Rule 4), the crash-detection IIFE (Hard Rule 6) or the INIT restore order (Hard Rule 8). Same op id, original
+  intent and `at` preserved; every automatic path archives the original op bytes to IndexedDB and reads them back
+  before changing it; never delete or rewrite confirmed entries; exactly one confirmed entry per completed session.
+  Data written by this build must be readable by 7e86d4a (mixed clients, rollback by reverting the merge). Root/www
+  byte parity. No production access, no Firebase console/rules/data change, no push to main, no deploy, no real
+  account. Stop and set `blocked` if any path could lose logged time or create a duplicate entry and that cannot be
+  proven otherwise, if the design is wrong about the code in a way that needs a product decision, or if mixed-client
+  compatibility cannot be kept.
+test steps:
+  node --test timer-command.test.js (tap); npm test; npm run lint; npm run check:www-parity; mandatory accounting
+  suite (CI MANDATORY_SPECS + the new spec); tests/cross-device-acceptance.spec.js judged as CI does (gaps removed only
+  when passing); CROSS_DEVICE_REF=7e86d4a mixed-build and rollback rehearsal; hosted CI on task-065-m2-self-recovery.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261207-task065/BUILD_EVIDENCE.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
