@@ -73,7 +73,10 @@ function normalizeItems(items) {
 }
 
 function readPlansEnvelope(storage, key) {
-  const raw = storage.getItem(key);
+  return parsePlansEnvelope(storage.getItem(key), key);
+}
+
+function parsePlansEnvelope(raw, key) {
   if (raw === null) return { schemaVersion: CALENDAR_PLAN_SCHEMA_VERSION, plans: {} };
   let envelope;
   try {
@@ -91,7 +94,10 @@ function readPlansEnvelope(storage, key) {
 }
 
 function readAuthorityEnvelope(storage, key) {
-  const raw = storage.getItem(key);
+  return parseAuthorityEnvelope(storage.getItem(key), key);
+}
+
+function parseAuthorityEnvelope(raw, key) {
   if (raw === null) return { schemaVersion: CALENDAR_AUTHORITY_SCHEMA_VERSION, facts: {} };
   let envelope;
   try {
@@ -106,6 +112,58 @@ function readAuthorityEnvelope(storage, key) {
     if (!fact || fact.id !== id || !validateActivationFact(fact)) throw new Error(`Calendar authority storage holds an invalid activation: ${id}.`);
   });
   return envelope;
+}
+
+// ── read-side memo (TASK-064) ───────────────────────────────────────────────
+// Every plan read used to JSON.parse and re-validate the WHOLE plans slot (and the
+// authority slot), hundreds of times per render. The parsed+validated envelope is a
+// pure function of the exact raw string, so it is remembered per storage key together
+// with that string: any change to the stored string — this tab's own write, another
+// tab's write, a sync merge — differs from the remembered one and is re-parsed and
+// re-validated, so a stale result can never be served. A slot that is absent,
+// malformed or invalid is never remembered: it answers (or throws) exactly as before,
+// on every call. The remembered envelope is deep-frozen and NEVER handed out: every
+// public read returns a fresh copy (cloneStored), so no caller can mutate it and every
+// caller still gets its own object, as it did when each read parsed afresh. Write
+// paths keep reading a freshly parsed envelope — they are rare and unchanged.
+const ENVELOPE_MEMO_LIMIT = 16;
+const plansMemo = new Map();
+const authorityMemo = new Map();
+
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    Object.keys(value).forEach(k => deepFreeze(value[k]));
+  }
+  return value;
+}
+
+/** A fresh, mutable copy of a JSON-derived value (structure, -0 and own "__proto__" keys kept). */
+function cloneStored(value) {
+  if (value === null || typeof value !== 'object') return value;
+  return typeof globalThis.structuredClone === 'function' ? globalThis.structuredClone(value) : JSON.parse(JSON.stringify(value));
+}
+
+function memoRead(memo, storage, key, parse) {
+  const raw = storage.getItem(key);
+  if (raw === null) { memo.delete(key); return parse(raw, key); }
+  const hit = memo.get(key);
+  if (hit && hit.raw === raw) return hit.envelope;
+  memo.delete(key);
+  const envelope = deepFreeze(parse(raw, key)); // throws exactly as before; nothing is remembered then
+  if (memo.size >= ENVELOPE_MEMO_LIMIT) memo.clear();
+  memo.set(key, { raw, envelope });
+  return envelope;
+}
+
+/** Read-only: the validated plans envelope, possibly shared and frozen — never return it or any part uncopied. */
+function viewPlansEnvelope(storage, key) {
+  return memoRead(plansMemo, storage, key, parsePlansEnvelope);
+}
+
+/** Read-only: the validated authority envelope, possibly shared and frozen — never return it or any part uncopied. */
+function viewAuthorityEnvelope(storage, key) {
+  return memoRead(authorityMemo, storage, key, parseAuthorityEnvelope);
 }
 
 export function createCalendarPlanRepository(deps = {}) {
@@ -176,14 +234,14 @@ export function createCalendarPlanRepository(deps = {}) {
       const planId = calendarPlanId(dateKey);
       const key = activeKeyFor(plansBaseKey);
       if (key === null) return null;
-      return readPlansEnvelope(storage, key).plans[planId] || null;
+      return cloneStored(viewPlansEnvelope(storage, key).plans[planId] || null);
     },
 
     /** Sync/derivation-only: every locally known plan, keyed by plan id. */
     listAllRaw() {
       const key = activeKeyFor(plansBaseKey);
       if (key === null) return {};
-      return { ...readPlansEnvelope(storage, key).plans };
+      return cloneStored({ ...viewPlansEnvelope(storage, key).plans });
     },
 
     /** Items only. @param {string} dateKey @param {object[]} items @param {{updatedBy:string, now?:number}} context */
@@ -257,7 +315,7 @@ export function createCalendarPlanRepository(deps = {}) {
     listAllActivationsRaw() {
       const key = activeKeyFor(authorityBaseKey);
       if (key === null) return [];
-      return Object.values(readAuthorityEnvelope(storage, key).facts);
+      return cloneStored(Object.values(viewAuthorityEnvelope(storage, key).facts));
     },
 
     /** The account's effective activation (the earliest fact), or null. Never throws for a
@@ -273,8 +331,8 @@ export function createCalendarPlanRepository(deps = {}) {
       const key = activeKeyFor(authorityBaseKey);
       if (key === null) return { status: 'inactive', activation: null, factCount: 0 };
       try {
-        const facts = Object.values(readAuthorityEnvelope(storage, key).facts);
-        const activation = effectiveActivation(facts);
+        const facts = Object.values(viewAuthorityEnvelope(storage, key).facts);
+        const activation = cloneStored(effectiveActivation(facts));
         return { status: activation ? 'active' : 'inactive', activation, factCount: facts.length };
       } catch (err) {
         return { status: 'invalid', activation: null, factCount: 0, error: err.message };

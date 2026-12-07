@@ -107,7 +107,10 @@ export function validBoundaryTime(value) {
  *  `operationalDayId()`. */
 export function validOperationalDayTimezone(value) {
   if (typeof value !== 'string' || !value.trim() || value.includes(':')) return false;
-  try { new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0); return true; } catch { return false; }
+  if (VALID_ZONES.has(value)) return true;
+  try { new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0); } catch { return false; }
+  rememberBounded(VALID_ZONES, value);
+  return true;
 }
 
 /** The one authoritative timezone canonicalization rule (§7 of the persistence phase that
@@ -179,6 +182,44 @@ export function pickCanonicalRevisionId(idA, idB) {
   return idA <= idB ? idA : idB;
 }
 
+// ── formatter reuse (TASK-064) ────────────────────────────────────────────
+// Constructing an Intl.DateTimeFormat is expensive (ICU setup) and was done on EVERY
+// call of the hot civil-time helpers below — tens of thousands of times per startup.
+// A formatter for a fixed (locale, options, zone) is immutable and its output a pure
+// function of the instant, so one instance per zone string is reused. Only a SUCCESSFUL
+// construction is remembered: an unresolvable zone is never cached and throws (or
+// answers false) on every call exactly as before. Only string zones are keyed — any
+// other value (e.g. undefined = the host's current default zone) is constructed fresh.
+// Bounded: the distinct zones one runtime sees are a handful; the cap only guards
+// against a pathological caller.
+const CACHE_LIMIT = 64;
+const VALID_ZONES = new Set();
+const FORMATTERS = new Map();
+
+function rememberBounded(collection, key, value) {
+  if (collection.size >= CACHE_LIMIT) collection.clear();
+  if (collection instanceof Map) collection.set(key, value); else collection.add(key);
+}
+
+function cachedFormatter(kind, locale, options, timezone) {
+  if (typeof timezone !== 'string') return new Intl.DateTimeFormat(locale, { ...options, timeZone: timezone });
+  const key = `${kind}|${timezone}`;
+  let formatter = FORMATTERS.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: timezone });
+    rememberBounded(FORMATTERS, key, formatter);
+  }
+  return formatter;
+}
+
+const DATE_KEY_OPTIONS = {};
+const HHMM_OPTIONS = { hour: '2-digit', minute: '2-digit', hour12: false };
+const OFFSET_OPTIONS = {
+  hourCycle: 'h23',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit',
+};
+
 // ── self-contained date math (no ambient globals, no imports) ────────────
 
 function addCalendarDate(dateStr, amount) {
@@ -188,11 +229,11 @@ function addCalendarDate(dateStr, amount) {
 }
 
 function formatDateKey(instantMs, timezone) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(new Date(instantMs));
+  return cachedFormatter('date-key', 'en-CA', DATE_KEY_OPTIONS, timezone).format(new Date(instantMs));
 }
 
 function formatHHMM(instantMs, timezone) {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(instantMs));
+  const parts = cachedFormatter('hhmm', 'en-US', HHMM_OPTIONS, timezone).formatToParts(new Date(instantMs));
   const h = (parts.find(p => p.type === 'hour')?.value || '00').replace(/^24$/, '00');
   const m = parts.find(p => p.type === 'minute')?.value || '00';
   return `${h.padStart(2, '0')}:${m.padStart(2, '0')}`;
@@ -204,11 +245,7 @@ function formatHHMM(instantMs, timezone) {
  *  in effect at a given real instant. Instant -> local is always a well-
  *  defined function (no ambiguity in this direction), so this alone is safe. */
 function tzOffsetMinutes(instantMs, timezone) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone, hourCycle: 'h23',
-    year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  }).formatToParts(new Date(instantMs));
+  const parts = cachedFormatter('offset', 'en-US', OFFSET_OPTIONS, timezone).formatToParts(new Date(instantMs));
   const get = type => parseInt(parts.find(p => p.type === type).value, 10);
   const asUTC = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
   return (asUTC - instantMs) / 60000;

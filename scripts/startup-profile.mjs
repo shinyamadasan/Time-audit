@@ -3,6 +3,14 @@
 // never reaches production (every non-loopback request is aborted; synthetic uid on the RTDB emulator).
 //
 //   node scripts/startup-profile.mjs [--ref working|<commit>] [--runs 5] [--auth-ms 800] [--entries 300] [--out file.json]
+//        [--plans none|realistic] [--deadline-days 60] [--count-calls] [--modes signed-out,signed-in]
+//
+// TASK-064: --plans realistic seeds the signed-in account with the owner's measured plan shape (28 calendar plans,
+// ~150 items, one calendar-authority fact, a few legacy operational plans, timezone Asia/Manila — see
+// scripts/startup-profile-plans.mjs) in BOTH the account's localStorage slots and the emulator room, exactly as the
+// app stores them, and runs the browser in Asia/Manila. --count-calls rewrites the SERVED source (never the files on
+// disk) so the hot functions count their calls, and reports the counts per configuration (medians); counting adds a
+// little overhead, so timing tables should come from runs without it.
 //
 // Serves the runtime bytes of --ref (the working tree, or `git show <commit>:<file>`), with the Firebase SDK served
 // from node_modules through the SAME throttled local origin (the page's gstatic URLs are rewritten to /__sdk/), and
@@ -29,11 +37,15 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
+import { instrumentSource, realisticPlanSeed } from './startup-profile-plans.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
 const REF = arg('ref', 'working'), RUNS = Number(arg('runs', 5)), AUTH_MS = Number(arg('auth-ms', 800));
 const ENTRIES = Number(arg('entries', 300)), OUT = arg('out', null);
+const PLANS = arg('plans', 'none'), DEADLINE_DAYS = Number(arg('deadline-days', 60)), COUNT_CALLS = process.argv.includes('--count-calls');
+const MODES = arg('modes', 'signed-out,signed-in').split(',');
+const ZONE = PLANS === 'realistic' ? 'Asia/Manila' : 'America/Phoenix';
 const UID = 'startup_profile';
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 
@@ -75,6 +87,7 @@ function serve(emulator, nsBox) {
     try {
       let data = runtime(file);
       if (file === 'index.html') data = Buffer.from(data.toString('utf8').split(SDK).join('/__sdk/'));
+      if (COUNT_CALLS) data = Buffer.from(instrumentSource(file, data.toString('utf8')));
       response.writeHead(200, { 'content-type': { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css' }[path.extname(file)] || 'application/octet-stream',
         ...(file === 'index.html' ? { 'cache-control': 'no-cache' } : cache) });
       response.end(data);
@@ -85,7 +98,7 @@ function serve(emulator, nsBox) {
 
 // Installed before any page script: frame sampler, long-task observer, readiness detection.
 function instrument() {
-  const p = window.__profile = { authAt: null, readyAt: null, idleAt: null, falseSigninMs: 0, longTasks: [], frames: 0 };
+  const p = window.__profile = { authAt: null, readyAt: null, idleAt: null, settledAt: null, falseSigninMs: 0, longTasks: [], frames: 0 };
   try { new PerformanceObserver(list => { for (const e of list.getEntries()) p.longTasks.push([Math.round(e.startTime), Math.round(e.duration)]); })
     .observe({ type: 'longtask', buffered: true }); } catch { /* not observable */ }
   let last = null, buttonWasVisible = false;
@@ -103,7 +116,7 @@ function instrument() {
       const ready = p.signedIn ? !overlayShown && visible(document.getElementById('view-today')) : button;
       if (ready) {
         p.readyAt = now;
-        const done = () => { p.idleAt = performance.now(); };
+        const done = () => { p.idleAt = performance.now(); p.callsAtIdle = globalThis.__calls ? { ...globalThis.__calls } : null; };
         if (window.requestIdleCallback) requestIdleCallback(done, { timeout: 10000 }); else setTimeout(done, 0);
       }
     }
@@ -112,26 +125,27 @@ function instrument() {
   requestAnimationFrame(tick);
 }
 
-async function launch(browser, origin, world, signedIn, nsBox) {
+async function launch(browser, origin, world, signedIn, nsBox, planLocal) {
   nsBox.ns = world.name; nsBox.signedIn = signedIn;
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: 'America/Phoenix' });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block', timezoneId: ZONE });
   await context.route('**/*', route => {
     const u = new URL(route.request().url());
     return ['127.0.0.1', 'localhost'].includes(u.hostname) ? route.continue() : route.abort();
   });
-  await context.addInitScript(({ uid, signedIn }) => {
+  await context.addInitScript(({ uid, signedIn, zone, planLocal }) => {
     sessionStorage.setItem('ta3-session-started', '1');
     if (!localStorage.getItem('__profile-seeded')) {
       localStorage.setItem('__profile-seeded', '1');
       localStorage.setItem('ta3-onboarded', '1');
       localStorage.setItem('ta3-device-id', 'synthetic-profile-phone');
       if (signedIn) {
-        localStorage.setItem(`ta3-settings:uid_${uid}`, JSON.stringify({ timezone: 'America/Phoenix', intervalMin: 30, sleepSetupDone: true, presets: [], templates: [] }));
-        localStorage.setItem(`ta3-tz:uid_${uid}`, 'America/Phoenix');
+        localStorage.setItem(`ta3-settings:uid_${uid}`, JSON.stringify({ timezone: zone, intervalMin: 30, sleepSetupDone: true, presets: [], templates: [] }));
+        localStorage.setItem(`ta3-tz:uid_${uid}`, zone);
+        for (const [key, raw] of Object.entries(planLocal || {})) localStorage.setItem(key, raw);
         localStorage.setItem('ta3-auth-session-hint', '1'); // a device that has been signed in before (ignored by builds without the hint)
       }
     }
-  }, { uid: UID, signedIn });
+  }, { uid: UID, signedIn, zone: ZONE, planLocal: signedIn ? planLocal : null });
   await context.addInitScript(instrument);
   await context.addInitScript(signedIn => { window.__profile.signedIn = signedIn; }, signedIn);
   const page = await context.newPage();
@@ -141,12 +155,23 @@ async function launch(browser, origin, world, signedIn, nsBox) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
   const measure = async () => {
     await page.waitForFunction(() => window.__profile?.idleAt !== null, null, { timeout: 120000 });
+    // TASK-064: the owner's phone stayed saturated long after My Day first painted, so also wait until the main thread
+    // has had no long task for 3 s (capped at 90 s after load) and report every long task up to then ("settled").
+    await page.waitForFunction(() => {
+      const p = window.__profile, now = performance.now();
+      const lastEnd = p.longTasks.reduce((m, [start, d]) => Math.max(m, start + d), p.idleAt);
+      if (now - lastEnd >= 3000 || now > 90000) { p.settledAt = lastEnd; return true; }
+      return false;
+    }, null, { timeout: 120000, polling: 250 });
     return page.evaluate(() => {
       const p = window.__profile;
+      const all = p.longTasks.filter(([start]) => start <= p.settledAt);
       const tasks = p.longTasks.filter(([start]) => start <= p.idleAt);
       return { authMs: Math.round(p.authAt), readyMs: Math.round(p.readyAt), idleMs: Math.round(p.idleAt),
         longTasks: tasks.length, longTaskMs: tasks.reduce((sum, [, duration]) => sum + duration, 0),
-        falseSigninMs: p.signedIn ? Math.round(p.falseSigninMs) : null,
+        longTaskTimeline: all.map(([start, d]) => `${start}+${d}`).join(' '),
+        settledMs: Math.round(p.settledAt), settledLongTasks: all.length, settledLongTaskMs: all.reduce((sum, [, duration]) => sum + duration, 0),
+        falseSigninMs: p.signedIn ? Math.round(p.falseSigninMs) : null, calls: globalThis.__calls ? { ...globalThis.__calls } : null, callsAtIdle: p.callsAtIdle || null,
         appMarks: Object.fromEntries(performance.getEntriesByType('mark').filter(m => m.name.startsWith('chronasense:'))
           .map(m => [m.name.slice('chronasense:'.length), Math.round(m.startTime)])) };
     });
@@ -170,7 +195,7 @@ async function main() {
   const rules = runtime('firebase.rules.json').toString();
   const raw = { 'signed-out': { cold: [], warm: [] }, 'signed-in': { cold: [], warm: [] } };
   try {
-    for (let run = 0; run < RUNS; run++) for (const signedIn of [false, true]) {
+    for (let run = 0; run < RUNS; run++) for (const signedIn of [false, true].filter(s => MODES.includes(s ? 'signed-in' : 'signed-out'))) {
       const world = await emulator.fresh(rules);
       if (signedIn) {
         const now = Date.now(), entries = {};
@@ -179,9 +204,12 @@ async function main() {
           entries[`e_${id}`] = { id, activity: `Synthetic block ${i % 12}`, energy: ['deep', 'shallow', 'light'][i % 3], tsStart: ts - 1800000, ts,
             updatedAt: ts, date: new Date(ts).toISOString().slice(0, 10), blockIntervalMin: 30, onPlan: true, retro: false };
         }
-        await world.seed(`rooms/uid_${UID}`, { entries, timer: { ownerRoom: `uid_${UID}`, running: false, stopped: true, intervalSecs: 1800, updatedAt: now - 3600000 } });
-      }
-      const result = await launch(browser, origin, world, signedIn, nsBox);
+        let planLocal = null, planRemote = {};
+        if (PLANS === 'realistic') { const seed = realisticPlanSeed({ uid: UID, nowMs: now, deadlineDays: DEADLINE_DAYS }); planLocal = seed.local; planRemote = seed.remote; }
+        await world.seed(`rooms/uid_${UID}`, { entries, ...planRemote, timer: { ownerRoom: `uid_${UID}`, running: false, stopped: true, intervalSecs: 1800, updatedAt: now - 3600000 } });
+        nsBox.planLocal = planLocal;
+      } else nsBox.planLocal = null;
+      const result = await launch(browser, origin, world, signedIn, nsBox, nsBox.planLocal);
       const mode = signedIn ? 'signed-in' : 'signed-out';
       raw[mode].cold.push(result.cold); raw[mode].warm.push(result.warm);
       process.stderr.write(`run ${run + 1}/${RUNS} ${mode}: cold ready ${result.cold.readyMs} ms, warm ready ${result.warm.readyMs} ms\n`);
@@ -194,19 +222,28 @@ async function main() {
   const summary = {};
   for (const [mode, temps] of Object.entries(raw)) for (const [temp, runs] of Object.entries(temps)) {
     const row = {};
-    for (const metric of ['authMs', 'readyMs', 'idleMs', 'longTasks', 'longTaskMs', 'falseSigninMs']) {
+    for (const metric of ['authMs', 'readyMs', 'idleMs', 'longTasks', 'longTaskMs', 'settledMs', 'settledLongTasks', 'settledLongTaskMs', 'falseSigninMs']) {
       const values = runs.map(r => r[metric]).filter(v => v !== null);
       row[metric] = values.length ? { median: median(values), min: Math.min(...values), max: Math.max(...values) } : null;
     }
-    summary[`${mode} ${temp}`] = row;
+    if (runs.some(r => r.calls)) {
+      const names = [...new Set(runs.flatMap(r => Object.keys(r.calls || {})))].sort();
+      row.calls = Object.fromEntries(names.map(n => [n, median(runs.map(r => (r.calls && r.calls[n]) || 0))]));
+      row.callsAtIdle = Object.fromEntries(names.map(n => [n, median(runs.map(r => (r.callsAtIdle && r.callsAtIdle[n]) || 0))]));
+    }
+    if (runs.length) summary[`${mode} ${temp}`] = row;
   }
-  const report = { ref: REF, runs: RUNS, authMs: AUTH_MS, entries: ENTRIES, profile: '390x844, 4x CPU throttle, 9 Mbps / 70 ms, Chromium headless',
+  const report = { ref: REF, runs: RUNS, authMs: AUTH_MS, entries: ENTRIES, plans: PLANS, timezone: ZONE, countCalls: COUNT_CALLS, profile: '390x844, 4x CPU throttle, 9 Mbps / 70 ms, Chromium headless',
     readyMeans: { 'signed-in': 'My Day rendered (overlay gone, Today visible)', 'signed-out': '"Continue with Google" visible' }, summary, raw };
   if (OUT) writeFileSync(OUT, JSON.stringify(report, null, 2));
   const fmt = cell => cell ? `${cell.median} (${cell.min}-${cell.max})` : 'n/a';
-  console.log(`startup profile — ref ${REF}, ${RUNS} runs per configuration, synthetic auth restore ${AUTH_MS} ms, medians (min-max)`);
-  console.log('configuration        | auth resolved | ready (My Day / sign-in) | first idle | long tasks | long-task ms | false sign-in ms');
-  for (const [name, row] of Object.entries(summary)) console.log(`${name.padEnd(20)} | ${fmt(row.authMs)} | ${fmt(row.readyMs)} | ${fmt(row.idleMs)} | ${fmt(row.longTasks)} | ${fmt(row.longTaskMs)} | ${fmt(row.falseSigninMs)}`);
+  console.log(`startup profile — ref ${REF}, ${RUNS} runs per configuration, synthetic auth restore ${AUTH_MS} ms, plans ${PLANS}, zone ${ZONE}${COUNT_CALLS ? ", call counting ON" : ""}, medians (min-max)`);
+  console.log('configuration        | auth resolved | ready (My Day / sign-in) | first idle | long tasks | long-task ms | settled (3 s quiet) | settled long tasks | settled long-task ms | false sign-in ms');
+  for (const [name, row] of Object.entries(summary)) console.log(`${name.padEnd(20)} | ${fmt(row.authMs)} | ${fmt(row.readyMs)} | ${fmt(row.idleMs)} | ${fmt(row.longTasks)} | ${fmt(row.longTaskMs)} | ${fmt(row.settledMs)} | ${fmt(row.settledLongTasks)} | ${fmt(row.settledLongTaskMs)} | ${fmt(row.falseSigninMs)}`);
+  for (const [name, row] of Object.entries(summary)) if (row.calls) {
+    console.log(`calls to first idle (median) ${name}: ${Object.entries(row.callsAtIdle).map(([n, c]) => `${n}=${c}`).join(' ')}`);
+    console.log(`calls to settled (median) ${name}: ${Object.entries(row.calls).map(([n, c]) => `${n}=${c}`).join(' ')}`);
+  }
 }
 
 main().catch(error => { console.error(error); process.exit(1); });

@@ -185,21 +185,33 @@ export function withPlanItemKind(item, kind) {
   return next;
 }
 
+// TASK-064: an Intl.DateTimeFormat is expensive to construct and these two run thousands of times
+// per startup. A zone string that resolved once resolves forever in this runtime, and an en-CA
+// formatter for a fixed zone is immutable, so both are reused. Only SUCCESS is remembered — an
+// unresolvable zone is re-checked (and answers false / throws) on every call exactly as before.
+// Bounded: one runtime sees a handful of zones; the cap only guards a pathological caller.
+const PLAN_ZONE_CACHE_LIMIT = 64;
+const planDateFormatters = new Map();
+
 export function validPlanTimezone(value) {
   if (typeof value !== 'string' || !value.trim()) return false;
+  if (planDateFormatters.has(value)) return true;
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0);
-    return true;
   } catch {
     return false;
   }
+  if (planDateFormatters.size >= PLAN_ZONE_CACHE_LIMIT) planDateFormatters.clear();
+  planDateFormatters.set(value, new Intl.DateTimeFormat('en-CA', { timeZone: value }));
+  return true;
 }
 
 export function localPlanDate(now, timezone) {
   if (!validPlanTimezone(timezone)) throw new Error('A valid planning timezone is required.');
   const value = now instanceof Date ? now : new Date(now);
   if (!Number.isFinite(value.getTime())) throw new Error('A valid planning time is required.');
-  return new Intl.DateTimeFormat('en-CA', { timeZone: timezone }).format(value);
+  const formatter = planDateFormatters.get(timezone) || new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+  return formatter.format(value);
 }
 
 export function addCalendarDays(date, amount) {
