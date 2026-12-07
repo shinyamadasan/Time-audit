@@ -311,9 +311,19 @@ for (const uid of ['alice', 'bob']) {
       await open(peer, world, uid, 'peer-device'); await pinned(peer, world);
       expect(await peer.evaluate(() => _startTimer('Accepted peer session'))).toBe(true);
       await page.unroute(pattern); await page.evaluate(() => hydrateAccounting()); await page.evaluate(() => accountingCoordinator().drain());
-      expect(await page.evaluate(() => ordinaryProvisionalState().conflict)).toBe(true);
-      await expect(page.locator('#ordinary-provisional')).toContainText('Original losing race');
-      expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.filter(op => op.input.ordinary).map(op => ({ id: op.id, at: op.at, input: op.input })))).toEqual(originals);
+      // TASK-065 (M2, owner Q1): the never-sent Start, proven overtaken, is archived automatically (exact original kept);
+      // its chained Stop cannot be planned alone and is HELD in the queue unchanged. Both stay visible; nothing is written.
+      const state = await page.evaluate(() => accountingCoordinator().snapshot());
+      const [startOriginal, stopOriginal] = ['start', 'stop'].map(kind => originals.find(op => op.input.ordinary.kind === kind));
+      const archived = state.history.find(op => op.id === startOriginal.id);
+      expect(archived).toMatchObject({ phase: 'fenced-reconciled', resolution: 'archive-unconfirmed-start', settledWrites: {} });
+      expect(archived.evidence.originalOperation.input).toEqual(startOriginal.input);
+      const held = state.queue.find(op => op.id === stopOriginal.id);
+      expect(held).toMatchObject({ phase: 'conflict', hold: { reason: 'predecessor-not-applied' } });
+      expect({ id: held.id, at: held.at, input: held.input }).toEqual(stopOriginal);
+      expect(await page.evaluate(() => ordinaryProvisionalState())).toBeNull();
+      await page.evaluate(() => renderTimeAckStatus());
+      await expect(page.locator('#accounting-review')).toContainText('Original losing race');
       expect((await remote(world, uid)).timer).toMatchObject({ lastTask: 'Accepted peer session', ownerDeviceId: 'peer-device' });
       expect((await remote(world, uid)).entries).toEqual([]);
     } finally { await peerContext.close(); }
@@ -956,12 +966,17 @@ for (const uid of ['alice', 'bob']) {
       const authoritative = await remote(world, uid); expect(authoritative.entries.filter(entry => !entry.deleted)).toHaveLength(2);
       await page.unroute(pattern); await page.evaluate(() => requestAccountingRefresh());
       expect(await page.evaluate(() => running)).toBe(false);
+      // TASK-065 (M2): the original is PROVEN landed (its entry carries its op id, and the multi-path PATCH is atomic),
+      // so it settles as applied by readback, never re-sent: the device mirrors the authoritative entries exactly.
+      await expect.poll(() => page.evaluate(id => accountingCoordinator().snapshot().history.find(op => op.id === id)?.phase, original.id)).toBe('local-applied');
       const local = await page.evaluate(() => ({ entries, undo: lastUndoAction, state: accountingCoordinator().snapshot() }));
-      expect(local.entries.filter(entry => !entry.deleted)).toEqual(authoritative.entries.filter(entry => entry.tsStart === T0 + 10 * MIN));
-      expect(local.undo).toBeNull();
-      const retained = local.state.queue.find(op => op.id === original.id);
-      expect(retained.input).toEqual(original.input); expect(retained.proposal).toEqual(original.proposal);
-      expect(local.state.history.some(op => op.input.confirmedOnly && op.evidence?.heldOwnPostImages)).toBe(true);
+      const byTs = (a, b) => a.ts - b.ts;
+      expect(local.entries.filter(entry => !entry.deleted).sort(byTs)).toEqual(authoritative.entries.filter(entry => !entry.deleted).sort(byTs));
+      const settled = local.state.history.find(op => op.id === original.id);
+      expect(settled).toMatchObject({ phase: 'local-applied', authority: 'operation-landed' });
+      expect(settled.input).toEqual(original.input); expect(settled.proposal).toEqual(original.proposal);
+      expect(local.state.queue.some(op => op.id === original.id)).toBe(false);
+      if (local.undo) expect(local.undo.entryIds).toEqual(expect.arrayContaining([T0 + 10 * MIN]));
       expect(await remote(world, uid)).toEqual(authoritative);
     } finally { await peerContext.close(); }
   });

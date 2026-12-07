@@ -427,7 +427,10 @@ for (const uid of ['alice', 'bob']) {
       const retained=await page.evaluate(id=>accountingCoordinator().snapshot().queue.find(op=>op.id===id),original.id);expect(retained).toBeTruthy();expect(retained.proposal).toEqual(original.proposal);
       expect(await page.evaluate(id=>accountingCoordinator().snapshot().history.some(op=>op.id===id&&op.phase==='local-applied'),original.id)).toBe(false);
       for(const [path,row]of Object.entries(newer))expect(await world.read(`rooms/uid_${uid}/${path}`)).toEqual(row);
-      await expect(page.locator('#time-ack-status')).toBeVisible();
+      // TASK-065 (M2 T2): landing unprovable (U) -> HELD: kept in the queue with its immutable proposal, never re-sent,
+      // shown in the review list instead of the blocking unconfirmed banner.
+      expect(retained.hold).toMatchObject({proof:'U'});
+      await page.evaluate(()=>renderTimeAckStatus());await expect(page.locator('#accounting-review')).toBeVisible();
     }finally{release();await page.unroute(pattern);}
   });
 

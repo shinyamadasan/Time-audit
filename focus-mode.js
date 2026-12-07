@@ -390,8 +390,9 @@ function capturedFocusFrame(operation, base) {
 function restoreFocusProducer(state, coordinator, at) {
   let frame = cloneUndoValue(state.committed.value);
   let parentId = state.committed.operationId;
+  // TASK-065: a held command (kept for review, never re-sent) is not part of the Focus producer's pending lineage.
   const operations = [...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)]
-    .filter(operation => operation.input.name !== 'hydrate-accounting');
+    .filter(operation => operation.input.name !== 'hydrate-accounting' && !(typeof accountingHeld === 'function' && accountingHeld(operation)));
   const resolved = new Set(state.history.map(operation => operation.id)), pending = [...operations];
   while (pending.length) {
     const index = pending.findIndex(operation => !operation.dependsOn || resolved.has(operation.dependsOn));

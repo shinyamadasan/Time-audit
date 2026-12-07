@@ -98,10 +98,22 @@
     return digestOf(a) === digestOf(b);
   }
 
+  // The fields a hold changes on a queued command (TASK-065); everything else stays byte-identical.
+  const HOLD_FIELDS = ['phase', 'reason', 'replannable'];
+  const disjointDomains = (a, b) => {
+    const left = new Set(a || ['*']);
+    return !left.has('*') && !(b || ['*']).includes('*') && !(b || []).some(path => left.has(path));
+  };
   const isQuotaError = error => !!error && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED'
     || error.code === 22 || error.code === 1014 || /quota/i.test(String(error.message || '')));
 
-  function createCoordinator({ storage, lock, transport, identity, randomId, same, prepare, project, reconcile, apply, validateLocal = () => {}, validateProjection = () => {}, compaction = {} }) {
+  // TASK-065 (M2) options, all optional (absent = the previous behaviour exactly):
+  //   classify(op, raw, ctx)  -> TimerCommand verdict | null  (send-time classification of a stale command)
+  //   domain(op)              -> paths an op writes or guards (disjoint dependents of a held op may proceed)
+  //   retain(owner, record)   -> Promise<true> only when an exact copy was written to IndexedDB and read back equal
+  //   settleProjection(raw, original, committed, pending) -> the confirmed-read projection of R
+  function createCoordinator({ storage, lock, transport, identity, randomId, same, prepare, project, reconcile, apply, validateLocal = () => {}, validateProjection = () => {}, compaction = {},
+    classify = null, domain = null, retain = null, settleProjection = null }) {
     // Storage fix F2: intake slots that could not be imported because local storage is full. Kept untouched.
     const stuck = new Map();
     const drains = new Map();
@@ -626,6 +638,131 @@
       state.droppedIds = droppedIds; state.droppedEventKeys = droppedEventKeys;
       return drop.size;
     }
+    // ── TASK-065 (M2): classification, superseded settlement, held evidence ─────────────────────────────────────
+    const SUPERSEDED = ['archive-unconfirmed-start', 'superseded-command'];
+    const superseding = operation => SUPERSEDED.includes(operation?.resolution) && !!operation.evidence?.originalOperation;
+    const heldRecheck = new Map(); // owner -> last read-only re-classification of held commands (ms)
+    function verdictFor(state, operation, raw, reason) {
+      if (typeof classify !== 'function') return null;
+      const parentId = resolveDropped(state, operation.dependsOn);
+      try {
+        return classify(clone(operation), raw, { reason, history: clone(state.history.filter(item => item.id === parentId)),
+          observedAt: state.provisionalObserved?.[operation.id] ?? null }) || null;
+      } catch { return null; }
+    }
+    const envelopeIs = (owner, raw) => { try { return readStored(key(owner)) === raw; } catch { return false; } };
+    async function archived(owner, record) {
+      if (typeof retain !== 'function') return false;
+      try { return await retain(owner, clone(record)) === true; } catch { return false; }
+    }
+    // A verdict that is neither rebase nor applied: superseded -> settle; held -> hold. null = keep previous behaviour.
+    async function settleStale(state, operation, context, verdict) {
+      if (verdict?.outcome === 'superseded') {
+        const settled = await settleSuperseded(state, operation, context, verdict);
+        return settled && settled.status !== 'archive-unconfirmed' ? settled : null;
+      }
+      if (verdict?.outcome === 'held') return holdOperation(state, operation, context, verdict);
+      return null;
+    }
+    // Held evidence (T2): the command stays in `queue` (readable by the previous build as an ordinary conflict, which it
+    // never re-sends), plus `hold`. Its exact bytes are archived and read back BEFORE it is changed; with no verified
+    // archive copy nothing changes. No fence is written while held.
+    // The command as it was before it was held: same keys, same order, same values.
+    function heldOriginal(operation) {
+      const was = operation.hold?.was || {}, out = {};
+      for (const [field, value] of Object.entries(operation)) {
+        if (field === 'hold') continue;
+        if (!HOLD_FIELDS.includes(field)) out[field] = clone(value);
+        else if (Object.hasOwn(was, field)) out[field] = clone(was[field]);
+      }
+      return out;
+    }
+    async function holdOperation(state, operation, context, verdict) {
+      if (operation.hold) return { status: 'held', id: operation.id, reason: operation.hold.reason, retained: true };
+      const before = JSON.stringify(state), original = clone(operation);
+      if (!await archived(context.owner, original)) return null;
+      if (!attached(context) || !envelopeIs(context.owner, before)) return { status: 'held-unconfirmed', id: operation.id, retained: true };
+      update(state, operation, { phase: 'conflict', replannable: false, reason: original.reason ?? verdict.reason,
+        hold: { v: 1, reason: verdict.reason, proof: verdict.proof || null, domain: verdict.domain || (typeof domain === 'function' ? domain(original) : ['*']),
+          span: verdict.span || null, uncovered: verdict.uncovered || null, serverTimer: verdict.serverTimer || null, classifiedAt: Date.now(),
+          // Exactly the fields the hold changes, as they were (absent keys stay absent), so the original is recoverable.
+          was: Object.fromEntries(HOLD_FIELDS.filter(field => Object.hasOwn(original, field)).map(field => [field, clone(original[field])])) } });
+      return { status: 'held', id: operation.id, reason: verdict.reason, retained: true };
+    }
+    // Design §2.4, generalising archiveSupersededStart: archive the original and read it back, durable marker, fence
+    // (the only server write), re-read, then commit fenced-reconciled with the confirmed projection of R. Every step
+    // before the marker is local and a failure leaves the command unchanged; a failure after it resumes from it.
+    // Returns null when settlement cannot start (capability unproven): the caller keeps its previous behaviour.
+    async function settleSuperseded(state, operation, context, verdict) {
+      if (typeof retain !== 'function' || typeof settleProjection !== 'function' || transport.enforcesAccounting !== true
+        || transport.enforcesCancellation !== true || typeof transport.cancel !== 'function') return null;
+      if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
+      const id = operation.id, resumed = superseding(operation);
+      const original = resumed ? clone(operation.evidence.originalOperation) : operation.hold ? heldOriginal(operation) : clone(operation);
+      const resolution = resumed ? operation.resolution
+        : original.input?.ordinary?.kind === 'start' ? 'archive-unconfirmed-start' : 'superseded-command';
+      const evidence = resumed ? clone(operation.evidence) : { v: 1, originalOperation: original,
+        provisionalObservedAt: state.provisionalObserved?.[id] ?? original.at,
+        classification: { ...clone(verdict), readAt: Date.now() },
+        disposition: verdict.disposition || 'archived-unconfirmed-attempt', automatic: verdict.automatic !== false };
+      const before = JSON.stringify(state);
+      if (!await archived(context.owner, { ...original, evidence, resolution })) return { status: 'archive-unconfirmed', id, retained: true };
+      // Intake writers do not take this lock: re-check the local facts after every async boundary.
+      if (!attached(context) || !envelopeIs(context.owner, before)) return { status: 'superseded-unconfirmed', id, retained: true };
+      if (!resumed) update(state, operation, { resolution, evidence, replannable: false });
+      const marked = JSON.stringify(state);
+      try { await transport.cancel(context.owner, id); } catch { /* the authoritative read decides */ }
+      if (!attached(context)) return { status: 'detached', id, retained: true };
+      let raw;
+      try { raw = await inspect(context); } catch { return { status: 'superseded-unconfirmed', id, reason: 'fence-read-unconfirmed', retained: true }; }
+      if (raw.timeAckCancellations?.[id] !== true) return { status: 'superseded-unconfirmed', id, reason: 'fence-unconfirmed', retained: true };
+      if (!envelopeIs(context.owner, marked)) return { status: 'superseded-unconfirmed', id, retained: true };
+      // A delayed landing (its own write is on the server after all) settles as applied, never as superseded.
+      const patch = original.proposal?.patch || {};
+      if (Object.keys(patch).some(path => pathValue(raw, path)?._csWrite?.operationId === id)) {
+        delete operation.resolution; delete operation.evidence; delete operation.hold;
+        update(state, operation, { phase: 'accepted', authority: 'operation-landed', reason: null, replannable: false });
+        let projection;
+        try { projection = project(clone(raw), clone(operation), clone(state.committed)); } catch { projection = null; }
+        if (!projection || !attached(context)) return retained(operation);
+        const generation = commitProjection(state, operation, projection, context, { phase: 'local-applied' });
+        return { status: 'applied', id, generation };
+      }
+      let projection;
+      try { projection = await settleProjection(clone(raw), clone(original), clone(state.committed), clone(state.queue.filter(item => item.id !== id))); }
+      catch (error) { return { status: 'superseded-unconfirmed', id, reason: error.message, retained: true }; }
+      if (!projection) return { status: 'superseded-unconfirmed', id, reason: 'projection-unconfirmed', retained: true };
+      if (!attached(context) || !envelopeIs(context.owner, marked)) return { status: 'superseded-unconfirmed', id, retained: true };
+      const target = state.queue.find(item => item.id === id);
+      const generation = commitProjection(state, target, projection, context, { phase: 'fenced-reconciled', deliverEffects: false,
+        effectName: resolution, authority: 'permanent-operation-fence', settledWrites: {}, evidence });
+      return { status: 'fenced-reconciled', id, generation, superseded: true, retained: !!state.queue.length };
+    }
+    // Held commands are re-classified read-only (one shared read, at most once a minute): a late landing settles as
+    // applied, a proof of being overtaken settles as superseded; anything else stays held and blocks nothing.
+    async function reclassifyHeld(state, context) {
+      const held = state.queue.filter(item => item.hold && !superseding(item));
+      if (!held.length || typeof classify !== 'function' || transport.enforcesAccounting !== true) return false;
+      const now = Date.now();
+      if (now - (heldRecheck.get(context.owner) || 0) < 60000) return false;
+      heldRecheck.set(context.owner, now);
+      let raw;
+      try { raw = await inspect(context); } catch { return false; }
+      let changed = false;
+      for (const operation of held) {
+        if (!state.queue.includes(operation) || !attached(context)) continue;
+        const verdict = verdictFor(state, operation, raw, operation.hold.was?.reason ?? operation.reason);
+        if (verdict?.outcome === 'superseded') {
+          const settled = await settleSuperseded(state, operation, context, verdict);
+          if (settled?.status === 'fenced-reconciled') changed = true;
+        } else if (verdict?.outcome === 'applied' && operation.proposal) {
+          delete operation.hold;
+          update(state, operation, { phase: 'accepted', authority: 'operation-landed', reason: null });
+          changed = true;
+        }
+      }
+      return changed;
+    }
     function commitProjection(state, operation, projection, context, details) {
       validateProjection(clone(projection), operation.owner);
       const generation = state.generation + 1;
@@ -687,6 +824,13 @@
       if (operation.input.confirmedOnly && operation.proposal) {
         return retained(update(state, operation, { phase: 'conflict', reason: 'confirmed-refresh-must-be-read-only' }));
       }
+      // M2: a durable superseded marker (written before the fence) resumes its settlement after a crash or a failed step.
+      if (operation.phase !== 'cancelling' && superseding(operation) && typeof classify === 'function') {
+        const settled = await settleSuperseded(state, operation, context, operation.evidence.classification || { v: 1, outcome: 'superseded' });
+        return settled || retained(operation);
+      }
+      // M2: a held command is never re-sent; it is only re-classified read-only (see reclassifyHeld).
+      if (operation.hold) return { status: 'held', id: operation.id, reason: operation.hold.reason, retained: true };
       if (operation.proposal && !proposalShape(operation.proposal, operation)) {
         const unproven = proposalShape(operation.proposal, operation, true);
         return retained(update(state, operation, { phase: unproven ? 'unknown' : 'conflict',
@@ -709,13 +853,32 @@
       try { raw = await inspect(context); }
       catch { return retained(update(state, operation, { reason: attached(context) ? 'inspection-unconfirmed' : 'account-detached' })); }
       if (!operation.proposal) {
-        let proposal;
-        try { proposal = await prepare(clone(operation), clone(raw), clone(state.committed), clone(state.history), clone(state.queue),
-          clone({ droppedIds: state.droppedIds || {}, droppedEventKeys: state.droppedEventKeys || {} })); }
-        catch (error) { return retained(update(state, operation, { phase: 'conflict', reason: error.message, replannable: true })); }
+        let proposal, failure = null;
+        const plan = replan => prepare(replan ? { ...clone(operation), replan: clone(replan) } : clone(operation), clone(raw), clone(state.committed),
+          clone(state.history), clone(state.queue), clone({ droppedIds: state.droppedIds || {}, droppedEventKeys: state.droppedEventKeys || {},
+            held: state.queue.filter(item => item.hold).map(item => item.id) }));
+        try { proposal = await plan(null); }
+        catch (error) { failure = error.message; }
         if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
+        // M2 (Q4): the page proved this command is overtaken (e.g. a scheduled block whose slot R already covers).
+        if (failure == null && proposal?.status === 'superseded' && typeof classify === 'function') {
+          const settled = await settleSuperseded(state, operation, context, { v: 1, outcome: 'superseded', reason: proposal.reason, proof: 'N1',
+            ...clone(proposal.verdict || {}) });
+          if (settled && settled.status !== 'archive-unconfirmed') return settled;
+          return retained(update(state, operation, { phase: 'conflict', reason: proposal.reason, replannable: true }));
+        }
+        if (failure == null && proposal?.status === 'superseded') return retained(update(state, operation, { phase: 'conflict', reason: proposal.reason, replannable: true }));
+        const conflictReason = failure ?? (proposal?.status === 'conflict' ? proposal.reason : null);
+        if (conflictReason != null) {
+          const conflict = () => retained(update(state, operation, { phase: 'conflict', reason: conflictReason, replannable: true }));
+          const verdict = verdictFor(state, operation, raw, conflictReason);
+          if (verdict?.outcome !== 'rebase') return (await settleStale(state, operation, context, verdict)) || conflict();
+          // Rebase: the same intent and op id, planned again on R (the page re-derives only the CAS basis).
+          try { proposal = await plan(verdict); } catch { return conflict(); }
+          if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
+          if (!proposal || proposal.status) return conflict();
+        }
         if (proposal?.status === 'wait') return retained(update(state, operation, { reason: proposal.reason }));
-        if (proposal?.status === 'conflict') return retained(update(state, operation, { phase: 'conflict', reason: proposal.reason, replannable: true }));
         if (operation.input.confirmedOnly && (operation.input.name !== 'hydrate-accounting' || proposal?.localOnly !== true)) {
           return retained(update(state, operation, { phase: 'conflict', reason: 'confirmed-refresh-must-be-read-only' }));
         }
@@ -749,10 +912,16 @@
       if (operation.phase !== 'accepted' && exact(raw, proposal.patch)) {
         update(state, operation, { phase: 'accepted', authority: 'all-authoritative-post-images', reason: null });
       }
-      if (operation.phase !== 'accepted') {
-        if (!exact(raw, proposal.before)) {
-          return retained(update(state, operation, { phase: 'unknown', reason: 'original-source-changed' }));
+      if (operation.phase !== 'accepted' && !exact(raw, proposal.before)) {
+        const verdict = verdictFor(state, operation, raw, 'original-source-changed');
+        if (verdict?.outcome === 'applied') {
+          update(state, operation, { phase: 'accepted', authority: 'operation-landed', reason: null });
+        } else {
+          return (await settleStale(state, operation, context, verdict))
+            || retained(update(state, operation, { phase: 'unknown', reason: 'original-source-changed' }));
         }
+      }
+      if (operation.phase !== 'accepted') {
         update(state, operation, { phase: 'pending', attempts: operation.attempts + 1, reason: null });
         let response;
         try {
@@ -765,7 +934,16 @@
         const acknowledged = response?.status === 200 && Object.entries(proposal.patch).every(([path, value]) => same(
           Object.hasOwn(echo || {}, path) ? echo[path] : pathValue(echo, path), value));
         if (!acknowledged) {
-          return retained(update(state, operation, { phase: 'unknown', reason: 'write-unconfirmed', responseStatus: response?.status || null }));
+          update(state, operation, { phase: 'unknown', reason: 'write-unconfirmed', responseStatus: response?.status || null });
+          // M2: a refused PATCH (e.g. the CAS lost a race, C1-5) is re-read and classified at once instead of waiting
+          // for a later drain. Any read failure keeps the previous `write-unconfirmed` state.
+          if (typeof classify !== 'function' || !response?.status || !attached(context)) return retained(operation);
+          let after;
+          try { after = await inspect(context); } catch { return retained(operation); }
+          if (exact(after, proposal.patch) || exact(after, proposal.before)) return retained(operation);
+          const verdict = verdictFor(state, operation, after, 'original-source-changed');
+          if (verdict?.outcome === 'applied' || !verdict) return retained(operation);
+          return (await settleStale(state, operation, context, verdict)) || retained(operation);
         }
         // Record ACK even if the initiating tab detached while the request was in flight.
         update(state, operation, { phase: 'accepted', authority: 'exact-server-ack', reason: null });
@@ -859,8 +1037,14 @@
         }
         importCaptures(state); // receipt recheck is inside this same lock
         if (state.committed) { validateProjection(clone(state.committed.value), context.owner); apply(clone(state.committed.value), clone(state.committed)); }
-        while (state.queue.length) {
-          let candidate = state.queue[0];
+        let rechecked = false;
+        for (;;) {
+          const live = state.queue.filter(item => !item.hold || superseding(item));
+          if (!live.length) {
+            if (!rechecked && await reclassifyHeld(state, context)) { rechecked = true; importCaptures(state); continue; }
+            break;
+          }
+          let candidate = live[0];
           const dependencies = new Set();
           const originalDependency = id => {
             const aliases = new Set();
@@ -871,13 +1055,22 @@
             }
             return id;
           };
+          let blockedBy = null;
           while (candidate.dependsOn && !state.history.some(op => op.id === originalDependency(candidate.dependsOn)
             && ['local-applied', 'fenced-reconciled'].includes(op.phase))) {
             if (dependencies.has(candidate.id)) return retained(update(state, candidate, { phase: 'conflict', reason: 'cyclic-command-dependency' }));
             dependencies.add(candidate.id);
             const parent = state.queue.find(op => op.id === originalDependency(candidate.dependsOn));
             if (!parent) return retained(update(state, candidate, { reason: 'predecessor-unconfirmed' }));
+            // M2: a held ancestor blocks only a dependent that touches its paths (its prepare sees it as no writes).
+            if (parent.hold && !superseding(parent)) { blockedBy = parent; break; }
             candidate = parent;
+          }
+          if (blockedBy && !(typeof domain === 'function' && disjointDomains(domain(candidate), blockedBy.hold.domain || ['*']))) {
+            const held = await holdOperation(state, candidate, context, { v: 1, outcome: 'held', reason: 'held-predecessor', proof: null,
+              domain: typeof domain === 'function' ? domain(candidate) : ['*'], span: null });
+            if (held?.status === 'held') { importCaptures(state); continue; }
+            return held || retained(update(state, candidate, { reason: 'held-predecessor' }));
           }
           if (candidate !== state.queue[0]) {
             state.queue.splice(state.queue.indexOf(candidate), 1); state.queue.unshift(candidate); save(state);
@@ -885,11 +1078,11 @@
           const result = state.queue[0].phase === 'cancelling'
             ? await settleCancellation(state, state.queue[0], context)
             : await settleOne(state, state.queue[0], context);
-          if (result.status === 'fenced-reconciled') { importCaptures(state); continue; }
+          if (result.status === 'fenced-reconciled' || result.status === 'held') { importCaptures(state); continue; }
           if (result.status !== 'applied') {
             // A confirmed server read may update the view while an immutable command remains held.
             // It cannot send a mutation, pass a causal dependency or retire that held command.
-            const refresh = state.queue.find(item => item.id !== state.queue[0].id && item.phase === 'captured'
+            const refresh = state.queue.find(item => item.id !== state.queue[0]?.id && item.phase === 'captured'
               && item.input.name === 'hydrate-accounting' && item.input.confirmedOnly === true && !item.dependsOn);
             if (refresh && attached(context)) await settleOne(state, refresh, context);
             return result;
@@ -911,7 +1104,13 @@
         const nowhere = operation.input.name === 'hydrate-accounting'
           && ![...state.queue, ...state.history, ...state.sources || [], ...captures(operation.owner).map(item => item.captured)].some(item => item.id === operation.id)
           && !failed.has(operation.id);
-        return { ...result, capturedId: operation.id, ownApplied, ownSettled: ownApplied || elided.has(operation.id) || nowhere };
+        // TASK-065: a drain that continued past this caller's own command (held, or settled as superseded) did not apply it.
+        const own = state.queue.find(item => item.id === operation.id);
+        const settled = state.history.find(item => item.id === operation.id);
+        const outcome = !ownApplied && own?.hold && !superseding(own) ? { status: 'held', reason: own.hold.reason, retained: true }
+          : !ownApplied && settled && ['archive-unconfirmed-start', 'superseded-command'].includes(settled.resolution)
+            ? { status: 'superseded', reason: settled.evidence?.classification?.reason || null, retained: true } : {};
+        return { ...result, ...outcome, capturedId: operation.id, ownApplied, ownSettled: ownApplied || elided.has(operation.id) || nowhere };
       });
     }
     // Explicit only: retain the never-sent attempt before fencing or projecting peer state.
@@ -976,6 +1175,25 @@
         return { status: 'start-archived', id, generation, retained: false };
       });
     }
+    // T2 user resolution of a held command: 'archived-by-user', or 'logged-by-user' once the "Log this time" retro-log
+    // (eventKey kept:<id>) is local-applied. Settles through the same superseded protocol; never sends the command.
+    function resolveHeld(id, disposition) {
+      const context = clone(identity());
+      if (!context) return Promise.resolve({ status: 'detached', retained: true });
+      return lock(context.owner, async () => {
+        if (!attached(context)) return { status: 'detached', retained: true };
+        const state = load(context.owner); importCaptures(state);
+        const operation = state.queue.find(item => item.id === id && item.hold);
+        if (!operation || operation.uid !== context.uid || operation.device !== context.device
+          || !['archived-by-user', 'logged-by-user'].includes(disposition)) return { status: 'resolution-unavailable', retained: true };
+        if (disposition === 'logged-by-user' && !state.history.some(item => item.eventKey === `kept:${id}` && item.phase === 'local-applied')) {
+          return { status: 'resolution-unavailable', reason: 'logged-time-unconfirmed', retained: true };
+        }
+        const settled = await settleSuperseded(state, operation, context, { v: 1, outcome: 'superseded', reason: disposition,
+          proof: operation.hold.proof, disposition, automatic: false });
+        return settled || { status: 'resolution-unavailable', reason: 'cancellation-fence-unproven', retained: true };
+      });
+    }
     function cancel(id) {
       const context = clone(identity());
       if (!context) return Promise.resolve({ status: 'detached', retained: true });
@@ -1029,7 +1247,7 @@
       });
     }
     return { capture, failedCaptureCount, failedCaptures, reserveSource: (input, options) => capture(input, { ...options, source: true }), completeSource,
-      submit, drain, cancel, archiveSupersededStart, runEffects, restore, snapshot, observeProvisional, captures: owner => clone(captures(owner)),
+      submit, drain, cancel, archiveSupersededStart, resolveHeld, runEffects, restore, snapshot, observeProvisional, captures: owner => clone(captures(owner)),
       stuckCaptures: () => pruneStuck().map(clone) };
   }
   root.AccountingCommand = { VERSION, PROTOCOL, BASE, INTAKE, DIGEST_V, clone, pathValue, pathAllowed, createCoordinator,

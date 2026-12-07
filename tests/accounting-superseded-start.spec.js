@@ -57,6 +57,9 @@ async function open(page, world, uid, device = 'proof-device') {
     if (!localStorage.getItem('__proof-seeded')) {
       localStorage.setItem('__proof-seeded', '1'); localStorage.setItem('__proof-now', String(T0));
       localStorage.setItem('ta3-onboarded', '1'); localStorage.setItem('ta3-device-id', device);
+      // TASK-065: these cases prove the explicit TASK-062 archive path, so M2's automatic settlement is switched off
+      // (its kill switch). The automatic path is proven in tests/accounting-stale-command.spec.js.
+      localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1');
       localStorage.setItem(`ta3-settings:uid_${uid}`, JSON.stringify({ timezone: 'America/Phoenix', intervalMin: 30, sleepSetupDone: true, presets: [], templates: [] }));
       localStorage.setItem(`ta3-tz:uid_${uid}`, 'America/Phoenix');
     }

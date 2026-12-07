@@ -135,7 +135,11 @@ for(const uid of ['alice','bob'])for(const form of ['quick','full']){
    if(form==='full'){
     const retained=await peer.evaluate(id=>accountingCoordinator().snapshot().queue.find(op=>op.id===id),originals[1].id);
     expect(retained.phase).toBe('conflict');expect(retained.input.records.find(change=>change.store==='entries').after).toEqual(originals[1].row);
-    await expect(peer.locator('#time-ack-status')).toBeVisible();
+    // TASK-065 (M2 T2): the occupied same-end edit is HELD: retained in the queue unchanged, never sent, shown in the
+    // review list (not the blocking unconfirmed banner), and it no longer blocks other logging.
+    expect(retained.hold).toMatchObject({reason:'edit-source-changed'});
+    await peer.evaluate(()=>renderTimeAckStatus());
+    await expect(peer.locator('#accounting-review')).toContainText('Second same end');
    }
    expect((await remote(world,uid)).entries).toEqual(rows);
   }finally{await peerContext.close();}

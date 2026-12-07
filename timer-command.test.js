@@ -1,0 +1,217 @@
+// TASK-065 (M2): unit tests for the pure stale-command classifier (timer-command.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import './time-ack.js';
+import './timer-command.js';
+
+const { TimerCommand: T, TimeAckCore } = globalThis;
+const OWNER = 'uid_alice', PHONE = 'phone-device', PC = 'pc-device';
+const AT = Date.parse('2026-12-07T04:05:35.422-07:00');
+const stamp = (before, after, id) => TimeAckCore.stamp(before, after, id);
+
+// A stopped timer at some revision, as the phone last saw it.
+function stoppedTimer(rev = 42) {
+  let timer = null;
+  for (let i = 1; i <= rev; i++) timer = stamp(timer, { running: false, stopped: true, lastTask: null, ownerRoom: OWNER,
+    ownerDeviceId: null, updatedAt: AT - 600000, updatedBy: PC }, `op_seed_${String(i).padStart(4, '0')}`);
+  return timer;
+}
+const running = (before, { device = PC, task = 'Finish Obsidian', start = AT - 226000, id = 'op_pc_start_0001', at = start } = {}) =>
+  stamp(before, { running: true, stopped: false, lastTask: task, ownerRoom: OWNER, ownerDeviceId: device, taskStartTime: start,
+    trackingStartedAt: null, blockStartTime: start, startedAt: start, updatedAt: at, updatedBy: device, mode: null, intervalSecs: 1800 }, id);
+const inactiveAux = (before, id) => stamp(before, { active: false, ownerRoom: OWNER, updatedAt: AT, startedBy: PC }, id);
+
+// The phone's never-sent Start (design §1.1 #1): conflict / ordinary-timer-source-changed, replannable, no proposal.
+function phoneStart(timerBefore, aux = { awayState: null, breakState: null }) {
+  return { v: 1, owner: OWNER, uid: 'alice', device: PHONE, generation: 0, id: 'op_89c3ff26phone', at: AT, eventKey: null,
+    dependsOn: null, phase: 'conflict', reason: 'ordinary-timer-source-changed', replannable: true,
+    input: { name: 'start-timer', ordinary: { v: 1, kind: 'start' }, records: [], timer: { running: true, lastTask: 'Work' },
+      timerBefore, auxBefore: aux, before: { running: false }, after: { running: true, taskStartTime: AT } } };
+}
+function stopOp({ start = AT - 1800000, end = AT, timerBefore, id = 'op_stop_phone_01', proposal = null, phase = 'conflict', reason = 'ordinary-timer-source-changed', attempts } = {}) {
+  const entry = { id: end, ts: end, tsStart: start, activity: 'Work', energy: 'deep', blockIntervalMin: Math.round((end - start) / 60000) };
+  return { v: 1, owner: OWNER, uid: 'alice', device: PHONE, id, at: end, dependsOn: null, phase, reason,
+    ...(proposal ? { proposal } : {}), ...(attempts != null ? { attempts } : {}),
+    input: { name: 'stop-and-log', ordinary: { v: 1, kind: 'stop', endpoint: end }, timer: { running: false, stopped: true },
+      records: [{ store: 'entries', id: end, before: null, after: entry }], timerBefore, auxBefore: { awayState: null, breakState: null } } };
+}
+
+test('the phone shape (never-sent Start, PC session since 04:01:48) is superseded with proof N1 and its span covered', () => {
+  const basis = stoppedTimer(42);
+  const peer = running(running(running(basis, { id: 'op_pc_a_000001' }), { id: 'op_pc_b_000001' }), { id: 'op_pc_c_000001' });
+  const op = phoneStart(basis);
+  const verdict = T.classify(op, { timer: peer, entries: {} }, { reason: op.reason, observedAt: AT + 17474 });
+  assert.equal(verdict.outcome, 'superseded');
+  assert.equal(verdict.proof, 'N1');
+  assert.deepEqual(verdict.span, [AT, AT + 17474]);
+  assert.equal(verdict.uncovered, null, 'the PC session running since before the tap covers all 17.474 s');
+  assert.equal(verdict.serverTimer.lastTask, 'Finish Obsidian');
+});
+
+test('an offline Start whose span no confirmed session covers is still superseded, and reports the uncovered part', () => {
+  const basis = stoppedTimer(3);
+  const peer = running(basis, { start: AT + 120000 });
+  const verdict = T.classify(phoneStart(basis), { timer: peer }, { reason: 'ordinary-timer-source-changed', observedAt: AT + 130000 });
+  assert.equal(verdict.outcome, 'superseded');
+  assert.deepEqual(verdict.uncovered, [AT, AT + 120000]);
+});
+
+test('a time-neutral Away/Break re-stamp (87be0b4 shape) rebases a never-sent Start', () => {
+  const basis = stoppedTimer(5);
+  const aux = { awayState: inactiveAux(null, 'op_aux_a_00001'), breakState: null };
+  const raw = { timer: basis, awayState: inactiveAux(aux.awayState, 'op_aux_b_00001'), breakState: inactiveAux(null, 'op_aux_c_00001') };
+  const verdict = T.classify(phoneStart(basis, aux), raw, { reason: 'ordinary-auxiliary-source-changed' });
+  assert.equal(verdict.outcome, 'rebase');
+  assert.equal(verdict.proof, 'N1');
+});
+
+test('an ACTIVE Away started elsewhere is not time-neutral: the Start is superseded, never rebased', () => {
+  const basis = stoppedTimer(5);
+  const raw = { timer: basis, awayState: stamp(null, { active: true, ownerRoom: OWNER, startedAt: AT - 1000 }, 'op_away_00001') };
+  assert.equal(T.classify(phoneStart(basis), raw, { reason: 'ordinary-auxiliary-source-changed' }).outcome, 'superseded');
+});
+
+test('only stale reasons are classified; any other conflict keeps the previous behaviour (null)', () => {
+  const basis = stoppedTimer(2);
+  for (const reason of ['incoherent-active-state', 'ordinary-end-precedes-start', 'legacy-source-needs-resolution', null]) {
+    assert.equal(T.classify(phoneStart(basis), { timer: running(basis) }, { reason }), null, String(reason));
+  }
+  assert.equal(T.classify({ id: 'op_legacy_00001', input: { name: 'legacy-time-ack' } }, {}, { reason: 'timer-source-changed' }), null);
+});
+
+test('landing: exact post-image and the op id on any path are L; a sealed unsent op is N1; a missing created entry is N2; a taken slot is N3', () => {
+  const basis = running(stoppedTimer(1), { device: PHONE });
+  const patchTimer = stamp(basis, { running: false, stopped: true }, 'op_stop_phone_01');
+  const entryPath = `entries/e_${AT}`;
+  const patchEntry = stamp(null, { id: AT, ts: AT, tsStart: AT - 1800000, activity: 'Work' }, 'op_stop_phone_01');
+  const proposal = { before: { timer: basis, [entryPath]: null }, patch: { timer: patchTimer, [entryPath]: patchEntry } };
+  const sealed = { id: 'op_stop_phone_01', phase: 'sealed', attempts: 0, proposal };
+  const exact = { timer: patchTimer, entries: { [`e_${AT}`]: patchEntry } };
+  assert.deepEqual(T.landing(sealed, exact), { landed: true, proof: 'L-exact' });
+  const overwritten = { timer: stamp(patchTimer, { running: true }, 'op_later_000001'), entries: { [`e_${AT}`]: patchEntry } };
+  assert.deepEqual(T.landing({ ...sealed, phase: 'unknown', attempts: 1 }, overwritten), { landed: true, proof: 'L-id' });
+  assert.deepEqual(T.landing(sealed, { timer: basis }), { landed: false, proof: 'N1' });
+  const peerStop = stamp(basis, { running: false, stopped: true }, 'op_peer_stop_001');
+  assert.deepEqual(T.landing({ ...sealed, phase: 'unknown', attempts: 1 }, { timer: peerStop, entries: {} }), { landed: false, proof: 'N2' });
+  const timerOnly = { before: { timer: basis }, patch: { timer: patchTimer } };
+  assert.deepEqual(T.landing({ id: 'op_stop_phone_01', phase: 'unknown', attempts: 1, proposal: timerOnly }, { timer: peerStop }), { landed: false, proof: 'N3' });
+  assert.deepEqual(T.landing({ id: 'op_stop_phone_01', phase: 'unknown', attempts: 1, proposal: timerOnly },
+    { timer: stamp(peerStop, { running: true }, 'op_peer_next_01') }), { landed: null, proof: 'U' });
+  assert.deepEqual(T.landing({ id: 'op_never_sent_1' }, { timer: stamp(null, {}, 'op_never_sent_1') }), { landed: null, proof: 'identity-ambiguous' });
+});
+
+test('C1-5: the losing simultaneous Start (sealed, sent, slot taken by the winner) is superseded with proof N3', () => {
+  const basis = stoppedTimer(7);
+  const mine = stamp(basis, { running: true, lastTask: 'phone race', ownerDeviceId: PHONE }, 'op_phone_race_1');
+  const winner = running(basis, { id: 'op_pc_race_0001', task: 'pc race' });
+  const op = { ...phoneStart(basis), phase: 'unknown', reason: 'original-source-changed', attempts: 1,
+    proposal: { before: { timer: basis }, patch: { timer: mine } } };
+  const verdict = T.classify(op, { timer: winner }, { reason: 'original-source-changed' });
+  assert.equal(verdict.outcome, 'superseded');
+  assert.equal(verdict.proof, 'N3');
+  assert.equal(T.classify(op, { timer: mine }, { reason: 'original-source-changed' }).outcome, 'applied');
+});
+
+test('Stop: pings of the same session rebase; a peer Stop that logged the same session supersedes; anything else is held', () => {
+  const start = AT - 1800000;
+  const session = running(stoppedTimer(1), { device: PHONE, start, task: 'Work' });
+  const pinged = stamp(session, { ...session, _csWrite: undefined, startedAt: AT - 60000, blockStartTime: AT - 60000, updatedAt: AT - 60000 }, 'op_ping_000001');
+  const op = stopOp({ start, timerBefore: session });
+  assert.equal(T.classify(op, { timer: pinged }, { reason: 'ordinary-timer-source-changed' }).outcome, 'rebase');
+  const peerStop = stamp(session, { running: false, stopped: true, updatedBy: PC }, 'op_peer_stop_001');
+  const peerEntry = stamp(null, { id: AT + 20000, ts: AT + 20000, tsStart: start, activity: 'Work' }, 'op_peer_stop_001');
+  const logged = T.classify(op, { timer: peerStop, entries: { [`e_${AT + 20000}`]: peerEntry } }, { reason: 'ordinary-timer-source-changed', seamToleranceMs: 60000 });
+  assert.equal(logged.outcome, 'superseded');
+  assert.equal(logged.reason, 'already-logged-by-another-device');
+  const farEnd = stamp(null, { id: AT + 900000, ts: AT + 900000, tsStart: start, activity: 'Work' }, 'op_peer_stop_001');
+  const differentEnd = T.classify(op, { timer: peerStop, entries: { [`e_${AT + 900000}`]: farEnd } }, { reason: 'ordinary-timer-source-changed', seamToleranceMs: 60000 });
+  assert.equal(differentEnd.outcome, 'held');
+  assert.deepEqual(differentEnd.span, [start, AT]);
+  assert.equal(T.classify(op, { timer: peerStop, entries: {} }, { reason: 'ordinary-timer-source-changed' }).outcome, 'held');
+  const replaced = running(peerStop, { device: PC, task: 'Other', start: AT + 60000, id: 'op_pc_other_001' });
+  assert.equal(T.classify(op, { timer: replaced }, { reason: 'ordinary-timer-source-changed' }).outcome, 'held');
+});
+
+test('a chained Stop whose Start did not apply is held with its span (offline Start + Stop is uncovered time, Q2)', () => {
+  const basis = stoppedTimer(2);
+  const op = { ...stopOp({ start: AT, end: AT + 600000, timerBefore: basis }), dependsOn: 'op_89c3ff26phone' };
+  const history = [{ id: 'op_89c3ff26phone', phase: 'fenced-reconciled' }];
+  const verdict = T.classify(op, { timer: running(basis) }, { reason: 'ordinary-predecessor-unproven', history });
+  assert.equal(verdict.outcome, 'held');
+  assert.deepEqual(verdict.span, [AT, AT + 600000]);
+});
+
+test('an entry edit planned on a changed record is held (no automatic rule); a timer op with that reason is not', () => {
+  const edit = { id: 'op_edit_000001', owner: OWNER, input: { name: 'retro-edit', records: [{ store: 'entries', id: 5, before: {}, after: {} }] } };
+  const verdict = T.classify(edit, {}, { reason: 'entry-source-changed' });
+  assert.equal(verdict.outcome, 'held');
+  assert.deepEqual(verdict.domain, ['entries/5']);
+});
+
+test('owner ping/auto-log after a peer Stop: covered -> superseded, otherwise held; still own session -> null', () => {
+  const start = AT - 1800000;
+  const session = running(stoppedTimer(1), { device: PC, start, task: 'Work' });
+  const ping = { id: 'op_ping_owner_1', device: PC, at: AT, owner: OWNER, input: { name: 'ping', observation: { facts: { session: start },
+    source: { timer: session } } } };
+  const peerStop = stamp(session, { running: false, stopped: true }, 'op_phone_stop_01');
+  const covering = stamp(null, { id: AT + 5000, ts: AT + 5000, tsStart: start, activity: 'Work' }, 'op_phone_stop_01');
+  assert.equal(T.classify(ping, { timer: peerStop, entries: { a: covering } }, { reason: 'observation-timer-source-changed' }).outcome, 'superseded');
+  const short = stamp(null, { id: AT - 5000, ts: AT - 5000, tsStart: start, activity: 'Work' }, 'op_phone_stop_01');
+  assert.equal(T.classify(ping, { timer: peerStop, entries: { a: short } }, { reason: 'observation-timer-source-changed' }).outcome, 'held');
+  assert.equal(T.classify(ping, { timer: stamp(session, { ...session, _csWrite: undefined }, 'op_own_ping_002') }, { reason: 'observation-timer-source-changed' }), null);
+});
+
+test('domain and disjointness: a scheduled block never shares a path with a timer command; unknown shapes never disjoint', () => {
+  const start = T.domain(phoneStart(stoppedTimer(1)));
+  assert.deepEqual(start, ['awayState', 'breakState', 'timer']);
+  const block = { input: { name: 'scheduled-log', observation: { facts: { entry: { id: 'tpllog_t1_2026-12-07' } } } } };
+  assert.deepEqual(T.domain(block), ['entries/tpllog_t1_2026-12-07']);
+  assert.equal(T.disjoint(start, T.domain(block)), true);
+  assert.equal(T.disjoint(T.domain({ input: { name: 'mystery' } }), T.domain(block)), false);
+  assert.equal(T.disjoint(['entries/5'], T.domain({ proposal: { patch: { 'entries/e_5': {} } }, input: { name: 'x' } })), false, 'e_ aliases fold');
+});
+
+test('sameSession ignores only ping fields; Focus is never the same session', () => {
+  const a = running(stoppedTimer(1), { device: PC });
+  assert.equal(T.sameSession(a, { ...a, startedAt: 1, blockStartTime: 2, updatedAt: 3, _csWrite: null }), true);
+  assert.equal(T.sameSession(a, { ...a, taskStartTime: a.taskStartTime + 1 }), false);
+  assert.equal(T.sameSession(a, { ...a, updatedBy: PHONE }), false);
+  assert.equal(T.sameSession({ ...a, mode: 'focus' }, { ...a, mode: 'focus' }), false);
+});
+
+test('uncoveredIntervals: entries and the running session cover; gaps are returned longest first', () => {
+  const raw = { entries: { a: { ts: 200, tsStart: 100 }, b: { ts: 500, tsStart: 400, deleted: true } }, timer: { running: true, taskStartTime: 700 } };
+  assert.deepEqual(T.uncoveredIntervals(0, 1000, raw), [[200, 700], [0, 100]]);
+  assert.deepEqual(T.uncoveredIntervals(750, 900, raw), []);
+  assert.deepEqual(T.uncoveredIntervals(5, 5, raw), []);
+});
+
+// I1 property: over generated (op, B, R), only a rebase verdict lets an entry-writing command proceed, and only when R
+// is the same session as B (so the timer stop goes in the same CAS plan on the current revision). Every other outcome
+// for an entry-writing command writes no entry (superseded) or nothing at all (held).
+test('I1 property: an entry-writing command is rebased only onto the same running session; otherwise it never writes', () => {
+  let seed = 7;
+  const rand = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const start = AT - 1800000;
+  for (let i = 0; i < 2000; i++) {
+    const basis = running(stoppedTimer(1 + rand(3)), { device: PHONE, start, task: 'Work' });
+    const shapes = [
+      () => stamp(basis, { ...basis, _csWrite: undefined, startedAt: AT - rand(9) * 1000, blockStartTime: AT - rand(9) * 1000 }, 'op_ping_rand_01'),
+      () => stamp(basis, { running: false, stopped: true }, 'op_peer_stop_rand'),
+      () => running(basis, { device: PC, start: start + rand(5) * 60000, id: 'op_pc_rand_00001' }),
+      () => running(basis, { device: PHONE, start: start + 1 + rand(5), id: 'op_auto_rand_001' }),
+      () => basis,
+    ];
+    const raw = { timer: shapes[rand(shapes.length)](), entries: rand(2) ? { x: stamp(null, { id: 1, ts: AT + rand(3) * 30000, tsStart: start, activity: 'Work' }, 'op_peer_stop_rand') } : {} };
+    const sealed = rand(3) === 0;
+    const op = stopOp({ start, timerBefore: basis, ...(sealed ? { phase: 'unknown', reason: 'original-source-changed', attempts: 1,
+      proposal: { before: { timer: basis }, patch: { timer: stamp(basis, { running: false }, 'op_stop_phone_01') } } } : {}) });
+    const verdict = T.classify(op, raw, { reason: op.reason, seamToleranceMs: 60000 });
+    if (verdict?.outcome === 'rebase') {
+      assert.equal(T.sameSession(raw.timer, basis), true, `case ${i}`);
+      assert.equal(raw.timer.taskStartTime, start);
+      assert.equal(sealed, false, 'a sent command is never re-planned');
+    }
+    assert.ok(verdict === null || ['applied', 'rebase', 'superseded', 'held'].includes(verdict.outcome));
+  }
+});

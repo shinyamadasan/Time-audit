@@ -1994,7 +1994,8 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="storage.js?v=20261206-task064-m1"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261120-storage-recovery-v2"></script>
+<script src="accounting-command.js?v=20261207-task065-m2"></script>
+<script src="timer-command.js?v=20261207-task065-m2"></script>
 <script src="accounting-capability.js?v=20261120-storage-recovery-v2"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -2896,7 +2897,7 @@ function accountingCapturedCommands(coordinator, owner) {
 
 function accountingCommandDependency(coordinator, owner) {
   return accountingCapturedCommands(coordinator, owner).at(-1)?.captured.id
-    || coordinator.snapshot(owner).queue.filter(operation => operation.input.name !== 'hydrate-accounting').at(-1)?.id || null;
+    || coordinator.snapshot(owner).queue.filter(operation => operation.input.name !== 'hydrate-accounting' && !accountingHeld(operation)).at(-1)?.id || null;
 }
 
 function clearPhoneUsageCapture(owner, device, id) {
@@ -2909,6 +2910,16 @@ function accountingIdentity() {
     ? { owner: roomCode, uid: currentUser.uid, device: syncedDeviceId, generation: _syncGeneration } : null;
 }
 
+// TASK-065 (M2): a held command (design §3) is durable, visible evidence that never blocks another action. A held command
+// that already carries its superseded marker is still settling, so it still counts as pending.
+function accountingHeld(operation) {
+  return !!operation?.hold && !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution);
+}
+function accountingAutoSettle() {
+  try { if (localStorage.getItem('ta3-accounting-flag-no-auto-settle') === '1') return false; } catch {}
+  return !!globalThis.TimerCommand;
+}
+
 function accountingHasPending() {
   const owner = accountingIdentity()?.owner;
   if (!owner || !globalThis.AccountingCommand) return false;
@@ -2918,7 +2929,7 @@ function accountingHasPending() {
   try {
     const state = JSON.parse(localStorage.getItem(`${AccountingCommand.BASE}:${owner}`) || 'null');
     if (state && (state.v !== AccountingCommand.VERSION || state.owner !== owner || !Array.isArray(state.queue)
-      || !Array.isArray(state.history) || !Number.isSafeInteger(state.generation) || state.queue.length)) return true;
+      || !Array.isArray(state.history) || !Number.isSafeInteger(state.generation) || state.queue.some(operation => !accountingHeld(operation)))) return true;
     if (state?.effects?.length) return true;
     return Object.keys(localStorage).some(key => key.startsWith(`${AccountingCommand.INTAKE}:${owner}:`));
   } catch { return true; }
@@ -2928,7 +2939,7 @@ function accountingPendingStop() {
   const coordinator = _accountingCoordinator;
   if (!coordinator || !accountingIdentity()) return false;
   try {
-    return [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured)]
+    return [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)]
       .some(operation => operation.input.name === 'recovery' && operation.input.observation?.facts.intentional
         || operation.input.name === 'focus-learning-finish'
         || operation.input.name === 'focus-end-break' && !operation.input.observation?.facts.next
@@ -3130,8 +3141,67 @@ const AccountingHistoryArchive = (() => {
     await done(tx);
     return rows.sort((a, b) => (a.record.at || 0) - (b.record.at || 0) || String(a.id).localeCompare(String(b.id))).map(row => row.record);
   }
-  return { store, warm, read, verified: owner => verifiedByOwner.get(owner) || null };
+  async function readOne(owner, id) {
+    const db = await open(), tx = db.transaction(STORE, 'readonly');
+    const request = tx.objectStore(STORE).get(`${owner}\u0000${id}`);
+    let row = null;
+    request.onsuccess = () => { row = request.result || null; };
+    await done(tx);
+    return row?.record ?? null;
+  }
+  return { store, warm, read, readOne, verified: owner => verifiedByOwner.get(owner) || null };
 })();
+
+// TASK-065 (M2): the coordinator's `retain`: an exact copy written to IndexedDB and read back equal, else false.
+async function retainAccountingOriginal(owner, record) {
+  await AccountingHistoryArchive.store(owner, [record]);
+  return TimeAckCore.same(await AccountingHistoryArchive.readOne(owner, record.id), record);
+}
+// The coordinator's `settleProjection`: the confirmed-read projection a confirmed-only hydrate computes over R. A local
+// frame that differs from the committed one (an unconfirmed local fact) refuses; the settlement then resumes later.
+function projectSettledAccounting(raw, operation, committed, pending) {
+  const live = captureAccountingFrame(), base = committed?.value || live;
+  for (const field of Object.keys(base)) {
+    if (['remaining', 'intervalMin', '_lastLoggedEntryId', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak'].includes(field)
+      || field === 'totalSecs' && accountingPreferenceDisplay(live) && !base.running) continue;
+    if (!accountingFieldUnchanged(field, base[field], live[field])) throw Error('uncommitted-local-accounting');
+  }
+  const confirmed = accountingConfirmedRead(raw, base, pending);
+  return accountingConfirmedFrame(confirmed.raw, { ...accountingWithPreferences(base, live), _lastLoggedEntryId: live._lastLoggedEntryId },
+    operation.owner, !!committed);
+}
+// The coordinator's `classify`: TimerCommand's pure classifier with this page's clock tolerance.
+function classifyAccountingCommand(operation, raw, ctx) {
+  return TimerCommand.classify(operation, raw, { ...ctx, same: TimeAckCore.same, seamToleranceMs: SEAM_TOLERANCE_MS });
+}
+// A rebase verdict is re-proved here against R before the CAS basis moves (defence in depth; same rule as the classifier).
+function accountingRebaseProven(operation, raw, history) {
+  if (operation.replan?.outcome !== 'rebase' || !globalThis.TimerCommand) return false;
+  const same = TimeAckCore.same, basis = TimerCommand.basisOf(operation, { history });
+  if (operation.replan.reason === 'time-neutral-change') return TimerCommand.timeNeutral(basis, raw, operation.owner, same);
+  return operation.replan.reason === 'same-session' && TimerCommand.sameSession(raw.timer, basis.timer, same)
+    && TimerCommand.auxNeutral(raw.awayState, basis.awayState, operation.owner, same)
+    && TimerCommand.auxNeutral(raw.breakState, basis.breakState, operation.owner, same);
+}
+function rebaseAccountingInput(input, raw) {
+  input.timerBefore = cloneUndoValue(raw.timer || null);
+  input.auxBefore = { awayState: cloneUndoValue(raw.awayState || null), breakState: cloneUndoValue(raw.breakState || null) };
+  // Only ping fields may differ in a same-session rebase; the guard follows the session's current block clock.
+  if (input.timerGuard && raw.timer?.running) input.timerGuard = { ...input.timerGuard, blockStartTime: raw.timer.blockStartTime ?? null };
+  return input;
+}
+// Q4: a scheduled block whose slot R already covers with tracked work (the templateSlotCovered rule and the auto-log
+// sweep's running-timer rule, evaluated on the server's entries and timer) is archived, never written.
+function scheduledSlotCoveredIn(raw, entry) {
+  const range = { tsStart: entry.tsStart, tsEnd: entry.ts };
+  if (!Number.isFinite(range.tsStart) || !Number.isFinite(range.tsEnd) || range.tsEnd <= range.tsStart) return false;
+  const tpl = { id: entry.templateId ?? null, activity: entry.activity, energy: entry.energy };
+  const overlapping = EntryPhysicalKeys.project(raw.entries || {}).entries
+    .filter(item => !item.missed && String(item.id) !== String(entry.id) && (item.tsStart || item.ts) < range.tsEnd && item.ts > range.tsStart);
+  if (templateCoverageDuration(tpl, range, overlapping) >= (range.tsEnd - range.tsStart) * 0.5) return true;
+  const timer = raw.timer, anchors = [timer?.trackingStartedAt, timer?.taskStartTime, timer?.blockStartTime].filter(Number.isFinite);
+  return !!timer?.running && timer.mode !== 'focus' && anchors.length > 0 && Math.min(...anchors) < range.tsEnd;
+}
 
 // Storage-growth A1b (flag ta3-accounting-flag-ref-first-hydrate, default OFF): a first hydrate captures each
 // large frame field and raw cache as a SHA-256 reference to the live value instead of a second full copy in its
@@ -3184,6 +3254,10 @@ function accountingCoordinator() {
       }
     },
     validateProjection: validateAccountingFrame,
+    classify: accountingAutoSettle() ? classifyAccountingCommand : null,
+    domain: operation => globalThis.TimerCommand ? TimerCommand.domain(operation) : ['*'],
+    retain: retainAccountingOriginal,
+    settleProjection: projectSettledAccounting,
     prepare(operation, raw, committed, history, pending, maps = {}) {
       if (window._accountingLegacyLoadError) return { status: 'wait', reason: 'accounting-cache-unreadable' };
       if (operation.input.name === 'legacy-accounting-caches' && legacyCachesOnServer(operation.input, raw)) {
@@ -3241,6 +3315,7 @@ function accountingCoordinator() {
       if (input.status) return input;
       if (operation.input.name === 'native-usage' && input.localOnly) return input;
       if (input.conflict) return { status: 'conflict', reason: input.conflict };
+      if (!operation.input.ordinary && !operation.input.observation && accountingRebaseProven(operation, raw, history)) rebaseAccountingInput(input, raw);
       const { before: localBefore, after, records, timerGuard } = input;
       if (input.name === 'undo') {
         const receipt = localBefore.lastUndoAction?.accountingReceipt;
@@ -3816,6 +3891,12 @@ function accountingOutcome(submitted) {
   return submitted.then(outcome => {
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
     if (outcome.status === 'storage-full') { showAccountingStorageFull(); return !!(outcome.ownSettled ?? outcome.ownApplied); }
+    // TASK-065: another device changed the same time first; the original is kept (for review, or archived with a notice).
+    if (outcome.status === 'held' || outcome.status === 'superseded') {
+      showToast(outcome.status === 'held' ? 'Not applied: another device changed this first. It is kept for review.'
+        : 'Not applied: another device changed this first. Your original is kept.');
+      return false;
+    }
     if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied)) { showToast(`Accounting retained: ${outcome.reason || outcome.status}`); return false; }
     return true;
   }).catch(error => {
@@ -3866,7 +3947,7 @@ function ordinaryProvisionalState() {
   if (!context || !coordinator) return null;
   const state = coordinator.snapshot();
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id));
-  const operations = [...state.queue, ...coordinator.captures(context.owner).map(item => item.captured)]
+  const operations = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
     .filter((item, index, all) => item.input.ordinary && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
   if (!operations.length) return null;
   const ordered = [], remaining = [...operations];
@@ -3957,6 +4038,9 @@ function prepareOrdinaryAccounting(operation, raw, history) {
       return { status: 'conflict', reason: 'ordinary-continuation-changed' };
     }
   }
+  // M2 rebase: the classifier proved R time-neutral (or the same session, changed only by pings); the intent, op id and
+  // `at` stay frozen and only the CAS basis moves to R.
+  if (accountingRebaseProven(operation, raw, history)) return rebaseAccountingInput(input, raw);
   if (!TimeAckCore.same(raw.timer || null, expected)) return { status: 'conflict', reason: 'ordinary-timer-source-changed' };
   // Only the exact accepted causal parent supplies a new revision basis; facts/command stay frozen.
   input.timerBefore = cloneUndoValue(expected);
@@ -3975,7 +4059,7 @@ function ordinaryCaptureAllowed() {
   // Offline intents can extend their proven local lineage; publication still needs exact server guards.
   if (window._accountingSourcesSeen?.size !== 4 && !view
     && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
-  const pending = [...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)];
+  const pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
   return pending.every(item => item.input.ordinary && item.device === syncedDeviceId
     && !['conflict', 'cancelling'].includes(item.phase) || item.input.name === 'hydrate-accounting'
     || item.phase === 'provisional-observation') && !view?.conflict;
@@ -4000,6 +4084,11 @@ function renderOrdinaryProvisional() {
   const panel = document.getElementById('ordinary-provisional');
   if (!view) {
     if (panel) { panel.hidden = true; panel.textContent = ''; }
+    // TASK-065: once the provisional command settled (applied or archived), its status line no longer applies.
+    const status = document.getElementById('timer-status');
+    if (status && /^(Tracking paused|Started offline|Saved on this device)/.test(status.textContent)) {
+      status.textContent = running ? `Pinging every ${Math.round(totalSecs / 60)} min` : 'Ready';
+    }
     clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null; return false;
   }
   const paused = view.conflict || _ordinaryProvisionalPaused;
@@ -4048,7 +4137,7 @@ async function ordinaryCaptureSettles(limitMs = 5000) {
     if (window._accountingLegacyLoadError || timeAckOpenOperation()) return false;
     const coordinator = accountingCoordinator();
     if (!coordinator || coordinator.failedCaptures(roomCode).length) return false;
-    const state = coordinator.snapshot(), pending = [...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)];
+    const state = coordinator.snapshot(), pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
     return pending.length > 0 && pending.every(item => item.device === syncedDeviceId && !['conflict', 'cancelling'].includes(item.phase));
   };
   for (const until = Date.now() + limitMs; inFlight() && Date.now() < until;) {
@@ -4146,6 +4235,9 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
         }
       }
     }
+    // TASK-065: the press was captured, but another device changed the timer first (kept for review, or archived).
+    if (result.status === 'held') showToast('Not applied: another device changed the timer first. It is kept for review.');
+    else if (result.status === 'superseded') showToast('Another device changed the timer first. Your press is kept as unconfirmed.');
     renderOrdinaryProvisional(); renderTimeAckStatus();
     return result.ownApplied || !!capturedId;
   } catch (error) {
@@ -4199,6 +4291,7 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
       if (seen.has(parentId)) break;
       chain.add(parentId); seen.add(parentId);
       const parent = history.find(item => item.id === parentId);
+      if (!parent && (maps.held || []).includes(parentId)) break; // M2: a held, disjoint ancestor writes nothing
       if (!parent) return { status: 'wait', reason: 'predecessor-unconfirmed' };
       if (parent.aliasOf) { parentId = parent.aliasOf; continue; }
       if (!['local-applied', 'fenced-reconciled'].includes(parent.phase)) return { status: 'wait', reason: 'predecessor-unconfirmed' };
@@ -4281,6 +4374,10 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
     const entry = facts.entry, basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
     if (basis.status === 'unknown') return { status: 'conflict', reason: basis.reason };
     // A block already on the server (logged, edited or deleted there) is the occurrence: keep it as it is.
+    if (basis.status === 'absent' && accountingAutoSettle() && scheduledSlotCoveredIn(raw, entry)) {
+      return { status: 'superseded', reason: 'scheduled-slot-covered', verdict: { span: [entry.tsStart, entry.ts],
+        serverTimer: raw.timer ? { running: !!raw.timer.running, lastTask: raw.timer.lastTask ?? null, taskStartTime: raw.timer.taskStartTime ?? null } : null } };
+    }
     if (basis.status === 'absent') {
       after.entries.unshift(cloneUndoValue(entry)); after._lastLoggedEntryId = entry.id;
       rememberCreatedUndo('scheduled block', [entry], [], after, operation.at);
@@ -4325,7 +4422,7 @@ function timeAckBlocks(label) {
     let readOnly = false, inFlight = false;
     try {
       const coordinator = accountingCoordinator();
-      const operations = [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured)];
+      const operations = [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)];
       readOnly = !window._accountingLegacyLoadError && !accountingTransportRefused()
         && operations.length > 0 && operations.every(operation => operation.input.name === 'hydrate-accounting' && operation.phase === 'captured');
       // Only operations still being sent clear by themselves; every other retained state needs the status actions.
@@ -4453,6 +4550,189 @@ async function timeAckUserAction(kind) {
   } finally { if (TimeAckCore.same(context, accountingIdentity())) renderTimeAckStatus(); }
 }
 
+// TASK-065 (M2) presentation. `Saving…` replaces the generic banner while every live command is this device's own and
+// was pressed moments ago (an in-flight press, not a stuck one).
+function accountingSaving() {
+  try {
+    const me = accountingIdentity(), coordinator = _accountingCoordinator;
+    if (!me || !coordinator || !accountingAutoSettle()) return false;
+    const live = [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)];
+    const now = Date.now();
+    return live.length > 0 && live.every(operation => operation.device === me.device && operation.uid === me.uid && !operation.resolution
+      && ['captured', 'sealed', 'pending', 'accepted'].includes(operation.phase) && Number.isFinite(operation.at) && now - operation.at < 10000);
+  } catch { return false; }
+}
+// "Keep server version" is withdrawn while the head is an ordinary timer command (Start/Stop/Resume, design §T1 acc. 6):
+// those settle automatically or are held for review. A held head is never cancelled from here either (it has Archive).
+// With M2's kill switch on (`ta3-accounting-flag-no-auto-settle`), the pre-M2 recovery is restored unchanged.
+function accountingKeepServerOffered() {
+  try {
+    const head = _accountingCoordinator?.snapshot().queue[0];
+    if (head && !accountingAutoSettle()) return true;
+    return !!head && !head.hold && !head.input.ordinary;
+  } catch { return false; }
+}
+function accountingCommandActivity(operation) {
+  const input = operation?.input || {};
+  if (input.observation?.facts?.entry?.activity) return input.observation.facts.entry.activity;
+  if (input.ordinary?.kind === 'start' || input.name === 'takeover-timer') return input.after?.currentTask || null;
+  return accountingCommandEntry(operation)?.activity || input.before?.currentTask || input.after?.currentTask || null;
+}
+// The entry a command creates or changes, for display (records first; else the frames' difference).
+function accountingCommandEntry(operation) {
+  const input = operation?.input || {};
+  const record = (input.records || []).find(item => item.store === 'entries' && item.after && !item.after.deleted);
+  if (record) return record.after;
+  const before = new Set((input.before?.entries || []).map(item => String(item.id)));
+  return (input.after?.entries || []).find(item => !before.has(String(item.id))) || null;
+}
+function accountingCommandLabel(operation) {
+  const kind = globalThis.TimerCommand?.kind(operation);
+  if (kind) return { start: 'Start', stop: 'Stop', resume: 'Resume', takeover: 'Take over', ping: 'Ping', 'automatic-log': 'Scheduled block' }[kind] || 'Timer change';
+  if (operation?.input?.observation) return 'Scheduled block';
+  return operation?.input?.timer ? 'Timer change' : 'Change';
+}
+const _accountingReviewClock = ts => tzTime(ts);
+function accountingSpanText(span) {
+  if (!Array.isArray(span) || !span.every(Number.isFinite)) return '';
+  const secs = Math.max(0, Math.round((span[1] - span[0]) / 1000));
+  return `${_accountingReviewClock(span[0])} → ${_accountingReviewClock(span[1])} (${secs < 60 ? `${secs} s` : fmtDur(Math.round(secs / 60))})`;
+}
+const ACCOUNTING_HOLD_TEXT = {
+  'session-ended-elsewhere': 'another device ended this session first',
+  'session-changed': 'the session changed on another device',
+  'predecessor-not-applied': 'an earlier change was not applied',
+  'held-predecessor': 'it depends on a change kept for review',
+  'timer-command-stale': 'the timer changed on another device',
+  'edit-source-changed': 'the entry changed on another device',
+  'identity-ambiguous': 'the server copy could not be matched exactly',
+};
+function accountingDismissedKey(owner) { return `ta3-accounting-dismissed:${owner}`; }
+function accountingDismissed(owner) {
+  try { const value = JSON.parse(localStorage.getItem(accountingDismissedKey(owner)) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; }
+}
+// The review list: held commands (T2) and notices for commands settled automatically as superseded (T1, Q1/Q4).
+function accountingReviewItems() {
+  const me = accountingIdentity(), coordinator = _accountingCoordinator;
+  if (!me || !coordinator) return [];
+  const state = coordinator.snapshot(), dismissed = new Set(accountingDismissed(me.owner)), items = [];
+  const logged = id => state.history.some(item => item.eventKey === `kept:${id}` && ['local-applied', 'fenced-reconciled'].includes(item.phase))
+    || entries.some(item => String(item.id) === String(accountingKeptEntryId(id, state)));
+  for (const operation of state.queue) {
+    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.device !== me.device) continue;
+    items.push({ id: operation.id, held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
+      span: operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation)), uncovered: operation.hold.uncovered || null, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed',
+      loggable: Array.isArray(operation.hold.uncovered) && operation.hold.uncovered[1] - operation.hold.uncovered[0] >= 1000 && !logged(operation.id) });
+  }
+  const recent = Date.now() - 7 * 86400000;
+  for (const operation of state.history) {
+    const evidence = operation.evidence;
+    if (!evidence?.automatic || !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)
+      || dismissed.has(operation.id) || operation.uid !== me.uid || !(operation.at >= recent)) continue;
+    const reason = evidence.classification?.reason, uncovered = evidence.classification?.uncovered;
+    items.push({ id: operation.id, held: false, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
+      at: operation.at, observedMs: Number.isFinite(evidence.provisionalObservedAt) ? evidence.provisionalObservedAt - operation.at : null,
+      reason, span: uncovered || evidence.classification?.span || null, serverTimer: evidence.classification?.serverTimer || null,
+      loggable: Array.isArray(uncovered) && uncovered[1] - uncovered[0] >= 1000 && !logged(operation.id) });
+  }
+  return items;
+}
+function accountingKeptEntryId(id, state) {
+  const operation = state.queue.find(item => item.id === id) || state.history.find(item => item.id === id);
+  const span = operation?.hold?.uncovered || operation?.evidence?.classification?.uncovered;
+  return Array.isArray(span) ? span[1] : null;
+}
+function renderAccountingReview() {
+  const anchor = document.getElementById('time-ack-status');
+  if (!anchor) return;
+  let el = document.getElementById('accounting-review');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'accounting-review'; el.className = 'time-ack-status'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.style.cssText = 'position:static;transform:none;width:100%;flex-direction:column;align-items:stretch';
+    anchor.after(el);
+  }
+  let items = [];
+  try { items = accountingReviewItems(); } catch { items = []; }
+  el.textContent = '';
+  el.hidden = !items.length;
+  if (!items.length) { el.removeAttribute('data-phase'); return; }
+  el.dataset.phase = 'review';
+  for (const item of items) {
+    const row = document.createElement('div');
+    row.className = 'accounting-review-item'; row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
+    const text = document.createElement('span');
+    const name = item.activity ? ` · ${item.activity}` : '';
+    if (item.held) text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.`
+      + (item.loggable && !TimeAckCore.same(item.uncovered, item.span) ? ` ${accountingSpanText(item.uncovered)} is not covered by any session.` : '');
+    else if (item.reason === 'scheduled-slot-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already covered by tracked work, so it was archived and not logged.`;
+    else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
+    else {
+      const other = item.serverTimer?.running && item.serverTimer.lastTask ? `another device was tracking “${item.serverTimer.lastTask}”` : 'another device changed the timer first';
+      const observed = item.observedMs > 0 ? ` (${Math.round(item.observedMs / 1000)} s)` : '';
+      const uncovered = item.loggable ? ` ${accountingSpanText(item.span)} is not covered by any session.` : '';
+      text.textContent = `${item.label}${name} · ${_accountingReviewClock(item.at)} kept as unconfirmed${observed}; ${other}.${uncovered}`;
+    }
+    row.append(text);
+    if (item.loggable) row.append(accountingReviewButton('Log this time', 'Confirm log', () => logAccountingKept({ ...item, span: item.held ? item.uncovered : item.span })));
+    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', () => resolveAccountingHeld(item.id, 'archived-by-user')));
+    else row.append(accountingReviewButton('Dismiss', null, () => dismissAccountingNotice(item.id)));
+    el.append(row);
+  }
+}
+function accountingReviewButton(label, confirmLabel, action) {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'btn sm ghost'; btn.textContent = label;
+  btn.style.pointerEvents = 'auto'; // the status dock passes taps through except on its own buttons
+  let armed = !confirmLabel;
+  btn.onclick = async () => {
+    if (!armed) { armed = true; btn.textContent = confirmLabel; return; }
+    btn.disabled = true;
+    try { await action(); } finally { renderTimeAckStatus(); }
+  };
+  return btn;
+}
+function dismissAccountingNotice(id) {
+  const owner = accountingIdentity()?.owner;
+  if (!owner) return;
+  const list = accountingDismissed(owner).filter(item => item !== id).concat(id).slice(-200);
+  try { localStorage.setItem(accountingDismissedKey(owner), JSON.stringify(list)); } catch {}
+}
+async function resolveAccountingHeld(id, disposition) {
+  const coordinator = accountingCoordinator();
+  if (!coordinator) return false;
+  const result = await coordinator.resolveHeld(id, disposition);
+  if (result?.status !== 'fenced-reconciled') {
+    showToast('The kept change is still retained; it could not be resolved yet');
+    return false;
+  }
+  await hydrateAccounting();
+  return true;
+}
+// Q2: one tap logs the uncovered (or held) span as one retro entry. The entry id is the span's end and the event key is
+// `kept:<id>`, so a double tap reuses the same captured command and a second device's copy meets the existing entry.
+async function logAccountingKept(item) {
+  const span = item.span;
+  if (!Array.isArray(span) || !span.every(Number.isFinite) || span[1] <= span[0]) return false;
+  const [tsStart, tsEnd] = span, activity = canonicalizeActivityInput(item.activity || 'Work block');
+  const energy = entries.find(entry => !entry.missed && !entry.deleted && !entry.break && entry.activity === activity && entry.energy)?.energy || 'deep';
+  const entry = { id: tsEnd, ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
+    date: toDateKey(new Date(tsEnd)), activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: true, updatedAt: Date.now() };
+  entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
+  validateEntry(entry);
+  const accepted = await stageAccountingChange('retro-log', (draft, at) => {
+    if (draft.entries.some(existing => String(existing.id) === String(entry.id))) return false;
+    draft.entries.push(entry);
+    draft.entries.sort((a, b) => b.ts - a.ts);
+    rememberCreatedUndo('retro log', [entry], [], draft, at);
+  }, { eventKey: `kept:${item.id}` });
+  const settled = _accountingCoordinator?.snapshot().history.some(operation => operation.eventKey === `kept:${item.id}` && operation.phase === 'local-applied');
+  if (settled && item.held) await resolveAccountingHeld(item.id, 'logged-by-user');
+  else if (settled) dismissAccountingNotice(item.id);
+  if (accepted) { showToast(`Logged ${accountingSpanText(span)}`); scheduleRenderToday(); }
+  return accepted;
+}
+
 function renderTimeAckStatus(override = null) {
   renderOrdinaryProvisional();
   if (typeof renderFocusRecoveryStatus === 'function') renderFocusRecoveryStatus();
@@ -4476,6 +4756,7 @@ function renderTimeAckStatus(override = null) {
       : focusPaused ? 'Focus could not be stored. Its original event is held in this page; logging waits for recovery. Use Check now to retry.'
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
       : !accountingHasPending() && phoneUsageHasRequest() ? 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.'
+      : accountingSaving() ? 'Saving…'
       : 'Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.';
     const check = document.createElement('button');
     check.type = 'button'; check.className = 'btn sm ghost'; check.textContent = 'Check now';
@@ -4495,7 +4776,7 @@ function renderTimeAckStatus(override = null) {
     // (its guards refuse the newer account timer after fencing), so it is not offered here. Safety messages above win.
     let supersededStart = false, supersededId = null;
     try {
-      const queue = _accountingCoordinator?.snapshot().queue || [], head = queue[0], me = accountingIdentity();
+      const queue = (_accountingCoordinator?.snapshot().queue || []).filter(operation => !accountingHeld(operation)), head = queue[0], me = accountingIdentity();
       // Only a lone head of this device and account; any other held command keeps the generic recovery exactly as before.
       supersededStart = queue.length === 1 && !!me && head.device === me.device && head.uid === me.uid && (head.resolution === 'archive-unconfirmed-start' || head.input.ordinary?.kind === 'start' && head.phase === 'conflict'
           && head.reason === 'ordinary-timer-source-changed' && head.replannable === true && !head.proposal && !head.dependsOn);
@@ -4514,9 +4795,12 @@ function renderTimeAckStatus(override = null) {
         archive.disabled = true; archiveSupersededOrdinaryStart(supersededId);
       };
       el.append(archive);
-    } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand) el.append(keep);
+    } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand && accountingKeepServerOffered()) el.append(keep);
+    if (text.textContent === 'Saving…') { el.dataset.phase = 'saving'; check.remove(); keep.remove(); }
+    renderAccountingReview();
     return;
   }
+  renderAccountingReview();
   const op = override || (roomCode ? timeAckOpenOperation() : null);
   const unconfirmed = !!op && op.phase === 'unknown';
   const recheck = unconfirmed || (!!op && op.phase === 'accepted');
@@ -15214,7 +15498,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261120-storage-recovery-v2"></script>
+<script src="focus-mode.js?v=20261207-task065-m2"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
