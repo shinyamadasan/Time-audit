@@ -475,3 +475,35 @@ test('rebase: a never-sent Start whose basis changed only by a time-neutral Away
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${start.id}`)).toBeNull();
 });
 
+test('T3: the device that does not own the session stops it in one press; one entry from the original start; the owner stops its heartbeat', async ({ page, browser }) => {
+  const uid = 'm2_remote_stop', world = await emulator.fresh(rules);
+  const pcContext = await browser.newContext({ serviceWorkers: 'block' });
+  await pcContext.route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+  try {
+    const pc = await pcContext.newPage();
+    await open(pc, world, uid, { device: 'pc-device', at: T_TAP }); await pinned(pc);
+    expect(await pc.evaluate(() => _startTimer('Work'))).toBe(true);
+    await pc.waitForFunction(() => !!localStorage.getItem(accountLocalKey('ta3-heartbeat-ts')));
+    await open(page, world, uid, { device: 'phone-device', at: T_TAP + 25 * MIN }); await pinned(page);
+    await page.waitForFunction(() => running && currentTask === 'Work');
+    await page.evaluate(() => renderToday());
+    // The Today controls (Take over, and now Stop) sit in the household layout's secondary section: open it as a user would.
+    await page.evaluate(() => { const section = document.getElementById('household-secondary'); if (section) section.open = true; });
+    await expect(page.locator('#up-next[data-state=remote]')).toBeVisible();
+    const stop = page.locator('#today-action-stop');
+    await expect(stop).toBeVisible();
+    await expect(page.locator('#today-action-primary')).toHaveText('Take over');
+    await expect(page.locator('#today-action-sub')).toHaveText('Running on another device. Stop it here, or take over to keep tracking.');
+    await stop.click();
+    await page.waitForFunction(() => !running, null, { timeout: 20000 });
+    const server = { timer: await world.read(`rooms/uid_${uid}/timer`), entries: Object.values(await world.read(`rooms/uid_${uid}/entries`) || {}) };
+    expect(server.timer.running).toBe(false);
+    expect(server.entries).toEqual([expect.objectContaining({ activity: 'Work', tsStart: T_TAP, ts: T_TAP + 25 * MIN })]);
+    await pc.waitForFunction(() => !running, null, { timeout: 20000 });
+    await expect.poll(() => pc.evaluate(() => localStorage.getItem(accountLocalKey('ta3-heartbeat-ts')))).toBeNull();
+    for (const tab of [page, pc]) { await tab.reload(); await pinned(tab); }
+    expect(await page.evaluate(() => ({ running, queue: accountingCoordinator().snapshot().queue.length }))).toEqual({ running: false, queue: 0 });
+    expect(await pc.evaluate(() => ({ running, queue: accountingCoordinator().snapshot().queue.length }))).toEqual({ running: false, queue: 0 });
+    expect(Object.values(await world.read(`rooms/uid_${uid}/entries`))).toHaveLength(1);
+  } finally { await pcContext.close(); }
+});

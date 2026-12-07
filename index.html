@@ -5173,7 +5173,11 @@ async function resetTimer() {
 // ══════════════════════════════════════════════════════
 async function stopAndLog() {
   if (window._accountingLegacyLoadError) { timeAckBlocks('Stopping'); return false; }
-  if (ordinaryProvisionalState() || running && !awayActive && !breakActive && !captureAccountingFrame().focus) {
+  // TASK-065 T3: on the device that does not own a running (non-Focus) session, one press stops it: the staged Stop
+  // below logs the session from its confirmed start in the same CAS command that stops the server timer.
+  const remoteStop = !ordinaryProvisionalState() && running && !!timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId
+    && !awayActive && !breakActive && !captureAccountingFrame().focus && accountingAutoSettle();
+  if (!remoteStop && (ordinaryProvisionalState() || running && !awayActive && !breakActive && !captureAccountingFrame().focus)) {
     return captureOrdinaryTimer('stop');
   }
   if (timeAckBlocks('Stopping')) return false;
@@ -7993,7 +7997,10 @@ function renderRoutinePrompt() {
 
 function todayGuidedAction() {
   const remote = getActiveTimerOwnerSnapshot();
-  if (remote) return { title: `${remote.ownerName}: ${remote.task}`, sub: 'Running on another device.', button: 'Take over', action: 'takeOverActiveTimer()' };
+  // TASK-065 T3: a running non-Focus session owned by another device can also be stopped here in one press.
+  if (remote) return { title: `${remote.ownerName}: ${remote.task}`, button: 'Take over', action: 'takeOverActiveTimer()',
+    remoteStop: !remote.focus && accountingAutoSettle(),
+    sub: !remote.focus && accountingAutoSettle() ? 'Running on another device. Stop it here, or take over to keep tracking.' : 'Running on another device.' };
   if (typeof focusModeOn !== 'undefined' && focusModeOn) return { title: 'Focus session running', sub: getFocusTaskLabel(), button: 'Open focus', action: 'enterFocusMode()' };
   if (breakActive) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
   if (awayActive) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
@@ -8045,7 +8052,7 @@ function renderTodayActionStrip() {
     <button type="button" class="today-action-btn" id="today-action-primary" onclick="stopAndLog()">Stop</button>`;
   } else el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">${active ? 'Now' : 'Up next'}</div>
     ${nativeControls || free ? '' : `<div class="today-action-title" id="today-action-title">${esc(state.title.replace(/^Next: /, ''))}</div><div class="today-action-sub" id="today-action-sub">${esc(state.sub)}</div>`}</div>
-    ${nativeControls || free ? '' : `<button type="button" class="today-action-btn" id="today-action-primary" onclick="${state.action}">${esc(active ? state.button : state.button === 'Done' ? 'Done' : 'Start')}</button>`}`;
+    ${nativeControls || free ? '' : `${remote && state.remoteStop ? '<span style="display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap"><button type="button" class="today-action-btn" id="today-action-stop" onclick="stopAndLog()">Stop</button>' : ''}<button type="button" class="today-action-btn" id="today-action-primary" onclick="${state.action}">${esc(active ? state.button : state.button === 'Done' ? 'Done' : 'Start')}</button>${remote && state.remoteStop ? '</span>' : ''}`}`;
   document.getElementById('execution-options').hidden = active;
   document.getElementById('choose-work').hidden = free;
   const alternatives = shell.querySelector('.execution-alternatives');
