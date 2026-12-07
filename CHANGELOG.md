@@ -6356,3 +6356,80 @@ deviations:
     in both builds. Long-task ms to settled fell 91% (warm) / 89% (cold).
   - The realistic seed includes a Plan-by-Deadline revision 60 days old, an assumption: the owner's profile shows the
     streak walk, but the revision's real age is unknown.
+
+## TASK-065 — M2: self-recovering timer commands (branch: task-065-m2-self-recovery, 7e86d4a..)
+Builder: claude1 (owner-direct, delegated by the orchestrating Claude thread). Design: D:/ChronaSenseResearch/M2_DESIGN_20261207.md.
+commits: ae195b9 (TASKS entry), fb68ef7 (T1+T2), b17b697 (T3), the docs/CI commit after b17b697 (CI pins, gaps file, CODEMAP/DECISIONS/CHANGELOG/
+  TEST_REPORT/TASKS).
+changed:
+  - NEW timer-command.js (pure classifier, `globalThis.TimerCommand`, classic script loaded after accounting-command.js):
+    kind / domain / disjoint / landing (L-exact, L-id, N1, N2, N3, U) / sameSession / timeNeutral / uncoveredIntervals /
+    classify -> applied | rebase | superseded | held, or null for anything that is not a stale timer command (the
+    previous behaviour). Unit tests timer-command.test.js (15).
+  - accounting-command.js `createCoordinator`: optional `classify`, `domain`, `retain`, `settleProjection`. A stale
+    conflict / refused send / changed sealed basis is classified against the fresh read R:
+    - rebase: re-planned with the SAME op id and `at`, one CAS PATCH;
+    - superseded: original archived to IndexedDB and read back, then a durable marker (`resolution` + `evidence`), fence
+      (timeAckCancellations/<id>), re-read, `fenced-reconciled` with `settledWrites:{}`; resumes from the marker after a
+      kill/reload;
+    - held: archived first, then `hold` + `replannable:false`, kept in `queue`, never re-sent; drain skips it; a dependent
+      proceeds only when its domain is disjoint, else it is held (`held-predecessor`). `heldOriginal` rebuilds the exact
+      pre-hold record for the archive. New `resolveHeld(id, 'archived-by-user'|'logged-by-user')`. `submit` reports
+      `held` / `superseded` for the caller's own command.
+    Without `classify` (kill switch) the coordinator behaves exactly as 7e86d4a. Tests: timer-command-coordinator.test.js
+    (9, including 7e86d4a's coordinator run over an M2 envelope via vm).
+  - index.html (+ www/): coordinator wiring (`classifyAccountingCommand`, `retainAccountingOriginal`,
+    `projectSettledAccounting`, `accountingRebaseProven`, `rebaseAccountingInput`), `accountingHeld`,
+    `accountingAutoSettle` (kill switch localStorage `ta3-accounting-flag-no-auto-settle=1`), gates ignore held commands,
+    Q4 `scheduledSlotCoveredIn` (a covered delayed block is archived, not written), the review block `#accounting-review`
+    after `#time-ack-status` (notices, "Kept for review", "Log this time" / "Archive" / "Dismiss" with arm-and-confirm),
+    `logAccountingKept` (Q2: one retro entry, id = span end, event key `kept:<id>`, so a double tap or a second tab meets
+    the existing entry), `accountingSaving` ("Saving…" for an own in-flight press), `accountingKeepServerOffered` (Keep
+    server version withdrawn for ordinary and held timer heads; kept for generic heads, per design),
+    `renderOrdinaryProvisional` clears a stale "Tracking paused" line. T3: the Today action strip shows "Stop"
+    (`#today-action-stop`) beside "Take over" while another device runs a non-Focus session; `stopAndLog` then takes the
+    generic staged stop-and-log path. Script tags accounting-command / timer-command / focus-mode use
+    `?v=20261207-task065-m2`.
+  - focus-mode.js `restoreFocusProducer`: held commands are not part of the producer lineage.
+  - package.json: npm test runs the two new node suites; lint covers timer-command.js.
+  - Tests: NEW tests/accounting-stale-command.spec.js (10, mandatory). Updated existing mandatory assertions where the
+    intended behaviour changed (x2 users each): G5 (qualification-closure: the retained command now carries `hold` with
+    proof U and is shown in #accounting-review), G2-CV1 (same-end: hold reason `edit-source-changed`, review names
+    "Second same end"), O1 and 938 (staged-effects: Start archived / Stop held `predecessor-not-applied`; the 938 op now
+    settles local-applied with authority operation-landed). tests/accounting-superseded-start.spec.js (TASK-062) seeds
+    the kill switch so it keeps testing the pre-M2 path it was written for.
+  - scripts/cross-device-acceptance-gaps.json: `gaps: []`; the 5 former gaps (C1-2 x2, C1-5, C1-7 x2) moved to `closed`
+    (closedBy TASK-065); the C1-2 "Accounting is unconfirmed" observation gets its resolution ("Saving…").
+    scripts/ci-test-report.mjs reads CI_ACCEPTANCE_GAPS_FILE when set (tests only); ci-test-report.test.js keeps
+    exercising the waiver logic with a synthetic 2-gap list and adds a test on the committed (empty) list.
+  - .github/workflows/ci.yml: MANDATORY_SPECS + tests/accounting-stale-command.spec.js, MANDATORY_COUNT 533 -> 543;
+    `fetch-depth: 0` on the unit and accounting jobs (tests read 7e86d4a with git show); RELEASE_WEB_TREE ->
+    580afaf8d94d3f4c1065aa294021a0814fdba9a7be780ee207003faea8484169, RELEASE_BUNDLE_TREE ->
+    6e461fcff4fee099a19b5f884f1848ddfdbee869ba088e74825b451db6195fe7 (derived for b17b697; the method reproduces the
+    7e86d4a pins exactly). Rules SHA unchanged.
+  - Not changed: firebase.rules.json, auth, entry schema, doPing guard, _stopHeartbeat paths, crash-detection IIFE, INIT
+    restore order, clip/merge/computeGaps, _todayRenderKey, functions/ (accounting modules are not shared there).
+tests: see TEST_REPORT "TASK-065". Evidence: D:/ChronaSenseQualificationEvidence/20261207-task065/BUILD_EVIDENCE.md.
+blockers: none.
+deviations:
+  - T1 and T2 landed as one commit: the hold path shares the classification/archive steps with supersede.
+  - A Start overtaken by another device is always superseded (archived, Q1), never held, even when part of its time is
+    uncovered; the uncovered part is offered through the notice's "Log this time" (Q2). This is what empties the queue in
+    C1-7 and the phone fixture.
+  - Keep server version is still offered for a generic (non-timer, non-held) head, as the design scopes the withdrawal
+    to timer operations.
+  - A sub-minute "Log this time" entry records blockIntervalMin 1 (the field's minimum); tsStart/ts carry the exact span.
+  - "Exactly one entry on two devices": the review notices are per device (only the device that pressed sees its own
+    command), so the two-writer case is proven with two tabs of one device + the id dedupe (entry id = span end).
+  - T3 uses the Today action strip, not the active-device banner, which is hidden app-wide by CSS.
+  - The acceptance judge got an env override for its own tests only.
+risks:
+  - Rollback to 7e86d4a: a held Stop goes back to the pre-M2 conflict state there (visible, retained, nothing lost; Keep
+    server on 7e86d4a leaves it `captured-time-needs-resolution`, identical to 7e86d4a alone — proven by the baseline
+    test).
+  - `.today-action-btn` touch target is below 44 px (existing component, unchanged; the new Stop reuses it).
+  - End-to-end coverage gaps (unit-tested only): an owner ping in flight during a peer Stop (classifier tests), a held
+    command next to an entry edit / scheduled block / ping (coordinator disjoint-dependent test; the browser test covers a
+    new Start/Stop only), and the "offline" fault (classification needs a fresh read R, so offline never reaches it).
+  - Read-back mismatch is the same coordinator path as archive refused (`retainAccountingOriginal` returns false); it is
+    unit-tested through that path, not by corrupting IndexedDB in a browser.

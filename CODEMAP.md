@@ -24,6 +24,46 @@
 - Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
   real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
 
+## TASK-065 self-recovering timer commands (M2)
+
+Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill switch: localStorage
+`ta3-accounting-flag-no-auto-settle=1` restores the pre-M2 behaviour (no classifier; Keep server as before).
+- **`timer-command.js` (NEW, classic script after `accounting-command.js`, attaches `globalThis.TimerCommand`)**: pure,
+  no I/O. `kind(op)` (start/stop/resume/takeover/ping/automatic-log), `domain(op)` / `disjoint(a,b)` (paths a command
+  writes), `landing(op, R)` (L-exact / L-id / N1 never sent / N2 created entry absent / N3 revision slot taken / U),
+  `sameSession`, `auxNeutral`, `timeNeutral`, `basisOf`, `uncoveredIntervals(start, end, R)`, and
+  `classify(op, R, ctx)` → `{outcome: applied|rebase|superseded|held, reason, proof, span?, uncovered?, serverTimer}`
+  or `null` (not a stale timer command: previous behaviour). Unit tests: `timer-command.test.js`.
+- **`accounting-command.js` `createCoordinator`** gains options `classify`, `domain`, `retain`, `settleProjection`.
+  In `settleOne`: a stale conflict / refused send / sealed-basis change goes through `verdictFor` → rebase (re-plan
+  with `op.replan`), `settleStale` → `settleSuperseded` (archive + read back, durable marker
+  `resolution: archive-unconfirmed-start|superseded-command` + `evidence`, fence, re-read, `fenced-reconciled` with
+  `settledWrites:{}`; resumes from the marker) or `holdOperation` (archive first, then `hold` + `replannable:false`,
+  stays in `queue`; `heldOriginal` reconstructs the exact pre-hold record). `reclassifyHeld` (≤1/min). `drainLocked`
+  skips held commands; a dependent of a held command proceeds only when `disjointDomains`, else it is held
+  (`held-predecessor`). New public `resolveHeld(id, 'archived-by-user'|'logged-by-user')`. `submit` reports
+  `status: held|superseded` for the caller's own command. `HOLD_FIELDS`. Tests: `timer-command-coordinator.test.js`
+  (incl. 7e86d4a's coordinator over an M2 envelope).
+- **index.html, accounting section (~2916–3215)**: `accountingHeld`, `accountingAutoSettle` (kill switch);
+  `AccountingHistoryArchive.readOne`; `retainAccountingOriginal`, `projectSettledAccounting`,
+  `classifyAccountingCommand`, `accountingRebaseProven`, `rebaseAccountingInput`, `scheduledSlotCoveredIn` (Q4);
+  coordinator wiring; gates (`accountingHasPending`, `accountingPendingStop`, `ordinaryCaptureAllowed`,
+  `ordinaryCaptureSettles`, `ordinaryProvisionalState`, `timeAckBlocks`, `accountingCommandDependency`) ignore held
+  commands; scheduled-log prepare returns `superseded` when the slot is covered in R.
+- **index.html, status (~4556–4760, before `renderTimeAckStatus`)**: `accountingSaving` ("Saving…"),
+  `accountingKeepServerOffered`, `accountingCommandActivity` / `accountingCommandEntry` / `accountingCommandLabel`,
+  `accountingReviewItems`, `renderAccountingReview` (`#accounting-review`, created after `#time-ack-status` in
+  `#status-dock`), `accountingReviewButton`, `dismissAccountingNotice` (`ta3-accounting-dismissed:<owner>`),
+  `resolveAccountingHeld`, `logAccountingKept` (Q2: one retro entry, id = span end, event key `kept:<id>`).
+  `renderOrdinaryProvisional` clears its stale status line once the provisional command settled.
+- **T3 one-press Stop**: `todayGuidedAction` (remote branch, `remoteStop`) and `renderTodayActionStrip` show
+  `#today-action-stop` ("Stop") beside "Take over" for a running non-Focus session owned by another device (the
+  active-device banner stays hidden by CSS); `stopAndLog` (~5175) then takes the generic staged `stop-and-log` path
+  (logs from the confirmed start, CAS on the server timer) instead of refusing.
+- `focus-mode.js` `restoreFocusProducer`: held commands are not part of the producer lineage.
+- Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and
+  rollback against 7e86d4a served from git); `tests/accounting-superseded-start.spec.js` runs with the kill switch.
+
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 
 - `index.html` `<head>`: the **STARTUP TRUTH & PROFILE** script (right after the meta tags, before the main stylesheet)

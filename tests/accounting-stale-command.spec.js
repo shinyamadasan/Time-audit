@@ -325,6 +325,48 @@ test('a held Stop is durable, visible and blocks nothing; "Log this time" logs o
   await expect(page.locator('#accounting-review')).toBeHidden();
 });
 
+test('a held Stop resolved with "Archive" settles as superseded through the fence and writes no time', async ({ page }) => {
+  const uid = 'm2_held_archive', world = await emulator.fresh(rules);
+  const { stop, pcEntry, stopped } = await heldStop(page, world, uid);
+  await page.evaluate(() => renderTimeAckStatus());
+  const review = page.locator('#accounting-review');
+  await expect(review).toContainText('Kept for review.');
+  await review.getByRole('button', { name: 'Archive' }).click();
+  await review.getByRole('button', { name: 'Confirm archive' }).click();
+  await page.waitForFunction(id => !accountingCoordinator().snapshot().queue.some(op => op.id === id), stop.id, { timeout: 20000 });
+  const settled = (await envelope(page)).history.find(op => op.id === stop.id);
+  expect(settled).toMatchObject({ phase: 'fenced-reconciled', resolution: 'superseded-command', evidence: { disposition: 'archived-by-user', automatic: false } });
+  const archived = await page.evaluate(id => AccountingHistoryArchive.readOne(roomCode, id), stop.id);
+  expect({ ...archived, phase: stop.phase }).toMatchObject({ id: stop.id, input: stop.input });
+  expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBe(true);
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(stopped);
+  expect(Object.values(await world.read(`rooms/uid_${uid}/entries`))).toEqual([pcEntry]);
+  await expect(review).toBeHidden();
+  await expect(page.locator('#time-ack-status')).toBeHidden();
+});
+
+test('an own press in flight reads "Saving…" with no recovery actions, then clears when it lands', async ({ page }) => {
+  const uid = 'm2_saving', world = await emulator.fresh(rules);
+  await open(page, world, uid); await pinned(page);
+  let release; const gate = new Promise(resolve => { release = resolve; });
+  await page.route(restPattern(uid), async route => { if (route.request().method() === 'PATCH') await gate; await route.continue(); });
+  await page.evaluate(at => window.__setNow(at), T_TAP);
+  await page.evaluate(() => { window.__press = _startTimer('Saved work'); });
+  await expect.poll(async () => (await live(page)).length).toBeGreaterThan(0);
+  await page.evaluate(() => renderTimeAckStatus());
+  const status = page.locator('#time-ack-status');
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText('Saving…');
+  await expect(status).toHaveAttribute('data-phase', 'saving');
+  await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
+  await expect(status.getByRole('button', { name: 'Check now' })).toHaveCount(0);
+  release();
+  await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.length && !accountingCoordinator().captures(roomCode).length, null, { timeout: 20000 });
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(status).toBeHidden();
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, lastTask: 'Saved work', taskStartTime: T_TAP });
+});
+
 test('mixed builds and rollback: 7e86d4a reads what M2 wrote (archived and held), never re-sends a held command, and M2 resumes after', async ({ page }) => {
   const uid = 'm2_mixed', world = await emulator.fresh(rules);
   // M2 state: an archived Start in history (automatic settlement) and a held Stop in the queue.

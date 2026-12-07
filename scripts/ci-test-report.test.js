@@ -16,7 +16,14 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const JUDGE = path.join(HERE, 'ci-test-report.mjs');
-const record = JSON.parse(readFileSync(path.join(HERE, 'cross-device-acceptance-gaps.json'), 'utf8'));
+const committed = JSON.parse(readFileSync(path.join(HERE, 'cross-device-acceptance-gaps.json'), 'utf8'));
+// TASK-065 closed every committed gap. The judge's waiver rules are still proven, against a synthetic gap list passed
+// through CI_ACCEPTANCE_GAPS_FILE, for as long as the committed list is empty.
+const SYNTHETIC = committed.gaps.length ? null : { spec: committed.spec, gaps: [
+  { test: 'G1 synthetic gap scenario one', scenario: 'synthetic', failing: 'the synthetic gap assertion holds', observed: 'synthetic', milestone: 'none' },
+  { test: 'G2 synthetic gap scenario two', scenario: 'synthetic', failing: 'the second synthetic gap assertion holds', observed: 'synthetic', milestone: 'none' },
+] };
+const record = SYNTHETIC || committed;
 const SPEC = path.basename(record.spec);
 const MANDATORY = ['M1 synthetic mandatory scenario one', 'M2 synthetic mandatory scenario two', 'M3 synthetic mandatory scenario three'];
 
@@ -44,7 +51,8 @@ function judge(tests, count = tests.size) {
   const specs = [...tests].map(([title, result]) => ({ title, file: SPEC, tests: [result] }));
   writeFileSync(file, JSON.stringify({ suites: [{ title: SPEC, file: SPEC, specs, suites: [] }] }));
   const env = { ...process.env };
-  delete env.GITHUB_STEP_SUMMARY;
+  delete env.GITHUB_STEP_SUMMARY; delete env.CI_ACCEPTANCE_GAPS_FILE;
+  if (SYNTHETIC) { env.CI_ACCEPTANCE_GAPS_FILE = path.join(dir, 'synthetic-gaps.json'); writeFileSync(env.CI_ACCEPTANCE_GAPS_FILE, JSON.stringify(SYNTHETIC)); }
   const run = spawnSync(process.execPath, [JUDGE, 'acceptance', String(count), file], { encoding: 'utf8', env });
   return { status: run.status, out: `${run.stdout}${run.stderr}` };
 }
@@ -165,4 +173,20 @@ test('NEGATIVE: a skipped gap fails CI', () => {
   const tests = baseline();
   tests.set(firstGap.test, { status: 'skipped', results: [{ status: 'skipped', errors: [] }] });
   assert.equal(judge(tests).status, 1);
+});
+
+test('the COMMITTED gap list: every entry is pinned; with no gaps, an all-passing report passes and any failure blocks', () => {
+  for (const gap of committed.gaps) assert.ok(typeof gap.failing === 'string' && gap.failing.trim(), gap.test);
+  const file = path.join(dir, 'committed-report.json'), run = tests => {
+    const specs = [...tests].map(([title, result]) => ({ title, file: SPEC, tests: [result] }));
+    writeFileSync(file, JSON.stringify({ suites: [{ title: SPEC, file: SPEC, specs, suites: [] }] }));
+    const env = { ...process.env }; delete env.GITHUB_STEP_SUMMARY; delete env.CI_ACCEPTANCE_GAPS_FILE;
+    return spawnSync(process.execPath, [JUDGE, 'acceptance', String(tests.size), file], { encoding: 'utf8', env }).status;
+  };
+  const all = new Map(MANDATORY.map(title => [title, passing()]));
+  assert.equal(run(all), 0);
+  if (!committed.gaps.length) {
+    all.set(MANDATORY[0], { status: 'unexpected', results: [failedAttempt('anything')] });
+    assert.notEqual(run(all), 0);
+  }
 });

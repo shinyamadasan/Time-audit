@@ -86,7 +86,8 @@ if (mode === 'required') {
       : 'None of the recorded known failures in these specs failed in this report.', '',
     ...critical.map(key => `- UNMET ACCEPTANCE: ${key}`), '');
 } else {
-  const record = JSON.parse(readFileSync(new URL('./cross-device-acceptance-gaps.json', import.meta.url), 'utf8'));
+  // CI_ACCEPTANCE_GAPS_FILE is for the judge's own self-test only (a synthetic gap list once every real gap closed).
+  const record = JSON.parse(readFileSync(process.env.CI_ACCEPTANCE_GAPS_FILE || new URL('./cross-device-acceptance-gaps.json', import.meta.url), 'utf8'));
   const gaps = new Map(record.gaps.map(gap => [gap.test, gap]));
   // A gap without its recorded failing assertion would waive any failure, so the list itself is invalid.
   const unpinned = record.gaps.filter(gap => typeof gap.failing !== 'string' || !gap.failing.trim()).map(gap => gap.test);

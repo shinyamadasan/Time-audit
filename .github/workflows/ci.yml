@@ -19,7 +19,9 @@ defaults:
     shell: bash
 
 env:
-  # Existing 490 accounting cases, six retained-source/second-device sync regressions and 37 TASK-062 superseded-Start cases.
+  # Existing 490 accounting cases, six retained-source/second-device sync regressions, 37 TASK-062 superseded-Start cases
+  # and 8 TASK-065 stale-command cases (phone-shape first load, Log this time, held Stop, rebase, one-press Stop,
+  # mixed builds and rollback vs 7e86d4a).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -33,7 +35,8 @@ env:
     tests/accounting-first-start-upgrade.spec.js
     tests/legacy-second-device-sync.spec.js
     tests/accounting-superseded-start.spec.js
-  MANDATORY_COUNT: 533
+    tests/accounting-stale-command.spec.js
+  MANDATORY_COUNT: 543
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -48,8 +51,10 @@ env:
   # TASK-063 cache token: index.html only (storage.js + governed group ?v= -> 20261206-task063-m1); was web 112923f3..., bundle f539603c... at 07d1bf0.
   # TASK-064 (54fa2eb): personal-day-boundary-model.js, plan-tomorrow-model.js, calendar-plan-repository.js + governed ?v= -> 20261206-task064-m1; was web 2db8a4b7..., bundle 577b72f8... at c0f1b76.
   # TASK-064 review fix (ba865c5): calendar-plan-repository.js only (lossless read copies); was web b17a99bf..., bundle 6d6c8ef0... at 54fa2eb.
-  RELEASE_WEB_TREE: 1cd261f00572ae7cd69a7baa3f06a8d5b697d475a8f8aa3eaf77c96a45cbffae
-  RELEASE_BUNDLE_TREE: 6682cbedde8d48d8c0744b12746247bde4c59e3799a46c3cd13b009500e346f1
+  # TASK-065 (b17b697): timer-command.js added; accounting-command.js, focus-mode.js, index.html (+ ?v= 20261207-task065-m2
+  # on those three) changed, root and www/; was web 1cd261f0..., bundle 6682cbed... at 7e86d4a (same method reproduces both). Rules unchanged.
+  RELEASE_WEB_TREE: 580afaf8d94d3f4c1065aa294021a0814fdba9a7be780ee207003faea8484169
+  RELEASE_BUNDLE_TREE: 6e461fcff4fee099a19b5f884f1848ddfdbee869ba088e74825b451db6195fe7
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
@@ -60,6 +65,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # TASK-065: timer-command-coordinator.test.js loads 7e86d4a's coordinator from git (mixed builds)
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -118,6 +125,8 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # TASK-065: accounting-stale-command.spec.js serves 7e86d4a's runtime from git (mixed builds, rollback)
       - uses: actions/setup-node@v4
         with:
           node-version: 22

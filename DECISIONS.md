@@ -1189,3 +1189,20 @@ TASK-063 A1 keeps the last 20 measured launches (performance marks, long-task co
 **Rollback:** builds without TASK-063 ignore both the database and the hint key. Nothing account-scoped or synced is written, so no migration is needed either way.
 
 ---
+
+## 49. A stale timer command is classified against the server when it is sent, never re-run against its tap-time basis (December 7, 2026, TASK-065)
+
+The sync trap (M2 design §1): an ordinary timer command froze its compare-and-set basis at tap time, so after any other device's change its conflict could never clear, and every dependent waited behind it. M2 re-reads the server (R) and classifies the command once, by what R proves (`timer-command.js` `classify`):
+
+- **Applied** — its own write is on the server (L-exact, or its op id on a patched path; an RTDB multi-path PATCH is atomic). Settled as applied, never re-sent.
+- **Rebase** — never sent (N1) and the change was time-neutral, or the same session changed only by pings. Re-planned on R with the same op id, `at` and intent; only the CAS basis moves.
+- **Superseded** — proven overtaken (a never-sent Start, a Stop of a session another device already logged, a scheduled block whose slot R already covers, Q4). Archived to IndexedDB and read back, marked, fenced, settled `fenced-reconciled` with `settledWrites:{}` and a visible notice; it writes nothing else.
+- **Held** — anything ambiguous. Archived first, then kept in the queue with `hold` (a conflict the previous build never re-sends), shown in the review list, skipped by drain, dependency chaining (unless the dependent's paths are disjoint) and UI gates. Resolved by "Log this time" (Q2, one retro entry for the part no confirmed session covers) or "Archive".
+
+**Why classification at send time.** Every rule above needs R; the tap-time view is exactly what went stale. Every "not landed" proof is independent of clocks (N1/N2/N3), and every clock-dependent case defaults to Held, which is visible and loses nothing.
+
+**Boundaries:** confirmed entries are never deleted or rewritten by M2; time is never converted into an entry automatically; "Keep server version" is not offered while the head is an ordinary timer command; Focus, recovery and legacy commands keep their previous behaviour. Kill switch: `ta3-accounting-flag-no-auto-settle=1`.
+
+**Rollback:** 7e86d4a reads every M2 envelope (it ignores `hold`, `resolution` and `evidence`; held commands are `replannable:false` conflicts it never re-sends). On 7e86d4a a held command is back in the pre-M2 trap (visible, nothing lost; its Keep server keeps a Stop with captured time for resolution), and rolling forward resolves it.
+
+---

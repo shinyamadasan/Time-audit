@@ -4829,3 +4829,65 @@ pins: RELEASE_WEB_TREE b17a99bf…, RELEASE_BUNDLE_TREE 6d6c8ef0… for 54fa2eb.
 - Should-fix (plan-tomorrow-model.js outside the import map): accepted, not changed. sw.js caches audio only, so the
   unversioned module is refreshed by normal HTTP revalidation (GitHub Pages max-age=600, ~10 min); the old copy is
   behaviour-identical (proved by the mixed-version runs in the review), only slower until then.
+
+## TASK-065 · 2026-12-07 · M2 self-recovering timer commands (base 7e86d4a, runtime b17b697)
+Builder: claude1. TMP/TEMP=D:/t. Evidence: D:/ChronaSenseQualificationEvidence/20261207-task065/ (BUILD_EVIDENCE.md).
+unit (node --test --test-reporter=tap):
+  - timer-command.test.js 15/15: phone shape superseded with proof N1 and its span covered; uncovered offline Start
+    superseded with its uncovered part; 87be0b4 time-neutral Away/Break re-stamp rebases; an ACTIVE Away elsewhere is
+    not time-neutral; only stale reasons are classified (else null); landing L/N1/N2/N3; C1-5 loser N3; Stop rules
+    (same-session pings rebase, peer Stop of the same session supersedes, else held); chained Stop after an unapplied
+    Start held with span; entry edit on a changed record held; owner ping/auto-log after a peer Stop (covered ->
+    superseded, else held, own session -> null); domain/disjointness; sameSession; uncoveredIntervals; I1 property.
+  - timer-command-coordinator.test.js 9/9: superseded order (archive + read back, marker, fence, fenced-reconciled, no
+    timer/entry write); archive refused and capability unproven -> unchanged conflict (no evidence, no fence, no send);
+    fence unconfirmed -> marker kept and a NEW coordinator resumes to exactly one settlement; held kept in queue, never
+    sent, drain skips it, disjoint dependent settles, overlapping dependent held; held with archive refused -> record
+    unchanged; resolveHeld (Archive through the fence; Logged needs its kept:<id> log; archived copy byte-equal to the
+    original); kill switch = pre-M2; 7e86d4a's accounting-command.js (git show, vm) reads an M2 envelope with superseded
+    history + a held command and never sends, cancels or re-plans the held command.
+  - scripts/ci-test-report.test.js 17/17 (waiver logic via a synthetic 2-gap list; committed list is empty).
+gates:
+  - npm test exit 0: node:test 2639 tests, 2638 pass, 0 fail, 1 skipped (7e86d4a baseline 2614 / 2613 / 0 / 1; +25 = 15
+    + 9 new + 1 judge test). Log: npm-test-tap.log.
+  - lint 0 errors, 173 warnings (baseline 172). The one new warning: focus-mode.js `'accountingHeld' is not defined`, a
+    cross-script global of the existing kind (same as its other index.html globals).
+  - www parity OK (113-file closure byte-identical).
+  - Mandatory accounting suite (13 specs incl. the new one, as CI): 541/541 on b17b697, `required 541` exit 0
+    (mandatory-final.log/json, 31.7 min). Two tests were then added to the new spec (Archive, Saving…): the spec alone
+    10/10, then 20/20 with --repeat-each=2 (stale-command-10.log, stale-command-repeat.log). MANDATORY_COUNT is 543;
+    hosted CI runs the full 543.
+  - tests/cross-device-acceptance.spec.js, 3 consecutive runs on b17b697, judged with `acceptance 18` against the empty
+    gaps list: 18/18 passed on each run, judge "Cross-device acceptance: met", 0 gaps, exit 0 (acceptance-run{1,2,3}.*).
+  - CROSS_DEVICE_REF=7e86d4a rehearsal (same scenarios, base build): 13 passed, 5 failed = exactly C1-2 stop phone->pc,
+    C1-2 stop pc->phone, C1-5 simultaneous start, C1-7 stale phone, C1-7 stale pc (ref-7e86d4a.log). So the 5 closures
+    are caused by this change, not by harness drift.
+  - tests/startup-truthful-signin.spec.js 7/7, `required 7` exit 0 (acceptance job).
+  - tests/accounting-superseded-start.spec.js (TASK-062) with the kill switch: 37/37.
+new browser tests (tests/accounting-stale-command.spec.js, 10, x1 user, mandatory):
+  1. phone's exact stuck shape, FIRST LOAD (fixture written by the app with the kill switch on, flag removed, reload):
+     Start fenced-reconciled / archive-unconfirmed-start, evidence.originalOperation byte-equal, IndexedDB copy equal,
+     fence true, blocks created once or archived as covered (Q4), queue empty, no unconfirmed/paused banner, notice names
+     "Work" and the Start time, confirmed entries byte-identical, no Log button (covered).
+  2. uncovered offline Start: archived, "Log this time" (arm + confirm) writes exactly one entry on double tap and from a
+     second tab.
+  3. held Stop: durable across reload, archived original, server untouched, review text with span and uncovered part,
+     no #time-ack-status, no Keep server, no legacy load error; a new Start/Stop works while held; Log this time logs the
+     uncovered 15 min once and the held Stop settles (logged-by-user, fenced).
+  3b. held Stop + "Archive" (arm + confirm): fenced-reconciled / superseded-command / archived-by-user, archived copy
+     equal, server timer and entries untouched, review cleared.
+  3c. own press in flight (PATCH held): #time-ack-status reads exactly "Saving…" (data-phase saving), no Check now / Keep
+     server; clears once it lands.
+  4. mixed builds + rollback: 7e86d4a (served from git show) loads what M2 wrote (archived + held), never re-sends the
+     held Stop; Keep server on 7e86d4a -> captured-time-needs-resolution; roll forward -> Log this time settles it.
+  5. baseline: 7e86d4a alone ends the same overtaken Stop in the same retained state.
+  6. a phone shape settled by M2 loads in 7e86d4a with no recovery prompt, archived Start intact.
+  7. rebase (87be0b4 shape): the Start lands with its own op id and tap time, one PATCH, aux baseRevision = peer
+     revision.
+  8. T3: on the non-owning device the action strip shows Stop; one press -> exactly one entry from the original start;
+     the owner's heartbeat key is cleared.
+updated mandatory assertions (behaviour intentionally changed, x2 users): G5, G2-CV1, O1, 938 — see CHANGELOG.
+UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and .today-action-btn reused, no new tokens):
+  contrast unchanged (existing classes); labels plain ("Log this time", "Archive", "Dismiss", "Stop"); every action
+  gives feedback (arm -> confirm label, toast); destructive Archive is confirmed; layout wraps (flex-wrap) at 360 px;
+  FAIL (pre-existing): .today-action-btn is below 44 px. Rendered checks on real devices: pending human.

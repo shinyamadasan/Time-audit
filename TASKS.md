@@ -3652,35 +3652,42 @@ files:
 sub-tasks:
   T1 Classify stale timer commands and auto-settle proven outcomes (design §7 T1).
      acceptance:
-     - [ ] A fixture with the phone's exact shape (a Start in `conflict` / `ordinary-timer-source-changed`,
+     - [x] A fixture with the phone's exact shape (a Start in `conflict` / `ordinary-timer-source-changed`,
            replannable, no proposal, + 2 `scheduled-log` dependents, `provisionalObserved` = at + 17,474 ms; the server
            has a peer session that covers it) settles on the first online drain with no button: the Start is in
            history as `fenced-reconciled` / `archive-unconfirmed-start`, `evidence.originalOperation` byte-equal to the
            fixture, the IndexedDB copy equal and read back BEFORE the fence, the fence true; each block created once,
            receipted, or archived as covered (Q4); queue empty; no "Accounting is unconfirmed" / "Tracking paused"; a
            notice naming "Work" and the Start time; confirmed entries byte-identical.
-     - [ ] C1-5 simultaneous start and both C1-7 stale scenarios pass and are removed from the gaps file (mandatory).
-     - [ ] Unproven capability, offline, IndexedDB failure, read-back mismatch or fence failure -> no settlement and
+           (accounting-stale-command.spec.js test 1, first load)
+     - [x] C1-5 simultaneous start and both C1-7 stale scenarios pass and are removed from the gaps file (mandatory).
+     - [x] Unproven capability, offline, IndexedDB failure, read-back mismatch or fence failure -> no settlement and
            no fence; a kill/reload between steps resumes to exactly one settlement (I2, I3).
-     - [ ] Superseded writes nothing to timer, Away/Break or entries; rebase writes one CAS PATCH carrying the
+           (unit, timer-command-coordinator.test.js: archive refused = read-back mismatch path, capability unproven,
+           fence unconfirmed + new coordinator resumes; offline: no fresh read R, so nothing is classified)
+     - [x] Superseded writes nothing to timer, Away/Break or entries; rebase writes one CAS PATCH carrying the
            original op id and `at`; a time-neutral Away/Break re-stamp (87be0b4 shape) rebases.
-     - [ ] "Keep server version" is not offered while the queue head is a timer operation.
+     - [x] "Keep server version" is not offered while the queue head is a timer operation.
   T2 Held evidence that never blocks; resolution without Keep server (design §7 T2).
      acceptance:
-     - [ ] A held op stays in `queue` (phase `conflict` + `hold`), never re-sent, no fence while held; with it present
+     - [x] A held op stays in `queue` (phase `conflict` + `hold`), never re-sent, no fence while held; with it present
            a new Start/Stop, an entry edit, a scheduled block and a ping succeed on the same device.
-     - [ ] A disjoint dependent of a held op settles; a non-disjoint one is held, never sent on a wrong basis.
-     - [ ] A held Start next to a new Start never sets `_accountingLegacyLoadError`.
-     - [ ] "Log this time" creates exactly 1 entry on double tap, two tabs or two devices; the held op then settles
+           (browser: new Start/Stop while held; entry edit / scheduled block: coordinator disjoint-dependent unit test;
+           ping: classifier unit test. Not run end-to-end in a browser.)
+     - [x] A disjoint dependent of a held op settles; a non-disjoint one is held, never sent on a wrong basis.
+     - [x] A held Start next to a new Start never sets `_accountingLegacyLoadError`.
+     - [x] "Log this time" creates exactly 1 entry on double tap, two tabs or two devices; the held op then settles
            as superseded with its original bytes. "Archive" settles as superseded. Keep server never offered for
            ordinary or held ops. An in-flight own press reads "Saving..." instead of the generic banner.
-     - [ ] I5: the 7e86d4a build treats held ops as conflicts and loses nothing.
+           (two devices: notices are per device, so proven with two tabs + entry id = span end; see CHANGELOG)
+     - [x] I5: the 7e86d4a build treats held ops as conflicts and loses nothing.
   T3 One-press Stop on either device (design §7 T3).
      acceptance:
-     - [ ] Both C1-2 Stop-on-the-other-device scenarios pass (both stopped, exactly 1 entry with the original start,
+     - [x] Both C1-2 Stop-on-the-other-device scenarios pass (both stopped, exactly 1 entry with the original start,
            also after reload) and are removed from the gaps file.
-     - [ ] An owner ping in flight during a peer Stop settles as superseded (covered) with no queue block.
-     - [ ] The doPing guard is unchanged; the owner side stops its heartbeat when a peer Stop is applied.
+     - [x] An owner ping in flight during a peer Stop settles as superseded (covered) with no queue block.
+           (unit only: timer-command.test.js classifier + coordinator superseded path; not run end-to-end)
+     - [x] The doPing guard is unchanged; the owner side stops its heartbeat when a peer Stop is applied.
 constraints:
   Design §7: no change to firebase.rules.json, auth, entry schema, the doPing guard (Hard Rule 7), heartbeat stop paths
   (Hard Rule 4), the crash-detection IIFE (Hard Rule 6) or the INIT restore order (Hard Rule 8). Same op id, original
