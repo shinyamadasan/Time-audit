@@ -166,3 +166,21 @@ test('a sink that a new walk passes through is folded and never receives new ids
   assert.ok(Object.values(after.droppedIds).every(target => live.has(target)), 'every dropped id names a live checkpoint');
   assert.equal(after.history.filter(op => op.id.endsWith('-sink')).length, 1, 'one sink');
 });
+
+test('TASK-065 rework: an automatically archived (superseded) record with loggable time is never cut; its neighbours are', async () => {
+  const storage = quotaStorage();
+  const evidence = { v: 1, originalOperation: record(3, { phase: 'conflict' }), automatic: true,
+    classification: { outcome: 'superseded', reason: 'start-overtaken', span: [1, 2], gaps: [[1, 2]] } };
+  seed(storage, 100, state => {
+    Object.assign(state.history[2], { phase: 'fenced-reconciled', resolution: 'archive-unconfirmed-start', evidence });
+    Object.assign(state.history[4], { phase: 'fenced-reconciled', resolution: 'superseded-command', evidence: { ...evidence, automatic: false } });
+  });
+  const before = JSON.stringify(envelope(storage).history.filter(op => op.resolution));
+  const c = coordinator(storage);
+  await hydrate(c); await hydrate(c);
+  const state = envelope(storage), dropped = Object.keys(state.droppedIds || {});
+  assert.ok(dropped.length >= 25, `the cut ran: ${dropped.length}`);
+  assert.ok(!dropped.includes(id(3)) && !dropped.includes(id(5)));
+  assert.equal(JSON.stringify(state.history.filter(op => op.resolution)), before);
+  assert.ok(!c.offered.includes(id(3)) && !c.offered.includes(id(5)));
+});

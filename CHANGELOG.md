@@ -6438,3 +6438,47 @@ risks:
     second command is never applied over the first. Seen once in hosted CI (run 47890895209, coalesced variant).
   - Read-back mismatch is the same coordinator path as archive refused (`retainAccountingOriginal` returns false); it is
     unit-tested through that path, not by corrupting IndexedDB in a browser.
+
+### TASK-065 rework — independent review CHANGES REQUIRED (D:/ChronaSenseQualificationEvidence/20261207-task065-review/REVIEW_REPORT.md)
+commits: 0ebfb36 (runtime + unit tests + www mirror), e1d6040 (browser regressions, CI count and pins), docs commit after.
+changes:
+  - MF1 byte-exact archive: `retain(owner, record, slot)` returns the copy READ BACK; `archived()` compares JSON bytes
+    (`exactCopy`). The exact original is written to its own IndexedDB slot (`<owner>\u0000original\u0000<id>`,
+    `putOriginal`/`readOriginal`) before ANY automatic change: settle as superseded, hold, rebase (sealed-unsent and
+    conflict paths) and adopt-as-applied. Mismatch, IndexedDB error or a failed read: nothing changes. An inspect failure
+    leaves a conflict/unknown command byte-identical.
+  - MF2 proof: Start/Resume/Takeover archived only when N1/N2/N3 AND `peerOvertook` (newer timer revision, another op id,
+    another device as writer); otherwise held (`outcome-unknown`, `not-overtaken-by-peer`). No seam tolerance: all gaps
+    (`gapsIn`) are kept; a Stop with any gap is held with them. Loggable review items never age out (the 7-day filter
+    applies only to notices without loggable time) and are shown after a device-id change (uid + owner match).
+  - MF3 send-time re-check: "Log this time" stages `keptLog` input; `prepareKeptLog` checks R under the account lock and
+    archives the log (`kept-span-covered`) on any overlap; `auditAccountingWrite` records concurrent coverage after the
+    ACK and the review list shows it. `resolveLogged`: a held command is `logged-by-user` only when a fresh read shows its
+    span covered; it resumes after a reload from the `kept:<id>:` receipt. Post-fence coverage `recheck` on settled
+    records.
+  - MF4 one-press Stop: `stopAndLog` -> `stopRemoteSession` (press-time refusal when the clock is behind the session
+    start; entry built for any positive duration) with `inputExtra.remoteStop`; `prepareRemoteStop` re-plans from R at
+    send time (current start after an auto-log, same CAS PATCH as the timer stop) or holds (`stop-endpoint-before-session`,
+    `session-changed`, `session-paused`, `stop-span-covered`, `stop-endpoint-taken`). Sealed-unsent commands whose
+    basis moved are re-planned (new handler) instead of trapped.
+  - MF5 Q4: `scheduledSlotCoveredIn` archives when confirmed non-scheduled work covers the whole slot, or when template
+    entries cover >= 50 % measured as a union (`accountingUnionWithin`); otherwise writes.
+  - MF6: `accountingKeepServerEligible` (Focus or non-timer only; kill switch restores pre-M2 except held/settling);
+    `timeAckUserAction('keep-server', headId)` re-checks at press time; `coordinator.cancel` refuses held, settling and
+    non-`cancellable` heads; a non-Focus timer server-source conflict is held (`timer-command-conflict`).
+  - MF7: `household-my-day.js` timer card shows Stop (`#household-timer-stop`) beside Take over for a remote non-Focus
+    session; 44 px card buttons (`household-my-day.css`); review buttons 44 px.
+  - Cache tokens -> 20261207-task065-m2r (accounting-command.js, timer-command.js, household-my-day.js/.css); www/
+    mirrored; CI MANDATORY_COUNT 565, pins web 1020ad1a…, bundle 0d9a15aa… (0ebfb36); CODEMAP, DECISIONS #49 rework.
+tests: TEST_REPORT "TASK-065 rework". Evidence: BUILD_EVIDENCE.md "Rework".
+deviations:
+  - The earlier deviation "Keep server version is still offered for a generic (non-timer, non-held) head" stands only
+    for non-timer heads; every timer head (ordinary, one-press Stop, switch, Away/Break, ping, auto-log, takeover) except
+    Focus is excluded.
+  - Per-fix commits were not practical: the seven fixes share the archive, coverage and classification paths. Each
+    must-fix maps to the runtime commit 0ebfb36 and named tests (BUILD_EVIDENCE.md "Rework").
+risks:
+  - A peer's manual entry written in the sub-second window between this device's read and its PATCH is detected after
+    the ACK and shown, not prevented (a timer guard would refuse the owner's pings). DECISIONS #49.
+  - Gaps under 1 s are evidence only, not "Log this time". Sub-minute entries show as 1 minute in minute-based outputs
+    (insights maps, focus wallet); the entry keeps exact tsStart/ts (DECISIONS #49).

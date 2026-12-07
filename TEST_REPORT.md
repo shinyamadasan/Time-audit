@@ -4901,3 +4901,19 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   contrast unchanged (existing classes); labels plain ("Log this time", "Archive", "Dismiss", "Stop"); every action
   gives feedback (arm -> confirm label, toast); destructive Archive is confirmed; layout wraps (flex-wrap) at 360 px;
   FAIL (pre-existing): .today-action-btn is below 44 px. Rendered checks on real devices: pending human.
+
+## TASK-065 rework · 2026-12-07 · independent review must-fix 1–7 (runtime 0ebfb36, tests e1d6040)
+- Unit: timer-command.test.js + timer-command-coordinator.test.js 41/41; accounting-archive-settled.test.cjs 7/7 (new:
+  automatically archived records with loggable time are never cut).
+- tests/accounting-stale-command.spec.js: 32/32 on 0ebfb36 (10 existing + 22 new).
+- Same 22 new tests with `M2_RUNTIME_REF=c7c78ce` (c7c78ce's runtime served as the new build): every MF test fails at the
+  reviewed defect; the 2 SF tests for the kill switch and "beside a held Stop" pass there too (coverage, not
+  regressions). Logs: rework-c7c78ce-*.log in the evidence folder.
+- npm test: exit 0, 2,655 pass, 0 fail. Lint: 0 errors (173 warnings, unchanged). www/ parity OK.
+- tests/cross-device-acceptance.spec.js: 18/18, `acceptance 18` judge exit 0 — C1-2 stop phone->pc and pc->phone, C1-5
+  simultaneous stop, C1-7 stale phone and stale pc all pass (gap list empty, all mandatory).
+- Mandatory accounting suite (MANDATORY_SPECS, 565): see BUILD_EVIDENCE.md "Rework" (rework-mandatory-judge.txt).
+- Release pins re-derived for 0ebfb36 with the documented method (reproduces c7c78ce's pins exactly): web 1020ad1a…,
+  bundle 0d9a15aa…, rules 93f0a774… unchanged.
+- UI quick checks (ui-design tier 1, existing `.btn` on the My Day card): Stop beside Take over at 360 px, height ≥ 44 px,
+  no horizontal scroll, screenshot my-day-remote-stop-360.png (T3 test output). Real devices: pending human.

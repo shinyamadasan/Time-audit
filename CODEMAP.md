@@ -61,8 +61,34 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   active-device banner stays hidden by CSS); `stopAndLog` (~5175) then takes the generic staged `stop-and-log` path
   (logs from the confirmed start, CAS on the server timer) instead of refusing.
 - `focus-mode.js` `restoreFocusProducer`: held commands are not part of the producer lineage.
+- **Rework after independent review (must-fix 1–7)**:
+  - `timer-command.js`: `peerOvertook(op, R, basis)` (Q1 proof: newer timer revision, another op id, written by another
+    device), `gapsIn(span, R)` (every gap, no tolerance), `isFocus`; `classify` returns `gaps` (all) + `uncovered`
+    (longest). Start/Resume/Takeover: archived only if N1/N2/N3 AND `peerOvertook`; otherwise held
+    (`outcome-unknown`, `not-overtaken-by-peer`). A server-source conflict of a non-Focus timer command is held
+    (`timer-command-conflict`), never a Keep-server conflict.
+  - `accounting-command.js` `createCoordinator` options `uncovered(span, R)`, `audit(R, op)`, `cancellable(op)`;
+    `retain(owner, record, slot)` returns the copy READ BACK and `archived()` compares it byte for byte (`exactCopy`).
+    The exact original goes to its own slot (`'original'`) before any automatic change (settle, hold, rebase,
+    applied-adopt). `resolveLogged` (held command → `logged-by-user` only when its span is covered on a fresh read;
+    resumes after a crash via `keptEvent`), post-fence coverage `recheck`, post-ACK `audit`; `cancel` refuses held,
+    settling and non-`cancellable` heads.
+  - index.html accounting section (~3086–3336): `AccountingHistoryArchive.putOriginal/readOriginal` (key
+    `<owner>\u0000original\u0000<id>`, owner index `<owner>\u0000original`); `accountingUnionWithin`,
+    `accountingCoverageRaw` (the one coverage rule), `scheduledSlotCoveredIn` (Q4: full tracked-work coverage, else
+    template union ≥ 50 %), `prepareKeptLog`, `prepareRemoteStop` (one-press Stop planned from R at send time),
+    `auditAccountingWrite`.
+  - index.html status (~4722–4960): `accountingKeepServerEligible` (Focus or non-timer only; re-checked in
+    `timeAckUserAction(kind, headId)`), `accountingLocalCoverage`, `accountingGapsNow` (`ACCOUNTING_KEPT_MIN_MS`),
+    `accountingReviewItems` (held, audit, automatic notices; loggable items never age out), `logAccountingKept`
+    (one entry per current gap, `inputExtra.keptLog`).
+  - index.html `stopAndLog` (~5384) → `stopRemoteSession` (~5433) for a session owned by another device
+    (`inputExtra.remoteStop`).
+  - `household-my-day.js` timer card: `#household-timer-stop` ("Stop") beside "Take over" for a remote non-Focus
+    session (`guided.remoteStop`); `household-my-day.css` 44 px card buttons.
 - Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and
-  rollback against 7e86d4a served from git); `tests/accounting-superseded-start.spec.js` runs with the kill switch.
+  rollback against 7e86d4a served from git; `MF1`–`MF6` and `SF` rework regressions, `M2_RUNTIME_REF=<ref>` serves
+  another ref's runtime to prove they fail there); `tests/accounting-superseded-start.spec.js` runs with the kill switch.
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 

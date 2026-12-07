@@ -3703,6 +3703,10 @@ test steps:
   suite (CI MANDATORY_SPECS + the new spec); tests/cross-device-acceptance.spec.js judged as CI does (gaps removed only
   when passing); CROSS_DEVICE_REF=7e86d4a mixed-build and rollback rehearsal; hosted CI on task-065-m2-self-recovery.
   Evidence: D:/ChronaSenseQualificationEvidence/20261207-task065/BUILD_EVIDENCE.md.
+rework:
+  2026-12-07 independent review CHANGES REQUIRED (20261207-task065-review/REVIEW_REPORT.md, must-fix 1–7). Fixed in
+  0ebfb36 (runtime) with regressions in e1d6040; each must-fix -> commit + test in BUILD_EVIDENCE.md "Rework". Status
+  back to review after hosted CI.
 
 <!-- Paste new tasks above this line. -->
 
