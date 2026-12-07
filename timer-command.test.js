@@ -65,10 +65,11 @@ test('a time-neutral Away/Break re-stamp (87be0b4 shape) rebases a never-sent St
   assert.equal(verdict.proof, 'N1');
 });
 
-test('an ACTIVE Away started elsewhere is not time-neutral: the Start is superseded, never rebased', () => {
+test('an ACTIVE Away started elsewhere is not time-neutral: the Start is never rebased, and with its timer unchanged it is held', () => {
   const basis = stoppedTimer(5);
   const raw = { timer: basis, awayState: stamp(null, { active: true, ownerRoom: OWNER, startedAt: AT - 1000 }, 'op_away_00001') };
-  assert.equal(T.classify(phoneStart(basis), raw, { reason: 'ordinary-auxiliary-source-changed' }).outcome, 'superseded');
+  const verdict = T.classify(phoneStart(basis), raw, { reason: 'ordinary-auxiliary-source-changed' });
+  assert.equal(verdict.outcome, 'held'); assert.equal(verdict.reason, 'not-overtaken-by-peer');
 });
 
 test('only stale reasons are classified; any other conflict keeps the previous behaviour (null)', () => {
@@ -123,10 +124,15 @@ test('Stop: pings of the same session rebase; a peer Stop that logged the same s
   const logged = T.classify(op, { timer: peerStop, entries: { [`e_${AT + 20000}`]: peerEntry } }, { reason: 'ordinary-timer-source-changed', seamToleranceMs: 60000 });
   assert.equal(logged.outcome, 'superseded');
   assert.equal(logged.reason, 'already-logged-by-another-device');
+  // A later peer end covers this Stop's whole interval: nothing of it is uncovered, so it is superseded.
   const farEnd = stamp(null, { id: AT + 900000, ts: AT + 900000, tsStart: start, activity: 'Work' }, 'op_peer_stop_001');
-  const differentEnd = T.classify(op, { timer: peerStop, entries: { [`e_${AT + 900000}`]: farEnd } }, { reason: 'ordinary-timer-source-changed', seamToleranceMs: 60000 });
+  assert.equal(T.classify(op, { timer: peerStop, entries: { [`e_${AT + 900000}`]: farEnd } }, { reason: 'ordinary-timer-source-changed' }).outcome, 'superseded');
+  // An EARLIER peer end, even within the old two-minute seam, leaves time uncovered: held with exactly that gap.
+  const earlier = stamp(null, { id: AT - 60000, ts: AT - 60000, tsStart: start, activity: 'Work' }, 'op_peer_stop_001');
+  const differentEnd = T.classify(op, { timer: peerStop, entries: { [`e_${AT - 60000}`]: earlier } }, { reason: 'ordinary-timer-source-changed', seamToleranceMs: 120000 });
   assert.equal(differentEnd.outcome, 'held');
   assert.deepEqual(differentEnd.span, [start, AT]);
+  assert.deepEqual(differentEnd.gaps, [[AT - 60000, AT]]);
   assert.equal(T.classify(op, { timer: peerStop, entries: {} }, { reason: 'ordinary-timer-source-changed' }).outcome, 'held');
   const replaced = running(peerStop, { device: PC, task: 'Other', start: AT + 60000, id: 'op_pc_other_001' });
   assert.equal(T.classify(op, { timer: replaced }, { reason: 'ordinary-timer-source-changed' }).outcome, 'held');
@@ -214,4 +220,47 @@ test('I1 property: an entry-writing command is rebased only onto the same runnin
     }
     assert.ok(verdict === null || ['applied', 'rebase', 'superseded', 'held'].includes(verdict.outcome));
   }
+});
+
+// ── TASK-065 rework: review must-fix 2 and 6 (each of these returned `superseded`, or null, at c7c78ce) ──────────────
+test('must-fix 2: a SENT Start whose ACK was lost and whose timer advanced two revisions (proof U) is held, never archived', () => {
+  const basis = stoppedTimer(4);
+  const op = { ...phoneStart(basis), phase: 'unknown', reason: 'original-source-changed', attempts: 1,
+    proposal: { before: { timer: basis }, patch: { timer: stamp(basis, { running: true, lastTask: 'Work', ownerDeviceId: PHONE, ownerRoom: OWNER }, 'op_89c3ff26phone') } } };
+  const peer = running(running(basis, { id: 'op_pc_a_000001' }), { id: 'op_pc_b_000001' });
+  const verdict = T.classify(op, { timer: peer, entries: {} }, { reason: 'original-source-changed', observedAt: AT + 5000 });
+  assert.equal(verdict.proof, 'U');
+  assert.equal(verdict.outcome, 'held'); assert.equal(verdict.reason, 'outcome-unknown');
+  assert.deepEqual(verdict.span, [AT, AT + 5000]);
+});
+
+test('must-fix 2: a never-sent Start overtaken only by a change THIS device made is held, never archived', () => {
+  const basis = stoppedTimer(4);
+  const own = running(basis, { device: PHONE, start: AT - 1000, id: 'op_phone_tab2_01' });
+  const verdict = T.classify(phoneStart(basis), { timer: own, entries: {} }, { reason: 'ordinary-timer-source-changed', observedAt: AT + 3000 });
+  assert.equal(verdict.outcome, 'held'); assert.equal(verdict.reason, 'not-overtaken-by-peer');
+  const ownStop = stamp(basis, { running: false, stopped: true, ownerRoom: OWNER, updatedBy: PHONE }, 'op_phone_stop_01');
+  assert.equal(T.classify(phoneStart(basis), { timer: ownStop }, { reason: 'ordinary-timer-source-changed' }).outcome, 'held');
+});
+
+test('must-fix 2: a proven peer Start keeps every uncovered part exactly (all gaps, no tolerance)', () => {
+  const basis = stoppedTimer(2);
+  const peer = running(basis, { start: AT + 120000 });
+  const mid = stamp(null, { id: AT + 60000, ts: AT + 60000, tsStart: AT + 30000, activity: 'Peer' }, 'op_peer_entry_01');
+  const verdict = T.classify(phoneStart(basis), { timer: peer, entries: { [`e_${AT + 60000}`]: mid } }, { reason: 'ordinary-timer-source-changed', observedAt: AT + 130000 });
+  assert.equal(verdict.outcome, 'superseded');
+  assert.deepEqual(verdict.gaps, [[AT, AT + 30000], [AT + 60000, AT + 120000]]);
+  assert.deepEqual(verdict.uncovered, [AT + 60000, AT + 120000]);
+});
+
+test('must-fix 6: a one-press Stop (stop-and-log, not ordinary) whose endpoint id is taken is held, never a Keep-server conflict', () => {
+  const start = AT - 1800000, session = running(stoppedTimer(1), { device: PC, start, task: 'Work' });
+  const op = stopOp({ start, timerBefore: session, reason: 'physical-source-changed' });
+  delete op.input.ordinary;
+  op.input.timer.running = false;
+  const verdict = T.classify(op, { timer: session, entries: { [`e_${AT}`]: { id: AT, ts: AT, tsStart: AT - 1000 } } }, { reason: 'physical-source-changed' });
+  assert.equal(verdict.outcome, 'held'); assert.equal(verdict.reason, 'timer-command-conflict');
+  // A Focus command keeps its own recovery (T2 constraint): not classified here.
+  const focus = { ...op, input: { ...op.input, name: 'focus-start', focus: { v: 1 } } };
+  assert.equal(T.classify(focus, { timer: session }, { reason: 'physical-source-changed' }), null);
 });

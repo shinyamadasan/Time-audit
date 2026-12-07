@@ -110,10 +110,16 @@
   // TASK-065 (M2) options, all optional (absent = the previous behaviour exactly):
   //   classify(op, raw, ctx)  -> TimerCommand verdict | null  (send-time classification of a stale command)
   //   domain(op)              -> paths an op writes or guards (disjoint dependents of a held op may proceed)
-  //   retain(owner, record)   -> Promise<true> only when an exact copy was written to IndexedDB and read back equal
+  //   retain(owner, record, slot) -> Promise<the copy READ BACK from IndexedDB> ('original' | 'evidence' slot); the
+  //                              coordinator itself compares it byte for byte (JSON text, so a dropped null, an empty
+  //                              object, an extra or a missing field, or any changed value is a mismatch)
   //   settleProjection(raw, original, committed, pending) -> the confirmed-read projection of R
+  //   uncovered(span, raw)    -> exact gaps of `span` no confirmed tracked time in R covers (re-checked after the fence
+  //                              and before "Log this time" resolves a held command)
+  //   audit(raw, operation)   -> evidence of coverage another client added between the plan and an ACKed write, or null
+  //   cancellable(operation)  -> false refuses "Keep server version" for that command, checked under the lock
   function createCoordinator({ storage, lock, transport, identity, randomId, same, prepare, project, reconcile, apply, validateLocal = () => {}, validateProjection = () => {}, compaction = {},
-    classify = null, domain = null, retain = null, settleProjection = null }) {
+    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null }) {
     // Storage fix F2: intake slots that could not be imported because local storage is full. Kept untouched.
     const stuck = new Map();
     const drains = new Map();
@@ -651,9 +657,25 @@
       } catch { return null; }
     }
     const envelopeIs = (owner, raw) => { try { return readStored(key(owner)) === raw; } catch { return false; } };
-    async function archived(owner, record) {
+    // Review must-fix 1: the copy read back from IndexedDB must be byte-identical to the record (JSON text: same keys in
+    // the same order, explicit nulls and empty objects kept, same values). The RTDB-normalising comparator is NOT used.
+    const exactCopy = (copy, record) => { try { return copy != null && JSON.stringify(copy) === JSON.stringify(record); } catch { return false; } };
+    async function archived(owner, record, slot = 'evidence') {
       if (typeof retain !== 'function') return false;
-      try { return await retain(owner, clone(record)) === true; } catch { return false; }
+      const expected = clone(record);
+      try { return exactCopy(await retain(owner, clone(record), slot), expected); } catch { return false; }
+    }
+    // Every automatic change to a stale command (apply, rebase, hold, archive) first stores its exact original bytes.
+    const archivedOriginal = (owner, operation) => archived(owner, operation, 'original');
+    // The owner confirmed "Log this time" for this command: its kept:<id>:<gaps> command settled (logged, or archived
+    // because that time was already covered at send time).
+    const keptEvent = (state, id) => state.history.some(item => typeof item.eventKey === 'string' && item.eventKey.startsWith(`kept:${id}:`)
+      && ['local-applied', 'fenced-reconciled'].includes(item.phase)) || Object.keys(state.droppedEventKeys || {}).some(key => key.startsWith(`kept:${id}:`));
+    // Union of gap lists (sorted, merged): coverage re-checked after the fence never shrinks what stays loggable.
+    function mergeGaps(...lists) {
+      const all = lists.flat().filter(gap => Array.isArray(gap) && gap[1] > gap[0]).sort((a, b) => a[0] - b[0]), out = [];
+      for (const [from, to] of all) { const last = out.at(-1); if (last && from <= last[1]) last[1] = Math.max(last[1], to); else out.push([from, to]); }
+      return out;
     }
     // A verdict that is neither rebase nor applied: superseded -> settle; held -> hold. null = keep previous behaviour.
     async function settleStale(state, operation, context, verdict) {
@@ -680,19 +702,19 @@
     async function holdOperation(state, operation, context, verdict) {
       if (operation.hold) return { status: 'held', id: operation.id, reason: operation.hold.reason, retained: true };
       const before = JSON.stringify(state), original = clone(operation);
-      if (!await archived(context.owner, original)) return null;
+      if (!await archivedOriginal(context.owner, original)) return null;
       if (!attached(context) || !envelopeIs(context.owner, before)) return { status: 'held-unconfirmed', id: operation.id, retained: true };
       update(state, operation, { phase: 'conflict', replannable: false, reason: original.reason ?? verdict.reason,
         hold: { v: 1, reason: verdict.reason, proof: verdict.proof || null, domain: verdict.domain || (typeof domain === 'function' ? domain(original) : ['*']),
-          span: verdict.span || null, uncovered: verdict.uncovered || null, serverTimer: verdict.serverTimer || null, classifiedAt: Date.now(),
+          span: verdict.span || null, uncovered: verdict.uncovered || null, gaps: verdict.gaps || null, serverTimer: verdict.serverTimer || null, classifiedAt: Date.now(),
           // Exactly the fields the hold changes, as they were (absent keys stay absent), so the original is recoverable.
           was: Object.fromEntries(HOLD_FIELDS.filter(field => Object.hasOwn(original, field)).map(field => [field, clone(original[field])])) } });
       return { status: 'held', id: operation.id, reason: verdict.reason, retained: true };
     }
-    // Design §2.4, generalising archiveSupersededStart: archive the original and read it back, durable marker, fence
-    // (the only server write), re-read, then commit fenced-reconciled with the confirmed projection of R. Every step
-    // before the marker is local and a failure leaves the command unchanged; a failure after it resumes from it.
-    // Returns null when settlement cannot start (capability unproven): the caller keeps its previous behaviour.
+    // Design §2.4, generalising archiveSupersededStart: archive the original and read it back byte-exact, durable
+    // marker, fence (the only server write), re-read, then commit fenced-reconciled with the confirmed projection of R.
+    // Every step before the marker is local and a failure leaves the command unchanged; a failure after it resumes from
+    // it. Returns null when settlement cannot start (capability unproven): the caller keeps its previous behaviour.
     async function settleSuperseded(state, operation, context, verdict) {
       if (typeof retain !== 'function' || typeof settleProjection !== 'function' || transport.enforcesAccounting !== true
         || transport.enforcesCancellation !== true || typeof transport.cancel !== 'function') return null;
@@ -706,6 +728,9 @@
         classification: { ...clone(verdict), readAt: Date.now() },
         disposition: verdict.disposition || 'archived-unconfirmed-attempt', automatic: verdict.automatic !== false };
       const before = JSON.stringify(state);
+      // The exact original first (its own slot), then the record that carries it with its evidence; both read back
+      // byte-identical before anything changes.
+      if (!await archived(context.owner, original, 'original')) return { status: 'archive-unconfirmed', id, retained: true };
       if (!await archived(context.owner, { ...original, evidence, resolution })) return { status: 'archive-unconfirmed', id, retained: true };
       // Intake writers do not take this lock: re-check the local facts after every async boundary.
       if (!attached(context) || !envelopeIs(context.owner, before)) return { status: 'superseded-unconfirmed', id, retained: true };
@@ -728,6 +753,15 @@
         const generation = commitProjection(state, operation, projection, context, { phase: 'local-applied' });
         return { status: 'applied', id, generation };
       }
+      // Coverage re-checked on the post-fence read: what stays loggable is the union of both reads' gaps (never less).
+      const span = evidence.classification?.span;
+      let recheck = null;
+      if (typeof uncovered === 'function' && Array.isArray(span)) {
+        let after = null;
+        try { after = uncovered(clone(span), clone(raw)); } catch { after = null; }
+        if (!Array.isArray(after)) return { status: 'superseded-unconfirmed', id, reason: 'coverage-recheck-unconfirmed', retained: true };
+        recheck = { v: 1, readAt: Date.now(), gaps: mergeGaps(evidence.classification.gaps || [], after) };
+      }
       let projection;
       try { projection = await settleProjection(clone(raw), clone(original), clone(state.committed), clone(state.queue.filter(item => item.id !== id))); }
       catch (error) { return { status: 'superseded-unconfirmed', id, reason: error.message, retained: true }; }
@@ -735,14 +769,31 @@
       if (!attached(context) || !envelopeIs(context.owner, marked)) return { status: 'superseded-unconfirmed', id, retained: true };
       const target = state.queue.find(item => item.id === id);
       const generation = commitProjection(state, target, projection, context, { phase: 'fenced-reconciled', deliverEffects: false,
-        effectName: resolution, authority: 'permanent-operation-fence', settledWrites: {}, evidence });
+        effectName: resolution, authority: 'permanent-operation-fence', settledWrites: {}, evidence, ...(recheck ? { recheck } : {}) });
       return { status: 'fenced-reconciled', id, generation, superseded: true, retained: !!state.queue.length };
     }
+    // "Log this time" was confirmed for a held command (its `kept:<id>` log is local-applied): the command is resolved as
+    // logged only once a fresh read shows its whole span covered by confirmed time. Otherwise it stays held, and only
+    // the remaining gaps stay loggable. Also resumes after a crash between the log and the fence (review must-fix 3).
+    async function resolveLogged(state, operation, context, raw = null) {
+      if (!keptEvent(state, operation.id)) return { status: 'resolution-unavailable', reason: 'logged-time-unconfirmed', retained: true };
+      const span = operation.hold?.span;
+      if (Array.isArray(span) && typeof uncovered === 'function') {
+        try { raw ||= await inspect(context); } catch { return { status: 'resolution-unavailable', reason: 'inspection-unconfirmed', retained: true }; }
+        let gaps;
+        try { gaps = uncovered(clone(span), clone(raw)); } catch { gaps = null; }
+        if (!Array.isArray(gaps) || gaps.length) return { status: 'resolution-unavailable', reason: 'span-not-covered', gaps: gaps || null, retained: true };
+      }
+      const settled = await settleSuperseded(state, operation, context, { v: 1, outcome: 'superseded', reason: 'logged-by-user',
+        proof: operation.hold?.proof ?? null, span: span || null, gaps: [], disposition: 'logged-by-user', automatic: false });
+      return settled || { status: 'resolution-unavailable', reason: 'cancellation-fence-unproven', retained: true };
+    }
     // Held commands are re-classified read-only (one shared read, at most once a minute): a late landing settles as
-    // applied, a proof of being overtaken settles as superseded; anything else stays held and blocks nothing.
+    // applied, a proof of being overtaken settles as superseded, a confirmed "Log this time" resolves as logged;
+    // anything else stays held and blocks nothing.
     async function reclassifyHeld(state, context) {
       const held = state.queue.filter(item => item.hold && !superseding(item));
-      if (!held.length || typeof classify !== 'function' || transport.enforcesAccounting !== true) return false;
+      if (!held.length || transport.enforcesAccounting !== true) return false;
       const now = Date.now();
       if (now - (heldRecheck.get(context.owner) || 0) < 60000) return false;
       heldRecheck.set(context.owner, now);
@@ -751,11 +802,18 @@
       let changed = false;
       for (const operation of held) {
         if (!state.queue.includes(operation) || !attached(context)) continue;
+        if (keptEvent(state, operation.id)) {
+          const settled = await resolveLogged(state, operation, context, raw);
+          if (settled?.status === 'fenced-reconciled') { changed = true; continue; }
+        }
+        if (typeof classify !== 'function') continue;
         const verdict = verdictFor(state, operation, raw, operation.hold.was?.reason ?? operation.reason);
         if (verdict?.outcome === 'superseded') {
           const settled = await settleSuperseded(state, operation, context, verdict);
           if (settled?.status === 'fenced-reconciled') changed = true;
         } else if (verdict?.outcome === 'applied' && operation.proposal) {
+          // The original bytes (as they were before the hold) are archived and read back before the hold is lifted.
+          if (!await archivedOriginal(context.owner, heldOriginal(operation))) continue;
           delete operation.hold;
           update(state, operation, { phase: 'accepted', authority: 'operation-landed', reason: null });
           changed = true;
@@ -825,7 +883,7 @@
         return retained(update(state, operation, { phase: 'conflict', reason: 'confirmed-refresh-must-be-read-only' }));
       }
       // M2: a durable superseded marker (written before the fence) resumes its settlement after a crash or a failed step.
-      if (operation.phase !== 'cancelling' && superseding(operation) && typeof classify === 'function') {
+      if (operation.phase !== 'cancelling' && superseding(operation)) {
         const settled = await settleSuperseded(state, operation, context, operation.evidence.classification || { v: 1, outcome: 'superseded' });
         return settled || retained(operation);
       }
@@ -851,12 +909,44 @@
       }
       let raw;
       try { raw = await inspect(context); }
-      catch { return retained(update(state, operation, { reason: attached(context) ? 'inspection-unconfirmed' : 'account-detached' })); }
+      catch {
+        // Review must-fix 1: a command already retained as stale (conflict/unknown) stays byte-identical when the read
+        // fails (offline first drain); only the result reports why nothing happened.
+        if (['conflict', 'unknown'].includes(operation.phase)) return { ...retained(operation), reason: attached(context) ? 'inspection-unconfirmed' : 'account-detached' };
+        return retained(update(state, operation, { reason: attached(context) ? 'inspection-unconfirmed' : 'account-detached' }));
+      }
+      const plan = replan => prepare(replan ? { ...clone(operation), replan: clone(replan) } : clone(operation), clone(raw), clone(state.committed),
+        clone(state.history), clone(state.queue), clone({ droppedIds: state.droppedIds || {}, droppedEventKeys: state.droppedEventKeys || {},
+          held: state.queue.filter(item => item.hold).map(item => item.id) }));
+      // A sealed proposal that was NEVER sent (attempts 0) whose basis moved only by pings or a time-neutral re-stamp is
+      // planned again on R with the same op id and intent (review must-fix 4: the sealed branch had no rebase handler).
+      if (operation.proposal && operation.phase === 'sealed' && operation.attempts === 0 && !exact(raw, operation.proposal.before)
+        && !exact(raw, operation.proposal.patch) && (typeof classify === 'function' || operation.input.remoteStop)) {
+        // A one-press Stop is always planned by the page from R's current session (its anchor, its revision).
+        const verdict = operation.input.remoteStop ? { v: 1, outcome: 'rebase', reason: 'remote-stop', proof: 'N1' }
+          : verdictFor(state, operation, raw, 'original-source-changed');
+        if (verdict?.outcome === 'rebase') {
+          let replanned;
+          try { replanned = await plan(verdict); } catch { replanned = null; }
+          if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
+          if (replanned?.status === 'held') {
+            const held = await holdOperation(state, operation, context, { v: 1, outcome: 'held', reason: replanned.reason, proof: 'N1',
+              domain: typeof domain === 'function' ? domain(operation) : ['*'], ...clone(replanned.verdict || {}) });
+            return held || retained(operation);
+          }
+          if (replanned && !replanned.status) {
+            try { validProposal(replanned, raw, operation); validateLocal(clone(replanned.local), operation.owner, clone(operation)); } catch { replanned = null; }
+          } else replanned = null;
+          if (replanned) {
+            const before = JSON.stringify(state);
+            if (!await archivedOriginal(context.owner, operation)) return retained(operation);
+            if (!attached(context) || !envelopeIs(context.owner, before)) return retained(operation);
+            update(state, operation, { proposal: clone(replanned), localGeneration: state.generation, reason: null });
+          }
+        }
+      }
       if (!operation.proposal) {
         let proposal, failure = null;
-        const plan = replan => prepare(replan ? { ...clone(operation), replan: clone(replan) } : clone(operation), clone(raw), clone(state.committed),
-          clone(state.history), clone(state.queue), clone({ droppedIds: state.droppedIds || {}, droppedEventKeys: state.droppedEventKeys || {},
-            held: state.queue.filter(item => item.hold).map(item => item.id) }));
         try { proposal = await plan(null); }
         catch (error) { failure = error.message; }
         if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
@@ -868,15 +958,27 @@
           return retained(update(state, operation, { phase: 'conflict', reason: proposal.reason, replannable: true }));
         }
         if (failure == null && proposal?.status === 'superseded') return retained(update(state, operation, { phase: 'conflict', reason: proposal.reason, replannable: true }));
+        // The page proved the command cannot be planned as pressed and time may be at stake (e.g. a one-press Stop whose
+        // endpoint precedes the session's current start): held, durable and visible, never sent, never Keep server.
+        if (failure == null && proposal?.status === 'held') {
+          const held = await holdOperation(state, operation, context, { v: 1, outcome: 'held', reason: proposal.reason, proof: 'N1',
+            domain: typeof domain === 'function' ? domain(operation) : ['*'], ...clone(proposal.verdict || {}) });
+          return held || retained(update(state, operation, { phase: 'conflict', reason: proposal.reason, replannable: true }));
+        }
         const conflictReason = failure ?? (proposal?.status === 'conflict' ? proposal.reason : null);
         if (conflictReason != null) {
           const conflict = () => retained(update(state, operation, { phase: 'conflict', reason: conflictReason, replannable: true }));
           const verdict = verdictFor(state, operation, raw, conflictReason);
           if (verdict?.outcome !== 'rebase') return (await settleStale(state, operation, context, verdict)) || conflict();
-          // Rebase: the same intent and op id, planned again on R (the page re-derives only the CAS basis).
+          // Rebase: the same intent and op id, planned again on R (the page re-derives only the CAS basis). The exact
+          // original is archived and read back first; without that copy nothing changes.
           try { proposal = await plan(verdict); } catch { return conflict(); }
           if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
           if (!proposal || proposal.status) return conflict();
+          const before = JSON.stringify(state);
+          if (!await archivedOriginal(context.owner, operation)) return conflict();
+          if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
+          if (!envelopeIs(context.owner, before)) return conflict();
         }
         if (proposal?.status === 'wait') return retained(update(state, operation, { reason: proposal.reason }));
         if (operation.input.confirmedOnly && (operation.input.name !== 'hydrate-accounting' || proposal?.localOnly !== true)) {
@@ -915,6 +1017,9 @@
       if (operation.phase !== 'accepted' && !exact(raw, proposal.before)) {
         const verdict = verdictFor(state, operation, raw, 'original-source-changed');
         if (verdict?.outcome === 'applied') {
+          // Its own write is on the server: adopt it, but only after the exact original is archived and read back.
+          const before = JSON.stringify(state);
+          if (!await archivedOriginal(context.owner, operation) || !attached(context) || !envelopeIs(context.owner, before)) return retained(operation);
           update(state, operation, { phase: 'accepted', authority: 'operation-landed', reason: null });
         } else {
           return (await settleStale(state, operation, context, verdict))
@@ -956,8 +1061,12 @@
       catch (error) { return retained(update(state, operation, { reason: error.message })); }
       if (!projection) return retained(update(state, operation, { reason: 'local-projection-unconfirmed' }));
       if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
+      // Review must-fix 3/5: coverage another client added between this command's plan and its ACK is detected on the
+      // post-write read and kept with the receipt (durable and visible), never silently.
+      let detected = null;
+      if (typeof audit === 'function') { try { detected = audit(clone(raw), clone(operation)) || null; } catch { detected = null; } }
       // Projection, apply receipt and retirement are ONE local commit. Caches are derived afterward.
-      const generation = commitProjection(state, operation, projection, context, { phase: 'local-applied' });
+      const generation = commitProjection(state, operation, projection, context, { phase: 'local-applied', ...(detected ? { audit: clone(detected) } : {}) });
       return { status: 'applied', id: operation.id, generation };
     }
     function drain() {
@@ -1183,12 +1292,12 @@
       return lock(context.owner, async () => {
         if (!attached(context)) return { status: 'detached', retained: true };
         const state = load(context.owner); importCaptures(state);
-        const operation = state.queue.find(item => item.id === id && item.hold);
-        if (!operation || operation.uid !== context.uid || operation.device !== context.device
+        const operation = state.queue.find(item => item.id === id && item.hold && !superseding(item));
+        // The envelope is this browser's own storage for this account: a held command stays resolvable here after a
+        // device-id change (same account), never from another account.
+        if (!operation || operation.uid !== context.uid || operation.owner !== context.owner
           || !['archived-by-user', 'logged-by-user'].includes(disposition)) return { status: 'resolution-unavailable', retained: true };
-        if (disposition === 'logged-by-user' && !state.history.some(item => item.eventKey === `kept:${id}` && item.phase === 'local-applied')) {
-          return { status: 'resolution-unavailable', reason: 'logged-time-unconfirmed', retained: true };
-        }
+        if (disposition === 'logged-by-user') return resolveLogged(state, operation, context);
         const settled = await settleSuperseded(state, operation, context, { v: 1, outcome: 'superseded', reason: disposition,
           proof: operation.hold.proof, disposition, automatic: false });
         return settled || { status: 'resolution-unavailable', reason: 'cancellation-fence-unproven', retained: true };
@@ -1203,6 +1312,13 @@
         const operation = state.queue[0];
         if (!operation || operation.id !== id) return { status: 'resolution-head-required', retained: true };
         if (operation.uid !== context.uid || operation.device !== context.device) return { status: 'detached', retained: true };
+        // Review must-fix 6: eligibility is re-checked here, under the lock, for the command that is the head NOW.
+        if (operation.hold || superseding(operation)) return { status: 'resolution-unavailable', reason: 'held-command', retained: true };
+        if (typeof cancellable === 'function') {
+          let allowed = false;
+          try { allowed = cancellable(clone(operation)) === true; } catch { allowed = false; }
+          if (!allowed) return { status: 'resolution-unavailable', reason: 'keep-server-not-offered', retained: true };
+        }
         update(state, operation, { phase: 'cancelling', resolution: 'keep-server', reason: null });
         return settleCancellation(state, operation, context);
       });

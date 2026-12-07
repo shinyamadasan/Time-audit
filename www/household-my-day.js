@@ -129,7 +129,9 @@
     const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
       : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
       : byId('today-action-sub')?.textContent || 'Tracking now';
-    if (changed(bar,[owner(),title,state,!!remote])) {
+    // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.
+    const remoteStop = !!remote && !!guided?.remoteStop;
+    if (changed(bar,[owner(),title,state,!!remote,remoteStop])) {
       const account = owner();
       const guard = fn => () => { if (owner() === account && isViewingToday()) return fn(); refresh(); };
       const text = node('div',null,'household-timer-copy');
@@ -137,7 +139,19 @@
       const elapsed = node('span','', 'household-timer-elapsed'); elapsed.id = 'household-timer-elapsed'; text.append(elapsed);
       bar.append(text);
       // Dispatch through the existing primary control or native Stop, never a second timer path.
-      if (remote) bar.append(action('Take over', guard(() => byId('active-device-takeover-btn')?.click())));
+      if (remote) {
+        bar.append(action('Take over', guard(() => byId('active-device-takeover-btn')?.click())));
+        // The same one-press Stop as the Today action strip (stopAndLog plans it from the server at send time).
+        if (remoteStop) {
+          const stop = action('Stop', guard(async () => {
+            stop.disabled = true;
+            try { await stopAndLog(); } catch (err) { showToast(err.message); }
+            refresh();
+          }), 'primary');
+          stop.id = 'household-timer-stop';
+          bar.append(stop);
+        }
+      }
       else if (mode === 'work' && (running || state.includes('waiting to sync'))) bar.append(action('Stop', guard(async () => {
         const focused = bar.contains(document.activeElement);
         try { await stopAndLog(); } catch (err) { showToast(err.message); }

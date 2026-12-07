@@ -162,7 +162,7 @@
 <link rel="stylesheet" href="planning-continuity.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261111-my-day-capture-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="household-my-day.css?v=20261202-execution-v1">
+<link rel="stylesheet" href="household-my-day.css?v=20261207-task065-m2r">
 <style>
 /* TASK-063 — truthful startup: the sign-in overlay states. The state lives on <html> (set in <head> below),
    so the body never paints "Continue with Google" while a remembered session is being restored. */
@@ -1994,8 +1994,8 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="storage.js?v=20261206-task064-m1"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261207-task065-m2"></script>
-<script src="timer-command.js?v=20261207-task065-m2"></script>
+<script src="accounting-command.js?v=20261207-task065-m2r"></script>
+<script src="timer-command.js?v=20261207-task065-m2r"></script>
 <script src="accounting-capability.js?v=20261120-storage-recovery-v2"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -3036,6 +3036,13 @@ function accountingArchiveProtected(state, candidates, pending) {
   }
   // 4. The only witnesses of a stale compatibility cache value (one the committed value does not explain).
   for (const id of accountingCacheWitnesses(state, candidates)) keep.add(id);
+  // 5. TASK-065: the "Log this time" receipt of a command still held for review (its resolution resumes from it), and
+  //    every receipt that recorded concurrently added coverage (shown until the owner dismisses it).
+  const heldIds = new Set(state.queue.filter(op => op.hold).map(op => op.id));
+  for (const op of candidates) {
+    const kept = typeof op.eventKey === 'string' && /^kept:([^:]+)/.exec(op.eventKey);
+    if (kept && heldIds.has(kept[1]) || op.audit) keep.add(op.id);
+  }
   return keep;
 }
 
@@ -3149,13 +3156,34 @@ const AccountingHistoryArchive = (() => {
     await done(tx);
     return row?.record ?? null;
   }
-  return { store, warm, read, readOne, verified: owner => verifiedByOwner.get(owner) || null };
+  // TASK-065 rework: the exact original bytes of a stale command, in their own slot (a separate owner index value, so
+  // history readers and the history cut never see or overwrite them). Written in one transaction, read back in a fresh
+  // one; the copy read back is returned for the caller's byte comparison.
+  const originalKey = (owner, id) => `${owner}\u0000original\u0000${id}`;
+  async function putOriginal(owner, record) {
+    const db = await open(), write = db.transaction(STORE, 'readwrite');
+    write.objectStore(STORE).put({ key: originalKey(owner, record.id), owner: `${owner}\u0000original`, id: record.id, archivedAt: Date.now(), record });
+    await done(write);
+    return readOriginal(owner, record.id);
+  }
+  async function readOriginal(owner, id) {
+    const db = await open(), tx = db.transaction(STORE, 'readonly');
+    const request = tx.objectStore(STORE).get(originalKey(owner, id));
+    let row = null;
+    request.onsuccess = () => { row = request.result || null; };
+    await done(tx);
+    return row?.record ?? null;
+  }
+  return { store, warm, read, readOne, putOriginal, readOriginal, verified: owner => verifiedByOwner.get(owner) || null };
 })();
 
-// TASK-065 (M2): the coordinator's `retain`: an exact copy written to IndexedDB and read back equal, else false.
-async function retainAccountingOriginal(owner, record) {
+// TASK-065 (M2): the coordinator's `retain`. Returns the copy READ BACK from IndexedDB (or null); the coordinator
+// compares it with the record byte for byte (review must-fix 1). 'original' = the exact command in its own slot;
+// otherwise the history slot (the record with its evidence, as the TASK-062 archive and the history cut store it).
+async function retainAccountingOriginal(owner, record, slot = 'evidence') {
+  if (slot === 'original') return AccountingHistoryArchive.putOriginal(owner, record);
   await AccountingHistoryArchive.store(owner, [record]);
-  return TimeAckCore.same(await AccountingHistoryArchive.readOne(owner, record.id), record);
+  return AccountingHistoryArchive.readOne(owner, record.id);
 }
 // The coordinator's `settleProjection`: the confirmed-read projection a confirmed-only hydrate computes over R. A local
 // frame that differs from the committed one (an unconfirmed local fact) refuses; the settlement then resumes later.
@@ -3172,7 +3200,7 @@ function projectSettledAccounting(raw, operation, committed, pending) {
 }
 // The coordinator's `classify`: TimerCommand's pure classifier with this page's clock tolerance.
 function classifyAccountingCommand(operation, raw, ctx) {
-  return TimerCommand.classify(operation, raw, { ...ctx, same: TimeAckCore.same, seamToleranceMs: SEAM_TOLERANCE_MS });
+  return TimerCommand.classify(operation, raw, { ...ctx, same: TimeAckCore.same, cover: accountingCoverageRaw(raw) });
 }
 // A rebase verdict is re-proved here against R before the CAS basis moves (defence in depth; same rule as the classifier).
 function accountingRebaseProven(operation, raw, history) {
@@ -3190,17 +3218,122 @@ function rebaseAccountingInput(input, raw) {
   if (input.timerGuard && raw.timer?.running) input.timerGuard = { ...input.timerGuard, blockStartTime: raw.timer.blockStartTime ?? null };
   return input;
 }
-// Q4: a scheduled block whose slot R already covers with tracked work (the templateSlotCovered rule and the auto-log
-// sweep's running-timer rule, evaluated on the server's entries and timer) is archived, never written.
+// Union length of `intervals` clipped to [from, to] (overlaps counted once).
+function accountingUnionWithin(intervals, from, to) {
+  const clipped = intervals.map(([a, b]) => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0]);
+  let total = 0, cursor = from;
+  for (const [a, b] of clipped) { if (b <= cursor) continue; total += b - Math.max(a, cursor); cursor = b; }
+  return total;
+}
+// The ONE coverage rule M2 uses everywhere (classifier, post-fence re-check, review list, "Log this time" at send time,
+// post-write audit): confirmed entries in R that are not deleted or missed and are not passive browser/PC-session
+// evidence, plus the running session (any mode). `scheduled: false` (Q4, "tracked work") also leaves out scheduled
+// template blocks. `excludeId` leaves out the record being written.
+function accountingCoverageRaw(raw, excludeId = null, { scheduled = true } = {}) {
+  const entries = {};
+  for (const [key, entry] of Object.entries(raw?.entries || {})) {
+    if (!entry || entry.deleted || entry.missed || entry.browserUsage || isPcTimeEntry(entry) || !scheduled && entry.scheduledAutoLog) continue;
+    if (excludeId != null && String(entry.id) === String(excludeId)) continue;
+    entries[key] = entry;
+  }
+  return { entries, timer: raw?.timer?.running ? raw.timer : null };
+}
+// Q4 at the write boundary (review must-fix 5), evaluated on R:
+//  1. the slot is FULLY covered (union, any activity) by confirmed tracked work -> archived, not written;
+//  2. otherwise the design's templateSlotCovered rule: entries that count for this template (entryCoversTemplateSlot)
+//     cover at least half of the slot, measured as a UNION (overlaps counted once) -> archived;
+//  3. otherwise written (a partial overlap by other activities stays, as the live sweep allows).
 function scheduledSlotCoveredIn(raw, entry) {
   const range = { tsStart: entry.tsStart, tsEnd: entry.ts };
   if (!Number.isFinite(range.tsStart) || !Number.isFinite(range.tsEnd) || range.tsEnd <= range.tsStart) return false;
+  if (!globalThis.TimerCommand) return false;
+  if (!TimerCommand.uncoveredIntervals(range.tsStart, range.tsEnd, accountingCoverageRaw(raw, entry.id, { scheduled: false })).length) return true;
   const tpl = { id: entry.templateId ?? null, activity: entry.activity, energy: entry.energy };
-  const overlapping = EntryPhysicalKeys.project(raw.entries || {}).entries
-    .filter(item => !item.missed && String(item.id) !== String(entry.id) && (item.tsStart || item.ts) < range.tsEnd && item.ts > range.tsStart);
-  if (templateCoverageDuration(tpl, range, overlapping) >= (range.tsEnd - range.tsStart) * 0.5) return true;
-  const timer = raw.timer, anchors = [timer?.trackingStartedAt, timer?.taskStartTime, timer?.blockStartTime].filter(Number.isFinite);
-  return !!timer?.running && timer.mode !== 'focus' && anchors.length > 0 && Math.min(...anchors) < range.tsEnd;
+  const matching = EntryPhysicalKeys.project(raw.entries || {}).entries
+    .filter(item => !item.missed && !item.deleted && String(item.id) !== String(entry.id) && entryCoversTemplateSlot(item, tpl)
+      && Number.isFinite(item.ts) && item.ts > range.tsStart && (item.tsStart ?? item.ts) < range.tsEnd)
+    .map(item => [Number.isFinite(item.tsStart) ? item.tsStart : item.ts - (item.blockIntervalMin || settings.intervalMin) * 60000, item.ts]);
+  return accountingUnionWithin(matching, range.tsStart, range.tsEnd) >= (range.tsEnd - range.tsStart) * 0.5;
+}
+// Review must-fix 3: a "Log this time" command writes only time that no confirmed tracked work covers in R, the
+// authoritative read made at send time under the account lock. Any overlap -> superseded (archived, nothing written).
+function prepareKeptLog(operation, raw) {
+  const kept = operation.input.keptLog, records = operation.input.records || [];
+  if (kept?.v !== 1 || !records.length || records.some(record => record.store !== 'entries' || record.before || !record.after)) {
+    return { status: 'held', reason: 'kept-log-unreadable' };
+  }
+  const whole = record => { const gaps = TimerCommand.uncoveredIntervals(record.after.tsStart, record.after.ts, accountingCoverageRaw(raw, record.after.id));
+    return gaps.length === 1 && gaps[0][0] === record.after.tsStart && gaps[0][1] === record.after.ts; };
+  const overlaps = records.filter(record => !whole(record));
+  if (overlaps.length) {
+    const spans = records.map(record => [record.after.tsStart, record.after.ts]);
+    return { status: 'superseded', reason: 'kept-span-covered', verdict: { span: [Math.min(...spans.map(x => x[0])), Math.max(...spans.map(x => x[1]))],
+      gaps: spans.flatMap(([from, to]) => TimerCommand.gapsIn([from, to], accountingCoverageRaw(raw))) } };
+  }
+  return null;
+}
+// Review must-fix 4: a one-press Stop from the device that does not own the session is planned from R at send time: the
+// entry runs from the session's CURRENT start (after any auto-log) to the pressed endpoint and is written in the same
+// CAS PATCH that stops the timer. Anything that cannot be planned exactly is held (never a timer stop without its entry).
+function prepareRemoteStop(operation, raw) {
+  const input = cloneUndoValue(operation.input), stop = input.remoteStop, t = raw.timer || null;
+  const summary = t ? { revision: t._csWrite?.revision || 0, running: !!t.running, lastTask: t.lastTask ?? null,
+    taskStartTime: t.taskStartTime ?? null, ownerDeviceId: t.ownerDeviceId ?? null, updatedBy: t.updatedBy ?? null } : null;
+  const span = Number.isFinite(stop?.session?.taskStartTime) && stop.endpoint > stop.session.taskStartTime ? [stop.session.taskStartTime, stop.endpoint] : null;
+  const held = (reason, extra = {}) => ({ status: 'held', reason, verdict: { span, serverTimer: summary, endpoint: stop?.endpoint ?? null, ...extra } });
+  if (stop?.v !== 1 || !Number.isSafeInteger(stop.endpoint) || !stop.session) return held('remote-stop-unreadable');
+  const sessionKey = timer => timer?.trackingStartedAt || timer?.taskStartTime || null;
+  if (!t?.running) {
+    // Ended elsewhere before this Stop was sent: nothing to stop. Settled only if a peer did it and its confirmed time
+    // covers this Stop's whole span; otherwise the span stays held and loggable.
+    const peer = typeof t?.updatedBy === 'string' && !!t.updatedBy && t.updatedBy !== operation.device;
+    const gaps = span ? TimerCommand.gapsIn(span, accountingCoverageRaw(raw)) : [];
+    return peer && !gaps.length ? { status: 'superseded', reason: 'session-ended-elsewhere', verdict: { span, gaps: [], serverTimer: summary } }
+      : held('session-ended-elsewhere');
+  }
+  if (t.mode === 'focus' || t.ownerRoom !== operation.owner || sessionKey(t) !== stop.session.key || t.lastTask !== stop.session.lastTask
+    || t.ownerDeviceId === operation.device) return held('session-changed');
+  if (raw.awayState?.active === true || raw.breakState?.active === true) return held('session-paused');
+  const start = t.taskStartTime;
+  // Clock skew or an auto-log that advanced the anchor past the pressed endpoint: no valid interval exists.
+  if (!Number.isFinite(start) || stop.endpoint <= start) return held('stop-endpoint-before-session', { sessionStart: start ?? null });
+  const end = stop.endpoint;
+  // The entry's id is its endpoint: an entry another client already stored under that id is never overwritten.
+  if (Object.values(raw.entries || {}).some(item => item && String(item.id) === String(end))) return held('stop-endpoint-taken', { span: [start, end] });
+  const others = TimerCommand.uncoveredIntervals(start, end, { entries: accountingCoverageRaw(raw, end).entries, timer: null });
+  if (others.length !== 1 || others[0][0] !== start || others[0][1] !== end) return held('stop-span-covered', { span: [start, end] });
+  const entry = { ...cloneUndoValue(stop.entry), id: end, ts: end, tsStart: start, blockIntervalMin: Math.max(1, Math.round((end - start) / 60000)),
+    date: toDateKey(new Date(end)) };
+  entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
+  try { validateEntry(entry); } catch { return held('remote-stop-unreadable'); }
+  input.records = [{ store: 'entries', id: end, before: null, after: entry, physical: EntryPhysicalKeys.resolve(raw.entries || {}, end) }];
+  input.timerBefore = cloneUndoValue(t);
+  input.timerGuard = { ownerRoom: t.ownerRoom, ownerDeviceId: t.ownerDeviceId ?? null, running: true, taskStartTime: t.taskStartTime ?? null, blockStartTime: t.blockStartTime ?? null };
+  input.auxBefore = { awayState: cloneUndoValue(raw.awayState || null), breakState: cloneUndoValue(raw.breakState || null) };
+  return input;
+}
+// The coordinator's `audit`: after an ACKed "Log this time" or scheduled block, coverage that another client added
+// between the plan and the write is detected on the post-write read (must-fix 3/5) and kept with the receipt.
+function auditAccountingWrite(raw, operation) {
+  if (!globalThis.TimerCommand) return null;
+  const input = operation.input || {};
+  const written = input.keptLog ? (operation.proposal?.identities || []).filter(item => item.store === 'entries').map(item => item.id)
+    : input.name === 'scheduled-log' && input.observation?.facts?.entry ? [input.observation.facts.entry.id] : [];
+  const overlaps = [];
+  for (const id of written) {
+    const entry = EntryPhysicalKeys.project(raw.entries || {}).entries.find(item => String(item.id) === String(id));
+    if (!entry || !Number.isFinite(entry.tsStart) || !(entry.ts > entry.tsStart)) continue;
+    const concurrent = input.keptLog
+      ? TimerCommand.uncoveredIntervals(entry.tsStart, entry.ts, accountingCoverageRaw(raw, entry.id)).reduce((sum, [a, b]) => sum + b - a, 0) < entry.ts - entry.tsStart
+      : scheduledSlotCoveredIn(raw, entry);
+    if (!concurrent) continue;
+    const others = Object.values(raw.entries || {}).filter(item => item && !item.deleted && !item.missed && String(item.id) !== String(entry.id)
+      && Number.isFinite(item.ts) && item.ts > entry.tsStart && (item.tsStart ?? item.ts) < entry.ts)
+      .map(item => ({ id: item.id, tsStart: item.tsStart ?? null, ts: item.ts, activity: item.activity ?? null }));
+    overlaps.push({ id: entry.id, tsStart: entry.tsStart, ts: entry.ts, activity: entry.activity ?? null, others,
+      runningSince: raw.timer?.running ? raw.timer.taskStartTime ?? null : null });
+  }
+  return overlaps.length ? { v: 1, kind: 'concurrent-coverage', overlaps, readAt: Date.now() } : null;
 }
 
 // Storage-growth A1b (flag ta3-accounting-flag-ref-first-hydrate, default OFF): a first hydrate captures each
@@ -3258,6 +3391,9 @@ function accountingCoordinator() {
     domain: operation => globalThis.TimerCommand ? TimerCommand.domain(operation) : ['*'],
     retain: retainAccountingOriginal,
     settleProjection: projectSettledAccounting,
+    uncovered: (span, raw) => globalThis.TimerCommand ? TimerCommand.gapsIn(span, accountingCoverageRaw(raw)) : null,
+    audit: (raw, operation) => accountingAutoSettle() ? auditAccountingWrite(raw, operation) : null,
+    cancellable: operation => accountingKeepServerEligible(operation),
     prepare(operation, raw, committed, history, pending, maps = {}) {
       if (window._accountingLegacyLoadError) return { status: 'wait', reason: 'accounting-cache-unreadable' };
       if (operation.input.name === 'legacy-accounting-caches' && legacyCachesOnServer(operation.input, raw)) {
@@ -3310,12 +3446,19 @@ function accountingCoordinator() {
           settledWrites: Object.fromEntries(['timer', 'awayState', 'breakState'].map(path => [path, cloneUndoValue(raw[path] || null)])) };
       }
       if (operation.input.name === 'native-usage' && typeof preparePhoneUsageObservation !== 'function') return { status: 'wait', reason: 'native-recovery-unavailable' };
+      if (operation.input.keptLog) {
+        if (!globalThis.TimerCommand) return { status: 'wait', reason: 'coverage-check-unavailable' };
+        const covered = prepareKeptLog(operation, raw);
+        if (covered) return covered;
+      }
       const input = operation.input.ordinary ? prepareOrdinaryAccounting(operation, raw, history)
-        : operation.input.observation ? prepareAccountingObservation(operation, raw, committed, history, maps) : operation.input;
+        : operation.input.observation ? prepareAccountingObservation(operation, raw, committed, history, maps)
+        : operation.input.remoteStop ? (globalThis.TimerCommand ? prepareRemoteStop(operation, raw) : { status: 'held', reason: 'remote-stop-unreadable' })
+        : operation.input;
       if (input.status) return input;
       if (operation.input.name === 'native-usage' && input.localOnly) return input;
       if (input.conflict) return { status: 'conflict', reason: input.conflict };
-      if (!operation.input.ordinary && !operation.input.observation && accountingRebaseProven(operation, raw, history)) rebaseAccountingInput(input, raw);
+      if (!operation.input.ordinary && !operation.input.observation && !operation.input.remoteStop && accountingRebaseProven(operation, raw, history)) rebaseAccountingInput(input, raw);
       const { before: localBefore, after, records, timerGuard } = input;
       if (input.name === 'undo') {
         const receipt = localBefore.lastUndoAction?.accountingReceipt;
@@ -3929,6 +4072,8 @@ function stageAccountingChange(name, reduce, options = {}) {
   const before = captureAccountingFrame(), after = cloneUndoValue(before);
   if (reduce(after, at) === false) return Promise.resolve(false);
   const input = buildAccountingInput(name, before, after, { ...options, at });
+  // TASK-065: immutable intent fields the coordinator's prepare needs (one-press Stop, "Log this time").
+  if (options.inputExtra) Object.assign(input, cloneUndoValue(options.inputExtra));
   const dependsOn = accountingCommandDependency(coordinator, roomCode);
   try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured: options.onCaptured })); }
   catch (error) { showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
@@ -4517,9 +4662,15 @@ async function timeAckReconcile() {
   finally { _timeAckBusy = false; if (TimeAckCore.same(context, accountingIdentity())) renderTimeAckStatus(); }
 }
 
-async function timeAckUserAction(kind) {
+async function timeAckUserAction(kind, headId = undefined) {
   const context = cloneUndoValue(accountingIdentity()), coordinator = accountingCoordinator();
   if (!context || !coordinator) return;
+  // Review must-fix 6: the command that rendered the button must still be the head and still eligible when the user acts
+  // (the coordinator checks the same again under its lock).
+  if (kind === 'keep-server' && (headId === undefined || !accountingKeepServerOffered(headId))) {
+    showToast('That choice is no longer available; nothing was changed');
+    renderTimeAckStatus(); return;
+  }
   try {
     if (kind === 'check' || kind === 'retry') {
       if (typeof retryFocusCapture === 'function') await retryFocusCapture();
@@ -4531,7 +4682,7 @@ async function timeAckUserAction(kind) {
         if (!TimeAckCore.same(context, accountingIdentity())) return;
       }
     }
-    const result = kind === 'keep-server' ? await coordinator.cancel(coordinator.snapshot().queue[0]?.id) : await coordinator.drain();
+    const result = kind === 'keep-server' ? await coordinator.cancel(headId) : await coordinator.drain();
     if (!TimeAckCore.same(context, accountingIdentity())) return;
     if (kind !== 'keep-server' && !window._accountingLegacyLoadError && !coordinator.failedCaptures(roomCode).length
       && !coordinator.captures(roomCode).some(item => item.captured.phase === 'provisional-observation')) {
@@ -4565,11 +4716,20 @@ function accountingSaving() {
 // "Keep server version" is withdrawn while the head is an ordinary timer command (Start/Stop/Resume, design §T1 acc. 6):
 // those settle automatically or are held for review. A held head is never cancelled from here either (it has Archive).
 // With M2's kill switch on (`ta3-accounting-flag-no-auto-settle`), the pre-M2 recovery is restored unchanged.
-function accountingKeepServerOffered() {
+// Review must-fix 6: never for ANY non-Focus timer command (ordinary, one-press Stop, switch, Away/Break, ping, auto-log,
+// takeover), never for a held command or one still settling as superseded. Focus commands keep their pre-M2 recovery
+// (T2 constraint). With the kill switch on, the pre-M2 recovery returns for everything except held/settling commands.
+function accountingKeepServerEligible(operation) {
+  if (!operation?.input || operation.hold || ['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) return false;
+  if (!accountingAutoSettle()) return true;
+  const focus = !!operation.input.focus || String(operation.input.name || '').startsWith('focus-') || operation.input.timer?.mode === 'focus';
+  return focus || !(globalThis.TimerCommand ? TimerCommand.isTimerCommand(operation) : operation.input.timer || operation.input.ordinary);
+}
+function accountingKeepServerOffered(headId = undefined) {
   try {
     const head = _accountingCoordinator?.snapshot().queue[0];
-    if (head && !accountingAutoSettle()) return true;
-    return !!head && !head.hold && !head.input.ordinary;
+    if (!head || headId !== undefined && head.id !== headId) return false;
+    return accountingKeepServerEligible(head);
   } catch { return false; }
 }
 function accountingCommandActivity(operation) {
@@ -4601,47 +4761,78 @@ function accountingSpanText(span) {
 const ACCOUNTING_HOLD_TEXT = {
   'session-ended-elsewhere': 'another device ended this session first',
   'session-changed': 'the session changed on another device',
+  'session-paused': 'the session was paused on another device',
   'predecessor-not-applied': 'an earlier change was not applied',
   'held-predecessor': 'it depends on a change kept for review',
   'timer-command-stale': 'the timer changed on another device',
+  'timer-command-conflict': 'the server copy of this time changed first',
   'edit-source-changed': 'the entry changed on another device',
   'identity-ambiguous': 'the server copy could not be matched exactly',
+  'operation-identity-ambiguous': 'the server copy could not be matched exactly',
+  'outcome-unknown': 'it is not known whether it reached the server before another change',
+  'not-overtaken-by-peer': 'the timer changed, but not proven by another device',
+  'stop-endpoint-before-session': "this device's clock is behind the session's start",
+  'stop-span-covered': 'part of this time was already logged',
+  'stop-endpoint-taken': 'another entry already ends at the same moment',
+  'remote-stop-unreadable': 'it could not be planned as pressed',
+  'kept-log-unreadable': 'it could not be planned as pressed',
 };
+// Gaps shorter than this are shown in the evidence but not offered as "Log this time": an entry cannot represent them
+// without its legacy block field overstating the time by at least 59 s (TASK-026 compatibility contract).
+const ACCOUNTING_KEPT_MIN_MS = 1000;
 function accountingDismissedKey(owner) { return `ta3-accounting-dismissed:${owner}`; }
 function accountingDismissed(owner) {
   try { const value = JSON.parse(localStorage.getItem(accountingDismissedKey(owner)) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; }
 }
-// The review list: held commands (T2) and notices for commands settled automatically as superseded (T1, Q1/Q4).
+// Coverage as this device shows it: confirmed entries and the server timer it last heard (same rule as at send time).
+function accountingLocalCoverage() {
+  return accountingCoverageRaw({ entries: Object.fromEntries((entries || []).map(entry => [`e_${entry.id}`, entry])),
+    timer: typeof _accountingRawTimer !== 'undefined' ? _accountingRawTimer : null });
+}
+function accountingGapsNow(span, cover = accountingLocalCoverage()) {
+  if (!globalThis.TimerCommand || !Array.isArray(span) || !span.every(Number.isFinite) || span[1] <= span[0]) return [];
+  return TimerCommand.gapsIn(span, cover).filter(([from, to]) => to - from >= ACCOUNTING_KEPT_MIN_MS);
+}
+// The review list (review must-fix 2/3): held commands (T2), commands archived automatically as superseded (T1, Q1/Q4)
+// and writes whose coverage another client changed concurrently. Loggable time is recomputed from the confirmed time
+// shown now, so a stale action is never offered for time already covered. Any item with loggable time stays until the
+// owner acts (Log this time / Archive / Don't log): no date filter, and it survives reload and history compaction
+// (held commands stay in the queue; superseded records carry a resolution and are never compacted).
 function accountingReviewItems() {
   const me = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!me || !coordinator) return [];
   const state = coordinator.snapshot(), dismissed = new Set(accountingDismissed(me.owner)), items = [];
-  const logged = id => state.history.some(item => item.eventKey === `kept:${id}` && ['local-applied', 'fenced-reconciled'].includes(item.phase))
-    || entries.some(item => String(item.id) === String(accountingKeptEntryId(id, state)));
+  const cover = accountingLocalCoverage();
   for (const operation of state.queue) {
-    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.device !== me.device) continue;
-    items.push({ id: operation.id, held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
-      span: operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation)), uncovered: operation.hold.uncovered || null, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed',
-      loggable: Array.isArray(operation.hold.uncovered) && operation.hold.uncovered[1] - operation.hold.uncovered[0] >= 1000 && !logged(operation.id) });
+    // This browser's own envelope for this account: still shown after a device-id change (never for another account).
+    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
+    const span = operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation));
+    const gaps = accountingGapsNow(span, cover);
+    items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
+      span, gaps, loggable: gaps.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
   }
   const recent = Date.now() - 7 * 86400000;
   for (const operation of state.history) {
+    if (operation.uid !== me.uid || dismissed.has(operation.id)) continue;
+    if (operation.audit?.kind === 'concurrent-coverage') {
+      items.push({ id: operation.id, kind: 'audit', held: false, label: accountingCommandLabel(operation), activity: operation.audit.overlaps[0]?.activity || null,
+        overlaps: operation.audit.overlaps, span: [operation.audit.overlaps[0]?.tsStart, operation.audit.overlaps[0]?.ts], gaps: [], loggable: false });
+      continue;
+    }
     const evidence = operation.evidence;
-    if (!evidence?.automatic || !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)
-      || dismissed.has(operation.id) || operation.uid !== me.uid || !(operation.at >= recent)) continue;
-    const reason = evidence.classification?.reason, uncovered = evidence.classification?.uncovered;
-    items.push({ id: operation.id, held: false, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
+    if (!evidence?.automatic || !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) continue;
+    const classification = evidence.classification || {}, span = classification.span || null;
+    // Only a timer press observed time; a scheduled block's slot or an observation is a plan, not time to log.
+    const observedTime = ['start', 'stop', 'resume', 'takeover'].includes(globalThis.TimerCommand?.kind(operation));
+    const gaps = observedTime ? accountingGapsNow(span, cover) : [];
+    if (!gaps.length && !(operation.at >= recent)) continue; // an informational notice ages out; loggable time never does
+    items.push({ id: operation.id, kind: 'notice', held: false, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       at: operation.at, observedMs: Number.isFinite(evidence.provisionalObservedAt) ? evidence.provisionalObservedAt - operation.at : null,
-      reason, span: uncovered || evidence.classification?.span || null, serverTimer: evidence.classification?.serverTimer || null,
-      loggable: Array.isArray(uncovered) && uncovered[1] - uncovered[0] >= 1000 && !logged(operation.id) });
+      reason: classification.reason, span, gaps, loggable: gaps.length > 0, serverTimer: classification.serverTimer || null });
   }
   return items;
 }
-function accountingKeptEntryId(id, state) {
-  const operation = state.queue.find(item => item.id === id) || state.history.find(item => item.id === id);
-  const span = operation?.hold?.uncovered || operation?.evidence?.classification?.uncovered;
-  return Array.isArray(span) ? span[1] : null;
-}
+const accountingGapsText = gaps => gaps.map(accountingSpanText).join(', ');
 function renderAccountingReview() {
   const anchor = document.getElementById('time-ack-status');
   if (!anchor) return;
@@ -4654,36 +4845,42 @@ function renderAccountingReview() {
   }
   let items = [];
   try { items = accountingReviewItems(); } catch { items = []; }
+  // Keep keyboard focus on the same action across a re-render (review should-fix).
+  const focused = el.contains(document.activeElement) ? document.activeElement.dataset.reviewKey || null : null;
   el.textContent = '';
   el.hidden = !items.length;
   if (!items.length) { el.removeAttribute('data-phase'); return; }
   el.dataset.phase = 'review';
   for (const item of items) {
     const row = document.createElement('div');
-    row.className = 'accounting-review-item'; row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
+    row.className = 'accounting-review-item'; row.dataset.reviewId = item.id; row.dataset.reviewKind = item.kind;
+    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
     const text = document.createElement('span');
     const name = item.activity ? ` · ${item.activity}` : '';
-    if (item.held) text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.`
-      + (item.loggable && !TimeAckCore.same(item.uncovered, item.span) ? ` ${accountingSpanText(item.uncovered)} is not covered by any session.` : '');
+    const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps)}.` : '';
+    if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
+    else if (item.kind === 'audit') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was saved, but another device logged overlapping time at the same moment. Check these entries.`;
     else if (item.reason === 'scheduled-slot-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already covered by tracked work, so it was archived and not logged.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
     else {
       const other = item.serverTimer?.running && item.serverTimer.lastTask ? `another device was tracking “${item.serverTimer.lastTask}”` : 'another device changed the timer first';
       const observed = item.observedMs > 0 ? ` (${Math.round(item.observedMs / 1000)} s)` : '';
-      const uncovered = item.loggable ? ` ${accountingSpanText(item.span)} is not covered by any session.` : '';
-      text.textContent = `${item.label}${name} · ${_accountingReviewClock(item.at)} kept as unconfirmed${observed}; ${other}.${uncovered}`;
+      text.textContent = `${item.label}${name} · ${_accountingReviewClock(item.at)} kept as unconfirmed${observed}; ${other}.${open}`;
     }
     row.append(text);
-    if (item.loggable) row.append(accountingReviewButton('Log this time', 'Confirm log', () => logAccountingKept({ ...item, span: item.held ? item.uncovered : item.span })));
-    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', () => resolveAccountingHeld(item.id, 'archived-by-user')));
-    else row.append(accountingReviewButton('Dismiss', null, () => dismissAccountingNotice(item.id)));
+    if (item.loggable) row.append(accountingReviewButton('Log this time', 'Confirm log', () => logAccountingKept(item), `log:${item.id}`));
+    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', () => resolveAccountingHeld(item.id, 'archived-by-user'), `archive:${item.id}`));
+    else if (item.loggable) row.append(accountingReviewButton("Don't log", "Confirm don't log", () => dismissAccountingNotice(item.id), `skip:${item.id}`));
+    else row.append(accountingReviewButton('Dismiss', null, () => dismissAccountingNotice(item.id), `dismiss:${item.id}`));
     el.append(row);
   }
+  if (focused) el.querySelector(`[data-review-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
 }
-function accountingReviewButton(label, confirmLabel, action) {
+function accountingReviewButton(label, confirmLabel, action, key) {
   const btn = document.createElement('button');
-  btn.type = 'button'; btn.className = 'btn sm ghost'; btn.textContent = label;
+  btn.type = 'button'; btn.className = 'btn sm ghost'; btn.textContent = label; btn.dataset.reviewKey = key;
   btn.style.pointerEvents = 'auto'; // the status dock passes taps through except on its own buttons
+  btn.style.minHeight = '44px';     // the workspace's touch-target minimum
   let armed = !confirmLabel;
   btn.onclick = async () => {
     if (!armed) { armed = true; btn.textContent = confirmLabel; return; }
@@ -4695,7 +4892,7 @@ function accountingReviewButton(label, confirmLabel, action) {
 function dismissAccountingNotice(id) {
   const owner = accountingIdentity()?.owner;
   if (!owner) return;
-  const list = accountingDismissed(owner).filter(item => item !== id).concat(id).slice(-200);
+  const list = accountingDismissed(owner).filter(item => item !== id).concat(id).slice(-500);
   try { localStorage.setItem(accountingDismissedKey(owner), JSON.stringify(list)); } catch {}
 }
 async function resolveAccountingHeld(id, disposition) {
@@ -4703,33 +4900,45 @@ async function resolveAccountingHeld(id, disposition) {
   if (!coordinator) return false;
   const result = await coordinator.resolveHeld(id, disposition);
   if (result?.status !== 'fenced-reconciled') {
-    showToast('The kept change is still retained; it could not be resolved yet');
+    if (disposition === 'archived-by-user') showToast('The kept change is still retained; it could not be resolved yet');
     return false;
   }
   await hydrateAccounting();
   return true;
 }
-// Q2: one tap logs the uncovered (or held) span as one retro entry. The entry id is the span's end and the event key is
-// `kept:<id>`, so a double tap reuses the same captured command and a second device's copy meets the existing entry.
+// Q2 + review must-fix 3: one tap logs exactly the time no confirmed session covers NOW (one entry per gap, id = the
+// gap's end). The event key names the item and those gaps, so a double tap or a second tab reuses the same command.
+// The coordinator re-checks the gaps against its authoritative read at send time (prepareKeptLog): time a peer covered
+// meanwhile is never written twice, and a concurrent peer write is detected after the ACK (auditAccountingWrite).
 async function logAccountingKept(item) {
-  const span = item.span;
-  if (!Array.isArray(span) || !span.every(Number.isFinite) || span[1] <= span[0]) return false;
-  const [tsStart, tsEnd] = span, activity = canonicalizeActivityInput(item.activity || 'Work block');
+  const current = accountingReviewItems().find(other => other.id === item.id) || null;
+  const gaps = current?.gaps || [];
+  if (!gaps.length) {
+    showToast('That time is already covered by tracked work; nothing was logged.');
+    if (item.held) await resolveAccountingHeld(item.id, 'logged-by-user');
+    return false;
+  }
+  const activity = canonicalizeActivityInput(item.activity || 'Work block');
   const energy = entries.find(entry => !entry.missed && !entry.deleted && !entry.break && entry.activity === activity && entry.energy)?.energy || 'deep';
-  const entry = { id: tsEnd, ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
-    date: toDateKey(new Date(tsEnd)), activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: true, updatedAt: Date.now() };
-  entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
-  validateEntry(entry);
+  const logged = gaps.map(([tsStart, tsEnd]) => {
+    const entry = { id: tsEnd, ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
+      date: toDateKey(new Date(tsEnd)), activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: true, updatedAt: Date.now() };
+    entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
+    validateEntry(entry);
+    return entry;
+  });
+  const eventKey = `kept:${item.id}:${gaps.map(([from, to]) => `${from}-${to}`).join(',')}`;
   const accepted = await stageAccountingChange('retro-log', (draft, at) => {
-    if (draft.entries.some(existing => String(existing.id) === String(entry.id))) return false;
-    draft.entries.push(entry);
+    if (logged.some(entry => draft.entries.some(existing => String(existing.id) === String(entry.id)))) return false;
+    draft.entries.push(...logged);
     draft.entries.sort((a, b) => b.ts - a.ts);
-    rememberCreatedUndo('retro log', [entry], [], draft, at);
-  }, { eventKey: `kept:${item.id}` });
-  const settled = _accountingCoordinator?.snapshot().history.some(operation => operation.eventKey === `kept:${item.id}` && operation.phase === 'local-applied');
-  if (settled && item.held) await resolveAccountingHeld(item.id, 'logged-by-user');
-  else if (settled) dismissAccountingNotice(item.id);
-  if (accepted) { showToast(`Logged ${accountingSpanText(span)}`); scheduleRenderToday(); }
+    rememberCreatedUndo('retro log', logged, [], draft, at);
+  }, { eventKey, inputExtra: { keptLog: { v: 1, item: item.id, gaps } } });
+  const settled = _accountingCoordinator?.snapshot().history.find(operation => operation.eventKey === eventKey);
+  if (settled?.resolution && settled.evidence?.classification?.reason === 'kept-span-covered') {
+    showToast('Another device already logged that time; nothing was logged twice.');
+  } else if (accepted) { showToast(`Logged ${accountingGapsText(gaps)}`); scheduleRenderToday(); }
+  if (item.held && settled) await resolveAccountingHeld(item.id, 'logged-by-user');
   return accepted;
 }
 
@@ -4763,10 +4972,11 @@ function renderTimeAckStatus(override = null) {
     check.onclick = () => timeAckUserAction('check');
     const keep = document.createElement('button');
     keep.type = 'button'; keep.className = 'btn sm ghost'; keep.textContent = 'Keep server version';
-    let armed = false;
+    let armed = false, keepHead = null;
+    try { keepHead = _accountingCoordinator?.snapshot().queue[0]?.id ?? null; } catch { keepHead = null; }
     keep.onclick = () => {
       if (!armed) { armed = true; keep.textContent = 'Confirm keep server'; return; }
-      keep.disabled = true; timeAckUserAction('keep-server');
+      keep.disabled = true; timeAckUserAction('keep-server', keepHead);
     };
     el.append(text, check);
     let hasCommand = false;
@@ -5181,6 +5391,7 @@ async function stopAndLog() {
     return captureOrdinaryTimer('stop');
   }
   if (timeAckBlocks('Stopping')) return false;
+  if (remoteStop) return stopRemoteSession();
   if (running && !timerStateOwnedByCurrentAccount()) {
     detachTimerAwayRuntime(timerStateOwnerRoom()); return false;
   }
@@ -5213,6 +5424,49 @@ async function stopAndLog() {
   return true;
 }
 
+// TASK-065 T3 (review must-fix 4): one press on the device that does not own the running session. The press records the
+// session it saw and the endpoint; the coordinator plans the Stop from the authoritative read at send time
+// (prepareRemoteStop): the entry starts at the session's current start and is written in the same CAS PATCH as the
+// timer stop. A clock behind the session start, a session that changed, or a span already logged is held for review,
+// so the timer is never stopped without its entry. A sub-minute session is logged too (exact start/end, 1-minute
+// legacy block field, the TASK-026 compatibility contract).
+async function stopRemoteSession() {
+  if (!running || !timerStateOwnedByCurrentAccount() || !timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId) return false;
+  const ownerRoom = timerStateOwnerRoom(), tsEnd = Date.now();
+  const tsStart = taskStartTime || blockStartTime || null;
+  const task = canonicalizeActivityInput(currentTask || lastTaskForRepeat || 'Work block');
+  const energy = entries.find(e => !e.missed && !e.deleted && !e.break && e.energy)?.energy || 'deep';
+  const intervalMin = parseInt(document.getElementById('interval-input').value) || 30;
+  const template = { activity: task, energy, onPlan: true, retro: false };
+  if (currentTaskPlanItemId) template.planItemId = currentTaskPlanItemId;
+  // The local view's own check, before anything is captured: an endpoint at or before the session start (this device's
+  // clock is behind the owner's) cannot be a Stop of that session.
+  if (!Number.isFinite(tsStart) || tsEnd <= tsStart) {
+    showToast("This device's clock is behind the session start. Nothing was stopped; take over or stop it on the other device.");
+    return false;
+  }
+  // The session as this device last heard it from the server (its identity survives an auto-log's anchor change).
+  const heard = typeof _accountingRawTimer !== 'undefined' && _accountingRawTimer?.running ? _accountingRawTimer : null;
+  const session = { key: heard ? heard.trackingStartedAt || heard.taskStartTime || null : trackingStartedAt || taskStartTime || null,
+    taskStartTime: tsStart, lastTask: heard ? heard.lastTask ?? null : currentTask || null, ownerDeviceId: timerOwnerDeviceId };
+  const accepted = await stageAccountingChange('stop-and-log', draft => {
+    const entry = { ...template, id: tsEnd, ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)), date: toDateKey(new Date(tsEnd)) };
+    entry.category = getBucket(entry); entry.originalLabel = energy;
+    validateEntry(entry);
+    draft.entries.push(entry);
+    draft.entries.sort((a, b) => b.ts - a.ts);
+    draft.lastTaskForRepeat = task;
+    draft.lastUndoAction = { type: 'created', label: 'log', entryIds: [entry.id], redemptionIds: [], createdAt: tsEnd };
+    draftStoppedTimer(draft, intervalMin);
+  }, { timer: true, extra: { stopped: true, lastTask: null, ownerRoom }, at: tsEnd,
+    inputExtra: { remoteStop: { v: 1, endpoint: tsEnd, session, entry: template } } });
+  if (!accepted) return false;
+  _stopHeartbeat(ownerRoom);
+  showStoppedTimerRuntime();
+  const logged = entries.find(entry => entry.id === tsEnd);
+  if (logged) { getActivityColor(task); showUndoToast(`Logged · ${task} · ${fmtDur(Math.max(1, Math.round((logged.ts - logged.tsStart) / 60000)))}`, energy); }
+  return true;
+}
 // ══════════════════════════════════════════════════════
 // SWITCH TASK MID-BLOCK
 // ══════════════════════════════════════════════════════
@@ -15831,6 +16085,6 @@ initPhoneUsageTracking();
 <script defer src="household-my-day-model.js?v=20261125-household-v1b"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261203-carry-v2"></script>
+<script defer src="household-my-day.js?v=20261207-task065-m2r"></script>
 </body>
 </html>

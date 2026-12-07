@@ -161,6 +161,21 @@
     return gaps.sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || a[0] - b[0]);
   }
 
+  // TASK-065 rework (review must-fix 2): proofs an automatic archive needs. Q1 archives only a command PROVEN overtaken by
+  // another device, so the outcome must be proven not landed (N1/N2/N3, never U) AND the server timer must have been
+  // changed since the basis by a different device: its running session's owner, or the writer of its stop.
+  const NOT_LANDED = new Set(['N1', 'N2', 'N3']);
+  function peerOvertook(op, raw, basis) {
+    const now = raw?.timer;
+    if (!now || now._csWrite?.operationId === op.id || revision(now) <= revision(basis?.timer)) return false;
+    const by = now.running ? now.ownerDeviceId : now.updatedBy;
+    return typeof by === 'string' && !!by && by !== op.device;
+  }
+  // A conflict on a non-Focus timer command that comes from the server copy of one of its paths. Such a command is never
+  // offered "Keep server version" (review must-fix 6): it is held for review instead of left as a blocking conflict.
+  const SERVER_SOURCE = reason => typeof reason === 'string' && (EDIT_REASONS.has(reason) || /-(source|revision)-changed$/.test(reason));
+  const isFocus = op => !!op?.input?.focus || String(op?.input?.name || '').startsWith('focus-') || op?.input?.timer?.mode === 'focus';
+
   const logged = op => (op.input.records || []).filter(record => record.store === 'entries' && record.after && !record.after.deleted
     && !record.before).map(record => record.after);
   const summarize = timer => timer ? { revision: revision(timer), operationId: timer._csWrite?.operationId ?? null,
@@ -175,43 +190,53 @@
    */
   function classify(op, raw, ctx = {}) {
     const result = classifyStale(op, raw, ctx);
-    // A held command's span: the longest part no confirmed tracked interval in R covers ("Log this time" offers only that).
-    if (result?.outcome === 'held' && Array.isArray(result.span) && !Object.hasOwn(result, 'uncovered')) {
-      result.uncovered = uncoveredIntervals(result.span[0], result.span[1], raw)[0] || null;
+    // Every part of the command's span that no confirmed tracked interval in R covers, exactly (no seam tolerance):
+    // `gaps` (all of them) and `uncovered` (the longest, kept for the previous build's readers).
+    if (result && Array.isArray(result.span) && result.span.every(finite)) {
+      result.gaps = uncoveredIntervals(result.span[0], result.span[1], ctx.cover || raw).sort((a, b) => a[0] - b[0]);
+      result.uncovered = [...result.gaps].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]) || a[0] - b[0])[0] || null;
+    } else if (result && (result.outcome === 'held' || result.outcome === 'superseded')) {
+      result.gaps = result.gaps || []; if (!Object.hasOwn(result, 'uncovered')) result.uncovered = null;
     }
     return result;
+  }
+  /** Gaps of `span` in R (exact, sorted by start). Used to re-check coverage when the user logs held time. */
+  function gapsIn(span, raw) {
+    if (!Array.isArray(span) || !span.every(finite)) return null;
+    return uncoveredIntervals(span[0], span[1], raw).sort((a, b) => a[0] - b[0]);
   }
   function classifyStale(op, raw, ctx) {
     const same = ctx.same || sameDefault, reason = Object.hasOwn(ctx, 'reason') ? ctx.reason : op?.reason ?? null;
     if (!op?.input || op.input.compacted || /^legacy-/.test(op.input.name || '') || op.input.name === 'hydrate-accounting') return null;
     const k = kind(op);
+    const entrySpan = () => { const entry = logged(op)[0]; return entry ? [entry.tsStart, entry.ts] : null; };
     if (!k) {
       // Entry edits planned on a record that changed since: no automatic rule; held, visible, non-blocking (T2).
       if (EDIT_REASONS.has(reason) && !isTimerCommand(op)) return held('edit-source-changed', 'U', op);
-      // Any other staged timer change (switch, Away, Break, reset) planned on a stale timer: no automatic rule in M2.
-      // Held instead of a blocking conflict, because Keep server version is no longer offered for timer commands.
-      if (STALE_REASONS.has(reason) && op.input.timer && !op.input.focus && !String(op.input.name || '').startsWith('focus-')) {
+      // Any other staged timer change (switch, Away, Break, reset) planned on a stale timer, or whose own entry path
+      // changed on the server: no automatic rule in M2. Held, never a blocking conflict with "Keep server version".
+      if ((STALE_REASONS.has(reason) || SERVER_SOURCE(reason)) && op.input.timer && !isFocus(op)) {
         const land = landing(op, raw, same);
         if (land.landed === true) return verdict('applied', 'operation-on-server', land.proof, { serverTimer: summarize(raw?.timer) });
-        const entry = logged(op)[0];
-        return held('timer-command-stale', land.proof, op, { serverTimer: summarize(raw?.timer), span: entry ? [entry.tsStart, entry.ts] : null });
+        return held('timer-command-stale', land.proof, op, { serverTimer: summarize(raw?.timer), span: entrySpan() });
       }
       return null;
     }
-    if (!STALE_REASONS.has(reason)) return null;
+    const stale = STALE_REASONS.has(reason);
+    if (!stale && !(SERVER_SOURCE(reason) && !isFocus(op))) return null;
     const land = landing(op, raw, same);
     const server = summarize(raw?.timer);
     if (land.landed === true) return verdict('applied', 'operation-on-server', land.proof, { serverTimer: server });
-    if (land.proof === 'identity-ambiguous') return held('operation-identity-ambiguous', land.proof, op, { serverTimer: server });
-    const owner = op.owner, basis = basisOf(op, ctx), tolerance = ctx.seamToleranceMs ?? 60000;
+    if (land.proof === 'identity-ambiguous') return held('operation-identity-ambiguous', land.proof, op, { serverTimer: server, span: entrySpan() });
+    // A conflict on one of the command's own entry paths (e.g. its endpoint id taken by another entry): never sent on a
+    // wrong basis and never "Keep server version" (must-fix 6).
+    if (!stale) return held('timer-command-conflict', land.proof, op, { serverTimer: server, span: entrySpan() });
+    const owner = op.owner, basis = basisOf(op, ctx);
+    const proven = NOT_LANDED.has(land.proof), peer = peerOvertook(op, raw, basis);
     // A chained ordinary command whose predecessor did not apply (superseded or not proven) is never planned alone.
     if (op.input.ordinary && op.dependsOn) {
       const parent = (ctx.history || []).find(item => item.id === op.dependsOn);
-      if (!parent || parent.phase !== 'local-applied') {
-        const entry = logged(op)[0];
-        return held('predecessor-not-applied', land.proof, op, { serverTimer: server,
-          span: entry ? [entry.tsStart, entry.ts] : null });
-      }
+      if (!parent || parent.phase !== 'local-applied') return held('predecessor-not-applied', land.proof, op, { serverTimer: server, span: entrySpan() });
     }
     if (k === 'start' || k === 'resume' || k === 'takeover') {
       if (op.input.records?.length) return null; // never true for these kinds; fail closed to previous behaviour
@@ -220,13 +245,13 @@
         && auxNeutral(raw?.awayState, basis.awayState, owner, same) && auxNeutral(raw?.breakState, basis.breakState, owner, same)) {
         return verdict('rebase', 'same-session', 'N1', { serverTimer: server });
       }
-      const extra = { serverTimer: server };
-      if (k === 'start') {
-        const end = Math.max(op.at, Number.isSafeInteger(ctx.observedAt) ? ctx.observedAt : op.at);
-        extra.span = [op.at, end];
-        extra.uncovered = uncoveredIntervals(op.at, end, raw)[0] || null;
-      }
-      return verdict('superseded', `${k}-overtaken`, land.proof, extra);
+      const span = k === 'start' ? [op.at, Math.max(op.at, Number.isSafeInteger(ctx.observedAt) ? ctx.observedAt : op.at)] : null;
+      // Q1: archived automatically only when PROVEN overtaken by another device. A lost ACK (U) or a change this device
+      // made itself proves nothing: held, durable and visible, with its time loggable (Q2).
+      if (!proven) return held('outcome-unknown', land.proof, op, { serverTimer: server, span });
+      if (!peer) return held('not-overtaken-by-peer', land.proof, op, { serverTimer: server, span });
+      // Any part of the span no confirmed session covers stays loggable ("Log this time") on the archived record.
+      return verdict('superseded', `${k}-overtaken`, land.proof, { serverTimer: server, span });
     }
     if (k === 'stop') {
       const entry = logged(op)[0] || null;
@@ -236,26 +261,29 @@
       if (land.proof === 'N1' && sameSession(r, b, same) && auxOk && (!entry || entry.tsStart === r.taskStartTime && end >= r.taskStartTime)) {
         return verdict('rebase', 'same-session', 'N1', { serverTimer: server });
       }
+      const span = entry ? [entry.tsStart, entry.ts] : null;
       const ended = !(r?.running && r.ownerRoom === b?.ownerRoom && r.taskStartTime === b?.taskStartTime && r.lastTask === b?.lastTask);
-      if (!ended) return held('session-changed', land.proof, op, { serverTimer: server, span: entry ? [entry.tsStart, entry.ts] : null });
+      if (!ended) return held('session-changed', land.proof, op, { serverTimer: server, span });
+      if (!proven || !peer) return held(proven ? 'not-overtaken-by-peer' : 'outcome-unknown', land.proof, op, { serverTimer: server, span });
       if (!entry) return verdict('superseded', 'session-ended-elsewhere', land.proof, { serverTimer: server });
-      const other = Object.values(raw?.entries || {}).find(item => item && !item.deleted && !item.missed
-        && item.tsStart === entry.tsStart && item.activity === entry.activity && finite(item.ts) && Math.abs(item.ts - end) <= tolerance);
-      if (other) return verdict('superseded', 'already-logged-by-another-device', land.proof, { serverTimer: server,
-        loggedBy: other._csWrite?.operationId ?? null, loggedTo: other.ts, loggedDevice: r?.updatedBy ?? null });
-      return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span: [entry.tsStart, entry.ts] });
+      // Logged by the other device only if its confirmed time covers this Stop's whole interval, exactly: no seam.
+      if (uncoveredIntervals(entry.tsStart, end, ctx.cover || raw).length) return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span: [entry.tsStart, end] });
+      const other = Object.values(raw?.entries || {}).find(item => item && !item.deleted && !item.missed && finite(item.ts)
+        && finite(item.tsStart) && item.tsStart <= entry.tsStart && item.ts >= end) || null;
+      return verdict('superseded', 'already-logged-by-another-device', land.proof, { serverTimer: server, span: [entry.tsStart, end],
+        loggedBy: other?._csWrite?.operationId ?? null, loggedTo: other?.ts ?? null, loggedDevice: r?.updatedBy ?? null });
     }
-    // ping / automatic-log observed by the owner device after another device ended or replaced its session.
+    // ping / automatic-log observed by the owner device after another device ended or replaced its session. Nothing is
+    // written for it unless its whole observed span is covered by confirmed time; otherwise it is held with that span.
     const facts = op.input.observation?.facts || {}, r = raw?.timer, b = basis.timer;
     const session = facts.session ?? b?.trackingStartedAt ?? b?.taskStartTime ?? null;
     if (r?.running && r.ownerDeviceId === op.device && (r.trackingStartedAt || r.taskStartTime) === session) return null;
-    // The observed span: an auto-logged block, or a ping's claim that the session still ran from its start to `at`.
     const span = k === 'automatic-log' && facts.entry ? [facts.entry.tsStart, facts.entry.ts] : [session ?? op.at, op.at];
     if (!finite(span[0]) || !finite(span[1])) return held('session-ended-elsewhere', land.proof, op, { serverTimer: server });
-    if (!uncoveredIntervals(span[0], span[1], raw).length) return verdict('superseded', 'session-ended-elsewhere', land.proof, { serverTimer: server });
-    return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span: k === 'automatic-log' ? span : null });
+    if (!uncoveredIntervals(span[0], span[1], ctx.cover || raw).length) return verdict('superseded', 'session-ended-elsewhere', land.proof, { serverTimer: server, span });
+    return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span });
   }
 
   root.TimerCommand = { VERSION, STALE_REASONS, EDIT_REASONS, kind, isTimerCommand, domain, disjoint, namesOperation, landing,
-    sameSession, auxNeutral, timeNeutral, basisOf, uncoveredIntervals, classify };
+    sameSession, auxNeutral, timeNeutral, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify };
 })(globalThis);

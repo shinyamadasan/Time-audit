@@ -32,6 +32,7 @@
 .household-timer-copy{flex:1;min-width:130px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;overflow-wrap:anywhere}
 .household-timer-copy strong{font:700 15px/1.4 var(--ui)}
 .household-timer-elapsed{font:600 14px/1.4 var(--ui);font-variant-numeric:tabular-nums}
+.household-timer .btn{min-height:44px}
 .household-capture .command-capture{display:flex;gap:8px}
 .household-capture h2{font:700 16px/1.4 var(--ui);margin:0 0 10px}
 .household-capture input{flex:1;min-width:0;min-height:44px;font:16px var(--ui);padding:10px;border:1px solid var(--border2);border-radius:var(--r);background:var(--bg2);color:var(--text)}

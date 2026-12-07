@@ -51,7 +51,10 @@ function fixture({ verdict = null, retain = true, fence = true, capability = tru
     apply(value) { log.applied = value; },
     classify(op) { log.classified++; return typeof state.verdict === 'function' ? state.verdict(op) : clone(state.verdict); },
     domain: op => op.input.domain || ['*'],
-    async retain(owner, record) { log.retained.push(clone(record)); return typeof state.retain === 'function' ? state.retain(record) : state.retain; },
+    // The page's IndexedDB slot: returns the copy READ BACK (the coordinator compares it byte for byte), or null.
+    async retain(owner, record, slot) { log.retained.push({ ...clone(record), __slot: slot });
+      const result = typeof state.retain === 'function' ? state.retain(record, slot) : state.retain;
+      return result === true ? clone(record) : result === false ? null : result; },
     settleProjection(current) { return { raw: current, settled: true }; },
   };
   return { storage, values, deps, transport, log, state, create: () => createCoordinator(deps),
@@ -76,8 +79,10 @@ test('superseded: archived and read back first, then marker, fence and fenced-re
   assert.equal(f.log.sends, 0); assert.equal(f.log.cancels, 1);
   assert.equal(f.raw.timeAckCancellations[settled.id], true);
   assert.deepEqual(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 0 });
-  assert.equal(f.log.retained.length, 1);
-  assert.deepEqual(f.log.retained[0].evidence, settled.evidence);
+  // The exact original in its own slot first, then the record carrying it with its evidence.
+  assert.deepEqual(f.log.retained.map(item => item.__slot), ['original', 'evidence']);
+  assert.equal(JSON.stringify(settled.evidence.originalOperation), JSON.stringify((({ __slot, ...rest }) => rest)(f.log.retained[0])));
+  assert.deepEqual(f.log.retained[1].evidence, settled.evidence);
   assert.equal(settled.evidence.originalOperation.id, settled.id);
   assert.equal(settled.evidence.automatic, true);
   assert.deepEqual(settled.evidence.classification.reason, 'start-overtaken');
@@ -158,9 +163,10 @@ test('resolveHeld: Archive settles through the fence with the user disposition; 
   assert.deepEqual({ disposition: settled.evidence.disposition, automatic: settled.evidence.automatic }, { disposition: 'archived-by-user', automatic: false });
   assert.equal(f.raw.timeAckCancellations[id], true);
   // The archived copy is the ORIGINAL (pre-hold) record, byte for byte, plus its evidence.
-  const { evidence, resolution, ...archivedOriginal } = f.log.retained.at(-1);
-  assert.equal(JSON.stringify(archivedOriginal), JSON.stringify(f.log.retained[0]));
-  assert.equal(JSON.stringify(evidence.originalOperation), JSON.stringify(f.log.retained[0]));
+  const strip = ({ __slot, ...rest }) => rest;
+  const { evidence, resolution, ...archivedOriginal } = strip(f.log.retained.at(-1));
+  assert.equal(JSON.stringify(archivedOriginal), JSON.stringify(strip(f.log.retained[0])));
+  assert.equal(JSON.stringify(evidence.originalOperation), JSON.stringify(strip(f.log.retained[0])));
   assert.equal(resolution, 'superseded-command');
   assert.deepEqual(f.envelope().queue, []);
 });
@@ -211,4 +217,124 @@ test('7e86d4a reads an envelope holding M2 superseded history and a held command
   assert.equal(state.queue.find(op => op.id === heldId).hold.reason, 'session-ended-elsewhere');
   assert.ok(state.history.some(op => op.evidence?.automatic));
   assert.equal(oldPrepares, 0); // the old build never re-plans a conflict that is not replannable
+});
+
+// ── TASK-065 rework: review must-fix 1 (byte-exact read-back on EVERY automatic path) and must-fix 3/6 ──────────────
+const dropNull = record => { const copy = clone(record); delete copy.dependsOn; return copy; }; // the reviewer's fault
+const shiftAt = record => ({ ...clone(record), at: record.at + 1 });
+for (const [fault, mutate] of [['structural (explicit dependsOn:null dropped)', dropNull], ['field value (at changed)', shiftAt]]) {
+  for (const [path, verdict] of [['superseded', SUPERSEDED], ['held', HELD]]) {
+    test(`must-fix 1: ${path} with a ${fault} read-back changes nothing and writes no fence`, async () => {
+      const f = fixture({ verdict, retain: record => mutate(record) }), c = f.create();
+      await c.submit(startInput(), { at: 100 });
+      const op = f.envelope().queue[0];
+      assert.equal(op.phase, 'conflict'); assert.equal(op.reason, 'ordinary-timer-source-changed');
+      assert.equal(op.hold, undefined); assert.equal(op.evidence, undefined); assert.equal(op.resolution, undefined);
+      assert.equal(f.log.cancels, 0); assert.equal(f.raw.timeAckCancellations, undefined); assert.equal(f.log.sends, 0);
+    });
+  }
+  test(`must-fix 1: rebase with a ${fault} read-back is not planned or sent`, async () => {
+    const f = fixture({ verdict: { v: 1, outcome: 'rebase', reason: 'time-neutral-change', proof: 'N1' }, retain: record => mutate(record) }), c = f.create();
+    await c.submit(startInput(), { at: 100 });
+    const op = f.envelope().queue[0];
+    assert.equal(op.phase, 'conflict'); assert.equal(op.proposal, undefined); assert.equal(f.log.sends, 0);
+    f.state.retain = true; // a good archive: the same intent is now planned on R and sent once
+    await c.drain();
+    assert.equal(f.log.sends, 1); assert.deepEqual(f.envelope().queue, []);
+    assert.equal(f.log.retained.find(item => item.__slot === 'original').id, op.id);
+  });
+  test(`must-fix 1: an op found applied on the server is not adopted with a ${fault} read-back`, async () => {
+    const f = fixture({ verdict: { v: 1, outcome: 'applied', reason: 'operation-on-server', proof: 'L-id' }, retain: record => mutate(record) });
+    f.state.conflict = false;
+    const c = f.create(), realPatch = f.transport.patch;
+    f.transport.patch = async () => { throw Error('reply lost'); };
+    await c.submit(startInput(), { at: 100 });
+    const op = f.envelope().queue[0];
+    assert.equal(op.phase, 'unknown');
+    // The write landed, then a peer re-stamped: the server now differs from both the before and the patch.
+    f.raw = { ...f.raw, timer: stamp(stamp(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 5 }, op.id), { ownerRoom: 'uid_alice', cursor: 6 }, 'op_peer_000001') };
+    f.transport.patch = realPatch;
+    const before = JSON.stringify(f.envelope().queue[0]);
+    await c.drain();
+    assert.equal(JSON.stringify(f.envelope().queue[0]), before, 'unchanged without an exact archive copy');
+    f.state.retain = true;
+    await c.drain();
+    assert.deepEqual(f.envelope().queue, []);
+    assert.equal(f.envelope().history.find(item => item.id === op.id).authority, 'operation-landed');
+  });
+}
+
+test('must-fix 1: an offline drain leaves a retained stale command byte-identical (reason not rewritten)', async () => {
+  const f = fixture({ verdict: null }), c = f.create();
+  await c.submit(startInput(), { at: 100 });
+  const before = JSON.stringify(f.envelope().queue[0]);
+  f.transport.inspect = async () => { throw Error('offline'); };
+  const result = await c.drain();
+  assert.equal(result.reason, 'inspection-unconfirmed');
+  assert.equal(JSON.stringify(f.envelope().queue[0]), before);
+});
+
+test('must-fix 3: "logged-by-user" resolves a held command only when a fresh read shows its whole span covered', async () => {
+  const f = fixture({ verdict: HELD });
+  let gaps = [[1, 2]];
+  f.deps.uncovered = () => clone(gaps);
+  const c = f.create();
+  await c.submit(startInput(), { at: 100 });
+  const id = f.envelope().queue[0].id;
+  // A local-applied kept:<id> log exists (as "Log this time" leaves it), but the span is not yet covered on the server.
+  const state = f.envelope();
+  state.history.push({ ...clone(state.queue[0]), id: 'command_kept_1', eventKey: `kept:${id}:1-2`, phase: 'local-applied', hold: undefined });
+  f.values.set(`${BASE}:uid_alice`, JSON.stringify(state));
+  assert.equal((await c.resolveHeld(id, 'logged-by-user')).reason, 'span-not-covered');
+  assert.equal(f.envelope().queue[0].id, id);
+  gaps = [];
+  assert.equal((await c.resolveHeld(id, 'logged-by-user')).status, 'fenced-reconciled');
+  assert.equal(f.envelope().history.find(op => op.id === id).evidence.disposition, 'logged-by-user');
+});
+
+test('must-fix 3: a crash between the confirmed log and the fence resumes on the next drain (reload)', async () => {
+  const f = fixture({ verdict: HELD });
+  f.deps.uncovered = () => [];
+  let c = f.create();
+  await c.submit(startInput(), { at: 100 });
+  const id = f.envelope().queue[0].id, state = f.envelope();
+  state.history.push({ ...clone(state.queue[0]), id: 'command_kept_1', eventKey: `kept:${id}:1-2`, phase: 'local-applied', hold: undefined });
+  f.values.set(`${BASE}:uid_alice`, JSON.stringify(state));
+  c = f.create(); // reload: a new coordinator, no explicit resolution call
+  await c.drain();
+  assert.deepEqual(f.envelope().queue, []);
+  assert.equal(f.envelope().history.find(op => op.id === id).evidence.disposition, 'logged-by-user');
+});
+
+test('must-fix 6: Keep server version is refused under the lock for a held head and for a command the page declares ineligible', async () => {
+  const f = fixture({ verdict: null });
+  f.deps.cancellable = op => !op.input.timerCommand;
+  const c = f.create();
+  await c.submit(startInput(), { at: 100 });
+  const id = f.envelope().queue[0].id;
+  assert.equal((await c.cancel(id)).reason, 'keep-server-not-offered');
+  assert.equal(f.log.cancels, 0); assert.equal(f.envelope().queue[0].phase, 'conflict');
+  const g = fixture({ verdict: HELD }), d = g.create();
+  await d.submit(startInput(), { at: 100 });
+  assert.equal((await d.cancel(g.envelope().queue[0].id)).reason, 'held-command');
+  assert.equal(g.log.cancels, 0);
+});
+
+test('must-fix 4: a sealed, never-sent command whose basis moved is re-planned (same op id) instead of trapped', async () => {
+  const f = fixture({ verdict: { v: 1, outcome: 'rebase', reason: 'same-session', proof: 'N1' } });
+  f.state.conflict = false;
+  const c = f.create();
+  // Capture and seal, but lose the send (crash between seal and PATCH): attempts stays 0.
+  const realPatch = f.transport.patch;
+  f.transport.patch = async () => { throw Error('crash before send'); };
+  await c.submit(startInput(), { at: 100 });
+  const state = f.envelope(), op = state.queue[0];
+  assert.equal(op.phase, 'unknown');
+  op.phase = 'sealed'; op.attempts = 0; f.values.set(`${BASE}:uid_alice`, JSON.stringify(state));
+  f.raw = { ...f.raw, timer: stamp(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 1 }, 'op_ping_owner') }; // a ping moved the basis
+  f.transport.patch = realPatch;
+  await f.create().drain();
+  assert.deepEqual(f.envelope().queue, []);
+  assert.equal(f.raw.timer._csWrite.operationId, op.id);
+  assert.equal(f.log.retained.find(item => item.__slot === 'original').id, op.id);
 });
