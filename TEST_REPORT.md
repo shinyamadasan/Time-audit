@@ -4816,3 +4816,16 @@ gates:
 pins: RELEASE_WEB_TREE b17a99bf…, RELEASE_BUNDLE_TREE 6d6c8ef0… for 54fa2eb. Method as TASK-063: build-release-artifacts
   --skip-android for web; git archive www + task-059 cordova files for the bundle. It reproduces the c0f1b76 pins
   2db8a4b7… / 577b72f8… exactly. Rules SHA unchanged.
+
+## TASK-064 review fixes (ba865c5) — 2026-12-07
+- Must-fix 1 (Codex review 58537cc): calendar reads now equal a fresh JSON.parse of the same raw bytes for deep nesting
+  (1,500 / 3,000 levels), -0 and 1e400, with structuredClone available, unavailable, or refusing. New tests in
+  startup-cpu-cache.test.js: 17/17 pass; the three edge-value tests fail on 54fa2eb (proved by running them against it).
+- Authority status with a deep extra field: envelope-level stays `active`, fact-level stays `invalid` — both verified
+  equal to c0f1b76 on the same bytes.
+- npm test: exit 0, 2,613 pass, 0 fail. www/ parity OK; functions/shared parity OK; lint 0 errors.
+- Release pins re-derived (method reproduces c0f1b76 and 54fa2eb pins exactly): web 1cd261f0..., bundle 6682cbed....
+- Must-fix 2: harness acceptance amended in TASKS.md (see TASK-064); the 2 s owner goal is judged on real devices.
+- Should-fix (plan-tomorrow-model.js outside the import map): accepted, not changed. sw.js caches audio only, so the
+  unversioned module is refreshed by normal HTTP revalidation (GitHub Pages max-age=600, ~10 min); the old copy is
+  behaviour-identical (proved by the mixed-version runs in the review), only slower until then.
