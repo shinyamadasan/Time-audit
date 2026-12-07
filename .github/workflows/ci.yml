@@ -20,8 +20,8 @@ defaults:
 
 env:
   # Existing 490 accounting cases, six retained-source/second-device sync regressions, 37 TASK-062 superseded-Start cases
-  # and 8 TASK-065 stale-command cases (phone-shape first load, Log this time, held Stop, rebase, one-press Stop,
-  # mixed builds and rollback vs 7e86d4a).
+  # and 32 TASK-065 stale-command cases (10 M2 cases: phone-shape first load, Log this time, held Stop, Archive, Saving…,
+  # rebase, one-press Stop, mixed builds and rollback vs 7e86d4a; 22 review-rework regressions MF1–MF6 + SF).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -36,7 +36,7 @@ env:
     tests/legacy-second-device-sync.spec.js
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
-  MANDATORY_COUNT: 543
+  MANDATORY_COUNT: 565
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -53,8 +53,11 @@ env:
   # TASK-064 review fix (ba865c5): calendar-plan-repository.js only (lossless read copies); was web b17a99bf..., bundle 6d6c8ef0... at 54fa2eb.
   # TASK-065 (b17b697): timer-command.js added; accounting-command.js, focus-mode.js, index.html (+ ?v= 20261207-task065-m2
   # on those three) changed, root and www/; was web 1cd261f0..., bundle 6682cbed... at 7e86d4a (same method reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: 580afaf8d94d3f4c1065aa294021a0814fdba9a7be780ee207003faea8484169
-  RELEASE_BUNDLE_TREE: 6e461fcff4fee099a19b5f884f1848ddfdbee869ba088e74825b451db6195fe7
+  # TASK-065 rework (0ebfb36): accounting-command.js, timer-command.js, index.html, household-my-day.js/.css (+ ?v=
+  # 20261207-task065-m2r on those four), root and www/; was web 580afaf8..., bundle 6e461fcf... at c7c78ce (same method
+  # reproduces both). Rules unchanged.
+  RELEASE_WEB_TREE: 1020ad1a386461218c956b9d2d2a7f25cc608f156e9bbc241531f09b9fb75053
+  RELEASE_BUNDLE_TREE: 0d9a15aa3e677d7ea5cc3609a141686ce4cf64680a79d047dfff1dc5baa5e04c
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
@@ -150,7 +153,7 @@ jobs:
           if-no-files-found: ignore
 
   accounting-count:
-    name: Required / accounting suite ran 490 of 490
+    name: Required / accounting suite ran every mandatory case (MANDATORY_COUNT)
     needs: accounting
     if: always()
     runs-on: ubuntu-latest

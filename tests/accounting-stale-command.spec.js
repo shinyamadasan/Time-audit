@@ -19,6 +19,8 @@ import { computeClosure } from '../scripts/runtime-mirror.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
 const BASE_BUILD = '7e86d4a';
+// M2_RUNTIME_REF=<sha> serves that commit's runtime as the "new" build (used to prove a regression test fails before its fix).
+const RUNTIME_REF = process.env.M2_RUNTIME_REF || null;
 const allowed = new Set([...computeClosure({ rootDir: root }).files, 'sw.js']);
 const T_TAP = Date.parse('2026-12-06T11:05:35.422Z');      // 04:05:35.422 America/Phoenix
 const OBSERVED = T_TAP + 17474;                               // the phone's provisional observation
@@ -26,12 +28,12 @@ const PC_START = Date.parse('2026-12-06T11:01:48Z');         // 04:01:48: the PC
 const MIN = 60000;
 let emulator, server, url, build = 'new';
 const oldBytes = new Map();
-function baseFile(file) {
-  if (!oldBytes.has(file)) {
-    try { oldBytes.set(file, execFileSync('git', ['show', `${BASE_BUILD}:${file}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 })); }
-    catch { oldBytes.set(file, null); }
+function baseFile(file, ref = BASE_BUILD) {
+  if (!oldBytes.has(`${ref}:${file}`)) {
+    try { oldBytes.set(`${ref}:${file}`, execFileSync('git', ['show', `${ref}:${file}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 })); }
+    catch { oldBytes.set(`${ref}:${file}`, null); }
   }
-  return oldBytes.get(file);
+  return oldBytes.get(`${ref}:${file}`);
 }
 const proofEndpoint = value => {
   const parsed = new URL(value);
@@ -45,7 +47,7 @@ test.beforeAll(async () => {
   server = http.createServer((request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).slice(1);
-    const body = build === 'old' ? baseFile(file) : allowed.has(file) ? readFileSync(path.join(root, file)) : null;
+    const body = build === 'old' ? baseFile(file) : !allowed.has(file) ? null : RUNTIME_REF ? baseFile(file, RUNTIME_REF) : readFileSync(path.join(root, file));
     if (!body) { response.writeHead(404).end(); return; }
     response.writeHead(200, { 'cache-control': 'no-store',
       'content-type': { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[path.extname(file)] || 'application/octet-stream' });
@@ -242,7 +244,7 @@ test('an uncovered offline Start is archived and its time is offered once: "Log 
   expect(settled.evidence.classification.uncovered).toEqual([T_TAP, OBSERVED]);
   const review = page.locator('#accounting-review');
   await expect(review).toContainText('Start · Work · 4:05 AM kept as unconfirmed (17 s)');
-  await expect(review).toContainText('4:05 AM → 4:05 AM (17 s) is not covered by any session.');
+  await expect(review).toContainText('Not covered by any session: 4:05 AM → 4:05 AM (17 s).');
   // Never logged automatically.
   expect(Object.values(await world.read(`rooms/uid_${uid}/entries`)).filter(row => row.activity === 'Work')).toEqual([]);
   // A second tab of the same device, both pressing at once, plus a double press: one entry.
@@ -272,7 +274,7 @@ test('an uncovered offline Start is archived and its time is offered once: "Log 
 });
 
 // A Stop the phone pressed offline at 04:35 after the PC had already stopped the same session at 04:20 and logged it.
-async function heldStop(page, world, uid) {
+async function heldStop(page, world, uid, { pcEnd = 20 } = {}) {
   const t0 = T_TAP - 30 * MIN;
   await open(page, world, uid, { at: t0 - MIN }); await pinned(page);
   await page.evaluate(at => window.__setNow(at), t0);
@@ -283,15 +285,30 @@ async function heldStop(page, world, uid) {
   await page.evaluate(at => window.__setNow(at), t0 + 35 * MIN);
   expect(await page.evaluate(() => captureOrdinaryTimer('stop'))).toBe(true);
   const stop = (await live(page)).find(op => op.input.ordinary?.kind === 'stop');
-  const pcEntry = { id: t0 + 20 * MIN, tsStart: t0, ts: t0 + 20 * MIN, updatedAt: t0 + 20 * MIN, blockIntervalMin: 20, date: '2026-12-06', activity: 'Work',
+  const pcEntry = { id: t0 + pcEnd * MIN, tsStart: t0, ts: t0 + pcEnd * MIN, updatedAt: t0 + pcEnd * MIN, blockIntervalMin: pcEnd, date: '2026-12-06', activity: 'Work',
     energy: 'deep', onPlan: true, retro: false, _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_pc_stop_entry_065' } };
   await world.seed(`rooms/uid_${uid}/entries/e_${pcEntry.id}`, pcEntry);
-  const stopped = await page.evaluate(session => TimeAckCore.stamp(session, { ...session, running: false, ownerDeviceId: 'pc-device', lastTask: null }, 'op_pc_stop_065'), session);
+  // The PC's Stop, as the PC writes it: its own device in `updatedBy` (the proof that another device ended the session).
+  const stopped = await page.evaluate(session => TimeAckCore.stamp(session, { ...session, running: false, ownerDeviceId: 'pc-device', lastTask: null,
+    updatedBy: 'pc-device' }, 'op_pc_stop_065'), session);
   await world.seed(`rooms/uid_${uid}/timer`, stopped);
   await page.unroute(restPattern(uid));
   await page.evaluate(() => accountingCoordinator().drain());
   await page.waitForFunction(id => accountingCoordinator().snapshot().queue.find(op => op.id === id)?.hold, stop.id, { timeout: 20000 });
   return { t0, stop, pcEntry, stopped };
+}
+// The exact original of a stale command in its own IndexedDB slot (readable by any build: raw IndexedDB, no app code).
+function rawOriginal(page, id) {
+  return page.evaluate(id => new Promise((resolve, reject) => {
+    const open = indexedDB.open('chronasense-accounting-archive');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains('history')) { resolve(null); return; }
+      const request = db.transaction('history', 'readonly').objectStore('history').get(`${roomCode}\u0000original\u0000${id}`);
+      request.onsuccess = () => resolve(request.result?.record ?? null); request.onerror = () => reject(request.error);
+    };
+  }), id);
 }
 
 test('a held Stop is durable, visible and blocks nothing; "Log this time" logs only its uncovered part once, then it settles', async ({ page }) => {
@@ -300,16 +317,16 @@ test('a held Stop is durable, visible and blocks nothing; "Log this time" logs o
   const held = (await envelope(page)).queue.find(op => op.id === stop.id);
   expect(held).toMatchObject({ phase: 'conflict', replannable: false, hold: { reason: 'session-ended-elsewhere', span: [t0, t0 + 35 * MIN],
     uncovered: [t0 + 20 * MIN, t0 + 35 * MIN] } });
-  // Archived (exact original) before it was changed; never sent; the server keeps the PC's Stop and entry only.
-  const archived = await page.evaluate(id => AccountingHistoryArchive.readOne(roomCode, id), stop.id);
-  expect({ ...archived, phase: stop.phase }).toMatchObject({ id: stop.id, input: stop.input });
+  // Archived (exact original, byte for byte) before it was changed; never sent; the server keeps the PC's Stop and entry only.
+  const archived = await rawOriginal(page, stop.id);
+  expect(archived).toMatchObject({ id: stop.id, input: stop.input });
   expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(stopped);
   expect(Object.values(await world.read(`rooms/uid_${uid}/entries`))).toEqual([pcEntry]);
   // Visible, non-blocking: no unconfirmed banner, no Keep server; a new Start/Stop works while it is held.
   await page.evaluate(() => renderTimeAckStatus());
   const review = page.locator('#accounting-review');
   await expect(review).toContainText('Stop · Work · 3:35 AM → 4:10 AM (35m) — not applied: another device ended this session first. Kept for review.');
-  await expect(review).toContainText('3:55 AM → 4:10 AM (15m) is not covered by any session.');
+  await expect(review).toContainText('Not covered by any session: 3:55 AM → 4:10 AM (15m).');
   await expect(page.locator('#time-ack-status')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
   await page.reload(); await pinned(page);
@@ -345,7 +362,8 @@ test('a held Stop resolved with "Archive" settles as superseded through the fenc
   const settled = (await envelope(page)).history.find(op => op.id === stop.id);
   expect(settled).toMatchObject({ phase: 'fenced-reconciled', resolution: 'superseded-command', evidence: { disposition: 'archived-by-user', automatic: false } });
   const archived = await page.evaluate(id => AccountingHistoryArchive.readOne(roomCode, id), stop.id);
-  expect({ ...archived, phase: stop.phase }).toMatchObject({ id: stop.id, input: stop.input });
+  expect(archived).toMatchObject({ id: stop.id, input: stop.input, resolution: 'superseded-command' });
+  expect((await rawOriginal(page, stop.id))).toMatchObject({ id: stop.id, input: stop.input });
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBe(true);
   expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(stopped);
   expect(Object.values(await world.read(`rooms/uid_${uid}/entries`))).toEqual([pcEntry]);
@@ -380,8 +398,7 @@ test('mixed builds and rollback: 7e86d4a reads what M2 wrote (archived and held)
   // M2 state: an archived Start in history (automatic settlement) and a held Stop in the queue.
   const { t0, stop, pcEntry, stopped } = await heldStop(page, world, uid);
   const m2 = await envelope(page);
-  const archivedIds = await page.evaluate(async () => (await AccountingHistoryArchive.read(roomCode)).map(op => op.id));
-  expect(archivedIds).toContain(stop.id);
+  expect(await rawOriginal(page, stop.id)).toMatchObject({ id: stop.id, input: stop.input });
   const serverBefore = { entries: await world.read(`rooms/uid_${uid}/entries`), timer: await world.read(`rooms/uid_${uid}/timer`) };
   // Rollback: the same origin now serves the deployed base build.
   build = 'old';
@@ -402,7 +419,7 @@ test('mixed builds and rollback: 7e86d4a reads what M2 wrote (archived and held)
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBeNull();
   // The base build keeps its own recovery for it (status shown); the original is also in IndexedDB.
   await expect(page.locator('#time-ack-status')).toBeVisible();
-  expect(await page.evaluate(async id => (await AccountingHistoryArchive.read(roomCode)).some(op => op.id === id), stop.id)).toBe(true);
+  expect(await rawOriginal(page, stop.id)).toMatchObject({ id: stop.id, input: stop.input });
   // Roll forward again: M2 reads the same storage, the Stop is still held and nothing was lost or duplicated.
   build = 'new';
   await page.reload(); await pinned(page);
@@ -423,7 +440,7 @@ test('mixed builds and rollback: 7e86d4a reads what M2 wrote (archived and held)
   await page.waitForFunction(id => accountingCoordinator().snapshot().queue.find(op => op.id === id)?.reason === 'captured-time-needs-resolution',
     stop.id, { timeout: 20000 });
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBe(true);
-  expect(await page.evaluate(async id => (await AccountingHistoryArchive.read(roomCode)).some(op => op.id === id), stop.id)).toBe(true);
+  expect(await rawOriginal(page, stop.id)).toMatchObject({ id: stop.id, input: stop.input });
   expect(Object.values(await world.read(`rooms/uid_${uid}/entries`))).toEqual([pcEntry]);
   expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(stopped);
   // Rolling forward once more, M2 still offers the held Stop's uncovered time and settles it: one entry, empty queue.
@@ -534,16 +551,21 @@ test('T3: the device that does not own the session stops it in one press; one en
     await open(pc, world, uid, { device: 'pc-device', at: T_TAP }); await pinned(pc);
     expect(await pc.evaluate(() => _startTimer('Work'))).toBe(true);
     await pc.waitForFunction(() => !!localStorage.getItem(accountLocalKey('ta3-heartbeat-ts')));
+    // The phone, at 360 px, on its default My Day screen (review must-fix 7): Stop sits on the timer card next to Take over.
+    await page.setViewportSize({ width: 360, height: 780 });
     await open(page, world, uid, { device: 'phone-device', at: T_TAP + 25 * MIN }); await pinned(page);
     await page.waitForFunction(() => running && currentTask === 'Work');
     await page.evaluate(() => renderToday());
-    // The Today controls (Take over, and now Stop) sit in the household layout's secondary section: open it as a user would.
-    await page.evaluate(() => { const section = document.getElementById('household-secondary'); if (section) section.open = true; });
-    await expect(page.locator('#up-next[data-state=remote]')).toBeVisible();
-    const stop = page.locator('#today-action-stop');
+    const card = page.locator('#household-timer');
+    await expect(card).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Take over' })).toBeVisible();
+    const stop = card.getByRole('button', { name: 'Stop' });
     await expect(stop).toBeVisible();
-    await expect(page.locator('#today-action-primary')).toHaveText('Take over');
-    await expect(page.locator('#today-action-sub')).toHaveText('Running on another device. Stop it here, or take over to keep tracking.');
+    expect((await stop.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await page.screenshot({ path: test.info().outputPath('my-day-remote-stop-360.png') });
+    // The Today action strip offers the same Stop (secondary section).
+    await expect(page.locator('#today-action-stop')).toHaveCount(1);
     await stop.click();
     await page.waitForFunction(() => !running, null, { timeout: 20000 });
     const server = { timer: await world.read(`rooms/uid_${uid}/timer`), entries: Object.values(await world.read(`rooms/uid_${uid}/entries`) || {}) };
@@ -555,5 +577,546 @@ test('T3: the device that does not own the session stops it in one press; one en
     expect(await page.evaluate(() => ({ running, queue: accountingCoordinator().snapshot().queue.length }))).toEqual({ running: false, queue: 0 });
     expect(await pc.evaluate(() => ({ running, queue: accountingCoordinator().snapshot().queue.length }))).toEqual({ running: false, queue: 0 });
     expect(Object.values(await world.read(`rooms/uid_${uid}/entries`))).toHaveLength(1);
+  } finally { await pcContext.close(); }
+});
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// TASK-065 rework: regression tests per independent-review must-fix (MF1..MF7) and should-fix (SF). Each MF test fails
+// when this spec serves c7c78ce's runtime (M2_RUNTIME_REF=c7c78ce) and passes on the reworked runtime.
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+// IndexedDB fault injection (the reviewer's method): a row read back for command `id` loses its explicit
+// `dependsOn: null` ('drop-null': structural, invisible to an RTDB-normalising comparison) or has `at` shifted ('shift-at').
+async function idbFaults(page) {
+  await page.addInitScript(() => {
+    const desc = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result');
+    Object.defineProperty(IDBRequest.prototype, 'result', { configurable: true, get() {
+      const value = desc.get.call(this);
+      let fault = null;
+      try { fault = JSON.parse(localStorage.getItem('__idb-fault') || 'null'); } catch { fault = null; }
+      if (!fault || !value || typeof value !== 'object' || value.record?.id !== fault.id) return value;
+      const copy = structuredClone(value);
+      if (fault.mode === 'drop-null') delete copy.record.dependsOn; else copy.record.at += 1;
+      return copy;
+    } });
+  });
+}
+const setFault = (page, fault) => page.evaluate(f => f ? localStorage.setItem('__idb-fault', JSON.stringify(f)) : localStorage.removeItem('__idb-fault'), fault);
+const fenceOf = (world, uid, id) => world.read(`rooms/uid_${uid}/timeAckCancellations/${id}`);
+const serverEntries = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {});
+const settledAs = (page, id, phase, timeout = 20000) => page.waitForFunction(({ id, phase }) =>
+  accountingCoordinator().snapshot().history.some(op => op.id === id && op.phase === phase), { id, phase }, { timeout });
+const heldIn = (page, id, timeout = 20000) => page.waitForFunction(id => accountingCoordinator().snapshot().queue.find(op => op.id === id)?.hold, id, { timeout });
+// A running session another device published over `before`, shaped as buildTimerPayload shapes it.
+function peerTimer(page, before, { start, task = 'Work', device = 'pc-device', id = 'op_pc_session_rw', anchor = start } = {}) {
+  return page.evaluate(({ before, start, task, device, id, anchor }) => JSON.parse(JSON.stringify(TimeAckCore.stamp(before, { lastTask: task, running: true,
+    stopped: false, intervalSecs: 1800, startedAt: anchor, taskStartTime: anchor, trackingStartedAt: start, blockStartTime: anchor, pausedRemaining: null,
+    ownerDeviceId: device, mode: null, focusPhase: null, takeover: false, updatedAt: anchor, updatedBy: device, deviceName: device,
+    ownerRoom: roomCode }, id))), { before, start, task, device, id, anchor });
+}
+// An offline Start on this device, captured and sealed but never sent.
+async function offlineStart(page, uid, task = 'Work') {
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  await page.evaluate(at => window.__setNow(at), T_TAP);
+  expect(await page.evaluate(task => _startTimer(task), task)).toBe(true);
+  return page.evaluate(async () => { const c = accountingCoordinator(); await c.drain(); return c.snapshot().queue.find(op => op.input.ordinary?.kind === 'start'); });
+}
+
+test('MF1: an archive read-back missing an explicit null or with a changed value settles nothing and writes no fence; offline the command stays byte-identical', async ({ page }) => {
+  const uid = 'rw_mf1_bytes', world = await emulator.fresh(rules);
+  await idbFaults(page);
+  const { head, fixture } = await phoneShape(page, world, uid);
+  const original = JSON.parse(fixture).queue[0];
+  expect(original.id).toBe(head.id);
+  expect(Object.hasOwn(original, 'dependsOn') && original.dependsOn === null).toBe(true); // the explicit null the fault drops
+  // Offline first load with M2 on: the stale head stays byte-identical.
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  await page.evaluate(() => localStorage.removeItem('ta3-accounting-flag-no-auto-settle'));
+  await page.reload();
+  await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+  for (let i = 0; i < 2; i++) await page.evaluate(() => accountingCoordinator().drain());
+  expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === head.id))).toBe(JSON.stringify(original));
+  // Online, but the read-back drops `dependsOn: null`: no settlement, no fence, the command byte-identical.
+  await setFault(page, { id: head.id, mode: 'drop-null' });
+  await page.unroute(restPattern(uid));
+  await page.reload(); await pinned(page);
+  for (let i = 0; i < 2; i++) await page.evaluate(() => accountingCoordinator().drain());
+  expect(await fenceOf(world, uid, head.id)).toBeNull();
+  expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === head.id))).toBe(JSON.stringify(original));
+  // A changed value is refused the same way.
+  await setFault(page, { id: head.id, mode: 'shift-at' });
+  for (let i = 0; i < 2; i++) await page.evaluate(() => accountingCoordinator().drain());
+  expect(await fenceOf(world, uid, head.id)).toBeNull();
+  expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === head.id))).toBe(JSON.stringify(original));
+  // An exact copy: settles once, with the exact original as its evidence.
+  await setFault(page, null);
+  await page.evaluate(() => accountingCoordinator().drain());
+  await settledAs(page, head.id, 'fenced-reconciled');
+  expect(await fenceOf(world, uid, head.id)).toBe(true);
+  expect(JSON.stringify((await envelope(page)).history.find(op => op.id === head.id).evidence.originalOperation)).toBe(JSON.stringify(original));
+  expect(JSON.stringify(await rawOriginal(page, head.id))).toBe(JSON.stringify(original));
+});
+
+test('MF1: the rebase path archives the exact original first: with a mismatched read-back the Start is never sent', async ({ page }) => {
+  const uid = 'rw_mf1_rebase', world = await emulator.fresh(rules);
+  await idbFaults(page);
+  await open(page, world, uid); await pinned(page);
+  const start = await offlineStart(page, uid, 'Rebased work');
+  const aux = await page.evaluate(op => Object.fromEntries(['awayState', 'breakState'].map(path => {
+    const before = op.input.auxBefore[path], shape = before || (path === 'breakState' ? { active: false } : { active: false, ownerRoom: op.owner });
+    return [path, TimeAckCore.stamp(before, { ...shape, active: false }, `op_peer_aux_rw_${path}`)];
+  })), start);
+  for (const [path, value] of Object.entries(aux)) await world.seed(`rooms/uid_${uid}/${path}`, JSON.parse(JSON.stringify(value)));
+  await setFault(page, { id: start.id, mode: 'drop-null' });
+  const patches = [];
+  page.on('request', request => { if (request.method() === 'PATCH' && request.url().includes(`uid_${uid}`)) patches.push(request.postData() || ''); });
+  await page.unroute(restPattern(uid));
+  await page.evaluate(at => window.__setNow(at), T_TAP + MIN);
+  for (let i = 0; i < 3; i++) await page.evaluate(() => accountingCoordinator().drain());
+  expect(patches.filter(body => body.includes(start.id))).toEqual([]);
+  expect((await world.read(`rooms/uid_${uid}/timer`))?._csWrite?.operationId ?? null).not.toBe(start.id);
+  await setFault(page, null);
+  await page.evaluate(() => accountingCoordinator().drain());
+  await settledAs(page, start.id, 'local-applied');
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, taskStartTime: T_TAP, _csWrite: { operationId: start.id } });
+  expect(patches.filter(body => body.includes(start.id))).toHaveLength(1);
+  expect(await rawOriginal(page, start.id)).toEqual({ ...start, phase: 'conflict', reason: 'ordinary-auxiliary-source-changed', replannable: true });
+});
+
+test('MF2: a never-sent Start overtaken only by THIS device\'s own change is held (visible, non-blocking), never archived or fenced', async ({ page }) => {
+  const uid = 'rw_mf2_self', world = await emulator.fresh(rules);
+  await open(page, world, uid); await pinned(page);
+  const start = await offlineStart(page, uid);
+  // Another tab of the SAME device started a session meanwhile: owner and writer are this device.
+  await world.seed(`rooms/uid_${uid}/timer`, await peerTimer(page, start.input.timerBefore, { start: T_TAP - MIN, task: 'Other tab', device: 'phone-device', id: 'op_phone_tab2_rw' }));
+  await page.unroute(restPattern(uid));
+  await page.evaluate(() => accountingCoordinator().drain());
+  await heldIn(page, start.id);
+  const held = (await envelope(page)).queue.find(op => op.id === start.id);
+  expect(held.hold.reason).toBe('not-overtaken-by-peer');
+  expect(held.resolution).toBeUndefined();
+  expect(await fenceOf(world, uid, start.id)).toBeNull();
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.locator('#accounting-review')).toContainText('Kept for review.');
+  await expect(page.locator('#accounting-review').getByRole('button', { name: 'Archive' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
+});
+
+test('MF2: a SENT Start whose reply was lost while the timer moved on two revisions (proof U) is held, never archived', async ({ page }) => {
+  const uid = 'rw_mf2_lostack', world = await emulator.fresh(rules);
+  await open(page, world, uid); await pinned(page);
+  // The PATCH leaves the device but fails without a reply: the device cannot know whether it landed. Every request
+  // after it fails until the peer has moved the timer on two revisions (so neither L nor N3 can be proved: U).
+  let state = 'armed';
+  await page.route(restPattern(uid), async route => {
+    if (state === 'armed' && route.request().method() === 'PATCH') state = 'lost';
+    if (state === 'lost') { await route.abort('failed'); return; }
+    await route.continue();
+  });
+  await page.evaluate(at => window.__setNow(at), T_TAP);
+  await page.evaluate(() => { window.__press = _startTimer('Work'); });
+  await expect.poll(async () => (await live(page)).find(op => op.input.ordinary?.kind === 'start')?.phase ?? null).toBe('unknown');
+  const start = (await live(page)).find(op => op.input.ordinary?.kind === 'start');
+  expect(start.attempts).toBeGreaterThan(0);
+  const a = await peerTimer(page, await world.read(`rooms/uid_${uid}/timer`), { start: T_TAP + 1000, id: 'op_pc_rw_a' });
+  await world.seed(`rooms/uid_${uid}/timer`, await peerTimer(page, a, { start: T_TAP + 2000, id: 'op_pc_rw_b' }));
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await page.context().route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+  await page.evaluate(() => accountingCoordinator().drain());
+  await heldIn(page, start.id);
+  const held = (await envelope(page)).queue.find(op => op.id === start.id);
+  expect(held.hold.reason).toBe('outcome-unknown');
+  expect(held.resolution).toBeUndefined();
+  expect(await fenceOf(world, uid, start.id)).toBeNull();
+});
+
+test('MF2: a Stop whose peer entry ends one minute earlier (inside the old two-minute seam) is held with that minute loggable', async ({ page }) => {
+  const uid = 'rw_mf2_seam', world = await emulator.fresh(rules);
+  const { t0, stop } = await heldStop(page, world, uid, { pcEnd: 34 });
+  const held = (await envelope(page)).queue.find(op => op.id === stop.id);
+  expect(held.hold).toMatchObject({ reason: 'session-ended-elsewhere', gaps: [[t0 + 34 * MIN, t0 + 35 * MIN]] });
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.locator('#accounting-review')).toContainText('Not covered by any session: 4:09 AM → 4:10 AM (1m).');
+  await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toBeVisible();
+  expect(await fenceOf(world, uid, stop.id)).toBeNull();
+});
+
+test('MF2: uncovered time first seen eight days later stays loggable across reloads and a device-id change, and is logged once', async ({ page }) => {
+  const uid = 'rw_mf2_late', world = await emulator.fresh(rules);
+  const { head } = await phoneShape(page, world, uid, { pcStart: T_TAP + MIN });
+  await page.evaluate(at => window.__setNow(at), T_TAP + 8 * 86400000);
+  await page.evaluate(() => localStorage.removeItem('ta3-accounting-flag-no-auto-settle'));
+  await page.reload();
+  await settledAs(page, head.id, 'fenced-reconciled', 30000);
+  const review = page.locator('#accounting-review');
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(review.getByRole('button', { name: 'Log this time' })).toBeVisible();
+  await page.reload(); await pinned(page); await page.evaluate(() => renderTimeAckStatus());
+  await expect(review.getByRole('button', { name: 'Log this time' })).toBeVisible();
+  // Same browser storage and account, new device id: still visible and resolvable.
+  await page.evaluate(() => localStorage.setItem('ta3-device-id', 'phone-device-renamed'));
+  await page.reload(); await pinned(page); await page.evaluate(() => renderTimeAckStatus());
+  await review.getByRole('button', { name: 'Log this time' }).click();
+  await review.getByRole('button', { name: 'Confirm log' }).click();
+  await expect.poll(async () => (await serverEntries(world, uid)).filter(row => row.activity === 'Work').length).toBe(1);
+  expect((await serverEntries(world, uid)).find(row => row.activity === 'Work')).toMatchObject({ tsStart: T_TAP, ts: OBSERVED, retro: true });
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(review.getByRole('button', { name: 'Log this time' })).toHaveCount(0);
+});
+
+test('MF6: "Keep server version" is re-checked when the user acts: a held head is never cancelled or fenced', async ({ page }) => {
+  const uid = 'rw_mf6_act', world = await emulator.fresh(rules);
+  const { stop } = await heldStop(page, world, uid);
+  const before = JSON.stringify((await envelope(page)).queue.find(op => op.id === stop.id));
+  await page.evaluate(id => timeAckUserAction('keep-server', id), stop.id);
+  await page.evaluate(() => timeAckUserAction('keep-server'));
+  expect(await page.evaluate(id => accountingCoordinator().cancel(id), stop.id)).toMatchObject({ status: 'resolution-unavailable' });
+  expect(await fenceOf(world, uid, stop.id)).toBeNull();
+  expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === stop.id))).toBe(before);
+});
+
+test('MF3: "Log this time" re-checks coverage at send time: a peer device that logs the same time first is never duplicated', async ({ page, browser }) => {
+  const uid = 'rw_mf3_race', world = await emulator.fresh(rules);
+  const { head } = await phoneShape(page, world, uid, { pcStart: T_TAP + MIN });
+  await page.evaluate(() => localStorage.removeItem('ta3-accounting-flag-no-auto-settle'));
+  await page.reload();
+  await settledAs(page, head.id, 'fenced-reconciled', 30000);
+  // A real second device (its own storage) logs a covering entry while the phone's notice is on screen.
+  const pcContext = await browser.newContext({ serviceWorkers: 'block' });
+  await pcContext.route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+  try {
+    const pc = await pcContext.newPage();
+    await open(pc, world, uid, { device: 'pc-device', at: OBSERVED + 2 * MIN }); await pinned(pc);
+    let armed = false;
+    await page.route(restPattern(uid), async route => {
+      if (armed && route.request().method() === 'GET') {
+        armed = false; // the peer's write lands between the phone's local decision and its authoritative read
+        expect(await pc.evaluate(({ from, to }) => stageAccountingChange('retro-log', draft => {
+          const entry = { id: to, ts: to, tsStart: from, blockIntervalMin: 1, date: '2026-12-06', activity: 'Peer work', energy: 'deep', onPlan: true, retro: true, updatedAt: to };
+          entry.category = getBucket(entry); entry.originalLabel = entry.energy; draft.entries.push(entry);
+        }), { from: T_TAP - 5000, to: OBSERVED + 10000 })).toBe(true);
+      }
+      await route.continue();
+    });
+    await page.evaluate(() => renderTimeAckStatus());
+    const review = page.locator('#accounting-review');
+    await review.getByRole('button', { name: 'Log this time' }).click();
+    armed = true;
+    await review.getByRole('button', { name: 'Confirm log' }).click();
+    await page.waitForFunction(() => accountingCoordinator().snapshot().history.some(op => op.eventKey?.startsWith('kept:') && op.phase === 'fenced-reconciled'), null, { timeout: 20000 });
+    expect(armed).toBe(false);
+    const rows = await serverEntries(world, uid);
+    expect(rows.filter(row => ['Work', 'Peer work'].includes(row.activity)).map(row => row.activity)).toEqual(['Peer work']);
+    const kept = (await envelope(page)).history.find(op => op.eventKey?.startsWith('kept:'));
+    expect(kept).toMatchObject({ resolution: 'superseded-command', evidence: { classification: { reason: 'kept-span-covered' } } });
+    await page.waitForFunction(() => entries.some(entry => entry.activity === 'Peer work'));
+    await page.evaluate(() => renderTimeAckStatus());
+    await expect(review.getByRole('button', { name: 'Log this time' })).toHaveCount(0);
+  } finally { await pcContext.close(); }
+});
+
+test('MF3: an offline Start + Stop give overlapping recovery items; logging one removes the other: exactly one entry', async ({ page }) => {
+  const uid = 'rw_mf3_chain', world = await emulator.fresh(rules);
+  await open(page, world, uid); await pinned(page);
+  const start = await offlineStart(page, uid);
+  await page.evaluate(async ({ id, at }) => { window.__setNow(at); await accountingCoordinator().observeProvisional(id, at); }, { id: start.id, at: T_TAP + 10 * MIN });
+  expect(await page.evaluate(() => captureOrdinaryTimer('stop'))).toBe(true);
+  await world.seed(`rooms/uid_${uid}/timer`, await peerTimer(page, start.input.timerBefore, { start: T_TAP + 20 * MIN }));
+  await page.evaluate(at => window.__setNow(at), T_TAP + 21 * MIN);
+  await page.unroute(restPattern(uid));
+  for (let i = 0; i < 3; i++) await page.evaluate(() => accountingCoordinator().drain());
+  await page.waitForFunction(() => accountingReviewItems().filter(item => item.loggable).length === 2, null, { timeout: 20000 });
+  const items = await page.evaluate(() => accountingReviewItems().filter(item => item.loggable));
+  expect(items.map(item => item.gaps)).toEqual([[[T_TAP, T_TAP + 10 * MIN]], [[T_TAP, T_TAP + 10 * MIN]]]);
+  const [first, second] = items;
+  expect(await page.evaluate(item => logAccountingKept(item), first)).toBe(true);
+  // A stale copy of the other item, pressed afterwards, logs nothing.
+  expect(await page.evaluate(item => logAccountingKept(item), second)).toBe(false);
+  await page.evaluate(() => accountingCoordinator().drain());
+  const work = (await serverEntries(world, uid)).filter(row => row.activity === 'Work');
+  expect(work).toEqual([expect.objectContaining({ tsStart: T_TAP, ts: T_TAP + 10 * MIN, retro: true })]);
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toHaveCount(0);
+  await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.some(op => op.hold), null, { timeout: 20000 });
+});
+
+test('MF3: a reload between the confirmed log and the fence resumes the held command to "logged" (no stuck item)', async ({ page }) => {
+  const uid = 'rw_mf3_resume', world = await emulator.fresh(rules);
+  const { t0, stop, pcEntry } = await heldStop(page, world, uid);
+  await page.evaluate(() => { window.resolveAccountingHeld = async () => false; }); // the tab dies before it resolves
+  await page.evaluate(() => renderTimeAckStatus());
+  const review = page.locator('#accounting-review');
+  await review.getByRole('button', { name: 'Log this time' }).click();
+  await review.getByRole('button', { name: 'Confirm log' }).click();
+  await expect.poll(async () => (await serverEntries(world, uid)).filter(row => row.retro).length).toBe(1);
+  expect((await envelope(page)).queue.find(op => op.id === stop.id)?.hold).toBeTruthy();
+  await page.reload(); await pinned(page);
+  await settledAs(page, stop.id, 'fenced-reconciled');
+  expect((await envelope(page)).history.find(op => op.id === stop.id).evidence.disposition).toBe('logged-by-user');
+  const work = (await serverEntries(world, uid)).filter(row => row.activity === 'Work').sort((x, y) => x.ts - y.ts);
+  expect(work).toEqual([pcEntry, expect.objectContaining({ tsStart: t0 + 20 * MIN, ts: t0 + 35 * MIN, retro: true })]);
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.locator('#accounting-review')).toBeHidden();
+});
+
+// The non-owning phone (clock at `phoneAt`) sees a session the PC started at `start`, on its default My Day card.
+async function remoteSession(page, world, uid, { start = T_TAP, phoneAt }) {
+  await open(page, world, uid, { device: 'phone-device', at: phoneAt }); await pinned(page);
+  await world.seed(`rooms/uid_${uid}/timer`, await peerTimer(page, null, { start }));
+  await page.waitForFunction(start => running && taskStartTime === start && timerOwnerDeviceId === 'pc-device', start, { timeout: 20000 });
+  await page.evaluate(() => renderToday());
+}
+const cardStop = page => page.locator('#household-timer').getByRole('button', { name: 'Stop' });
+// The one-press Stop through stopAndLog, the handler both the card (MF7) and the Today strip call, so the MF4/MF6 send-time
+// tests also run against a build that has no card button (c7c78ce). Not awaited: an offline press stays in flight.
+const pressStop = page => page.evaluate(() => { window.__stop = stopAndLog(); });
+
+test('MF4: a one-press Stop from a device whose clock is behind the session start stops nothing and writes nothing', async ({ page }) => {
+  const uid = 'rw_mf4_skew', world = await emulator.fresh(rules);
+  await remoteSession(page, world, uid, { start: T_TAP, phoneAt: T_TAP - 5 * MIN });
+  await pressStop(page);
+  expect(await page.evaluate(() => window.__stop)).toBe(false);
+  await page.evaluate(() => accountingCoordinator().drain());
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, taskStartTime: T_TAP });
+  expect(await serverEntries(world, uid)).toEqual([]);
+  expect(await page.evaluate(() => running)).toBe(true);
+  expect((await live(page)).filter(op => op.input.name === 'stop-and-log')).toEqual([]);
+});
+
+test('MF4: a sub-minute one-press Stop writes exactly one entry (exact start and end, 1-minute legacy field) in the same PATCH as the timer stop', async ({ page }) => {
+  const uid = 'rw_mf4_short', world = await emulator.fresh(rules);
+  // 20 s: the duration ROUNDS below one minute (30 s would round up to 1).
+  await remoteSession(page, world, uid, { start: T_TAP, phoneAt: T_TAP + 20000 });
+  await pressStop(page);
+  await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`)).running).toBe(false);
+  const timer = await world.read(`rooms/uid_${uid}/timer`), rows = await serverEntries(world, uid);
+  expect(rows).toEqual([expect.objectContaining({ id: T_TAP + 20000, tsStart: T_TAP, ts: T_TAP + 20000, blockIntervalMin: 1 })]);
+  expect(rows[0]._csWrite.operationId).toBe(timer._csWrite.operationId);
+});
+
+// The phone presses Stop at T+40 while offline; meanwhile the owner's auto-log logs [T, T+autoTo] and moves the anchor.
+async function stopAfterAutoLog(page, world, uid, autoTo) {
+  await remoteSession(page, world, uid, { start: T_TAP, phoneAt: T_TAP + 40 * MIN });
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  await pressStop(page);
+  await expect.poll(async () => (await live(page)).some(op => op.input.remoteStop)).toBe(true);
+  const auto = { id: T_TAP + autoTo * MIN, tsStart: T_TAP, ts: T_TAP + autoTo * MIN, updatedAt: T_TAP + autoTo * MIN, blockIntervalMin: autoTo, date: '2026-12-06',
+    activity: 'Work', energy: 'deep', onPlan: true, retro: false, autoLogged: true,
+    _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_pc_autolog_rw' } };
+  await world.seed(`rooms/uid_${uid}/entries/e_${auto.id}`, auto);
+  await world.seed(`rooms/uid_${uid}/timer`, await peerTimer(page, await world.read(`rooms/uid_${uid}/timer`),
+    { start: T_TAP, anchor: T_TAP + autoTo * MIN, id: 'op_pc_autolog_rw' }));
+  await page.unroute(restPattern(uid));
+  await page.evaluate(() => accountingCoordinator().drain());
+  return auto;
+}
+
+test('MF4: an auto-log that advanced the anchor before the one-press Stop was sent: its entry starts at the new anchor', async ({ page }) => {
+  const uid = 'rw_mf4_anchor', world = await emulator.fresh(rules);
+  await stopAfterAutoLog(page, world, uid, 30);
+  await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`)).running).toBe(false);
+  const rows = (await serverEntries(world, uid)).sort((x, y) => x.ts - y.ts);
+  expect(rows.map(row => [row.tsStart, row.ts])).toEqual([[T_TAP, T_TAP + 30 * MIN], [T_TAP + 30 * MIN, T_TAP + 40 * MIN]]);
+});
+
+test('MF4: an anchor that moved past the pressed endpoint holds the one-press Stop: the timer keeps running, nothing is lost or doubled', async ({ page }) => {
+  const uid = 'rw_mf4_past', world = await emulator.fresh(rules);
+  const auto = await stopAfterAutoLog(page, world, uid, 50);
+  await page.waitForFunction(() => accountingCoordinator().snapshot().queue.some(op => op.input.remoteStop && op.hold), null, { timeout: 20000 });
+  expect((await envelope(page)).queue.find(op => op.input.remoteStop).hold.reason).toBe('stop-endpoint-before-session');
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, taskStartTime: T_TAP + 50 * MIN });
+  expect((await serverEntries(world, uid)).map(row => row.id)).toEqual([auto.id]);
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
+});
+
+test('MF6: a one-press Stop whose endpoint id another entry already uses is held; "Keep server version" is never offered for it', async ({ page }) => {
+  const uid = 'rw_mf6_taken', world = await emulator.fresh(rules);
+  await remoteSession(page, world, uid, { start: T_TAP, phoneAt: T_TAP + 25 * MIN });
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  await pressStop(page);
+  await expect.poll(async () => (await live(page)).some(op => op.input.remoteStop)).toBe(true);
+  const end = T_TAP + 25 * MIN;
+  await world.seed(`rooms/uid_${uid}/entries/e_${end}`, { id: end, tsStart: end - 30000, ts: end, updatedAt: end, blockIntervalMin: 1, date: '2026-12-06',
+    activity: 'Other', energy: 'deep', onPlan: true, retro: true, _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_other_rw' } });
+  await page.unroute(restPattern(uid));
+  for (let i = 0; i < 2; i++) await page.evaluate(() => accountingCoordinator().drain());
+  await page.waitForFunction(() => accountingCoordinator().snapshot().queue.some(op => op.input.remoteStop && op.hold), null, { timeout: 20000 });
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
+  await expect(page.locator('#accounting-review').getByRole('button', { name: 'Archive' })).toBeVisible();
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, taskStartTime: T_TAP });
+  expect((await serverEntries(world, uid)).map(row => row.activity)).toEqual(['Other']);
+});
+
+// A Reading scheduled block (09:00-09:30) captured offline; the server then has `seed` entries; then online.
+async function scheduledShape(page, world, uid, seed, onRoute = null) {
+  await open(page, world, uid); await pinned(page);
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  await page.evaluate(at => window.__setNow(at), Date.parse('2026-12-06T10:00:00Z'));
+  await page.evaluate(() => {
+    const tsStart = Date.parse('2026-12-06T09:00:00Z'), ts = Date.parse('2026-12-06T09:30:00Z');
+    const entry = { id: 'tpllog_reading_2026-12-06', ts, tsStart, updatedAt: Date.now(), blockIntervalMin: 30, date: '2026-12-06', activity: 'Reading',
+      energy: 'learning', onPlan: true, retro: false, autoLogged: true, scheduledAutoLog: true, templateId: 'reading' };
+    entry.category = getBucket(entry); entry.originalLabel = entry.energy;
+    window.__scheduled = applyAutoTemplateEntries([entry], { notify: false });
+  });
+  await expect.poll(async () => (await live(page)).filter(op => op.input.name === 'scheduled-log').length).toBe(1);
+  const op = (await live(page)).find(item => item.input.name === 'scheduled-log');
+  for (const row of seed) {
+    const tsStart = Date.parse(row.from), ts = Date.parse(row.to);
+    await world.seed(`rooms/uid_${uid}/entries/e_${row.id}`, { id: row.id, tsStart, ts, updatedAt: ts, blockIntervalMin: Math.round((ts - tsStart) / MIN),
+      date: '2026-12-06', activity: row.activity, energy: 'deep', onPlan: true, retro: true,
+      _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: `op_seed_${row.id}_rw` } });
+  }
+  await page.unroute(restPattern(uid));
+  if (onRoute) await page.route(restPattern(uid), onRoute);
+  await page.evaluate(() => accountingCoordinator().drain());
+  return op;
+}
+
+test('MF5: a delayed scheduled block over a slot fully covered by tracked work of ANOTHER activity is archived, not written', async ({ page }) => {
+  const uid = 'rw_mf5_full', world = await emulator.fresh(rules);
+  const op = await scheduledShape(page, world, uid, [{ id: 'deep', activity: 'Deep work', from: '2026-12-06T08:55:00Z', to: '2026-12-06T09:40:00Z' }]);
+  await settledAs(page, op.id, 'fenced-reconciled');
+  expect((await serverEntries(world, uid)).map(row => row.activity)).toEqual(['Deep work']);
+});
+
+test('MF5: partial coverage follows the design rule measured as a UNION: overlapping matching entries count once', async ({ page }) => {
+  const uid = 'rw_mf5_union', world = await emulator.fresh(rules);
+  // Two Reading entries of 10 min overlapping by 8: their sum (20 of 30 min) passes 50 %, their union (12 min) does not.
+  const op = await scheduledShape(page, world, uid, [{ id: 'r1', activity: 'Reading', from: '2026-12-06T09:00:00Z', to: '2026-12-06T09:10:00Z' },
+    { id: 'r2', activity: 'Reading', from: '2026-12-06T09:02:00Z', to: '2026-12-06T09:12:00Z' }]);
+  await settledAs(page, op.id, 'local-applied');
+  expect((await serverEntries(world, uid)).some(row => String(row.id) === 'tpllog_reading_2026-12-06')).toBe(true);
+});
+
+test('MF5: coverage another client adds between the check and the write is detected after the ACK and shown (never silent)', async ({ page }) => {
+  const uid = 'rw_mf5_race', world = await emulator.fresh(rules);
+  let injected = false;
+  const op = await scheduledShape(page, world, uid, [], async route => {
+    if (!injected && route.request().method() === 'PATCH' && (route.request().postData() || '').includes('tpllog_reading')) {
+      injected = true;
+      await world.seed(`rooms/uid_${uid}/entries/e_deep`, { id: 'deep', tsStart: Date.parse('2026-12-06T08:55:00Z'), ts: Date.parse('2026-12-06T09:40:00Z'),
+        updatedAt: 1, blockIntervalMin: 45, date: '2026-12-06', activity: 'Deep work', energy: 'deep', onPlan: true, retro: true,
+        _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_pc_race_rw' } });
+    }
+    await route.continue();
+  });
+  await page.waitForFunction(id => accountingCoordinator().snapshot().history.some(item => item.id === id && item.audit), op.id, { timeout: 20000 });
+  const audited = (await envelope(page)).history.find(item => item.id === op.id);
+  expect(audited.audit).toMatchObject({ kind: 'concurrent-coverage', overlaps: [expect.objectContaining({ id: 'tpllog_reading_2026-12-06', others: [expect.objectContaining({ id: 'deep' })] })] });
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.locator('#accounting-review')).toContainText('another device logged overlapping time at the same moment');
+});
+
+test('SF: the kill switch on an envelope that already holds M2 state: held items stay non-blocking, visible and resolvable, never Keep server', async ({ page }) => {
+  const uid = 'rw_sf_kill', world = await emulator.fresh(rules);
+  const { t0, stop, pcEntry } = await heldStop(page, world, uid);
+  await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
+  await page.reload(); await pinned(page);
+  await page.evaluate(() => renderTimeAckStatus());
+  const review = page.locator('#accounting-review');
+  await expect(review).toContainText('Kept for review.');
+  await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
+  await page.evaluate(at => window.__setNow(at), t0 + 40 * MIN);
+  expect(await page.evaluate(() => _startTimer('Next thing'))).toBe(true);
+  await page.evaluate(at => window.__setNow(at), t0 + 50 * MIN);
+  expect(await page.evaluate(() => captureOrdinaryTimer('stop'))).toBe(true);
+  expect((await serverEntries(world, uid)).filter(row => row.activity === 'Next thing')).toHaveLength(1);
+  await page.evaluate(() => renderTimeAckStatus());
+  await review.getByRole('button', { name: 'Archive' }).click(); await review.getByRole('button', { name: 'Confirm archive' }).click();
+  await page.waitForFunction(id => !accountingCoordinator().snapshot().queue.some(op => op.id === id), stop.id, { timeout: 20000 });
+  expect(await fenceOf(world, uid, stop.id)).toBe(true);
+  expect((await serverEntries(world, uid)).filter(row => row.activity === 'Work')).toEqual([pcEntry]);
+});
+
+test('SF: beside a held Stop, an entry edit, a scheduled block and an owner ping all land from the same device', async ({ page }) => {
+  const uid = 'rw_sf_beside', world = await emulator.fresh(rules);
+  const { t0, stop, pcEntry } = await heldStop(page, world, uid);
+  expect(await page.evaluate(id => stageAccountingChange('edit-entry', draft => {
+    const entry = draft.entries.find(item => String(item.id) === String(id)); entry.activity = 'Work (edited)'; entry.updatedAt = Date.now();
+  }), pcEntry.id)).toBe(true);
+  await page.evaluate(() => {
+    const tsStart = Date.parse('2026-12-06T07:00:00Z'), ts = Date.parse('2026-12-06T07:20:00Z');
+    const entry = { id: 'tpllog_stretch_2026-12-06', ts, tsStart, updatedAt: Date.now(), blockIntervalMin: 20, date: '2026-12-06', activity: 'Stretch',
+      energy: 'admin', onPlan: true, retro: false, autoLogged: true, scheduledAutoLog: true, templateId: 'stretch' };
+    entry.category = getBucket(entry); entry.originalLabel = entry.energy;
+    return applyAutoTemplateEntries([entry], { notify: false });
+  });
+  await page.evaluate(at => window.__setNow(at), t0 + 40 * MIN);
+  expect(await page.evaluate(() => _startTimer('Pinged work'))).toBe(true);
+  await page.evaluate(at => window.__setNow(at), t0 + 71 * MIN);
+  await page.evaluate(() => doPing());
+  for (let i = 0; i < 2; i++) await page.evaluate(() => accountingCoordinator().drain());
+  await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.some(op => !op.hold), null, { timeout: 20000 });
+  const rows = await serverEntries(world, uid);
+  expect(rows.find(row => String(row.id) === String(pcEntry.id)).activity).toBe('Work (edited)');
+  expect(rows.some(row => String(row.id) === 'tpllog_stretch_2026-12-06')).toBe(true);
+  expect((await envelope(page)).history.some(op => op.input.name === 'ping' && op.phase === 'local-applied')).toBe(true);
+  expect((await envelope(page)).queue.find(op => op.id === stop.id)?.hold?.reason).toBe('session-ended-elsewhere');
+});
+
+test('SF: faults between archive, fence and final read (fence refused, then final read lost) keep the marker; a reload settles exactly once', async ({ page }) => {
+  const uid = 'rw_sf_fence', world = await emulator.fresh(rules);
+  const { head } = await phoneShape(page, world, uid);
+  const fencePattern = target => target.pathname === `/rooms/uid_${uid}/timeAckCancellations/${head.id}.json`;
+  await page.route(fencePattern, route => route.abort('failed'));
+  await page.evaluate(() => localStorage.removeItem('ta3-accounting-flag-no-auto-settle'));
+  await page.reload(); await pinned(page);
+  await page.waitForFunction(id => accountingCoordinator().snapshot().queue.find(op => op.id === id)?.resolution === 'archive-unconfirmed-start', head.id, { timeout: 20000 });
+  expect(await fenceOf(world, uid, head.id)).toBeNull();
+  expect(JSON.stringify(await rawOriginal(page, head.id))).toBe(JSON.stringify(head));
+  // The fence lands, but the final read is lost.
+  await page.unroute(fencePattern);
+  let dropRead = false;
+  await page.route(fencePattern, async route => { await route.continue(); dropRead = true; });
+  await page.route(restPattern(uid), async route => { if (dropRead && route.request().method() === 'GET') { dropRead = false; await route.abort('failed'); return; } await route.continue(); });
+  await page.evaluate(() => accountingCoordinator().drain());
+  expect(await fenceOf(world, uid, head.id)).toBe(true);
+  expect((await envelope(page)).queue.find(op => op.id === head.id)?.resolution).toBe('archive-unconfirmed-start');
+  await page.unroute(fencePattern); await page.unroute(restPattern(uid));
+  await page.reload(); await pinned(page);
+  await settledAs(page, head.id, 'fenced-reconciled');
+  const state = await envelope(page);
+  expect(state.queue.filter(op => op.id === head.id)).toEqual([]);
+  expect(state.history.filter(op => op.id === head.id)).toHaveLength(1);
+  expect(JSON.stringify(state.history.find(op => op.id === head.id).evidence.originalOperation)).toBe(JSON.stringify(head));
+});
+
+test('SF: an owner ping in flight while the other device stops the session in one press: one entry, the ping is fenced, the owner stops its heartbeat', async ({ page, browser }) => {
+  const uid = 'rw_sf_ping', world = await emulator.fresh(rules);
+  const pcContext = await browser.newContext({ serviceWorkers: 'block' });
+  await pcContext.route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+  try {
+    const pc = await pcContext.newPage();
+    await open(pc, world, uid, { device: 'pc-device', at: T_TAP }); await pinned(pc);
+    expect(await pc.evaluate(() => _startTimer('Work'))).toBe(true);
+    await pc.waitForFunction(() => !!localStorage.getItem(accountLocalKey('ta3-heartbeat-ts')));
+    // The PC's ping is captured and its PATCH held in flight.
+    let release; const gate = new Promise(resolve => { release = resolve; });
+    await pc.route(restPattern(uid), async route => { if (route.request().method() === 'PATCH') await gate; await route.continue(); });
+    await pc.evaluate(at => window.__setNow(at), T_TAP + 24 * MIN);
+    await pc.evaluate(() => { window.__ping = doPing(); });
+    await expect.poll(async () => (await live(pc)).some(op => op.input.name === 'ping')).toBe(true);
+    const ping = (await live(pc)).find(op => op.input.name === 'ping');
+    await open(page, world, uid, { device: 'phone-device', at: T_TAP + 25 * MIN }); await pinned(page);
+    await page.waitForFunction(() => running && timerOwnerDeviceId === 'pc-device');
+    await page.evaluate(() => renderToday());
+    await cardStop(page).click();
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`)).running).toBe(false);
+    release();
+    await pc.waitForFunction(id => accountingCoordinator().snapshot().history.some(op => op.id === id), ping.id, { timeout: 30000 });
+    const settled = (await envelope(pc)).history.find(op => op.id === ping.id);
+    expect(settled.phase).toBe('fenced-reconciled');
+    expect(await fenceOf(world, uid, ping.id)).toBe(true);
+    await pc.waitForFunction(() => !running, null, { timeout: 20000 });
+    await expect.poll(() => pc.evaluate(() => localStorage.getItem(accountLocalKey('ta3-heartbeat-ts')))).toBeNull();
+    expect((await serverEntries(world, uid)).map(row => [row.tsStart, row.ts])).toEqual([[T_TAP, T_TAP + 25 * MIN]]);
+    await pc.unroute(restPattern(uid));
+    await pc.evaluate(at => window.__setNow(at), T_TAP + 30 * MIN);
+    expect(await pc.evaluate(() => _startTimer('Later work'))).toBe(true);
+    expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, lastTask: 'Later work' });
+    expect((await envelope(pc)).queue).toEqual([]);
   } finally { await pcContext.close(); }
 });
