@@ -72,8 +72,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     The exact original goes to its own slot (`'original'`) before any automatic change (settle, hold, rebase,
     applied-adopt). `resolveLogged` (held command → `logged-by-user` only when its span is covered on a fresh read;
     resumes after a crash via `keptEvent`), post-fence coverage `recheck`, post-ACK `audit`; `cancel` refuses held,
-    settling and non-`cancellable` heads; `drainLocked` holds a non-`cancellable` head left in an unclassified
-    conflict after a completed read (`timer-command-unresolved`), so it never blocks.
+    settling and non-`cancellable` heads.
   - index.html accounting section (~3086–3336): `AccountingHistoryArchive.putOriginal/readOriginal` (key
     `<owner>\u0000original\u0000<id>`, owner index `<owner>\u0000original`); `accountingUnionWithin`,
     `accountingCoverageRaw` (the one coverage rule), `scheduledSlotCoveredIn` (Q4: full tracked-work coverage, else

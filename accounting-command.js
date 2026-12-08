@@ -1188,23 +1188,6 @@
             ? await settleCancellation(state, state.queue[0], context)
             : await settleOne(state, state.queue[0], context);
           if (result.status === 'fenced-reconciled' || result.status === 'held') { importCaptures(state); continue; }
-          // Review must-fix 6 without a new trap: a head the page refuses "Keep server version" for (a non-Focus timer
-          // command) never blocks the queue in a conflict M2 did not classify. It is held (original archived first,
-          // visible, non-blocking) and resolved by Archive / "Log this time". With the kill switch every head is
-          // cancellable again, so nothing is held here.
-          // Only after a completed authoritative read (never offline or detached: the command then stays byte-identical).
-          const stuck = state.queue[0];
-          if (result.status !== 'applied' && result.status !== 'detached' && !['inspection-unconfirmed', 'account-detached'].includes(result.reason)
-            && stuck?.phase === 'conflict' && !stuck.hold && !superseding(stuck)
-            && typeof cancellable === 'function' && typeof classify === 'function' && stuck.reason !== 'digest-version-unknown') {
-            let allowed = true;
-            try { allowed = cancellable(clone(stuck)) === true; } catch { allowed = true; }
-            if (!allowed) {
-              const held = await holdOperation(state, stuck, context, { v: 1, outcome: 'held', reason: 'timer-command-unresolved', proof: null,
-                domain: typeof domain === 'function' ? domain(stuck) : ['*'], span: null });
-              if (held?.status === 'held') { importCaptures(state); continue; }
-            }
-          }
           if (result.status !== 'applied') {
             // A confirmed server read may update the view while an immutable command remains held.
             // It cannot send a mutation, pass a causal dependency or retire that held command.
