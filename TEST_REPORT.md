@@ -4917,3 +4917,15 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   bundle 0d9a15aa…, rules 93f0a774… unchanged.
 - UI quick checks (ui-design tier 1, existing `.btn` on the My Day card): Stop beside Take over at 360 px, height ≥ 44 px,
   no horizontal scroll, screenshot my-day-remote-stop-360.png (T3 test output). Real devices: pending human.
+
+## TASK-065 rework part 3 · 2026-12-07 · MF6 drain hold withdrawn (runtime 9d52bb1)
+- Unit: timer-command.test.js + timer-command-coordinator.test.js + accounting-archive-settled.test.cjs 48/48.
+- npm test: exit 0, 2,656 pass, 0 fail (rework3-npm-test.log). www/ parity OK.
+- Mandatory accounting suite (MANDATORY_SPECS): ran 565, passed 565, `required 565` judge exit 0
+  (rework3-mandatory-judge.txt). Includes the restored staged-effects "pending-span reversed automatic clock" assertions
+  (head stays in conflict, server unchanged, Quick Save refused) that failed in hosted CI 47935440502 with the hold.
+- tests/cross-device-acceptance.spec.js: 18/18, `acceptance 18` judge exit 0; C1-2 x2, C1-5, C1-7 x2 pass.
+- plan-linkage-up-next "S" (the 47935440502 wider-suite failure, a runner browser crash): 5/5 locally.
+- Release pins for 9d52bb1: web 51203b23…, bundle 838d5bbc…, rules 93f0a774… (release-pins-9d52bb1.json).
+- NOT MET: a non-Focus timer command in an unclassified conflict has no recovery besides "Check now" (owner decision;
+  TASK-065 blocked).
