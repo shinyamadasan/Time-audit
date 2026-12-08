@@ -3614,7 +3614,7 @@ test steps:
   judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
 
 ### TASK-065 - M2: self-recovering timer commands
-status: review
+status: blocked
 owner: codex
 source: owner-direct
 priority: P1
@@ -3707,6 +3707,15 @@ rework:
   2026-12-07 independent review CHANGES REQUIRED (20261207-task065-review/REVIEW_REPORT.md, must-fix 1–7). Fixed in
   0ebfb36 (runtime) with regressions in e1d6040; each must-fix -> commit + test in BUILD_EVIDENCE.md "Rework". Status
   back to review after hosted CI.
+  2026-12-07: an MF6 drain hold (20f6ec9) was withdrawn in 9d52bb1 because it let a reversed-clock Quick Save shorten
+  a confirmed entry (hosted CI 47935440502). Stop condition applied (product decision + lost-time path).
+blocker:
+  QUESTION FOR THE OWNER: with "Keep server version" withdrawn for every non-Focus timer command (MF6), what recovery
+  should a timer command (Quick Save, Undo, automatic log, Start/Stop) get when it stays in a conflict M2 cannot
+  classify? Today it blocks the queue with only "Check now" (nothing lost or written, but logging on that device waits).
+  (a) Keep server behind an explicit confirm, original archived first (contradicts MF6 as written);
+  (b) an automatic hold, which first needs Quick Save to refuse a reversed clock (separate red-zone task);
+  (c) keep the block as is. All other must-fixes are met; see BUILD_EVIDENCE.md "Rework".
 
 <!-- Paste new tasks above this line. -->
 

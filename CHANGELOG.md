@@ -6496,3 +6496,15 @@ risks:
 - Wider shard 1 in 47930713337 also failed accounting-storage-durability "failed capture shows the actual count…" with
   "Execution context was destroyed" during stopAndLog; it passes locally and passed in 47894408268. Re-checked in the
   next hosted run (BUILD_EVIDENCE.md "Rework").
+
+### TASK-065 rework, part 3 — MF6 drain hold withdrawn (9d52bb1), after hosted CI 47935440502
+- Hosted CI 47935440502 (c551c95) failed accounting-staged-effects "pending-span reversed automatic clock" (x2 users):
+  with the automatic-log head held, Quick Save under a reversed clock rewrote the confirmed parent entry 45 -> 42 min.
+  Excluding ordinary commands fixed the O1 reversed-clock Stop but not this case.
+- accounting-command.js returns to 0ebfb36 byte for byte; the `timer-command-unresolved` hold text is removed; the
+  unit test asserts the plain refusal again. The Keep-server test changes from 20f6ec9 stay (refusal, then kill switch).
+- A non-Focus timer command in an unclassified conflict now blocks with "Check now" only (nothing lost or written).
+  That recovery is an owner decision: TASK-065 set to blocked with the question (DECISIONS #49 "Open limit").
+- Pins for 9d52bb1: web 51203b23…, bundle 838d5bbc…, rules 93f0a774… (same method).
+- Wider shard 3 in 47935440502 (plan-linkage-up-next S) was a runner browser crash ("browser.newContext: Target page,
+  context or browser has been closed"), not an assertion; re-run locally x3 (BUILD_EVIDENCE.md "Rework").
