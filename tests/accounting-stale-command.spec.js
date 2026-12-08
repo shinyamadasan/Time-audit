@@ -216,7 +216,10 @@ test('the phone\'s exact stuck state self-resolves on first load: Start archived
   await expect(review.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
   // Settled for good: a reload changes nothing and the notice can be dismissed.
   await page.reload(); await pinned(page);
-  expect((await envelope(page)).queue).toEqual([]);
+  // Nothing but the load's own read-only hydrate may be queued; that one drains on its own (hosted CI 47969900123 read
+  // the envelope while it was still captured).
+  expect((await envelope(page)).queue.filter(operation => operation.input.name !== 'hydrate-accounting')).toEqual([]);
+  await expect.poll(async () => (await envelope(page)).queue).toEqual([]);
   expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(stored);
   await review.getByRole('button', { name: 'Dismiss' }).first().click();
   await expect(review).not.toContainText('Start · Work');
