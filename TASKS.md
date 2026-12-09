@@ -3743,6 +3743,72 @@ resolved-blocker (2026-12-09, answered by the owner: option (a) for Step 1, opti
   (b) an automatic hold, which first needs Quick Save to refuse a reversed clock (separate red-zone task);
   (c) keep the block as is. All other must-fixes are met; see BUILD_EVIDENCE.md "Rework".
 
+### TASK-066 - Quick Save backward clock + automatic recovery of unclassified timer conflicts
+status: codex
+owner: codex
+source: owner-direct
+priority: P1
+depends-on: TASK-065 (stacked: branch task-066-quick-save-clock-auto-recovery starts from the TASK-065 head in review)
+context:
+  Owner instruction 2026-12-09 (relayed by the orchestrating Claude thread; recorded in
+  D:/ChronaSenseResearch/M2_DESIGN_20261207.md "Owner decision on MF6 recovery (2026-12-09)", Step 2): "(a) fix the
+  Quick Save backward-clock bug (hosted CI 47935440502: a Save with the clock behind shortened a confirmed 45-minute
+  entry to 42), failing test first, check whether production 7e86d4a is affected on its own; a backwards clock must
+  never shorten, move or overwrite confirmed time (refuse or hold durably). (b) automatic recovery for conflicts that
+  are safely and deterministically resolvable (the withdrawn 20f6ec9 hold, made safe): original archived and
+  byte-verified first plus a short notice; ambiguous ops preserved, never guessed; the Step 1 manual fallback remains
+  available; plain copy." Invariants: no silent loss of confirmed time or original evidence, no duplicate confirmed
+  entries, no permanent blocking, ambiguous ops preserved, Hard Rules intact, no Firebase rules/auth/entry-schema change.
+  Production 7e86d4a IS affected on its own (probe: D:/ChronaSenseQualificationEvidence/20261209-task066/
+  prod-7e86d4a-quicksave-probe.{spec.js,log}: Save at T+45 -> [0,45]; clock to T+42, Save -> true, entry [0,42]).
+  Root cause: _doQuickSave's extend path sets prev.ts = now with no now >= prev.ts check, and the timer anchor
+  (taskStartTime) is not checked against now. Red zone: review gate `approved` (held merge). Ships together with
+  TASK-065 (DECISIONS #49 known limit).
+objective:
+  (a) A Save whose clock is behind the timer anchor or the entry it would extend is refused with a plain message;
+  nothing is captured, no confirmed time changes. The shared auto-log draft never shortens an entry either.
+  (b) A non-Focus timer command whose conflict M2's classifier cannot classify is recovered automatically when that is
+  deterministic: superseded (archive + byte read-back + fence, short notice) only when it never landed (N proof) and
+  every entry it would write is already held in R by confirmed time of the same activity and energy; held (durable,
+  visible, non-blocking; "Log this time" only for time no session covers, "Archive") when it was refused because the
+  device clock ran backwards (re-planning can never succeed). Anything else keeps its previous behaviour (re-planned
+  on every drain, the TASK-065 backed-up fallback offered), as does a command whose own write may be on the server or
+  whose archive copy cannot be verified.
+files:
+  index.html (Quick Save _doQuickSave, draftAutoLogBlock, coordinator `recover` wiring, ACCOUNTING_HOLD_TEXT, review
+  notice text, ?v= tokens); timer-command.js (pure `recover`); accounting-command.js (`recover` option at the three
+  unclassified-conflict points of settleOne); www/ mirrors; timer-command.test.js, timer-command-coordinator.test.js;
+  tests/accounting-stale-command.spec.js (new TASK-066 cases incl. 7e86d4a rollback), tests/accounting-staged-effects.spec.js
+  (O1 reversed-clock Stop and pending-span reversed automatic clock expectations); .github/workflows/ci.yml (counts and
+  release pins only); CODEMAP.md, DECISIONS.md, CHANGELOG.md, TEST_REPORT.md.
+acceptance:
+  - [ ] Failing test first: a Save with the clock behind the last Save is refused, entries and timer byte-identical
+        (fails on the TASK-065 head and on 7e86d4a; passes after the fix). Extending an entry never moves its end
+        earlier; draftAutoLogBlock never shortens an entry.
+  - [ ] An unclassified, never-landed Save/automatic log whose time R already holds as confirmed time of the same
+        activity and energy is archived automatically: original in IndexedDB read back byte-exact BEFORE the fence,
+        fence true, no entry or timer write, a short plain notice; no "Log this time" (nothing uncovered).
+  - [ ] An unclassified non-Focus timer command refused because the clock ran backwards is held (phase conflict +
+        hold, queue, never re-sent, no fence) and blocks nothing: a new Start/Stop/Save on the same device works;
+        "Archive" settles it; "Log this time" only for time no session covers. Other unclassified conflicts are
+        unchanged (re-planned; backed-up fallback).
+  - [ ] Archive failure -> nothing changes and the TASK-065 backed-up "Keep server version" is still offered.
+  - [ ] Landed (own write on the server) -> not recovered (adopted by the classifier/fallback as before).
+  - [ ] Kill switch (`ta3-accounting-flag-no-auto-settle`) -> no automatic recovery (pre-M2 behaviour).
+  - [ ] 7e86d4a reads what this build wrote (held and archived), sends nothing for a held command, and this build
+        resumes after a roll forward.
+  - [ ] Mandatory suite, cross-device acceptance (five gates), npm test, lint, parity, hosted CI green.
+constraints:
+  No change to firebase.rules.json, auth, entry schema, the doPing guard, heartbeat stop paths, the crash-detection IIFE
+  or the INIT restore order. Every automatic path archives the original op bytes to IndexedDB and reads them back before
+  changing it. Never delete or rewrite confirmed entries. No production access, no push to main, no deploy. Stop and set
+  `blocked` if any path could lose confirmed time or evidence, or duplicate an entry, and that cannot be proven otherwise.
+test steps:
+  node --test timer-command.test.js timer-command-coordinator.test.js; npm test; npm run lint; npm run check:www-parity;
+  mandatory accounting suite (CI MANDATORY_SPECS); tests/cross-device-acceptance.spec.js judged as CI does;
+  M2_RUNTIME_REF=<TASK-065 head> on the new Save test (must fail); hosted CI on task-066-quick-save-clock-auto-recovery.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261209-task066/BUILD_EVIDENCE.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
