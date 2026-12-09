@@ -4946,3 +4946,17 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   destroyed" (a page navigation; the app never navigates itself; 10/10 locally, mf6/zz-takeover-repeat.log): rerun of
   the failed jobs recorded in BUILD_EVIDENCE.md "MF6 (2026-12-09)".
 - Release pins for 6f36e39: web 3132bbdd…, bundle d3d79b73…, rules 93f0a774… unchanged (release-pins-6f36e39.json).
+
+## TASK-066 · 2026-12-09 · backwards clock + deterministic recovery (2a c41a524, 2b ff14225)
+- Test first (2a): "TASK-066: a Save with the clock behind the last Save is refused…" FAILS on b4332b1 (TASK-065 head)
+  and with `M2_RUNTIME_REF=7e86d4a` (production: the Save returns true and shortens the saved entry); PASSES on c41a524.
+  Logs: 20261209-task066/red-save-clock-on-{b4332b1,7e86d4a}.log, green-save-clock.log.
+- Unit: timer-command.test.js + timer-command-coordinator.test.js 60/60 (4 + 5 new TASK-066 cases).
+- npm test: exit 0, 2,676 tests, 2,675 pass, 0 fail, 1 skipped (npm-test.log). Lint 0 errors (173 warnings,
+  unchanged). www/ parity OK.
+- Mandatory accounting suite (MANDATORY_SPECS): 569 passed, `required 569` judge exit 0 (mandatory-judge.txt).
+- tests/cross-device-acceptance.spec.js: 18/18, `acceptance 18` judge exit 0 — C1-2 x2, C1-5, C1-7 x2 MET.
+- Phone fixture on ff14225's runtime: 50/50 at --workers=4 (phone-fixture-50x-workers4.log).
+- Taps: automatic archive 0; clock-behind hold resolved by Archive 2 (Archive, Confirm archive); MF6 fallback 2.
+- Release pins for ff14225: web f40cae46…, bundle 2ad7875d…, rules 93f0a774… unchanged (release-pins-ff14225.json).
+- Hosted CI: see BUILD_EVIDENCE.md (20261209-task066).

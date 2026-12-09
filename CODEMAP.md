@@ -100,6 +100,16 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     (`#keep-server-dialog`, "Use the saved version?"); `renderTimeAckStatus` opens it for a backed-up head;
     `accountingCoverFor` (coverage + entries of the command's own activity); `accountingReviewItems` lists a
     `kept-server` record only while it has uncovered gaps; `accountingCommandLabel` names Save / Undo.
+- **TASK-066 (owner 2026-12-09)**:
+  - (a) Quick Save backwards clock: `_doQuickSave` (Quick Log section) refuses before capture when now < the block
+    start and its reducer refuses an extension that would end earlier (`clockBehind` toast); `draftAutoLogBlock`
+    returns null instead of shortening an entry.
+  - (b) `timer-command.js` `recover(op, R, ctx)` (pure; `ADDITIVE`, `CLOCK_REASONS`, `addedEntries`, `sameWork`):
+    superseded `unclassified-covered` / held `clock-behind` / null. `accounting-command.js`: option `recover`,
+    `recoverStale(state, op, context, raw, reason)` called only where `verdictFor` returned null (planning conflict,
+    sealed `original-source-changed`, refused PATCH); an unverified archive resets `verdictOf` to null (fallback
+    stays). index.html: `recoverAccountingCommand` (next to `classifyAccountingCommand`), coordinator wiring,
+    `ACCOUNTING_HOLD_TEXT['clock-behind']`, notice text for `unclassified-covered` in `renderAccountingReview`.
 - Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and
   rollback against 7e86d4a served from git; `MF1`–`MF6` and `SF` rework regressions, `M2_RUNTIME_REF=<ref>` serves
   another ref's runtime to prove they fail there); `tests/accounting-superseded-start.spec.js` runs with the kill switch.

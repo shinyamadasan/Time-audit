@@ -21,7 +21,9 @@ defaults:
 env:
   # Existing 490 accounting cases, six retained-source/second-device sync regressions, 37 TASK-062 superseded-Start cases
   # and 32 TASK-065 stale-command cases (10 M2 cases: phone-shape first load, Log this time, held Stop, Archive, Saving…,
-  # rebase, one-press Stop, mixed builds and rollback vs 7e86d4a; 22 review-rework regressions MF1–MF6 + SF).
+  # rebase, one-press Stop, mixed builds and rollback vs 7e86d4a; 22 review-rework regressions MF1–MF6 + SF), the MF6
+  # backed-up fallback case, and 3 TASK-066 cases (Save with a backwards clock; automatic archive of a covered
+  # unclassified automatic log + 7e86d4a rollback; clock-behind Stop held + rollback + Archive).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -36,7 +38,7 @@ env:
     tests/legacy-second-device-sync.spec.js
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
-  MANDATORY_COUNT: 566
+  MANDATORY_COUNT: 569
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -59,8 +61,8 @@ env:
   # TASK-065 MF6 fallback (6f36e39): accounting-command.js, timer-command.js, index.html (+ ?v= 20261209-task065-mf6 on the
   # two scripts), root and www/; was web 51203b23..., bundle 838d5bbc... at 9d52bb1/28e9dab (same method reproduces both).
   # Rules unchanged.
-  RELEASE_WEB_TREE: 3132bbddc352af2c4ef7a849dc8603c09167ed1394a47a42d21d430dd1690899
-  RELEASE_BUNDLE_TREE: d3d79b73135987ec1297a4b7508729504522b909ffed585ee48e1d1edbb56315
+  RELEASE_WEB_TREE: f40cae46e6f85b5ec3b25fabc894d6722388837ab140e137b4e4dead7ef56d83
+  RELEASE_BUNDLE_TREE: 2ad7875d4778b6b5e4be04f1d4dec23cd5a2cc852a81099f0216913e43a1d46d
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

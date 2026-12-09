@@ -1228,3 +1228,26 @@ Known limit of Step 1 alone: once the fallback unblocks a device whose clock run
 **Known limits, accepted.** (1) A peer's *manual* entry written in the sub-second window between this device's read and its PATCH cannot be prevented without a timer guard that would also refuse the owner's pings; it is detected on the post-write read (`audit`) and shown ("another device logged overlapping time at the same moment"). (2) Gaps shorter than 1 s are kept as evidence but not offered as "Log this time". (3) Sub-minute entries keep the TASK-026 contract: exact `tsStart`/`ts`, `blockIntervalMin: 1`. Outputs that count whole minutes show such an entry as 1 minute (60 s): the weekly insight's per-hour, per-activity and waste maps (`insights.js`, which sum `blockIntervalMin`), `focus-wallet.js` minutes (rounded up to at least 1), and the `blockIntervalMin` fallbacks in `insights.js` / `storage.js` when `sumEntryMinutes` is absent. The entry itself, and anything that reads `tsStart`/`ts`, keeps the exact length. The entry schema is unchanged.
 
 ---
+
+## 50. A backwards clock never moves confirmed time, and an unclassified timer conflict is recovered only when it is deterministic (December 9, 2026, TASK-066)
+
+**Context.** Hosted CI 47935440502 showed a Quick Save, taken after the device clock moved back 3 minutes, shortening a confirmed 45-minute entry to 42. Production 7e86d4a does the same on its own: `_doQuickSave` extended the previous entry with `prev.ts = now` and never compared `now` with the block start or with the saved end. The owner (2026-12-09) asked for (a) that fix, with a failing test first, and (b) automatic recovery for conflicts M2's classifier cannot classify, where that is safe and deterministic. The original is archived and byte-verified first, ambiguous commands are preserved, and the TASK-065 manual fallback stays available.
+
+**Decision (a).** A backwards clock is refused, never applied.
+- A Save whose clock is behind the block start (`now < taskStartTime`) is refused before anything is captured.
+- So is a Save that would extend an entry to an end earlier than its saved end.
+- The user sees a plain toast: "This device's clock is behind your last save, so nothing was logged…". No entry or timer changes.
+- `draftAutoLogBlock` never shortens an entry either: that time is already in it.
+
+**Decision (b).** `TimerCommand.recover` runs only where `classify()` returned no verdict. It has three outcomes:
+- **Archived automatically** (`unclassified-covered`) when the command is a Save or an automatic log that only adds time, is proven never landed (N1/N2/N3), and every entry it would write is already fully held in R by confirmed entries of the same activity and energy. Archiving it therefore loses no time. It goes through the superseded protocol: the original is in IndexedDB and read back byte-exact before the fence, no entry or timer is written, and a short notice appears ("was already logged, so this copy was backed up … and not logged again").
+- **Held** (`clock-behind`) when the command was refused because the clock ran backwards (`observation-end-precedes-source`, `ordinary-end-precedes-start`). Planning it again can never succeed, and its time is not known to be held elsewhere. The command stays durable and visible, is never re-sent, gets no fence and blocks nothing. "Log this time" is offered only for time no session covers, plus "Archive". An Undo is held without a span.
+- **Unchanged** (`null`) for everything else: other unclassified reasons, which re-planning may still clear; a command whose own write is or may be on the server (landed or identity-ambiguous); Focus, legacy and compacted commands; and the kill switch. These keep re-planning, and the MF6 backed-up "Keep server version" stays offered.
+
+If the archive copy cannot be verified, nothing changes and `verdictOf` is reset to null, so the fallback is offered.
+
+**Why so narrow.** The withdrawn hold (20f6ec9) held every unclassified command, which unblocked the very Save that shortened time. With (a) in place, a hold is safe for the clock case. A broader hold would freeze conflicts that a later re-plan might clear, so other reasons are not held.
+
+**Rollback.** Both outcomes are ordinary M2 records: a superseded history record, or a `hold` on a `replannable:false` conflict. 7e86d4a reads them and sends nothing for them (unit tests and browser rollback tests). The Quick Save fix is local to the page. On 7e86d4a the Quick Save bug returns.
+
+---

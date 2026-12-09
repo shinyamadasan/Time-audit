@@ -6538,3 +6538,27 @@ risks:
 - Known limit (TASK-066 fixes it): production 7e86d4a already lets a Quick Save with the clock behind the last
   same-activity entry shorten that entry (probe: 45 -> 42 min). Step 1 does not add that path, but ship TASK-065 only
   with TASK-066.
+
+### TASK-066 — a backwards clock never moves confirmed time; deterministic recovery of unclassified timer conflicts (owner-direct 2026-12-09)
+- (a) Test first: "TASK-066: a Save with the clock behind the last Save is refused…" fails on the TASK-065 head b4332b1
+  and on production 7e86d4a (`M2_RUNTIME_REF=7e86d4a`: the Save returns true and the entry ends at 42 min), passes after
+  c41a524. index.html `_doQuickSave` refuses before capture when now < the block start, and its reducer refuses an
+  extension that would end before the saved end (plain toast, nothing captured, entries and timer unchanged).
+  `draftAutoLogBlock` returns null instead of shortening an entry. Production 7e86d4a is affected on its own (probe
+  in the evidence folder).
+- (b) timer-command.js `recover(op, R, ctx)`: `superseded` / `unclassified-covered` only for a never-landed (N1/N2/N3)
+  Save or automatic log whose every entry R already holds as confirmed time of the same activity and energy;
+  `held` / `clock-behind` for `observation-end-precedes-source` and `ordinary-end-precedes-start`; otherwise null.
+  accounting-command.js: option `recover`, `recoverStale` at the three points where `verdictFor` found no verdict;
+  archive + byte read-back before any change (settleSuperseded / holdOperation); an unverified archive changes
+  nothing and resets `verdictOf` to null so the MF6 fallback stays offered. index.html: `recoverAccountingCommand`,
+  coordinator wiring (off with the kill switch), hold text "this device's clock was behind when it was pressed",
+  notice "… was already logged, so this copy was backed up on this device and not logged again." Cache token
+  `?v=20261209-task066`. www/ mirrored.
+- Tests: 4 rule unit tests, 5 coordinator unit tests (archive before fence, held + non-blocking + Archive, unverified
+  archive → unchanged + fallback, null/kill switch unchanged, 7e86d4a reads both outcomes); browser: Save clock (a),
+  automatic archive of the covered reversed automatic log + 7e86d4a rollback (0 taps), clock-behind Stop held + new
+  Stop logs once + rollback + Archive (2 taps). Updated: staged-effects "pending-span reversed automatic clock" (now
+  archived automatically; Save at T+42 refused; parent stays 45 min) and "O1 reversed-clock Stop" (held, not a
+  blocking conflict); stale-command "MF6 fallback" keeps the fallback covered with an undecided recovery.
+- Pins for ff14225: web f40cae46…, bundle 2ad7875d…, rules 93f0a774… unchanged. MANDATORY_COUNT 569. DECISIONS #50.
