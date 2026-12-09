@@ -1128,7 +1128,9 @@ test('SF: an owner ping in flight while the other device stops the session in on
     await pc.evaluate(at => window.__setNow(at), T_TAP + 30 * MIN);
     expect(await pc.evaluate(() => _startTimer('Later work'))).toBe(true);
     expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, lastTask: 'Later work' });
-    expect((await envelope(pc)).queue).toEqual([]);
+    // The remote Stop also triggers a read-only refresh (`hydrate-accounting`); it drains on its own. Wait for the queue to
+    // be empty instead of sampling it once (hosted CI 48299401269 sampled that read still captured).
+    await expect.poll(async () => (await envelope(pc)).queue, { timeout: 20000 }).toEqual([]);
   } finally { await pcContext.close(); }
 });
 
