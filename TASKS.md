@@ -3744,7 +3744,7 @@ resolved-blocker (2026-12-09, answered by the owner: option (a) for Step 1, opti
   (c) keep the block as is. All other must-fixes are met; see BUILD_EVIDENCE.md "Rework".
 
 ### TASK-066 - Quick Save backward clock + automatic recovery of unclassified timer conflicts
-status: codex
+status: review
 owner: codex
 source: owner-direct
 priority: P1
@@ -3782,22 +3782,22 @@ files:
   (O1 reversed-clock Stop and pending-span reversed automatic clock expectations); .github/workflows/ci.yml (counts and
   release pins only); CODEMAP.md, DECISIONS.md, CHANGELOG.md, TEST_REPORT.md.
 acceptance:
-  - [ ] Failing test first: a Save with the clock behind the last Save is refused, entries and timer byte-identical
+  - [x] Failing test first: a Save with the clock behind the last Save is refused, entries and timer byte-identical
         (fails on the TASK-065 head and on 7e86d4a; passes after the fix). Extending an entry never moves its end
         earlier; draftAutoLogBlock never shortens an entry.
-  - [ ] An unclassified, never-landed Save/automatic log whose time R already holds as confirmed time of the same
+  - [x] An unclassified, never-landed Save/automatic log whose time R already holds as confirmed time of the same
         activity and energy is archived automatically: original in IndexedDB read back byte-exact BEFORE the fence,
         fence true, no entry or timer write, a short plain notice; no "Log this time" (nothing uncovered).
-  - [ ] An unclassified non-Focus timer command refused because the clock ran backwards is held (phase conflict +
+  - [x] An unclassified non-Focus timer command refused because the clock ran backwards is held (phase conflict +
         hold, queue, never re-sent, no fence) and blocks nothing: a new Start/Stop/Save on the same device works;
         "Archive" settles it; "Log this time" only for time no session covers. Other unclassified conflicts are
         unchanged (re-planned; backed-up fallback).
-  - [ ] Archive failure -> nothing changes and the TASK-065 backed-up "Keep server version" is still offered.
-  - [ ] Landed (own write on the server) -> not recovered (adopted by the classifier/fallback as before).
-  - [ ] Kill switch (`ta3-accounting-flag-no-auto-settle`) -> no automatic recovery (pre-M2 behaviour).
-  - [ ] 7e86d4a reads what this build wrote (held and archived), sends nothing for a held command, and this build
+  - [x] Archive failure -> nothing changes and the TASK-065 backed-up "Keep server version" is still offered.
+  - [x] Landed (own write on the server) -> not recovered (adopted by the classifier/fallback as before).
+  - [x] Kill switch (`ta3-accounting-flag-no-auto-settle`) -> no automatic recovery (pre-M2 behaviour).
+  - [x] 7e86d4a reads what this build wrote (held and archived), sends nothing for a held command, and this build
         resumes after a roll forward.
-  - [ ] Mandatory suite, cross-device acceptance (five gates), npm test, lint, parity, hosted CI green.
+  - [x] Mandatory suite, cross-device acceptance (five gates), npm test, lint, parity, hosted CI green.
 constraints:
   No change to firebase.rules.json, auth, entry schema, the doPing guard, heartbeat stop paths, the crash-detection IIFE
   or the INIT restore order. Every automatic path archives the original op bytes to IndexedDB and reads them back before
@@ -3808,6 +3808,10 @@ test steps:
   mandatory accounting suite (CI MANDATORY_SPECS); tests/cross-device-acceptance.spec.js judged as CI does;
   M2_RUNTIME_REF=<TASK-065 head> on the new Save test (must fail); hosted CI on task-066-quick-save-clock-auto-recovery.
   Evidence: D:/ChronaSenseQualificationEvidence/20261209-task066/BUILD_EVIDENCE.md.
+result:
+  2026-12-09: c41a524 (a, test first: red on b4332b1 and 7e86d4a, green after), ff14225 (b), 982e6ad (pins 569/docs),
+  62a9501 (merge of TASK-065's SF test race fix). Unit 60/60; npm test 2,676/2,675 pass/0 fail/1 skipped; mandatory
+  569/569 and acceptance 18/18 (judges exit 0); phone fixture 50/50 at 4 workers. Hosted CI run ids in BUILD_EVIDENCE.
 
 <!-- Paste new tasks above this line. -->
 
