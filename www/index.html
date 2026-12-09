@@ -1994,8 +1994,8 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="storage.js?v=20261206-task064-m1"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261209-task065-mf6"></script>
-<script src="timer-command.js?v=20261209-task065-mf6"></script>
+<script src="accounting-command.js?v=20261209-task066"></script>
+<script src="timer-command.js?v=20261209-task066"></script>
 <script src="accounting-capability.js?v=20261120-storage-recovery-v2"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -3202,6 +3202,12 @@ function projectSettledAccounting(raw, operation, committed, pending) {
 function classifyAccountingCommand(operation, raw, ctx) {
   return TimerCommand.classify(operation, raw, { ...ctx, same: TimeAckCore.same, cover: accountingCoverageRaw(raw) });
 }
+// TASK-066 (owner 2026-12-09): the coordinator's `recover` for a conflict the classifier left unclassified (pure rule in
+// TimerCommand.recover): archived automatically only when its time is already confirmed as the same work; held when the
+// clock ran backwards; otherwise unchanged (re-planned, MF6 fallback available).
+function recoverAccountingCommand(operation, raw, ctx) {
+  return TimerCommand.recover(operation, raw, { ...ctx, same: TimeAckCore.same });
+}
 // A rebase verdict is re-proved here against R before the CAS basis moves (defence in depth; same rule as the classifier).
 function accountingRebaseProven(operation, raw, history) {
   if (operation.replan?.outcome !== 'rebase' || !globalThis.TimerCommand) return false;
@@ -3395,6 +3401,7 @@ function accountingCoordinator() {
     audit: (raw, operation) => accountingAutoSettle() ? auditAccountingWrite(raw, operation) : null,
     cancellable: operation => accountingKeepServerEligible(operation),
     spanOf: (operation, observedAt) => globalThis.TimerCommand ? TimerCommand.spanOf(operation, observedAt) : null,
+    recover: accountingAutoSettle() ? recoverAccountingCommand : null,
     prepare(operation, raw, committed, history, pending, maps = {}) {
       if (window._accountingLegacyLoadError) return { status: 'wait', reason: 'accounting-cache-unreadable' };
       if (operation.input.name === 'legacy-accounting-caches' && legacyCachesOnServer(operation.input, raw)) {
@@ -4835,6 +4842,7 @@ const ACCOUNTING_HOLD_TEXT = {
   'stop-endpoint-taken': 'another entry already ends at the same moment',
   'remote-stop-unreadable': 'it could not be planned as pressed',
   'kept-log-unreadable': 'it could not be planned as pressed',
+  'clock-behind': "this device's clock was behind when it was pressed",
 };
 // Gaps shorter than this are shown in the evidence but not offered as "Log this time": an entry cannot represent them
 // without its legacy block field overstating the time by at least 59 s (TASK-026 compatibility contract).
@@ -4938,6 +4946,7 @@ function renderAccountingReview() {
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
     else if (item.kind === 'audit') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was saved, but another device logged overlapping time at the same moment. Check these entries.`;
     else if (item.reason === 'scheduled-slot-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already covered by tracked work, so it was archived and not logged.`;
+    else if (item.reason === 'unclassified-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so this copy was backed up on this device and not logged again.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
     else {
       const other = item.serverTimer?.running && item.serverTimer.lastTask ? `another device was tracking “${item.serverTimer.lastTask}”` : 'another device changed the timer first';

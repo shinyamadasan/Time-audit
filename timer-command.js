@@ -303,6 +303,50 @@
     return entry && finite(entry.tsStart) && finite(entry.ts) && entry.ts > entry.tsStart ? [entry.tsStart, entry.ts] : null;
   }
 
+  // TASK-066 (owner 2026-12-09): automatic recovery for a non-Focus timer command whose conflict classify() could NOT
+  // classify (it returned null). Deterministic only; anything else keeps its previous behaviour (re-planned on every
+  // drain, the MF6 backed-up fallback available):
+  //   superseded  a Save or automatic log that only ADDS time, proven never landed (N1/N2/N3), and every entry it would
+  //               write is already fully held in R by confirmed entries of the SAME activity and energy: archiving it
+  //               loses no time (the coordinator archives and reads back the original before the fence);
+  //   held        a command refused because this device's clock ran backwards (CLOCK_REASONS): planning it again can
+  //               never succeed and its time is not known to be held elsewhere, so it is preserved (durable, visible,
+  //               never re-sent, blocks nothing) for the owner to log or archive;
+  //   null        everything else, including a command whose own write is or may be on the server.
+  // ctx: { same, reason, span, observedAt }.
+  const ADDITIVE = ['quick-save', 'automatic-log'];
+  const CLOCK_REASONS = new Set(['observation-end-precedes-source', 'ordinary-end-precedes-start']);
+  function addedEntries(op) {
+    const input = op.input || {};
+    if (input.name === 'automatic-log') { const entry = input.observation?.facts?.entry; return entry ? [entry] : null; }
+    const records = (input.records || []).filter(record => record.store === 'entries');
+    if (!records.length || records.some(record => !record.after || record.after.deleted)) return null;
+    return records.map(record => record.after);
+  }
+  // Confirmed entries in R of the same activity and energy (not deleted/missed, not this command's own write).
+  const sameWork = (raw, entry, id) => ({ entries: Object.fromEntries(Object.entries(raw?.entries || {}).filter(([, item]) => item
+    && !item.deleted && !item.missed && item.activity === entry.activity && item.energy === entry.energy
+    && item._csWrite?.operationId !== id)), timer: null });
+  function recover(op, raw, ctx = {}) {
+    const input = op?.input;
+    if (!input || input.compacted || /^legacy-/.test(input.name || '') || input.name === 'hydrate-accounting') return null;
+    if (isFocus(op) || !isTimerCommand(op)) return null;
+    const land = landing(op, raw, ctx.same || sameDefault);
+    if (land.landed === true || land.proof === 'identity-ambiguous') return null;
+    const span = Array.isArray(ctx.span) && ctx.span.length === 2 && ctx.span.every(finite) ? ctx.span : spanOf(op, ctx.observedAt ?? null);
+    const server = summarize(raw?.timer);
+    if (NOT_LANDED.has(land.proof) && ADDITIVE.includes(input.name)) {
+      const added = addedEntries(op);
+      const covered = !!added?.length && added.every(entry => entry && finite(entry.tsStart) && finite(entry.ts) && entry.ts > entry.tsStart
+        && typeof entry.activity === 'string' && !uncoveredIntervals(entry.tsStart, entry.ts, sameWork(raw, entry, op.id)).length);
+      if (covered) return verdict('superseded', 'unclassified-covered', land.proof, { serverTimer: server, span, gaps: [], uncovered: null });
+    }
+    const reason = Object.hasOwn(ctx, 'reason') ? ctx.reason : op.reason ?? null;
+    if (!CLOCK_REASONS.has(reason)) return null;
+    // An Undo restores or removes time: its span is not time to log.
+    return held('clock-behind', land.proof, op, { serverTimer: server, span: input.name === 'undo' ? null : span });
+  }
+
   root.TimerCommand = { VERSION, STALE_REASONS, EDIT_REASONS, kind, isTimerCommand, isFocus, domain, disjoint, namesOperation, landing,
-    sameSession, auxNeutral, timeNeutral, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify, classifiable, spanOf };
+    sameSession, auxNeutral, timeNeutral, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify, classifiable, spanOf, recover };
 })(globalThis);

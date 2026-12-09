@@ -285,3 +285,63 @@ test('MF6 fallback: spanOf() is a Start\'s observed time, else the entry the com
   assert.deepEqual(T.spanOf(auto), [AT - 120000, AT]);
   assert.equal(T.spanOf({ at: AT, input: { name: 'undo', timer: {}, records: [] } }), null);
 });
+
+// ── TASK-066 (owner 2026-12-09): recovery of conflicts the classifier leaves unclassified ──────────────────────────
+const MIN66 = 60000;
+const autoLog = ({ start = AT, end = AT + 42 * MIN66, activity = 'PC Time', energy = 'shallow', reason = 'observation-end-precedes-source', id = 'op_child_auto_01' } = {}) => ({
+  v: 1, owner: OWNER, uid: 'alice', device: PC, id, at: end, dependsOn: 'op_parent_auto_1', phase: 'conflict', reason, replannable: true,
+  input: { name: 'automatic-log', observation: { facts: { session: start, entry: { id: end, tsStart: start, ts: end, activity, energy } } } } });
+const confirmed = (start, end, { activity = 'PC Time', energy = 'shallow', op = 'op_parent_auto_1' } = {}) =>
+  ({ [`e_${end}`]: { id: end, tsStart: start, ts: end, activity, energy, blockIntervalMin: Math.round((end - start) / MIN66), _csWrite: { operationId: op, revision: 1 } } });
+
+test('TASK-066: an unclassified reversed-clock automatic log whose time R holds as the same work is superseded (N1, nothing to log)', () => {
+  const op = autoLog();
+  assert.equal(T.classify(op, { entries: confirmed(AT, AT + 45 * MIN66) }, { reason: op.reason }), null, 'the classifier does not decide it');
+  const verdict = T.recover(op, { entries: confirmed(AT, AT + 45 * MIN66), timer: null }, { reason: op.reason });
+  assert.equal(verdict.outcome, 'superseded');
+  assert.equal(verdict.reason, 'unclassified-covered');
+  assert.equal(verdict.proof, 'N1');
+  assert.deepEqual(verdict.gaps, []);
+  assert.deepEqual(verdict.span, [AT, AT + 42 * MIN66]);
+});
+
+test('TASK-066: coverage must be the SAME activity and energy, complete, and not the command\'s own write', () => {
+  const op = autoLog();
+  for (const [label, entries] of [
+    ['other activity', confirmed(AT, AT + 45 * MIN66, { activity: 'Writing' })],
+    ['other energy', confirmed(AT, AT + 45 * MIN66, { energy: 'deep' })],
+    ['partial', confirmed(AT + MIN66, AT + 45 * MIN66)],
+    ['deleted', { e_x: { ...Object.values(confirmed(AT, AT + 45 * MIN66))[0], deleted: true } }],
+  ]) {
+    const verdict = T.recover(op, { entries, timer: null }, { reason: op.reason });
+    assert.equal(verdict.outcome, 'held', label);                              // the clock reason: preserved, never guessed
+    assert.equal(verdict.reason, 'clock-behind', label);
+    assert.deepEqual(verdict.span, [AT, AT + 42 * MIN66], label);
+  }
+  // Its own write on the server (op id named): never recovered (landed / identity-ambiguous: adopted elsewhere).
+  assert.equal(T.recover(op, { entries: confirmed(AT, AT + 42 * MIN66, { op: op.id }) }, { reason: op.reason }), null);
+});
+
+test('TASK-066: without a clock reason an uncovered command keeps its previous behaviour (null); Focus and non-timer never', () => {
+  assert.equal(T.recover(autoLog({ reason: 'cyclic-observation-dependency' }), { entries: {} }, { reason: 'cyclic-observation-dependency' }), null);
+  // A covered additive command is superseded whatever the conflict reason: archiving it loses no time.
+  assert.equal(T.recover(autoLog({ reason: 'uncommitted-local-accounting' }), { entries: confirmed(AT, AT + 45 * MIN66) },
+    { reason: 'uncommitted-local-accounting' }).outcome, 'superseded');
+  const focus = { ...autoLog(), input: { name: 'focus-complete', timer: { mode: 'focus' }, records: [] } };
+  assert.equal(T.recover(focus, { entries: {} }, { reason: 'observation-end-precedes-source' }), null);
+  assert.equal(T.recover({ ...autoLog(), input: { name: 'edit-entry', records: [] } }, { entries: {} }, { reason: 'observation-end-precedes-source' }), null);
+  assert.equal(T.recover({ ...autoLog(), input: { name: 'legacy-accounting-caches', timer: {} } }, { entries: {} }, { reason: 'observation-end-precedes-source' }), null);
+});
+
+test('TASK-066: a reversed-clock Stop is held (no span when it logs nothing); an Undo is held without a span; a removing Save is never superseded', () => {
+  const stop = stopOp({ start: AT, end: AT - 5 * MIN66, timerBefore: stoppedTimer(1), reason: 'ordinary-end-precedes-start' });
+  stop.input.records = [];
+  const held = T.recover(stop, { entries: {}, timer: running(stoppedTimer(1), { device: PHONE, start: AT }) }, { reason: stop.reason });
+  assert.equal(held.outcome, 'held'); assert.equal(held.reason, 'clock-behind'); assert.equal(held.span, null);
+  assert.deepEqual(held.domain, T.domain(stop));
+  const undo = { ...autoLog(), input: { name: 'undo', timer: {}, records: [{ store: 'entries', id: 9, before: { id: 9, tsStart: AT, ts: AT + 9 * MIN66 }, after: { id: 9, tsStart: AT, ts: AT + 5 * MIN66 } }] } };
+  const undoHeld = T.recover(undo, { entries: {} }, { reason: 'observation-end-precedes-source' });
+  assert.equal(undoHeld.outcome, 'held'); assert.equal(undoHeld.span, null);
+  const removing = { ...autoLog(), input: { name: 'quick-save', timer: {}, records: [{ store: 'entries', id: 9, before: { id: 9, tsStart: AT, ts: AT + 9 * MIN66, activity: 'PC Time', energy: 'shallow' }, after: { id: 9, deleted: true } }] } };
+  assert.notEqual(T.recover(removing, { entries: confirmed(AT, AT + 45 * MIN66) }, { reason: 'observation-end-precedes-source' }).outcome, 'superseded');
+});

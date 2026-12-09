@@ -121,8 +121,10 @@
   //                              the pre-M2 cancellation; 'backed-up' = the MF6 emergency fallback (owner, 2026-12-09):
   //                              only for a command still unclassified on a fresh read, originals archived first
   //   spanOf(op, observedAt)  -> the [start, end] a command observed or would log, or null (kept as evidence)
+  //   recover(op, raw, ctx)   -> TASK-066: a superseded/held verdict for a stale command classify() could NOT classify
+  //                              (null = keep the conflict; the MF6 fallback stays available for it)
   function createCoordinator({ storage, lock, transport, identity, randomId, same, prepare, project, reconcile, apply, validateLocal = () => {}, validateProjection = () => {}, compaction = {},
-    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null, spanOf = null }) {
+    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null, spanOf = null, recover = null }) {
     // Storage fix F2: intake slots that could not be imported because local storage is full. Kept untouched.
     const stuck = new Map();
     const drains = new Map();
@@ -665,6 +667,23 @@
       verdicts.set(operation.id, result ? result.outcome : null);
       return result;
     }
+    // TASK-066 (owner 2026-12-09): a conflict classify() left unclassified is recovered automatically when the page's
+    // `recover` proves it safe (superseded: archive + byte read-back + fence) or preserves it (held: non-blocking). If
+    // that settlement cannot complete (e.g. the archive copy is not verified), nothing changed and the command is again
+    // "unclassified" for the page, so the MF6 backed-up fallback stays available.
+    async function recoverStale(state, operation, context, raw, reason) {
+      if (typeof recover !== 'function' || typeof classify !== 'function') return null;
+      let verdict;
+      try {
+        verdict = recover(clone(operation), clone(raw), { reason, span: spanFor(state, operation),
+          observedAt: state.provisionalObserved?.[operation.id] ?? null }) || null;
+      } catch { verdict = null; }
+      if (!verdict || !['superseded', 'held'].includes(verdict.outcome)) return null;
+      verdicts.set(operation.id, verdict.outcome);
+      const settled = await settleStale(state, operation, context, verdict);
+      if (!settled) verdicts.set(operation.id, null);
+      return settled;
+    }
     const spanFor = (state, operation) => {
       if (typeof spanOf !== 'function') return null;
       try { const span = spanOf(clone(operation), state.provisionalObserved?.[operation.id] ?? null); return Array.isArray(span) ? span : null; } catch { return null; }
@@ -1054,7 +1073,10 @@
         if (conflictReason != null) {
           const conflict = () => retained(update(state, operation, { phase: 'conflict', reason: conflictReason, replannable: true }));
           const verdict = verdictFor(state, operation, raw, conflictReason);
-          if (verdict?.outcome !== 'rebase') return (await settleStale(state, operation, context, verdict)) || conflict();
+          if (verdict?.outcome !== 'rebase') {
+            return (await settleStale(state, operation, context, verdict))
+              || (!verdict && await recoverStale(state, operation, context, raw, conflictReason)) || conflict();
+          }
           // Rebase: the same intent and op id, planned again on R (the page re-derives only the CAS basis). The exact
           // original is archived and read back first; without that copy nothing changes.
           try { proposal = await plan(verdict); } catch { return conflict(); }
@@ -1110,6 +1132,7 @@
           update(state, operation, { phase: 'accepted', authority: 'operation-landed', reason: null });
         } else {
           return (await settleStale(state, operation, context, verdict))
+            || (!verdict && await recoverStale(state, operation, context, raw, 'original-source-changed'))
             || retained(update(state, operation, { phase: 'unknown', reason: 'original-source-changed' }));
         }
       }
@@ -1134,7 +1157,8 @@
           try { after = await inspect(context); } catch { return retained(operation); }
           if (exact(after, proposal.patch) || exact(after, proposal.before)) return retained(operation);
           const verdict = verdictFor(state, operation, after, 'original-source-changed');
-          if (verdict?.outcome === 'applied' || !verdict) return retained(operation);
+          if (verdict?.outcome === 'applied') return retained(operation);
+          if (!verdict) return (await recoverStale(state, operation, context, after, 'original-source-changed')) || retained(operation);
           return (await settleStale(state, operation, context, verdict)) || retained(operation);
         }
         // Record ACK even if the initiating tab detached while the request was in flight.

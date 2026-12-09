@@ -455,3 +455,108 @@ test('MF6 fallback: 7e86d4a reads the envelope it leaves (kept-server history + 
   assert.equal(f.raw.timeAckCancellations?.[heldId], undefined);
   assert.equal(f.envelope().history.find(op => op.id === id).evidence.disposition, 'kept-server-by-user');
 });
+
+// ── TASK-066 (owner 2026-12-09): automatic recovery of conflicts the classifier leaves unclassified ──────────────────
+const COVERED = { v: 1, outcome: 'superseded', reason: 'unclassified-covered', proof: 'N1', span: [100, 160], gaps: [], uncovered: null };
+const CLOCK = { v: 1, outcome: 'held', reason: 'clock-behind', proof: 'N1', domain: ['timer'], span: [100, 160] };
+function recovering(result, options = {}) {
+  const f = fixture({ verdict: null, ...options }), calls = [];
+  f.deps.cancellable = BACKED_UP;
+  f.deps.spanOf = op => op.input.span || null;
+  f.deps.recover = (op, raw, ctx) => { calls.push({ id: op.id, ctx: clone(ctx) }); return typeof result === 'function' ? result(op) : clone(result); };
+  return { f, calls };
+}
+
+test('TASK-066: an unclassified conflict proven covered is archived byte-exact BEFORE the fence and settled automatically (no send)', async () => {
+  const { f, calls } = recovering(COVERED), c = f.create();
+  const cancel = f.transport.cancel, retainedAtFence = [];
+  f.transport.cancel = async (...args) => { retainedAtFence.push(f.log.retained.length); return cancel(...args); };
+  const captured = [];
+  await c.submit(startInput({ span: [100, 160] }), { at: 100, onCaptured: op => captured.push(op) });
+  const id = captured[0].id;
+  assert.equal(calls.length, 1);
+  assert.deepEqual(calls[0].ctx, { reason: 'ordinary-timer-source-changed', span: [100, 160], observedAt: null });
+  const settled = f.envelope().history.find(op => op.id === id);
+  assert.equal(settled.phase, 'fenced-reconciled');
+  assert.deepEqual({ reason: settled.evidence.classification.reason, automatic: settled.evidence.automatic, disposition: settled.evidence.disposition },
+    { reason: 'unclassified-covered', automatic: true, disposition: 'archived-unconfirmed-attempt' });
+  assert.deepEqual(settled.settledWrites, {});
+  assert.ok(retainedAtFence[0] >= 1, 'the original copy was read back before the fence');
+  assert.equal(f.log.retained[0].__slot, 'original');
+  const { __slot, ...firstCopy } = f.log.retained[0];
+  assert.equal(JSON.stringify(firstCopy), JSON.stringify(settled.evidence.originalOperation));
+  assert.equal(f.raw.timeAckCancellations[id], true);
+  assert.equal(f.log.sends, 0);
+  assert.deepEqual(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 0 });
+  assert.deepEqual(f.envelope().queue, []);
+  assert.equal(c.verdictOf(id), 'superseded');
+});
+
+test('TASK-066: a reversed-clock conflict is held (archived first, queue, no fence) and blocks nothing after it', async () => {
+  const { f } = recovering(CLOCK), c = f.create();
+  await c.submit(startInput({ span: [100, 160] }), { at: 100 });
+  const held = f.envelope().queue[0];
+  assert.equal(held.hold.reason, 'clock-behind');
+  assert.equal(held.phase, 'conflict'); assert.equal(held.replannable, false);
+  assert.equal(f.log.retained[0].__slot, 'original');
+  assert.equal(f.log.cancels, 0); assert.equal(f.raw.timeAckCancellations, undefined);
+  // Unrelated work afterwards (no dependency on the held command) lands.
+  const result = await c.submit(entryInput('e_1'), { at: 101 });
+  assert.equal(result.ownApplied, true);
+  assert.equal(f.log.sends, 1);
+  // Held: never "Keep server version" (it has Archive), refused under the lock with no fence.
+  assert.notEqual((await c.cancel(held.id)).status, 'fenced-reconciled');
+  assert.equal(f.raw.timeAckCancellations?.[held.id], undefined);
+  // Archive settles it through the fence; nothing else is written.
+  assert.equal((await c.resolveHeld(held.id, 'archived-by-user')).status, 'fenced-reconciled');
+  assert.deepEqual(f.envelope().queue, []);
+});
+
+test('TASK-066: an archive that cannot be verified changes nothing and leaves the backed-up fallback available', async () => {
+  const { f } = recovering(COVERED, { retain: false }), c = f.create();
+  await c.submit(startInput({ span: [100, 160] }), { at: 100 });
+  const op = f.envelope().queue[0];
+  assert.equal(op.phase, 'conflict'); assert.equal(op.reason, 'ordinary-timer-source-changed');
+  assert.equal(op.evidence, undefined); assert.equal(op.hold, undefined);
+  assert.equal(f.log.cancels, 0);
+  assert.equal(c.verdictOf(op.id), null, 'still unclassified for the page: "Keep server version" (backed up) is offered');
+  const held = recovering(CLOCK, { retain: false }), c2 = held.f.create();
+  await c2.submit(startInput(), { at: 100 });
+  assert.equal(held.f.envelope().queue[0].hold, undefined);
+  assert.equal(c2.verdictOf(held.f.envelope().queue[0].id), null);
+});
+
+test('TASK-066: recover returning null, or the kill switch, keeps the previous behaviour exactly', async () => {
+  const { f, calls } = recovering(null), c = f.create();
+  await c.submit(startInput(), { at: 100 });
+  assert.equal(calls.length, 1);
+  const op = f.envelope().queue[0];
+  assert.deepEqual([op.phase, op.reason, op.hold, op.evidence], ['conflict', 'ordinary-timer-source-changed', undefined, undefined]);
+  assert.equal(f.log.retained.length, 0);
+  const off = recovering(COVERED);
+  off.f.deps.classify = null;                                   // ta3-accounting-flag-no-auto-settle
+  const c2 = off.f.create();
+  await c2.submit(startInput(), { at: 100 });
+  assert.equal(off.calls.length, 0);
+  assert.equal(off.f.envelope().queue[0].phase, 'conflict');
+  assert.equal(off.f.log.retained.length, 0);
+});
+
+test('TASK-066: 7e86d4a reads an envelope holding an automatically recovered command and a clock hold, and sends nothing for them', async () => {
+  const { f } = recovering(op => op.input.cursor === 5 ? COVERED : CLOCK), c = f.create();
+  await c.submit(startInput({ span: [100, 160] }), { at: 100 });
+  await c.submit(startInput({ cursor: 6, records: { timer: { ownerRoom: 'uid_alice', cursor: 6 } } }), { at: 200 });
+  const written = f.values.get(`${BASE}:uid_alice`), heldId = f.envelope().queue[0].id;
+  assert.equal(f.envelope().queue[0].hold.reason, 'clock-behind');
+  const Old = baseBuildCoordinatorModule();
+  let oldSends = 0, oldCancels = 0;
+  const old = Old.createCoordinator({ ...f.deps, classify: undefined, domain: undefined, retain: undefined, settleProjection: undefined, recover: undefined,
+    transport: { ...f.transport, async patch(...args) { oldSends++; return f.transport.patch(...args); }, async cancel(...args) { oldCancels++; return f.transport.cancel(...args); } } });
+  assert.equal(JSON.stringify(old.snapshot('uid_alice')), JSON.stringify(JSON.parse(written)));
+  await old.drain(); await old.drain();
+  assert.equal(oldSends, 0); assert.equal(oldCancels, 0);
+  assert.deepEqual(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 0 });
+  const back = f.create(); await back.drain();
+  assert.equal(f.envelope().queue.find(op => op.id === heldId).hold.reason, 'clock-behind');
+  assert.ok(f.envelope().history.some(op => op.evidence?.classification?.reason === 'unclassified-covered'));
+});

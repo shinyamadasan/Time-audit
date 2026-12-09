@@ -1135,8 +1135,15 @@ test('SF: an owner ping in flight while the other device stops the session in on
 // ── MF6 owner decision (2026-12-09): the backed-up "Keep server version" for a conflict M2 cannot classify ───────────
 // The shape hosted CI 47935440502 exposed: an automatic log captured with the device clock running backwards behind an
 // accepted 45-minute parent ends in `observation-end-precedes-source`, which no M2 rule classifies.
-async function reversedAutomaticLog(page, world, uid) {
+// TASK-066 recovers this exact shape automatically (its time is already in the confirmed parent). `undecided: true`
+// makes TASK-066's recovery return no decision (TimerCommand.recover -> null), the case the fallback remains for.
+async function reversedAutomaticLog(page, world, uid, { undecided = false } = {}) {
   const t0 = T_TAP;
+  if (undecided) await page.addInitScript(() => {
+    let value;
+    Object.defineProperty(globalThis, 'TimerCommand', { configurable: true, get: () => value,
+      set: next => { value = next && { ...next, recover: () => null }; } });
+  });
   await open(page, world, uid, { at: t0 }); await pinned(page);
   expect(await page.evaluate(() => _startTimer('PC Time'))).toBe(true);
   await page.evaluate(ts => window.__setNow(ts), t0 + 45 * MIN);
@@ -1152,6 +1159,7 @@ async function reversedAutomaticLog(page, world, uid) {
   await expect.poll(async () => (await live(page)).filter(op => op.input.name === 'automatic-log').length).toBe(2);
   const original = (await live(page)).find(op => op.input.name === 'automatic-log' && op.input.observation.facts.entry.ts === t0 + 42 * MIN);
   release(); await Promise.allSettled([parent, child]); await page.unroute(restPattern(uid));
+  if (!undecided) return { t0, original };
   await page.reload(); await pinned(page);
   await page.waitForFunction(id => accountingCoordinator().snapshot().queue[0]?.id === id && accountingCoordinator().snapshot().queue[0].phase === 'conflict', original.id);
   const head = (await envelope(page)).queue[0];
@@ -1161,7 +1169,8 @@ async function reversedAutomaticLog(page, world, uid) {
 
 test('MF6 fallback: an unclassified automatic log is backed up byte-exact, replaced by the saved version, and read by 7e86d4a after a rollback', async ({ page }) => {
   const uid = 'mf6_fallback_mixed', world = await emulator.fresh(rules);
-  const { t0, head } = await reversedAutomaticLog(page, world, uid);
+  const { t0, head } = await reversedAutomaticLog(page, world, uid, { undecided: true });
+  expect(await page.evaluate(() => TimerCommand.recover(null))).toBeNull();
   const entriesBefore = await world.read(`rooms/uid_${uid}/entries`);
   expect(Object.values(entriesBefore).map(row => [row.tsStart, row.ts])).toEqual([[t0, t0 + 45 * MIN]]);
   // Offered only because M2 could not classify it; the status line says so in plain words.
@@ -1251,4 +1260,96 @@ test('TASK-066: a Save with the clock behind the last Save is refused; the saved
   expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
   expect(Object.values((await world.read(`rooms/uid_${uid}`)).entries).filter(entry => !entry.deleted)
     .map(entry => [entry.tsStart - T_TAP, entry.ts - T_TAP])).toEqual([[0, 50 * MIN]]);
+});
+
+// (b) Automatic recovery of conflicts M2's classifier leaves unclassified.
+test('TASK-066: an unclassified automatic log already inside the confirmed parent is archived automatically (0 taps) and read by 7e86d4a after a rollback', async ({ page }) => {
+  const uid = 't066_auto_covered', world = await emulator.fresh(rules);
+  const { t0, original } = await reversedAutomaticLog(page, world, uid);
+  await expect.poll(async () => (await envelope(page)).history.find(op => op.id === original.id)?.phase).toBe('fenced-reconciled');
+  await expect.poll(async () => (await envelope(page)).queue.filter(op => op.input.name !== 'hydrate-accounting').length).toBe(0);
+  const m2 = await envelope(page), settled = m2.history.find(op => op.id === original.id);
+  expect(settled).toMatchObject({ resolution: 'superseded-command', settledWrites: {},
+    evidence: { automatic: true, disposition: 'archived-unconfirmed-attempt', classification: { reason: 'unclassified-covered', proof: 'N1', gaps: [] } } });
+  expect(settled.evidence.originalOperation.id).toBe(original.id);
+  expect(settled.evidence.originalOperation.input).toEqual(original.input);
+  expect(JSON.stringify(await rawOriginal(page, original.id))).toBe(JSON.stringify(settled.evidence.originalOperation));
+  expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${original.id}`)).toBe(true);
+  const entriesBefore = await world.read(`rooms/uid_${uid}/entries`);
+  expect(Object.values(entriesBefore).map(row => [row.tsStart, row.ts])).toEqual([[t0, t0 + 45 * MIN]]);
+  // A short plain notice; nothing to log, no "Keep server version", nothing waiting.
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.locator('#accounting-review')).toContainText('was already logged, so this copy was backed up on this device and not logged again');
+  await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toHaveCount(0);
+  expect(await page.evaluate(() => accountingKeepServerOffered())).toBe(false);
+  // Rollback: 7e86d4a reads it as settled history and sends nothing for it.
+  build = 'old';
+  const sent = [];
+  page.on('request', request => { if (['PATCH', 'PUT'].includes(request.method()) && request.url().includes(`uid_${uid}`)) sent.push(request.postData() || ''); });
+  await page.reload();
+  await page.waitForFunction(() => accountingIdentity() && window._accountingSourcesSeen?.size === 4, null, { timeout: 30000 });
+  await page.evaluate(() => accountingCoordinator().drain());
+  const old = await page.evaluate(() => ({ legacyError: !!window._accountingLegacyLoadError, state: accountingCoordinator().snapshot() }));
+  expect(old.legacyError).toBe(false);
+  expect(old.state.queue.filter(op => op.input.name !== 'hydrate-accounting')).toEqual([]);
+  expect(old.state.history.find(op => op.id === original.id)).toEqual(settled);
+  expect(sent.filter(body => body.includes(original.id))).toEqual([]);
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
+  // Roll forward: nothing re-sent, duplicated or lost.
+  build = 'new';
+  await page.reload(); await pinned(page);
+  expect((await envelope(page)).history.find(op => op.id === original.id)).toEqual(settled);
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
+});
+
+test('TASK-066: a Stop pressed with the clock behind its session start is held, blocks nothing, survives a 7e86d4a rollback unsent, and Archive settles it', async ({ page }) => {
+  const uid = 't066_clock_stop', world = await emulator.fresh(rules);
+  await open(page, world, uid, { at: T_TAP }); await pinned(page);
+  expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, taskStartTime: T_TAP });
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  await page.evaluate(ts => window.__setNow(ts), T_TAP - 5 * MIN);              // the device clock jumps back
+  await page.evaluate(() => stopAndLog());
+  const stop = (await live(page)).find(op => op.input.ordinary?.kind === 'stop');
+  expect(stop.input.ordinary.endpoint).toBe(T_TAP - 5 * MIN);
+  await page.unroute(restPattern(uid));
+  await page.evaluate(ts => window.__setNow(ts), T_TAP + 20 * MIN);
+  await page.evaluate(() => accountingCoordinator().drain());
+  const held = (await envelope(page)).queue.find(op => op.id === stop.id);
+  expect(held).toMatchObject({ phase: 'conflict', replannable: false, hold: { reason: 'clock-behind' } });
+  expect(held.input).toEqual(stop.input);
+  const copy = await rawOriginal(page, stop.id);
+  expect(copy.id).toBe(stop.id); expect(copy.input).toEqual(stop.input); expect(copy.hold).toBeUndefined();
+  expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBeNull();
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toBeNull();               // nothing invented
+  await page.evaluate(() => renderTimeAckStatus());
+  await expect(page.locator('#accounting-review')).toContainText("this device's clock was behind when it was pressed");
+  expect(await page.evaluate(() => accountingKeepServerOffered())).toBe(false);
+  // Blocks nothing: the session is still running on the server; a Stop pressed now logs it once.
+  await page.waitForFunction(() => running);
+  await page.evaluate(ts => window.__setNow(ts), T_TAP + 30 * MIN);
+  await page.evaluate(() => stopAndLog());
+  await expect.poll(async () => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {}).map(row => [row.tsStart, row.ts]))
+    .toEqual([[T_TAP, T_TAP + 30 * MIN]]);
+  const entriesBefore = await world.read(`rooms/uid_${uid}/entries`);
+  // Rollback: 7e86d4a never sends the held Stop; roll forward keeps it held.
+  build = 'old';
+  const sent = [];
+  page.on('request', request => { if (['PATCH', 'PUT'].includes(request.method()) && request.url().includes(`uid_${uid}`)) sent.push(request.postData() || ''); });
+  await page.reload();
+  await page.waitForFunction(() => accountingIdentity() && window._accountingSourcesSeen?.size === 4, null, { timeout: 30000 });
+  await page.evaluate(() => accountingCoordinator().drain());
+  expect(sent.filter(body => body.includes(stop.id))).toEqual([]);
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
+  build = 'new';
+  await page.reload(); await pinned(page);
+  expect((await envelope(page)).queue.find(op => op.id === stop.id)?.hold?.reason).toBe('clock-behind');
+  // Archive (2 taps: Archive, Confirm archive) settles it through the fence with its original bytes; no time written.
+  const row = page.locator(`#accounting-review [data-review-id="${stop.id}"]`);
+  await page.evaluate(() => renderTimeAckStatus());
+  await row.getByRole('button', { name: 'Archive' }).click();
+  await row.getByRole('button', { name: 'Confirm archive' }).click();
+  await expect.poll(async () => (await envelope(page)).history.find(op => op.id === stop.id)?.phase).toBe('fenced-reconciled');
+  expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBe(true);
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
 });
