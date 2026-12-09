@@ -6508,3 +6508,33 @@ risks:
 - Pins for 9d52bb1: web 51203b23…, bundle 838d5bbc…, rules 93f0a774… (same method).
 - Wider shard 3 in 47935440502 (plan-linkage-up-next S) was a runner browser crash ("browser.newContext: Target page,
   context or browser has been closed"), not an assertion; re-run locally x3 (BUILD_EVIDENCE.md "Rework").
+
+### TASK-065 MF6 — backed-up "Keep server version" for unclassified timer commands (owner decision 2026-12-09)
+- Owner decision (relayed 2026-12-09, D:/ChronaSenseResearch/M2_DESIGN_20261207.md "Owner decision on MF6 recovery"):
+  Step 1 = an emergency fallback, only for timer-command conflicts M2 cannot classify. TASK-065 unblocked.
+- accounting-command.js: `keepServerBackedUp` under the account lock — a fresh read; refused with nothing changed when
+  offline (`inspection-unconfirmed`), classified now (`classified`), still sendable as pressed (`sendable`) or when any
+  original cannot be archived and read back byte-exact (`archive-unconfirmed`). The exact original and every queued
+  dependent (transitively) are archived to IndexedDB first. A command whose own write is on the server is adopted
+  (applied), no fence. Otherwise `settleSuperseded` with `disposition: 'kept-server-by-user'`, `automatic: false`, span
+  and gaps. `cancel` routes `cancellable(op) === 'backed-up'` there. New option `spanOf`; `verdictOf(id)` exposes the
+  last in-page classification (null = unclassified). A superseded marker resumes even on a `cancelling` command; an
+  `accepted` command ignores a later fence.
+- timer-command.js: `classifiable(op, reason)`, `spanOf(op, observedAt)`; `isFocus` exported.
+- index.html: `accountingKeepServerEligible` returns `'backed-up'` for an unclassified non-Focus timer command that is
+  stuck (not transient, not sendable); `confirmAccountingKeepServer` dialog ("Use the saved version?" — "Back up and use
+  saved version" / "Cancel"); plain status line and result toasts; review list shows a kept-server record only while
+  some of its time is covered by no session ("Log this time" / "Don't log"); `accountingCoverFor` adds entries of the
+  command's own activity to coverage; labels "Save" / "Undo". Cache token `?v=20261209-task065-mf6` on
+  accounting-command.js and timer-command.js. www/ mirrored.
+- Tests updated to the new contract: staged-effects "accepted Save" / "accepted Undo" (the fallback adopts the landed
+  command, no fence), "lost cancellation reply" / "unsubmitted work span" and release-artifacts "Keep server fences…"
+  (a lost reply with an unchanged server is not offered: sendable), "pending-span reversed automatic clock" (offered,
+  dialog Cancel then confirm, original byte-equal in IndexedDB, parent 45 min untouched, nothing counted, later Save
+  works). New: stale-command "MF6 fallback … read by 7e86d4a after a rollback"; MF1 asserts the 4:05 Start is never
+  offered; 6 coordinator unit tests (order of archive vs fence, four refusals byte-identical, sendable, landed adopt,
+  7e86d4a reads the result) and 2 classifier unit tests.
+- Pins for 6f36e39: web 3132bbdd…, bundle d3d79b73…, rules 93f0a774… (same method; reproduces 28e9dab). MANDATORY_COUNT 566.
+- Known limit (TASK-066 fixes it): production 7e86d4a already lets a Quick Save with the clock behind the last
+  same-activity entry shorten that entry (probe: 45 -> 42 min). Step 1 does not add that path, but ship TASK-065 only
+  with TASK-066.

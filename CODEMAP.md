@@ -86,6 +86,20 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     (`inputExtra.remoteStop`).
   - `household-my-day.js` timer card: `#household-timer-stop` ("Stop") beside "Take over" for a remote non-Focus
     session (`guided.remoteStop`); `household-my-day.css` 44 px card buttons.
+- **MF6 backed-up fallback (owner decision 2026-12-09)**:
+  - `accounting-command.js` `createCoordinator`: option `spanOf(op, observedAt)`; `verdicts` map + public
+    `verdictOf(id)` (in memory: null = M2 found no verdict); `originalId`, `spanFor`; `dependentsOf(state, id)`;
+    `keepServerBackedUp(state, op, context)` (fresh read under the lock → refuse `inspection-unconfirmed` /
+    `classified` / `sendable` / `archive-unconfirmed` with nothing changed; archive the original + every dependent
+    `'original'` slot byte-exact; landed → adopt as applied; else `settleSuperseded` with disposition
+    `kept-server-by-user`). `cancel` takes it when `cancellable(op) === 'backed-up'`. A superseded marker resumes in
+    `settleOne` and the drain even on a `cancelling` command; an `accepted` command ignores a later fence.
+  - `timer-command.js`: `classifiable(op, reason)`, `spanOf(op, observedAt)`, `isFocus` exported.
+  - index.html status (~4720–4960): `ACCOUNTING_TRANSIENT_REASONS`, `accountingKeepServerEligible` (returns
+    `'backed-up'`), `accountingKeepServerFallback`, `accountingKeepServerToast`, `confirmAccountingKeepServer`
+    (`#keep-server-dialog`, "Use the saved version?"); `renderTimeAckStatus` opens it for a backed-up head;
+    `accountingCoverFor` (coverage + entries of the command's own activity); `accountingReviewItems` lists a
+    `kept-server` record only while it has uncovered gaps; `accountingCommandLabel` names Save / Undo.
 - Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and
   rollback against 7e86d4a served from git; `MF1`–`MF6` and `SF` rework regressions, `M2_RUNTIME_REF=<ref>` serves
   another ref's runtime to prove they fail there); `tests/accounting-superseded-start.spec.js` runs with the kill switch.

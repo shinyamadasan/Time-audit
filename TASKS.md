@@ -3614,7 +3614,7 @@ test steps:
   judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
 
 ### TASK-065 - M2: self-recovering timer commands
-status: blocked
+status: codex
 owner: codex
 source: owner-direct
 priority: P1
@@ -3633,6 +3633,12 @@ context:
   Q4 a delayed scheduled block whose slot is already covered by tracked work is archived, not written.
   Design (binding): D:/ChronaSenseResearch/M2_DESIGN_20261207.md (root cause §1, classification §2, held evidence §3,
   phone first load §4, invariants I1-I5 §5, gaps §6, split §7). Red zone: review gate `approved` (held merge).
+  Owner decision 2026-12-09 (relayed by the orchestrating Claude thread; recorded verbatim in substance in
+  D:/ChronaSenseResearch/M2_DESIGN_20261207.md "Owner decision on MF6 recovery (2026-12-09)"), answering the MF6
+  blocker below: Step 1 (this task) = backed-up manual "Keep server version" as an emergency fallback, ONLY for
+  timer-command conflicts M2 cannot classify (never for classified/held/overtaken cases or the 4:05 Start); original
+  op archived to IndexedDB and verified by byte-exact read-back BEFORE the device continues; dependent queued ops
+  handled safely; archived unconfirmed time never shown as confirmed work; explicit confirmation. Step 2 = TASK-066.
 objective:
   Replace the permanent stale-command traps (`ordinary-timer-source-changed`, `original-source-changed`) with send-time
   classification against the fresh authoritative read: settle proven outcomes automatically (already applied, rebase
@@ -3668,6 +3674,24 @@ sub-tasks:
      - [x] Superseded writes nothing to timer, Away/Break or entries; rebase writes one CAS PATCH carrying the
            original op id and `at`; a time-neutral Away/Break re-stamp (87be0b4 shape) rebases.
      - [x] "Keep server version" is not offered while the queue head is a timer operation.
+  MF6 (owner decision 2026-12-09): backed-up fallback for an UNCLASSIFIED non-Focus timer command.
+     acceptance:
+     - [ ] Offered only for a non-Focus timer command M2 could not classify (Quick Save, Undo, automatic log,
+           Start/Stop), never for a classified/held/overtaken/settling command or the 4:05 phone Start, never while
+           the command can still be sent as pressed. Eligibility re-checked when pressed and under the lock on a
+           fresh read. (unit: refused classified/sendable; browser: MF1 4:05 Start never offered; reversed-clock log)
+     - [ ] Explicit plain-language confirmation dialog; Cancel changes nothing.
+     - [ ] The original and every queued dependent are archived to IndexedDB and read back byte-exact BEFORE the
+           only server write (the fence); offline, a mismatched or missing copy → nothing changes, the op stays
+           durable. A command whose own write is on the server is adopted (applied), never discarded.
+     - [ ] Dependents are re-planned on their own against R (CAS-guarded); one that needed the discarded command is
+           held visibly by its own classification; none dropped or duplicated.
+     - [ ] Archived time is never shown or counted as confirmed work (entries/totals/timeline/CSV); "Log this time"
+           only for gaps no session covers.
+     - [ ] Unrelated work proceeds after it (one unresolved action never permanently blocks); 7e86d4a reads the
+           result (rollback) and M2 reads it back (roll forward).
+     - [ ] MF6 tests (stale-command spec, coordinator unit, staged-effects, release-artifacts) updated to this
+           contract; hosted CI green.
   T2 Held evidence that never blocks; resolution without Keep server (design §7 T2).
      acceptance:
      - [x] A held op stays in `queue` (phase `conflict` + `hold`), never re-sent, no fence while held; with it present

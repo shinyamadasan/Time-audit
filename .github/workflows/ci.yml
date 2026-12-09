@@ -36,7 +36,7 @@ env:
     tests/legacy-second-device-sync.spec.js
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
-  MANDATORY_COUNT: 565
+  MANDATORY_COUNT: 566
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -56,8 +56,11 @@ env:
   # TASK-065 rework (0ebfb36 + 20f6ec9): accounting-command.js, timer-command.js, index.html, household-my-day.js/.css
   # (+ ?v= 20261207-task065-m2r on those four), root and www/; was web 580afaf8..., bundle 6e461fcf... at c7c78ce (same
   # method reproduces both; 0ebfb36 alone gave 1020ad1a... / 0d9a15aa...). Rules unchanged.
-  RELEASE_WEB_TREE: 51203b23c4a8feac26c82dc1508e3d21c1e1eddac5ec858249e83294f5b26b8b
-  RELEASE_BUNDLE_TREE: 838d5bbc1e3b3c29fde29636c25b5f0e0b145018c5759b9a5abc824f7c467453
+  # TASK-065 MF6 fallback (6f36e39): accounting-command.js, timer-command.js, index.html (+ ?v= 20261209-task065-mf6 on the
+  # two scripts), root and www/; was web 51203b23..., bundle 838d5bbc... at 9d52bb1/28e9dab (same method reproduces both).
+  # Rules unchanged.
+  RELEASE_WEB_TREE: 3132bbddc352af2c4ef7a849dc8603c09167ed1394a47a42d21d430dd1690899
+  RELEASE_BUNDLE_TREE: d3d79b73135987ec1297a4b7508729504522b909ffed585ee48e1d1edbb56315
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
