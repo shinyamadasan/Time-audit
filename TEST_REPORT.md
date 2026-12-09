@@ -4929,3 +4929,20 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Release pins for 9d52bb1: web 51203b23…, bundle 838d5bbc…, rules 93f0a774… (release-pins-9d52bb1.json).
 - NOT MET: a non-Focus timer command in an unclassified conflict has no recovery besides "Check now" (owner decision;
   TASK-065 blocked).
+
+## TASK-065 MF6 · 2026-12-09 · backed-up "Keep server version" fallback (runtime + tests 6f36e39, pins/docs 966ceb1)
+- Unit (timer-command, timer-command-coordinator, accounting-archive-settled): all pass inside `npm test`; new MF6 cases:
+  archive-before-fence order, four refusals (offline, mismatched dependent copy, IndexedDB unavailable, classified now:
+  byte-identical, no fence), sendable refusal, landed adopt (applied, no fence), 7e86d4a reads the result.
+- npm test: exit 0, 2,667 tests, 2,666 pass, 0 fail, 1 skipped (mf6/npm-test.log). Lint 0 errors (173 warnings,
+  unchanged). www/ parity OK.
+- tests/cross-device-acceptance.spec.js: 18/18, `acceptance 18` judge exit 0 (mf6/acceptance-judge.md): C1-2 phone->pc
+  and pc->phone, C1-5, C1-7 stale phone and stale pc all pass.
+- Phone fixture (4:05 shape, first load): 50/50 at --workers=1 (mf6/phone-fixture-50x.log) and 50/50 at --workers=4 on
+  966ceb1's runtime bytes (mf6/phone-fixture-50x-workers4.log): 100/100, no flake reproduced.
+- Hosted CI 48294795107 (966ceb1): every M2 job green (accounting x3 + MANDATORY_COUNT 566, packaged release bytes,
+  rules/fence/verifier, unit/lint/parity, cross-device acceptance met). Wider shard 4 failed one test outside the
+  baseline, zz-takeover-original-device "device A is not blocked by its own timer cache", with "Execution context was
+  destroyed" (a page navigation; the app never navigates itself; 10/10 locally, mf6/zz-takeover-repeat.log): rerun of
+  the failed jobs recorded in BUILD_EVIDENCE.md "MF6 (2026-12-09)".
+- Release pins for 6f36e39: web 3132bbdd…, bundle d3d79b73…, rules 93f0a774… unchanged (release-pins-6f36e39.json).

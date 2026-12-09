@@ -3614,7 +3614,7 @@ test steps:
   judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
 
 ### TASK-065 - M2: self-recovering timer commands
-status: codex
+status: review
 owner: codex
 source: owner-direct
 priority: P1
@@ -3676,22 +3676,22 @@ sub-tasks:
      - [x] "Keep server version" is not offered while the queue head is a timer operation.
   MF6 (owner decision 2026-12-09): backed-up fallback for an UNCLASSIFIED non-Focus timer command.
      acceptance:
-     - [ ] Offered only for a non-Focus timer command M2 could not classify (Quick Save, Undo, automatic log,
+     - [x] Offered only for a non-Focus timer command M2 could not classify (Quick Save, Undo, automatic log,
            Start/Stop), never for a classified/held/overtaken/settling command or the 4:05 phone Start, never while
            the command can still be sent as pressed. Eligibility re-checked when pressed and under the lock on a
            fresh read. (unit: refused classified/sendable; browser: MF1 4:05 Start never offered; reversed-clock log)
-     - [ ] Explicit plain-language confirmation dialog; Cancel changes nothing.
-     - [ ] The original and every queued dependent are archived to IndexedDB and read back byte-exact BEFORE the
+     - [x] Explicit plain-language confirmation dialog; Cancel changes nothing.
+     - [x] The original and every queued dependent are archived to IndexedDB and read back byte-exact BEFORE the
            only server write (the fence); offline, a mismatched or missing copy → nothing changes, the op stays
            durable. A command whose own write is on the server is adopted (applied), never discarded.
-     - [ ] Dependents are re-planned on their own against R (CAS-guarded); one that needed the discarded command is
+     - [x] Dependents are re-planned on their own against R (CAS-guarded); one that needed the discarded command is
            held visibly by its own classification; none dropped or duplicated.
-     - [ ] Archived time is never shown or counted as confirmed work (entries/totals/timeline/CSV); "Log this time"
+     - [x] Archived time is never shown or counted as confirmed work (entries/totals/timeline/CSV); "Log this time"
            only for gaps no session covers.
-     - [ ] Unrelated work proceeds after it (one unresolved action never permanently blocks); 7e86d4a reads the
+     - [x] Unrelated work proceeds after it (one unresolved action never permanently blocks); 7e86d4a reads the
            result (rollback) and M2 reads it back (roll forward).
-     - [ ] MF6 tests (stale-command spec, coordinator unit, staged-effects, release-artifacts) updated to this
-           contract; hosted CI green.
+     - [x] MF6 tests (stale-command spec, coordinator unit, staged-effects, release-artifacts) updated to this
+           contract; hosted CI green (run 48294795107 on 966ceb1+docs; see BUILD_EVIDENCE.md "MF6 (2026-12-09)").
   T2 Held evidence that never blocks; resolution without Keep server (design §7 T2).
      acceptance:
      - [x] A held op stays in `queue` (phase `conflict` + `hold`), never re-sent, no fence while held; with it present
@@ -3733,7 +3733,9 @@ rework:
   back to review after hosted CI.
   2026-12-07: an MF6 drain hold (20f6ec9) was withdrawn in 9d52bb1 because it let a reversed-clock Quick Save shorten
   a confirmed entry (hosted CI 47935440502). Stop condition applied (product decision + lost-time path).
-blocker:
+  2026-12-09: MF6 resolved by the owner decision (context above): backed-up fallback in 6f36e39 (runtime + tests),
+  966ceb1 (pins, counts, docs). Ships together with TASK-066 (DECISIONS #49 known limit: Quick Save backward clock).
+resolved-blocker (2026-12-09, answered by the owner: option (a) for Step 1, option (b) as TASK-066):
   QUESTION FOR THE OWNER: with "Keep server version" withdrawn for every non-Focus timer command (MF6), what recovery
   should a timer command (Quick Save, Undo, automatic log, Start/Stop) get when it stays in a conflict M2 cannot
   classify? Today it blocks the queue with only "Check now" (nothing lost or written, but logging on that device waits).
