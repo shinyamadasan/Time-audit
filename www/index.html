@@ -5766,6 +5766,8 @@ function draftAutoLogBlock(draft, activity, energy, tsStart, tsEnd, planItemId =
   const prevStart = prev ? (prev.tsStart || prev.ts) : 0;
   const canExtend = prev && tsStart >= prevStart - SEAM_TOLERANCE_MS && tsStart <= prev.ts + SEAM_TOLERANCE_MS
     && !crossesAccountingBreak(draft, prev.ts, tsStart);
+  // TASK-066: a clock behind the entry's saved end never shortens it; that time is already in the entry.
+  if (canExtend && tsEnd < prev.ts) return null;
   if (canExtend) {
     prev.ts = tsEnd;
     prev.blockIntervalMin = Math.round((tsEnd - (prev.tsStart || tsStart)) / 60000);
@@ -5971,7 +5973,12 @@ async function _doQuickSave(activity, energy) {
   activity = canonicalizeActivityInput(activity);
   const _now = Date.now();
   const tsStart = taskStartTime || blockStartTime || (_now - totalSecs * 1000);
+  // TASK-066: a clock behind the block's start (e.g. the device clock was moved back) would log a block that ends
+  // before it starts or pull a saved end earlier. Refused before anything is captured: confirmed time never moves.
+  const clockBehind = () => { quickLogBusy = false; showToast("This device's clock is behind your last save, so nothing was logged. Check the clock and try again."); return false; };
+  if (_now < tsStart) return clockBehind();
   const loggedDur = Math.max(1, Math.round((_now - tsStart) / 60000));
+  let behind = false;
 
   // If the previous entry is the same activity+energy and ended right where
   // this block starts (within 2 min tolerance), extend it instead of creating
@@ -5989,6 +5996,8 @@ async function _doQuickSave(activity, energy) {
 
   let undoSnapshot = null;
   let createdEntry = null;
+  // TASK-066: extending never moves a saved end earlier.
+  if (canExtend && _now < prev.ts) { behind = true; return false; }
   if (canExtend) {
     undoSnapshot = cloneUndoValue(prev);
     prev.ts = _now;
@@ -6024,6 +6033,7 @@ async function _doQuickSave(activity, energy) {
     : { type: 'created', label: 'log', entryIds: [createdEntry.id], redemptionIds: [], createdAt: _now };
   if (timerCursor) draft.lastUndoAction.timerCursor = timerCursor;
   }, { timer: true, at: _now });
+  if (behind) return clockBehind();
   if (!accepted) { quickLogBusy = false; return false; }
   invalidateTimerRecovery();
   clearTimeout(snoozeTimer);

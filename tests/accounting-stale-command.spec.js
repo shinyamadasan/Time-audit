@@ -1205,3 +1205,50 @@ test('MF6 fallback: an unclassified automatic log is backed up byte-exact, repla
   expect((await envelope(page)).history.find(op => op.id === head.id)).toEqual(kept);
   expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
 });
+
+// ── TASK-066 (owner 2026-12-09) ────────────────────────────────────────────────────────────────────────────────────
+// (a) Quick Save with a backwards clock. Production 7e86d4a alone shortened a saved 45-minute entry to 42 here
+// (D:/ChronaSenseQualificationEvidence/20261209-task066/prod-7e86d4a-quicksave-probe.*); hosted CI 47935440502 hit it.
+test('TASK-066: a Save with the clock behind the last Save is refused; the saved entry and timer stay byte-identical', async ({ page }) => {
+  const uid = 't066_save_clock', world = await emulator.fresh(rules);
+  await open(page, world, uid, { at: T_TAP }); await pinned(page);
+  expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
+  await page.evaluate(ts => window.__setNow(ts), T_TAP + 45 * MIN);
+  expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+  const saved = await world.read(`rooms/uid_${uid}`);
+  expect(Object.values(saved.entries).map(entry => [entry.tsStart - T_TAP, entry.ts - T_TAP])).toEqual([[0, 45 * MIN]]);
+  const commands = async () => (await live(page)).filter(op => op.input.name === 'quick-save').length
+    + await page.evaluate(() => accountingCoordinator().snapshot().history.filter(op => op.input.name === 'quick-save').length);
+  const before = await commands();
+  // The device clock moves back 3 minutes: behind the block's start (the timer anchor at T+45).
+  await page.evaluate(ts => window.__setNow(ts), T_TAP + 42 * MIN);
+  expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).not.toBe(true);
+  await expect(page.locator('#toast')).toContainText("clock is behind your last save, so nothing was logged");
+  expect(await commands()).toBe(before);                                       // nothing captured
+  const after = await world.read(`rooms/uid_${uid}`);
+  expect(after.entries).toEqual(saved.entries);
+  expect(after.timer.taskStartTime).toBe(saved.timer.taskStartTime);
+  expect(after.timer.blockStartTime).toBe(saved.timer.blockStartTime);
+  expect(await page.evaluate(() => entries.filter(entry => !entry.deleted).map(entry => [entry.tsStart, entry.ts])))
+    .toEqual([[T_TAP, T_TAP + 45 * MIN]]);
+  // Extending never pulls a saved end earlier, even when the clock is past the block start: an entry this device sees
+  // ending at T+48 (in memory only) with the clock at T+46 is refused before anything is captured.
+  await page.evaluate(ts => window.__setNow(ts), T_TAP + 46 * MIN);
+  expect(await page.evaluate(end => {
+    quickLogBusy = false; const entry = entries.find(item => !item.deleted), was = entry.ts; entry.ts = end;
+    return _doQuickSave('Writing', 'deep').finally(() => { entry.ts = was; });
+  }, T_TAP + 48 * MIN)).not.toBe(true);
+  expect(await commands()).toBe(before);
+  expect((await world.read(`rooms/uid_${uid}`)).entries).toEqual(saved.entries);
+  // The shared automatic-log draft never shortens an entry either.
+  expect(await page.evaluate(({ t, min }) => {
+    const draft = { entries: [{ id: t + 45 * min, ts: t + 45 * min, tsStart: t, activity: 'Writing', energy: 'deep', blockIntervalMin: 45 }] };
+    const result = draftAutoLogBlock(draft, 'Writing', 'deep', t + 40 * min, t + 42 * min);
+    return { result, ts: draft.entries[0].ts, count: draft.entries.length };
+  }, { t: T_TAP, min: MIN })).toEqual({ result: null, ts: T_TAP + 45 * MIN, count: 1 });
+  // With the clock right again the next Save extends the same entry to exactly T+50.
+  await page.evaluate(ts => window.__setNow(ts), T_TAP + 50 * MIN);
+  expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+  expect(Object.values((await world.read(`rooms/uid_${uid}`)).entries).filter(entry => !entry.deleted)
+    .map(entry => [entry.tsStart - T_TAP, entry.ts - T_TAP])).toEqual([[0, 50 * MIN]]);
+});
