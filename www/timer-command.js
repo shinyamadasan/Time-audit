@@ -284,6 +284,25 @@
     return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span });
   }
 
-  root.TimerCommand = { VERSION, STALE_REASONS, EDIT_REASONS, kind, isTimerCommand, domain, disjoint, namesOperation, landing,
-    sameSession, auxNeutral, timeNeutral, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify };
+  /**
+   * MF6 fallback (owner, 2026-12-09): would M2 classify a conflict with this reason at all? A stale basis, a server-source
+   * change or an edit conflict is classified on the next drain (settled, rebased or held); anything else is not, and a
+   * non-Focus timer command stuck on it may be given the backed-up "Keep server version".
+   */
+  function classifiable(op, reason = op?.reason ?? null) {
+    return typeof reason === 'string' && (STALE_REASONS.has(reason) || EDIT_REASONS.has(reason) || SERVER_SOURCE(reason));
+  }
+  /** The time a command observed or would log: a Start's provisional observation, else the entry it writes; or null. */
+  function spanOf(op, observedAt = null) {
+    const input = op?.input || {};
+    if (kind(op) === 'start') return [op.at, Math.max(op.at, Number.isSafeInteger(observedAt) ? observedAt : op.at)];
+    const record = (input.records || []).find(item => item.store === 'entries' && item.after && !item.after.deleted
+      && finite(item.after.tsStart) && finite(item.after.ts) && item.after.ts > item.after.tsStart);
+    if (record) return [record.after.tsStart, record.after.ts];
+    const entry = input.observation?.facts?.entry;
+    return entry && finite(entry.tsStart) && finite(entry.ts) && entry.ts > entry.tsStart ? [entry.tsStart, entry.ts] : null;
+  }
+
+  root.TimerCommand = { VERSION, STALE_REASONS, EDIT_REASONS, kind, isTimerCommand, isFocus, domain, disjoint, namesOperation, landing,
+    sameSession, auxNeutral, timeNeutral, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify, classifiable, spanOf };
 })(globalThis);

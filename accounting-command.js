@@ -117,9 +117,12 @@
   //   uncovered(span, raw)    -> exact gaps of `span` no confirmed tracked time in R covers (re-checked after the fence
   //                              and before "Log this time" resolves a held command)
   //   audit(raw, operation)   -> evidence of coverage another client added between the plan and an ACKed write, or null
-  //   cancellable(operation)  -> false refuses "Keep server version" for that command, checked under the lock
+  //   cancellable(operation)  -> false refuses "Keep server version" for that command, checked under the lock; true keeps
+  //                              the pre-M2 cancellation; 'backed-up' = the MF6 emergency fallback (owner, 2026-12-09):
+  //                              only for a command still unclassified on a fresh read, originals archived first
+  //   spanOf(op, observedAt)  -> the [start, end] a command observed or would log, or null (kept as evidence)
   function createCoordinator({ storage, lock, transport, identity, randomId, same, prepare, project, reconcile, apply, validateLocal = () => {}, validateProjection = () => {}, compaction = {},
-    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null }) {
+    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null, spanOf = null }) {
     // Storage fix F2: intake slots that could not be imported because local storage is full. Kept untouched.
     const stuck = new Map();
     const drains = new Map();
@@ -648,13 +651,33 @@
     const SUPERSEDED = ['archive-unconfirmed-start', 'superseded-command'];
     const superseding = operation => SUPERSEDED.includes(operation?.resolution) && !!operation.evidence?.originalOperation;
     const heldRecheck = new Map(); // owner -> last read-only re-classification of held commands (ms)
+    // op id -> the outcome of its last classification in this page (null = M2 could not classify it). In memory only:
+    // the page uses it to offer the MF6 fallback exactly for unclassified commands; the action re-checks under the lock.
+    const verdicts = new Map();
     function verdictFor(state, operation, raw, reason) {
       if (typeof classify !== 'function') return null;
       const parentId = resolveDropped(state, operation.dependsOn);
+      let result;
       try {
-        return classify(clone(operation), raw, { reason, history: clone(state.history.filter(item => item.id === parentId)),
+        result = classify(clone(operation), raw, { reason, history: clone(state.history.filter(item => item.id === parentId)),
           observedAt: state.provisionalObserved?.[operation.id] ?? null }) || null;
-      } catch { return null; }
+      } catch { result = null; }
+      verdicts.set(operation.id, result ? result.outcome : null);
+      return result;
+    }
+    const spanFor = (state, operation) => {
+      if (typeof spanOf !== 'function') return null;
+      try { const span = spanOf(clone(operation), state.provisionalObserved?.[operation.id] ?? null); return Array.isArray(span) ? span : null; } catch { return null; }
+    };
+    // The original (non-alias, non-dropped) id a dependency names.
+    function originalId(state, id) {
+      const aliases = new Set();
+      id = resolveDropped(state, id);
+      while (state.history.find(op => op.id === id)?.aliasOf) {
+        if (aliases.has(id)) return null;
+        aliases.add(id); id = resolveDropped(state, state.history.find(op => op.id === id).aliasOf);
+      }
+      return id;
     }
     const envelopeIs = (owner, raw) => { try { return readStored(key(owner)) === raw; } catch { return false; } };
     // Review must-fix 1: the copy read back from IndexedDB must be byte-identical to the record (JSON text: same keys in
@@ -788,6 +811,67 @@
         proof: operation.hold?.proof ?? null, span: span || null, gaps: [], disposition: 'logged-by-user', automatic: false });
       return settled || { status: 'resolution-unavailable', reason: 'cancellation-fence-unproven', retained: true };
     }
+    // ── MF6 emergency fallback (owner decision 2026-12-09): backed-up "Keep server version" ──────────────────────────
+    // Only for a non-Focus timer command M2 cannot classify (the page decides the kind; this re-checks the rest under the
+    // lock on a fresh read). Refused, with nothing changed, when: the read fails (offline); M2 classifies it now (the drain
+    // settles or holds it instead); it can simply be sent as pressed; or any original cannot be archived and read back
+    // byte-exact. The exact original and every queued command that depends on it go to IndexedDB FIRST. A command whose
+    // own write is on the server is adopted (applied), never discarded. Otherwise it settles through the superseded
+    // protocol (marker, fence, re-read, the confirmed projection of R): nothing of it counts as confirmed time.
+    // Its dependents are then planned again on their own against R (CAS-guarded): one that needed the discarded command
+    // conflicts and is classified by its own row (held, visible), never sent on a basis it lost.
+    const KEPT_SERVER = 'kept-server-by-user';
+    function dependentsOf(state, id) {
+      const out = [], seen = new Set([id]);
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const item of state.queue) {
+          if (seen.has(item.id) || !item.dependsOn || !seen.has(originalId(state, item.dependsOn))) continue;
+          seen.add(item.id); out.push(item); grew = true;
+        }
+      }
+      return out;
+    }
+    async function keepServerBackedUp(state, operation, context) {
+      const id = operation.id, refuse = reason => ({ status: 'resolution-unavailable', id, reason, retained: true });
+      if (typeof retain !== 'function' || typeof settleProjection !== 'function' || transport.enforcesAccounting !== true
+        || transport.enforcesCancellation !== true || typeof transport.cancel !== 'function') return refuse('cancellation-fence-unproven');
+      const before = JSON.stringify(state);
+      let raw;
+      try { raw = await inspect(context); } catch { return refuse('inspection-unconfirmed'); }
+      if (!attached(context)) return { status: 'detached', id, retained: true };
+      if (!envelopeIs(context.owner, before)) return refuse('command-changed');
+      const verdict = verdictFor(state, operation, raw, operation.reason ?? null);
+      if (verdict && verdict.outcome !== 'applied') return refuse('classified');
+      const patch = operation.proposal?.patch || null;
+      const landed = operation.phase === 'accepted' || verdict?.outcome === 'applied'
+        || !!patch && Object.keys(patch).some(path => pathValue(raw, path)?._csWrite?.operationId === id);
+      const resend = ['sealed', 'pending'].includes(operation.phase) || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed';
+      if (!landed && patch && resend && raw.timeAckCancellations?.[id] !== true && exact(raw, operation.proposal.before)) return refuse('sendable');
+      const dependents = dependentsOf(state, id);
+      for (const item of [operation, ...dependents]) {
+        if (!await archived(context.owner, item, 'original')) return refuse('archive-unconfirmed');
+        if (!attached(context)) return { status: 'detached', id, retained: true };
+      }
+      if (!envelopeIs(context.owner, before)) return refuse('command-changed');
+      if (landed) {
+        // Its own write is on the server: the server version IS this command. Adopted through the normal projection.
+        update(state, operation, { phase: 'accepted', authority: operation.authority || 'operation-landed', reason: null });
+        let projection;
+        try { projection = project(clone(raw), clone(operation), clone(state.committed)); } catch { projection = null; }
+        if (!projection || !attached(context)) return retained(operation);
+        const generation = commitProjection(state, operation, projection, context, { phase: 'local-applied' });
+        return { status: 'applied', id, generation, retained: !!state.queue.length };
+      }
+      const span = spanFor(state, operation);
+      let gaps = [];
+      if (span && typeof uncovered === 'function') { try { gaps = uncovered(clone(span), clone(raw)) || []; } catch { gaps = []; } }
+      const settled = await settleSuperseded(state, operation, context, { v: 1, outcome: 'superseded', reason: KEPT_SERVER,
+        proof: null, span, gaps, disposition: KEPT_SERVER, automatic: false, dependents: dependents.map(item => item.id),
+        serverTimer: raw.timer ? { revision: raw.timer._csWrite?.revision || 0, running: !!raw.timer.running, lastTask: raw.timer.lastTask ?? null,
+          taskStartTime: raw.timer.taskStartTime ?? null, updatedBy: raw.timer.updatedBy ?? null } : null });
+      return settled || refuse('cancellation-fence-unproven');
+    }
     // Held commands are re-classified read-only (one shared read, at most once a minute): a late landing settles as
     // applied, a proof of being overtaken settles as superseded, a confirmed "Log this time" resolves as logged;
     // anything else stays held and blocks nothing.
@@ -883,7 +967,8 @@
         return retained(update(state, operation, { phase: 'conflict', reason: 'confirmed-refresh-must-be-read-only' }));
       }
       // M2: a durable superseded marker (written before the fence) resumes its settlement after a crash or a failed step.
-      if (operation.phase !== 'cancelling' && superseding(operation)) {
+      // (A command the MF6 fallback marked while it was `cancelling` under a previous build resumes here too.)
+      if (superseding(operation)) {
         const settled = await settleSuperseded(state, operation, context, operation.evidence.classification || { v: 1, outcome: 'superseded' });
         return settled || retained(operation);
       }
@@ -1008,7 +1093,9 @@
       if (Object.values(proposal.patch).some(value => value?._csWrite?.protocol !== PROTOCOL)) {
         return retained(update(state, operation, { phase: 'unknown', reason: 'sealed-protocol-unproven' }));
       }
-      if (raw.timeAckCancellations?.[operation.id] === true) {
+      // An accepted command already has its ACK; a fence written after it landed (a fallback that found its own write on
+      // the server) only refuses re-sends, so it projects normally.
+      if (operation.phase !== 'accepted' && raw.timeAckCancellations?.[operation.id] === true) {
         return retained(update(state, operation, { phase: 'conflict', reason: 'operation-fenced' }));
       }
       if (operation.phase !== 'accepted' && exact(raw, proposal.patch)) {
@@ -1184,7 +1271,7 @@
           if (candidate !== state.queue[0]) {
             state.queue.splice(state.queue.indexOf(candidate), 1); state.queue.unshift(candidate); save(state);
           }
-          const result = state.queue[0].phase === 'cancelling'
+          const result = state.queue[0].phase === 'cancelling' && !superseding(state.queue[0])
             ? await settleCancellation(state, state.queue[0], context)
             : await settleOne(state, state.queue[0], context);
           if (result.status === 'fenced-reconciled' || result.status === 'held') { importCaptures(state); continue; }
@@ -1316,8 +1403,10 @@
         if (operation.hold || superseding(operation)) return { status: 'resolution-unavailable', reason: 'held-command', retained: true };
         if (typeof cancellable === 'function') {
           let allowed = false;
-          try { allowed = cancellable(clone(operation)) === true; } catch { allowed = false; }
-          if (!allowed) return { status: 'resolution-unavailable', reason: 'keep-server-not-offered', retained: true };
+          try { allowed = cancellable(clone(operation)); } catch { allowed = false; }
+          // MF6 fallback (owner, 2026-12-09): backed up first, only while still unclassified on a fresh read.
+          if (allowed === 'backed-up') return keepServerBackedUp(state, operation, context);
+          if (allowed !== true) return { status: 'resolution-unavailable', reason: 'keep-server-not-offered', retained: true };
         }
         update(state, operation, { phase: 'cancelling', resolution: 'keep-server', reason: null });
         return settleCancellation(state, operation, context);
@@ -1364,6 +1453,8 @@
     }
     return { capture, failedCaptureCount, failedCaptures, reserveSource: (input, options) => capture(input, { ...options, source: true }), completeSource,
       submit, drain, cancel, archiveSupersededStart, resolveHeld, runEffects, restore, snapshot, observeProvisional, captures: owner => clone(captures(owner)),
+      // undefined = not classified in this page yet; null = M2 could not classify it; else the last outcome.
+      verdictOf: id => verdicts.has(id) ? verdicts.get(id) : undefined,
       stuckCaptures: () => pruneStuck().map(clone) };
   }
   root.AccountingCommand = { VERSION, PROTOCOL, BASE, INTAKE, DIGEST_V, clone, pathValue, pathAllowed, createCoordinator,

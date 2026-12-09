@@ -639,12 +639,20 @@ test('MF1: an archive read-back missing an explicit null or with a changed value
   await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
   for (let i = 0; i < 2; i++) await page.evaluate(() => accountingCoordinator().drain());
   expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === head.id))).toBe(JSON.stringify(original));
+  // MF6 fallback (owner 2026-12-09): never offered for the 4:05 Start, which M2 classifies (here it waits for a read).
+  expect(await page.evaluate(id => accountingKeepServerOffered(id), head.id)).toBe(false);
+  await expect(page.getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
   // Online, but the read-back drops `dependsOn: null`: no settlement, no fence, the command byte-identical.
   await setFault(page, { id: head.id, mode: 'drop-null' });
   await page.unroute(restPattern(uid));
   await page.reload(); await pinned(page);
   for (let i = 0; i < 2; i++) await page.evaluate(() => accountingCoordinator().drain());
   expect(await fenceOf(world, uid, head.id)).toBeNull();
+  expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === head.id))).toBe(JSON.stringify(original));
+  // Classified as overtaken (its archive is what fails): still never the fallback, and a direct call is refused unchanged.
+  expect(await page.evaluate(id => accountingCoordinator().verdictOf(id), head.id)).toBe('superseded');
+  expect(await page.evaluate(id => accountingKeepServerOffered(id), head.id)).toBe(false);
+  expect(await page.evaluate(id => accountingCoordinator().cancel(id), head.id)).toMatchObject({ status: 'resolution-unavailable', reason: 'keep-server-not-offered' });
   expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === head.id))).toBe(JSON.stringify(original));
   // A changed value is refused the same way.
   await setFault(page, { id: head.id, mode: 'shift-at' });
@@ -1122,4 +1130,78 @@ test('SF: an owner ping in flight while the other device stops the session in on
     expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, lastTask: 'Later work' });
     expect((await envelope(pc)).queue).toEqual([]);
   } finally { await pcContext.close(); }
+});
+
+// ── MF6 owner decision (2026-12-09): the backed-up "Keep server version" for a conflict M2 cannot classify ───────────
+// The shape hosted CI 47935440502 exposed: an automatic log captured with the device clock running backwards behind an
+// accepted 45-minute parent ends in `observation-end-precedes-source`, which no M2 rule classifies.
+async function reversedAutomaticLog(page, world, uid) {
+  const t0 = T_TAP;
+  await open(page, world, uid, { at: t0 }); await pinned(page);
+  expect(await page.evaluate(() => _startTimer('PC Time'))).toBe(true);
+  await page.evaluate(ts => window.__setNow(ts), t0 + 45 * MIN);
+  let release, submitted = false; const held = new Promise(resolve => { release = resolve; });
+  await page.route(restPattern(uid), async route => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    const response = await route.fetch(); submitted = true; await held; await route.fulfill({ response });
+  });
+  const parent = page.evaluate(({ start, end }) => autoLogBlock('PC Time', 'shallow', start, end), { start: t0, end: t0 + 45 * MIN });
+  await expect.poll(() => submitted).toBe(true);
+  await page.evaluate(ts => window.__setNow(ts), t0 + 42 * MIN);
+  const child = page.evaluate(({ start, end }) => autoLogBlock('PC Time', 'shallow', start, end), { start: t0, end: t0 + 42 * MIN });
+  await expect.poll(async () => (await live(page)).filter(op => op.input.name === 'automatic-log').length).toBe(2);
+  const original = (await live(page)).find(op => op.input.name === 'automatic-log' && op.input.observation.facts.entry.ts === t0 + 42 * MIN);
+  release(); await Promise.allSettled([parent, child]); await page.unroute(restPattern(uid));
+  await page.reload(); await pinned(page);
+  await page.waitForFunction(id => accountingCoordinator().snapshot().queue[0]?.id === id && accountingCoordinator().snapshot().queue[0].phase === 'conflict', original.id);
+  const head = (await envelope(page)).queue[0];
+  expect(head).toMatchObject({ id: original.id, reason: 'observation-end-precedes-source' });
+  return { t0, head };
+}
+
+test('MF6 fallback: an unclassified automatic log is backed up byte-exact, replaced by the saved version, and read by 7e86d4a after a rollback', async ({ page }) => {
+  const uid = 'mf6_fallback_mixed', world = await emulator.fresh(rules);
+  const { t0, head } = await reversedAutomaticLog(page, world, uid);
+  const entriesBefore = await world.read(`rooms/uid_${uid}/entries`);
+  expect(Object.values(entriesBefore).map(row => [row.tsStart, row.ts])).toEqual([[t0, t0 + 45 * MIN]]);
+  // Offered only because M2 could not classify it; the status line says so in plain words.
+  expect(await page.evaluate(id => accountingCoordinator().verdictOf(id), head.id)).toBeNull();
+  expect(await page.evaluate(id => accountingKeepServerOffered(id), head.id)).toBe('backed-up');
+  await page.evaluate(() => renderTimeAckStatus());
+  const status = page.locator('#time-ack-status');
+  await expect(status).toContainText("couldn't be matched with your other devices");
+  // Offline at the moment of action: nothing changes (the original stays durable and in the queue).
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  expect(await page.evaluate(id => accountingCoordinator().cancel(id), head.id)).toMatchObject({ status: 'resolution-unavailable', reason: 'inspection-unconfirmed' });
+  expect(JSON.stringify((await envelope(page)).queue[0])).toBe(JSON.stringify(head));
+  await page.unroute(restPattern(uid));
+  await status.getByRole('button', { name: 'Keep server version', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Use the saved version?' }).getByRole('button', { name: 'Back up and use saved version' }).click();
+  await expect.poll(async () => (await envelope(page)).history.find(op => op.id === head.id)?.phase).toBe('fenced-reconciled');
+  const m2 = await envelope(page), kept = m2.history.find(op => op.id === head.id);
+  expect(JSON.stringify(kept.evidence.originalOperation)).toBe(JSON.stringify(head));
+  expect(JSON.stringify(await rawOriginal(page, head.id))).toBe(JSON.stringify(head));
+  expect(kept.evidence).toMatchObject({ disposition: 'kept-server-by-user', automatic: false, classification: { reason: 'kept-server-by-user', span: [t0, t0 + 42 * MIN] } });
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
+  expect(await page.evaluate(() => entries.filter(entry => !entry.deleted).length)).toBe(1);
+  // Rollback: 7e86d4a on the same storage reads it as settled history, shows no recovery prompt and sends nothing.
+  build = 'old';
+  const sent = [];
+  page.on('request', request => { if (['PATCH', 'PUT'].includes(request.method()) && request.url().includes(`uid_${uid}`)) sent.push(request.postData() || ''); });
+  await page.reload();
+  await page.waitForFunction(() => accountingIdentity() && window._accountingSourcesSeen?.size === 4, null, { timeout: 30000 });
+  expect(await page.evaluate(() => typeof TimerCommand)).toBe('undefined');
+  await page.evaluate(() => accountingCoordinator().drain());
+  const old = await page.evaluate(() => ({ legacyError: !!window._accountingLegacyLoadError, state: accountingCoordinator().snapshot(), entries: entries.length }));
+  expect(old.legacyError).toBe(false);
+  expect(old.state.queue.filter(op => op.input.name !== 'hydrate-accounting')).toEqual([]);
+  expect(old.state.history.find(op => op.id === head.id)).toEqual(kept);
+  expect(old.entries).toBe(1);
+  expect(sent.filter(body => body.includes(head.id))).toEqual([]);
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
+  // Roll forward: M2 reads the same storage; nothing is re-sent, duplicated or lost.
+  build = 'new';
+  await page.reload(); await pinned(page);
+  expect((await envelope(page)).history.find(op => op.id === head.id)).toEqual(kept);
+  expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
 });

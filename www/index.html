@@ -1994,8 +1994,8 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="storage.js?v=20261206-task064-m1"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261207-task065-m2r"></script>
-<script src="timer-command.js?v=20261207-task065-m2r"></script>
+<script src="accounting-command.js?v=20261209-task065-mf6"></script>
+<script src="timer-command.js?v=20261209-task065-mf6"></script>
 <script src="accounting-capability.js?v=20261120-storage-recovery-v2"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -3394,6 +3394,7 @@ function accountingCoordinator() {
     uncovered: (span, raw) => globalThis.TimerCommand ? TimerCommand.gapsIn(span, accountingCoverageRaw(raw)) : null,
     audit: (raw, operation) => accountingAutoSettle() ? auditAccountingWrite(raw, operation) : null,
     cancellable: operation => accountingKeepServerEligible(operation),
+    spanOf: (operation, observedAt) => globalThis.TimerCommand ? TimerCommand.spanOf(operation, observedAt) : null,
     prepare(operation, raw, committed, history, pending, maps = {}) {
       if (window._accountingLegacyLoadError) return { status: 'wait', reason: 'accounting-cache-unreadable' };
       if (operation.input.name === 'legacy-accounting-caches' && legacyCachesOnServer(operation.input, raw)) {
@@ -4673,6 +4674,7 @@ async function timeAckUserAction(kind, headId = undefined) {
     showToast('That choice is no longer available; nothing was changed');
     renderTimeAckStatus(); return;
   }
+  const backedUp = kind === 'keep-server' && accountingKeepServerOffered(headId) === 'backed-up';
   try {
     if (kind === 'check' || kind === 'retry') {
       if (typeof retryFocusCapture === 'function') await retryFocusCapture();
@@ -4695,7 +4697,7 @@ async function timeAckUserAction(kind, headId = undefined) {
     if (!TimeAckCore.same(context, accountingIdentity())) return;
     if (typeof runFocusAccountingEffects === 'function') await runFocusAccountingEffects();
     if (!TimeAckCore.same(context, accountingIdentity())) return;
-    if (kind === 'keep-server') showToast(result.status === 'fenced-reconciled'
+    if (kind === 'keep-server') showToast(backedUp ? accountingKeepServerToast(result) : result.status === 'fenced-reconciled'
       ? 'Kept the confirmed server version'
       : 'Your original operation and captured time are retained; this resolution is still unconfirmed');
   } catch (error) {
@@ -4721,11 +4723,25 @@ function accountingSaving() {
 // Review must-fix 6: never for ANY non-Focus timer command (ordinary, one-press Stop, switch, Away/Break, ping, auto-log,
 // takeover), never for a held command or one still settling as superseded. Focus commands keep their pre-M2 recovery
 // (T2 constraint). With the kill switch on, the pre-M2 recovery returns for everything except held/settling commands.
+// MF6 owner decision (2026-12-09): a non-Focus timer command (Save, Undo, automatic log, Start/Stop) that M2 CANNOT
+// classify gets the backed-up fallback ('backed-up'): an explicit confirmation, then its original (and every queued
+// command depending on it) is archived to IndexedDB and read back byte-exact before the device follows the server. Never
+// for a classified, held or overtaken command (those settle or are held automatically), nor while it can still be sent.
+const ACCOUNTING_TRANSIENT_REASONS = new Set(['write-unconfirmed', 'inspection-unconfirmed', 'account-detached', 'accounting-fence-unproven',
+  'accepted-readback-unconfirmed', 'predecessor-unconfirmed']);
 function accountingKeepServerEligible(operation) {
   if (!operation?.input || operation.hold || ['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) return false;
   if (!accountingAutoSettle()) return true;
   const focus = !!operation.input.focus || String(operation.input.name || '').startsWith('focus-') || operation.input.timer?.mode === 'focus';
-  return focus || !(globalThis.TimerCommand ? TimerCommand.isTimerCommand(operation) : operation.input.timer || operation.input.ordinary);
+  if (focus || !(globalThis.TimerCommand ? TimerCommand.isTimerCommand(operation) : operation.input.timer || operation.input.ordinary)) return true;
+  return accountingKeepServerFallback(operation) ? 'backed-up' : false;
+}
+function accountingKeepServerFallback(operation) {
+  if (!['conflict', 'unknown', 'accepted', 'cancelling'].includes(operation.phase) || ACCOUNTING_TRANSIENT_REASONS.has(operation.reason)) return false;
+  let seen;
+  try { seen = _accountingCoordinator?.verdictOf?.(operation.id); } catch { seen = undefined; }
+  // Classified in this page: offered only if M2 found no verdict. Not yet classified (just loaded): by its reason.
+  return seen !== undefined ? seen === null : !TimerCommand.classifiable(operation);
 }
 function accountingKeepServerOffered(headId = undefined) {
   try {
@@ -4733,6 +4749,45 @@ function accountingKeepServerOffered(headId = undefined) {
     if (!head || headId !== undefined && head.id !== headId) return false;
     return accountingKeepServerEligible(head);
   } catch { return false; }
+}
+// Plain-language result of the backed-up fallback. Every refusal changed nothing.
+function accountingKeepServerToast(result) {
+  if (result?.status === 'fenced-reconciled') return 'Your change was backed up on this device. Showing the saved version.';
+  if (result?.status === 'applied') return 'Your change had already been saved, so nothing was discarded.';
+  return {
+    classified: 'This change is being sorted out automatically; nothing was discarded.',
+    sendable: 'This change can still be saved. Use Check now; nothing was discarded.',
+    'inspection-unconfirmed': 'Could not reach your saved data. Nothing was changed; try again when online.',
+    'archive-unconfirmed': 'Your change could not be backed up on this device, so nothing was changed.',
+  }[result?.reason] || 'Nothing was changed. Your original change is still kept on this device.';
+}
+// The explicit confirmation for the backed-up fallback (MF6, owner 2026-12-09). Resolves true only on "Back up and use
+// saved version"; the action itself re-checks eligibility under the account lock.
+function confirmAccountingKeepServer(operation) {
+  return new Promise(resolve => {
+    document.getElementById('keep-server-dialog')?.remove();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'keep-server-dialog'; dialog.className = 'daily-routine-dialog'; dialog.setAttribute('aria-labelledby', 'keep-server-title');
+    const title = document.createElement('h2'); title.id = 'keep-server-title'; title.textContent = 'Use the saved version?';
+    const entry = accountingCommandEntry(operation), activity = accountingCommandActivity(operation);
+    const span = globalThis.TimerCommand?.spanOf(operation, null) || (entry ? [entry.tsStart, entry.ts] : null);
+    const what = [accountingCommandLabel(operation), activity, accountingSpanText(span) || (Number.isFinite(operation.at) ? _accountingReviewClock(operation.at) : '')].filter(Boolean).join(' · ');
+    const lines = [`“${what}” couldn't be matched with what your other devices saved, so it is waiting.`,
+      'If you continue, this device shows the saved version. Your change is backed up on this device first and is not counted as logged time.',
+      'If no other session covers its time, you can still log that time afterwards.'];
+    const body = lines.map(line => { const p = document.createElement('p'); p.textContent = line; return p; });
+    const actions = document.createElement('div'); actions.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap';
+    const done = value => { try { dialog.close(); } catch {} dialog.remove(); resolve(value); };
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn sm ghost'; cancel.textContent = 'Cancel';
+    const go = document.createElement('button'); go.type = 'button'; go.className = 'btn sm'; go.textContent = 'Back up and use saved version';
+    for (const btn of [cancel, go]) btn.style.minHeight = '44px';
+    cancel.onclick = () => done(false); go.onclick = () => done(true);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); done(false); });
+    actions.append(cancel, go); dialog.append(title, ...body, actions);
+    document.body.append(dialog);
+    try { dialog.showModal(); } catch { dialog.setAttribute('open', ''); }
+    cancel.focus();
+  });
 }
 function accountingCommandActivity(operation) {
   const input = operation?.input || {};
@@ -4749,6 +4804,8 @@ function accountingCommandEntry(operation) {
   return (input.after?.entries || []).find(item => !before.has(String(item.id))) || null;
 }
 function accountingCommandLabel(operation) {
+  const named = { 'quick-save': 'Save', undo: 'Undo' }[operation?.input?.name];
+  if (named) return named;
   const kind = globalThis.TimerCommand?.kind(operation);
   if (kind) return { start: 'Start', stop: 'Stop', resume: 'Resume', takeover: 'Take over', ping: 'Ping', 'automatic-log': 'Scheduled block' }[kind] || 'Timer change';
   if (operation?.input?.observation) return 'Scheduled block';
@@ -4791,6 +4848,14 @@ function accountingLocalCoverage() {
   return accountingCoverageRaw({ entries: Object.fromEntries((entries || []).map(entry => [`e_${entry.id}`, entry])),
     timer: typeof _accountingRawTimer !== 'undefined' ? _accountingRawTimer : null });
 }
+// The same coverage plus confirmed entries of the command's own activity (also passive PC-time evidence): time an entry
+// of that activity already holds is never offered again as "Log this time" (no duplicate of the same work).
+function accountingCoverFor(cover, operation) {
+  const activity = accountingCommandActivity(operation);
+  if (!activity) return cover;
+  const same = (entries || []).filter(entry => entry && !entry.deleted && !entry.missed && entry.activity === activity);
+  return same.length ? { ...cover, entries: { ...cover.entries, ...Object.fromEntries(same.map(entry => [`e_${entry.id}`, entry])) } } : cover;
+}
 function accountingGapsNow(span, cover = accountingLocalCoverage()) {
   if (!globalThis.TimerCommand || !Array.isArray(span) || !span.every(Number.isFinite) || span[1] <= span[0]) return [];
   return TimerCommand.gapsIn(span, cover).filter(([from, to]) => to - from >= ACCOUNTING_KEPT_MIN_MS);
@@ -4809,7 +4874,7 @@ function accountingReviewItems() {
     // This browser's own envelope for this account: still shown after a device-id change (never for another account).
     if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
     const span = operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation));
-    const gaps = accountingGapsNow(span, cover);
+    const gaps = accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       span, gaps, loggable: gaps.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
   }
@@ -4822,11 +4887,20 @@ function accountingReviewItems() {
       continue;
     }
     const evidence = operation.evidence;
+    // MF6 fallback: a change the owner replaced with the saved version is listed only while some of its time is covered
+    // by no session (then "Log this time" / "Don't log"); it is never shown or counted as logged time.
+    if (evidence?.disposition === 'kept-server-by-user' && ['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) {
+      const original = evidence.originalOperation || operation, span = evidence.classification?.span || null;
+      const gaps = accountingGapsNow(span, accountingCoverFor(cover, original));
+      if (gaps.length) items.push({ id: operation.id, kind: 'kept-server', held: false, label: accountingCommandLabel(original),
+        activity: accountingCommandActivity(original), at: operation.at, span, gaps, loggable: true });
+      continue;
+    }
     if (!evidence?.automatic || !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) continue;
     const classification = evidence.classification || {}, span = classification.span || null;
     // Only a timer press observed time; a scheduled block's slot or an observation is a plan, not time to log.
     const observedTime = ['start', 'stop', 'resume', 'takeover'].includes(globalThis.TimerCommand?.kind(operation));
-    const gaps = observedTime ? accountingGapsNow(span, cover) : [];
+    const gaps = observedTime ? accountingGapsNow(span, accountingCoverFor(cover, operation)) : [];
     if (!gaps.length && !(operation.at >= recent)) continue; // an informational notice ages out; loggable time never does
     items.push({ id: operation.id, kind: 'notice', held: false, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       at: operation.at, observedMs: Number.isFinite(evidence.provisionalObservedAt) ? evidence.provisionalObservedAt - operation.at : null,
@@ -4861,6 +4935,7 @@ function renderAccountingReview() {
     const name = item.activity ? ` · ${item.activity}` : '';
     const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps)}.` : '';
     if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
+    else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
     else if (item.kind === 'audit') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was saved, but another device logged overlapping time at the same moment. Check these entries.`;
     else if (item.reason === 'scheduled-slot-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already covered by tracked work, so it was archived and not logged.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
@@ -4976,7 +5051,14 @@ function renderTimeAckStatus(override = null) {
     keep.type = 'button'; keep.className = 'btn sm ghost'; keep.textContent = 'Keep server version';
     let armed = false, keepHead = null;
     try { keepHead = _accountingCoordinator?.snapshot().queue[0]?.id ?? null; } catch { keepHead = null; }
-    keep.onclick = () => {
+    const keepMode = accountingKeepServerOffered();
+    keep.onclick = async () => {
+      if (keepMode === 'backed-up') {
+        let head = null;
+        try { head = _accountingCoordinator?.snapshot().queue.find(operation => operation.id === keepHead) || null; } catch { head = null; }
+        if (!head || !await confirmAccountingKeepServer(head)) return;
+        keep.disabled = true; timeAckUserAction('keep-server', keepHead); return;
+      }
       if (!armed) { armed = true; keep.textContent = 'Confirm keep server'; return; }
       keep.disabled = true; timeAckUserAction('keep-server', keepHead);
     };
@@ -5007,7 +5089,12 @@ function renderTimeAckStatus(override = null) {
         archive.disabled = true; archiveSupersededOrdinaryStart(supersededId);
       };
       el.append(archive);
-    } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand && accountingKeepServerOffered()) el.append(keep);
+    } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand && keepMode) {
+      if (keepMode === 'backed-up' && !safetyHeld && text.textContent !== 'Saving…') {
+        text.textContent = "A change on this device couldn't be matched with your other devices, so saving waits. Check now to retry, or keep the saved version (your change is backed up first).";
+      }
+      el.append(keep);
+    }
     if (text.textContent === 'Saving…') { el.dataset.phase = 'saving'; check.remove(); keep.remove(); }
     renderAccountingReview();
     return;

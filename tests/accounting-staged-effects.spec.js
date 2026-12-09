@@ -1961,7 +1961,8 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => undoLastAction())).toBe(false);
     const original = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
     await page.unroute(pattern);
-    // TASK-065 review must-fix 6: Keep server is never offered for a timer command (Undo restores the timer), and a
+    // MF6 owner decision (2026-12-09): the backed-up fallback is only for a timer command M2 cannot classify that cannot
+    // simply be sent. This Undo only lost its reply (the server is unchanged), so Check now sends it: not offered, and a
     // direct call is refused without a fence. The kill switch restores the pre-M2 recovery whose fence is proved below.
     await page.evaluate(() => renderTimeAckStatus());
     await expect(page.getByRole('button', { name: 'Keep server version', exact: true })).toHaveCount(0);
@@ -2007,11 +2008,13 @@ for (const uid of ['alice', 'bob']) {
       expect(await page.evaluate(() => _doQuickSave('Writing', 'deep'))).toBe(false);
       const original = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
       expect(original.phase).toBe('accepted');
-      // TASK-065 must-fix 6: refused for a timer command (Save restarts the timer); the kill switch restores it.
-      expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('keep-server-not-offered');
-      await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
-      expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).status).toBe('fenced-reconciled');
-      await page.evaluate(() => window.__restoreAccountingStorage());
+      // MF6 owner decision (2026-12-09): a stuck accepted Save is offered the backed-up fallback. Its own write is on the
+      // server, so the fallback adopts it (applied) and never discards it: no fence, the original archived first.
+      expect(await page.evaluate(id => accountingKeepServerOffered(id), original.id)).toBe('backed-up');
+      expect((await page.evaluate(id => { window.__restoreAccountingStorage(); return accountingCoordinator().cancel(id); }, original.id)).status).toBe('applied');
+      expect(await page.evaluate(id => accountingCoordinator().snapshot().history.find(op => op.id === id).phase, original.id)).toBe('local-applied');
+      expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${original.id}`)).toBeNull();
+      expect(JSON.stringify(await page.evaluate(id => AccountingHistoryArchive.readOriginal(roomCode, id), original.id))).toBe(JSON.stringify(original));
       expect(await acknowledgedUndo(page)).toBe(true);
       expect((await remote(world, uid)).entries[0].deleted).toBe(true);
       expect(await page.evaluate(() => taskStartTime)).toBe(T0);
@@ -2037,10 +2040,11 @@ for (const uid of ['alice', 'bob']) {
       expect(original.phase).toBe('accepted');
       expect(await page.evaluate(() => lastUndoAction)).toEqual(undoBefore);
       expect((await remote(world, uid)).entries[0].deleted).toBe(true);
-      // TASK-065 must-fix 6: refused for a timer command (Undo restores the timer); the kill switch restores it.
-      expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('keep-server-not-offered');
-      await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
-      expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).status).toBe('fenced-reconciled');
+      // MF6 owner decision (2026-12-09): offered the backed-up fallback; the Undo is on the server, so it is adopted
+      // (applied, consumed), never discarded, and no fence is written.
+      expect(await page.evaluate(id => accountingKeepServerOffered(id), original.id)).toBe('backed-up');
+      expect((await page.evaluate(id => { window.__restoreAccountingStorage(); return accountingCoordinator().cancel(id); }, original.id)).status).toBe('applied');
+      expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${original.id}`)).toBeNull();
       expect(await page.evaluate(() => lastUndoAction)).toBeNull();
       expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.filter(op => op.input.name !== 'hydrate-accounting').length)).toBe(0);
       expect(await page.evaluate(() => taskStartTime)).toBe(T0);
@@ -2055,8 +2059,9 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => _doQuickSave('Writing', 'deep'))).toBe(false);
     const original = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
     await page.unroute(pattern);
-    // TASK-065 must-fix 6: refused for a timer command before anything else; under the kill switch the pre-M2 refusal
-    // (captured time needs resolution) still protects the span.
+    // MF6 owner decision (2026-12-09): the Save only lost its reply (server unchanged), so it is not offered the backed-up
+    // fallback (Check now sends it); under the kill switch the pre-M2 refusal (captured time needs resolution) still
+    // protects the span.
     expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('keep-server-not-offered');
     await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
     expect((await page.evaluate(id => accountingCoordinator().cancel(id), original.id)).reason).toBe('captured-time-needs-resolution');
@@ -2099,6 +2104,43 @@ for (const uid of ['alice', 'bob']) {
       expect(await page.evaluate(id => accountingCoordinator().snapshot().queue[0].id, original.id)).toBe(original.id);
       expect(await remote(world, uid)).toEqual(after);
       expect(await page.evaluate(() => _doQuickSave('PC Time', 'shallow'))).not.toBe(true);
+      // MF6 owner decision (2026-12-09): M2 cannot classify this conflict, so the automatic log is offered the backed-up
+      // fallback behind a plain-language confirmation. Cancel changes nothing; confirming archives the exact original
+      // first, then the device follows the saved version. The accepted 45-minute parent is untouched.
+      expect(await page.evaluate(id => accountingCoordinator().verdictOf(id), original.id)).toBeNull();
+      await page.evaluate(() => { quickLogBusy = false; renderTimeAckStatus(); });
+      const keep = page.locator('#time-ack-status').getByRole('button', { name: 'Keep server version', exact: true });
+      await keep.click();
+      const dialog = page.getByRole('dialog', { name: 'Use the saved version?' });
+      await expect(dialog).toContainText('backed up on this device first and is not counted as logged time');
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(dialog).toHaveCount(0);
+      expect(await page.evaluate(() => accountingCoordinator().snapshot().queue[0].id)).toBe(original.id);
+      await keep.click();
+      await page.getByRole('dialog', { name: 'Use the saved version?' }).getByRole('button', { name: 'Back up and use saved version' }).click();
+      await expect.poll(() => page.evaluate(id => accountingCoordinator().snapshot().history.find(op => op.id === id)?.phase, original.id)).toBe('fenced-reconciled');
+      const kept = await page.evaluate(id => accountingCoordinator().snapshot().history.find(op => op.id === id), original.id);
+      expect(kept).toMatchObject({ resolution: 'superseded-command', settledWrites: {}, evidence: { disposition: 'kept-server-by-user', automatic: false } });
+      expect(kept.evidence.originalOperation.input).toEqual(original.input);
+      expect(JSON.stringify(await page.evaluate(id => AccountingHistoryArchive.readOriginal(roomCode, id), original.id)))
+        .toBe(JSON.stringify(kept.evidence.originalOperation));
+      expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${original.id}`)).toBe(true);
+      // The queued ping that happened to chain to the archived log is planned again on its own and lands: ping fields
+      // only. No entry changes and the session is the same.
+      await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.filter(op => op.input.name !== 'hydrate-accounting').length)).toBe(0);
+      const pingFree = timer => { const { startedAt, blockStartTime, updatedAt, _csWrite, ...rest } = timer || {}; return rest; };
+      const settledRemote = await remote(world, uid);
+      expect(settledRemote.entries).toEqual(after.entries);
+      expect(pingFree(settledRemote.timer)).toEqual(pingFree(after.timer));
+      // Never shown or counted as confirmed work: totals, the timeline and CSV all read `entries`, which hold only the
+      // confirmed parent; no "Log this time" is offered because the parent covers the archived span.
+      expect(await page.evaluate(() => entries.filter(entry => !entry.deleted).map(entry => [entry.tsStart, entry.ts]))).toEqual([[T0, T0 + 45 * MIN]]);
+      await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toHaveCount(0);
+      // Unblocked: with the clock right again, the next Save logs exactly the time after the confirmed parent.
+      await page.evaluate(ts => window.__setNow(ts), T0 + 50 * MIN);
+      expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+      expect((await remote(world, uid)).entries.filter(entry => !entry.deleted).sort((a, b) => a.ts - b.ts).map(entry => [entry.tsStart, entry.ts]))
+        .toEqual([[T0, T0 + 45 * MIN], [T0 + 45 * MIN, T0 + 50 * MIN]]);
     } finally { release(); await Promise.allSettled([parent, child]); }
   });
   for (const lostReply of [false, true]) {

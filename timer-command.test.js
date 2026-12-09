@@ -264,3 +264,24 @@ test('must-fix 6: a one-press Stop (stop-and-log, not ordinary) whose endpoint i
   const focus = { ...op, input: { ...op.input, name: 'focus-start', focus: { v: 1 } } };
   assert.equal(T.classify(focus, { timer: session }, { reason: 'physical-source-changed' }), null);
 });
+
+test('MF6 fallback: classifiable() names exactly the conflicts M2 decides; the reversed-clock automatic log is not one of them', () => {
+  const op = phoneStart(stoppedTimer());
+  assert.equal(T.classifiable(op), true);                                     // the 4:05 Start: classified, never the fallback
+  for (const reason of ['original-source-changed', 'entry-source-changed', 'timer-revision-changed', 'physical-source-changed']) {
+    assert.equal(T.classifiable({ ...op, reason }), true, reason);
+  }
+  for (const reason of ['observation-end-precedes-source', 'captured-time-needs-resolution', 'newer-account-state-needs-resolution', null]) {
+    assert.equal(T.classifiable({ ...op, reason }), false, String(reason));
+  }
+});
+
+test('MF6 fallback: spanOf() is a Start\'s observed time, else the entry the command writes', () => {
+  assert.deepEqual(T.spanOf(phoneStart(stoppedTimer()), AT + 17474), [AT, AT + 17474]);
+  assert.deepEqual(T.spanOf(phoneStart(stoppedTimer()), null), [AT, AT]);
+  const save = { at: AT, input: { name: 'quick-save', timer: {}, records: [{ store: 'entries', id: 9, before: null, after: { id: 9, tsStart: AT - 60000, ts: AT } }] } };
+  assert.deepEqual(T.spanOf(save), [AT - 60000, AT]);
+  const auto = { at: AT, input: { name: 'automatic-log', observation: { facts: { entry: { tsStart: AT - 120000, ts: AT } } } } };
+  assert.deepEqual(T.spanOf(auto), [AT - 120000, AT]);
+  assert.equal(T.spanOf({ at: AT, input: { name: 'undo', timer: {}, records: [] } }), null);
+});

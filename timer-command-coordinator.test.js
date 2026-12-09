@@ -338,3 +338,120 @@ test('must-fix 4: a sealed, never-sent command whose basis moved is re-planned (
   assert.equal(f.raw.timer._csWrite.operationId, op.id);
   assert.equal(f.log.retained.find(item => item.__slot === 'original').id, op.id);
 });
+
+// ── MF6 owner decision (2026-12-09): the backed-up "Keep server version" for an UNCLASSIFIED timer command ───────────────
+const BACKED_UP = op => op.input.timerCommand ? 'backed-up' : true;
+async function unclassifiedWithDependents() {
+  const f = fixture({ verdict: null });
+  f.deps.cancellable = BACKED_UP;
+  f.deps.spanOf = op => op.input.span || null;
+  f.deps.uncovered = span => [span];
+  const c = f.create();
+  await c.submit(startInput({ span: [100, 160] }), { at: 100 });
+  const id = f.envelope().queue[0].id;
+  await c.submit(entryInput('e_1'), { at: 101, dependsOn: id });                                     // disjoint paths
+  await c.submit(startInput({ cursor: 7, records: { timer: { ownerRoom: 'uid_alice', cursor: 7 } } }), { at: 102, dependsOn: id }); // same paths
+  return { f, c, id };
+}
+
+test('MF6 fallback: originals (command + every dependent) are archived byte-exact BEFORE the fence; the device follows the server', async () => {
+  const { f, c, id } = await unclassifiedWithDependents();
+  assert.equal(c.verdictOf(id), null, 'M2 could not classify it');
+  const before = f.envelope(), originals = before.queue.map(op => JSON.stringify(op));
+  assert.equal(before.queue.length, 3);
+  let retainedAtFence = null;
+  const fence = f.transport.cancel;
+  f.transport.cancel = async (...args) => { retainedAtFence ??= f.log.retained.filter(item => item.__slot === 'original').map(item => item.id); return fence(...args); };
+  const result = await c.cancel(id);
+  assert.equal(result.status, 'fenced-reconciled');
+  // Every original (the command, then each dependent) stored before the only server write; the settlement re-stores
+  // the command's own original once more, as every automatic settlement does.
+  assert.deepEqual(retainedAtFence, [...before.queue.map(op => op.id), id], 'every original stored before the only server write');
+  for (const original of originals) {
+    const copy = f.log.retained.find(item => item.__slot === 'original' && item.id === JSON.parse(original).id);
+    assert.equal(JSON.stringify((({ __slot, ...rest }) => rest)(copy)), original);
+  }
+  const settled = f.envelope().history.find(op => op.id === id);
+  assert.equal(settled.phase, 'fenced-reconciled'); assert.deepEqual(settled.settledWrites, {});
+  assert.equal(settled.evidence.disposition, 'kept-server-by-user'); assert.equal(settled.evidence.automatic, false);
+  assert.equal(JSON.stringify(settled.evidence.originalOperation), originals[0]);
+  assert.deepEqual(settled.evidence.classification.dependents, before.queue.slice(1).map(op => op.id));
+  assert.deepEqual(settled.evidence.classification.span, [100, 160]);
+  assert.equal(f.raw.timeAckCancellations[id], true);
+  assert.deepEqual(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 0 }, 'nothing of the discarded command written');
+  assert.equal(f.log.sends, 0);
+  // Dependents are planned again on their own against R. One that does not need the discarded command lands once. One
+  // whose basis was that command's result conflicts and is classified by its own row (here: held), never sent on it.
+  f.state.verdict = op => op.input.records?.timer?.cursor === 7 ? HELD : null;
+  await c.drain();
+  const state = f.envelope();
+  assert.deepEqual(Object.keys(f.raw.entries), ['e_1']); assert.equal(f.log.sends, 1);
+  const held = state.queue.find(op => op.id === before.queue[2].id);
+  assert.equal(held.hold.reason, HELD.reason);
+  assert.deepEqual(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 0 });
+  await c.drain();
+  assert.equal(f.log.sends, 1, 'a held dependent is never re-sent');
+});
+
+for (const [fault, arrange, reason] of [
+  ['offline (the fresh read fails)', f => { f.transport.inspect = async () => { throw Error('offline'); }; }, 'inspection-unconfirmed'],
+  ['a dependent\'s archive copy differs', (f, ids) => { f.state.retain = (record, slot) => slot === 'original' && record.id === ids[2] ? { ...clone(record), at: 0 } : clone(record); }, 'archive-unconfirmed'],
+  ['IndexedDB unavailable', f => { f.state.retain = false; }, 'archive-unconfirmed'],
+  ['M2 classifies it now', f => { f.state.verdict = SUPERSEDED; }, 'classified'],
+]) {
+  test(`MF6 fallback refused when ${fault}: the envelope is byte-identical and no fence is written`, async () => {
+    const { f, c, id } = await unclassifiedWithDependents();
+    const ids = f.envelope().queue.map(op => op.id), before = f.values.get(`${BASE}:uid_alice`);
+    arrange(f, ids);
+    const result = await c.cancel(id);
+    assert.equal(result.status, 'resolution-unavailable'); assert.equal(result.reason, reason);
+    assert.equal(f.values.get(`${BASE}:uid_alice`), before);
+    assert.equal(f.log.cancels, 0); assert.equal(f.raw.timeAckCancellations, undefined); assert.equal(f.log.sends, 0);
+  });
+}
+
+test('MF6 fallback is refused for a command that can simply be sent as pressed (lost reply, unchanged server)', async () => {
+  const f = fixture({ verdict: null }); f.state.conflict = false; f.deps.cancellable = BACKED_UP;
+  const c = f.create(), realPatch = f.transport.patch;
+  f.transport.patch = async () => { throw Error('offline'); };
+  await c.submit(startInput(), { at: 100 });
+  const op = f.envelope().queue[0], before = f.values.get(`${BASE}:uid_alice`);
+  assert.equal(op.reason, 'write-unconfirmed');
+  f.transport.patch = realPatch;
+  assert.equal((await c.cancel(op.id)).reason, 'sendable');
+  assert.equal(f.values.get(`${BASE}:uid_alice`), before); assert.equal(f.log.cancels, 0);
+});
+
+test('MF6 fallback adopts a command whose own write is on the server (applied), never discards it, and writes no fence', async () => {
+  const f = fixture({ verdict: null }); f.state.conflict = false; f.deps.cancellable = BACKED_UP;
+  const c = f.create(), realPatch = f.transport.patch;
+  f.transport.patch = async (...args) => { await realPatch(...args); throw Error('reply lost'); };
+  await c.submit(startInput(), { at: 100 });
+  const op = f.envelope().queue[0];
+  f.transport.patch = realPatch;
+  const result = await c.cancel(op.id);
+  assert.equal(result.status, 'applied');
+  assert.equal(f.envelope().history.find(item => item.id === op.id).phase, 'local-applied');
+  assert.equal(f.log.cancels, 0); assert.equal(f.raw.timer._csWrite.operationId, op.id);
+  assert.equal(f.log.retained.filter(item => item.__slot === 'original')[0].id, op.id);
+});
+
+test('MF6 fallback: 7e86d4a reads the envelope it leaves (kept-server history + held dependent) and sends nothing for them', async () => {
+  const { f, c, id } = await unclassifiedWithDependents();
+  await c.cancel(id);
+  f.state.verdict = op => op.input.records?.timer?.cursor === 7 ? HELD : null;
+  await c.drain();
+  const heldId = f.envelope().queue.find(op => op.hold)?.id;
+  assert.ok(heldId);
+  const written = f.values.get(`${BASE}:uid_alice`), sendsBefore = f.log.sends;
+  const Old = baseBuildCoordinatorModule();
+  let oldSends = 0;
+  const old = Old.createCoordinator({ ...f.deps, classify: undefined, domain: undefined, retain: undefined, settleProjection: undefined,
+    cancellable: undefined, spanOf: undefined, uncovered: undefined,
+    transport: { ...f.transport, async patch(...args) { oldSends++; return f.transport.patch(...args); } } });
+  assert.equal(JSON.stringify(old.snapshot('uid_alice')), JSON.stringify(JSON.parse(written)));
+  await old.drain(); await old.drain();
+  assert.equal(oldSends, 0); assert.equal(f.log.sends, sendsBefore);
+  assert.equal(f.raw.timeAckCancellations?.[heldId], undefined);
+  assert.equal(f.envelope().history.find(op => op.id === id).evidence.disposition, 'kept-server-by-user');
+});

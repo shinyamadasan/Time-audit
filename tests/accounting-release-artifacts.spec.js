@@ -250,7 +250,8 @@ for (const artifact of artifacts) {
         await expect.poll(async () => (await queued(page))[0]?.phase).toBe('unknown');
         const [{ id }] = await queued(page);
         await page.unroute(roomPattern(uid));
-        // TASK-065 review must-fix 6: refused for a timer command (no fence); the kill switch restores the pre-M2 recovery.
+        // MF6 owner decision (2026-12-09): this Start only lost its reply (server unchanged), so the backed-up fallback is not
+        // offered (Check now sends it) and no fence is written; the kill switch restores the pre-M2 recovery.
         await page.evaluate(() => timeAckUserAction('keep-server'));
         expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${id}`)).toBeNull();
         await page.evaluate(() => localStorage.setItem('ta3-accounting-flag-no-auto-settle', '1'));
