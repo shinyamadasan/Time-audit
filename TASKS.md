@@ -3833,6 +3833,21 @@ rework 2 (2026-12-10, second re-review CHANGES REQUIRED, D:/ChronaSenseQualifica
   - Local: npm test 2,678/2,677 pass/0 fail/1 skipped; mandatory 612/612 and acceptance 18/18 (judges exit 0); phone
     fixture 50/50; lint 0 errors; parity OK; pins web ef1898b2…, bundle 0845aee4…, rules unchanged.
     Evidence: D:/ChronaSenseQualificationEvidence/20261209-task066/BUILD_EVIDENCE.md ("Rework 2").
+rework 3 (2026-12-10, third re-review CHANGES REQUIRED on MF-B, D:/ChronaSenseQualificationEvidence/20261211-rereview-066c/):
+  - Tests first f6a9be2: 12 phone+PC cases (X4 exit / skip / start / enter, SF-B, SF-A incl. 44 px target) + 1 unit;
+    all 12 browser cases red on 03499f3 (M2_RUNTIME_REF), each at the expected assertion.
+  - 02e7119 MF-B: the coordinator's send-time clock re-check skips Focus commands (`accountingFocusCommand`); a Focus
+    Exit / Skip Break / Focus start overtaken by a peer's entry is sent as pressed (at worst overlaps that entry), never
+    a blocking conflict. SF-B: a non-Focus staged command refused only at send time is held as `recorded-elsewhere`
+    ("your time changed on another device after it was pressed"). enter-focus (ordinary timer publication) was and
+    stays held, non-blocking.
+  - ac1fdec SF-A ("Stop without logging" bound to its Break's start), 44 px toast action, focus-mode.js `/* global */`
+    (lint back to 173 warnings); ?v=20261210-task066r3 on style.css, focus-mode.js, timer-command.js.
+  - Candidate follow-ups reported by the re-review, NOT recorded as tasks here (Claude to triage):
+    P1 Away after a ping starts its auto-logged block at the ping (`blockStartTime`), dropping [start, ping];
+    P2 "Same as last" after an entry that ends in the future logs a 24-hour entry (`resetRetroBar` clamps the last
+    end to now, then `quickLogSameAsLast` treats end <= start as a midnight crossing); same code on 7e86d4a.
+  - Evidence: BUILD_EVIDENCE.md ("Rework 3"), D:/ChronaSenseQualificationEvidence/20261209-task066/rework3/.
 
 <!-- Paste new tasks above this line. -->
 

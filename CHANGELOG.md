@@ -6614,3 +6614,20 @@ risks:
   - Nits: `stopRemoteSession` also refuses behind the owner's last ping; `_accountingBackupFailure` is per account.
 - Docs/pins commit: MANDATORY_COUNT 612; release pins web ef1898b2…, bundle 0845aee4…, rules 93f0a774… unchanged;
   CODEMAP, DECISIONS #50 "Rework 2", STATUS, TASKS.
+
+## TASK-066 rework 3 · 2026-12-10 · third re-review (MF-B, SF-A, SF-B, nits)
+- f6a9be2 (tests first): 6 cases for each of the phone and PC roles in tests/accounting-stale-command.spec.js (X4 exit,
+  X4 skip, X4 start, X4 enter, SF-B, SF-A with the 44 px target), the re-review's X4 shape; 1 unit case in
+  timer-command.test.js. All 12 browser cases fail on 03499f3.
+- 02e7119 (fix), index.html, timer-command.js, root and www/:
+  - MF-B: `accountingFocusCommand(operation)`; the coordinator's send-time clock re-check of staged commands skips Focus
+    commands, so a Focus Exit / Skip Break / Focus start whose server floor a peer's entry raised after the press is
+    sent as pressed instead of becoming a permanent blocking conflict.
+  - SF-B: other staged commands refused only at send time report `recorded-elsewhere-after-press`; `TimerCommand.recover`
+    holds them as `recorded-elsewhere` ("your time changed on another device after it was pressed").
+  - `?v=20261210-task066r3` on timer-command.js.
+- ac1fdec (fix), index.html, style.css, focus-mode.js, root and www/: SF-A (`endBreak`'s "Stop without logging" acts
+  only while the same Break, by `breakStartTs`, is active); `.toast-undo-btn` 44x44 px minimum target; focus-mode.js
+  `/* global */` for the two page globals it reads. `?v=20261210-task066r3` on style.css and focus-mode.js.
+- Docs/pins commit: MANDATORY_COUNT 624; release pins web 7efd4e80…, bundle 58346c9c…, rules 93f0a774… unchanged;
+  CODEMAP, DECISIONS #50 "Rework 3", STATUS, TASKS (P1/P2 listed as candidates, not tasks).

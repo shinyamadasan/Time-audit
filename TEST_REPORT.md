@@ -5000,3 +5000,19 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   toast pattern, like Undo; its touch target is unchanged from that pattern).
 - Release pins (5deda26): web ef1898b2…, bundle 0845aee4…, rules 93f0a774… unchanged; the same method reproduces
   6cd22e7's 8c343344… / b735ff2f….
+
+## TASK-066 rework 3 · 2026-12-10 · third re-review (runtime ac1fdec)
+- Failing first: 12 new browser cases (6 per role: phone 390x844 mobile UA, PC 1366x900): X4 exit, X4 skip, X4 start,
+  X4 enter, SF-B, SF-A. With M2_RUNTIME_REF=03499f3 all 12 FAIL at the expected assertion (X4 exit/skip/start: a
+  non-held conflict stays at the head; X4 enter and SF-B: held as `clock-behind`; SF-A: the stale action stopped the
+  running timer). All 12 PASS at ac1fdec. Logs: D:/ChronaSenseQualificationEvidence/20261209-task066/rework3/
+  red-on-03499f3.log, red-sfa-on-03499f3.log.
+- Unit: timer-command 27/27 (1 new). npm test: exit 0, 2,679 tests, 2,678 pass, 0 fail, 1 skipped.
+- Lint 0 errors, 173 warnings (baseline; the 3 focus-mode.js `no-undef` are gone). www/ parity OK.
+- Mandatory accounting suite (MANDATORY_SPECS, 3 workers): 624 passed, `required 624` judge exit 0.
+- Cross-device acceptance: 18/18, `acceptance 18` judge "met", 0 gaps; all five gate groups (C1-1/2/5/6/7) pass.
+- Phone fixture (4:05, accounting-stale-command.spec.js:179): 50/50 at 4 workers.
+- Rendered check (ui-design tier 1): the Break refusal toast at 360, 390 and 1280 px; "Stop without logging" is 44 px
+  tall (was 14), inside the 16 px gutters, above the bottom nav. Screenshots rework3/shot-toast-*.png. UI quick checks: pass.
+- Release pins (ac1fdec): web 7efd4e80…, bundle 58346c9c…, rules 93f0a774… unchanged; the same method reproduces
+  5deda26's ef1898b2… / 0845aee4….

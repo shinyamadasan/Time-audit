@@ -134,6 +134,9 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     actions)`. `accountingPeerOvertook(operation, raw, history)` (next to `rebaseAccountingInput`) gates the
     send-time check in the coordinator's `prepare`. `captureOrdinaryTimer('start')` refuses an idle Start;
     `endBreak` offers "Stop without logging"; `stopRemoteSession` also refuses behind `blockStartTime`.
+    (rework 3) `accountingFocusCommand(operation)` (next to `accountingPeerOvertook`) excludes Focus commands from that
+    send-time check; a non-Focus staged refusal there is `recorded-elsewhere-after-press`, which `TimerCommand.recover`
+    holds as `recorded-elsewhere` (`ACCOUNTING_HOLD_TEXT`). `endBreak`'s action is bound to the Break's `breakStartTs`.
     focus-mode.js: `endPomodoroBreak` drops the automatic next round behind the floor; `exitFocusConfirm` keeps the
     clock toast.
 - Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and

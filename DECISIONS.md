@@ -1286,4 +1286,14 @@ If the archive copy cannot be verified, nothing changes and `verdictOf` is reset
 
 **Known limits, updated.** Limit 2 above (idle starts) is closed by the idle floor. Its costs, accepted: a peer whose clock ran fast blocks a correct device's idle Start until its entry end (bounded by the skew, as limit 1); a timer-written entry without `updatedAt` counts at its own end; the floor is per local date, so a clock behind across midnight compares with that earlier date only; an ordinary Start pressed offline is not re-checked against a peer's entry that arrives before it is sent. P1 (Away after a ping uses `blockStartTime`) is still outside this task.
 
+**Rework 3 after the third independent re-review (December 10, 2026).** The review (D:/ChronaSenseQualificationEvidence/20261211-rereview-066c) found that rework 2 could lock a device out (MF-B).
+
+- **The send-time clock check skips Focus commands.** A Focus Exit, Skip Break or Focus start pressed with a correct clock, offline or in the send window, could be refused at send time when another device's timer-written entry raised the server floor past the press. `TimerCommand.recover` never holds Focus, so this was a permanent head-of-queue conflict, and the Focus Keep server version refuses to drop an Exit's captured time.
+  - *Chosen: skip, not hold.* The press check already measured this device's clock against its own frame, including its pending commands. At send time the record CAS still refuses any change to the timer or to an entry the command writes. So a higher server floor can only come from another device's entry. Sending is at worst an overlap with that entry, which itself overlapped this device's confirmed session (Exit, Skip) or ends after the press (Start, the accepted idle-Start limit). It is never a loss or a duplicate.
+  - *Rejected: hold Focus clock conflicts.* It would extend M2's holding to Focus, whose recovery stays pre-M2 by design (#49), and would need a new escape for an Exit's captured time.
+  - `enter-focus` publishes the ordinary timer (`TimerCommand.isFocus` is false), so it was already held, never blocking; it stays so.
+- **A floor raised elsewhere is named as such (SF-B).** For other staged commands a send-time refusal means the server has an entry this command never saw. It is held as before (non-blocking, Archive / Log this time), as `recorded-elsewhere`: "your time changed on another device after it was pressed", not "this device's clock was behind". It is not auto-settled by the clock-behind rule. A device whose own cache was stale at the press would also see this wording (rare, accepted).
+- **"Stop without logging" acts only on the Break it was offered for (SF-A).** It is a no-op once that Break has ended or been replaced.
+- **Rollback.** `recorded-elsewhere` is an ordinary hold on a `replannable:false` conflict; 7e86d4a reads it and sends nothing for it. Focus commands send as they did before rework 2.
+
 ---

@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-10 — TASK-066 rework 3 in review (no Focus lock-out; still ships with TASK-065)
+
+- Third re-review (`D:/ChronaSenseQualificationEvidence/20261211-rereview-066c/`): one must-fix (MF-B), a Focus Exit /
+  Skip Break / Focus start refused at send time became a permanent blocking conflict. Fixed by skipping the send-time
+  clock check for Focus commands; SF-A, SF-B and the nits too. See DECISIONS #50 "Rework 3".
+- Head of `task-066-quick-save-clock-auto-recovery`: tests f6a9be2, fixes 02e7119 and ac1fdec, then docs/pins.
+  TASK-066 `review`. **Ship together** and the rollback risk below still apply.
+- Not in this task (candidates in TASKS.md TASK-066 for triage): P1 Away after a ping; P2 "Same as last" after a
+  future-ending entry logs 24 h.
+- Nothing merged or deployed; `main` unchanged.
+
 ## 2026-12-10 — TASK-066 rework 2 in review (Focus clock guard, idle Start refused; still ships with TASK-065)
 
 - Second re-review (`D:/ChronaSenseQualificationEvidence/20261210-rereview-066b/`) returned one must-fix: the Focus
