@@ -6406,3 +6406,41 @@ changed:
 tests: see TEST_REPORT.md "TASK-067 implementation".
 → status `review`.
 
+
+## TASK-067 rework — review CHANGES REQUIRED fixed: stale planUpdate removed, order-free dedupe, daily list only, cost (branch: task-067-partner-view-freshness, 6bed1c1..)
+changed:
+  - Review: D:/ChronaSenseQualificationEvidence/20261210-review-067/REVIEW_REPORT.md (MF-1, MF-2, should-fix 1-3, nits).
+  - MF-1 functions/src/partner-plan-update.js: when the app view already shows the plan (or the daily list is not
+    shared), the refresh no longer stops at "nothing to write". An existing planUpdate is REMOVED by the same
+    conditional PUT (`removeOwnPlanUpdateIfMatch`: the node as read minus planUpdate; null when nothing else is left).
+    Outcomes: `written` | `cleared` | `unchanged` | `not-shared` | `not-linked` | `contended` | `timeout`. Before this, a task
+    marked done then undone kept showing "Done", and a task added then deleted stayed visible to the partner.
+  - MF-2 partner-plan-update-model.js `partnerViewAlreadyShows`: compares the app's published list with the plan as a set
+    keyed by id (title, done and when per item), never by order. The app folds Claude/MCP items in sorted by id
+    (`foldFencedItems`), so a live app publish no longer gets shadowed by "Planned" rows.
+  - Should-fix 2 (orchestrator decision): planUpdate exists only while the publisher shares the full daily list. The
+    builder returns null otherwise, the validator rejects `dailyTasksShared !== true`, and the viewer ignores such a node.
+    The priorities-only copy is removed from household-my-day.js. No item id leaves a priorities-only account.
+  - Should-fix 3 `isPlanUpdateCurrent`: rejects a non-finite, <= 0 or > now + 5 min `updatedAt` (the card's guard for
+    `publisher.updatedAt`). The card then falls back to the app's own state.
+  - Should-fix 1 (cost): `user-scoped-rtdb.js` `withRequestTokenScope(fn)` runs one request in an AsyncLocalStorage
+    token scope: every user-scoped domain mints the ordinary owner token once per UID inside it (claim-bearing tokens and
+    failed mints are never cached; outside a scope nothing changes). Keyed in the async context, not on a domain object,
+    so a spread/decorated domain keeps its overrides (a first attempt returning a fresh domain broke the TASK-012 R1
+    rules-emulator test, which decorates the domain; fixed before push). `action-api.js` runs each plan command and its
+    refresh in one scope (`tokenScope` dep; read queries unchanged). The refresh reads consent first (a priorities-only publisher costs no plan read), then
+    starts every plan read at once. `refreshPartnerPlanUpdateWithin()` puts the whole refresh under `REFRESH_BUDGET_MS`
+    (2.5 s): past it, nothing more is written and `timeout` is logged. The command is unaffected
+    (`createActionApiHandler({refreshBudgetMs})` lets tests shorten it). The plan read still loads every day's
+    collections: relocation is canonical across days, so a single-day read would not be exact.
+  - Nits: TASKS/CHANGELOG wording corrected. The pre-existing day-boundary issue is recorded as a candidate in
+    planning/PROPOSALS.md (not fixed here). www/ and functions/shared re-mirrored. Release pins re-computed. The
+    `?v=20261210-task067` token is unchanged: it has never shipped, and it already covers every changed runtime file.
+  - Tests: partner-plan-update-model.test.js (MF-2 with `foldFencedItems`, clock guard, sharing-off),
+    functions/test/partner-plan-update.test.js (MF-1 both orders + priorities-only, removal race, transport removal,
+    token cache, deadline, Action API timeout/request scope), partner-plan-update-emulator.test.js (MF-1 done->undone and
+    add->delete through real plan_set_completion/plan_delete, priorities-only removal, MF-2 with a real plan_create, PUT
+    null, cost measurement), partner-view-freshness.test.js (removal writer pinned), household spec rework case.
+  - No rules, accounting/timer, Timeline-helper or client-publisher change. Nothing deployed.
+tests: see TEST_REPORT.md "TASK-067 rework".
+→ status `review`.

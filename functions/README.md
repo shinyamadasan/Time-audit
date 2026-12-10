@@ -64,14 +64,19 @@ action can still land.
 
 Partner plan refresh (TASK-067): after any plan command returns (APPLIED or replay), `src/partner-plan-update.js`
 best-effort refreshes the caller's OWN `uid_<uid>/shared/planUpdate` (`partner-plan-update-model.js`), so a linked
-partner's household card shows a plan made through Claude/MCP before the publisher next opens the app. It carries plan
-facts only (full current-day list when `settings.partnerShareDailyTasks`, otherwise the top 3 priorities), the account
-timezone and today's dateKey, and `basedOn` (the app publish's `publisher.updatedAt`). Order: read own `/shared` with
-its ETag, read the plan, then one conditional PUT. A concurrent app publish yields 412 and a retry (max 3), so it is
-never overwritten. When the app view already shows the plan, nothing is written. Ordinary owner token, through the
-unchanged rules. No linked partner (`uid_<uid>/partnerUid`) means no write. A refresh failure is logged
-(`partner-plan-update-failed`, codes only) and never changes the command response. The completion API never refreshes:
-it only resolves items of ENDED days.
+partner's household card shows a plan made through Claude/MCP before the publisher next opens the app. It exists only
+while the publisher shares the full daily list (`settings.partnerShareDailyTasks === true`) and carries that current-day
+list (id, title, done, when), the account timezone, today's dateKey and `basedOn` (the app publish's
+`publisher.updatedAt`). A priorities-only publisher gets none. Order: read own `/shared` with its ETag, read the consent
+setting and the plan, then one conditional PUT. A concurrent app publish yields 412 and a retry (max 3), so it is never
+overwritten. When the app view already shows the plan (compared as a set keyed by id) or sharing is off, an existing
+planUpdate is REMOVED by the same conditional PUT (a node that held only a planUpdate becomes absent); otherwise nothing
+is written. Ordinary owner token, through the unchanged rules. No linked partner (`uid_<uid>/partnerUid`) means no write.
+Cost: the command and its refresh run in one request token scope (`withRequestTokenScope`, AsyncLocalStorage), so the
+ordinary owner token is minted once per plan command (claim-bearing tokens are never cached; read queries unchanged). Plan reads run in one parallel stage. The whole
+refresh has one 2.5 s deadline (`REFRESH_BUDGET_MS`); past it nothing more is written and the outcome `timeout` is
+logged. A refresh failure is logged (`partner-plan-update-failed`, codes only). Neither ever changes the command
+response. The completion API never refreshes: it only resolves items of ENDED days.
 
 Signed headers (each exactly once; any other `x-chronasense-*` header is refused):
 
@@ -102,7 +107,7 @@ No domain data is accessed until authentication, envelope, owner binding, scope 
 | UID validation + custom token | Admin SDK `getUser` / `createCustomToken` | `src/user-scoped-rtdb.js` |
 | Domain reads | custom token → `accounts:signInWithCustomToken` → ID token → RTDB REST `?auth=`; existing rules enforce `auth.uid` | `src/user-scoped-rtdb.js` |
 | Brain Dump create | action-scoped custom claim → owner ID token → conditional REST create at `bdc1_<uuid>` → exact user-scoped readback; rules require immutable `creationActionId` | `src/user-scoped-rtdb.js`, `src/brain-dump-action.js` |
-| Partner plan refresh (TASK-067) | ordinary owner ID token → conditional REST PUT of the caller's own `uid_<uid>/shared` (ETag), read of own `partnerUid` | `src/user-scoped-rtdb.js`, `src/partner-plan-update.js` |
+| Partner plan refresh (TASK-067) | ordinary owner ID token (one per plan command) → conditional REST PUT of the caller's own `uid_<uid>/shared` (ETag) adding or removing `planUpdate` only, read of own `partnerUid` | `src/user-scoped-rtdb.js`, `src/partner-plan-update.js` |
 | Nonces / receipts | Admin credential access token → RTDB REST, allowlisted to `serverRequestNonces/` and `serverActionReceipts/` only | `src/infra-rtdb.js` |
 
 No module falls back from user-scoped to privileged domain access (`STOP — AUTHORITY BOUNDARY VIOLATED`);

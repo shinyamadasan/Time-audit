@@ -432,3 +432,20 @@ locked phone, lowest upkeep. In-app only = fails the requirement.
 **Owner decisions:** calendar-based reminders (yes/no); keep a sideloaded APK on the phone (yes/no); appointments only or
 also timed plan tasks; must morning/evening nudges skip when already planned (needs push or APK); approve item 2 as a
 task. Not built until approved.
+
+---
+
+## Partner card "today" after a personal day boundary (candidate from the TASK-067 review, pending owner triage, 2026-12-10)
+
+**Finding (pre-existing, not introduced by TASK-067):** for an account with a personal day boundary (e.g. a day that
+ends at 03:00), `/shared` is published with the CALENDAR date as `dateKey` but the CURRENT OPERATIONAL day's items, both
+by the app (`publishSharedAccountability`) and, mirroring it, by the TASK-067 `planUpdate`. After the boundary passes and
+before the next publish or refresh, the partner's card can show the previous operational day's list as "today".
+`planUpdate` copies the client's choice exactly, so this is not a regression; fixing only one writer would make the two
+disagree.
+
+**Smallest fix to consider:** publish the operational day's own identity (its boundary start date) and its end instant,
+and let the viewer treat the list as stale once that instant has passed. It touches the client publisher, the shared
+model and the viewer together, so it needs its own task and review (the client publisher is otherwise unchanged).
+
+**Owner decisions:** whether boundary users see this in practice; approve as a task (yes/no). Not built until approved.

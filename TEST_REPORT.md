@@ -4885,3 +4885,49 @@ result:
     RELEASE_BUNDLE_TREE fc12caa81614... (bundle = www export + Capacitor cordova files); rules SHA unchanged.
 → status `review`.
 
+
+## TASK-067 rework · 2026-12-10 · review CHANGES REQUIRED fixed (base 6bed1c1; code 5acf473 + e96443f)
+environment: Windows, Node 22, TMP=D:/t, node_modules junctioned from the shared worktree; RTDB emulator jar, Java 21.
+  Logs: D:/t/rework067/ (npm-test.log, lint.log, parity.log, rules-emulator.log), copied to
+  D:/ChronaSenseQualificationEvidence/20261210-task067/rework/.
+result:
+  - partner-plan-update-model.test.js: 11/11 (was 9). New: sharing off → no planUpdate (builder null, forged
+    `dailyTasksShared:false` node ignored, the card keeps stale / not-shared and never flips); clock guard (5 min
+    allowance; +5 min +1 ms, +3 days, NaN rejected; card falls back to the app state); MF-2 with the real
+    `foldFencedItems` order (`api1_…` first) → already shown, card keeps "In progress"; per-field differences
+    (done/title/when) still count; empty list already shown.
+  - functions/test/partner-plan-update.test.js: 23/23 (was 12). MF-1 done→undone and add→delete, each with the app list
+    in record order and in the app's id order → `cleared`, node equals the app publish, then `unchanged`; priorities-only
+    publisher → `not-shared` with no plan read, an earlier planUpdate (also a lone one → node null) → `cleared`; sharing
+    turned off after a write → `cleared`; removal racing an app publish → 412 → re-read → `unchanged`, the newer publish
+    byte for byte; transport removal = one if-match PUT of the node minus planUpdate (`null` when nothing else), never
+    blind, other identities refused, 412 → changed; token scope: one mint for four ordinary-owner reads (also
+    concurrent, also through a decorated domain whose override still runs), claim tokens minted every time, nothing
+    cached outside a scope, a failed mint not cached; deadline → `timeout`, no write after it; Action API with a hung
+    refresh answers 200 at the deadline and logs `timeout`; a plan command runs in one token scope and a read query in
+    none. Functions package: 307/307.
+  - partner-plan-update-emulator.test.js (REAL emulator + REAL rules): 10/10 (was 5). MF-1 done→undone through real
+    plan_set_completion and add→delete through real plan_create/plan_delete over a CURRENT app publish → `written`,
+    then `cleared`; the viewer (own token) sees the app's "Not started", never a false Done or the deleted task;
+    priorities-only: `not-shared`, earlier planUpdate `cleared`, card stays `not-shared`; MF-2 with a real plan_create and
+    the app publishing first in its id order → `unchanged`, card keeps "In progress", a planUpdate written before is
+    `cleared`; real conditional PUT null for a node holding only planUpdate; cost measurement (below).
+  - partner-view-freshness.test.js: 5/5 (both writers, add and remove, are pinned to partner-plan-update.js).
+  - tests/household-my-day.spec.js (Playwright, real RTDB + Meal Prep emulators, MEAL_PREP_TEST_HOSTING =
+    20261210-task067/impl/meal-test-hosting): 21/21. New rework case: with her current app publish the refresh is
+    `unchanged`; an MCP task appears as "Anytime · Planned"; deleted again → `cleared`, the row disappears, the stamp is
+    "Last shared update:" and no "Progress appears when" line.
+  - Rules job set (CI "Required / Firebase rules" node suites): 152/152. A first run failed TASK-012 R1 (a decorated
+    domain lost its override under the first token-cache design); fixed by the AsyncLocalStorage token scope; re-run green.
+  - npm test (at e96443f): exit 0. node:test totals 2653 tests, 2652 pass, 0 fail, 1 skipped (pre-existing); legacy
+    runner 455/455 (was 2640 at 6bed1c1: +2 model, +11 functions). Lint: 0 errors (172 warnings, unchanged).
+    check:www-parity OK; check:functions-shared OK.
+  - Cost per MCP plan_create on the emulator [domain requests, ID-token mints]: command only [13, 13]; with the first
+    build's refresh [25, 25]; after [25, 2]; priorities-only publisher after [16, 2]. Each mint is 3 Google API calls
+    in production (getUser, createCustomToken/signBlob, signInWithCustomToken): 75 → 6 per plan command. Sequential
+    network stages in the refresh: 7 (partnerUid, /shared, settings, authority, history, 6 plan collections, PUT), each
+    with its own mint → 5 (partnerUid, /shared, settings, 8 parallel reads, PUT), no mints. Whole refresh bounded at 2.5 s.
+  - Release pins re-computed at 5acf473 (method re-verified: reproduces the 6bed1c1 pins exactly): RELEASE_WEB_TREE
+    d2fd7e85…927d, RELEASE_BUNDLE_TREE 6affcbca…542f (www export + Capacitor cordova files); rules SHA 93f0a774… unchanged.
+    Cache token `20261210-task067` unchanged (never shipped; already covers every changed runtime file).
+→ status `review`.
