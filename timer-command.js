@@ -330,12 +330,33 @@
   const sameWork = (raw, entry, id) => ({ entries: Object.fromEntries(Object.entries(raw?.entries || {}).filter(([, item]) => item
     && !item.deleted && !item.missed && item.activity === entry.activity && item.energy === entry.energy
     && item._csWrite?.operationId !== id)), timer: null });
+  // TASK-066 rework (re-review should-fix 3): a command held as clock-behind is archived automatically once that is
+  // deterministic: proven never landed (N1/N2/N3) and either a ping (it carries no time) or a Stop whose session R shows
+  // over (stopped, or another session running) and whose own span, if any, R already holds as confirmed time of the
+  // same activity and energy. Anything else stays held. ctx.held = true selects this rule (coordinator reclassifyHeld).
+  function settleHeld(op, raw, land) {
+    const what = kind(op);
+    if (op.hold?.reason !== 'clock-behind' || !NOT_LANDED.has(land.proof) || !['stop', 'ping'].includes(what)) return null;
+    const server = summarize(raw?.timer);
+    if (what === 'ping') return verdict('superseded', 'held-clock-ping', land.proof, { serverTimer: server, span: null, gaps: [], uncovered: null });
+    const before = op.input.before || {}, session = before.trackingStartedAt || before.taskStartTime, timer = raw?.timer;
+    if (!finite(session)) return null;
+    if (timer?.running && (timer.trackingStartedAt || timer.taskStartTime) === session) return null;
+    const records = (op.input.records || []).filter(record => record.store === 'entries');
+    if (records.some(record => !record.after || record.after.deleted)) return null;
+    const covered = records.every(({ after: entry }) => finite(entry.tsStart) && finite(entry.ts) && entry.ts > entry.tsStart
+      && typeof entry.activity === 'string' && !uncoveredIntervals(entry.tsStart, entry.ts, sameWork(raw, entry, op.id)).length);
+    if (!covered) return null;
+    const span = spanOf(op);
+    return verdict('superseded', 'held-session-ended', land.proof, { serverTimer: server, span, gaps: [], uncovered: null });
+  }
   function recover(op, raw, ctx = {}) {
     const input = op?.input;
     if (!input || input.compacted || /^legacy-/.test(input.name || '') || input.name === 'hydrate-accounting') return null;
     if (isFocus(op) || !isTimerCommand(op)) return null;
     const land = landing(op, raw, ctx.same || sameDefault);
     if (land.landed === true || land.proof === 'identity-ambiguous') return null;
+    if (ctx.held) return settleHeld(op, raw, land);
     const span = Array.isArray(ctx.span) && ctx.span.length === 2 && ctx.span.every(finite) ? ctx.span : spanOf(op, ctx.observedAt ?? null);
     const server = summarize(raw?.timer);
     if (NOT_LANDED.has(land.proof) && ADDITIVE.includes(input.name)) {

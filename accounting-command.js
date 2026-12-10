@@ -911,6 +911,19 @@
         }
         if (typeof classify !== 'function') continue;
         const verdict = verdictFor(state, operation, raw, operation.hold.was?.reason ?? operation.reason);
+        // TASK-066 rework: a clock-behind hold the page's `recover` now proves deterministic (a ping, or a Stop whose
+        // session ended and whose span is already held as confirmed time) is archived through the superseded protocol
+        // (exact original read back before the fence). Anything else stays held.
+        if (!verdict && typeof recover === 'function' && operation.hold.reason === 'clock-behind') {
+          let settle = null;
+          try { settle = recover(clone(operation), clone(raw), { held: true, reason: operation.hold.was?.reason ?? operation.reason }) || null; }
+          catch { settle = null; }
+          if (settle?.outcome === 'superseded') {
+            const settled = await settleSuperseded(state, operation, context, settle);
+            if (settled?.status === 'fenced-reconciled') changed = true;
+          }
+          continue;
+        }
         if (verdict?.outcome === 'superseded') {
           const settled = await settleSuperseded(state, operation, context, verdict);
           if (settled?.status === 'fenced-reconciled') changed = true;

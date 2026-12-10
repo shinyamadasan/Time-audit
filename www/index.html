@@ -5038,6 +5038,8 @@ function renderAccountingReview() {
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
     else if (item.kind === 'audit') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was saved, but another device logged overlapping time at the same moment. Check these entries.`;
     else if (item.reason === 'scheduled-slot-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already covered by tracked work, so it was archived and not logged.`;
+    else if (item.reason === 'held-session-ended') text.textContent = `${item.label}${name} was pressed while this device's clock was behind. The session was stopped later, so this copy was backed up on this device and not used.`;
+    else if (item.reason === 'held-clock-ping') text.textContent = `${item.label} was skipped because this device's clock was behind. Nothing was logged; a copy was backed up on this device.`;
     else if (item.reason === 'unclassified-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so this copy was backed up on this device and not logged again.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
     else {

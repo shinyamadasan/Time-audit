@@ -1345,13 +1345,12 @@ test('TASK-066: a Stop pressed with the clock behind its session start is held, 
   expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
   build = 'new';
   await page.reload(); await pinned(page);
-  expect((await envelope(page)).queue.find(op => op.id === stop.id)?.hold?.reason).toBe('clock-behind');
-  // Archive (2 taps: Archive, Confirm archive) settles it through the fence with its original bytes; no time written.
-  const row = page.locator(`#accounting-review [data-review-id="${stop.id}"]`);
-  await page.evaluate(() => renderTimeAckStatus());
-  await row.getByRole('button', { name: 'Archive' }).click();
-  await row.getByRole('button', { name: 'Confirm archive' }).click();
-  await expect.poll(async () => (await envelope(page)).history.find(op => op.id === stop.id)?.phase).toBe('fenced-reconciled');
+  // Roll forward (TASK-066 rework, re-review should-fix 3): its session has ended and it logged nothing, so the held
+  // Stop is archived automatically through the fence with its original bytes; no time written, no taps. The manual
+  // "Archive" path is covered by 'a held Stop resolved with "Archive" settles as superseded through the fence'.
+  await expect.poll(async () => { await page.evaluate(() => accountingCoordinator().drain());
+    return (await envelope(page)).history.find(op => op.id === stop.id)?.evidence?.classification?.reason || null; }).toBe('held-session-ended');
+  expect((await envelope(page)).history.find(op => op.id === stop.id).phase).toBe('fenced-reconciled');
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBe(true);
   expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
 });
@@ -1384,7 +1383,13 @@ async function act(page, fn, arg = null) {
 const clockRows = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {})
   .filter(row => !row.deleted).map(row => ({ a: row.activity, s: (row.tsStart - T_TAP) / MIN, e: (row.ts - T_TAP) / MIN }))
   .sort((x, y) => x.s - y.s || x.e - y.e);
-const at = (page, minutes) => act(page, ts => window.__setNow(ts), T_TAP + minutes * MIN);
+// Moves the page clock, then lets a ping the real-time ticker finds due land before the next step (pings are owner
+// observations; a press racing one is refused by timeAckBlocks, which would make a step nondeterministic).
+const at = async (page, minutes) => {
+  await act(page, ts => window.__setNow(ts), T_TAP + minutes * MIN);
+  await page.waitForTimeout(1200);
+  await act(page, () => accountingCoordinator().drain());
+};
 const clockCommands = page => page.evaluate(() => {
   const c = accountingCoordinator();
   return [...c.snapshot().queue, ...c.snapshot().history, ...c.captures(roomCode).map(item => item.captured)]
@@ -1458,9 +1463,9 @@ for (const role of [
   test('a Break started with the clock behind is refused: no Break or anchor before the last Save', async ({ page }) => {
     const uid = id('break'), world = await emulator.fresh(rules);
     const saved = await savedAt45(page, world, uid);
-    await refused(page, world, uid, saved, await act(page, () => startBreak(5)));
+    await refused(page, world, uid, saved, await act(page, () => startBreak(10)));
     await at(page, 50);
-    expect(await act(page, () => startBreak(5))).toBe(true);
+    expect(await act(page, () => startBreak(10))).toBe(true);
     expect(((await world.read(`rooms/uid_${uid}/breakState`)).startedAt - T_TAP) / MIN).toBe(50);
     await at(page, 55);
     expect(await act(page, () => endBreak())).toBe(true);
@@ -1510,7 +1515,9 @@ for (const role of [
   test('a due ping fired with the clock behind never moves the server start back; a following Away cannot duplicate time', async ({ page }) => {
     const uid = id('ping'), world = await emulator.fresh(rules);
     const saved = await savedAt45(page, world, uid);
-    await act(page, () => { timerStartedAt = Date.now() - totalSecs * 1000 - 1000; return doPing(); });
+    // The ping is due (its capture happens synchronously inside doPing); the page's own clock field is put back at once.
+    await act(page, () => { const was = timerStartedAt; timerStartedAt = Date.now() - totalSecs * 1000 - 1000;
+      const pinged = doPing(); timerStartedAt = was; return pinged; });
     await act(page, () => accountingCoordinator().drain());
     expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(saved.timer);
     await at(page, 44);
@@ -1527,31 +1534,63 @@ for (const role of [
     await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
     expect(await act(page, () => _startTimer('Writing'))).toBe(true);
     await page.route(restPattern(uid), route => route.abort('failed'));
-    await at(page, 45);
-    await act(page, () => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); });
-    await at(page, 42);
-    // The ping is due (its capture happens synchronously inside doPing); the page's own clock field is put back at once
-    // so the queued Save can still project.
+    // Clock to T+45 and Save in one task, so the Save is captured before any ticker ping (it stays queued offline).
+    await act(page, ts => { window.__setNow(ts); quickLogBusy = false; return _doQuickSave('Writing', 'deep'); }, T_TAP + 45 * MIN);
+    await act(page, ts => window.__setNow(ts), T_TAP + 42 * MIN);
+    const pings = () => page.evaluate(() => { const c = accountingCoordinator();
+      return [...c.snapshot().queue, ...c.snapshot().history, ...c.captures(roomCode).map(item => item.captured)].filter(op => op.input.name === 'ping').map(op => op.id); });
+    const known = await pings();
+    // A due ping at T+42: captured against the page's view (the Save is not confirmed yet), so only the send-time check
+    // can see that the clock is behind. The page's own clock field is put back at once so the queued Save still projects.
     await act(page, () => { const was = timerStartedAt; timerStartedAt = Date.now() - totalSecs * 1000 - 1000;
       const pinged = doPing(); timerStartedAt = was; return pinged; });
-    expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.concat(accountingCoordinator().captures(roomCode)
-      .map(item => item.captured)).some(op => op.input.name === 'ping'))).toBe(true);
+    const pingId = (await pings()).find(item => !known.includes(item));
+    expect(pingId).toBeTruthy();
     await page.unroute(restPattern(uid));
-    // Drain until the ping is no longer waiting: it either lands (the defect) or is held.
-    await expect.poll(async () => {
-      await act(page, () => accountingCoordinator().drain());
-      const ping = (await envelope(page)).queue.find(op => op.input.name === 'ping');
-      return ping ? ping.phase + (ping.hold ? ':held' : '') : 'settled';
-    }, { timeout: 30000 }).not.toMatch(/^(captured|sealed|sending)$/);
+    // Held as clock-behind (never sent), then archived automatically: a ping carries no time (should-fix 3 rule).
+    await expect.poll(async () => { await act(page, () => accountingCoordinator().drain());
+      return (await envelope(page)).history.find(op => op.id === pingId)?.evidence?.classification?.reason || null; }, { timeout: 30000 }).toBe('held-clock-ping');
     expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
     const timer = await world.read(`rooms/uid_${uid}/timer`);
     expect([(timer.taskStartTime - T_TAP) / MIN, (timer.blockStartTime - T_TAP) / MIN]).toEqual([45, 45]);
-    const ping = (await envelope(page)).queue.find(op => op.input.name === 'ping');
-    expect(ping).toMatchObject({ phase: 'conflict', hold: { reason: 'clock-behind' } });
+    expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${pingId}`)).toBe(true);
+    const settled = (await envelope(page)).history.find(op => op.id === pingId);
+    expect(settled.phase).toBe('fenced-reconciled');
+    expect(JSON.stringify(await rawOriginal(page, pingId))).toBe(JSON.stringify(settled.evidence.originalOperation));
     // Non-blocking: a Save with the clock right lands.
     await at(page, 50);
     expect(await act(page, () => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 50 }]);
+  });
+
+  test('a Stop held because the clock was behind is archived automatically once a later Stop ended its session (no taps, nothing lost)', async ({ page }) => {
+    const uid = id('held_stop'), world = await emulator.fresh(rules);
+    await savedAt45(page, world, uid);
+    await act(page, () => stopAndLog());
+    let stop;
+    await expect.poll(async () => { await act(page, () => accountingCoordinator().drain());
+      stop = (await envelope(page)).queue.find(op => op.hold); return stop?.hold?.reason || null; }).toBe('clock-behind');
+    // While its session still runs it stays held (visible, non-blocking).
+    await act(page, () => accountingCoordinator().drain());
+    expect((await envelope(page)).queue.find(op => op.id === stop.id)?.hold?.reason).toBe('clock-behind');
+    expect((await world.read(`rooms/uid_${uid}/timer`)).running).toBe(true);
+    await at(page, 60);
+    await page.waitForFunction(() => running);
+    await act(page, () => stopAndLog());
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }]);
+    // Next load: the session is over and the held Stop logged nothing, so it is archived (original read back first).
+    await page.reload(); await pinned(page);
+    await expect.poll(async () => { await act(page, () => accountingCoordinator().drain());
+      return (await envelope(page)).history.find(op => op.id === stop.id)?.evidence?.classification?.reason || null; }, { timeout: 30000 }).toBe('held-session-ended');
+    const settled = (await envelope(page)).history.find(op => op.id === stop.id);
+    expect(settled).toMatchObject({ phase: 'fenced-reconciled', settledWrites: {}, evidence: { automatic: true } });
+    expect(JSON.stringify(await rawOriginal(page, stop.id))).toBe(JSON.stringify(settled.evidence.originalOperation));
+    expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBe(true);
+    expect((await envelope(page)).queue.filter(op => op.input.name !== 'hydrate-accounting')).toEqual([]);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }]);
+    await act(page, () => renderTimeAckStatus());
+    await expect(page.locator('#accounting-review')).toContainText("was pressed while this device's clock was behind");
+    await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toHaveCount(0);
   });
 
   test('Undo of the Save with the clock behind still works (user intent): the log is removed and the anchor restored', async ({ page }) => {
