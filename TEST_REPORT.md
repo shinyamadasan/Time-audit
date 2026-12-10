@@ -4979,3 +4979,5 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   daily-use-reliability "Quick Save Undo … (new record)", "Execution context was destroyed". That failure is
   pre-existing: 5/10 on the 1a2a05c runtime and 4/10 on the head. With `holdEvaluates` in the spec: 20/20; full spec
   0 outside the baseline (21 known, 1 baseline test now passing).
+- Hosted CI 48536556484 (d5b92a5): the only blocking failure was the same artifact, once, in accounting-storage-durability
+  "failed capture shows the actual count…" (10/10 locally). `holdEvaluates` added; spec 7/7.

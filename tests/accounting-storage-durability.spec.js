@@ -5,6 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
 import { computeClosure } from '../scripts/runtime-mirror.mjs';
+import { holdEvaluates } from './accounting-retained-action.js';
+
+// Retained, polled evaluates (runner-side CDP "Execution context was destroyed"; a real navigation still fails).
+holdEvaluates(test);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
 const allowed = new Set([...computeClosure({ rootDir: root }).files, 'sw.js']);

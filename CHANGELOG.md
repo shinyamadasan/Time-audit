@@ -6589,3 +6589,5 @@ risks:
 - tests/daily-use-reliability.spec.js also calls `holdEvaluates`. Hosted CI 48455460722 failed only on "Quick Save Undo
   restores the owned pending span (new record)", with the same CDP artifact. It reproduces 5/10 locally on 1a2a05c's
   runtime, and passes 20/20 retained. The full spec has 0 failures outside the recorded baseline.
+- tests/accounting-storage-durability.spec.js also calls `holdEvaluates`. Hosted CI 48536556484 hit the same artifact once
+  in "failed capture shows the actual count…" (10/10 locally before the change; whole spec 7/7 after).
