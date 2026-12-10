@@ -4975,3 +4975,7 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Flake check (SF 3): takeover/ping/Save/Break/Away cases x20 = 340/340, 0 "Execution context was destroyed".
 - Release pins (runtime 82538f1): web 8c343344…, bundle b735ff2f…, rules 93f0a774… unchanged.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261209-task066-rework/.
+- Hosted CI 48455460722 (912f322): every required job green except the wider-suite judge. Its only blocking failure was
+  daily-use-reliability "Quick Save Undo … (new record)", "Execution context was destroyed". That failure is
+  pre-existing: 5/10 on the 1a2a05c runtime and 4/10 on the head. With `holdEvaluates` in the spec: 20/20; full spec
+  0 outside the baseline (21 known, 1 baseline test now passing).

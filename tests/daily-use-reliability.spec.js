@@ -21,7 +21,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acknowledgingServer } from './time-ack-test-server.js';
+import { holdEvaluates } from './accounting-retained-action.js';
 
+// Retained, polled evaluates: a CDP "Execution context was destroyed" on a long-pending evaluate is a harness
+// artifact (it reproduces on 1a2a05c), not a navigation; a real navigation still fails the test.
+holdEvaluates(test);
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(ROOT, '..');
 const MIN = 60 * 1000;

@@ -6586,3 +6586,6 @@ risks:
 - Unit harnesses: notification-reliability's vm world stubs the clock guard and gains a behind-clock ping case;
   entry-validation loads the real guard into endBreak. TASK-026's skewed Break end (resume with no entry) is now refused
   like every other clock path: the Break stays active until the clock passes its start (DECISIONS #50).
+- tests/daily-use-reliability.spec.js also calls `holdEvaluates`. Hosted CI 48455460722 failed only on "Quick Save Undo
+  restores the owned pending span (new record)", with the same CDP artifact. It reproduces 5/10 locally on 1a2a05c's
+  runtime, and passes 20/20 retained. The full spec has 0 failures outside the recorded baseline.
