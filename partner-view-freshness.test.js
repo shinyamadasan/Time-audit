@@ -1,0 +1,117 @@
+// TASK-067 — root-cause characterization: why a partner who already planned her day can still read as
+// "no current-day shared update" on the viewer's My Day.
+//
+// The viewer can read ONLY the publisher's own `uid_<uid>/shared` projection (reciprocal-partner rules). That node
+// is written by exactly one code path: publishSharedAccountability() in storage.js, running inside the publisher's
+// open, signed-in, partner-linked app. Plans written through the Action API (Firebase Functions, used by the MCP
+// connector) land in `rooms/uid_<uid>/…` only and never refresh `/shared`. So until the publisher opens the app on
+// the new day, the viewer correctly sees the old projection as stale.
+//
+// These tests pin that structure. They are CHARACTERIZATION tests: if a server-side refresh is later approved, the
+// first two assertions are expected to change in the same commit that adds it.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import './meal-ready-food.js';
+import './household-my-day-model.js';
+import { buildSharedPayload, validateSharedPayload } from './shared-accountability-model.js';
+import { buildPartnerViewProjection, validatePartnerViewProjection } from './partner-view-model.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+// A path segment naming the `/shared` node: `${uid}/shared`, `/shared.json` or a bare 'shared' key.
+// Module imports such as '../shared/plan-tomorrow-model.js' deliberately do not match.
+const SHARED_NODE = /\}\/shared\b|\/shared\.json|['"`]shared['"`]/;
+
+function sourceFiles(dir, { recurse = false } = {}) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) {
+      if (recurse && name !== 'node_modules' && name !== 'test') out.push(...sourceFiles(full, { recurse }));
+      continue;
+    }
+    if ((name.endsWith('.js') || name.endsWith('.mjs') || name === 'index.html') && !/\.test\.(c?js|mjs)$/.test(name)) out.push(full);
+  }
+  return out;
+}
+const lf = file => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+
+test('root cause: no Action API / Worker source can address a publisher\'s /shared node', () => {
+  const serverSources = [
+    ...sourceFiles(path.join(HERE, 'functions', 'src')),
+    path.join(HERE, 'functions', 'index.js'),
+    ...sourceFiles(path.join(HERE, 'workers', 'chronasense-conversational-bridge', 'src'), { recurse: true }),
+  ];
+  assert.ok(serverSources.length > 10, 'server sources were found');
+  const hits = serverSources.filter(file => SHARED_NODE.test(lf(file))).map(file => path.relative(HERE, file));
+  assert.match(lf(path.join(HERE, 'storage.js')), SHARED_NODE, 'self-check: the pattern does find the client writer');
+  assert.deepEqual(hits, [], 'a plan written through the Action API never refreshes the partner-visible projection');
+
+  // Every user-scoped URL the Action API builds is under the owner's room; nothing names a top-level uid_ node.
+  const rtdb = lf(path.join(HERE, 'functions', 'src', 'user-scoped-rtdb.js'));
+  const urls = [...rtdb.matchAll(/new URL\(`\$\{databaseUrl\}\/([^`]*)`/g)].map(m => m[1]);
+  assert.ok(urls.length >= 8, 'user-scoped URL builders were found');
+  for (const url of urls) assert.match(url, /^rooms\/\$\{identity\.roomId\}\//, `user-scoped URL stays in the room: ${url}`);
+});
+
+test('root cause: the open app\'s publishSharedAccountability() is the only writer of /shared', () => {
+  const clientSources = [...sourceFiles(HERE), path.join(HERE, 'index.html')];
+  const writers = [];
+  for (const file of clientSources) {
+    const text = lf(file);
+    for (const match of text.matchAll(/ref\(`uid_\$\{[^}]+\}\/shared`\)\.(set|update|transaction|push)\(/g)) {
+      const before = text.slice(0, match.index);
+      const fn = [...before.matchAll(/\nfunction (\w+)\(/g)].pop()?.[1];
+      writers.push(`${path.relative(HERE, file)}:${fn}`);
+    }
+  }
+  assert.deepEqual(writers, ['storage.js:publishSharedAccountability']);
+  // …and that writer runs only with a signed-in user and a linked partner on THIS device.
+  const storage = lf(path.join(HERE, 'storage.js'));
+  const body = storage.slice(storage.indexOf('function publishSharedAccountability()'));
+  assert.match(body.slice(0, 400), /if \(!fbDb \|\| !currentUser\) return;/);
+  assert.match(body.slice(0, 400), /if \(!localStorage\.getItem\('ta3-partner-uid'\)\) return;/);
+});
+
+// The owner-reported state: the last publish is four days old although the partner has a plan today.
+const M = globalThis.HouseholdMyDayModel;
+const ZONE = 'Asia/Manila';
+const NOW_MS = Date.parse('2026-12-07T01:30:00Z'); // 09:30 on 2026-12-07 in Manila
+const TODAY = '2026-12-07';
+
+function publishedNode({ dateKey, updatedAt, dailyTasks, tomorrowDateKey, tomorrowPriorities = [] }) {
+  // Exactly what the partner's client publishes, round-tripped through JSON as RTDB stores it.
+  const raw = JSON.parse(JSON.stringify({
+    ...buildSharedPayload({ displayName: 'Alyssa', timezone: ZONE, dateKey, updatedAt, todayItems: [],
+      tomorrowDateKey, tomorrowPrepStatus: tomorrowPriorities.length ? 'prepared' : 'not-prepared' }),
+    partnerView: buildPartnerViewProjection({ dateKey, priorities: [], dailyTasks, tomorrowDateKey, tomorrowPriorities }),
+  }));
+  return { summary: validateSharedPayload(raw), view: validatePartnerViewProjection(raw.partnerView) };
+}
+const viewerCard = node => M.partner({ linked: true, readState: 'received', nowMs: NOW_MS, ...node });
+
+test('owner report: a projection last published four days ago reads as stale, whatever was planned since', () => {
+  const fourDaysAgo = Date.parse('2026-12-03T12:00:00Z');
+  const card = viewerCard(publishedNode({ dateKey: '2026-12-03', updatedAt: fourDaysAgo,
+    dailyTasks: [{ id: 'old1', title: 'Old task', done: false }] }));
+  assert.deepEqual(card, { state: 'stale', name: 'Alyssa', updatedAt: fourDaysAgo });
+  assert.equal(card.items, undefined, 'the previous list is never shown as today\'s work');
+});
+
+test('a plan prepared in the app the evening before is still stale the next morning until the app republishes', () => {
+  const lastEvening = Date.parse('2026-12-06T13:00:00Z'); // 21:00 on 2026-12-06 in Manila
+  const node = publishedNode({ dateKey: '2026-12-06', updatedAt: lastEvening, dailyTasks: [],
+    tomorrowDateKey: TODAY, tomorrowPriorities: [{ title: 'Groceries', plannedTime: '10:00' }] });
+  assert.equal(node.view.tomorrow.dateKey, TODAY, 'last night\'s "upcoming" block names today');
+  assert.equal(viewerCard(node).state, 'stale', 'the card judges only today.dateKey');
+});
+
+test('counterfactual: the same plan, published with today\'s dateKey, is shown immediately', () => {
+  const card = viewerCard(publishedNode({ dateKey: TODAY, updatedAt: NOW_MS - 60_000,
+    dailyTasks: [{ id: 'api1_x', title: 'Groceries', when: '10:00', done: false }] }));
+  assert.equal(card.state, 'ready');
+  assert.deepEqual(card.items, [{ id: 'api1_x', title: 'Groceries', done: false, when: '10:00', status: 'Not started' }]);
+});

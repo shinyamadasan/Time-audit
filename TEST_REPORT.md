@@ -4829,3 +4829,16 @@ pins: RELEASE_WEB_TREE b17a99bf…, RELEASE_BUNDLE_TREE 6d6c8ef0… for 54fa2eb.
 - Should-fix (plan-tomorrow-model.js outside the import map): accepted, not changed. sw.js caches audio only, so the
   unversioned module is refreshed by normal HTTP revalidation (GitHub Pages max-age=600, ~10 min); the old copy is
   behaviour-identical (proved by the mixed-version runs in the review), only slower until then.
+
+## TASK-067 · 2026-12-10 · partner view freshness — root-cause characterization (base 7e86d4a)
+suite: `node --test partner-view-freshness.test.js` (new) and full `npm test`. Windows, TMP=D:/t, node_modules
+  junctioned from the shared worktree.
+result:
+  - partner-view-freshness.test.js: 5/5 pass. Pinned: no Action API / Worker source addresses `/shared`; every
+    user-scoped URL stays under `rooms/<room>/`; publishSharedAccountability() in storage.js is the only `/shared`
+    writer and is gated on a signed-in user + `ta3-partner-uid`; a four-day-old node and a node from last evening's
+    Plan Tomorrow both read as `stale`; a today-dated publish of the same plan reads `ready`.
+  - npm test: exit 0. node:test totals across runners: 2619 tests, 2618 pass, 0 fail, 1 skipped (pre-existing);
+    legacy runner 455/455.
+  - No runtime code changed, so no Playwright/emulator suite was required for this round.
+→ status `blocked` (owner decision; see BUILD_EVIDENCE.md).

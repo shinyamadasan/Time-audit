@@ -3613,6 +3613,45 @@ test steps:
   npm test; mandatory accounting suite; tests/startup-truthful-signin.spec.js and tests/cross-device-acceptance.spec.js
   judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
 
+### TASK-067 - Partner view stays current when plans are written outside the app
+status: blocked
+owner: claude
+source: owner-direct (2026-12-07 owner: "why cant i see my partners task even if she did plan already"; 2026-12-09
+  owner directed continuous engineering of P1 sync issues). Recorded by the implementer sub-agent on 2026-12-10.
+priority: P1
+depends-on: none
+branch: task-067-partner-view-freshness (from origin/main 7e86d4a)
+files: partner-view-freshness.test.js (new), package.json (test registration), TASKS.md, CHANGELOG.md, TEST_REPORT.md
+
+context:
+  On My Day the "<Partner>'s daily tasks" card said "<name> has no current-day shared update ... Last update 4 d ago"
+  although the partner had planned her day. The viewer can read only the publisher's own `uid_<uid>/shared`
+  projection. Its one writer is publishSharedAccountability() (storage.js), which runs only inside the publisher's
+  open, signed-in, partner-linked app. Action API / MCP plan writes (functions/src) touch `rooms/uid_<uid>/...` only.
+  HouseholdMyDayModel.partner() then (correctly) reports `stale` because today.dateKey is not the publisher's today.
+  A plan prepared in the app the evening before is also stale the next morning until the app republishes.
+
+blocker (stop condition: product decision on what to show; option (a) not byte-compatible):
+  A server-side recompute cannot be byte-compatible with the client projection: timeline/so-far come from
+  index.html's assembleTodayTimeline / computeGaps / computeTodayHealth (Hard Rules 1-3, not shareable modules),
+  status labels need the live timer ("In progress") and entry matching ("Logged"), and tomorrow prep needs
+  PlanAuthority.preparation. Any partial server projection must choose what the partner sees for the parts it cannot
+  compute. Options, recommendation and the exact questions are in
+  D:/ChronaSenseQualificationEvidence/20261210-task067/BUILD_EVIDENCE.md. Firebase rules would NOT need to change for
+  the recommended option (owner-token writes under `uid_<uid>/shared` are already allowed, no schema validation).
+
+acceptance (for this blocked round):
+  - [x] Root cause confirmed by a test (partner-view-freshness.test.js, registered in npm test).
+  - [x] Options evaluated; no runtime, Functions, rules or client-publisher change made.
+  - [ ] Owner decision recorded, then implementation + unit/emulator tests in a follow-up round.
+
+constraints:
+  No change to accounting-command.js, timer-command.js, time-ack.js, accounting-capability.js, firebase rules, the
+  client publisher's behavior, Timeline helpers. No deploy (web or Functions), no push to main, no production data.
+
+test steps:
+  node --test partner-view-freshness.test.js; npm test.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

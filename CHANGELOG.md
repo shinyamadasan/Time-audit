@@ -6356,3 +6356,19 @@ deviations:
     in both builds. Long-task ms to settled fell 91% (warm) / 89% (cold).
   - The realistic seed includes a Plan-by-Deadline revision 60 days old, an assumption: the owner's profile shows the
     streak walk, but the revision's real age is unknown.
+
+## TASK-067 — Partner view freshness: root cause confirmed, blocked on a product decision (branch: task-067-partner-view-freshness, 7e86d4a..)
+changed:
+  - partner-view-freshness.test.js (new, registered in npm test): characterization tests pinning the root cause. The
+    viewer reads only the publisher's `uid_<uid>/shared`; its one writer is publishSharedAccountability() in the
+    publisher's open, signed-in, partner-linked app; no Action API / Worker source addresses `/shared`; a node from
+    an earlier day (four days ago, or last evening's Plan Tomorrow) reads as `stale`; the same plan published with
+    today's dateKey is shown at once.
+  - TASKS.md: TASK-067 recorded (source: owner-direct), status `blocked`.
+  - No runtime, Functions, rules, www/ or CODEMAP change. Nothing deployed.
+blocker: a server recompute cannot be byte-compatible with the client projection (Timeline helpers, live timer,
+  entry matching, PlanAuthority.preparation). Any partial server projection needs an owner decision on what the
+  partner sees. Options and questions: D:/ChronaSenseQualificationEvidence/20261210-task067/BUILD_EVIDENCE.md
+  (recommended: a plan-only `/shared/planUpdate` sibling written by Functions; no rules change needed).
+tests: see TEST_REPORT.md "TASK-067".
+→ status `blocked` (owner decision needed).
