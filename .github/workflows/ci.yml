@@ -48,8 +48,9 @@ env:
   # TASK-063 cache token: index.html only (storage.js + governed group ?v= -> 20261206-task063-m1); was web 112923f3..., bundle f539603c... at 07d1bf0.
   # TASK-064 (54fa2eb): personal-day-boundary-model.js, plan-tomorrow-model.js, calendar-plan-repository.js + governed ?v= -> 20261206-task064-m1; was web 2db8a4b7..., bundle 577b72f8... at c0f1b76.
   # TASK-064 review fix (ba865c5): calendar-plan-repository.js only (lossless read copies); was web b17a99bf..., bundle 6d6c8ef0... at 54fa2eb.
-  RELEASE_WEB_TREE: 1cd261f00572ae7cd69a7baa3f06a8d5b697d475a8f8aa3eaf77c96a45cbffae
-  RELEASE_BUNDLE_TREE: 6682cbedde8d48d8c0744b12746247bde4c59e3799a46c3cd13b009500e346f1
+  # TASK-067 (218c92d): storage.js, household-my-day*.js, new partner-plan-update-model.js + governed ?v= -> 20261210-task067; was web 1cd261f0..., bundle 6682cbed... at 7e86d4a.
+  RELEASE_WEB_TREE: 200369fd4e2ebd6aa2d08134f170b3ad0f11e6d542d08c5238848a83413246b6
+  RELEASE_BUNDLE_TREE: fc12caa81614068cf47af0312d21f95f87982aaa30fee299aa8c66ad4271958c
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

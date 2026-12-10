@@ -4842,3 +4842,46 @@ result:
     legacy runner 455/455.
   - No runtime code changed, so no Playwright/emulator suite was required for this round.
 → status `blocked` (owner decision; see BUILD_EVIDENCE.md).
+
+## TASK-067 implementation · 2026-12-10 · partner `/shared/planUpdate` (base bf2f445, code commit 218c92d)
+environment: Windows, Node 22, TMP=D:/t, node_modules junctioned from the shared worktree; RTDB emulator jar v4.11.2,
+  Java 21. Evidence logs: D:/ChronaSenseQualificationEvidence/20261210-task067/impl/.
+result:
+  - partner-plan-update-model.test.js (new): 9/9. Builder allowlist and hostile input; the 3-item belt when sharing is
+    off, also on read; validator; currency (viewer's day in the publisher's zone + `basedOn` binding); viewer card
+    Planned/Done rows; priorities-only; viewer on the next day stays stale; a newer app publish wins; never-published
+    partner; old viewers (shipped validators, card without `update`, no model loaded) behave exactly as before; dedupe.
+  - functions/test/partner-plan-update.test.js (new): 12/12. Full list vs priorities-only; no partner, no write; the
+    live app already showing the plan means no write; concurrent app publish → 412 → retry bound to the newer publish,
+    which survives byte for byte; a publish on every attempt → `contended`, nothing written; app `.set()` supersedes;
+    never-published; dateKey = the account-zone date; no timezone → refused, nothing written; transport pinned to
+    `uid_<bound uid>/partnerUid|shared` with the ordinary owner token and a conditional PUT only (other identities →
+    AuthorityBoundaryViolation; 412 → changed; 401 → FORBIDDEN); Action API end to end (APPLIED plan_create for today
+    → planUpdate, unchanged response, codes-only logs); refresh failure never changes a 200; refused command and reads
+    never refresh.
+  - partner-plan-update-emulator.test.js (new, REAL emulator + REAL unchanged firebase.rules.json): 5/5. MCP plan_create
+    through the real Action API pipeline → the viewer, reading with ITS OWN token, gets Planned rows where it got
+    "stale" before. App keys are untouched; the next day is stale. Sharing off → priorities only, and the MCP task never
+    leaves the account. The app's next publish removes planUpdate; the viewer shows the app view, and a later refresh
+    writes nothing. Concurrent app publish → real 412 → retry; the newer publish survives. Isolation: another account's
+    token → FORBIDDEN; the partner cannot write; an action-claim token is refused at /shared; unlinked → no write; the
+    viewer's own node is untouched.
+  - partner-view-freshness.test.js: 5/5. The first test is updated in the fix commit: exactly one server source
+    (user-scoped-rtdb.js) names the node, only via `uid_${identity.firebaseUid}/${node}` for partnerUid|shared, and its
+    only writer is partner-plan-update.js. The other four root-cause tests are unchanged and pass.
+  - tests/household-my-day.spec.js (Playwright, real RTDB + Meal Prep emulators; MEAL_PREP_TEST_HOSTING = a sha-verified
+    copy of task-046's meal-test-hosting, via `firebase emulators:exec --only auth,firestore`): 20/20, including the
+    new TASK-067 case. Her app is closed and the stale card shows. A plan item lands outside the app, then the real
+    refresh runs over the real transport. The card shows "Anytime · Planned", "17:00 · Planned", "Done", the progress
+    line and "Plan updated:", with no Not started/In progress/Logged and no controls. When she opens the app, its
+    publish removes planUpdate and the card returns to "Last shared update:".
+  - npm test: exit 0. node:test totals 2640 tests, 2639 pass, 0 fail, 1 skipped (pre-existing); legacy runner 455/455
+    (was 2619 at bf2f445: +9 model, +12 functions).
+  - Rules job set (firebase-rules-emulator, task-completion-emulator, nudge-rules-emulator, partner-plan-update-emulator,
+    time-ack, verify-installed-rules): 147/147. Functions package alone: 296/296.
+  - npm run lint: 0 errors (warnings only, none in the new/changed household or model files). check:www-parity OK,
+    check:functions-shared OK, personal-day-boundary-web-runtime.test.js OK with CURRENT_RELEASE 20261210-task067.
+  - Release pins (method reproduced the current pins exactly at 7e86d4a first): RELEASE_WEB_TREE 200369fd4e2e...,
+    RELEASE_BUNDLE_TREE fc12caa81614... (bundle = www export + Capacitor cordova files); rules SHA unchanged.
+→ status `review`.
+
