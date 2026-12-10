@@ -346,6 +346,20 @@ test('TASK-066: a reversed-clock Stop is held (no span when it logs nothing); an
   assert.notEqual(T.recover(removing, { entries: confirmed(AT, AT + 45 * MIN66) }, { reason: 'observation-end-precedes-source' }).outcome, 'superseded');
 });
 
+test('TASK-066 rework 3 (SF-B): a staged command refused only at send time is held as recorded elsewhere, never as this clock; Focus is never recovered', () => {
+  const reason = 'recorded-elsewhere-after-press';
+  const sw = { ...autoLog({ reason }), input: { name: 'switch-task', timer: {}, records: [] } };
+  const held = T.recover(sw, { entries: {}, timer: null }, { reason });
+  assert.equal(held.outcome, 'held'); assert.equal(held.reason, 'recorded-elsewhere');
+  // Never auto-settled by the clock-behind rule, and still not a reason classify() treats as stale.
+  assert.equal(T.recover({ ...sw, hold: held }, { entries: {}, timer: null }, { reason, held: true }), null);
+  assert.equal(T.classifiable(sw, reason), false);
+  // Focus commands keep their previous recovery (the page no longer applies the send-time check to them).
+  const exit = { ...autoLog({ reason }), input: { name: 'focus-exit', timer: { mode: 'focus' }, records: [] } };
+  assert.equal(T.isFocus(exit), true);
+  assert.equal(T.recover(exit, { entries: {}, timer: null }, { reason }), null);
+});
+
 test('TASK-066 rework: the shared page clock guard reasons are held (ping, Break, Away, Switch, Resume), never superseded or re-planned', () => {
   for (const reason of ['clock-behind-recorded-time', 'ordinary-clock-behind']) {
     const ping = { ...autoLog({ reason }), input: { name: 'ping', observation: { facts: { quiet: false, session: AT } } } };

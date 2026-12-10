@@ -1840,6 +1840,141 @@ for (const role of [
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
     expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 46 }]);
   });
+
+  // ── Rework 3 (re-review 2026-12-10, D:/ChronaSenseQualificationEvidence/20261211-rereview-066c) ──────────────────
+  // X4 (MF-B): a Focus command pressed offline with a correct clock, while another device's late-synced timer entry
+  // [40,55] raises the server floor past the press (52). On 03499f3 the send-time clock check turned it into a
+  // permanent blocking conflict (Focus is never held). Now it is sent as pressed: nothing blocks, nothing is lost or
+  // doubled; at worst it overlaps the peer's entry, which itself overlapped this device's confirmed session.
+  const peerEntryAt55 = (world, uid) => world.seed(`rooms/uid_${uid}/entries/e_${T_TAP + 55 * MIN}`, { id: T_TAP + 55 * MIN,
+    tsStart: T_TAP + 40 * MIN, ts: T_TAP + 55 * MIN, updatedAt: T_TAP + 55 * MIN, blockIntervalMin: 15, date: '2026-12-06',
+    activity: 'Peer work', energy: 'deep', onPlan: true, retro: false,
+    _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_peer_x4' } });
+  // Presses offline at T+52 (result kept on the page: the press may wait for the network), seeds the peer entry,
+  // reconnects at T+53 and drains until nothing but held items is left.
+  async function offlineWithPeerEntry(page, world, uid, press) {
+    await page.route(restPattern(uid), route => route.abort('failed'));
+    await act(page, ts => window.__setNow(ts), T_TAP + 52 * MIN);
+    await act(page, source => { window.__x4 = 'pending'; Promise.resolve((0, eval)(source)).then(v => { window.__x4 = v; }, e => { window.__x4 = 'ERR ' + e.message; }); }, press);
+    await peerEntryAt55(world, uid);
+    await act(page, ts => window.__setNow(ts), T_TAP + 53 * MIN);
+    await page.unroute(restPattern(uid));
+    await expect.poll(async () => { await act(page, () => accountingCoordinator().drain());
+      return (await live(page)).filter(op => op.input.name !== 'hydrate-accounting' && !op.hold).length; }, { timeout: 30000 }).toBe(0);
+  }
+  async function nothingBlocks(page, world, uid) {
+    expect((await envelope(page)).queue.filter(op => op.input.name !== 'hydrate-accounting' && ['conflict', 'cancelling'].includes(op.phase) && !op.hold)).toEqual([]);
+    expect(await act(page, () => timeAckBlocks('Logging'))).toBe(false);
+  }
+  const noDupes = rows => expect(new Set(rows.map(row => JSON.stringify(row))).size).toBe(rows.length);
+
+  test('X4 exit: Focus Exit pressed offline at 52 while a peer entry [40,55] lands is sent as pressed; nothing blocks (MF-B)', async ({ page }) => {
+    const uid = id('x4exit'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    await at(page, 50);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.mode).toBe('focus');
+    await offlineWithPeerEntry(page, world, uid, 'confirmExitFocus()');
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Deep work', s: 50, e: 52 }]);
+    await nothingBlocks(page, world, uid);
+    await at(page, 70);
+    expect(await act(page, () => _startTimer('Reading'))).toBe(true);
+    await at(page, 75);
+    expect(await act(page, () => stopAndLog())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Deep work', s: 50, e: 52 }, { a: 'Reading', s: 70, e: 75 }]);
+    noDupes(await clockRows(world, uid));
+  });
+
+  test('X4 skip: Skip Break pressed offline at 52 while a peer entry [40,55] lands is sent as pressed; nothing blocks (MF-B)', async ({ page }) => {
+    const uid = id('x4skip'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    await at(page, 50);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 1 }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.mode).toBe('focus');
+    await at(page, 51);
+    await act(page, () => endWorkSession());
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('break');
+    await offlineWithPeerEntry(page, world, uid, 'skipBreak()');
+    await expect.poll(async () => { const t = await world.read(`rooms/uid_${uid}/timer`); return [t?.focusPhase, (t?.startedAt - T_TAP) / MIN]; }).toEqual(['work', 52]);
+    await nothingBlocks(page, world, uid);
+    await at(page, 70);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Deep work', s: 50, e: 51 }, { a: 'Deep work', s: 52, e: 70 }]);
+    noDupes(await clockRows(world, uid));
+  });
+
+  test('X4 start: a Focus start pressed offline at 52 (idle) while a peer entry [40,55] lands is sent as pressed; nothing blocks (MF-B)', async ({ page }) => {
+    const uid = id('x4start'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP + 50 * MIN, device: role.device }); await pinned(page);
+    await offlineWithPeerEntry(page, world, uid, "startPomodoro({ task: 'Deep work' })");
+    await expect.poll(async () => { const t = await world.read(`rooms/uid_${uid}/timer`); return [t?.mode, t?.focusPhase, (t?.startedAt - T_TAP) / MIN]; }).toEqual(['focus', 'work', 52]);
+    await nothingBlocks(page, world, uid);
+    await at(page, 60);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Deep work', s: 52, e: 60 }]);
+  });
+
+  // enter-focus publishes the ordinary timer (TimerCommand.isFocus is false), so on 03499f3 it was already held, not
+  // blocking; it stays held, non-blocking, now saying the time changed on another device. The running block continues.
+  test('X4 enter: entering Focus offline at 52 from a block saved at 45 while a peer entry [40,55] lands is held, never blocks', async ({ page }) => {
+    const uid = id('x4enter'), world = await emulator.fresh(rules);
+    const saved = await savedAt45(page, world, uid);
+    await offlineWithPeerEntry(page, world, uid, "enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 })");
+    await expect.poll(async () => (await envelope(page)).queue.find(op => op.input.name === 'enter-focus')?.hold?.reason || null).toBe('recorded-elsewhere');
+    expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(saved.timer);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Peer work', s: 40, e: 55 }]);
+    await nothingBlocks(page, world, uid);
+    await at(page, 60);
+    expect(await act(page, () => stopAndLog())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Peer work', s: 40, e: 55 }, { a: 'Writing', s: 45, e: 60 }]);
+  });
+
+  // SF-B: the same shape for an ordinary staged idle start (Switch from idle) stays held and non-blocking, and says the
+  // time changed on another device, not that this device's clock was behind.
+  test('SF-B: an idle Switch pressed offline, refused at send time only because a peer entry landed, is held as changed on another device', async ({ page }) => {
+    const uid = id('sfb'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP + 50 * MIN, device: role.device }); await pinned(page);
+    await offlineWithPeerEntry(page, world, uid, "switchToTask('Reading')");
+    await expect.poll(async () => (await envelope(page)).queue.find(op => op.input.name === 'switch-task')?.hold?.reason || null).toBe('recorded-elsewhere');
+    await act(page, () => renderTimeAckStatus());
+    await expect(page.locator('#accounting-review')).toContainText('changed on another device');
+    await expect(page.locator('#accounting-review')).not.toContainText('clock was behind');
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }]);
+    expect(await act(page, () => timeAckBlocks('Logging'))).toBe(false);
+    await at(page, 60);
+    expect(await act(page, () => _startTimer('Reading'))).toBe(true);
+    await at(page, 65);
+    expect(await act(page, () => stopAndLog())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Reading', s: 60, e: 65 }]);
+  });
+
+  // SF-A: "Stop without logging" is bound to the Break it was offered for; a stale toast does nothing once that Break
+  // ended. Nit: its tap target is at least 44 px.
+  test('SF-A: a stale "Stop without logging" after the Break ended does nothing; its tap target is 44 px', async ({ page }) => {
+    const uid = id('sfa'), world = await emulator.fresh(rules);
+    await savedAt45(page, world, uid);
+    await at(page, 46);
+    expect(await act(page, () => startBreak(10))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/breakState`))?.active).toBe(true);
+    await at(page, 44);
+    expect(await act(page, () => endBreak())).toBe(false);
+    const button = page.locator('#toast').getByRole('button', { name: 'Stop without logging' });
+    await expect(button).toBeVisible();
+    const box = await button.boundingBox();
+    await act(page, () => { window.__staleStop = document.querySelector('#toast button').onclick; });
+    await at(page, 50);
+    expect(await act(page, () => endBreak())).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/breakState`))?.active || false).toBe(false);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(true);
+    const timer = await world.read(`rooms/uid_${uid}/timer`), rows = await clockRows(world, uid);
+    await act(page, () => window.__staleStop());
+    await act(page, () => accountingCoordinator().drain());
+    expect(await act(page, () => running)).toBe(true);
+    expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(timer);
+    expect(await clockRows(world, uid)).toEqual(rows);
+    expect(box.height).toBeGreaterThanOrEqual(44); expect(box.width).toBeGreaterThanOrEqual(44);
+  });
 });
 
 // Re-review should-fix 4: when this browser cannot keep the on-device backup (IndexedDB unavailable or not read back),
