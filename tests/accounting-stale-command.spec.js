@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
 import { computeClosure } from '../scripts/runtime-mirror.mjs';
+import { holdEvaluates } from './accounting-retained-action.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
@@ -40,6 +41,9 @@ const proofEndpoint = value => {
   return ['127.0.0.1', 'localhost'].includes(parsed.hostname) && [String(emulator?.port), url && new URL(url).port].includes(parsed.port);
 };
 
+// Re-review should-fix 2: every page.evaluate keeps its app promise in the page and is polled (a lost CDP reply used to
+// surface as "Execution context was destroyed" with no navigation).
+holdEvaluates(test);
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(120000);
 test.beforeAll(async () => {
@@ -1362,24 +1366,8 @@ test('TASK-066: a Stop pressed with the clock behind its session start is held, 
 // phone role and the PC role. These fail on 1a2a05c and on 7e86d4a (M2_RUNTIME_REF), except the Undo case, which
 // pins that the user's own Undo keeps working.
 //
-// `act` (re-review should-fix 2): the app action's promise is kept on window and polled. Awaiting a long app promise
-// directly through page.evaluate intermittently fails with "Execution context was destroyed" (a Playwright/CDP harness
-// artifact; no navigation happens); a retained, polled promise never does.
-async function act(page, fn, arg = null) {
-  const id = await page.evaluate(({ source, arg }) => {
-    const acts = window.__acts || (window.__acts = {});
-    const id = String(Object.keys(acts).length + 1);
-    acts[id] = { done: false };
-    acts[id].promise = Promise.resolve().then(() => (0, eval)(`(${source})`)(arg)).then(
-      value => { Object.assign(acts[id], { done: true, value: value === undefined ? null : value }); },
-      error => { Object.assign(acts[id], { done: true, error: String(error?.message || error) }); });
-    return id;
-  }, { source: fn.toString(), arg });
-  await expect.poll(() => page.evaluate(id => window.__acts[id].done, id), { timeout: 60000, intervals: [50, 100, 250] }).toBe(true);
-  const result = await page.evaluate(id => ({ value: window.__acts[id].value, error: window.__acts[id].error || null }), id);
-  if (result.error) throw new Error(result.error);
-  return result.value;
-}
+// `act`: an app action through the retained, polled page.evaluate (holdEvaluates above).
+const act = (page, fn, arg = null) => page.evaluate(fn, arg);
 const clockRows = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {})
   .filter(row => !row.deleted).map(row => ({ a: row.activity, s: (row.tsStart - T_TAP) / MIN, e: (row.ts - T_TAP) / MIN }))
   .sort((x, y) => x.s - y.s || x.e - y.e);
@@ -1601,4 +1589,37 @@ for (const role of [
     const timer = await world.read(`rooms/uid_${uid}/timer`);
     expect([timer.running, (timer.taskStartTime - T_TAP) / MIN]).toEqual([true, 0]);
   });
+});
+
+// Re-review should-fix 4: when this browser cannot keep the on-device backup (IndexedDB unavailable or not read back),
+// a change that waits for it says why in plain language; nothing changes, and it settles once storage works again.
+test('TASK-066: a change that waits because the on-device backup is unavailable explains why, changes nothing, and settles once storage works', async ({ page }) => {
+  const uid = 't066_backup_unavailable', world = await emulator.fresh(rules);
+  await open(page, world, uid, { at: T_TAP }); await pinned(page);
+  expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+  await page.route(restPattern(uid), route => route.abort('failed'));
+  await act(page, ts => window.__setNow(ts), T_TAP - 5 * MIN);                    // the device clock jumps back
+  await act(page, () => stopAndLog());
+  const stop = (await live(page)).find(op => op.input.ordinary?.kind === 'stop');
+  await page.unroute(restPattern(uid));
+  await act(page, ts => window.__setNow(ts), T_TAP + 20 * MIN);
+  await act(page, () => { window.__realPut = AccountingHistoryArchive.putOriginal;
+    AccountingHistoryArchive.putOriginal = async () => { throw Error('indexeddb-unavailable'); }; });
+  await act(page, () => accountingCoordinator().drain());
+  const before = await envelope(page);
+  const head = before.queue.find(op => op.id === stop.id);
+  expect(head.hold).toBeUndefined();                                             // not held: the backup failed first
+  expect(head.phase).toBe('conflict');
+  await act(page, () => renderTimeAckStatus());
+  await expect(page.locator('#time-ack-status')).toContainText("This browser couldn't keep the on-device backup");
+  await expect(page.locator('#time-ack-status')).toContainText('allow storage for this site, then use Check now');
+  await expect(page.locator('#time-ack-status').getByRole('button', { name: 'Keep server version' })).toHaveCount(0);
+  expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBeNull();
+  expect((await world.read(`rooms/uid_${uid}/timer`)).running).toBe(true);
+  // Storage works again: Check now holds it (non-blocking) and the message goes away.
+  await act(page, () => { AccountingHistoryArchive.putOriginal = window.__realPut; });
+  await page.locator('#time-ack-status').getByRole('button', { name: 'Check now' }).click();
+  await expect.poll(async () => (await envelope(page)).queue.find(op => op.id === stop.id)?.hold?.reason || null).toBe('clock-behind');
+  await act(page, () => renderTimeAckStatus());
+  await expect(page.locator('#time-ack-status')).not.toContainText("couldn't keep the on-device backup");
 });

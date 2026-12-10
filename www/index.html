@@ -3180,11 +3180,22 @@ const AccountingHistoryArchive = (() => {
 // TASK-065 (M2): the coordinator's `retain`. Returns the copy READ BACK from IndexedDB (or null); the coordinator
 // compares it with the record byte for byte (review must-fix 1). 'original' = the exact command in its own slot;
 // otherwise the history slot (the record with its evidence, as the TASK-062 archive and the history cut store it).
+// TASK-066 rework (re-review should-fix 4): the last backup attempt's failure, so a change that waits only because this
+// browser cannot keep the on-device backup says so in plain language (not just "Check now"). Cleared by a good copy.
+let _accountingBackupFailure = null;
 async function retainAccountingOriginal(owner, record, slot = 'evidence') {
-  if (slot === 'original') return AccountingHistoryArchive.putOriginal(owner, record);
-  await AccountingHistoryArchive.store(owner, [record]);
-  return AccountingHistoryArchive.readOne(owner, record.id);
+  try {
+    let copy;
+    if (slot === 'original') copy = await AccountingHistoryArchive.putOriginal(owner, record);
+    else { await AccountingHistoryArchive.store(owner, [record]); copy = await AccountingHistoryArchive.readOne(owner, record.id); }
+    _accountingBackupFailure = copy == null ? 'backup-not-read-back' : null;
+    return copy;
+  } catch (error) {
+    _accountingBackupFailure = error?.message || 'backup-unavailable';
+    throw error;
+  }
 }
+const ACCOUNTING_BACKUP_UNAVAILABLE_TEXT = "This browser couldn't keep the on-device backup ChronaSense makes before it settles a change, so that change is kept unchanged and saving waits. Private browsing or full storage can cause this: allow storage for this site, then use Check now.";
 // The coordinator's `settleProjection`: the confirmed-read projection a confirmed-only hydrate computes over R. A local
 // frame that differs from the committed one (an unconfirmed local fact) refuses; the settlement then resumes later.
 function projectSettledAccounting(raw, operation, committed, pending) {
@@ -5146,6 +5157,7 @@ function renderTimeAckStatus(override = null) {
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
       : !accountingHasPending() && phoneUsageHasRequest() ? 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.'
       : accountingSaving() ? 'Saving…'
+      : _accountingBackupFailure ? ACCOUNTING_BACKUP_UNAVAILABLE_TEXT
       : 'Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation.';
     const check = document.createElement('button');
     check.type = 'button'; check.className = 'btn sm ghost'; check.textContent = 'Check now';
@@ -5192,7 +5204,8 @@ function renderTimeAckStatus(override = null) {
         archive.disabled = true; archiveSupersededOrdinaryStart(supersededId);
       };
       el.append(archive);
-    } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand && keepMode) {
+    } else if (!supersededStart && !pageHeld && !window._accountingLegacyLoadError && hasCommand && keepMode
+      && !(keepMode === 'backed-up' && _accountingBackupFailure)) {
       if (keepMode === 'backed-up' && !safetyHeld && text.textContent !== 'Saving…') {
         text.textContent = "A change on this device couldn't be matched with your other devices, so saving waits. Check now to retry, or keep the saved version (your change is backed up first).";
       }

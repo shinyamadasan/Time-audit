@@ -8,6 +8,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
 import { computeClosure } from '../scripts/runtime-mirror.mjs';
+// Re-review should-fix 2 (2026-12-09): every page.evaluate keeps its app promise in the page and is polled, so the
+// intermittent CDP "Execution context was destroyed" (no navigation happens) cannot fail these tests.
+import { holdEvaluates } from './accounting-retained-action.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
@@ -18,6 +21,7 @@ const CHECKPOINTS = (process.env.PERF_OPS || '0,40').split(',').map(Number);
 let emulator, server, url;
 const local = value => { const u = new URL(value); return ['127.0.0.1', 'localhost'].includes(u.hostname) && [String(emulator?.port), url && new URL(url).port].includes(u.port); };
 
+holdEvaluates(test);
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(1_200_000);
 test.beforeAll(async () => {
