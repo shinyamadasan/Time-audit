@@ -215,6 +215,18 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
     url.searchParams.set('auth', idToken);
     return url;
   }
+  /** TASK-067: the caller's OWN top-level partner nodes — `uid_<uid>/partnerUid` (read only) and `uid_<uid>/shared`
+   *  (the partner-visible projection) — derived only from the bound UID; never another account's node, never another
+   *  child. The rules already let the ordinary owner token (no action claim) read/write exactly these. */
+  function ownPartnerNodeUrl(identity, node, idToken) {
+    if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}` || !['partnerUid', 'shared'].includes(node)) {
+      throw new AuthorityBoundaryViolation('partner node address is not derived from the bound UID');
+    }
+    const url = new URL(`${databaseUrl}/uid_${identity.firebaseUid}/${node}.json`);
+    if (namespace) url.searchParams.set('ns', namespace);
+    url.searchParams.set('auth', idToken);
+    return url;
+  }
   /** An ordinary-owner GET with its ETag (value null = authoritatively absent). */
   async function readWithEtag(url, label) {
     let response;
@@ -238,6 +250,27 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
     throw transport(`domain-${label}-write-${response.status}`);
   }
   return Object.freeze({
+    /** TASK-067: the caller's own partner link (a partner UID string), or null when none. Ordinary owner token. */
+    async readOwnPartnerLink(identity) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return (await readWithEtag(ownPartnerNodeUrl(identity, 'partnerUid', idToken), 'partner-link')).value;
+    },
+    /** TASK-067: the caller's own `/shared` node and its ETag (value null = never published). Ordinary owner token. */
+    async readOwnSharedWithEtag(identity) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readWithEtag(ownPartnerNodeUrl(identity, 'shared', idToken), 'shared');
+    },
+    /** TASK-067: ONE atomic compare-and-set of the caller's own `/shared`, conditional on the exact node read (a
+     *  concurrent app publish makes it 'changed', never overwritten). The only new key it may add is `planUpdate`;
+     *  partner-plan-update.js writes every other key back exactly as read. @returns {Promise<'written'|'changed'>} */
+    async putOwnSharedIfMatch(identity, shared, etag) {
+      if (typeof etag !== 'string' || !etag || !shared || typeof shared !== 'object' || Array.isArray(shared)
+        || !shared.planUpdate || typeof shared.planUpdate !== 'object') {
+        throw new AuthorityBoundaryViolation('shared write requires the node read, a planUpdate and the node ETag');
+      }
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return putIfMatch(ownPartnerNodeUrl(identity, 'shared', idToken), shared, etag, 'shared');
+    },
     /** TASK-036: the legacy plan record and its ETag, as the ordinary owner (no action claim). */
     async readLegacyPlanWithEtag(identity, dateKey) {
       const idToken = await idTokens.getIdToken(identity.firebaseUid);

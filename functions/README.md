@@ -62,6 +62,17 @@ server-side; writes are ordinary-owner-token compare-and-sets pinned in `src/use
 writer = actionId) before the first write; APPLIED only after a re-read shows it, REJECTED only when no write of the
 action can still land.
 
+Partner plan refresh (TASK-067): after any plan command returns (APPLIED or replay), `src/partner-plan-update.js`
+best-effort refreshes the caller's OWN `uid_<uid>/shared/planUpdate` (`partner-plan-update-model.js`), so a linked
+partner's household card shows a plan made through Claude/MCP before the publisher next opens the app. It carries plan
+facts only (full current-day list when `settings.partnerShareDailyTasks`, otherwise the top 3 priorities), the account
+timezone and today's dateKey, and `basedOn` (the app publish's `publisher.updatedAt`). Order: read own `/shared` with
+its ETag, read the plan, then one conditional PUT. A concurrent app publish yields 412 and a retry (max 3), so it is
+never overwritten. When the app view already shows the plan, nothing is written. Ordinary owner token, through the
+unchanged rules. No linked partner (`uid_<uid>/partnerUid`) means no write. A refresh failure is logged
+(`partner-plan-update-failed`, codes only) and never changes the command response. The completion API never refreshes:
+it only resolves items of ENDED days.
+
 Signed headers (each exactly once; any other `x-chronasense-*` header is refused):
 
 | Header | Value |
@@ -91,6 +102,7 @@ No domain data is accessed until authentication, envelope, owner binding, scope 
 | UID validation + custom token | Admin SDK `getUser` / `createCustomToken` | `src/user-scoped-rtdb.js` |
 | Domain reads | custom token → `accounts:signInWithCustomToken` → ID token → RTDB REST `?auth=`; existing rules enforce `auth.uid` | `src/user-scoped-rtdb.js` |
 | Brain Dump create | action-scoped custom claim → owner ID token → conditional REST create at `bdc1_<uuid>` → exact user-scoped readback; rules require immutable `creationActionId` | `src/user-scoped-rtdb.js`, `src/brain-dump-action.js` |
+| Partner plan refresh (TASK-067) | ordinary owner ID token → conditional REST PUT of the caller's own `uid_<uid>/shared` (ETag), read of own `partnerUid` | `src/user-scoped-rtdb.js`, `src/partner-plan-update.js` |
 | Nonces / receipts | Admin credential access token → RTDB REST, allowlisted to `serverRequestNonces/` and `serverActionReceipts/` only | `src/infra-rtdb.js` |
 
 No module falls back from user-scoped to privileged domain access (`STOP — AUTHORITY BOUNDARY VIOLATED`);

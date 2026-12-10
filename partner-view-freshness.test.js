@@ -1,14 +1,15 @@
-// TASK-067 — root-cause characterization: why a partner who already planned her day can still read as
-// "no current-day shared update" on the viewer's My Day.
+// TASK-067 — why a partner who already planned her day read as "no current-day shared update" on the viewer's
+// My Day, and what the fix changed.
 //
-// The viewer can read ONLY the publisher's own `uid_<uid>/shared` projection (reciprocal-partner rules). That node
-// is written by exactly one code path: publishSharedAccountability() in storage.js, running inside the publisher's
-// open, signed-in, partner-linked app. Plans written through the Action API (Firebase Functions, used by the MCP
-// connector) land in `rooms/uid_<uid>/…` only and never refresh `/shared`. So until the publisher opens the app on
-// the new day, the viewer correctly sees the old projection as stale.
+// Root cause (bf2f445): the viewer can read ONLY the publisher's own `uid_<uid>/shared` projection (reciprocal-partner
+// rules), and that node had exactly one writer: publishSharedAccountability() in storage.js, inside the publisher's
+// open, signed-in, partner-linked app. Plans written through the Action API (Claude/MCP) landed in `rooms/uid_<uid>/…`
+// only, so until the publisher opened the app on the new day the viewer correctly saw the old projection as stale.
 //
-// These tests pin that structure. They are CHARACTERIZATION tests: if a server-side refresh is later approved, the
-// first two assertions are expected to change in the same commit that adds it.
+// Fix (option D, 2026-12-10): after an APPLIED plan command the Action API writes ONE extra child,
+// `uid_<uid>/shared/planUpdate` (partner-plan-update-model.js), with plan facts only. The first test changed in that
+// commit, as this file said it would. The open app is still the only CLIENT writer of `/shared` (second test), and
+// the app-only cases below are unchanged: without a planUpdate the card still reads stale.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -39,22 +40,28 @@ function sourceFiles(dir, { recurse = false } = {}) {
 }
 const lf = file => readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
 
-test('root cause: no Action API / Worker source can address a publisher\'s /shared node', () => {
+test('fix: exactly one Action API source addresses /shared (the caller\'s own node, planUpdate only); no Worker does', () => {
   const serverSources = [
     ...sourceFiles(path.join(HERE, 'functions', 'src')),
     path.join(HERE, 'functions', 'index.js'),
     ...sourceFiles(path.join(HERE, 'workers', 'chronasense-conversational-bridge', 'src'), { recurse: true }),
   ];
   assert.ok(serverSources.length > 10, 'server sources were found');
-  const hits = serverSources.filter(file => SHARED_NODE.test(lf(file))).map(file => path.relative(HERE, file));
+  const hits = serverSources.filter(file => SHARED_NODE.test(lf(file))).map(file => path.relative(HERE, file).replaceAll('\\', '/'));
   assert.match(lf(path.join(HERE, 'storage.js')), SHARED_NODE, 'self-check: the pattern does find the client writer');
-  assert.deepEqual(hits, [], 'a plan written through the Action API never refreshes the partner-visible projection');
+  // Before the fix this list was empty: a plan written through the Action API never refreshed the partner's view.
+  assert.deepEqual(hits, ['functions/src/user-scoped-rtdb.js'], 'only the user-scoped transport names the node');
 
-  // Every user-scoped URL the Action API builds is under the owner's room; nothing names a top-level uid_ node.
+  // Every user-scoped URL is under the owner's room, except ONE builder for the caller's own partner nodes.
   const rtdb = lf(path.join(HERE, 'functions', 'src', 'user-scoped-rtdb.js'));
   const urls = [...rtdb.matchAll(/new URL\(`\$\{databaseUrl\}\/([^`]*)`/g)].map(m => m[1]);
   assert.ok(urls.length >= 8, 'user-scoped URL builders were found');
-  for (const url of urls) assert.match(url, /^rooms\/\$\{identity\.roomId\}\//, `user-scoped URL stays in the room: ${url}`);
+  const outside = urls.filter(url => !/^rooms\/\$\{identity\.roomId\}\//.test(url));
+  assert.deepEqual(outside, ['uid_${identity.firebaseUid}/${node}.json'], 'the bound UID\'s own node, never a request value');
+  assert.match(rtdb, /\['partnerUid', 'shared'\]\.includes\(node\)/, 'and only partnerUid (read) or shared');
+  // The one caller that writes it is the plan refresh, which only ADDS planUpdate (putOwnSharedIfMatch requires one).
+  const callers = serverSources.filter(file => /putOwnSharedIfMatch\(/.test(lf(file))).map(file => path.basename(file)).sort();
+  assert.deepEqual(callers, ['partner-plan-update.js', 'user-scoped-rtdb.js']);
 });
 
 test('root cause: the open app\'s publishSharedAccountability() is the only writer of /shared', () => {

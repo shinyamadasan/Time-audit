@@ -64,7 +64,7 @@ function rawPlanItems(record, fences, store, targetId, targetKey) {
   return [...byId.values()];
 }
 
-function planItems(rawItems, canonical, targetId, store, targetKey, date, ref, history) {
+function planItems(rawItems, canonical, targetId, store, targetKey, date, ref, history, { recordOrder = false } = {}) {
   const projected = [];
   for (const item of rawItems) {
     let instants = null;
@@ -84,7 +84,8 @@ function planItems(rawItems, canonical, targetId, store, targetKey, date, ref, h
       sourceCaptureId: isFencedItem(item) ? captureIdOfPlanItem(item.id) : null,
       revision: itemRevision(store, targetKey, item) });
   }
-  return projected.sort((a, b) => compare(a.itemId, b.itemId));
+  // TASK-067: the partner plan refresh needs the record's own order (the app's priority order); every API read sorts.
+  return recordOrder ? projected : projected.sort((a, b) => compare(a.itemId, b.itemId));
 }
 
 function validateRelocations(dayRecords) {
@@ -196,7 +197,8 @@ export async function createPlanRead(identity, { domain, nowMs }) {
     return dayRecordsPromise;
   }
 
-  async function read(targetParameter) {
+  /** `recordOrder` (internal, TASK-067 partner refresh only) keeps items in record order instead of by itemId. */
+  async function read(targetParameter, { recordOrder = false } = {}) {
     const target = targetParameter ? resolveExact(targetParameter) : resolveCurrent();
     const key = physicalTargetKey(target.store, target.id);
     if (!key) throw malformed('plan target');
@@ -212,7 +214,7 @@ export async function createPlanRead(identity, { domain, nowMs }) {
       ? operationalDayInterval(target.ref, history) : calendarPlanInterval(target.date, homeZone); }
     catch { throw malformed('plan interval'); }
     const items = planItems(rawPlanItems(record, fences[key], target.store, target.id, key), canonical,
-      target.id, target.store, key, target.date, target.ref, history);
+      target.id, target.store, key, target.date, target.ref, history, { recordOrder });
     return { target: { store: target.store, id: target.id, date: target.date, timezone: homeZone,
       startMs: interval.startMs, endMs: interval.endMs,
       boundaryTime: target.store === 'operational' ? activeBoundaryRevision(history, interval.startMs).boundaryTime : '00:00' },

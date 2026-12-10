@@ -98,7 +98,7 @@ jobs:
       - name: Provision the RTDB emulator (checksum-verified)
         run: npm run provision:rtdb-emulator
       - name: Rules emulator suites and installed-rules verifier
-        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
+        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
       - name: Tombstone rules suite (4 superseded tests reported, not blocking)
         run: node scripts/ci-node-superseded.mjs entry-tombstone-rules-emulator.test.js
       - name: Real-SDK fence suites

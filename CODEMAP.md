@@ -23,6 +23,17 @@
   encouragement, not dependable task delivery; task-specific nudges remain separately scoped.
 - Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
   real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
+- TASK-067 partner plan refresh: `partner-plan-update-model.js` (ES module, `globalThis.PartnerPlanUpdateModel`;
+  mirrored to `functions/shared/`) owns `/shared/planUpdate`: `buildPartnerPlanUpdate`, `validatePartnerPlanUpdate`,
+  `isPlanUpdateCurrent` (viewer-day + `basedOn` binding), `partnerViewAlreadyShows`, `samePlanUpdateContent`.
+  `functions/src/partner-plan-update.js` `refreshPartnerPlanUpdate()` runs after every Action API plan command
+  (`action-api.js` step 7, best-effort, `PLAN_REFRESH_KINDS`): read own `/shared` + ETag → `createPlanRead().read(undefined,
+  {recordOrder:true})` → one conditional PUT. `user-scoped-rtdb.js` `readOwnPartnerLink`/`readOwnSharedWithEtag`/
+  `putOwnSharedIfMatch` (`ownPartnerNodeUrl`: `uid_<bound uid>/partnerUid|shared` only). storage.js
+  `initPartnerSharedListener` sets `partnerPlanUpdateShared`; `HouseholdMyDayModel.partner({update})` →
+  `fromPlanUpdate()` (`source:'plan-update'`, Planned/Done rows); `household-my-day.js` `partnerTasks()` renders it.
+  The app publisher is unchanged; its `.set()` removes planUpdate. Tests: `partner-plan-update-model.test.js`,
+  `functions/test/partner-plan-update.test.js`, `partner-plan-update-emulator.test.js`, household spec TASK-067 case.
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 

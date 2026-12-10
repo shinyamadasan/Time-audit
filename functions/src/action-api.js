@@ -11,6 +11,8 @@
 //   5. replay nonce: atomic create-if-absent (duplicate fails closed)
 //   6. the typed query, one guarded create (Brain Dump capture, plan item) or one guarded plan item mutation,
 //      through user-scoped domain authority
+//   7. TASK-067: after a plan command returned its result, a best-effort refresh of the caller's own partner-visible
+//      plan (`uid_<uid>/shared/planUpdate`, partner-plan-update.js). It never changes the command's response.
 //
 // Responses never echo anything unauthenticated: requestId appears only once the HMAC has verified it.
 
@@ -18,6 +20,7 @@ import { getBrainDump } from './brain-dump-query.js';
 import { createBrainDumpAction } from './brain-dump-action.js';
 import { createPlanAction } from './plan-create-action.js';
 import { mutatePlanAction } from './plan-mutation-action.js';
+import { PLAN_REFRESH_KINDS, refreshPartnerPlanUpdate } from './partner-plan-update.js';
 import { getToday, getPlan, getItem, getIntelligence } from './read-queries.js';
 import { ApiError, errorBody } from './errors.js';
 import { bindIdentity, requireScope } from './identity.js';
@@ -62,6 +65,14 @@ export function createActionApiHandler({ keys, owner, nonces, receipts, domain, 
       const { result, authority } = isCommand
         ? await COMMANDS[query.kind](identity, { command: query, domain, receipts, attemptId: requestId, nowMs })
         : await QUERIES[query.kind](identity, { domain, nowMs, parameters: query.parameters });
+      if (isCommand && PLAN_REFRESH_KINDS.includes(query.kind)) {
+        try {
+          log({ event: 'partner-plan-update', outcome: await refreshPartnerPlanUpdate(identity, { domain, now }), requestId });
+        } catch (error) {
+          // Codes only. The plan write already succeeded; the app's next publish carries the change regardless.
+          log({ event: 'partner-plan-update-failed', reason: error?.reason || error?.name || 'error', requestId });
+        }
+      }
       const body = { contractVersion: 1, requestId, kind: query.kind, result, authority };
       const payload = JSON.stringify(body);
       // §5: every API body is at most 64 KiB, measured in UTF-8 bytes of exactly what is sent. A complete result
