@@ -3633,7 +3633,7 @@ acceptance:
   - [x] Triage table (test family, failure, classification, action) in the evidence file.
   - [x] Baseline only goes down: 297 -> 227; nothing added; no assertion protecting confirmed time, account isolation or sync weakened.
   - [x] Real-bug candidates recorded, not fixed (C-1..C-3 in the evidence file).
-  - [ ] Hosted CI green on the branch (see TEST_REPORT TASK-068).
+  - [x] Hosted CI green on the branch: run 48598925405 at c135c2f, all 16 jobs success (see TEST_REPORT TASK-068).
 constraints:
   Tests and the baseline file only. Never weaken an assertion that protects confirmed time, account isolation or sync correctness.
 evidence: D:/ChronaSenseQualificationEvidence/20261210-task068/BUILD_EVIDENCE.md

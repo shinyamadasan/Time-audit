@@ -4836,4 +4836,4 @@ pins: RELEASE_WEB_TREE b17a99bf…, RELEASE_BUNDLE_TREE 6d6c8ef0… for 54fa2eb.
   10/10 (1 worker) + 20/20 (4 workers) on 7e86d4a, already fixed by d8df843.
 - Baseline: 297 -> 227. The 12 changed specs ran --workers=3 --repeat-each=3 (341 executions): 69 baseline tests 3/3 green, 72 still red 3/3,
   2 flaky (kept listed), 0 failures outside the baseline. Calendar token test 3/3 after the fix, plus the earlier green full-spec runs.
-- Hosted CI: see below once the branch run completes.
+- Hosted CI: workflow_dispatch run 48598925405 on c135c2f: all 16 jobs success, including "wider browser suite has no failure outside the recorded baseline" (against the reduced 227 baseline) and the release gate.
