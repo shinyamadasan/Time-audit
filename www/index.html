@@ -152,7 +152,7 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261210-task066r2">
+<link rel="stylesheet" href="style.css?v=20261210-task066r3">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
@@ -5888,7 +5888,10 @@ async function endBreak(ownerRoom = breakStateOwnerRoom()) {
   const tsEnd = Date.now();
   // Rework 2 (re-review SF-4): the Break UI has no Stop, so the refusal offers the one way out that writes no time.
   if (accountingClockBehindAt(tsEnd)) {
-    showAccountingClockBehind('changed', _accountingClockRefusalDetail, [{ label: 'Stop without logging', onClick: () => resetTimer() }]);
+    // Rework 3 (re-review SF-A): bound to this Break; a stale toast does nothing once that Break is over or replaced.
+    const offeredBreak = breakStartTs;
+    showAccountingClockBehind('changed', _accountingClockRefusalDetail, [{ label: 'Stop without logging',
+      onClick: () => (breakActive && breakStartTs === offeredBreak ? resetTimer() : false) }]);
     return false;
   }
   const entry = tsEnd > breakStartTs ? { id: tsEnd, ts: tsEnd, tsStart: breakStartTs,
@@ -16096,7 +16099,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261210-task066r2"></script>
+<script src="focus-mode.js?v=20261210-task066r3"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">

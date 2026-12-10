@@ -540,7 +540,9 @@ div:has(> #time-ack-status),#time-ack-status,#ordinary-provisional,#focus-recove
 #time-ack-status button{pointer-events:auto}
 .toast.show.has-undo{pointer-events:auto}
 .toast-undo-btn{background:none;border:none;color:var(--deep);font-family:var(--head);font-size:12px;
-  font-weight:700;cursor:pointer;padding:0;flex-shrink:0}
+  font-weight:700;cursor:pointer;padding:0 6px;flex-shrink:0;
+  /* TASK-066 rework 3: a 44 px tap target; the negative margin keeps the toast's own padding from growing around it */
+  min-height:44px;min-width:44px;margin:-9px -6px}
 @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .shake{animation:shake 0.3s ease}
 #date-picker-dropdown > div:hover{background:var(--bg4) !important}

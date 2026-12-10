@@ -1,3 +1,4 @@
+/* global _accountingClockRefusals, accountingClockFloor */
 // ══════════════════════════════════════════════════════
 // FOCUS MODE — pomodoro, music, blocker, suggestions
 // Depends on globals from index.html:
