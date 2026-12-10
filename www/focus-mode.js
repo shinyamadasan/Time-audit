@@ -945,9 +945,19 @@ function endPomodoroBreak({ producer = _focusProducer, at = Date.now() } = {}) {
   const frame = producer?.frame || captureAccountingFrame(), focus = frame.focus;
   if (!focus || focus.pomodoroPhase !== 'break' || frame.timerOwnerDeviceId !== syncedDeviceId || accountingPendingStop()
     || producer?.waitingLearning) return Promise.resolve(false);
-  const next = _pomodoroAutoStart ? { owner: frame._timerStateOwner, device: syncedDeviceId, task: frame.currentTask,
+  let next = _pomodoroAutoStart ? { owner: frame._timerStateOwner, device: syncedDeviceId, task: frame.currentTask,
     workMin: parseInt(document.getElementById('pomo-work-min').value) || 25,
     breakMin: parseInt(document.getElementById('pomo-break-min').value) || 5, count: focus.pomodoroCount } : null;
+  // TASK-066 rework 2 (re-review MF-A): the automatic next round starts at this device's clock, so it may not start
+  // behind the Break's start or the newest Focus entry of the session. Then the Break still ends (that writes no time)
+  // and no round is started; the user starts one once the clock is right.
+  if (next && typeof accountingClockFloor === 'function') {
+    const floor = accountingClockFloor({ ...frame, entries: typeof entries !== 'undefined' ? entries : [] });
+    if (floor != null && at < floor) {
+      next = null;
+      showToast("This device's clock is behind this Focus session, so the next round was not started. Check the clock, then start Focus again.");
+    }
+  }
   return captureFocusObservation('focus-end-break', { phase: 'break', phaseStartedAt: focus.pomodoroPhaseStartedAt, next },
     { at, producerFrame: frame, predecessor: producer?.parentId, eventKey: `focus-end-break:${frame._timerStateOwner}:${focus.pomodoroPhaseStartedAt}`,
       onCaptured(operation) {
@@ -1235,10 +1245,13 @@ function tryExitFocusMode() {
 
 async function exitFocusConfirm() {
   if (!confirm('Are you sure you want to be distracted?')) return;
+  const refusals = typeof _accountingClockRefusals === 'number' ? _accountingClockRefusals : 0;
   const left = await confirmExitFocus();
   // Ending the session can be refused while accounting is unresolved (that protects logged time);
   // moving around the app never is: point at Hide, which leaves the session untouched.
-  if (left === false && document.getElementById('focus-overlay')?.classList.contains('open')) {
+  // TASK-066 rework 2: a refusal because this device's clock is behind keeps its own message.
+  const clockRefused = typeof _accountingClockRefusals === 'number' && _accountingClockRefusals !== refusals;
+  if (left === false && !clockRefused && document.getElementById('focus-overlay')?.classList.contains('open')) {
     showToast("Focus can't end until your time is confirmed. Use Hide to keep it running and move around");
   }
 }
