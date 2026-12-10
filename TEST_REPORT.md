@@ -4981,3 +4981,22 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   0 outside the baseline (21 known, 1 baseline test now passing).
 - Hosted CI 48536556484 (d5b92a5): the only blocking failure was the same artifact, once, in accounting-storage-durability
   "failed capture shows the actual count…" (10/10 locally). `holdEvaluates` added; spec 7/7.
+
+## TASK-066 rework 2 · 2026-12-10 · second re-review (runtime 5deda26)
+- Failing first: 22 new browser cases (11 per role: phone 390x844 mobile UA, PC 1366x900). On 6cd22e7 20/22 FAIL
+  (F3b, which pins that leaving Focus during its Break stays allowed, passes). On 7e86d4a 18/22 FAIL (F3b and SF-2
+  pass there: production has no guard). F1, F2, Q1, Q2 fail on both, for the expected assertion. All 22 PASS on 5deda26.
+  Logs: D:/ChronaSenseQualificationEvidence/20261210-task066-rework2/red-{6cd22e7,7e86d4a}.log.
+- Unit: timer-command + coordinator, accounting-archive-settled, entry-validation (33/33, Break-end Reset action),
+  notification-reliability: 119/119.
+- npm test: exit 0, 2,678 tests, 2,677 pass, 0 fail, 1 skipped. Lint 0 errors (176 warnings: baseline 173 + 3
+  `no-undef` for page globals read from focus-mode.js, the file's existing pattern). www/ parity OK.
+- Mandatory accounting suite (MANDATORY_SPECS, 4 workers): 612 passed, `required 612` judge exit 0.
+- Cross-device acceptance: 18/18, `acceptance 18` judge exit 0, 0 gaps; all five gates MET (C1-2 x2, C1-5, C1-7 x2).
+- Phone fixture (4:05): 50/50 at 4 workers.
+- Rendered check (ui-design tier 1): the refusal toast with "Stop without logging" at 390x844 and 1366x900, and the
+  idle refusal at 390x844: text wraps inside the screen, action reachable, contrast unchanged (existing toast tokens).
+  Screenshots: 20261210-task066-rework2/shot-*.png. UI quick checks: pass (the action is the existing text-button
+  toast pattern, like Undo; its touch target is unchanged from that pattern).
+- Release pins (5deda26): web ef1898b2…, bundle 0845aee4…, rules 93f0a774… unchanged; the same method reproduces
+  6cd22e7's 8c343344… / b735ff2f….

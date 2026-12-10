@@ -6591,3 +6591,26 @@ risks:
   runtime, and passes 20/20 retained. The full spec has 0 failures outside the recorded baseline.
 - tests/accounting-storage-durability.spec.js also calls `holdEvaluates`. Hosted CI 48536556484 hit the same artifact once
   in "failed capture shows the actual count…" (10/10 locally before the change; whole spec 7/7 after).
+
+## TASK-066 rework 2 · 2026-12-10 · second re-review (MF-A, owner decision on idle starts, SF-1..SF-4, nits)
+- 275e3e4 (tests first): 11 cases for each of the phone and PC roles in tests/accounting-stale-command.spec.js
+  (F1, F2, F3, F3b, Q1, Q2, Q3, SF-1, SF-2, SF-3, SF-4); entry-validation asserts the Break-end refusal action.
+- 5deda26 (fix), index.html, focus-mode.js, style.css, root and www/:
+  - MF-A: `enter-focus`, `focus-exit` (work phase) and `focus-skip-break` join `ACCOUNTING_CLOCK_CHANGES`;
+    `accountingClockFloor` and `accountingClockFrameOf` know the Focus phase anchors. Entering Focus behind the running
+    block's floor is refused; leaving Focus behind its start is refused with the plain toast (never discarded), and
+    `exitFocusConfirm` keeps that toast. Leaving during the Break writes no time and stays allowed.
+    `endPomodoroBreak` does not start the automatic next round behind the floor (the Break still ends; toast).
+  - Owner decision 2026-12-10: `ACCOUNTING_IDLE_STARTS` + `accountingIdleClockFloor`: an idle Start, Switch, "Same as
+    last" that starts the timer, Away or Focus start is refused behind the newest timer-written entry of the same day
+    (any device; capped at its own `updatedAt` + 60 s; this device's unconfirmed, non-held captures included).
+    `captureOrdinaryTimer('start')` checks it at the press; staged idle starts are re-checked at send time.
+  - SF-2: `accountingClockEntryEnd` (timer-written only, write-time capped) for the in-session floor too.
+  - SF-1: the coordinator's send-time clock check runs only when no other device overtook the timer
+    (`accountingPeerOvertook`), unless the command is rebased and will be sent.
+  - SF-3: own clock-behind hold toast. SF-4: a refused Break end offers "Stop without logging" (Reset).
+  - Messages name both times. `.toast` wraps inside the screen (max-width 100vw − 32px), so long messages and their
+    action stay readable and reachable on a phone. `?v=20261210-task066r2` on style.css and focus-mode.js.
+  - Nits: `stopRemoteSession` also refuses behind the owner's last ping; `_accountingBackupFailure` is per account.
+- Docs/pins commit: MANDATORY_COUNT 612; release pins web ef1898b2…, bundle 0845aee4…, rules 93f0a774… unchanged;
+  CODEMAP, DECISIONS #50 "Rework 2", STATUS, TASKS.

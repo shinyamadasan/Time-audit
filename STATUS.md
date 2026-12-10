@@ -5,6 +5,17 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-10 — TASK-066 rework 2 in review (Focus clock guard, idle Start refused; still ships with TASK-065)
+
+- Second re-review (`D:/ChronaSenseQualificationEvidence/20261210-rereview-066b/`) returned one must-fix: the Focus
+  transitions bypassed the shared clock guard. Fixed, with the open owner question answered (REFUSE an idle Start/Away
+  behind the newest timer-written entry, narrow floor) and SF-1..SF-4. See DECISIONS #50 "Rework 2".
+- Head of `task-066-quick-save-clock-auto-recovery`: tests 275e3e4, fix 5deda26, then docs/pins. TASK-066 `review`.
+- **Ship together** still applies (below). **Rollback risk** grows: 7e86d4a also brings back the Focus and idle-Start
+  overlaps (F1/F2/Q1/Q2), which are production bugs today.
+- Not in this task: P1 (Away after a ping drops the start of the block, pre-existing; needs its own task).
+- Nothing merged or deployed; `main` unchanged.
+
 ## 2026-12-09 — TASK-065 + TASK-066 ship together (backwards-clock rework in review)
 
 - **Ship together.** TASK-065 (M2 self-recovery, held `approved` with nits) and TASK-066 must be released together. Merge

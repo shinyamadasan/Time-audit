@@ -26,7 +26,9 @@ env:
   # unclassified automatic log + 7e86d4a rollback; clock-behind Stop held + rollback + Archive), plus 21 TASK-066
   # re-review cases: the shared clock guard (Switch, mid-block Switch, Break, Away start/zero-length/end, late ping,
   # send-time ping, held clock-behind Stop archived once its session ended, Undo) for the phone and PC roles (20) and
-  # the plain message when the on-device backup is unavailable (1).
+  # the plain message when the on-device backup is unavailable (1), plus 22 TASK-066 rework-2 cases for the phone and PC
+  # roles: Focus under the clock guard (enter, exit, Skip/next round, exit during the Break), idle Start/Away/"Same as
+  # last" and an offline idle Start refused behind the last timer entry, and re-review SF-1..SF-4.
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -41,7 +43,7 @@ env:
     tests/legacy-second-device-sync.spec.js
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
-  MANDATORY_COUNT: 590
+  MANDATORY_COUNT: 612
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -67,8 +69,10 @@ env:
   # TASK-066 re-review rework (82538f1): index.html, timer-command.js, accounting-command.js (+ ?v= 20261209-task066r on
   # the two scripts), root and www/; was web f40cae46..., bundle 2ad7875d... at ff14225 (same method reproduces both).
   # Rules unchanged.
-  RELEASE_WEB_TREE: 8c343344299798388281d5816596d0edb93941e53cae228ce4bcd848aeaf1351
-  RELEASE_BUNDLE_TREE: b735ff2fcd205cb15f5599a6da623f7359bdc628d0247131a5708e291c11472c
+  # TASK-066 rework 2 (5deda26): index.html, focus-mode.js, style.css (+ ?v= 20261210-task066r2 on the last two), root
+  # and www/; was web 8c343344..., bundle b735ff2f... at 6cd22e7 (same method reproduces both). Rules unchanged.
+  RELEASE_WEB_TREE: ef1898b20b6284398038b268a5274e46fe0816adde0d5007a69fa49ce63a7d63
+  RELEASE_BUNDLE_TREE: 0845aee440478d035ccd6137ec6f3e856f3cd693189c13de6105144c187677f1
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

@@ -122,8 +122,20 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   - `timer-command.js`: `CLOCK_REASONS` adds both reasons; `settleHeld(op, R, land)` via `recover(op, R, { held: true })`
     archives a held clock-behind ping, or Stop whose session ended and whose span R already holds
     (`held-session-ended` / `held-clock-ping`); `accounting-command.js` `reclassifyHeld` calls it.
-  - index.html `retainAccountingOriginal` (~3186) records `_accountingBackupFailure`; `renderTimeAckStatus` shows
-    `ACCOUNTING_BACKUP_UNAVAILABLE_TEXT` and withholds the backed-up Keep server version while it is set.
+  - index.html `retainAccountingOriginal` (~3186) records `_accountingBackupFailure` (per account since rework 2:
+    `accountingBackupFailed()`); `renderTimeAckStatus` shows `ACCOUNTING_BACKUP_UNAVAILABLE_TEXT` and withholds the
+    backed-up Keep server version while it is set.
+  - (rework 2, 2026-12-10) same block (~4091–4235): `ACCOUNTING_CLOCK_CHANGES` adds `enter-focus`, `focus-exit` (work
+    phase only), `focus-skip-break`; `ACCOUNTING_IDLE_STARTS`, `ACCOUNTING_CLOCK_GRACE_MS`,
+    `accountingClockEntryEnd(entry)` (timer-written entries only, capped at `updatedAt` + grace),
+    `accountingIdleClockFloor(lists, at)`, `accountingClockIdle`, `accountingClockStarts`, `accountingPendingEntries`,
+    `_accountingClockRefusalDetail` / `_accountingClockRefusals` (message times; Focus exit toast);
+    `accountingClockFloor` and `accountingClockFrameOf` know Focus anchors; `showAccountingClockBehind(verb, detail,
+    actions)`. `accountingPeerOvertook(operation, raw, history)` (next to `rebaseAccountingInput`) gates the
+    send-time check in the coordinator's `prepare`. `captureOrdinaryTimer('start')` refuses an idle Start;
+    `endBreak` offers "Stop without logging"; `stopRemoteSession` also refuses behind `blockStartTime`.
+    focus-mode.js: `endPomodoroBreak` drops the automatic next round behind the floor; `exitFocusConfirm` keeps the
+    clock toast.
 - Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and
   rollback against 7e86d4a served from git; `MF1`–`MF6` and `SF` rework regressions, `M2_RUNTIME_REF=<ref>` serves
   another ref's runtime to prove they fail there); `tests/accounting-superseded-start.spec.js` runs with the kill switch.

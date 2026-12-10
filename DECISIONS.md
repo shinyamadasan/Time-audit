@@ -1270,4 +1270,20 @@ If the archive copy cannot be verified, nothing changes and `verdictOf` is reset
 
 **Release.** TASK-065 and TASK-066 ship together, and STATUS.md records it. A rollback to 7e86d4a brings back the Quick Save 45→42 bug and every backwards-clock path above. 7e86d4a reads the new records (held, superseded `held-session-ended` / `held-clock-ping`) as before and sends nothing for them.
 
+**Rework 2 after the second independent re-review (December 10, 2026).** The review (D:/ChronaSenseQualificationEvidence/20261210-rereview-066b) found that the Focus transitions still bypassed the guard, and the owner answered the open question (refuse).
+
+- **Focus is under the same guard (MF-A).**
+  - `enter-focus`, `focus-exit` and `focus-skip-break` are clock changes.
+  - The floor of a Focus frame is its phase start (`pomodoroPhaseStartedAt` / `focusStartTime`), plus any timer-written entry that runs past it; the server's view (`accountingClockFrameOf`) carries the same Focus anchors.
+  - Entering Focus behind the running block's floor is refused at the press, like Switch. Leaving Focus in a work phase behind its start is refused with the plain toast instead of being discarded (the "Focus can't end until your time is confirmed" toast no longer replaces it). The work phase still ends on its own.
+  - Leaving Focus during its Break writes no time and sets no anchor, like Reset, so it is not refused (no trap).
+  - The automatic next round at the end of a Focus Break is not started when the clock is behind the Break start or the newest Focus entry: the Break ends (no time), no round starts, and a plain toast says so. Skip Break behind it is refused.
+- **Idle Start behind the last entry is refused (owner decision 2026-12-10, re-review §7).** A Start with nothing running (Start, Switch or "Same as last" that starts the timer, Away, Focus start) is refused at the press when the device clock is behind the *idle floor*: the newest end of an entry a timer path wrote (not `retro`, not `scheduledAutoLog`, not browser usage), from any device, on the same day as the press, each end capped at its own write time (`updatedAt`) plus 60 s. Entries this device captured but the server has not confirmed (not held) count too, so an offline Start after an offline Stop is covered. Nothing is captured; the toast names both times ("This device shows 4:42, but your last entry ends at 4:45"). It works once the clock passes the floor. Staged idle starts are checked again at send time against R; the ordinary Start is checked at the press only (its send-time CAS basis is this device's own lineage).
+- **The in-session floor uses the same entry rule (SF-2).** A typed entry for later today (retro), or a record whose end is past its own write time, no longer makes a correct clock look behind.
+- **Send-time check only when no other device overtook (SF-1).** For a staged command, the send-time clock check runs only when the server timer was not written by another device since the command's basis (`TimerCommand.peerOvertook`), unless the command is being rebased and will be sent. Otherwise the existing classification applies ("the timer changed on another device").
+- **Messages (SF-3, SF-4).** This device's own Stop held as clock-behind says so. A refused Break end offers "Stop without logging" (Reset, which writes no time); the Break UI has no Stop.
+- **Nits.** The one-press remote Stop is also refused at the press behind the owner's last ping (`blockStartTime`); the backup-unavailable line is per account.
+
+**Known limits, updated.** Limit 2 above (idle starts) is closed by the idle floor. Its costs, accepted: a peer whose clock ran fast blocks a correct device's idle Start until its entry end (bounded by the skew, as limit 1); a timer-written entry without `updatedAt` counts at its own end; the floor is per local date, so a clock behind across midnight compares with that earlier date only; an ordinary Start pressed offline is not re-checked against a peer's entry that arrives before it is sent. P1 (Away after a ping uses `blockStartTime`) is still outside this task.
+
 ---

@@ -3821,10 +3821,18 @@ rework (2026-12-09, independent re-review CHANGES REQUIRED, D:/ChronaSenseQualif
   - 82538f1 cache tokens; 1604f5c pins (590)/DECISIONS/CODEMAP/STATUS (ship together); then unit harness fixes.
   - Local: npm test 2,678/2,677 pass/0 fail/1 skipped; mandatory 590/590 and acceptance 18/18 (judges exit 0); phone
     fixture 50/50. TASK-065 code unchanged (e6e9bdd, hosted CI 48303349353 success).
-open-question (owner, not blocking the review): should a Start or an Away pressed with no session running be refused
-  when the device clock is behind the previous session's last confirmed entry? Today it is not (DECISIONS #50 limit 2).
-  Options: (a) leave as is; (b) per-device clock high-water mark; (c) behind the newest entry anywhere (refuses a correct
-  device after a fast-clock peer or a manual entry for later today).
+open-question (resolved 2026-12-10, orchestrator decision relayed in the rework-2 brief): REFUSE, against the narrow
+  floor of the second re-review §7 (newest end of a timer-written entry, any device, same day, capped at its own write
+  time + small grace). Implemented in rework 2.
+rework 2 (2026-12-10, second re-review CHANGES REQUIRED, D:/ChronaSenseQualificationEvidence/20261210-rereview-066b/):
+  - Tests first 275e3e4: 22 phone+PC cases (F1, F2, F3, F3b, Q1-Q3, SF-1..SF-4); red 20/22 on 6cd22e7, 18/22 on 7e86d4a.
+  - 5deda26: MF-A (Focus enter/exit/Skip/next round under the shared guard; exit refused, never discarded; exit during
+    the Break allowed), idle Start floor (owner decision), SF-1 (peer-overtaken press not "clock behind"), SF-2
+    (timer-written, write-time-capped floor), SF-3 (own hold toast), SF-4 ("Stop without logging"), toasts wrap on
+    phones, nits (remote Stop vs last ping; backup line per account).
+  - Local: npm test 2,678/2,677 pass/0 fail/1 skipped; mandatory 612/612 and acceptance 18/18 (judges exit 0); phone
+    fixture 50/50; lint 0 errors; parity OK; pins web ef1898b2…, bundle 0845aee4…, rules unchanged.
+    Evidence: D:/ChronaSenseQualificationEvidence/20261209-task066/BUILD_EVIDENCE.md ("Rework 2").
 
 <!-- Paste new tasks above this line. -->
 
