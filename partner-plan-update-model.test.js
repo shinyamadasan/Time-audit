@@ -7,6 +7,7 @@ import './meal-ready-food.js';
 import './household-my-day-model.js';
 import { buildSharedPayload, validateSharedPayload } from './shared-accountability-model.js';
 import { buildPartnerViewProjection, validatePartnerViewProjection } from './partner-view-model.js';
+import { foldFencedItems } from './plan-item-origin.js';
 import { buildPartnerPlanUpdate, isPlanUpdateCurrent, partnerViewAlreadyShows, planUpdateDateKey, samePlanUpdateContent,
   validatePartnerPlanUpdate, MAX_PLAN_UPDATE_TASKS } from './partner-plan-update-model.js';
 
@@ -54,19 +55,21 @@ test('builder: an allowlist of plan facts — id, title, done, HH:MM when; never
   }
 });
 
-test('sharing off: top priorities only, at most 3 (the summary card\'s privacy belt), even if the node lies', () => {
-  const update = build({ dailyTasksShared: false });
-  assert.deepEqual(update.tasks.map(t => t.id), ['p1', 'p2', 'p3']);
-  assert.ok(!JSON.stringify(update).includes('Read a chapter'), 'a secondary task never leaves the account');
+test('sharing off: NO planUpdate at all (rework decision) — no rows, no item id leaves the account', () => {
+  for (const dailyTasksShared of [false, undefined, 'true', 1]) assert.equal(build({ dailyTasksShared }), null, String(dailyTasksShared));
+  // A priorities-only node written by the first build (or forged) is ignored by every viewer, never cut down and shown.
   const forged = JSON.parse(JSON.stringify(build()));
-  forged.dailyTasksShared = false; // a not-shared node carrying the whole list is cut back to the belt on read
-  assert.equal(wire(forged).tasks.length, 3);
-  assert.equal(build({ dailyTasksShared: 'true' }).dailyTasksShared, false, 'only an explicit true is consent');
+  forged.dailyTasksShared = false;
+  assert.equal(validatePartnerPlanUpdate(forged), null);
+  assert.equal(card(appNode({ planUpdate: forged })).state, 'stale', 'the card keeps the app\'s own state');
+  const quietApp = appNode({ dateKey: TODAY, updatedAt: NOW_MS - 1000, dailyTasks: null, planUpdate: forged });
+  assert.equal(card(quietApp).state, 'not-shared', 'never flips between priority rows and the not-sharing message');
 });
 
 test('validator: missing, wrong schema, bad zone/date/stamps or tasks shape → null; empty list survives RTDB as []', () => {
   for (const bad of [null, undefined, 'x', [], { ...build(), schemaVersion: 2 }, { ...build(), timezone: 'Mars/Base' }, { ...build(), dateKey: 'today' },
-    { ...build(), updatedAt: '1' }, { ...build(), basedOn: null }, { ...build(), dailyTasksShared: 1 }, { ...build(), tasks: { a: 1 } }]) {
+    { ...build(), updatedAt: '1' }, { ...build(), updatedAt: 0 }, { ...build(), updatedAt: Infinity }, { ...build(), basedOn: null },
+    { ...build(), dailyTasksShared: 1 }, { ...build(), dailyTasksShared: false }, { ...build(), tasks: { a: 1 } }]) {
     assert.equal(validatePartnerPlanUpdate(bad), null, JSON.stringify(bad));
   }
   assert.deepEqual(wire(build({ items: [] })).tasks, []);
@@ -86,13 +89,24 @@ test('currency: current only for the VIEWER-computed publisher day AND bound to 
   assert.ok(isPlanUpdateCurrent(wire(build({ basedOn: 0 })), { summaryUpdatedAt: null, nowMs: NOW_MS }));
 });
 
+test('clock guard (rework #5): a planUpdate stamped far in the future is rejected like the app\'s publisher.updatedAt', () => {
+  const ahead = ms => wire(build({ updatedAt: NOW_MS + ms }));
+  assert.ok(isPlanUpdateCurrent(ahead(5 * 60_000), { summaryUpdatedAt: APP_AT, nowMs: NOW_MS }), 'within the same 5-minute allowance');
+  assert.ok(!isPlanUpdateCurrent(ahead(5 * 60_000 + 1), { summaryUpdatedAt: APP_AT, nowMs: NOW_MS }));
+  assert.ok(!isPlanUpdateCurrent(ahead(3 * 86_400_000), { summaryUpdatedAt: APP_AT, nowMs: NOW_MS }));
+  assert.ok(!isPlanUpdateCurrent({ ...wire(build()), updatedAt: NaN }, { summaryUpdatedAt: APP_AT, nowMs: NOW_MS }), 'non-finite, even unvalidated');
+  // The card falls back to the app's own state; it never says "Plan updated: in 3 days".
+  const skewed = appNode({ planUpdate: build({ updatedAt: NOW_MS + 3 * 86_400_000 }) });
+  assert.equal(card(skewed).state, 'stale');
+  assert.equal(card(skewed).source, undefined);
+});
+
 test('viewer: an MCP plan over a 4-day-old app publish shows Planned/Done rows and no time or progress claim', () => {
   const stale = appNode();
   assert.equal(card(stale).state, 'stale', 'before: the owner report');
   const view = card(appNode({ planUpdate: build() }));
   assert.equal(view.state, 'ready');
   assert.equal(view.source, 'plan-update');
-  assert.equal(view.scope, 'daily');
   assert.equal(view.name, 'Alyssa');
   assert.equal(view.updatedAt, NOW_MS - 60_000);
   assert.deepEqual(view.items.map(i => `${i.title}|${i.when}|${i.status}`), ['Pick up groceries|17:00|Planned', 'Finish the presentation||Done',
@@ -101,10 +115,7 @@ test('viewer: an MCP plan over a 4-day-old app publish shows Planned/Done rows a
   assert.ok(!view.items.some(i => i.title === 'Old task'), 'the previous list is never shown');
 });
 
-test('viewer: sharing off → priorities-only rows; viewer on a different day → stale; newer app publish → app view', () => {
-  const quiet = card(appNode({ planUpdate: build({ dailyTasksShared: false }) }));
-  assert.equal(quiet.scope, 'priorities');
-  assert.deepEqual(quiet.items.map(i => i.id), ['p1', 'p2', 'p3']);
+test('viewer: viewer on a different day → stale; newer app publish → app view', () => {
   assert.equal(card(appNode({ planUpdate: build() }), { nowMs: NOW_MS + 86_400_000 }).state, 'stale');
   // The app published after the Function computed this update: the app's own projection is shown, not planUpdate.
   const newer = appNode({ dateKey: TODAY, updatedAt: NOW_MS - 1000, dailyTasks: [{ id: 'p1', title: 'Pick up groceries', done: false, statusLabel: 'In progress' }],
@@ -147,10 +158,35 @@ test('server dedupe helpers: an app view already showing the plan, and an identi
   assert.ok(!partnerViewAlreadyShows(update, buildPartnerViewProjection({ dateKey: '2026-12-06', priorities: [], dailyTasks: update.tasks })));
   assert.ok(!partnerViewAlreadyShows(update, buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks: update.tasks.slice(1) })));
   assert.ok(!partnerViewAlreadyShows(update, buildPartnerViewProjection({ dateKey: TODAY, priorities: [] })), 'not shared there, shared here');
-  const quiet = build({ dailyTasksShared: false });
-  const prioView = buildPartnerViewProjection({ dateKey: TODAY, priorities: quiet.tasks.map(t => ({ title: t.title, done: t.done, plannedTime: t.when, statusLabel: 'Logged' })) });
-  assert.ok(partnerViewAlreadyShows(quiet, JSON.parse(JSON.stringify(prioView))));
-  assert.ok(!partnerViewAlreadyShows(quiet, null));
+  assert.ok(!partnerViewAlreadyShows(update, null));
+  assert.ok(partnerViewAlreadyShows(build({ items: [] }), JSON.parse(JSON.stringify(buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks: [] })))),
+    'an empty list the app also shows as empty is already shown (RTDB drops the empty array)');
+  // A changed field on one item is a difference: done, title and when are each compared.
+  for (const change of [{ done: true }, { title: 'Pick up milk' }, { when: '18:00' }]) {
+    const tasks = update.tasks.map((t, i) => (i === 0 ? { ...t, ...change } : t));
+    assert.ok(!partnerViewAlreadyShows(update, buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks: tasks })), JSON.stringify(change));
+  }
   assert.ok(samePlanUpdateContent(wire(build()), wire(build({ updatedAt: NOW_MS }))), 'updatedAt alone is not a change');
   assert.ok(!samePlanUpdateContent(wire(build()), wire(build({ basedOn: APP_AT + 1 }))));
+});
+
+test('MF-2: "already shown" is a set keyed by id, not an order — the app folds Claude/MCP items in sorted by id', () => {
+  // The server reads record order (app items, then fenced items appended); the open app folds the fence in and sorts
+  // every item by id (plan-item-origin.js foldFencedItems), so an Action API item (api1_…) comes FIRST there.
+  const record = [{ id: 'p1', task: 'Pick up groceries', done: false, kind: 'priority' }, { id: 't1', task: 'Read a chapter', done: false, kind: 'task' }];
+  const fence = { id: 'api1_e2e0a1b2-0000-4000-8000-000000000001', task: 'Groceries run', done: false,
+    actionOrigin: { version: 1 } };
+  const serverOrder = [...record, fence];
+  const clientOrder = foldFencedItems(record, [fence], (a) => a).items;
+  assert.notDeepEqual(clientOrder.map(i => i.id), serverOrder.map(i => i.id), 'the two orders really differ');
+  const update = build({ items: serverOrder });
+  const appView = JSON.parse(JSON.stringify(buildPartnerViewProjection({ dateKey: TODAY, priorities: [],
+    dailyTasks: clientOrder.map(i => ({ id: i.id, title: i.task, done: i.done === true, statusLabel: i.id === 'p1' ? 'In progress' : 'Not started' })) })));
+  assert.ok(partnerViewAlreadyShows(update, appView), 'the live app already shows exactly this plan: no planUpdate');
+  // The card therefore keeps the app's "In progress" and no "Progress appears…" line (the app view is used).
+  const live = appNode({ dateKey: TODAY, updatedAt: NOW_MS - 1000,
+    dailyTasks: clientOrder.map(i => ({ id: i.id, title: i.task, done: false, statusLabel: i.id === 'p1' ? 'In progress' : 'Not started' })) });
+  const view = card(live);
+  assert.equal(view.source, undefined);
+  assert.equal(view.items.find(i => i.id === 'p1').status, 'In progress');
 });

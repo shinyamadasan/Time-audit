@@ -271,6 +271,39 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
       const idToken = await idTokens.getIdToken(identity.firebaseUid);
       return putIfMatch(ownPartnerNodeUrl(identity, 'shared', idToken), shared, etag, 'shared');
     },
+    /** TASK-067 rework (review MF-1): REMOVE `planUpdate` from the caller's own `/shared` with ONE atomic
+     *  compare-and-set, conditional on the exact node read. It takes that node as read (it must hold a planUpdate)
+     *  and writes back every other key unchanged; a node that held only a planUpdate becomes absent (PUT null).
+     *  @returns {Promise<'written'|'changed'>} */
+    async removeOwnPlanUpdateIfMatch(identity, shared, etag) {
+      if (typeof etag !== 'string' || !etag || !shared || typeof shared !== 'object' || Array.isArray(shared)
+        || !Object.hasOwn(shared, 'planUpdate')) {
+        throw new AuthorityBoundaryViolation('planUpdate removal requires the node read, holding a planUpdate, and its ETag');
+      }
+      const { planUpdate: _removed, ...rest } = shared;
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return putIfMatch(ownPartnerNodeUrl(identity, 'shared', idToken), Object.keys(rest).length ? rest : null, etag, 'shared');
+    },
+    /** TASK-067 rework (review cost): the same user-scoped domain for ONE request, minting the ordinary owner token
+     *  (no action claim) once and reusing it for every later ordinary-owner call of that request: the plan command
+     *  and its partner refresh then cost one mint, not one per read. Action-claim tokens are never cached: each is
+     *  still minted for its own one write. A failed mint is not cached. Drop the returned object with the request. */
+    withRequestTokenCache() {
+      const owned = new Map();
+      const cached = Object.freeze({
+        getIdToken(firebaseUid, actionId, plan) {
+          if (actionId !== undefined || plan !== undefined) return idTokens.getIdToken(firebaseUid, actionId, plan);
+          let minted = owned.get(firebaseUid);
+          if (!minted) {
+            minted = idTokens.getIdToken(firebaseUid);
+            owned.set(firebaseUid, minted);
+            minted.catch(() => { if (owned.get(firebaseUid) === minted) owned.delete(firebaseUid); });
+          }
+          return minted;
+        },
+      });
+      return createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl, idTokens: cached, timeoutMs });
+    },
     /** TASK-036: the legacy plan record and its ETag, as the ordinary owner (no action claim). */
     async readLegacyPlanWithEtag(identity, dateKey) {
       const idToken = await idTokens.getIdToken(identity.firebaseUid);

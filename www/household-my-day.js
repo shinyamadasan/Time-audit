@@ -381,15 +381,13 @@
       const fromPlan = view.source === 'plan-update';
       stamp(body, fromPlan ? 'Read only · Plan updated: ' : 'Read only · Last shared update: ', view.updatedAt);
       const completed = view.items.filter(item => item.done).length;
-      const noun = fromPlan && view.scope === 'priorities' ? 'top priorities' : 'shared tasks';
-      note(body, `${completed} of ${view.items.length} ${noun} completed.`);
-      if (fromPlan && view.scope === 'priorities') note(body, `${name} shares only their top priorities.`);
+      note(body, `${completed} of ${view.items.length} shared tasks completed.`);
       if (fromPlan) note(body, `Progress appears when ${view.name || 'your partner'} opens ChronaSense.`);
       if (!view.items.length) note(body,'Nothing planned for their current day.');
       const list = node('ul',null,'household-list household-tasks'); body.append(list);
       const completedList = node('details',null,'household-completed'); completedList.append(node('summary',`Completed (${completed})`));
       const doneList = node('ul',null,'household-list household-tasks'); completedList.append(doneList);
-      if (view.items.length && completed === view.items.length) note(body,`All ${noun} completed.`);
+      if (view.items.length && completed === view.items.length) note(body,'All shared tasks completed.');
       for (const item of view.items) {
         const row = taskRow(item.title,`${item.when || 'Anytime'} · ${item.done ? 'Done' : item.status}`, item.done);
         const mark = node('span', item.done ? '✓' : '', 'household-check household-check-static'); mark.setAttribute('aria-hidden','true');

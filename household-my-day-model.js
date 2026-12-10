@@ -23,7 +23,9 @@
    * TASK-067: `update` is the validated PartnerPlanUpdateModel result from the same node's
    * `planUpdate` (a plan-only refresh the Action API writes after a plan change made outside
    * the app). It is used only when it describes the publisher's current day AND was computed
-   * after the app publish beside it; its rows say "Done" or "Planned", never a time or progress.
+   * after the app publish beside it, carries the full daily list (a priorities-only publisher has
+   * none), and its own stamp is sane (isPlanUpdateCurrent: finite, at most 5 min ahead). Its rows
+   * say "Done" or "Planned", never a time or progress.
    */
   function partner({linked, readState, summary, view, update, nowMs}) {
     if (!linked) return fail('not-linked');
@@ -51,7 +53,7 @@
 
   function fromPlanUpdate(update, summary, nowMs) {
     const PU = globalThis.PartnerPlanUpdateModel;
-    if (!object(update) || !PU) return null;
+    if (!object(update) || !PU || update.dailyTasksShared !== true) return null;
     const summaryUpdatedAt = object(summary) && object(summary.publisher) && Number.isFinite(summary.publisher.updatedAt)
       ? summary.publisher.updatedAt : null;
     if (!PU.isPlanUpdateCurrent(update, {summaryUpdatedAt, nowMs})) return null;
@@ -62,8 +64,7 @@
       ids.add(item.id);
     }
     const name = summaryUpdatedAt !== null && text(summary.publisher.displayName, 80) ? summary.publisher.displayName : null;
-    return {state:'ready', source:'plan-update', scope: update.dailyTasksShared === true ? 'daily' : 'priorities',
-      name, updatedAt:update.updatedAt,
+    return {state:'ready', source:'plan-update', name, updatedAt:update.updatedAt,
       items:items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.done ? 'Done' : 'Planned'}))};
   }
 

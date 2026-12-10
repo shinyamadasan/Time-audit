@@ -5,17 +5,19 @@
 // the app (Claude/MCP). The open app's publishSharedAccountability() stays the only writer of the rest of `/shared`
 // and its `.set()` replaces the whole node, so the app's next publish always supersedes (removes) a planUpdate.
 //
-// What it may carry is exactly what the publisher already chose to share in Settings › Partner:
-//   - the full current-day list (id, title, when, done) when `settings.partnerShareDailyTasks === true`;
-//   - otherwise the day's TOP PRIORITIES only, through the same 3-item privacy belt as the summary card.
-// It never carries time, progress, timeline, so-far or tomorrow data: the server cannot know them truthfully.
+// It exists ONLY while the publisher shares the full daily list (Settings › Partner, `partnerShareDailyTasks === true`)
+// and then carries exactly that list (id, title, when, done). A priorities-only publisher gets no planUpdate at all:
+// the card keeps the app's own "not sharing" state, so it never flips between rows and that message (TASK-067 rework,
+// orchestrator decision 2026-12-10), and no item id leaves the account. It never carries time, progress, timeline,
+// so-far or tomorrow data: the server cannot know them truthfully.
 //
 // Pure: no DOM, no Firebase, no clock. Shared byte-identically with functions/shared/ (scripts/functions-shared.mjs).
 // Old viewers never read `planUpdate` (validateSharedPayload / validatePartnerViewProjection allowlist other keys).
 
 export const PLAN_UPDATE_SCHEMA_VERSION = 1;
-export const MAX_PLAN_UPDATE_PRIORITIES = 3; // mirrors MAX_SHARED_PRIORITIES / PLAN_MAX: the same privacy belt
 export const MAX_PLAN_UPDATE_TASKS = 100; // mirrors partner-view-model MAX_DAILY_TASKS
+/** The viewer's clock guard, the same 5 minutes the card applies to the app's `publisher.updatedAt`. */
+export const MAX_PLAN_UPDATE_FUTURE_MS = 5 * 60_000;
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -59,21 +61,17 @@ function cleanTasks(items, limit) {
   return out;
 }
 
-/** The app's own priority/secondary split (index.html planItemKindOf): only `kind: 'task'` is secondary. */
-const isPriority = item => !(item && item.kind === 'task');
-
 /**
  * Builds the exact `planUpdate` payload, field by field. `items` are the CURRENT authoritative day's active plan
- * items in record order ({ id|itemId, task|title, kind, done, when }). `basedOn` is the `publisher.updatedAt` of the
- * app publish this update was computed AFTER (0 when the app has never published). Returns null when the minimum
- * shape is missing, so a broken build can never write a half-formed node.
+ * items ({ id|itemId, task|title, done, when }). `basedOn` is the `publisher.updatedAt` of the app publish this update
+ * was computed AFTER (0 when the app has never published). Returns null when the publisher does not share the full
+ * daily list, or when the minimum shape is missing, so a broken build can never write a half-formed node.
  */
 export function buildPartnerPlanUpdate({ timezone, dateKey, updatedAt, basedOn, dailyTasksShared, items } = {}) {
+  if (dailyTasksShared !== true) return null;
   if (!validTimezone(timezone) || typeof dateKey !== 'string' || !DATE_RE.test(dateKey)) return null;
-  if (!Number.isFinite(updatedAt) || !Number.isFinite(basedOn) || basedOn < 0) return null;
-  const shared = dailyTasksShared === true;
+  if (!Number.isFinite(updatedAt) || updatedAt <= 0 || !Number.isFinite(basedOn) || basedOn < 0) return null;
   const source = (Array.isArray(items) ? items : []).filter(item => object(item) && item.deleted !== true)
-    .filter(item => shared || isPriority(item))
     .map(item => ({ id: item.id ?? item.itemId, title: item.title ?? item.task, done: item.done, when: item.when }));
   const out = {
     schemaVersion: PLAN_UPDATE_SCHEMA_VERSION,
@@ -81,66 +79,74 @@ export function buildPartnerPlanUpdate({ timezone, dateKey, updatedAt, basedOn, 
     dateKey,
     updatedAt: Math.trunc(updatedAt),
     basedOn: Math.trunc(basedOn),
-    dailyTasksShared: shared,
+    dailyTasksShared: true,
   };
-  const tasks = cleanTasks(source, shared ? MAX_PLAN_UPDATE_TASKS : MAX_PLAN_UPDATE_PRIORITIES);
+  const tasks = cleanTasks(source, MAX_PLAN_UPDATE_TASKS);
   if (tasks.length) out.tasks = tasks; // RTDB drops an empty array; the validator reads absence as "nothing planned"
   return out;
 }
 
-/** Re-validates an incoming (untrusted) `planUpdate` node. Returns null when missing or malformed. */
+/** Re-validates an incoming (untrusted) `planUpdate` node. Returns null when missing, malformed, or not a full
+ *  daily list (a priorities-only planUpdate from an earlier build is ignored, never shown). */
 export function validatePartnerPlanUpdate(value) {
   if (!object(value) || value.schemaVersion !== PLAN_UPDATE_SCHEMA_VERSION) return null;
   if (!validTimezone(value.timezone) || typeof value.dateKey !== 'string' || !DATE_RE.test(value.dateKey)) return null;
-  if (!Number.isFinite(value.updatedAt) || !Number.isFinite(value.basedOn) || value.basedOn < 0) return null;
-  if (typeof value.dailyTasksShared !== 'boolean') return null;
+  if (!Number.isFinite(value.updatedAt) || value.updatedAt <= 0 || !Number.isFinite(value.basedOn) || value.basedOn < 0) return null;
+  if (value.dailyTasksShared !== true) return null;
   if (value.tasks !== undefined && !Array.isArray(value.tasks)) return null;
-  const shared = value.dailyTasksShared === true;
   return {
     schemaVersion: PLAN_UPDATE_SCHEMA_VERSION,
     timezone: value.timezone,
     dateKey: value.dateKey,
     updatedAt: Math.trunc(value.updatedAt),
     basedOn: Math.trunc(value.basedOn),
-    dailyTasksShared: shared,
-    tasks: cleanTasks(value.tasks, shared ? MAX_PLAN_UPDATE_TASKS : MAX_PLAN_UPDATE_PRIORITIES),
+    dailyTasksShared: true,
+    tasks: cleanTasks(value.tasks, MAX_PLAN_UPDATE_TASKS),
   };
 }
 
 /**
- * The viewer's gate. A validated planUpdate is used only when BOTH hold:
+ * The viewer's gate. A validated planUpdate is used only when ALL hold:
  *   - it describes the publisher's current day, as the VIEWER computes it now in the publisher's timezone;
  *   - it was computed after the app publish it sits next to: `basedOn` equals that publish's `publisher.updatedAt`
  *     (or 0 when there is no valid app publish). The server reads `/shared` before the plan and writes conditionally
  *     on that read, so the equality proves the plan data is at least as new as the app's projection — without
- *     comparing a server clock with a device clock.
+ *     comparing a server clock with a device clock;
+ *   - its own stamp is a sane time: finite and not more than 5 minutes ahead of the viewer (the card's guard for the
+ *     app's `publisher.updatedAt`). A skewed stamp is rejected, never shown as "Plan updated: in 3 days".
  * `summaryUpdatedAt` is the validated summary's `publisher.updatedAt`, or null when the summary is absent/invalid.
  */
 export function isPlanUpdateCurrent(update, { summaryUpdatedAt = null, nowMs } = {}) {
   if (!object(update) || !Number.isFinite(nowMs)) return false;
+  if (!Number.isFinite(update.updatedAt) || update.updatedAt <= 0 || update.updatedAt > nowMs + MAX_PLAN_UPDATE_FUTURE_MS) return false;
   const expectedBase = Number.isFinite(summaryUpdatedAt) ? Math.trunc(summaryUpdatedAt) : 0;
   if (update.basedOn !== expectedBase) return false;
   try { return planUpdateDateKey(nowMs, update.timezone) === update.dateKey; } catch { return false; }
 }
 
+/** One task's comparable content (title, done, when) — the fields a planUpdate row shows. */
+const taskContent = task => JSON.stringify([task.title, task.done, task.when || '']);
+
+/** The same set of tasks, keyed by id, regardless of order: the app folds fenced (Claude/MCP) items in by id, so its
+ *  published order can differ from the server's record order for the very same plan (TASK-067 review MF-2). */
+function sameTaskSet(a, b) {
+  if (a.length !== b.length) return false;
+  const byId = new Map(a.map(task => [task.id, taskContent(task)]));
+  return b.every(task => byId.get(task.id) === taskContent(task));
+}
+
 /**
  * Server dedupe: does the app-published `partnerView` (raw, untrusted) already show exactly what this update would?
- * Then nothing is written, so a live app's richer labels ("In progress", "Logged") are never shadowed.
+ * Then a planUpdate would only shadow a live app's richer labels ("In progress", "Logged"), so the server writes none
+ * and REMOVES any it wrote before (TASK-067 review MF-1). Compared as a set keyed by id, never by order (MF-2).
  */
 export function partnerViewAlreadyShows(update, rawPartnerView) {
-  if (!object(update) || !object(rawPartnerView) || !object(rawPartnerView.today)) return false;
+  if (!object(update) || update.dailyTasksShared !== true) return false;
+  if (!object(rawPartnerView) || !object(rawPartnerView.today)) return false;
   const today = rawPartnerView.today;
-  if (today.dateKey !== update.dateKey) return false;
-  const tasks = update.tasks || [];
-  if (update.dailyTasksShared) {
-    if (today.dailyTasksShared !== true) return false;
-    const published = cleanTasks(today.dailyTasks == null ? [] : today.dailyTasks, MAX_PLAN_UPDATE_TASKS);
-    return JSON.stringify(published) === JSON.stringify(tasks);
-  }
-  if (today.dailyTasksShared === true) return false;
-  const priorities = (Array.isArray(today.priorities) ? today.priorities : []).slice(0, MAX_PLAN_UPDATE_PRIORITIES);
-  const key = list => JSON.stringify(list.map(p => [cleanText(p.title, 200), p.done === true, TIME_RE.test(cleanText(p.when ?? p.plannedTime, 5)) ? cleanText(p.when ?? p.plannedTime, 5) : '']));
-  return key(priorities) === key(tasks);
+  if (today.dateKey !== update.dateKey || today.dailyTasksShared !== true) return false;
+  const published = cleanTasks(today.dailyTasks == null ? [] : today.dailyTasks, MAX_PLAN_UPDATE_TASKS);
+  return sameTaskSet(published, update.tasks || []);
 }
 
 /** Server dedupe: the same content as an existing planUpdate bound to the same app publish (updatedAt ignored). */
@@ -151,7 +157,7 @@ export function samePlanUpdateContent(a, b) {
 }
 
 const api = {
-  PLAN_UPDATE_SCHEMA_VERSION, MAX_PLAN_UPDATE_PRIORITIES, MAX_PLAN_UPDATE_TASKS, planUpdateDateKey,
+  PLAN_UPDATE_SCHEMA_VERSION, MAX_PLAN_UPDATE_TASKS, MAX_PLAN_UPDATE_FUTURE_MS, planUpdateDateKey,
   buildPartnerPlanUpdate, validatePartnerPlanUpdate, isPlanUpdateCurrent, partnerViewAlreadyShows, samePlanUpdateContent,
 };
 globalThis.PartnerPlanUpdateModel = api;

@@ -8,11 +8,14 @@ import { randomUUID } from 'node:crypto';
 import { COMMAND_PATH } from '../src/action-api.js';
 import { actionActorRef } from '../src/envelope.js';
 import { ApiError } from '../src/errors.js';
-import { appPublishedAt, MAX_ATTEMPTS, refreshPartnerPlanUpdate } from '../src/partner-plan-update.js';
+import { appPublishedAt, MAX_ATTEMPTS, refreshPartnerPlanUpdate, refreshPartnerPlanUpdateWithin } from '../src/partner-plan-update.js';
 import { createUserScopedRtdb } from '../src/user-scoped-rtdb.js';
 import { isPlanUpdateCurrent, validatePartnerPlanUpdate } from '../shared/partner-plan-update-model.js';
 import { addCalendarDays, localPlanDate } from '../shared/plan-tomorrow-model.js';
-import { NOW_MS, OWNER, harness, signedRequest } from './support.js';
+import { createActionApiHandler } from '../src/action-api.js';
+import { createNonceStore } from '../src/nonce-store.js';
+import { createReceiptStore } from '../src/receipts.js';
+import { KEYS, NOW_MS, OWNER, fakeInfra, harness, signedRequest } from './support.js';
 
 const ZONE = 'Asia/Manila';
 const TODAY = localPlanDate(NOW_MS, ZONE);
@@ -42,7 +45,7 @@ const legacyItems = [
 
 /** The caller's room + own `/shared` + own partner link, with RTDB ETag semantics on `/shared`. */
 function partnerDomain({ room = {}, shared = appPublish(), partner = 'partnerUid9', hooks = {}, sharing = true } = {}) {
-  const state = { room: { settings: { timezone: ZONE, partnerShareDailyTasks: sharing }, plans: { [TODAY]: { items: legacyItems } }, ...room },
+  const state = { room: { settings: { timezone: ZONE, partnerShareDailyTasks: sharing }, plans: { [TODAY]: { items: structuredClone(legacyItems) } }, ...room },
     shared: structuredClone(shared), version: 1, writes: 0, sharedReads: 0 };
   const own = identity => assert.deepEqual([identity.firebaseUid, identity.roomId], [ME.firebaseUid, ME.roomId], 'every call is the bound caller, never a request parameter');
   const etag = () => (state.shared === null ? 'null_etag' : `s${state.version}`);
@@ -59,6 +62,15 @@ function partnerDomain({ room = {}, shared = appPublish(), partner = 'partnerUid
       own(identity);
       if (tag !== etag()) return 'changed';
       state.shared = JSON.parse(JSON.stringify(next)); state.version++; state.writes++;
+      return 'written';
+    },
+    /** The transport's removal: the node as read minus planUpdate, conditional on the same ETag. */
+    async removeOwnPlanUpdateIfMatch(identity, read, tag) {
+      own(identity);
+      assert.ok(Object.hasOwn(read, 'planUpdate'), 'only a node holding a planUpdate is ever cleared');
+      if (tag !== etag()) return 'changed';
+      const { planUpdate: _gone, ...rest } = structuredClone(read);
+      state.shared = Object.keys(rest).length ? rest : null; state.version++; state.writes++; state.clears = (state.clears || 0) + 1;
       return 'written';
     },
     /** The open app's `.set()`: replaces the whole node (and so removes any planUpdate). */
@@ -81,16 +93,25 @@ test('MCP plan → planUpdate with the full current-day list (sharing on), bound
   assert.ok(!JSON.stringify(planUpdate).match(/soFar|timeline|deepMin|statusLabel|In progress|Logged|tomorrow/), 'never time, progress or tomorrow');
 });
 
-test('sharing off → top priorities only, through the 3-item belt; secondary tasks never leave the account', async () => {
+test('sharing off → NO planUpdate (rework decision): no write, no plan read, and an earlier planUpdate is removed', async () => {
   const domain = partnerDomain({ sharing: false });
-  assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS }), 'written');
-  assert.equal(domain.shared.planUpdate.dailyTasksShared, false);
-  assert.deepEqual(domain.shared.planUpdate.tasks.map(t => t.title), ['Pick up groceries', 'Finish the presentation', 'Book the vet']);
-  assert.ok(!JSON.stringify(domain.shared).includes('Read a chapter') && !JSON.stringify(domain.shared).includes('Pay rent'));
+  const reads = [];
+  const read = domain.readRoomCollection;
+  domain.readRoomCollection = async (identity, name) => { reads.push(name); return read(identity, name); };
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS }), 'not-shared');
+  assert.equal(domain.writes, 0);
+  assert.deepEqual(reads, ['settings'], 'a priorities-only publisher costs no plan read');
+  assert.ok(!JSON.stringify(domain.shared).includes('Read a chapter') && !JSON.stringify(domain.shared).includes('p1'));
   // A missing consent setting is "off", exactly like the client (settings.partnerShareDailyTasks === true).
   const unset = partnerDomain({ room: { settings: { timezone: ZONE } } });
-  await refreshPartnerPlanUpdate(ME, { domain: unset, now: () => NOW_MS });
-  assert.equal(unset.shared.planUpdate.dailyTasksShared, false);
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain: unset, now: () => NOW_MS }), 'not-shared');
+  assert.equal(unset.shared.planUpdate, undefined);
+  // Sharing turned off after a planUpdate was written: the next refresh removes it, keeping every app key.
+  const turnedOff = partnerDomain();
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain: turnedOff, now: () => NOW_MS }), 'written');
+  turnedOff.room.settings.partnerShareDailyTasks = false;
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain: turnedOff, now: () => NOW_MS + 1000 }), 'cleared');
+  assert.deepEqual(turnedOff.shared, appPublish(), 'the node is exactly the app publish again');
 });
 
 test('no linked partner → nothing is written (data minimization, as on the client)', async () => {
@@ -108,15 +129,70 @@ test('a live app already showing this plan → nothing written, so its richer la
   const domain = partnerDomain({ shared: appPublish({ updatedAt: NOW_MS - 60_000, dateKey: TODAY, dailyTasks }) });
   assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS }), 'unchanged');
   assert.equal(domain.writes, 0);
-  // Priorities-only publisher: the same rule over the summary priorities.
-  const priorities = legacyItems.slice(0, 3).map(i => ({ title: i.task, done: i.done === true, plannedTime: i.when, statusLabel: 'Logged' }));
-  const quiet = partnerDomain({ sharing: false, shared: appPublish({ updatedAt: NOW_MS - 60_000, dateKey: TODAY, priorities }) });
-  assert.equal(await refreshPartnerPlanUpdate(ME, { domain: quiet, now: () => NOW_MS }), 'unchanged');
+  // MF-2: the open app publishes the same plan in ITS order (fenced items folded in by id): still already shown.
+  const reordered = partnerDomain({ shared: appPublish({ updatedAt: NOW_MS - 60_000, dateKey: TODAY, dailyTasks: [...dailyTasks].reverse() }) });
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain: reordered, now: () => NOW_MS }), 'unchanged');
+  assert.equal(reordered.writes, 0);
   // An identical planUpdate already bound to the same publish is not rewritten either.
   const twice = partnerDomain();
   await refreshPartnerPlanUpdate(ME, { domain: twice, now: () => NOW_MS });
   assert.equal(await refreshPartnerPlanUpdate(ME, { domain: twice, now: () => NOW_MS + 5000 }), 'unchanged');
   assert.equal(twice.writes, 1);
+});
+
+/** MF-1 sequences over a CURRENT app publish of today's list: change via MCP (planUpdate written), then change back to
+ *  exactly what the app published. The stale planUpdate must go, or the partner sees "Done"/a deleted task. */
+for (const order of ['record', 'app-id-order']) {
+  test(`MF-1: done → undone removes the stale planUpdate (app list in ${order})`, async () => {
+    const base = legacyItems.filter(i => !i.deleted).map(i => ({ id: i.id, title: i.task, done: i.done === true, ...(i.when ? { when: i.when } : {}) }));
+    const published = order === 'record' ? base : [...base].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const domain = partnerDomain({ shared: appPublish({ updatedAt: NOW_MS - 3600_000, dateKey: TODAY, dailyTasks: published }) });
+    const vet = domain.room.plans[TODAY].items.find(i => i.id === 'p3');
+    vet.done = true;
+    assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS }), 'written');
+    assert.equal(domain.shared.planUpdate.tasks.find(t => t.id === 'p3').done, true);
+    vet.done = false;
+    assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS + 1000 }), 'cleared');
+    assert.equal(domain.shared.planUpdate, undefined, 'no false "Done" stays on the partner card');
+    assert.deepEqual(domain.shared, appPublish({ updatedAt: NOW_MS - 3600_000, dateKey: TODAY, dailyTasks: published }));
+    assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS + 2000 }), 'unchanged', 'then quiet');
+  });
+
+  test(`MF-1: add → delete removes the stale planUpdate (app list in ${order})`, async () => {
+    const base = legacyItems.filter(i => !i.deleted).map(i => ({ id: i.id, title: i.task, done: i.done === true, ...(i.when ? { when: i.when } : {}) }));
+    const published = order === 'record' ? base : [...base].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const domain = partnerDomain({ shared: appPublish({ updatedAt: NOW_MS - 3600_000, dateKey: TODAY, dailyTasks: published }) });
+    domain.room.plans[TODAY].items.push({ id: 'x1', task: 'Surprise party plan', kind: 'task', done: false });
+    assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS }), 'written');
+    assert.ok(JSON.stringify(domain.shared.planUpdate).includes('Surprise party plan'));
+    domain.room.plans[TODAY].items.at(-1).deleted = true;
+    assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS + 1000 }), 'cleared');
+    assert.ok(!JSON.stringify(domain.shared).includes('Surprise party plan'), 'a deleted task never stays visible to the partner');
+  });
+}
+
+test('MF-1, priorities-only publisher: an earlier planUpdate is removed whatever the plan does', async () => {
+  // E.g. written while sharing was on, or by the first build's priorities mode (a validated reader ignores that one).
+  const legacyPriorities = { schemaVersion: 1, timezone: ZONE, dateKey: TODAY, updatedAt: NOW_MS - 1000, basedOn: APP_AT, dailyTasksShared: false,
+    tasks: [{ id: 'p1', title: 'Pick up groceries', done: true }] };
+  const domain = partnerDomain({ sharing: false, shared: { ...appPublish(), planUpdate: legacyPriorities } });
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS }), 'cleared');
+  assert.deepEqual(domain.shared, appPublish());
+  // A node that held ONLY a planUpdate (never published by the app) becomes absent.
+  const lone = partnerDomain({ sharing: false, shared: { planUpdate: legacyPriorities } });
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain: lone, now: () => NOW_MS }), 'cleared');
+  assert.equal(lone.shared, null);
+});
+
+test('a removal racing an app publish is never written over it: 412 → re-read → the new publish already lacks planUpdate', async () => {
+  const published = legacyItems.filter(i => !i.deleted).map(i => ({ id: i.id, title: i.task, done: i.done === true, ...(i.when ? { when: i.when } : {}) }));
+  const domain = partnerDomain({ shared: { ...appPublish({ updatedAt: NOW_MS - 3600_000, dateKey: TODAY, dailyTasks: published }),
+    planUpdate: { schemaVersion: 1, timezone: ZONE, dateKey: TODAY, updatedAt: NOW_MS - 10, basedOn: NOW_MS - 3600_000, dailyTasksShared: true, tasks: [] } } });
+  const newer = appPublish({ updatedAt: NOW_MS - 5, dateKey: TODAY, dailyTasks: published });
+  domain.removeOwnPlanUpdateIfMatch = (orig => async (...args) => { if (!domain.raced) { domain.raced = true; domain.appSet(newer); } return orig(...args); })(domain.removeOwnPlanUpdateIfMatch);
+  assert.equal(await refreshPartnerPlanUpdate(ME, { domain, now: () => NOW_MS }), 'unchanged');
+  assert.deepEqual(domain.shared, newer, 'the newer app publish survives byte for byte');
+  assert.equal(domain.writes, 0);
 });
 
 test('concurrent app publish: never overwritten; the retry binds to the newer publish and reads the plan after it', async () => {
@@ -162,7 +238,7 @@ test('the dateKey is the app\'s own: the calendar date in the account timezone (
 });
 
 test('a malformed or unsupported account is never guessed: no timezone or no domain support writes nothing', async () => {
-  const noZone = partnerDomain({ room: { settings: {} } });
+  const noZone = partnerDomain({ room: { settings: { partnerShareDailyTasks: true } } });
   await assert.rejects(refreshPartnerPlanUpdate(ME, { domain: noZone, now: () => NOW_MS }), error => error instanceof ApiError);
   assert.equal(noZone.writes, 0);
   assert.equal(await refreshPartnerPlanUpdate(ME, { domain: { readRoomCollection: async () => null }, now: () => NOW_MS }), 'unsupported');
@@ -257,4 +333,100 @@ test('Action API: a refresh failure never changes the command\'s outcome (APPLIE
   assert.equal(quiet.sharedReads, 0);
   // Reads never refresh.
   assert.ok(!refusedRun.logs.some(l => l.event === 'partner-plan-update'));
+});
+
+// ── TASK-067 rework: removal transport, one owner token per request, one deadline ──
+test('transport: removing planUpdate is one conditional PUT of the node as read minus planUpdate (null when nothing else)', async () => {
+  const { calls, fetch } = recordingFetch();
+  const rtdb = createUserScopedRtdb({ databaseUrl: 'https://db.example', fetch, idTokens: { getIdToken: async () => 'owner-token' } });
+  const read = { schemaVersion: 1, publisher: { updatedAt: 5 }, planUpdate: { schemaVersion: 1 } };
+  assert.equal(await rtdb.removeOwnPlanUpdateIfMatch(ME, read, 'e1'), 'written');
+  assert.equal(await rtdb.removeOwnPlanUpdateIfMatch(ME, { planUpdate: { schemaVersion: 1 } }, 'e2'), 'written');
+  assert.deepEqual(calls.map(c => [c.method, c.url.pathname, c.headers['if-match'], c.body]), [
+    ['PUT', `/uid_${ME.firebaseUid}/shared.json`, 'e1', JSON.stringify({ schemaVersion: 1, publisher: { updatedAt: 5 } })],
+    ['PUT', `/uid_${ME.firebaseUid}/shared.json`, 'e2', 'null']]);
+  assert.ok(read.planUpdate, 'the caller\'s node object is not mutated');
+  for (const [node, tag] of [[read, ''], [read, undefined], [{ publisher: {} }, 'e1'], [null, 'e1'], [[], 'e1']]) {
+    await assert.rejects(rtdb.removeOwnPlanUpdateIfMatch(ME, node, tag), { name: 'AuthorityBoundaryViolation' }, 'never a blind or no-op write');
+  }
+  await assert.rejects(rtdb.removeOwnPlanUpdateIfMatch({ firebaseUid: 'victim', roomId: `uid_${ME.firebaseUid}` }, read, 'e1'), { name: 'AuthorityBoundaryViolation' });
+  const raced = createUserScopedRtdb({ databaseUrl: 'https://db.example', fetch: recordingFetch({ PUT: 412 }).fetch, idTokens: { getIdToken: async () => 't' } });
+  assert.equal(await raced.removeOwnPlanUpdateIfMatch(ME, read, 'e1'), 'changed');
+});
+
+test('transport: a request-scoped domain mints the ordinary owner token ONCE; action-claim tokens are never cached', async () => {
+  const { calls, fetch } = recordingFetch();
+  const minted = [];
+  let failNext = false;
+  const idTokens = { async getIdToken(...args) {
+    minted.push(args);
+    if (failNext) { failNext = false; throw new ApiError('RETRYABLE_TRANSPORT', 'x', { reason: 'custom-token' }); }
+    return `token-${minted.length}`;
+  } };
+  const base = createUserScopedRtdb({ databaseUrl: 'https://db.example', fetch, idTokens });
+  const scoped = base.withRequestTokenCache();
+  await Promise.all([scoped.readOwnPartnerLink(ME), scoped.readOwnSharedWithEtag(ME), scoped.readRoomCollection(ME, 'settings')]);
+  await scoped.readRoomCollection(ME, 'plans');
+  assert.deepEqual(minted, [[ME.firebaseUid]], 'one mint for four ordinary-owner reads, even concurrent ones');
+  assert.ok(calls.every(c => c.url.searchParams.get('auth') === 'token-1'));
+  await scoped.readCapture(ME, 'bdc1_550e8400-e29b-41d4-a716-446655440000').catch(() => {});
+  assert.equal(minted.length, 1);
+  // An action-claim mint goes straight to the provider every time.
+  const actionId = 'act1_550e8400-e29b-41d4-a716-446655440000';
+  const record = { id: `api1_${actionId.slice(5)}`, creationActionId: actionId };
+  const plan = `cal1:${TODAY}`;
+  await scoped.createPlanItemIfAbsent(ME, plan, record.id, actionId, record).catch(() => {});
+  await scoped.createPlanItemIfAbsent(ME, plan, record.id, actionId, record).catch(() => {});
+  assert.deepEqual(minted.slice(1).map(args => args.length), [3, 3], 'each claim-bearing write mints its own token');
+  // The base domain is unchanged (one mint per call), and a failed mint is not cached.
+  await base.readOwnPartnerLink(ME); await base.readOwnPartnerLink(ME);
+  assert.equal(minted.length, 5);
+  const fresh = base.withRequestTokenCache();
+  failNext = true;
+  await assert.rejects(fresh.readOwnPartnerLink(ME), error => error.reason === 'custom-token');
+  await fresh.readOwnPartnerLink(ME);
+  await fresh.readOwnPartnerLink(ME);
+  assert.equal(minted.length, 7, 'the failed mint is retried once, then cached');
+});
+
+test('deadline: a refresh slower than its budget resolves "timeout" and never writes afterwards', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const domain = partnerDomain();
+  const read = domain.readRoomCollection;
+  domain.readRoomCollection = async (identity, name) => { await gate; return read(identity, name); };
+  const started = Date.now();
+  assert.equal(await refreshPartnerPlanUpdateWithin(ME, { domain, now: () => NOW_MS, budgetMs: 50 }), 'timeout');
+  assert.ok(Date.now() - started < 1000);
+  release();
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(domain.writes, 0, 'past the deadline nothing is written');
+  assert.equal(domain.shared.planUpdate, undefined);
+  // A refresh within budget is unaffected.
+  assert.equal(await refreshPartnerPlanUpdateWithin(ME, { domain: partnerDomain(), now: () => NOW_MS, budgetMs: 2000 }), 'written');
+});
+
+test('Action API: a hung refresh never holds the command — it answers at the deadline, logs "timeout", result unchanged', async () => {
+  const domain = calendarDomain();
+  domain.readOwnSharedWithEtag = () => new Promise(() => {}); // never answers
+  const logs = [];
+  const handle = createActionApiHandler({ keys: KEYS, owner: OWNER, nonces: createNonceStore({ infra: fakeInfra() }),
+    receipts: createReceiptStore({ infra: fakeInfra() }), domain, now: () => NOW_MS, log: entry => logs.push(entry), refreshBudgetMs: 60 });
+  const started = Date.now();
+  const response = await handle(createRequest(TODAY));
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(response.body.result.idempotentReplay, false);
+  assert.ok(Date.now() - started < 1500);
+  assert.deepEqual(logs.filter(l => l.event.startsWith('partner-plan-update')).map(l => [l.event, l.outcome]), [['partner-plan-update', 'timeout']]);
+});
+
+test('Action API: the command and its refresh share ONE request-scoped domain (one owner mint per request)', async () => {
+  const domain = calendarDomain();
+  let scopedCalls = 0;
+  domain.withRequestTokenCache = () => { scopedCalls++; return domain; };
+  const h = harness({ domain });
+  const response = await h.handle(createRequest(TODAY));
+  assert.equal(response.status, 200, JSON.stringify(response.body));
+  assert.equal(scopedCalls, 1, 'one request-scoped domain per plan command');
+  assert.equal(domain.shared.planUpdate.tasks.length, 1);
 });

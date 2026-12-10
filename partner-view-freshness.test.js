@@ -59,9 +59,12 @@ test('fix: exactly one Action API source addresses /shared (the caller\'s own no
   const outside = urls.filter(url => !/^rooms\/\$\{identity\.roomId\}\//.test(url));
   assert.deepEqual(outside, ['uid_${identity.firebaseUid}/${node}.json'], 'the bound UID\'s own node, never a request value');
   assert.match(rtdb, /\['partnerUid', 'shared'\]\.includes\(node\)/, 'and only partnerUid (read) or shared');
-  // The one caller that writes it is the plan refresh, which only ADDS planUpdate (putOwnSharedIfMatch requires one).
-  const callers = serverSources.filter(file => /putOwnSharedIfMatch\(/.test(lf(file))).map(file => path.basename(file)).sort();
-  assert.deepEqual(callers, ['partner-plan-update.js', 'user-scoped-rtdb.js']);
+  // The one caller that writes it is the plan refresh, which only ADDS planUpdate (putOwnSharedIfMatch requires one)
+  // or REMOVES it (removeOwnPlanUpdateIfMatch requires the node read to hold one): it never changes another key.
+  for (const writer of [/putOwnSharedIfMatch\(/, /removeOwnPlanUpdateIfMatch\(/]) {
+    const callers = serverSources.filter(file => writer.test(lf(file))).map(file => path.basename(file)).sort();
+    assert.deepEqual(callers, ['partner-plan-update.js', 'user-scoped-rtdb.js'], String(writer));
+  }
 });
 
 test('root cause: the open app\'s publishSharedAccountability() is the only writer of /shared', () => {

@@ -20,7 +20,7 @@ import { getBrainDump } from './brain-dump-query.js';
 import { createBrainDumpAction } from './brain-dump-action.js';
 import { createPlanAction } from './plan-create-action.js';
 import { mutatePlanAction } from './plan-mutation-action.js';
-import { PLAN_REFRESH_KINDS, refreshPartnerPlanUpdate } from './partner-plan-update.js';
+import { PLAN_REFRESH_KINDS, REFRESH_BUDGET_MS, refreshPartnerPlanUpdateWithin } from './partner-plan-update.js';
 import { getToday, getPlan, getItem, getIntelligence } from './read-queries.js';
 import { ApiError, errorBody } from './errors.js';
 import { bindIdentity, requireScope } from './identity.js';
@@ -44,10 +44,12 @@ const COMMANDS = Object.freeze({ brain_dump_add: createBrainDumpAction, plan_cre
  *          receipts?:ReturnType<import('./receipts.js').createReceiptStore>,
  *          domain:{readRoomCollection(identity:object, collection:string):Promise<unknown>,
  *            createCaptureIfAbsent?:Function, readCapture?:Function, createPlanItemIfAbsent?:Function, readPlanItem?:Function},
- *          now?:()=>number, log?:(entry:object)=>void}} deps
+ *          now?:()=>number, log?:(entry:object)=>void, refreshBudgetMs?:number}} deps  `refreshBudgetMs`: the TASK-067
+ *          partner refresh's whole budget (default REFRESH_BUDGET_MS; tests shorten it)
  * @returns {(request:{method:string, path:string, rawHeaders:string[], rawBody:Uint8Array}) => Promise<{status:number, body:object, payload:string, reason:string}>}  `payload` is the exact JSON text to send
  */
-export function createActionApiHandler({ keys, owner, nonces, receipts, domain, now = Date.now, log = () => {} }) {
+export function createActionApiHandler({ keys, owner, nonces, receipts, domain, now = Date.now, log = () => {},
+  refreshBudgetMs = REFRESH_BUDGET_MS }) {
   return async function handle(request) {
     let requestId = null;
     try {
@@ -62,12 +64,17 @@ export function createActionApiHandler({ keys, owner, nonces, receipts, domain, 
       await nonces.claim(SERVICE_IDENTITY, requestId, nowMs);
       // Bounded retention sweep; best-effort, it never decides the outcome of this request.
       nonces.sweepExpired(SERVICE_IDENTITY, nowMs).catch(() => log({ event: 'nonce-sweep-failed', requestId }));
+      // TASK-067: a plan command and its partner refresh share ONE request-scoped domain, so the ordinary owner token
+      // is minted once for both (user-scoped-rtdb.js withRequestTokenCache), not once per read.
+      const refreshes = isCommand && PLAN_REFRESH_KINDS.includes(query.kind);
+      const scoped = refreshes && typeof domain.withRequestTokenCache === 'function' ? domain.withRequestTokenCache() : domain;
       const { result, authority } = isCommand
-        ? await COMMANDS[query.kind](identity, { command: query, domain, receipts, attemptId: requestId, nowMs })
+        ? await COMMANDS[query.kind](identity, { command: query, domain: scoped, receipts, attemptId: requestId, nowMs })
         : await QUERIES[query.kind](identity, { domain, nowMs, parameters: query.parameters });
-      if (isCommand && PLAN_REFRESH_KINDS.includes(query.kind)) {
+      if (refreshes) {
         try {
-          log({ event: 'partner-plan-update', outcome: await refreshPartnerPlanUpdate(identity, { domain, now }), requestId });
+          // One deadline for the whole refresh (REFRESH_BUDGET_MS): past it the command answers; 'timeout' is logged.
+          log({ event: 'partner-plan-update', outcome: await refreshPartnerPlanUpdateWithin(identity, { domain: scoped, now, budgetMs: refreshBudgetMs }), requestId });
         } catch (error) {
           // Codes only. The plan write already succeeded; the app's next publish carries the change regardless.
           log({ event: 'partner-plan-update-failed', reason: error?.reason || error?.name || 'error', requestId });
