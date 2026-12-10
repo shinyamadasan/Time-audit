@@ -117,6 +117,9 @@ function harness() {
   vm.runInContext('var _accountingClockRefusalDetail = null, _accountingClockRefusals = 0;', context);
   context.localTime = ts => new Date(ts).toISOString().slice(11, 16);
   context.showActionToast = (text, actions) => { context.toastActions = actions; context.showToast(text); };
+  // TASK-069: the producer's confirmed-hydration gate and confirmed-coverage check (exercised in the browser spec).
+  context.scheduledAutoLogReady = () => context.autoLogReady !== false;
+  context.scheduledSlotConfirmedCovered = () => context.autoLogCovered === true;
   for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockEntryEnd', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog']) {
     vm.runInContext(fn(index, name), context);
   }
@@ -157,6 +160,23 @@ test('actual scheduled auto-log producer keeps its deterministic ID and does not
   assert.equal(h.writes.length, 1);
   assert.equal(await h.context.autoLogDueTemplates({ notify: false }), false);
   assert.equal(h.writes.length, 1);
+  assert.equal(h.rows().length, 1);
+});
+
+test('TASK-069: the scheduled auto-log producer captures nothing until confirmed time is loaded, or when it is covered', async () => {
+  const h = harness();
+  h.bind('uid_A', []);
+  h.context.settings.templates = [{ id: 'schedule/fixture', activity: 'Synthetic scheduled work', energy: 'deep',
+    enabled: true, autoLog: true, days: [6] }];
+  h.context.templateSlotRange = (_tpl, day) => ({ tsStart: Date.parse(day + 'T01:00:00Z'), tsEnd: Date.parse(day + 'T11:00:00Z') });
+  h.context.autoLogReady = false;
+  assert.equal(await h.context.autoLogDueTemplates({ notify: false }), false);
+  h.context.autoLogReady = true; h.context.autoLogCovered = true;
+  assert.equal(await h.context.autoLogDueTemplates({ notify: false }), false);
+  assert.equal(h.writes.length, 0);
+  assert.equal(h.rows().length, 0);
+  h.context.autoLogCovered = false;
+  assert.equal(await h.context.autoLogDueTemplates({ notify: false }), true);
   assert.equal(h.rows().length, 1);
 });
 

@@ -3219,7 +3219,25 @@ function classifyAccountingCommand(operation, raw, ctx) {
 // TimerCommand.recover): archived automatically only when its time is already confirmed as the same work; held when the
 // clock ran backwards; otherwise unchanged (re-planned, MF6 fallback available).
 function recoverAccountingCommand(operation, raw, ctx) {
-  return TimerCommand.recover(operation, raw, { ...ctx, same: TimeAckCore.same });
+  const verdict = TimerCommand.recover(operation, raw, { ...ctx, same: TimeAckCore.same });
+  if (verdict || ctx?.held || operation?.input?.name !== 'scheduled-log') return verdict;
+  return recoverScheduledLog(operation, raw);
+}
+// TASK-069 (C-1, two devices due at once): a scheduled block sealed against R whose write was overtaken — the same
+// occurrence is now on the server (another device logged, edited or deleted it), or its slot is now covered — is
+// archived through the superseded protocol (exact original read back before the fence; a late landing of its own write
+// is adopted as applied), never left as a blocking `original-source-changed`. Only when it provably never landed.
+function recoverScheduledLog(operation, raw) {
+  const entry = operation.input.observation?.facts?.entry;
+  if (!entry || !operation.proposal) return null;
+  const land = TimerCommand.landing(operation, raw, TimeAckCore.same);
+  if (land.landed !== false) return null;
+  const basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
+  const reason = basis.status === 'found' && basis.record?._csWrite?.operationId !== operation.id ? 'already-logged-by-another-device'
+    : basis.status === 'absent' && scheduledSlotCoveredIn(raw, entry) ? 'scheduled-slot-covered' : null;
+  if (!reason) return null;
+  return { v: TimerCommand.VERSION, outcome: 'superseded', reason, proof: land.proof, span: [entry.tsStart, entry.ts],
+    serverTimer: raw.timer ? { running: !!raw.timer.running, lastTask: raw.timer.lastTask ?? null, taskStartTime: raw.timer.taskStartTime ?? null } : null };
 }
 // A rebase verdict is re-proved here against R before the CAS basis moves (defence in depth; same rule as the classifier).
 function accountingRebaseProven(operation, raw, history) {
@@ -3819,7 +3837,10 @@ async function hydrateAccounting() {
       stuck.has(operation.id) && operation.phase === 'captured' && !operation.dependsOn
       && operation.input.confirmedOnly === true && operation.input.frame && operation.input.sourceCaches
       && !hydrateHasRefs(operation.input.frame) && !hydrateHasRefs(operation.input.sourceCaches));
-    if (!retryBootstrap) return result;
+    if (!retryBootstrap) {
+      if (result) markAccountingConfirmedSync(context, coordinator);
+      return result;
+    }
   }
   const committed = coordinator.snapshot().committed;
   const frame = committed ? null : captureAccountingFrame();
@@ -3832,7 +3853,47 @@ async function hydrateAccounting() {
     confirmedOnly: pending,
     frame: frame ? ref(frame) : null, sourceCaches: committed ? null : ref(Object.fromEntries(
       ['ta3-entries', 'ta3-focus-redemptions', TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer', 'ta3-heartbeat-ts']
-        .map(base => [base, localStorage.getItem(accountLocalKey(base))]))) }));
+        .map(base => [base, localStorage.getItem(accountLocalKey(base))]))) }).then(outcome => {
+    if (outcome?.ownSettled) markAccountingConfirmedSync(context, coordinator);
+    return outcome;
+  }));
+}
+
+// TASK-069 (C-1): a hydrate prepared against a coherent server read and applied in THIS sync generation (this page
+// session, this account) marks the confirmed view as loaded. A committed projection from a previous session is not
+// enough: it is exactly the stale cache the scheduled auto-log must not judge coverage against. The marker carries the
+// sync generation, which every bind/startSync (storage.js) increments, so a new owner or attach needs a new read; a
+// page load starts with none.
+function markAccountingConfirmedSync(context, coordinator) {
+  try {
+    if (!context || !TimeAckCore.same(context, accountingIdentity()) || window._accountingSourcesSeen?.size !== 4) return;
+    if (accountingHydratePending(coordinator, context.owner)) return;
+    window._accountingConfirmedSync = `${context.owner}:${context.generation}`;
+  } catch { return; }
+  // The producer was gated while the read was outstanding; retry it now rather than waiting for the next heartbeat.
+  setTimeout(() => { if (typeof autoLogHeartbeatTick === 'function') autoLogHeartbeatTick(); }, 0);
+}
+function accountingHydratePending(coordinator, owner) {
+  return [...coordinator.snapshot().queue, ...coordinator.captures(owner).map(item => item.captured), ...coordinator.failedCaptures(owner)]
+    .some(operation => operation?.input?.name === 'hydrate-accounting');
+}
+// TASK-069 (C-1): the scheduled auto-log may judge coverage only against confirmed time loaded in this session — every
+// server source seen, no confirmed read outstanding, and a hydrate applied in the current sync generation. Closed ->
+// the producer does nothing; the 60 s heartbeat and the post-hydrate retry run it again (a genuinely uncovered slot
+// is still logged, once: its id is deterministic).
+function scheduledAutoLogReady() {
+  const me = accountingIdentity();
+  if (!me || window._accountingLegacyLoadError || window._accountingSourcesSeen?.size !== 4) return false;
+  if (window._accountingConfirmedSync !== `${me.owner}:${me.generation}`) return false;
+  try {
+    const coordinator = accountingCoordinator();
+    return !!coordinator && !accountingHydratePending(coordinator, me.owner);
+  } catch { return false; }
+}
+// TASK-069: the producer also applies the send-time rule (scheduledSlotCoveredIn: full tracked-work union, or the
+// ≥50% template rule) to this session's confirmed server view, so a covered slot is never even captured.
+function scheduledSlotConfirmedCovered(entry) {
+  return !!globalThis.TimerCommand && scheduledSlotCoveredIn({ entries: _accountingRawEntries || {}, timer: _accountingRawTimer }, entry);
 }
 
 function syncAccountingCompatibility(name, requested = null, requestMatches = true) {
@@ -4728,7 +4789,11 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
     const entry = facts.entry, basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
     if (basis.status === 'unknown') return { status: 'conflict', reason: basis.reason };
     // A block already on the server (logged, edited or deleted there) is the occurrence: keep it as it is.
-    if (basis.status === 'absent' && accountingAutoSettle() && scheduledSlotCoveredIn(raw, entry)) {
+    // TASK-069 (C-1): confirmed time wins at the write boundary regardless of flags. The coverage check on R runs even
+    // with the auto-settle kill switch on (the coordinator then keeps the superseded block as a retained conflict, never
+    // written); if the check cannot run, the block waits, never written blindly.
+    if (basis.status === 'absent' && !globalThis.TimerCommand) return { status: 'wait', reason: 'scheduled-coverage-unavailable' };
+    if (basis.status === 'absent' && scheduledSlotCoveredIn(raw, entry)) {
       return { status: 'superseded', reason: 'scheduled-slot-covered', verdict: { span: [entry.tsStart, entry.ts],
         serverTimer: raw.timer ? { running: !!raw.timer.running, lastTask: raw.timer.lastTask ?? null, taskStartTime: raw.timer.taskStartTime ?? null } : null } };
     }
@@ -14141,6 +14206,7 @@ function autoLogDueTemplates({ notify = true, captureOnly = false } = {}) {
   const todayKey = getDateInTZ(now, tz);
   const candidateKeys = [todayKey, _dateKeyPlusDays(todayKey, -1)];
   const created = [];
+  let ready = null;
 
   for (const tpl of settings.templates) {
     if (!tpl.enabled || !tpl.autoLog) continue;
@@ -14152,6 +14218,11 @@ function autoLogDueTemplates({ notify = true, captureOnly = false } = {}) {
       if (now < range.tsEnd) continue;
       if (running && (taskStartTime || timerStartedAt || now) < range.tsEnd && now > range.tsStart) continue;
       if (templateSlotCovered(tpl, dateKey, range)) continue;
+      // TASK-069 (C-1): nothing is captured until this session has loaded confirmed time (see scheduledAutoLogReady).
+      if (!captureOnly) {
+        if (ready === null) ready = scheduledAutoLogReady();
+        if (!ready) return false;
+      }
 
       const label = canonicalizeActivityInput(tpl.activity);
       const entry = {
@@ -14172,6 +14243,7 @@ function autoLogDueTemplates({ notify = true, captureOnly = false } = {}) {
       entry.category = getBucket(entry);
       entry.originalLabel = entry.energy || null;
       validateEntry(entry);
+      if (!captureOnly && scheduledSlotConfirmedCovered(entry)) continue;
       created.push(entry);
     }
   }
@@ -14186,12 +14258,15 @@ async function applyAutoTemplateEntries(created, { notify = true } = {}) {
   const outcomes = await Promise.all(created.map(entry => stageAccountingObservation('scheduled-log', { entry },
     { eventKey: `scheduled:${entry.id}`, at: entry.updatedAt })));
   if (!outcomes.some(Boolean)) return false;
-  created.forEach(entry => getActivityColor(entry.activity));
-  if (notify) {
-    const msg = created.length === 1
-      ? `Auto-logged · ${created[0].activity} · ${fmtDur(created[0].blockIntervalMin)}`
-      : `Auto-logged ${created.length} scheduled blocks`;
-    showUndoToast(msg, created[0].energy);
+  // TASK-069 (C-1): "Auto-logged" only for blocks that are actually in entries after the outcome. A block archived
+  // because its slot was covered shows only its status notice.
+  const logged = created.filter(entry => entries.some(item => !item.deleted && !item.missed && String(item.id) === String(entry.id)));
+  logged.forEach(entry => getActivityColor(entry.activity));
+  if (notify && logged.length) {
+    const msg = logged.length === 1
+      ? `Auto-logged · ${logged[0].activity} · ${fmtDur(logged[0].blockIntervalMin)}`
+      : `Auto-logged ${logged.length} scheduled blocks`;
+    showUndoToast(msg, logged[0].energy);
   }
   return true;
 }
