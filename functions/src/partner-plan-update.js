@@ -23,8 +23,8 @@
 // The app's next full publish `.set()`s `/shared` and so removes any planUpdate as well.
 //
 // Cost (TASK-067 review): after `/shared` and the consent setting, every plan read starts at once (one parallel
-// stage; a priorities-only publisher costs no plan read at all). The Action API hands in a request-scoped domain
-// that mints ONE ordinary owner token for the command and this refresh together, and runs the whole refresh under
+// stage; a priorities-only publisher costs no plan read at all). The Action API runs the command and this refresh in
+// one token scope (withRequestTokenScope: ONE ordinary owner token for both), and runs the whole refresh under
 // one deadline (REFRESH_BUDGET_MS): when it passes, nothing more is written and the command answers. The plan read
 // still loads every day's plan collections: an item's relocation is canonical across days (a stale-plan recovery
 // rewrites only the chosen day), so a single-day read could show an item the app hides.

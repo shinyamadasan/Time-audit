@@ -229,7 +229,7 @@ test('MF-2 (real emulator): an open app publishing the MCP item FIRST, in its id
   const infra = createInfraRtdb({ databaseUrl: emulator.base, namespace: db.name, getAccessToken: async () => 'owner' });
   const quiet = createActionApiHandler({ keys: KEYS, owner: { ownerSubject: 'access-sub-owner-1', ownerFirebaseUid: PUB },
     nonces: createNonceStore({ infra }), receipts: createReceiptStore({ infra }),
-    domain: { ...domain, readOwnPartnerLink: undefined, withRequestTokenCache: undefined }, now: () => NOW_MS });
+    domain: { ...domain, readOwnPartnerLink: undefined }, now: () => NOW_MS });
   assert.equal((await quiet(mcpCreate(ACTION_A, 'Groceries run'))).status, 200);
   // The open app receives the fence, folds it in (sorted by id: api1_… before p…) and publishes before the refresh.
   const clientOrder = await appPublishCurrent(db, { updatedAt: NOW_MS - 1000, labels: { p1: 'In progress' } });
@@ -251,9 +251,10 @@ test('cost (rework #3): one owner token per plan command; plan reads in one para
     const { db, domain } = await setup({ sharing, counter });
     await appPublish(db, appPayload({ dateKey: addCalendarDays(TODAY, -4), updatedAt: APP_AT }));
     const infra = createInfraRtdb({ databaseUrl: emulator.base, namespace: db.name, getAccessToken: async () => 'owner' });
-    const d = { ...domain, ...(scoped ? {} : { withRequestTokenCache: undefined }), ...(refresh ? {} : { readOwnPartnerLink: undefined }) };
+    const d = refresh ? domain : { ...domain, readOwnPartnerLink: undefined };
     const handle = createActionApiHandler({ keys: KEYS, owner: { ownerSubject: 'access-sub-owner-1', ownerFirebaseUid: PUB },
-      nonces: createNonceStore({ infra }), receipts: createReceiptStore({ infra }), domain: d, now: () => NOW_MS });
+      nonces: createNonceStore({ infra }), receipts: createReceiptStore({ infra }), domain: d, now: () => NOW_MS,
+      ...(scoped ? {} : { tokenScope: fn => fn() }) });
     assert.equal((await handle(mcpCreate(`act1_${randomUUID()}`, 'Groceries run'))).status, 200);
     return { fetches: counter.fetches.length, mints: counter.mints, refreshFetches: counter.fetches.filter(f => / \/uid_/.test(f)).length };
   };

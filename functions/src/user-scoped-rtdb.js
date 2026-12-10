@@ -9,6 +9,8 @@
 // There is deliberately NO Admin path here: this module never receives an Admin database or access token, and
 // if the ID token cannot be obtained the operation FAILS. It never falls back to privileged access.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { ApiError, AuthorityBoundaryViolation } from './errors.js';
 import { ACTION_ID, captureIdForAction } from './command-identity.js';
 import { validFirebaseUid } from './identity.js';
@@ -127,8 +129,42 @@ export function createIdTokenProvider({ authAdmin, webApiKey, fetch: fetchImpl =
 /**
  * @param {{databaseUrl:string, namespace?:string, fetch?:typeof fetch, idTokens:{getIdToken(uid:string):Promise<string>}, timeoutMs?:number}} options
  */
-export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl = globalThis.fetch, idTokens, timeoutMs = 10_000 }) {
-  if (!idTokens || typeof idTokens.getIdToken !== 'function') throw new Error('user-scoped RTDB needs an ID-token provider');
+/** TASK-067 rework (review cost): one request's ordinary-owner tokens, per ID-token provider and UID. */
+const requestTokenScope = new AsyncLocalStorage();
+
+/**
+ * Runs `fn` as ONE request: inside it, every user-scoped domain mints the ordinary owner token (no action claim) once
+ * per UID and reuses it for every later ordinary-owner call, so a plan command and its partner refresh cost one mint,
+ * not one per read. Action-claim tokens are never cached: each is still minted for its own one write. A failed mint is
+ * not cached. The cache lives only as long as the request's async context. Because it is keyed in the async context,
+ * not on a domain object, a domain spread or decorated by a caller keeps every one of its own overrides.
+ */
+export function withRequestTokenScope(fn) {
+  return requestTokenScope.run(new Map(), fn);
+}
+
+function requestScopedTokens(provider) {
+  return Object.freeze({
+    getIdToken(...args) {
+      const [firebaseUid, actionId, plan] = args;
+      const scope = requestTokenScope.getStore();
+      if (!scope || actionId !== undefined || plan !== undefined) return provider.getIdToken(...args);
+      let owned = scope.get(provider);
+      if (!owned) scope.set(provider, owned = new Map());
+      let minted = owned.get(firebaseUid);
+      if (!minted) {
+        minted = Promise.resolve().then(() => provider.getIdToken(firebaseUid));
+        owned.set(firebaseUid, minted);
+        minted.catch(() => { if (owned.get(firebaseUid) === minted) owned.delete(firebaseUid); });
+      }
+      return minted;
+    },
+  });
+}
+
+export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl = globalThis.fetch, idTokens: provider, timeoutMs = 10_000 }) {
+  if (!provider || typeof provider.getIdToken !== 'function') throw new Error('user-scoped RTDB needs an ID-token provider');
+  const idTokens = requestScopedTokens(provider);
   function captureUrl(identity, captureId, idToken) {
     if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}`
       || typeof captureId !== 'string' || !/^bdc1_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(captureId)) {
@@ -283,26 +319,6 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
       const { planUpdate: _removed, ...rest } = shared;
       const idToken = await idTokens.getIdToken(identity.firebaseUid);
       return putIfMatch(ownPartnerNodeUrl(identity, 'shared', idToken), Object.keys(rest).length ? rest : null, etag, 'shared');
-    },
-    /** TASK-067 rework (review cost): the same user-scoped domain for ONE request, minting the ordinary owner token
-     *  (no action claim) once and reusing it for every later ordinary-owner call of that request: the plan command
-     *  and its partner refresh then cost one mint, not one per read. Action-claim tokens are never cached: each is
-     *  still minted for its own one write. A failed mint is not cached. Drop the returned object with the request. */
-    withRequestTokenCache() {
-      const owned = new Map();
-      const cached = Object.freeze({
-        getIdToken(firebaseUid, actionId, plan) {
-          if (actionId !== undefined || plan !== undefined) return idTokens.getIdToken(firebaseUid, actionId, plan);
-          let minted = owned.get(firebaseUid);
-          if (!minted) {
-            minted = idTokens.getIdToken(firebaseUid);
-            owned.set(firebaseUid, minted);
-            minted.catch(() => { if (owned.get(firebaseUid) === minted) owned.delete(firebaseUid); });
-          }
-          return minted;
-        },
-      });
-      return createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl, idTokens: cached, timeoutMs });
     },
     /** TASK-036: the legacy plan record and its ETag, as the ordinary owner (no action claim). */
     async readLegacyPlanWithEtag(identity, dateKey) {

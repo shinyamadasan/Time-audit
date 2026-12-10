@@ -9,7 +9,7 @@ import { COMMAND_PATH } from '../src/action-api.js';
 import { actionActorRef } from '../src/envelope.js';
 import { ApiError } from '../src/errors.js';
 import { appPublishedAt, MAX_ATTEMPTS, refreshPartnerPlanUpdate, refreshPartnerPlanUpdateWithin } from '../src/partner-plan-update.js';
-import { createUserScopedRtdb } from '../src/user-scoped-rtdb.js';
+import { createUserScopedRtdb, withRequestTokenScope } from '../src/user-scoped-rtdb.js';
 import { isPlanUpdateCurrent, validatePartnerPlanUpdate } from '../shared/partner-plan-update-model.js';
 import { addCalendarDays, localPlanDate } from '../shared/plan-tomorrow-model.js';
 import { createActionApiHandler } from '../src/action-api.js';
@@ -354,7 +354,7 @@ test('transport: removing planUpdate is one conditional PUT of the node as read 
   assert.equal(await raced.removeOwnPlanUpdateIfMatch(ME, read, 'e1'), 'changed');
 });
 
-test('transport: a request-scoped domain mints the ordinary owner token ONCE; action-claim tokens are never cached', async () => {
+test('transport: inside ONE request scope the ordinary owner token is minted once; claim tokens never cached; overrides kept', async () => {
   const { calls, fetch } = recordingFetch();
   const minted = [];
   let failNext = false;
@@ -363,30 +363,33 @@ test('transport: a request-scoped domain mints the ordinary owner token ONCE; ac
     if (failNext) { failNext = false; throw new ApiError('RETRYABLE_TRANSPORT', 'x', { reason: 'custom-token' }); }
     return `token-${minted.length}`;
   } };
-  const base = createUserScopedRtdb({ databaseUrl: 'https://db.example', fetch, idTokens });
-  const scoped = base.withRequestTokenCache();
-  await Promise.all([scoped.readOwnPartnerLink(ME), scoped.readOwnSharedWithEtag(ME), scoped.readRoomCollection(ME, 'settings')]);
-  await scoped.readRoomCollection(ME, 'plans');
-  assert.deepEqual(minted, [[ME.firebaseUid]], 'one mint for four ordinary-owner reads, even concurrent ones');
-  assert.ok(calls.every(c => c.url.searchParams.get('auth') === 'token-1'));
-  await scoped.readCapture(ME, 'bdc1_550e8400-e29b-41d4-a716-446655440000').catch(() => {});
-  assert.equal(minted.length, 1);
-  // An action-claim mint goes straight to the provider every time.
-  const actionId = 'act1_550e8400-e29b-41d4-a716-446655440000';
-  const record = { id: `api1_${actionId.slice(5)}`, creationActionId: actionId };
-  const plan = `cal1:${TODAY}`;
-  await scoped.createPlanItemIfAbsent(ME, plan, record.id, actionId, record).catch(() => {});
-  await scoped.createPlanItemIfAbsent(ME, plan, record.id, actionId, record).catch(() => {});
-  assert.deepEqual(minted.slice(1).map(args => args.length), [3, 3], 'each claim-bearing write mints its own token');
-  // The base domain is unchanged (one mint per call), and a failed mint is not cached.
-  await base.readOwnPartnerLink(ME); await base.readOwnPartnerLink(ME);
-  assert.equal(minted.length, 5);
-  const fresh = base.withRequestTokenCache();
-  failNext = true;
-  await assert.rejects(fresh.readOwnPartnerLink(ME), error => error.reason === 'custom-token');
-  await fresh.readOwnPartnerLink(ME);
-  await fresh.readOwnPartnerLink(ME);
-  assert.equal(minted.length, 7, 'the failed mint is retried once, then cached');
+  const rtdb = createUserScopedRtdb({ databaseUrl: 'https://db.example', fetch, idTokens });
+  // A caller's decorated copy (as tests and wrappers spread the domain) keeps its override AND the request's token.
+  let overridden = 0;
+  const decorated = { ...rtdb, async readOwnSharedWithEtag(identity) { overridden++; return rtdb.readOwnSharedWithEtag(identity); } };
+  await withRequestTokenScope(async () => {
+    await Promise.all([decorated.readOwnPartnerLink(ME), decorated.readOwnSharedWithEtag(ME), decorated.readRoomCollection(ME, 'settings')]);
+    await decorated.readRoomCollection(ME, 'plans');
+    assert.deepEqual(minted, [[ME.firebaseUid]], 'one mint for four ordinary-owner reads, even concurrent ones');
+    assert.ok(calls.every(c => c.url.searchParams.get('auth') === 'token-1'));
+    // An action-claim mint goes straight to the provider every time.
+    const actionId = 'act1_550e8400-e29b-41d4-a716-446655440000';
+    const record = { id: `api1_${actionId.slice(5)}`, creationActionId: actionId };
+    await rtdb.createPlanItemIfAbsent(ME, `cal1:${TODAY}`, record.id, actionId, record).catch(() => {});
+    await rtdb.createPlanItemIfAbsent(ME, `cal1:${TODAY}`, record.id, actionId, record).catch(() => {});
+    assert.deepEqual(minted.slice(1).map(args => args.length), [3, 3], 'each claim-bearing write mints its own token');
+  });
+  assert.equal(overridden, 1, 'the override ran');
+  // Outside a scope nothing is cached (one mint per call, exactly as before), and a new scope starts empty.
+  await rtdb.readOwnPartnerLink(ME); await rtdb.readOwnPartnerLink(ME);
+  assert.deepEqual(minted.slice(3), [[ME.firebaseUid], [ME.firebaseUid]]);
+  await withRequestTokenScope(async () => {
+    failNext = true;
+    await assert.rejects(rtdb.readOwnPartnerLink(ME), error => error.reason === 'custom-token');
+    await rtdb.readOwnPartnerLink(ME);
+    await rtdb.readOwnPartnerLink(ME);
+  });
+  assert.equal(minted.length, 7, 'a failed mint is not cached: retried once, then reused');
 });
 
 test('deadline: a refresh slower than its budget resolves "timeout" and never writes afterwards', async () => {
@@ -420,13 +423,19 @@ test('Action API: a hung refresh never holds the command — it answers at the d
   assert.deepEqual(logs.filter(l => l.event.startsWith('partner-plan-update')).map(l => [l.event, l.outcome]), [['partner-plan-update', 'timeout']]);
 });
 
-test('Action API: the command and its refresh share ONE request-scoped domain (one owner mint per request)', async () => {
+test('Action API: a plan command and its refresh run inside ONE token scope; a read query does not', async () => {
   const domain = calendarDomain();
-  let scopedCalls = 0;
-  domain.withRequestTokenCache = () => { scopedCalls++; return domain; };
-  const h = harness({ domain });
-  const response = await h.handle(createRequest(TODAY));
+  const scopes = [];
+  const scoped = createActionApiHandler({ keys: KEYS, owner: OWNER, nonces: createNonceStore({ infra: fakeInfra() }),
+    receipts: createReceiptStore({ infra: fakeInfra() }), domain, now: () => NOW_MS,
+    tokenScope: fn => { scopes.push('plan'); return withRequestTokenScope(fn); } });
+  const response = await scoped(createRequest(TODAY));
   assert.equal(response.status, 200, JSON.stringify(response.body));
-  assert.equal(scopedCalls, 1, 'one request-scoped domain per plan command');
+  assert.deepEqual(scopes, ['plan'], 'one scope covers the command and its refresh');
   assert.equal(domain.shared.planUpdate.tasks.length, 1);
+  const readId = randomUUID();
+  const read = await scoped(signedRequest({ requestId: readId, envelope: { contractVersion: 1, requestId: readId, kind: 'get_plan',
+    parameters: { target: { store: 'calendar', id: `cal1:${TODAY}` } } } }));
+  assert.equal(read.status, 200, JSON.stringify(read.body));
+  assert.deepEqual(scopes, ['plan'], 'a read query runs unscoped, exactly as before');
 });
