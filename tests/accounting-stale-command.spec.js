@@ -1579,6 +1579,18 @@ for (const role of [
     await act(page, () => renderTimeAckStatus());
     await expect(page.locator('#accounting-review')).toContainText("was pressed while this device's clock was behind");
     await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toHaveCount(0);
+    // Rollback: 7e86d4a reads the archived record as settled history and sends nothing for it.
+    build = 'old';
+    const sent = [];
+    page.on('request', request => { if (['PATCH', 'PUT'].includes(request.method()) && request.url().includes(`uid_${uid}`)) sent.push(request.postData() || ''); });
+    await page.reload();
+    await page.waitForFunction(() => accountingIdentity() && window._accountingSourcesSeen?.size === 4, null, { timeout: 30000 });
+    await page.evaluate(() => accountingCoordinator().drain());
+    expect(await page.evaluate(() => typeof TimerCommand)).toBe('undefined');
+    expect(await page.evaluate(() => !!window._accountingLegacyLoadError)).toBe(false);
+    expect((await envelope(page)).history.find(op => op.id === stop.id)).toEqual(settled);
+    expect(sent.filter(body => body.includes(stop.id))).toEqual([]);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }]);
   });
 
   test('Undo of the Save with the clock behind still works (user intent): the log is removed and the anchor restored', async ({ page }) => {

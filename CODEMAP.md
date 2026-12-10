@@ -110,6 +110,20 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     sealed `original-source-changed`, refused PATCH); an unverified archive resets `verdictOf` to null (fallback
     stays). index.html: `recoverAccountingCommand` (next to `classifyAccountingCommand`), coordinator wiring,
     `ACCOUNTING_HOLD_TEXT['clock-behind']`, notice text for `unclassified-covered` in `renderAccountingReview`.
+  - (rework after the independent re-review, 2026-12-09) ONE clock guard, index.html just above
+    `stageAccountingChange` (~4085–4158): `ACCOUNTING_CLOCK_CHANGES`, `ACCOUNTING_CLOCK_ANCHORS`,
+    `accountingClockFloor(frame)` (block start, Away/Break start, newest confirmed entry of the running session),
+    `accountingClockFrameOf(raw)` (the server's view), `accountingEntryChanges`, `accountingClockRefusal(name, before,
+    after, at, changes, previous)`, `accountingClockBehindAt(at)`, `showAccountingClockBehind(verb)`. Called by
+    `stageAccountingChange` (refuse at the press), `prepareAccountingObservation` and the coordinator's page `prepare`
+    for staged commands (conflict `clock-behind-recorded-time`), `captureOrdinaryTimer` (Stop / expired Resume:
+    `ordinary-clock-behind`), `_doQuickSave`, `doPing` (silent skip), `endBreak`. Reducers `switchToTask`,
+    `startAway`, `draftAwayEnd` never write an entry ending at or before its start.
+  - `timer-command.js`: `CLOCK_REASONS` adds both reasons; `settleHeld(op, R, land)` via `recover(op, R, { held: true })`
+    archives a held clock-behind ping, or Stop whose session ended and whose span R already holds
+    (`held-session-ended` / `held-clock-ping`); `accounting-command.js` `reclassifyHeld` calls it.
+  - index.html `retainAccountingOriginal` (~3186) records `_accountingBackupFailure`; `renderTimeAckStatus` shows
+    `ACCOUNTING_BACKUP_UNAVAILABLE_TEXT` and withholds the backed-up Keep server version while it is set.
 - Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and
   rollback against 7e86d4a served from git; `MF1`–`MF6` and `SF` rework regressions, `M2_RUNTIME_REF=<ref>` serves
   another ref's runtime to prove they fail there); `tests/accounting-superseded-start.spec.js` runs with the kill switch.

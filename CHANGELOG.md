@@ -6562,3 +6562,24 @@ risks:
   archived automatically; Save at T+42 refused; parent stays 45 min) and "O1 reversed-clock Stop" (held, not a
   blocking conflict); stale-command "MF6 fallback" keeps the fallback covered with an undecided recovery.
 - Pins for ff14225: web f40cae46…, bundle 2ad7875d…, rules 93f0a774… unchanged. MANDATORY_COUNT 569. DECISIONS #50.
+
+### TASK-066 rework — one clock guard for every block path; held clock-behind commands settle themselves (independent re-review 2026-12-09)
+- MF-1 (8807187): index.html `accountingClockRefusal` and its helpers. This is the single guard for Quick Save, Switch,
+  mid-block Switch, Break start, Break end, Away start, Away end, the legacy staged Stop, ping, automatic log and
+  recovery. At the press, a clock behind this session's recorded time is refused with a plain toast and nothing is
+  captured; a ping is skipped silently. Planned against the server, it becomes the conflict
+  `clock-behind-recorded-time`, which is held. The ordinary Stop and an expired Resume are held as
+  `ordinary-clock-behind`. Reducers never write a zero-length or inverted entry. The doPing device guard is unchanged.
+  Tests: 9 cases for the phone and PC roles; all 16 clock cases fail on 1a2a05c and on 7e86d4a; Undo passes everywhere
+  (user intent).
+- SF (aab62c4): `TimerCommand.recover(op, R, { held: true })` and `settleHeld`, called by the coordinator's
+  `reclassifyHeld`. A held clock-behind ping, or Stop whose session ended and whose span R already holds, is archived
+  through the superseded protocol with no taps. New notices: `held-session-ended`, `held-clock-ping`. The existing
+  held-Stop test now expects the automatic archive after roll-forward; a 7e86d4a rollback reads it and sends nothing.
+- SF (f516790): `retainAccountingOriginal` records `_accountingBackupFailure`. While it is set, the status line explains
+  that the on-device backup is unavailable, and the backed-up Keep server version (which needs it) is withheld.
+  `accounting-stale-command` and `zz-takeover-original-device` now call the existing `holdEvaluates` (retained,
+  polled evaluates), the fix for the CDP "Execution context was destroyed" artifact.
+- 82538f1: `?v=20261209-task066r` on `accounting-command.js` and `timer-command.js`; www/ mirrored.
+- Pins for 82538f1: web 8c343344…, bundle b735ff2f…, rules 93f0a774… unchanged. The method reproduces ff14225's
+  pins exactly. MANDATORY_COUNT 590. DECISIONS #50 rework addendum, CODEMAP, STATUS (ship together).

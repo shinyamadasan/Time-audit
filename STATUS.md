@@ -5,6 +5,23 @@ The top entry is the current **working memory** (where we are / next task / bloc
 
 ---
 
+## 2026-12-09 — TASK-065 + TASK-066 ship together (backwards-clock rework in review)
+
+- **Ship together.** TASK-065 (M2 self-recovery, held `approved` with nits) and TASK-066 must be released together. Merge
+  only the TASK-066 head (`task-066-quick-save-clock-auto-recovery`, which contains TASK-065), or merge the two heads
+  together. Never merge `task-065-m2-self-recovery` alone.
+- **Rollback risk.** Rolling back to production `7e86d4a` brings back the Quick Save 45→42 bug (a Save with the device
+  clock behind shortens a confirmed entry). It also brings back every backwards-clock path fixed in the rework:
+  Switch, mid-block Switch, Break, Away start/end and a late ping can write inverted, overlapping or duplicate time.
+  These are production bugs today (DECISIONS #50).
+- TASK-066 rework after the independent re-review (`D:/ChronaSenseQualificationEvidence/20261209-rereview-065-066/`):
+  one shared clock guard; held clock-behind commands settle themselves when that is deterministic; a plain message
+  when the on-device backup is unavailable; retained evaluates in the flaky specs. Evidence:
+  `D:/ChronaSenseQualificationEvidence/20261209-task066/BUILD_EVIDENCE.md` ("Rework").
+- Open owner question (TASK-066): should a Start or Away with no session running be refused when its time is behind
+  the previous session's confirmed end? See DECISIONS #50, known limit 2.
+- Nothing merged or deployed; `main` unchanged.
+
 ## 2026-11-28 — Web-first release ready for owner decision; North Star updated
 
 Owner direction (2026-11-28): ChronaSense is a personal execution system (`docs/PROJECT.md`). Release the existing

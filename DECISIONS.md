@@ -1250,4 +1250,23 @@ If the archive copy cannot be verified, nothing changes and `verdictOf` is reset
 
 **Rollback.** Both outcomes are ordinary M2 records: a superseded history record, or a `hold` on a `replannable:false` conflict. 7e86d4a reads them and sends nothing for them (unit tests and browser rollback tests). The Quick Save fix is local to the page. On 7e86d4a the Quick Save bug returns.
 
+**Rework after the independent re-review (same day): one clock guard for every path.** The review found that only Quick Save and the automatic-log draft were guarded. Switch, mid-block Switch, Break, Away (start and end) and a late ping still wrote inverted entries, moved the block start back, or let a later Away duplicate confirmed time, on this build and on 7e86d4a. The rule is now one function, `accountingClockRefusal`, for every change that ends, starts or moves a block, Away, Break or the ping clock:
+
+- **The floor.** The block start (`taskStartTime`/`blockStartTime`), the Away/Break start, and the end of the newest confirmed entry of the running session (an entry that starts inside the session, before the current anchor, and ends after it).
+- **Refused when** the change's time is behind the floor, it sets an anchor behind the floor (or moves the ping clock back), it writes an entry ending at or before its start, or it pulls an entry's end earlier.
+- **Where.** At the press (`stageAccountingChange`, `doPing`, `endBreak`, Quick Save): nothing is captured and a plain toast says "This device's clock is behind this session's last recorded time, so nothing was changed/logged…". A ping is skipped silently. When the command is planned against the server (observations, and staged commands whose own earlier commands landed since the press), it becomes a `clock-behind-recorded-time` conflict, which `TimerCommand.recover` holds. The ordinary Stop and an expired Resume are held the same way (`ordinary-clock-behind`).
+- **Not clock paths:** Undo (user intent; it restores a recorded cursor), retro and manual edits, Take over, and the TASK-065 one-press Stop, which keeps its own guard.
+- **Reducers** never write a zero-length or inverted entry (Switch, Start Away, End Away).
+
+**Held clock-behind commands settle themselves when that is deterministic** (re-review should-fix). On the read-only re-check of held commands, a clock-behind hold that is proven never landed is archived through the superseded protocol (exact original read back before the fence) when it is a ping (it carries no time), or a Stop whose session the server shows over and whose own span, if any, is already held as confirmed time of the same activity and energy. Anything else stays held for "Archive" / "Log this time".
+
+**The on-device backup.** When the browser cannot keep the backup every automatic change needs first (IndexedDB unavailable, or the copy does not read back), nothing changes, as before. The status line now says why in plain language, and the backed-up "Keep server version" is not offered, because it needs the same backup.
+
+**Known limits, accepted.**
+1. *A device whose clock was ahead.* Its anchors, and a peer's after Take over, are in the future for a correct clock, so that device is refused (or its Stop is held) until its clock passes them. Nothing is lost. Reset stays available because it writes no time.
+2. *Idle starts.* A Start, or an Away started with no session running, is not compared with an entry the previous session already confirmed. Guarding it needs either a per-device clock high-water mark or "behind the newest entry anywhere". The second would refuse a correct device after a peer with a fast clock, or because of a manual entry for later today. That is a product decision (owner question in TASKS.md TASK-066).
+3. *Away after a ping.* Away starts its auto-logged block at `blockStartTime`, which a ping moves to the ping time. This is pre-existing behaviour, independent of the clock, and is reported separately.
+
+**Release.** TASK-065 and TASK-066 ship together, and STATUS.md records it. A rollback to 7e86d4a brings back the Quick Save 45→42 bug and every backwards-clock path above. 7e86d4a reads the new records (held, superseded `held-session-ended` / `held-clock-ping`) as before and sends nothing for them.
+
 ---
