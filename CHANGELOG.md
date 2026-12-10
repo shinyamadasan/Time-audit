@@ -6583,3 +6583,6 @@ risks:
 - 82538f1: `?v=20261209-task066r` on `accounting-command.js` and `timer-command.js`; www/ mirrored.
 - Pins for 82538f1: web 8c343344…, bundle b735ff2f…, rules 93f0a774… unchanged. The method reproduces ff14225's
   pins exactly. MANDATORY_COUNT 590. DECISIONS #50 rework addendum, CODEMAP, STATUS (ship together).
+- Unit harnesses: notification-reliability's vm world stubs the clock guard and gains a behind-clock ping case;
+  entry-validation loads the real guard into endBreak. TASK-026's skewed Break end (resume with no entry) is now refused
+  like every other clock path: the Break stays active until the clock passes its start (DECISIONS #50).

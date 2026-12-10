@@ -108,7 +108,11 @@ function harness() {
   for (const name of ['accountLocalKey', 'setAccountLocal', 'removeAccountLocal', 'bindAccountLocalState', 'persist', 'resolveEntrySync', 'syncEntries']) {
     vm.runInContext(fn(storage, name), context);
   }
-  for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'endBreak', 'quickRetroLog']) {
+  // TASK-066 rework: endBreak runs the real shared clock guard against the fixture's frame.
+  context.captureAccountingFrame = () => clone({ running: context.running, taskStartTime: context.taskStartTime,
+    blockStartTime: context.blockStartTime ?? null, trackingStartedAt: context.trackingStartedAt,
+    awayActive: false, breakActive: context.breakActive, breakStartTs: context.breakStartTs });
+  for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog']) {
     vm.runInContext(fn(index, name), context);
   }
   return {
@@ -292,11 +296,23 @@ test('TASK-026 a normal break keeps its rounded duration and exact interval', as
   assert.equal(h.warnings.length, 0);
 });
 
-test('TASK-026 a clock-skewed break with no positive interval stores no entry but still resumes the timer', async () => {
+// TASK-066 rework (re-review MF-1) supersedes TASK-026's "resume anyway": a Break end earlier than the Break start is
+// refused by the shared clock guard. Nothing is stored, the Break stays active, and it ends normally once the clock is
+// right (DECISIONS #50).
+test('TASK-026/TASK-066 a clock-skewed break end is refused: no entry, the break stays active, and it ends once the clock is right', async () => {
   const h = harness();
+  const toasts = [];
+  h.context.showToast = text => toasts.push(text);
   h.bind('uid_A', []);
+  h.context.running = true;
   h.context.breakActive = true;
   h.context.breakStartTs = NOW + 2000;
+  assert.equal(await h.context.endBreak('uid_A'), false);
+  assert.deepEqual(h.rows(), []);
+  assert.equal(h.context.breakActive, true);
+  assert.equal(h.writes.length, 0);
+  assert.match(toasts.join('\n'), /clock is behind/);
+  h.setNow(NOW + 2000);
   assert.equal(await h.context.endBreak('uid_A'), true);
   assert.deepEqual(h.rows(), []);
   assert.equal(h.context.breakActive, false);

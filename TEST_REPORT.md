@@ -4960,3 +4960,18 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Taps: automatic archive 0; clock-behind hold resolved by Archive 2 (Archive, Confirm archive); MF6 fallback 2.
 - Release pins for ff14225: web f40cae46…, bundle 2ad7875d…, rules 93f0a774… unchanged (release-pins-ff14225.json).
 - Hosted CI: see BUILD_EVIDENCE.md (20261209-task066).
+
+## TASK-066 rework · 2026-12-09 · re-review MF-1, SF 2–5 (runtime 82538f1; head after docs)
+- MF-1 failing first: 18 new browser cases (9 per role: phone 390x844 mobile UA, PC 1366x900). The 16 clock cases
+  FAIL on 1a2a05c and on 7e86d4a (`M2_RUNTIME_REF`); the 2 Undo cases pass everywhere (user intent). Logs:
+  20261209-task066-rework/red-final-on-{1a2a05c,7e86d4a}.log. All 24 TASK-066 browser cases PASS on the head.
+- Unit: timer-command + coordinator 61/61 (+1: two new held reasons, settled held ping/Stop).
+  notification-reliability 18/18 (+1: a ping with the clock behind changes nothing; the vm world stubs the guard).
+  entry-validation 33/33: endBreak runs the real guard; TASK-026's skewed Break end is now refused (DECISIONS #50).
+- npm test: exit 0, 2,678 tests, 2,677 pass, 0 fail, 1 skipped. Lint 0 errors (173 warnings, baseline). www/ parity OK.
+- Mandatory accounting suite (MANDATORY_SPECS, 4 workers): 590 passed, `required 590` judge exit 0.
+- Cross-device acceptance: 18/18, `acceptance 18` judge exit 0. All five gates MET: C1-2 x2, C1-5, C1-7 x2.
+- Phone fixture (4:05): 50/50 at 4 workers.
+- Flake check (SF 3): takeover/ping/Save/Break/Away cases x20 = 340/340, 0 "Execution context was destroyed".
+- Release pins (runtime 82538f1): web 8c343344…, bundle b735ff2f…, rules 93f0a774… unchanged.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261209-task066-rework/.

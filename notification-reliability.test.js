@@ -37,6 +37,7 @@ async function world({pendingReady=false,pendingRegister=false,rejectNotificatio
     totalSecs:60,timerStartedAt:now,remaining:60,blockStartTime:now,pingCount:0,currentState:null,
     blockSegments:[],lastStateChange:now,quiet:false,isInQuietHours:()=>app.quiet,
     accountingPendingStop:()=>false,timerStateOwnedByCurrentAccount:()=>true,
+    clockBehind:false,accountingClockBehindAt:()=>app.clockBehind,
     _accountingNativePingTail:undefined,_accountingNativePingKey:undefined,
     updateRing:()=>{},scheduleNativePing:()=>{},playAlert:()=>{},persist:()=>{},syncTimerState:()=>{},
     clearTimeout:()=>{},followupNotifTimer:null,PING_NOTIF_ID:1001,PING_FOLLOWUP_ID:1002});
@@ -73,6 +74,16 @@ for(const workerFirst of [false,true])test(`one notification per interval with $
     assert.equal(w.notifications.length,interval,'due interval must notify exactly once');
     assert.equal(w.timers.size,1,'next interval must retain its backup');
   }
+});
+
+test('a ping fired with the clock behind the recorded session time changes nothing (TASK-066 rework)',async()=>{
+  const w=await world();w.app.clockBehind=true;w.advance(60000);
+  assert.equal(await w.run('doPing()'),false);
+  assert.equal(w.run('pingCount'),0,'no ping is recorded');
+  assert.equal(w.notifications.length,0,'the page shows no notification');
+  w.app.clockBehind=false;
+  assert.equal(await w.run('doPing()'),true,'with the clock right again the due ping fires');
+  assert.equal(w.run('pingCount'),1);
 });
 
 test('foreground cancellation allows the same session to resume after hiding',async()=>{

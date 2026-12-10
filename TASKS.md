@@ -3812,6 +3812,19 @@ result:
   2026-12-09: c41a524 (a, test first: red on b4332b1 and 7e86d4a, green after), ff14225 (b), 982e6ad (pins 569/docs),
   62a9501 (merge of TASK-065's SF test race fix). Unit 60/60; npm test 2,676/2,675 pass/0 fail/1 skipped; mandatory
   569/569 and acceptance 18/18 (judges exit 0); phone fixture 50/50 at 4 workers. Hosted CI run ids in BUILD_EVIDENCE.
+rework (2026-12-09, independent re-review CHANGES REQUIRED, D:/ChronaSenseQualificationEvidence/20261209-rereview-065-066/):
+  - MF-1 8807187: one shared clock guard (`accountingClockRefusal`) for Quick Save, Switch, mid-block Switch, Break
+    start/end, Away start/end, legacy staged Stop, ping, automatic log, recovery; ordinary Stop/expired Resume held
+    (`ordinary-clock-behind`). 18 phone+PC cases; 16 red on 1a2a05c and 7e86d4a, Undo green everywhere.
+  - SF aab62c4: a held clock-behind ping, or Stop whose session ended and whose span is covered, archives itself.
+  - SF f516790: plain message when the on-device backup is unavailable; `holdEvaluates` in the flaky specs (20x clean).
+  - 82538f1 cache tokens; 1604f5c pins (590)/DECISIONS/CODEMAP/STATUS (ship together); then unit harness fixes.
+  - Local: npm test 2,678/2,677 pass/0 fail/1 skipped; mandatory 590/590 and acceptance 18/18 (judges exit 0); phone
+    fixture 50/50. TASK-065 code unchanged (e6e9bdd, hosted CI 48303349353 success).
+open-question (owner, not blocking the review): should a Start or an Away pressed with no session running be refused
+  when the device clock is behind the previous session's last confirmed entry? Today it is not (DECISIONS #50 limit 2).
+  Options: (a) leave as is; (b) per-device clock high-water mark; (c) behind the newest entry anywhere (refuses a correct
+  device after a fast-clock peer or a manual entry for later today).
 
 <!-- Paste new tasks above this line. -->
 
