@@ -315,7 +315,10 @@
   //   null        everything else, including a command whose own write is or may be on the server.
   // ctx: { same, reason, span, observedAt }.
   const ADDITIVE = ['quick-save', 'automatic-log'];
-  const CLOCK_REASONS = new Set(['observation-end-precedes-source', 'ordinary-end-precedes-start']);
+  // TASK-066 rework: the shared page clock guard (behind the block start, Away/Break start or the newest confirmed entry
+  // of the session) reports 'clock-behind-recorded-time' (staged and observed commands) or 'ordinary-clock-behind'.
+  const CLOCK_REASONS = new Set(['observation-end-precedes-source', 'ordinary-end-precedes-start', 'ordinary-clock-behind',
+    'clock-behind-recorded-time']);
   function addedEntries(op) {
     const input = op.input || {};
     if (input.name === 'automatic-log') { const entry = input.observation?.facts?.entry; return entry ? [entry] : null; }

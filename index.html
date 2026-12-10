@@ -3466,6 +3466,13 @@ function accountingCoordinator() {
       if (input.status) return input;
       if (operation.input.name === 'native-usage' && input.localOnly) return input;
       if (input.conflict) return { status: 'conflict', reason: input.conflict };
+      // TASK-066 rework: a staged clock change is checked again against the server's session (its own earlier
+      // commands may have landed since the press); behind it, it is held, never sent.
+      if (!operation.input.ordinary && !operation.input.observation && !operation.input.remoteStop
+        && accountingClockRefusal(operation.input.name, accountingClockFrameOf(raw), input.after, operation.at,
+          (input.records || []).filter(change => change.store === 'entries'), input.before)) {
+        return { status: 'conflict', reason: 'clock-behind-recorded-time' };
+      }
       if (!operation.input.ordinary && !operation.input.observation && !operation.input.remoteStop && accountingRebaseProven(operation, raw, history)) rebaseAccountingInput(input, raw);
       const { before: localBefore, after, records, timerGuard } = input;
       if (input.name === 'undo') {
@@ -4070,6 +4077,75 @@ function accountingExistingEvent(coordinator, eventKey, onCaptured = null) {
   return null;
 }
 
+// TASK-066 rework (re-review MF-1): ONE clock guard for every change that ends, starts or moves a block, Away, Break or
+// the ping clock. Its time (`at`, the device clock) may not be earlier than what this session already recorded: the
+// block start (taskStartTime/blockStartTime), the Away/Break start, or the end of the newest confirmed entry of the
+// running session. Anchors it sets may not move behind that floor, it never writes an entry ending at or before its
+// start, and it never moves an entry's end earlier. Used at the press (stageAccountingChange, doPing, endBreak) and again
+// when the command is planned against the server (observations and staged commands in the coordinator's prepare), where
+// a violation is a `clock-behind-recorded-time` conflict that TimerCommand.recover holds (durable, visible, never sent,
+// blocks nothing). Undo, retro/manual edits, takeover and one-press Stop (TASK-065, its own guard) are not clock paths.
+const ACCOUNTING_CLOCK_CHANGES = new Set(['quick-save', 'switch-task', 'switch-mid-block', 'start-break', 'start-away',
+  'end-away', 'stop-and-log', 'ping', 'break-end', 'automatic-log', 'recovery']);
+const ACCOUNTING_CLOCK_ANCHORS = ['taskStartTime', 'blockStartTime', 'timerStartedAt', 'awayStartTime', 'breakStartTs'];
+function accountingClockFloor(frame) {
+  if (!frame) return null;
+  const anchors = [];
+  if (frame.running) anchors.push(frame.taskStartTime, frame.blockStartTime);
+  if (frame.awayActive) anchors.push(frame.awayStartTime);
+  if (frame.breakActive) anchors.push(frame.breakStartTs);
+  const times = anchors.filter(Number.isFinite);
+  if (!times.length) return null;
+  const latest = Math.max(...times), sessionStart = frame.running ? frame.trackingStartedAt || frame.taskStartTime : null;
+  if (Number.isFinite(sessionStart)) for (const entry of frame.entries || []) {
+    if (entry && !entry.deleted && !entry.missed && Number.isFinite(entry.tsStart) && Number.isFinite(entry.ts)
+      && entry.tsStart >= sessionStart && entry.tsStart < latest && entry.ts > latest) times.push(entry.ts);
+  }
+  return Math.max(...times);
+}
+// The server's view of the same floor (send-time check of a staged command).
+function accountingClockFrameOf(raw) {
+  const timer = raw?.timer || {}, away = raw?.awayState || {}, pause = raw?.breakState || {};
+  return { running: timer.running === true && timer.mode !== 'focus', taskStartTime: timer.taskStartTime ?? null,
+    blockStartTime: timer.blockStartTime ?? null, trackingStartedAt: timer.trackingStartedAt ?? null,
+    awayActive: away.active === true, awayStartTime: away.startedAt ?? null,
+    breakActive: pause.active === true, breakStartTs: pause.startedAt ?? null,
+    entries: EntryPhysicalKeys.project(raw?.entries || {}).entries };
+}
+function accountingEntryChanges(beforeEntries = [], afterEntries = []) {
+  const previous = new Map((beforeEntries || []).map(entry => [entry.id, entry]));
+  return (afterEntries || []).filter(entry => !TimeAckCore.same(previous.get(entry.id) || null, entry))
+    .map(entry => ({ before: previous.get(entry.id) || null, after: entry }));
+}
+// null when allowed; otherwise why the change is refused. `before`: the frame whose floor applies (the server's at send
+// time); `previous`: the frame the change was made from (an anchor it leaves unchanged is not a move). `changes`:
+// [{ before, after }] entry pairs.
+function accountingClockRefusal(name, before, after, at, changes = [], previous = before) {
+  if (!ACCOUNTING_CLOCK_CHANGES.has(name)) return null;
+  const floor = accountingClockFloor(before);
+  if (floor != null && Number.isFinite(at) && at < floor) return 'clock-behind-recorded-time';
+  for (const field of ACCOUNTING_CLOCK_ANCHORS) {
+    const value = after?.[field];
+    if (!Number.isFinite(value) || value === previous?.[field]) continue;
+    if (floor != null && value < floor) return 'clock-behind-recorded-time';
+    if (field === 'timerStartedAt' && before?.running && after.running && Number.isFinite(before.timerStartedAt)
+      && value < before.timerStartedAt) return 'clock-behind-recorded-time';
+  }
+  for (const { before: previous, after: entry } of changes) {
+    if (!entry || entry.deleted || !Number.isFinite(entry.tsStart) || !Number.isFinite(entry.ts)) continue;
+    if (entry.ts <= entry.tsStart) return 'clock-behind-recorded-time';
+    if (previous && !previous.deleted && Number.isFinite(previous.ts) && entry.ts < previous.ts) return 'clock-behind-recorded-time';
+  }
+  return null;
+}
+function accountingClockBehindAt(at = Date.now()) {
+  const floor = accountingClockFloor({ ...captureAccountingFrame(), entries });
+  return floor != null && at < floor;
+}
+function showAccountingClockBehind(verb = 'changed') {
+  showToast(`This device's clock is behind this session's last recorded time, so nothing was ${verb}. Check the clock and try again.`);
+}
+
 function stageAccountingChange(name, reduce, options = {}) {
   const coordinator = accountingCoordinator();
   if (!coordinator) { showToast('Accounting needs a signed-in account; nothing was changed'); return Promise.resolve(false); }
@@ -4079,6 +4155,10 @@ function stageAccountingChange(name, reduce, options = {}) {
   const at = options.at ?? Date.now();
   const before = captureAccountingFrame(), after = cloneUndoValue(before);
   if (reduce(after, at) === false) return Promise.resolve(false);
+  if (!options.inputExtra?.remoteStop && accountingClockRefusal(name, before, after, at, accountingEntryChanges(before.entries, after.entries))) {
+    showAccountingClockBehind(name === 'quick-save' ? 'logged' : 'changed');
+    return Promise.resolve(false);
+  }
   const input = buildAccountingInput(name, before, after, { ...options, at });
   // TASK-065: immutable intent fields the coordinator's prepare needs (one-press Stop, "Log this time").
   if (options.inputExtra) Object.assign(input, cloneUndoValue(options.inputExtra));
@@ -4334,13 +4414,20 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
     if (!before.running || before.timerOwnerDeviceId !== source.device || before._timerStateOwner !== source.owner) return false;
     if (typeof recovery?.timerExpired !== 'boolean') return false;
     resumeExpired = recovery.timerExpired;
-    if (resumeExpired) draftPing(after, at, resumeQuiet);
+    if (resumeExpired) {
+      // TASK-066 rework: a ping never moves the block start back; held as clock-behind, like a Stop.
+      if (accountingClockRefusal('ping', before, { ...after, timerStartedAt: at, blockStartTime: resumeQuiet ? after.blockStartTime : at }, at)) {
+        conflict = 'ordinary-clock-behind';
+      } else draftPing(after, at, resumeQuiet);
+    }
   } else {
     if (!before.running || before.timerOwnerDeviceId !== source.device || before._timerStateOwner !== source.owner) return false;
     const end = recovery?.shutdownTs ?? at, start = before.taskStartTime || before.blockStartTime || end - intervalMin * 60000;
     endpoint = end;
     const duration = Math.round((end - start) / 60000);
     if (end < start) conflict = 'ordinary-end-precedes-start';
+    // TASK-066 rework: also behind the block start, a ping, or the newest confirmed entry of this session.
+    else if (!recovery && end < (accountingClockFloor({ ...before, entries: before.entries }) ?? end)) conflict = 'ordinary-clock-behind';
     const activity = canonicalizeActivityInput(before.currentTask || before.lastTaskForRepeat || 'Work block');
     const energy = entries.find(item => !item.missed && !item.deleted && !item.break && item.energy)?.energy || 'deep';
     if (recovery) draftAutoLogBlock(after, activity, energy, start, end);
@@ -4537,6 +4624,11 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
     }
   } else if (!['automatic-log', 'recovery', 'ping'].includes(operation.input.name)) {
     return { status: 'conflict', reason: 'unsupported-observation' };
+  }
+  // TASK-066 rework: planned against the server, a fact whose clock is behind what this session recorded never moves
+  // a start back or writes an inverted/shortened entry; it is held (TimerCommand.recover), never applied.
+  if (accountingClockRefusal(operation.input.name, before, after, operation.at, accountingEntryChanges(before.entries, after.entries))) {
+    return { status: 'conflict', reason: 'clock-behind-recorded-time' };
   }
   const existingFact = facts.entry ? EntryPhysicalKeys.resolve(raw.entries || {}, facts.entry.id) : null;
   const guardedId = existingFact?.status === 'found' ? facts.entry.id : after._lastLoggedEntryId;
@@ -5673,6 +5765,7 @@ async function endBreak(ownerRoom = breakStateOwnerRoom()) {
   if (!breakActive || !breakStateOwnedByCurrentAccount() || ownerRoom !== breakStateOwnerRoom()
     || ownerRoom !== timerStateOwnerRoom() || accountingPendingStop()) return false;
   const tsEnd = Date.now();
+  if (accountingClockBehindAt(tsEnd)) { showAccountingClockBehind(); return false; }
   const entry = tsEnd > breakStartTs ? { id: tsEnd, ts: tsEnd, tsStart: breakStartTs,
     blockIntervalMin: Math.max(1, Math.round((tsEnd - breakStartTs) / 60000)),
     date: toDateKey(new Date(tsEnd)), activity: 'Break', energy: 'recovery', onPlan: true } : null;
@@ -5721,6 +5814,9 @@ async function doPing() {
   if (breakActive || accountingPendingStop()) return false;
   if (timerOwnerDeviceId !== syncedDeviceId) return false;
   if (!timerStateOwnedByCurrentAccount()) return false;
+  // TASK-066 rework: a ping fired with the clock behind this session's recorded time is skipped silently; it never
+  // moves the block start back. The next due ping fires once the clock has passed it.
+  if (accountingClockBehindAt()) return false;
   const quiet = isInQuietHours(), dueAt = timerStartedAt + totalSecs * 1000;
   const accepted = await stageAccountingObservation('ping', { quiet, session: trackingStartedAt || taskStartTime },
     { eventKey: `ping:${timerOwnerDeviceId}:${trackingStartedAt || taskStartTime}:${dueAt}` });
@@ -5984,8 +6080,8 @@ async function _doQuickSave(activity, energy) {
   const tsStart = taskStartTime || blockStartTime || (_now - totalSecs * 1000);
   // TASK-066: a clock behind the block's start (e.g. the device clock was moved back) would log a block that ends
   // before it starts or pull a saved end earlier. Refused before anything is captured: confirmed time never moves.
-  const clockBehind = () => { quickLogBusy = false; showToast("This device's clock is behind your last save, so nothing was logged. Check the clock and try again."); return false; };
-  if (_now < tsStart) return clockBehind();
+  const clockBehind = () => { quickLogBusy = false; showAccountingClockBehind('logged'); return false; };
+  if (_now < tsStart || accountingClockBehindAt(_now)) return clockBehind();
   const loggedDur = Math.max(1, Math.round((_now - tsStart) / 60000));
   let behind = false;
 
@@ -9790,7 +9886,7 @@ async function switchToTask(task, planItemId = null) {
     if (draft.awayActive) draftAwayEnd(draft, tsEnd);
     if (draft.breakActive) draftBreakEndEntry(draft, tsEnd);
     const pendingStart = draft.taskStartTime || draft.blockStartTime;
-    if (draft.running && pendingStart) {
+    if (draft.running && pendingStart && tsEnd > pendingStart) {
       const dur = Math.max(1, Math.round((tsEnd - pendingStart) / 60000));
       const prevTask = canonicalizeActivityInput(draft.currentTask || draft.lastTaskForRepeat || 'Work');
       const lastEnergy = draft.entries.find(e => !e.missed && !e.break && !e.away)?.energy || 'deep';
@@ -11009,6 +11105,11 @@ function toggleIdleAwayPicker() {
 
 // ══════════════════════════════════════════════════════
 function draftAwayEnd(draft, at) {
+  // TASK-066 rework: never an entry that ends at or before its start (the clock guard refuses a clock behind it).
+  if (!(at > draft.awayStartTime)) {
+    draft.awayActive = false; draft.awayStartTime = null; draft.awayLabel = 'Away'; draft._awayStateOwner = null;
+    return null;
+  }
   const dur = Math.max(1, Math.round((at - draft.awayStartTime) / 60000));
   const entry = { id: at, ts: at, tsStart: draft.awayStartTime, blockIntervalMin: dur,
     date: toDateKey(new Date(at)), activity: draft.awayLabel, energy: AWAY_BUCKETS[draft.awayLabel] || 'recovery', onPlan: null };
@@ -11038,7 +11139,8 @@ async function toggleAway() {
     let entry;
     const accepted = await stageAccountingChange('end-away', (draft, at) => { entry = draftAwayEnd(draft, at); });
     if (!accepted) return false;
-    showUndoToast(`${entry.activity} logged · ${fmtDur(entry.blockIntervalMin)}`, entry.energy);
+    if (entry) showUndoToast(`${entry.activity} logged · ${fmtDur(entry.blockIntervalMin)}`, entry.energy);
+    else showToast('Away ended');
     return true;
   } else {
     // Toggle the away picker
@@ -11067,10 +11169,12 @@ async function startAway(label) {
       const task = draft.currentTask || draft.lastTaskForRepeat || intention || 'Work';
       const energy = draft.entries.find(e => !e.missed && !e.break && !e.away)?.energy || 'deep';
       const tsStart = draft.blockStartTime || (at - draft.totalSecs * 1000);
-      const entry = { id: at, ts: at, tsStart, blockIntervalMin: Math.max(1, Math.round((at - tsStart) / 60000)),
-        date: toDateKey(new Date(at)), activity: task, energy, onPlan: energy !== 'distraction', retro: false };
-      entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
-      draft.entries.unshift(entry);
+      if (at > tsStart) {
+        const entry = { id: at, ts: at, tsStart, blockIntervalMin: Math.max(1, Math.round((at - tsStart) / 60000)),
+          date: toDateKey(new Date(at)), activity: task, energy, onPlan: energy !== 'distraction', retro: false };
+        entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
+        draft.entries.unshift(entry);
+      }
     }
     draft.running = false; draft.timerStartedAt = null; draft.taskStartTime = null; draft.blockStartTime = null;
     draft.timerOwnerDeviceId = null; draft._timerStateOwner = null;

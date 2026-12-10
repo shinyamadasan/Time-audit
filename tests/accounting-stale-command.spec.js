@@ -1234,7 +1234,7 @@ test('TASK-066: a Save with the clock behind the last Save is refused; the saved
   // The device clock moves back 3 minutes: behind the block's start (the timer anchor at T+45).
   await page.evaluate(ts => window.__setNow(ts), T_TAP + 42 * MIN);
   expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).not.toBe(true);
-  await expect(page.locator('#toast')).toContainText("clock is behind your last save, so nothing was logged");
+  await expect(page.locator('#toast')).toContainText("This device's clock is behind this session's last recorded time, so nothing was logged");
   expect(await commands()).toBe(before);                                       // nothing captured
   const after = await world.read(`rooms/uid_${uid}`);
   expect(after.entries).toEqual(saved.entries);
@@ -1354,4 +1354,212 @@ test('TASK-066: a Stop pressed with the clock behind its session start is held, 
   await expect.poll(async () => (await envelope(page)).history.find(op => op.id === stop.id)?.phase).toBe('fenced-reconciled');
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stop.id}`)).toBe(true);
   expect(await world.read(`rooms/uid_${uid}/entries`)).toEqual(entriesBefore);
+});
+
+// ── TASK-066 rework (independent re-review 2026-12-09, MF-1): one clock guard for every path that ends, starts or moves
+// a block, Away, Break or the ping clock. Scenario of the review: Start "Writing" at T, Save at T+45 (confirmed [0,45],
+// anchor 45), then the device clock moves back to T+42. Every path must refuse (or hold durably) and never shorten,
+// move, overlap or duplicate the confirmed [0,45]; no entry may end at or before its start. Each case runs for the
+// phone role and the PC role. These fail on 1a2a05c and on 7e86d4a (M2_RUNTIME_REF), except the Undo case, which
+// pins that the user's own Undo keeps working.
+//
+// `act` (re-review should-fix 2): the app action's promise is kept on window and polled. Awaiting a long app promise
+// directly through page.evaluate intermittently fails with "Execution context was destroyed" (a Playwright/CDP harness
+// artifact; no navigation happens); a retained, polled promise never does.
+async function act(page, fn, arg = null) {
+  const id = await page.evaluate(({ source, arg }) => {
+    const acts = window.__acts || (window.__acts = {});
+    const id = String(Object.keys(acts).length + 1);
+    acts[id] = { done: false };
+    acts[id].promise = Promise.resolve().then(() => (0, eval)(`(${source})`)(arg)).then(
+      value => { Object.assign(acts[id], { done: true, value: value === undefined ? null : value }); },
+      error => { Object.assign(acts[id], { done: true, error: String(error?.message || error) }); });
+    return id;
+  }, { source: fn.toString(), arg });
+  await expect.poll(() => page.evaluate(id => window.__acts[id].done, id), { timeout: 60000, intervals: [50, 100, 250] }).toBe(true);
+  const result = await page.evaluate(id => ({ value: window.__acts[id].value, error: window.__acts[id].error || null }), id);
+  if (result.error) throw new Error(result.error);
+  return result.value;
+}
+const clockRows = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {})
+  .filter(row => !row.deleted).map(row => ({ a: row.activity, s: (row.tsStart - T_TAP) / MIN, e: (row.ts - T_TAP) / MIN }))
+  .sort((x, y) => x.s - y.s || x.e - y.e);
+const at = (page, minutes) => act(page, ts => window.__setNow(ts), T_TAP + minutes * MIN);
+const clockCommands = page => page.evaluate(() => {
+  const c = accountingCoordinator();
+  return [...c.snapshot().queue, ...c.snapshot().history, ...c.captures(roomCode).map(item => item.captured)]
+    .filter(op => op.input.name !== 'hydrate-accounting').length;
+});
+// The confirmed [0,45] is never shortened or moved, nothing overlaps it, and no entry ends at or before its start.
+function intact(rows) {
+  for (const row of rows) expect(row.e, JSON.stringify(row)).toBeGreaterThan(row.s);
+  const parent = rows.find(row => row.a === 'Writing' && row.s === 0);
+  expect(parent?.e).toBeGreaterThanOrEqual(45);
+  expect(rows.filter(row => row !== parent && row.s < parent.e && row.e > 0)).toEqual([]);
+}
+const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+for (const role of [
+  { name: 'phone', device: 'phone-device', use: { viewport: { width: 390, height: 844 }, userAgent: PHONE_UA } },
+  { name: 'PC', device: 'pc-device', use: { viewport: { width: 1366, height: 900 } } },
+]) test.describe(`TASK-066 clock guard (${role.name})`, () => {
+  test.use(role.use);
+  const id = suffix => `t066cg_${role.name.toLowerCase()}_${suffix}`;
+  async function savedAt45(page, world, uid) {
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+    await at(page, 45);
+    expect(await act(page, () => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    const timer = await world.read(`rooms/uid_${uid}/timer`);
+    expect([timer.running, (timer.taskStartTime - T_TAP) / MIN, (timer.blockStartTime - T_TAP) / MIN]).toEqual([true, 45, 45]);
+    await at(page, 42);
+    return { timer, commands: await clockCommands(page) };
+  }
+  // Refused at the press: nothing captured, server entries and timer byte-identical, a plain message.
+  async function refused(page, world, uid, saved, result) {
+    expect(result).not.toBe(true);
+    await expect(page.locator('#toast')).toContainText("This device's clock is behind");
+    expect(await clockCommands(page)).toBe(saved.commands);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    const timer = await world.read(`rooms/uid_${uid}/timer`);
+    expect(timer).toEqual(saved.timer);
+    expect((await world.read(`rooms/uid_${uid}/awayState`))?.active || false).toBe(false);
+    expect((await world.read(`rooms/uid_${uid}/breakState`))?.active || false).toBe(false);
+  }
+
+  test('switch task with the clock behind the last Save is refused; with the clock right it logs the rest once', async ({ page }) => {
+    const uid = id('switch'), world = await emulator.fresh(rules);
+    const saved = await savedAt45(page, world, uid);
+    await refused(page, world, uid, saved, await act(page, () => switchToTask('Reading')));
+    await at(page, 60);
+    expect(await act(page, () => switchToTask('Reading'))).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }]);
+    await at(page, 70);
+    await act(page, () => stopAndLog());
+    await expect.poll(() => clockRows(world, uid)).toHaveLength(3);
+    intact(await clockRows(world, uid));
+  });
+
+  test('switch mid-block with the clock behind is refused: the anchor never moves back, a later Save cannot overlap', async ({ page }) => {
+    const uid = id('midswitch'), world = await emulator.fresh(rules);
+    const saved = await savedAt45(page, world, uid);
+    await refused(page, world, uid, saved, await act(page, () => switchTaskMidBlock()));
+    // The bypass the review found: a Save of another task at T+44 after the anchor moved back.
+    await at(page, 44);
+    expect(await act(page, () => { quickLogBusy = false; currentTask = 'Reading'; return _doQuickSave('Reading', 'learning'); })).not.toBe(true);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    await act(page, () => { currentTask = 'Writing'; });
+    await at(page, 60);
+    await act(page, () => switchTaskMidBlock());
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }]);
+    intact(await clockRows(world, uid));
+  });
+
+  test('a Break started with the clock behind is refused: no Break or anchor before the last Save', async ({ page }) => {
+    const uid = id('break'), world = await emulator.fresh(rules);
+    const saved = await savedAt45(page, world, uid);
+    await refused(page, world, uid, saved, await act(page, () => startBreak(5)));
+    await at(page, 50);
+    expect(await act(page, () => startBreak(5))).toBe(true);
+    expect(((await world.read(`rooms/uid_${uid}/breakState`)).startedAt - T_TAP) / MIN).toBe(50);
+    await at(page, 55);
+    expect(await act(page, () => endBreak())).toBe(true);
+    await expect.poll(async () => (await clockRows(world, uid)).find(row => row.a === 'Break')).toEqual({ a: 'Break', s: 50, e: 55 });
+    intact(await clockRows(world, uid));
+  });
+
+  test('Away started with the clock behind is refused: no inverted or overlapping entry', async ({ page }) => {
+    const uid = id('away'), world = await emulator.fresh(rules);
+    const saved = await savedAt45(page, world, uid);
+    await refused(page, world, uid, saved, await act(page, () => startAway('Lunch')));
+    await at(page, 46);
+    expect(await act(page, () => startAway('Lunch'))).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 46 }]);
+    intact(await clockRows(world, uid));
+  });
+
+  test('Away started exactly at the last Save writes no zero-length entry', async ({ page }) => {
+    const uid = id('away_zero'), world = await emulator.fresh(rules);
+    await savedAt45(page, world, uid);
+    await at(page, 45);
+    expect(await act(page, () => startAway('Lunch'))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/awayState`))?.active).toBe(true);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+  });
+
+  test('ending Away with the clock behind its start is refused; Away stays active; later it logs once', async ({ page }) => {
+    const uid = id('away_end'), world = await emulator.fresh(rules);
+    await savedAt45(page, world, uid);
+    await at(page, 46);
+    expect(await act(page, () => startAway('Lunch'))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/awayState`))?.active).toBe(true);
+    const away = await world.read(`rooms/uid_${uid}/awayState`), rowsBefore = await clockRows(world, uid);
+    const commands = await clockCommands(page);
+    await at(page, 44);
+    expect(await act(page, () => toggleAway())).not.toBe(true);
+    await expect(page.locator('#toast')).toContainText("This device's clock is behind");
+    expect(await clockCommands(page)).toBe(commands);
+    expect(await world.read(`rooms/uid_${uid}/awayState`)).toEqual(away);
+    expect(await clockRows(world, uid)).toEqual(rowsBefore);
+    await at(page, 50);
+    expect(await act(page, () => toggleAway())).toBe(true);
+    await expect.poll(async () => (await clockRows(world, uid)).find(row => row.a === 'Lunch')).toEqual({ a: 'Lunch', s: 46, e: 50 });
+    intact(await clockRows(world, uid));
+  });
+
+  test('a due ping fired with the clock behind never moves the server start back; a following Away cannot duplicate time', async ({ page }) => {
+    const uid = id('ping'), world = await emulator.fresh(rules);
+    const saved = await savedAt45(page, world, uid);
+    await act(page, () => { timerStartedAt = Date.now() - totalSecs * 1000 - 1000; return doPing(); });
+    await act(page, () => accountingCoordinator().drain());
+    expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(saved.timer);
+    await at(page, 44);
+    expect(await act(page, () => startAway('Lunch'))).not.toBe(true);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    await at(page, 47);
+    expect(await act(page, () => startAway('Lunch'))).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 47 }]);
+    intact(await clockRows(world, uid));
+  });
+
+  test('a ping captured offline behind a queued Save is held at send time, never moves the start back, and blocks nothing', async ({ page }) => {
+    const uid = id('ping_send'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+    await page.route(restPattern(uid), route => route.abort('failed'));
+    await at(page, 45);
+    await act(page, () => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); });
+    await at(page, 42);
+    // The ping is due (its capture happens synchronously inside doPing); the page's own clock field is put back at once
+    // so the queued Save can still project.
+    await act(page, () => { const was = timerStartedAt; timerStartedAt = Date.now() - totalSecs * 1000 - 1000;
+      const pinged = doPing(); timerStartedAt = was; return pinged; });
+    expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.concat(accountingCoordinator().captures(roomCode)
+      .map(item => item.captured)).some(op => op.input.name === 'ping'))).toBe(true);
+    await page.unroute(restPattern(uid));
+    // Drain until the ping is no longer waiting: it either lands (the defect) or is held.
+    await expect.poll(async () => {
+      await act(page, () => accountingCoordinator().drain());
+      const ping = (await envelope(page)).queue.find(op => op.input.name === 'ping');
+      return ping ? ping.phase + (ping.hold ? ':held' : '') : 'settled';
+    }, { timeout: 30000 }).not.toMatch(/^(captured|sealed|sending)$/);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    const timer = await world.read(`rooms/uid_${uid}/timer`);
+    expect([(timer.taskStartTime - T_TAP) / MIN, (timer.blockStartTime - T_TAP) / MIN]).toEqual([45, 45]);
+    const ping = (await envelope(page)).queue.find(op => op.input.name === 'ping');
+    expect(ping).toMatchObject({ phase: 'conflict', hold: { reason: 'clock-behind' } });
+    // Non-blocking: a Save with the clock right lands.
+    await at(page, 50);
+    expect(await act(page, () => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 50 }]);
+  });
+
+  test('Undo of the Save with the clock behind still works (user intent): the log is removed and the anchor restored', async ({ page }) => {
+    const uid = id('undo'), world = await emulator.fresh(rules);
+    await savedAt45(page, world, uid);
+    expect(await act(page, () => undoLastAction())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([]);
+    const timer = await world.read(`rooms/uid_${uid}/timer`);
+    expect([timer.running, (timer.taskStartTime - T_TAP) / MIN]).toEqual([true, 0]);
+  });
 });

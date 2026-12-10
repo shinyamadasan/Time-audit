@@ -345,3 +345,16 @@ test('TASK-066: a reversed-clock Stop is held (no span when it logs nothing); an
   const removing = { ...autoLog(), input: { name: 'quick-save', timer: {}, records: [{ store: 'entries', id: 9, before: { id: 9, tsStart: AT, ts: AT + 9 * MIN66, activity: 'PC Time', energy: 'shallow' }, after: { id: 9, deleted: true } }] } };
   assert.notEqual(T.recover(removing, { entries: confirmed(AT, AT + 45 * MIN66) }, { reason: 'observation-end-precedes-source' }).outcome, 'superseded');
 });
+
+test('TASK-066 rework: the shared page clock guard reasons are held (ping, Break, Away, Switch, Resume), never superseded or re-planned', () => {
+  for (const reason of ['clock-behind-recorded-time', 'ordinary-clock-behind']) {
+    const ping = { ...autoLog({ reason }), input: { name: 'ping', observation: { facts: { quiet: false, session: AT } } } };
+    const held = T.recover(ping, { entries: {}, timer: null }, { reason });
+    assert.equal(held.outcome, 'held'); assert.equal(held.reason, 'clock-behind'); assert.equal(held.span, null);
+    const sw = { ...autoLog({ reason }), input: { name: 'switch-task', timer: {}, records: [{ store: 'entries', id: 9, before: null,
+      after: { id: 9, tsStart: AT + 45 * MIN66, ts: AT + 42 * MIN66, activity: 'Writing', energy: 'deep' } }] } };
+    assert.equal(T.recover(sw, { entries: {}, timer: null }, { reason }).outcome, 'held');
+    // Covered automatic logs keep their deterministic archive (the covered rule runs first).
+    assert.equal(T.recover(autoLog({ reason }), { entries: confirmed(AT, AT + 45 * MIN66), timer: null }, { reason }).outcome, 'superseded');
+  }
+});
