@@ -15,6 +15,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ackRoom, ackReady } from './ack-room.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(ROOT, '..');
@@ -127,7 +128,10 @@ async function openApp(page, { now, boundary = '18:00', timezone = TZ }) {
     localStorage.setItem('ta3-plans:uid_myday-user', '{}'); localStorage.setItem('ta3-reviews', '{}'); localStorage.setItem('ta3-focus-redemptions', '[]');
     if (boundary) localStorage.setItem('ta3-day-boundary-revisions-v1:uid_myday-user', boundary);
   }, { timezone, now, boundary: boundary ? boundaryStore(boundary, timezone) : null, templates: TEMPLATES, entries: ENTRIES });
+  // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
+  await ackRoom(page, { uid: 'myday-user', entries: ENTRIES });
   await page.goto(appUrl);
+  await ackReady(page);
   await page.waitForFunction(() => typeof window.PlanAuthority === 'object');
   await expect(page.locator('#signin-overlay')).toBeHidden();
   await openMyDayTools(page);

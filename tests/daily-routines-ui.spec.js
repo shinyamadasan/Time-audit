@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addLesson, addPhase, addStep, createLearningPlan } from '../learning-plan-model.js';
+import { ackRoom, ackReady } from './ack-room.js';
 
 // Device-Local Account Isolation V1: these stores are per account now; this spec's account is uid_learning-user.
 
@@ -169,7 +170,10 @@ async function openApp(page, { learningPlanRaw = null, dailyPlans = {}, lifeLedg
     localStorage.setItem('firebase-auth-token', 'unrelated-secret-token');
     localStorage.setItem('ta3-learning-ui-test-seeded', '1');
   }, { learningPlanRaw, dailyPlans, lifeLedgerRaw, settings: baseSettings() });
+  // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
+  await ackRoom(page, { uid: 'learning-user', entries: [] });
   await page.goto(appUrl);
+  await ackReady(page);
   await page.waitForFunction(() => typeof window.renderLearningPlans === 'function');
   await expect(page.locator('#signin-overlay')).toBeHidden();
   await page.evaluate(() => { openRoutineDayDialog(); document.getElementById('routine-details').open = true; });

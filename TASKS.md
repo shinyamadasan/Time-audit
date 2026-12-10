@@ -3613,6 +3613,31 @@ test steps:
   npm test; mandatory accounting suite; tests/startup-truthful-signin.spec.js and tests/cross-device-acceptance.spec.js
   judged as CI does; scripts/startup-profile.mjs --plans realistic before (c0f1b76) / after, >= 5 runs.
 
+### TASK-068 - M4 safety-net repair: known failures
+status: review
+owner: claude
+source: owner-direct (owner directive 2026-12-09: continuous engineering, P5 test debt / CI reliability; roadmap M4 "triage known failures: stale expectation -> rewrite test; real bug -> fix or track")
+priority: P1
+depends-on: none
+files: tests/accounting-storage-durability.spec.js, tests/calendar-native-plan-identity.spec.js, tests/smoke.spec.js, tests/time-ack-undo.spec.js,
+  tests/plan.spec.js, tests/review-reconciliation.spec.js, tests/plan-linkage-up-next.spec.js, tests/today-simplification.spec.js,
+  tests/guided-measurement-loop.spec.js, tests/learning-plan-ui.spec.js, tests/daily-routines-ui.spec.js, tests/coarse-life-evidence.spec.js,
+  tests/my-day-timeline.spec.js, new tests/ack-room.js, scripts/ci-known-failures.json, CHANGELOG.md, TEST_REPORT.md.
+  Deliberately NOT touched: tests/accounting-stale-command.spec.js, tests/daily-use-reliability.spec.js, tests/zz-takeover-original-device.spec.js
+  and every other file the TASK-065/066 branches change; no app, accounting, timer, sync or rules code.
+objective:
+  Triage the two named known failures and the wider baseline; repair stale expectations and harness flakes; track real bugs.
+acceptance:
+  - [x] storage-durability:174 and planning-continuity:172 reproduced/classified with root cause; durability fixed with the held-evaluate
+        helper (140/140 over 20 repeats at 3 workers); planning-continuity already fixed by d8df843 (30/30).
+  - [x] Triage table (test family, failure, classification, action) in the evidence file.
+  - [x] Baseline only goes down: 297 -> 227; nothing added; no assertion protecting confirmed time, account isolation or sync weakened.
+  - [x] Real-bug candidates recorded, not fixed (C-1..C-3 in the evidence file).
+  - [ ] Hosted CI green on the branch (see TEST_REPORT TASK-068).
+constraints:
+  Tests and the baseline file only. Never weaken an assertion that protects confirmed time, account isolation or sync correctness.
+evidence: D:/ChronaSenseQualificationEvidence/20261210-task068/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

@@ -20,6 +20,7 @@ const firebaseStub = `
     get: p => JSON.parse(JSON.stringify(p.split('/').filter(Boolean).reduce((node, key) => node && node[key], room) ?? null)),
     remoteWrite: put,
   };
+  for (const e of (room && window.__smokeSeedEntries) || []) put('rooms/uid_smoke-user/entries/e_' + e.id, e);
   const snapshot = value => ({ val: () => value, ref: { remove: () => Promise.resolve() } });
   const makeRef = refPath => ({
     path: refPath,
@@ -107,12 +108,15 @@ function utcDateKey(ts) {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
-async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, settings = {}, nowTs = null } = {}) {
+async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, settings = {}, nowTs = null, serverRoom = true } = {}) {
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({
     status: 200,
     contentType: 'application/javascript',
     body: firebaseStub
   }));
+  // TASK-068: signed-in time is confirmed by the account's server room, so every spec gets the acknowledging room and
+  // the seeded entries are its server state (the real accounting capability would otherwise stay unverified).
+  if (serverRoom) await acknowledgingRoom(page);
   await page.addInitScript(({ entries, focusRedemptions, plans, settings, nowTs }) => {
     if (nowTs) {
       const RealDate = Date;
@@ -125,6 +129,7 @@ async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, 
         }
       };
     }
+    window.__smokeSeedEntries = entries;
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('ta3-onboarded', '1');
@@ -1872,7 +1877,10 @@ test('due-check heartbeat auto-logs a cross-midnight block that ended overnight'
 
 test('cross-midnight coverage sees a manual entry that lands entirely after midnight', async ({ page }) => {
   const nowTs = Date.UTC(2026, 6, 15, 8, 1, 0);
+  // TASK-068: still seeded as an unproven local cache with no server room: with a server room the scheduled log fires at
+  // startup over this entry (see BUILD_EVIDENCE C-1), so this case keeps its previous harness until that is decided.
   await openApp(page, {
+    serverRoom: false,
     nowTs,
     entries: [{
       // A manual/confirmed log of the same activity, entirely on the post-midnight

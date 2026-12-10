@@ -6356,3 +6356,18 @@ deviations:
     in both builds. Long-task ms to settled fell 91% (warm) / 89% (cold).
   - The realistic seed includes a Plan-by-Deadline revision 60 days old, an assumption: the owner's profile shows the
     streak walk, but the revision's real age is unknown.
+
+## TASK-068 — M4 safety-net repair: known failures (branch: task-068-safety-net-repair, base 7e86d4a)
+changes (tests and baseline only):
+  - tests/accounting-storage-durability.spec.js: holdEvaluates(test) (existing helper): a page.evaluate on a long app promise could fail
+    with Chromium CDP -32000 "Promise was collected", reported as "Execution context was destroyed" (line 174, stopAndLog). Assertions unchanged.
+  - tests/ack-room.js (new): shared signed-in server room for stub-Firebase specs (connected, keeps writes, accounting-path listeners,
+    the acknowledging transport, entries seeded as e_<id>) and ackReady(). Applied to plan, review-reconciliation, plan-linkage-up-next,
+    today-simplification, guided-measurement-loop, learning-plan-ui, daily-routines-ui, coarse-life-evidence, my-day-timeline.
+  - tests/smoke.spec.js: its stub gets the same room (serverRoom option, seeded entries); tests/time-ack-undo.spec.js waits for the four
+    accounting sources before Start.
+  - tests/calendar-native-plan-identity.spec.js: release token read from index.html; the governed-token assertion covers import-map modules.
+  - scripts/ci-known-failures.json: 297 -> 227 (70 removed after 3/3 repeats). Nothing added.
+tests: see TEST_REPORT "TASK-068". Evidence: D:/ChronaSenseQualificationEvidence/20261210-task068/BUILD_EVIDENCE.md.
+blockers: none.
+deviations: 227 known failures remain (classified in the evidence); real-bug candidates C-1..C-3 are recorded, not fixed.
