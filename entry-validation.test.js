@@ -112,7 +112,12 @@ function harness() {
   context.captureAccountingFrame = () => clone({ running: context.running, taskStartTime: context.taskStartTime,
     blockStartTime: context.blockStartTime ?? null, trackingStartedAt: context.trackingStartedAt,
     awayActive: false, breakActive: context.breakActive, breakStartTs: context.breakStartTs });
-  for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog']) {
+  // TASK-066 rework 2: the guard's state and its timer-written entry rule come from index.html as they are.
+  vm.runInContext(index.match(/^const ACCOUNTING_CLOCK_GRACE_MS = .*$/m)[0].replace('const ', 'var '), context);
+  vm.runInContext('var _accountingClockRefusalDetail = null, _accountingClockRefusals = 0;', context);
+  context.localTime = ts => new Date(ts).toISOString().slice(11, 16);
+  context.showActionToast = (text, actions) => { context.toastActions = actions; context.showToast(text); };
+  for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockEntryEnd', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog']) {
     vm.runInContext(fn(index, name), context);
   }
   return {
@@ -312,6 +317,8 @@ test('TASK-026/TASK-066 a clock-skewed break end is refused: no entry, the break
   assert.equal(h.context.breakActive, true);
   assert.equal(h.writes.length, 0);
   assert.match(toasts.join('\n'), /clock is behind/);
+  // Rework 2 (re-review SF-4): the refusal offers the Reset that writes no time.
+  assert.equal(JSON.stringify(h.context.toastActions.map(action => action.label)), '["Stop without logging"]');
   h.setNow(NOW + 2000);
   assert.equal(await h.context.endBreak('uid_A'), true);
   assert.deepEqual(h.rows(), []);

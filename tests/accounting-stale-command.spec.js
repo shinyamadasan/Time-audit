@@ -1601,6 +1601,245 @@ for (const role of [
     const timer = await world.read(`rooms/uid_${uid}/timer`);
     expect([timer.running, (timer.taskStartTime - T_TAP) / MIN]).toEqual([true, 0]);
   });
+
+  // ── Rework 2 (re-review 2026-12-10, D:/ChronaSenseQualificationEvidence/20261210-rereview-066b) ──────────────────
+  // F1/F2 (MF-A), Q1/Q2 (owner decision: refuse an idle Start behind the newest timer-written entry), SF-1…SF-4.
+  // F1, F2 and Q1–Q3 fail on 6cd22e7 and on 7e86d4a (M2_RUNTIME_REF); the SF cases fail on 6cd22e7.
+  const toastSays = (page, text) => expect(page.locator('#toast')).toContainText(text);
+  async function stoppedAt45(page, world, uid) {
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+    await at(page, 45);
+    expect(await act(page, () => stopAndLog())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    await page.waitForFunction(() => !running);
+    await at(page, 42);
+    return { timer: await world.read(`rooms/uid_${uid}/timer`), commands: await clockCommands(page) };
+  }
+  // Refused with nothing running: nothing captured, server unchanged, a plain message naming both times.
+  async function refusedIdle(page, world, uid, saved, result) {
+    expect(result).not.toBe(true);
+    await toastSays(page, "This device's clock is behind your last entry, so nothing was started");
+    await toastSays(page, 'but your last entry ends at');
+    expect(await clockCommands(page)).toBe(saved.commands);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(saved.timer);
+    expect((await world.read(`rooms/uid_${uid}/awayState`))?.active || false).toBe(false);
+  }
+
+  test('F1: entering Focus with the clock behind the last Save is refused; later Focus logs only after the confirmed time', async ({ page }) => {
+    const uid = id('f1'), world = await emulator.fresh(rules);
+    const saved = await savedAt45(page, world, uid);
+    await refused(page, world, uid, saved, await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work' })));
+    expect(await act(page, () => document.getElementById('focus-overlay').classList.contains('open'))).toBe(false);
+    await at(page, 60);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work' }))).toBe(true);
+    await expect.poll(async () => { const t = await world.read(`rooms/uid_${uid}/timer`); return [t.mode, (t.taskStartTime - T_TAP) / MIN]; }).toEqual(['focus', 60]);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }]);
+    await at(page, 70);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }, { a: 'Deep work', s: 60, e: 70 }]);
+    intact(await clockRows(world, uid));
+  });
+
+  test('F2: leaving Focus with the clock behind its start is refused with a plain message, never discarded; later it logs once', async ({ page }) => {
+    const uid = id('f2'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    await at(page, 50);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work' }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.mode).toBe('focus');
+    const timer = await world.read(`rooms/uid_${uid}/timer`), commands = await clockCommands(page);
+    await at(page, 48);
+    expect(await act(page, () => confirmExitFocus())).toBe(false);
+    await toastSays(page, "This device's clock is behind this session's last recorded time");
+    expect(await clockCommands(page)).toBe(commands);
+    expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(timer);
+    expect(await clockRows(world, uid)).toEqual([]);
+    // The Exit button path keeps the clock message (not "Focus can't end until your time is confirmed").
+    await act(page, () => { window.confirm = () => true; return exitFocusConfirm(); });
+    await toastSays(page, "This device's clock is behind");
+    expect(await act(page, () => document.getElementById('focus-overlay').classList.contains('open'))).toBe(true);
+    await at(page, 60);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50, e: 60 }]);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+  });
+
+  test('F3: in a Focus Break behind its start, Skip and the automatic next round are refused; leaving writes no time; a new Focus waits for the clock', async ({ page }) => {
+    const uid = id('f3'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.mode).toBe('focus');
+    await at(page, 25);
+    await act(page, () => endWorkSession());
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('break');
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 0, e: 25 }]);
+    const timer = await world.read(`rooms/uid_${uid}/timer`), commands = await clockCommands(page);
+    await at(page, 22);
+    expect(await act(page, () => skipBreak())).not.toBe(true);
+    await toastSays(page, "This device's clock is behind");
+    expect(await clockCommands(page)).toBe(commands);
+    expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(timer);
+    // The Break runs out while the clock is still behind: it ends, but no round is started behind it.
+    await act(page, () => { _pomodoroAutoStart = true; return endPomodoroBreak(); });
+    await toastSays(page, 'so the next round was not started');
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 0, e: 25 }]);
+    // A new Focus (an idle start) is refused until the clock passes the Focus entry, then starts after it.
+    await act(page, () => { _pomodoroAutoStart = false; });
+    await page.waitForFunction(() => pomodoroPhase === 'idle');
+    expect(await act(page, () => startPomodoro({ task: 'Deep work' }))).not.toBe(true);
+    await toastSays(page, "This device's clock is behind your last entry");
+    await at(page, 30);
+    expect(await act(page, () => startPomodoro({ task: 'Deep work' }))).toBe(true);
+    await expect.poll(async () => { const t = await world.read(`rooms/uid_${uid}/timer`); return [t.mode, t.focusPhase, (t.taskStartTime - T_TAP) / MIN]; }).toEqual(['focus', 'work', 30]);
+    await at(page, 40);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 0, e: 25 }, { a: 'Deep work', s: 30, e: 40 }]);
+  });
+
+  test('F3b: leaving Focus during its Break with the clock behind writes no time and is allowed (no trap)', async ({ page }) => {
+    const uid = id('f3b'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.mode).toBe('focus');
+    await at(page, 25);
+    await act(page, () => endWorkSession());
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('break');
+    await at(page, 22);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 0, e: 25 }]);
+  });
+
+  test('Q1: an idle Start (and "Same as last") with the clock behind the last Stop is refused; later it starts after the confirmed time', async ({ page }) => {
+    const uid = id('q1'), world = await emulator.fresh(rules);
+    const saved = await stoppedAt45(page, world, uid);
+    await refusedIdle(page, world, uid, saved, await act(page, () => _startTimer('Reading')));
+    await refusedIdle(page, world, uid, saved, await act(page, () => quickLogSameAsLast()));
+    await at(page, 60);
+    expect(await act(page, () => _startTimer('Reading'))).toBe(true);
+    await at(page, 70);
+    expect(await act(page, () => stopAndLog())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Reading', s: 60, e: 70 }]);
+    intact(await clockRows(world, uid));
+  });
+
+  test('Q2: an idle Away with the clock behind the last Stop is refused; later it logs after the confirmed time', async ({ page }) => {
+    const uid = id('q2'), world = await emulator.fresh(rules);
+    const saved = await stoppedAt45(page, world, uid);
+    await refusedIdle(page, world, uid, saved, await act(page, () => startAway('Lunch')));
+    await at(page, 50);
+    expect(await act(page, () => startAway('Lunch'))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/awayState`))?.active).toBe(true);
+    await at(page, 55);
+    expect(await act(page, () => toggleAway())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Lunch', s: 50, e: 55 }]);
+    intact(await clockRows(world, uid));
+  });
+
+  test('Q3: offline, an idle Start behind this device\'s own unconfirmed Stop is refused; nothing overlaps after reconnect', async ({ page }) => {
+    const uid = id('q3'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(true);
+    await page.route(restPattern(uid), route => route.abort('failed'));
+    await act(page, ts => { window.__setNow(ts); return stopAndLog(); }, T_TAP + 45 * MIN);
+    await act(page, ts => window.__setNow(ts), T_TAP + 42 * MIN);
+    const commands = await clockCommands(page);
+    expect(await act(page, () => _startTimer('Reading'))).not.toBe(true);
+    await toastSays(page, "This device's clock is behind your last entry");
+    expect(await clockCommands(page)).toBe(commands);
+    await page.unroute(restPattern(uid));
+    await act(page, () => accountingCoordinator().drain());
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }]);
+    await at(page, 50);
+    await page.waitForFunction(() => !running);
+    expect(await act(page, () => _startTimer('Reading'))).toBe(true);
+    await at(page, 55);
+    expect(await act(page, () => stopAndLog())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Reading', s: 50, e: 55 }]);
+  });
+
+  test('SF-1: a press made offline with a correct clock, overtaken by another device, is reported as changed there (not "clock behind")', async ({ page }) => {
+    const uid = id('sf1'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(true);
+    const before = await world.read(`rooms/uid_${uid}/timer`);
+    await page.route(restPattern(uid), route => route.abort('failed'));
+    await act(page, ts => { window.__setNow(ts); return switchToTask('Reading'); }, T_TAP + 20 * MIN);
+    const sw = (await live(page)).find(op => op.input.name === 'switch-task');
+    expect(sw).toBeTruthy();
+    // Meanwhile the other device took over and saved at T+25 (all clocks correct).
+    const peer = role.device === 'pc-device' ? 'phone-device' : 'pc-device';
+    const end = T_TAP + 25 * MIN;
+    await world.seed(`rooms/uid_${uid}/entries/e_${end}`, { id: end, tsStart: T_TAP, ts: end, updatedAt: end, blockIntervalMin: 25,
+      date: '2026-12-06', activity: 'Writing', energy: 'deep', onPlan: true, retro: false,
+      _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_peer_save_sf1' } });
+    await world.seed(`rooms/uid_${uid}/timer`, await peerTimer(page, before, { start: T_TAP, anchor: end, task: 'Writing', device: peer, id: 'op_peer_save_sf1' }));
+    await act(page, ts => window.__setNow(ts), T_TAP + 26 * MIN);
+    await page.unroute(restPattern(uid));
+    await expect.poll(async () => { await act(page, () => accountingCoordinator().drain());
+      return (await envelope(page)).queue.find(op => op.id === sw.id)?.hold?.reason || null; }, { timeout: 30000 }).toBe('timer-command-stale');
+    await act(page, () => renderTimeAckStatus());
+    await expect(page.locator('#accounting-review')).toContainText('the timer changed on another device');
+    await expect(page.locator('#accounting-review')).not.toContainText("clock was behind");
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 25 }]);
+  });
+
+  test('SF-2: an entry typed for later today never makes a correct clock look behind: Save, Switch and Stop work', async ({ page }) => {
+    const uid = id('sf2'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+    await at(page, 20);
+    expect(await act(page, () => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 20 }]);
+    await at(page, 30);
+    // Typed at T+30 for T+10 … T+85 (a retro entry), and a non-retro record whose end is past its own write time.
+    for (const [key, row] of [['meeting', { activity: 'Meeting', retro: true }], ['sleep', { activity: 'Nap', retro: false, away: true }]]) {
+      const ts = T_TAP + 85 * MIN + (key === 'sleep' ? 1000 : 0);
+      await world.seed(`rooms/uid_${uid}/entries/e_${ts}`, { id: ts, tsStart: T_TAP + 10 * MIN, ts, updatedAt: T_TAP + 30 * MIN, blockIntervalMin: 75,
+        date: '2026-12-06', energy: 'admin', onPlan: true, ...row, _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: `op_typed_${key}` } });
+    }
+    await page.waitForFunction(() => entries.some(entry => entry.activity === 'Nap'));
+    await at(page, 40);
+    expect(await act(page, () => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+    await at(page, 45);
+    expect(await act(page, () => switchToTask('Reading'))).toBe(true);
+    await at(page, 50);
+    expect(await act(page, () => stopAndLog())).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    await act(page, () => accountingCoordinator().drain());
+    expect((await envelope(page)).queue.filter(op => op.hold)).toEqual([]);
+    const rows = (await clockRows(world, uid)).filter(row => !['Meeting', 'Nap'].includes(row.a));
+    expect(rows).toEqual([{ a: 'Writing', s: 0, e: 20 }, { a: 'Writing', s: 20, e: 40 }, { a: 'Writing', s: 40, e: 45 }, { a: 'Reading', s: 45, e: 50 }]);
+  });
+
+  test('SF-3: this device\'s own Stop held because its clock was behind says so (not "another device")', async ({ page }) => {
+    const uid = id('sf3'), world = await emulator.fresh(rules);
+    await savedAt45(page, world, uid);
+    await act(page, () => stopAndLog());
+    await toastSays(page, "Not applied: this device's clock was behind when it was pressed");
+    await expect(page.locator('#toast')).not.toContainText('another device');
+  });
+
+  test('SF-4: a Break end refused because the clock is behind offers "Stop without logging", which writes no time', async ({ page }) => {
+    const uid = id('sf4'), world = await emulator.fresh(rules);
+    await savedAt45(page, world, uid);
+    await at(page, 46);
+    expect(await act(page, () => startBreak(10))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/breakState`))?.active).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 46 }]);
+    await at(page, 44);
+    expect(await act(page, () => endBreak())).toBe(false);
+    await toastSays(page, "This device's clock is behind");
+    await page.locator('#toast').getByRole('button', { name: 'Stop without logging' }).click();
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/breakState`))?.active || false).toBe(false);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 46 }]);
+  });
 });
 
 // Re-review should-fix 4: when this browser cannot keep the on-device backup (IndexedDB unavailable or not read back),
