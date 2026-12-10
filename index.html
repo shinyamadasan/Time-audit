@@ -1995,7 +1995,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
-<script src="timer-command.js?v=20261209-task066r"></script>
+<script src="timer-command.js?v=20261210-task066r3"></script>
 <script src="accounting-capability.js?v=20261120-storage-recovery-v2"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -3230,6 +3230,13 @@ function accountingRebaseProven(operation, raw, history) {
     && TimerCommand.auxNeutral(raw.awayState, basis.awayState, operation.owner, same)
     && TimerCommand.auxNeutral(raw.breakState, basis.breakState, operation.owner, same);
 }
+// Rework 3 (re-review MF-B): a Focus command (same test as TimerCommand.isFocus; inline so a missing module never
+// re-enables the send-time clock check for Focus).
+function accountingFocusCommand(operation) {
+  if (globalThis.TimerCommand) return TimerCommand.isFocus(operation);
+  const input = operation?.input;
+  return !!input?.focus || String(input?.name || '').startsWith('focus-') || input?.timer?.mode === 'focus';
+}
 // Rework 2 (re-review SF-1): another device wrote the server timer after this command's basis.
 function accountingPeerOvertook(operation, raw, history) {
   if (!globalThis.TimerCommand) return false;
@@ -3488,12 +3495,20 @@ function accountingCoordinator() {
       // commands may have landed since the press); behind it, it is held, never sent. Rework 2 (re-review SF-1): not when
       // another device changed the timer since the press and the command will not be sent as it is: the floor is then the
       // peer's, not this device's clock, and the existing classification ("changed on another device") applies.
-      const staged = !operation.input.ordinary && !operation.input.observation && !operation.input.remoteStop;
+      // Rework 3 (re-review MF-B): never for a Focus command. TimerCommand.recover does not hold Focus, so a send-time
+      // refusal there was a permanent blocking conflict whose Keep server version cannot drop captured time. The press
+      // check already measured this device's clock against its own frame (pending commands included); the record CAS
+      // below still refuses any change to the timer or to an entry the command writes, so a higher server floor can only
+      // come from another device's entry, and sending is at worst an overlap with that entry, never a loss.
+      const staged = !operation.input.ordinary && !operation.input.observation && !operation.input.remoteStop
+        && !accountingFocusCommand(operation);
       const rebase = staged && accountingRebaseProven(operation, raw, history);
       if (staged && (rebase || !accountingPeerOvertook(operation, raw, history))
         && accountingClockRefusal(operation.input.name, accountingClockFrameOf(raw), input.after, operation.at,
           (input.records || []).filter(change => change.store === 'entries'), input.before)) {
-        return { status: 'conflict', reason: 'clock-behind-recorded-time' };
+        // Rework 3 (re-review SF-B): the press check passed against everything this device knew, so the higher floor is
+        // time recorded elsewhere after the press, not this device's clock. Held the same way, with that cause.
+        return { status: 'conflict', reason: 'recorded-elsewhere-after-press' };
       }
       if (rebase) rebaseAccountingInput(input, raw);
       const { before: localBefore, after, records, timerGuard } = input;
@@ -5024,6 +5039,8 @@ const ACCOUNTING_HOLD_TEXT = {
   'timer-command-stale': 'the timer changed on another device',
   'timer-command-conflict': 'the server copy of this time changed first',
   'edit-source-changed': 'the entry changed on another device',
+  // Rework 3 (re-review SF-B): a peer's entry raised the floor after the press; this device's clock was not the cause.
+  'recorded-elsewhere': 'your time changed on another device after it was pressed',
   'identity-ambiguous': 'the server copy could not be matched exactly',
   'operation-identity-ambiguous': 'the server copy could not be matched exactly',
   'outcome-unknown': 'it is not known whether it reached the server before another change',

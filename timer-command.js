@@ -316,9 +316,10 @@
   // ctx: { same, reason, span, observedAt }.
   const ADDITIVE = ['quick-save', 'automatic-log'];
   // TASK-066 rework: the shared page clock guard (behind the block start, Away/Break start or the newest confirmed entry
-  // of the session) reports 'clock-behind-recorded-time' (staged and observed commands) or 'ordinary-clock-behind'.
+  // of the session) reports 'clock-behind-recorded-time' (staged and observed commands) or 'ordinary-clock-behind'; a staged
+  // command refused only at send time reports 'recorded-elsewhere-after-press' (rework 3).
   const CLOCK_REASONS = new Set(['observation-end-precedes-source', 'ordinary-end-precedes-start', 'ordinary-clock-behind',
-    'clock-behind-recorded-time']);
+    'clock-behind-recorded-time', 'recorded-elsewhere-after-press']);
   function addedEntries(op) {
     const input = op.input || {};
     if (input.name === 'automatic-log') { const entry = input.observation?.facts?.entry; return entry ? [entry] : null; }
@@ -367,8 +368,10 @@
     }
     const reason = Object.hasOwn(ctx, 'reason') ? ctx.reason : op.reason ?? null;
     if (!CLOCK_REASONS.has(reason)) return null;
-    // An Undo restores or removes time: its span is not time to log.
-    return held('clock-behind', land.proof, op, { serverTimer: server, span: input.name === 'undo' ? null : span });
+    // An Undo restores or removes time: its span is not time to log. Rework 3 (re-review SF-B): a staged command whose
+    // press check passed but whose server floor is time recorded elsewhere after the press is held with that cause.
+    const cause = reason === 'recorded-elsewhere-after-press' ? 'recorded-elsewhere' : 'clock-behind';
+    return held(cause, land.proof, op, { serverTimer: server, span: input.name === 'undo' ? null : span });
   }
 
   root.TimerCommand = { VERSION, STALE_REASONS, EDIT_REASONS, kind, isTimerCommand, isFocus, domain, disjoint, namesOperation, landing,
