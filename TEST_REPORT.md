@@ -5043,3 +5043,12 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Phone fixture (4:05, accounting-stale-command.spec.js:179): 20/20 at 4 workers.
 - Release pins (b5da521): web 9e40747f…, bundle d1787f12…, rules 93f0a774… unchanged; the same method reproduces
   5aae802's 7efd4e80… / 58346c9c….
+- Mandatory suite run 2 at 90287a3: 652/652 pass, judge PASS (mandatory-run2.{log,json}, mandatory-run2-judge.txt).
+- Hosted CI 48682212932 (90287a3): every job green except wider shard 1 -> regression-report / release-gate. The judge's
+  one failure outside the baseline: bounded-history-recovery.spec.js (a)(b)(c) ("Execution context was destroyed" =
+  CDP "Promise was collected" on the `_startTimer` evaluate; (d) then skipped). Locally, test (a) x6: base 5aae802 6/6
+  (19/19 over all runs), 90287a3-equivalent 2-5/6 fail; hydrateAccounting restored to base 6/6; drain-path marker only
+  6/6; marker as an accountingOutcome observer (b819bc7) 6/6. Logs D:/t/bhr-a-*.log summarized in BUILD_EVIDENCE.md.
+- b819bc7: bounded-history-recovery + C-1 specs 31/31 (3 workers); entry-validation 34/34; npm test exit 0 (2,680 tests,
+  2,679 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK. Pins: web 009b63a1…, bundle ec7ad0df…,
+  rules 93f0a774…. Hosted CI on the new head: see BUILD_EVIDENCE.md.

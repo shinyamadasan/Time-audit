@@ -6653,3 +6653,10 @@ risks:
   release's early scheduled capture explicitly (its fixture relied on the C-1 pre-hydration capture).
 - Docs/pins commit: MANDATORY_SPECS += the C-1 spec, MANDATORY_COUNT 652; release pins web 9e40747f…, bundle d1787f12…,
   rules 93f0a774… unchanged; DECISIONS #51; CODEMAP; TASKS TASK-069 (status review).
+- b819bc7 (fix): hosted CI 48682212932 failed `bounded-history-recovery.spec.js` (a)(b)(c) on this branch only (CDP
+  "Promise was collected" on the `_startTimer` evaluate). Bisected with 6-repeat runs against base 5aae802 (19/19 pass):
+  the trigger is the extra `.then()` hop the marker added on the hydrate submit path (with it 2-5/6 fail; without it 6/6),
+  not the marker's own work. The marker now runs inside `accountingOutcome's` existing callback through an optional
+  observer argument (try/catch: it never changes an outcome); the drain path marks without re-reading the intake (the
+  gate checks pending reads). Behaviour unchanged. www mirror; pins recomputed.
+- Pins commit: release pins web 009b63a1…, bundle ec7ad0df…, rules 93f0a774… unchanged.

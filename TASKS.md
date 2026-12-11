@@ -3877,6 +3877,7 @@ files:
   tests/c1-scheduled-autolog-coverage.spec.js; entry-validation.test.js; tests/accounting-first-start-upgrade.spec.js
   (fixture replays the first release's early capture explicitly); .github/workflows/ci.yml (mandatory list, count, pins);
   CODEMAP.md, DECISIONS.md (#51), CHANGELOG.md, TEST_REPORT.md. No change to storage.js, rules, auth or entry schema.
+  accountingOutcome gains an optional observer (submitted, onOutcome) for the hydrate marker (b819bc7).
 acceptance:
   - [x] Send-time guard unconditional: covered -> not written with the kill switch on (retained conflict) or off
         (archived through the superseded protocol, original verified first); check unavailable -> waits, never written.

@@ -147,9 +147,10 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   - index.html accounting section: `recoverAccountingCommand` falls back to `recoverScheduledLog(operation, raw)` (next
     to it) for a never-landed `scheduled-log` whose occurrence is already on R (`already-logged-by-another-device`) or
     whose slot R covers (`scheduled-slot-covered`): superseded verdict, settled by the coordinator's superseded protocol.
-  - index.html, after `hydrateAccounting` (~3860-3895): `markAccountingConfirmedSync(context, coordinator)` (sets
+  - index.html, after `hydrateAccounting` (~3860-3895): `markAccountingConfirmedSync(context)` (sets
     `window._accountingConfirmedSync = owner:generation` when a hydrate applied in this sync generation, then runs
-    `autoLogHeartbeatTick`), `accountingHydratePending(coordinator, owner)`, `scheduledAutoLogReady()` (the producer
+    `autoLogHeartbeatTick`; on the submit path it is passed to `accountingOutcome(submitted, onOutcome)` as an observer of
+    the raw outcome, no extra promise hop), `accountingHydratePending(coordinator, owner)` (used by the gate only), `scheduledAutoLogReady()` (the producer
     gate), `scheduledSlotConfirmedCovered(entry)` (`scheduledSlotCoveredIn` on `_accountingRawEntries`/`_accountingRawTimer`).
   - `prepareAccountingObservation` (`scheduled-log`): coverage check regardless of `accountingAutoSettle()`; `wait`
     `scheduled-coverage-unavailable` without `TimerCommand`.

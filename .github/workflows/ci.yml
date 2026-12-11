@@ -84,8 +84,8 @@ env:
   # TASK-069 (b5da521): index.html only (C-1 scheduled auto-log gate + unconditional send-time coverage check), root and
   # www/; no ?v= change (no versioned script changed); was web 7efd4e80..., bundle 58346c9c... at 5aae802 (same method
   # reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: 9e40747f95bc452d7cddf7e7598348ec85c82e9088407209ee74ed2c6f47a88c
-  RELEASE_BUNDLE_TREE: d1787f12e95ab801bc8c3b49ad0d473feb4c8403afc3693048f8292aa7bb0448
+  RELEASE_WEB_TREE: 009b63a135d8b57f82a6f58dde763b9d473a50a62a26834d57b755ce079a4710
+  RELEASE_BUNDLE_TREE: ec7ad0df97dff485d030df19a8d8f53212abeec36f21d43e78e08ce0d42e560b
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
