@@ -4845,4 +4845,4 @@ pins: RELEASE_WEB_TREE b17a99bf…, RELEASE_BUNDLE_TREE 6d6c8ef0… for 54fa2eb.
   are the known-baseline tests (3/3) plus the two known-flaky plan.spec Start tests. G test 3/3 and the two C-1 tests expected-fail 3/3 in every run.
 - C-1 tests (marker removed temporarily): both reach the coverage check and fail on autoLogIds 1 / onServer 1 (expected 0/0).
 - npm test: exit 0, 2613 pass, 0 fail.
-- Hosted CI: see the run id in the report.
+- Hosted CI: run 48702299784 at f61c097 (03:00 UTC) FAILED the aggregate job on 3 smoke tests outside the baseline (quick-log x2, activity cleanup: each read `entries` once right after the click and raced the accounting command; not time-of-day: they pass with the runner clock at 03:00/06:00/12:00/23:30). Fixed by polling the same assertions (d1fd047). Run 48706257514 at d1fd047: success, all 16 jobs, including "wider browser suite has no failure outside the recorded baseline".
