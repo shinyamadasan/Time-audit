@@ -4080,14 +4080,18 @@ function reconcileAccountingServer(raw, operation) {
 // or this device's landed block, later edited or deleted there; entries are never removed) or R covers its slot, the
 // server copy is the record, exactly as for a block that was never sent (P4: a scheduled block is an estimate). This is
 // what the losing device of a two-device race needs when the winner's block moved on before it re-read (proof `U`),
-// under either flag state. Never written, never duplicated. Otherwise (key absent, slot uncovered) the block is a
-// genuinely uncovered one and is not discarded here (it stays retained; see DECISIONS #51).
+// under either flag state. Never written, never duplicated.
+// TASK-069 rework 2 (re-review SF-A): also when the key is absent and the slot is uncovered. reconcile runs only after
+// this command's permanent fence was read back, so its block can never land; the user explicitly chose the server
+// version. Earlier builds (247186f, 5aae802, production 7e86d4a) offered the button for a block whose write never
+// arrived, and their fenced command otherwise stayed at the queue head forever (saving waited, the next scheduled block
+// was never sent). The exact original stays archived on this device (keepServerForScheduledLog verifies it first, or
+// nothing is settled); it is not confirmed time and is never shown as logged. An unresolved key (alias conflict) is not.
 function scheduledLogOvertaken(raw, operation) {
   const entry = operation.input?.name === 'scheduled-log' && operation.proposal ? operation.input.observation?.facts?.entry : null;
   if (!entry || !globalThis.TimerCommand) return false;
   if (Object.entries(operation.proposal.patch || {}).every(([path, value]) => TimeAckCore.same(AccountingCommand.pathValue(raw, path), value))) return false;
-  const basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
-  return basis.status === 'found' || basis.status === 'absent' && scheduledSlotCoveredIn(raw, entry);
+  return ['found', 'absent'].includes(EntryPhysicalKeys.resolve(raw.entries || {}, entry.id).status);
 }
 // The exact original is kept on this device first (its own IndexedDB slot, read back byte for byte, as TASK-065's
 // archive does); if that copy cannot be verified nothing is discarded and the command stays `cancelling` (retried).

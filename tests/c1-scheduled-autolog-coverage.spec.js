@@ -14,6 +14,7 @@
 // (both), and guard-unavailable fail.
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,6 +39,19 @@ const ROLES = [
   { name: 'PC', device: 'c1-pc', use: { viewport: { width: 1366, height: 900 } } },
 ];
 let emulator, server, url;
+// TASK-069 rework 2: `runtime` = a commit whose runtime bytes the same origin serves (an earlier build on this device's
+// storage), or null for this build. Read from git, as accounting-stale-command.spec.js does (CI checks out full history).
+// C1_RUNTIME_REF=<sha> serves that commit's runtime as "this build" (used to prove a regression test fails before its fix).
+let runtime = null;
+const RUNTIME_REF = process.env.C1_RUNTIME_REF || null;
+const gitBytes = new Map();
+function runtimeFile(ref, file) {
+  if (!gitBytes.has(`${ref}:${file}`)) {
+    try { gitBytes.set(`${ref}:${file}`, execFileSync('git', ['show', `${ref}:${file}`], { cwd: root, maxBuffer: 256 * 1024 * 1024 })); }
+    catch { gitBytes.set(`${ref}:${file}`, null); }
+  }
+  return gitBytes.get(`${ref}:${file}`);
+}
 const proofEndpoint = value => {
   const parsed = new URL(value);
   return ['127.0.0.1', 'localhost'].includes(parsed.hostname) && [String(emulator?.port), url && new URL(url).port].includes(parsed.port);
@@ -49,15 +63,18 @@ test.beforeAll(async () => {
   server = http.createServer((request, response) => {
     const pathname = new URL(request.url, 'http://localhost').pathname;
     const file = pathname === '/' ? 'index.html' : decodeURIComponent(pathname).slice(1);
-    if (!allowed.has(file)) { response.writeHead(404).end(); return; }
-    response.writeHead(200, { 'content-type': { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[path.extname(file)] || 'application/octet-stream' });
-    response.end(readFileSync(path.join(root, file)));
+    const body = runtime || RUNTIME_REF ? runtimeFile(runtime || RUNTIME_REF, file) : allowed.has(file) ? readFileSync(path.join(root, file)) : null;
+    if (!body) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { 'cache-control': 'no-store',
+      'content-type': { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html' }[path.extname(file)] || 'application/octet-stream' });
+    response.end(body);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   url = `http://127.0.0.1:${server.address().port}/`;
 });
 test.afterAll(async () => { if (server) await new Promise(resolve => server.close(resolve)); emulator?.stop(); });
 test.beforeEach(async ({ context }) => {
+  runtime = null;
   await context.route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
 });
 
@@ -566,9 +583,11 @@ test.describe('two devices due at once, race forced deterministically', () => {
   });
 
   // The rule behind "Keep server version" for a sent scheduled block, on synthetic commands: not offered while it may
-  // still be sent; the server copy wins only when R holds the occurrence or covers the slot; a genuinely uncovered block
-  // (key absent, slot uncovered) is never discarded (reconcile refuses, the command stays retained).
-  test('Keep server version is not offered while a block may still be sent, and never discards a genuinely uncovered one', async ({ page }) => {
+  // still be sent (so a block that may still land is never fenced). Once its permanent fence is confirmed (reconcile runs
+  // only then) the server copy is the record whenever the occurrence's key resolves, present or absent (rework 2,
+  // re-review SF-A: key absent + slot uncovered no longer jams the device); the exact original is archived and read back
+  // first. Only an unresolved key (alias conflict) still refuses.
+  test('Keep server version is not offered while a block may still be sent; once fenced, the original is archived first', async ({ page }) => {
     const uid = 'bob', world = await emulator.fresh(rules);
     await world.seed(`rooms/uid_${uid}`, room(uid, []));
     await open(page, world, uid, { now: BEFORE });
@@ -577,25 +596,29 @@ test.describe('two devices due at once, race forced deterministically', () => {
       const tpl = settings.templates[0], range = templateSlotRange(tpl, day);
       const block = { id, tsStart: range.tsStart, ts: range.tsEnd, activity: tpl.activity, energy: tpl.energy, templateId: tpl.id,
         scheduledAutoLog: true, date: day, updatedAt: range.tsEnd, blockIntervalMin: 600 };
-      const sent = (phase, reason = null) => ({ owner: roomCode, phase, reason, input: { name: 'scheduled-log', observation: { facts: { entry: block } } },
+      const sent = (phase, reason = null) => ({ id: 'syntheticUncovered01', owner: roomCode, phase, reason, input: { name: 'scheduled-log', observation: { facts: { entry: block } } },
         proposal: { patch: { [`entries/${id}`]: block }, before: { [`entries/${id}`]: null } } });
       const winner = { ...block, ts: range.tsEnd - 3600000, _csWrite: { v: 1, revision: 2, baseRevision: 1, baseExists: true, operationId: 'winnerDevice0001' } };
       const stale = sent('unknown', 'original-source-changed');
-      let reconciled;
+      const alias = { [`e_${id}`]: winner, [id]: { ...winner, ts: range.tsEnd - 1 } };
+      let reconciled, unresolved;
       try { reconciled = await reconcileAccountingServer({ entries: {} }, sent('cancelling')) ? 'settled' : 'none'; } catch (error) { reconciled = error.message; }
+      const archived = await AccountingHistoryArchive.readOriginal(roomCode, 'syntheticUncovered01');
+      try { unresolved = await reconcileAccountingServer({ entries: alias }, { ...sent('cancelling'), id: 'syntheticAlias0001' }) ? 'settled' : 'none'; } catch (error) { unresolved = error.message; }
       return {
         offered: { sealed: accountingKeepServerEligible(sent('sealed')), pending: accountingKeepServerEligible(sent('pending')),
           unconfirmed: accountingKeepServerEligible(sent('unknown', 'write-unconfirmed')), stale: accountingKeepServerEligible(stale) },
         overtaken: { uncovered: scheduledLogOvertaken({ entries: {} }, stale), covered: scheduledLogOvertaken({ entries: { [`e_${manual.id}`]: manual } }, stale),
           occurrence: scheduledLogOvertaken({ entries: { [id]: winner } }, stale), deleted: scheduledLogOvertaken({ entries: { [id]: { ...winner, deleted: true } } }, stale),
-          ownLanded: scheduledLogOvertaken({ entries: { [id]: block } }, stale) },
-        reconciled,
+          ownLanded: scheduledLogOvertaken({ entries: { [id]: block } }, stale), alias: scheduledLogOvertaken({ entries: alias }, stale) },
+        reconciled, archived: JSON.stringify(archived) === JSON.stringify(sent('cancelling')), unresolved,
+        aliasArchived: await AccountingHistoryArchive.readOriginal(roomCode, 'syntheticAlias0001') ?? null,
       };
     }, { id: AUTO_ID, day: DAY, manual });
     expect(result).toEqual({
       offered: { sealed: false, pending: false, unconfirmed: false, stale: true },
-      overtaken: { uncovered: false, covered: true, occurrence: true, deleted: true, ownLanded: false },
-      reconciled: 'captured-fact-needs-resolution',
+      overtaken: { uncovered: true, covered: true, occurrence: true, deleted: true, ownLanded: false, alias: false },
+      reconciled: 'settled', archived: true, unresolved: 'captured-fact-needs-resolution', aliasArchived: null,
     });
   });
 
@@ -615,4 +638,106 @@ test.describe('two devices due at once, race forced deterministically', () => {
     expect(await eveningLogged(page, world, uid)).toBe(1);
     expect((await serverShift(world, uid)).length).toBe(0);
   });
+});
+
+// ── TASK-069 rework 2 (re-review SF-A): a block fenced on an earlier build whose write never reached the server ───────
+// The persisted stuck state is produced by the earlier build itself, served from git on the same origin and device
+// storage: the block's PATCH is lost on the network (key absent on the server, slot uncovered), the user presses
+// "Keep server version" there (offered for any such head on 247186f, 5aae802 and production 7e86d4a), and the fenced
+// command stays `cancelling / captured-fact-needs-resolution` at the queue head. On b81a1e8 it stayed there forever:
+// saving and logging waited, the next scheduled block was never sent, and the button did nothing.
+// Now, on the first drain after the upgrade, the exact original is archived on this device and read back, then the
+// server version (which never had the block) is the record. The block is not confirmed time: it is not on the server,
+// not in this device's entries, and not re-logged later. The later uncovered block logs exactly once; a reload changes
+// nothing, and neither does a rollback to b81a1e8 afterwards. Expected on b81a1e8 (C1_RUNTIME_REF=b81a1e8): all three
+// fail (the head stays `cancelling`, the evening block is never sent).
+const headOf = async page => (await commands(page)).queue[0] || null;
+async function fencedOnEarlierBuild(page, world, uid, build) {
+  runtime = build;
+  await world.seed(`rooms/uid_${uid}`, room(uid, []));
+  await open(page, world, uid, { now: BEFORE, templates: [template, evening] });
+  expect(await page.evaluate(() => typeof scheduledLogOvertaken)).toBe('undefined'); // really the earlier build
+  await settle(page);
+  const rest = target => target.pathname.startsWith(`/rooms/uid_${uid}`);
+  await page.route(rest, route => {
+    const request = route.request();
+    if (request.method() !== 'PATCH') return route.continue();
+    const body = JSON.parse(request.postData() || '{}');
+    return Object.values(body).some(value => String(value?.id || '') === AUTO_ID) ? route.abort('failed') : route.continue();
+  });
+  await setNow(page, DUE);
+  await page.evaluate(async () => { autoLogHeartbeatTick(); await new Promise(resolve => setTimeout(resolve, 200)); await accountingCoordinator().drain(); });
+  const sent = await headOf(page);
+  expect(sent?.[0], JSON.stringify(sent)).toBe('scheduled-log');
+  await page.evaluate(async () => { await timeAckUserAction('keep-server', accountingCoordinator().snapshot().queue[0].id); });
+  await page.unroute(rest);
+  for (let i = 0; i < 3; i++) await page.evaluate(async () => { await accountingCoordinator().drain(); });
+  const stuck = await page.evaluate(() => accountingCoordinator().snapshot().queue[0]);
+  expect([stuck?.input?.name, stuck?.phase, stuck?.reason, stuck?.resolution], JSON.stringify(await commands(page)))
+    .toEqual(['scheduled-log', 'cancelling', 'captured-fact-needs-resolution', 'keep-server']);
+  expect(stuck.input.observation.facts.entry.id).toBe(AUTO_ID);
+  expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${stuck.id}`)).toBe(true);
+  expect((await serverShift(world, uid)).length).toBe(0);
+  return stuck;
+}
+// Not confirmed time: the abandoned block is nowhere in confirmed or displayed time.
+async function notLogged(page, world, uid) {
+  expect((await serverShift(world, uid)).length).toBe(0);
+  expect(await localAuto(page)).toBe(0);
+  expect(await page.evaluate(id => entries.some(entry => String(entry.id) === id), AUTO_ID)).toBe(false);
+}
+
+test.describe('TASK-069 rework 2 (SF-A): a block fenced on an earlier build whose write never arrived', () => {
+  test.setTimeout(150_000);
+
+  for (const build of ['5aae802', '247186f', '7e86d4a']) {
+    test(`fenced on ${build}, key absent and slot uncovered: settles on the first drain after the upgrade, archived and verified first`, async ({ page }) => {
+      const uid = 'carol', world = await emulator.fresh(rules);
+      const stuck = await fencedOnEarlierBuild(page, world, uid, build);
+      runtime = null;
+      await page.reload();
+      await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+      expect(await page.evaluate(() => typeof scheduledLogOvertaken)).toBe('function'); // really this build now
+      // The first drain settles it (the page's own load-time drain may already have).
+      await page.evaluate(async () => { await accountingCoordinator().drain(); });
+      const first = await commands(page);
+      expect(await shiftHistory(page), JSON.stringify(first)).toEqual([['fenced-reconciled', 'keep-server']]);
+      expect(await page.evaluate(id => accountingCoordinator().snapshot().queue.some(op => op.id === id), stuck.id), JSON.stringify(first)).toBe(false);
+      // The exact original, as the earlier build persisted it, is archived on this device and reads back byte for byte.
+      const archived = await backupOf(page, stuck.id);
+      expect(JSON.stringify(archived)).toBe(JSON.stringify(stuck));
+      await notLogged(page, world, uid);
+      expect(await page.evaluate(() => [timeAckBlocks('Saving'), timeAckBlocks('Logging')])).toEqual([false, false]);
+      // Unrelated work is no longer blocked: the later, genuinely uncovered block logs exactly once.
+      await setNow(page, DUE2);
+      expect(await eveningLogged(page, world, uid), JSON.stringify(await commands(page))).toBe(1);
+      const settledOrder = await settle(page);
+      expect(retained(settledOrder), JSON.stringify(settledOrder)).toEqual([]);
+      await notLogged(page, world, uid);
+      // A reload changes nothing: settled once, never re-captured or re-sent, the evening block still once.
+      await page.reload();
+      await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+      await settle(page);
+      for (let i = 0; i < 2; i++) await page.evaluate(async () => { autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+      const after = await commands(page);
+      expect(retained(after), JSON.stringify(after)).toEqual([]);
+      expect(await shiftHistory(page), JSON.stringify(after)).toEqual([['fenced-reconciled', 'keep-server']]);
+      await notLogged(page, world, uid);
+      const evening = (await liveEntries(world, uid)).filter(entry => String(entry.id) === EVENING_ID);
+      expect(evening.map(entry => [entry.tsStart, entry.ts])).toEqual([[at('18:30'), at('19:30')]]);
+      expect(JSON.stringify(await backupOf(page, stuck.id))).toBe(JSON.stringify(stuck));
+      // Rollback to b81a1e8 (rework 1) on the same storage: the settled command is history there too; nothing is
+      // re-sent, nothing blocks, the block stays unlogged and the evening block stays once.
+      runtime = 'b81a1e8';
+      await page.reload();
+      await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+      await settle(page);
+      for (let i = 0; i < 2; i++) await page.evaluate(async () => { autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+      const rolledBack = await commands(page);
+      expect(retained(rolledBack), JSON.stringify(rolledBack)).toEqual([]);
+      expect(await shiftHistory(page), JSON.stringify(rolledBack)).toEqual([['fenced-reconciled', 'keep-server']]);
+      await notLogged(page, world, uid);
+      expect((await liveEntries(world, uid)).filter(entry => String(entry.id) === EVENING_ID).length).toBe(1);
+    });
+  }
 });
