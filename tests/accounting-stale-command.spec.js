@@ -508,7 +508,11 @@ test('mixed builds: a phone shape settled by M2 loads in 7e86d4a with no recover
   build = 'old';
   await page.reload();
   await page.waitForFunction(() => accountingIdentity() && window._accountingSourcesSeen?.size === 4, null, { timeout: 30000 });
-  await page.evaluate(() => accountingCoordinator().drain());
+  // Rework 2 (TASK-069 re-review): a confirmed read a source listener captures on load can sit in the queue for a moment
+  // (it is a read, never a re-send); let the queue settle before the snapshot. A re-sent, held or conflicting command
+  // never leaves the queue this way, and the history and entries checks below are unchanged.
+  await expect.poll(() => page.evaluate(async () => { await accountingCoordinator().drain(); return accountingCoordinator().snapshot().queue; }),
+    { timeout: 20000 }).toEqual([]);
   const old = await page.evaluate(() => ({ legacyError: !!window._accountingLegacyLoadError, state: accountingCoordinator().snapshot(), running, currentTask }));
   expect(old.legacyError).toBe(false);
   expect(old.state.queue).toEqual([]);
@@ -1898,9 +1902,18 @@ for (const role of [
     await offlineWithPeerEntry(page, world, uid, 'skipBreak()');
     await expect.poll(async () => { const t = await world.read(`rooms/uid_${uid}/timer`); return [t?.focusPhase, (t?.startedAt - T_TAP) / MIN]; }).toEqual(['work', 52]);
     await nothingBlocks(page, world, uid);
+    // Rework 2 (TASK-069 re-review, X4): the resumed 1-minute work session is planned to end at 53, and the clock is
+    // already there. Whether Focus re-synced to the clock (ending the session at 53) before a later Exit was processed
+    // depended on the machine, so Exit at 70 logged [52,53] or [52,70]. The session is now ended at its planned end
+    // explicitly, as the first one is at 51 (a no-op if the ticker already ended it), so the outcome is fixed. What X4
+    // protects is unchanged: the offline Skip is sent as pressed (work from 52), nothing blocks, Exit works, no dupes.
     await at(page, 70);
+    await act(page, () => endWorkSession());
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('break');
     expect(await act(page, () => confirmExitFocus())).toBe(true);
-    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Deep work', s: 50, e: 51 }, { a: 'Deep work', s: 52, e: 70 }]);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Deep work', s: 50, e: 51 }, { a: 'Deep work', s: 52, e: 53 }]);
+    await nothingBlocks(page, world, uid);
     noDupes(await clockRows(world, uid));
   });
 
