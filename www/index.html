@@ -10223,6 +10223,22 @@ async function quickRetroLog() {
   return true;
 }
 
+// TASK-070 (P2): the window "Same as last" logs, from the quick-retro bar's "HH:MM" values on `dateKey` (the button is
+// shown only on today's view). Blank values: the last interval up to `now`. Equal values: an empty window, null (never
+// 24 h). End before start: a genuine midnight crossing; read so the window does not end later than `now` when it can
+// (pressed after midnight, it started yesterday; viewing an earlier day, it ends the next day). Always 0 < length < 24 h.
+function sameAsLastWindow(dateKey, startVal, endVal, now, intervalMin) {
+  if (!startVal || !endVal) return { tsStart: now - intervalMin * 60000, tsEnd: now };
+  let tsStart = tzParseTime(dateKey, startVal), tsEnd = tzParseTime(dateKey, endVal);
+  if (tsEnd === tsStart) return null;
+  if (tsEnd < tsStart) {
+    const nextDayEnd = tzParseTime(_dateKeyPlusDays(dateKey, 1), endVal);
+    if (nextDayEnd <= now) tsEnd = nextDayEnd;
+    else tsStart = tzParseTime(_dateKeyPlusDays(dateKey, -1), startVal);
+  }
+  return tsEnd > tsStart ? { tsStart, tsEnd } : null;
+}
+
 async function quickLogSameAsLast() {
   if (typeof timeAckBlocks === 'function' && timeAckBlocks('Logging')) return;
   const last = [...entries].filter(e => !e.missed && !e.deleted && e.activity).sort((a, b) => b.ts - a.ts)[0];
@@ -10232,15 +10248,17 @@ async function quickLogSameAsLast() {
   const todayKey = getViewingDateKey();
   const startVal = document.getElementById('retro-qstart').value;
   const endVal   = document.getElementById('retro-qend').value;
-  let tsStart, tsEnd;
-  if (startVal && endVal) {
-    tsStart = tzParseTime(todayKey, startVal);
-    tsEnd   = tzParseTime(todayKey, endVal);
-    if (tsEnd <= tsStart) tsEnd += 86400000;
-  } else {
-    tsEnd   = Date.now();
-    tsStart = tsEnd - (settings.intervalMin || 30) * 60000;
+  const now = Date.now();
+  const span = sameAsLastWindow(todayKey, startVal, endVal, now, settings.intervalMin || 30);
+  // TASK-070 (P2): an empty window (the bar clamps a last entry that ends later than now to now, so start = end) logs
+  // nothing and starts nothing; it used to be read as a midnight crossing and logged 24 h.
+  if (!span) {
+    showToast(last.ts > now
+      ? `Nothing logged and no timer started: your last entry ends at ${localTime(last.ts)}, so there is no time before now to log.`
+      : `Nothing logged and no timer started: ${startVal}–${endVal} is an empty time window. Set a start and end in the bar below.`);
+    return false;
   }
+  const { tsStart, tsEnd } = span;
   const dur = Math.max(1, Math.round((tsEnd - tsStart) / 60000));
   const activity = activityDisplayLabel(last.activity);
   const energy = last.energy || 'shallow';
@@ -11408,7 +11426,11 @@ async function startAway(label) {
     if (draft.running) {
       const task = draft.currentTask || draft.lastTaskForRepeat || intention || 'Work';
       const energy = draft.entries.find(e => !e.missed && !e.break && !e.away)?.energy || 'deep';
-      const tsStart = draft.blockStartTime || (at - draft.totalSecs * 1000);
+      // TASK-070 (P1): from the unlogged start of the task, like Stop, Switch, Break and Quick Save. A ping moves only
+      // blockStartTime and logs nothing, so starting at blockStartTime dropped [taskStartTime, ping]. Every path that
+      // logs part of the session (Quick Save, Switch, Break, automatic log) advances taskStartTime, so nothing is
+      // counted twice.
+      const tsStart = draft.taskStartTime || draft.blockStartTime || (at - draft.totalSecs * 1000);
       if (at > tsStart) {
         const entry = { id: at, ts: at, tsStart, blockIntervalMin: Math.max(1, Math.round((at - tsStart) / 60000)),
           date: toDateKey(new Date(at)), activity: task, energy, onPlan: energy !== 'distraction', retro: false };

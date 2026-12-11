@@ -39,6 +39,9 @@ env:
   # version settles a block overtaken by an edited / deleted / lost-PATCH winner, kill switch, unverified backup).
   # TASK-069 rework 2: +3 (re-review SF-A): a block fenced on 5aae802 / 247186f / 7e86d4a whose write never arrived
   # settles on the first drain after the upgrade (archived and verified first), never logged, later blocks log once.
+  # TASK-070: 28 cases (13 per role, phone and PC, plus 2 two-device cases): Away after a ping logs from the task start
+  # (no loss, no double count; clock guard, forward jump, offline, mixed builds with 7e86d4a), and "Same as last" never
+  # logs an empty or 24 h window (future-ending last entry, right after a Stop, genuine and typed midnight crossings).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -54,7 +57,8 @@ env:
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
     tests/c1-scheduled-autolog-coverage.spec.js
-  MANDATORY_COUNT: 663
+    tests/accounting-away-same-as-last.spec.js
+  MANDATORY_COUNT: 691
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
