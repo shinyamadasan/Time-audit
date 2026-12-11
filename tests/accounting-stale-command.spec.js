@@ -1855,13 +1855,13 @@ for (const role of [
     activity: 'Peer work', energy: 'deep', onPlan: true, retro: false,
     _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_peer_x4' } });
   // Presses offline at T+52 (result kept on the page: the press may wait for the network), seeds the peer entry,
-  // reconnects at T+53 and drains until nothing but held items is left.
-  async function offlineWithPeerEntry(page, world, uid, press) {
+  // reconnects at T+53 (or `reconnectAt`) and drains until nothing but held items is left.
+  async function offlineWithPeerEntry(page, world, uid, press, { reconnectAt = 53 } = {}) {
     await page.route(restPattern(uid), route => route.abort('failed'));
     await act(page, ts => window.__setNow(ts), T_TAP + 52 * MIN);
     await act(page, source => { window.__x4 = 'pending'; Promise.resolve((0, eval)(source)).then(v => { window.__x4 = v; }, e => { window.__x4 = 'ERR ' + e.message; }); }, press);
     await peerEntryAt55(world, uid);
-    await act(page, ts => window.__setNow(ts), T_TAP + 53 * MIN);
+    await act(page, ts => window.__setNow(ts), T_TAP + reconnectAt * MIN);
     await page.unroute(restPattern(uid));
     await expect.poll(async () => { await act(page, () => accountingCoordinator().drain());
       return (await live(page)).filter(op => op.input.name !== 'hydrate-accounting' && !op.hold).length; }, { timeout: 30000 }).toBe(0);
@@ -1899,14 +1899,16 @@ for (const role of [
     await at(page, 51);
     await act(page, () => endWorkSession());
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('break');
-    await offlineWithPeerEntry(page, world, uid, 'skipBreak()');
+    // Rework 2 (TASK-069 re-review, X4): the resumed 1-minute work session is planned to end at 53. Reconnecting at
+    // exactly 53 let the ticker end it there before the checks below on some machines, and whether Focus re-synced to
+    // the clock before a later Exit was processed decided whether Exit at 70 logged [52,53] or [52,70]. Now the clock
+    // stays before 53 (52.5, still behind the peer's 55) until the checks, and the session is then ended at its planned
+    // end explicitly, as the first one is at 51 (a no-op if the ticker already ended it), so the outcome is fixed. (Exit
+    // before 53 is refused by the clock guard, peer floor 55.) What X4 protects is unchanged: the offline Skip is sent
+    // as pressed (work from 52), nothing blocks, Exit works, no duplicates.
+    await offlineWithPeerEntry(page, world, uid, 'skipBreak()', { reconnectAt: 52.5 });
     await expect.poll(async () => { const t = await world.read(`rooms/uid_${uid}/timer`); return [t?.focusPhase, (t?.startedAt - T_TAP) / MIN]; }).toEqual(['work', 52]);
     await nothingBlocks(page, world, uid);
-    // Rework 2 (TASK-069 re-review, X4): the resumed 1-minute work session is planned to end at 53, and the clock is
-    // already there. Whether Focus re-synced to the clock (ending the session at 53) before a later Exit was processed
-    // depended on the machine, so Exit at 70 logged [52,53] or [52,70]. The session is now ended at its planned end
-    // explicitly, as the first one is at 51 (a no-op if the ticker already ended it), so the outcome is fixed. What X4
-    // protects is unchanged: the offline Skip is sent as pressed (work from 52), nothing blocks, Exit works, no dupes.
     await at(page, 70);
     await act(page, () => endWorkSession());
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('break');
