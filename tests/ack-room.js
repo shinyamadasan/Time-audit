@@ -106,6 +106,26 @@ export async function ackRoom(page, { uid, entries = [], displayName = 'Test Use
   await acknowledgingServer(page);
 }
 
+// Plan seeds are stamped on the RUNNER's clock (Date.now()), but a spec that mocks the page clock (nowTs) runs the app at
+// that instant. A seed stamped later than the page's "now" outranks a user edit made in the page (the connected plan merge is
+// last-writer-wins on updatedAt), and which side of the mocked instant the runner is on depends on the time of day the suite
+// runs. This restamps every seeded plan so it was written one hour before the page's clock, whatever the runner's clock says.
+// Values already older than that are untouched. Returns a copy.
+export function plansAtPageClock(plans, nowTs = null) {
+  if (nowTs == null) return plans;
+  const stamp = nowTs - 3_600_000;
+  const fix = node => {
+    if (Array.isArray(node)) return node.map(fix);
+    if (!node || typeof node !== 'object') return node;
+    const out = {};
+    for (const [key, value] of Object.entries(node)) {
+      out[key] = (key === 'updatedAt' || key === 'doneAt') && typeof value === 'number' && value > stamp ? stamp : fix(value);
+    }
+    return out;
+  };
+  return fix(plans);
+}
+
 // Start and Stop are refused until the account's four accounting sources are read and the connection is confirmed (about
 // 1-3 s after load). Waits for exactly that, then lets any hydrate settle, so a spec's first press is a real one.
 export async function ackReady(page) {

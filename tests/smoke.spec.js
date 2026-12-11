@@ -108,7 +108,9 @@ function utcDateKey(ts) {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
-async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, settings = {}, nowTs = null, serverRoom = true } = {}) {
+// deviceEntries: what the device already holds in localStorage (default: the same as the server's `entries`). Pass [] with
+// `entries` to model a device that has not seen the account's confirmed time yet (second device, fresh sign-in, reinstall).
+async function openApp(page, { entries = [], deviceEntries = null, focusRedemptions = [], plans = {}, settings = {}, nowTs = null, serverRoom = true } = {}) {
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({
     status: 200,
     contentType: 'application/javascript',
@@ -117,7 +119,7 @@ async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, 
   // TASK-068: signed-in time is confirmed by the account's server room, so every spec gets the acknowledging room and
   // the seeded entries are its server state (the real accounting capability would otherwise stay unverified).
   if (serverRoom) await acknowledgingRoom(page);
-  await page.addInitScript(({ entries, focusRedemptions, plans, settings, nowTs }) => {
+  await page.addInitScript(({ entries, deviceEntries, focusRedemptions, plans, settings, nowTs }) => {
     if (nowTs) {
       const RealDate = Date;
       window.Date = class MockDate extends RealDate {
@@ -136,11 +138,12 @@ async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, 
     sessionStorage.setItem('ta3-session-started', '1');
     localStorage.setItem('ta3-tz:uid_smoke-user', settings.timezone || 'UTC');
     localStorage.setItem('ta3-settings:uid_smoke-user', JSON.stringify(settings));
-    localStorage.setItem('ta3-entries:uid_smoke-user', JSON.stringify(entries));
+    localStorage.setItem('ta3-entries:uid_smoke-user', JSON.stringify(deviceEntries ?? entries));
     localStorage.setItem('ta3-focus-redemptions', JSON.stringify(focusRedemptions));
     localStorage.setItem('ta3-plans:uid_smoke-user', JSON.stringify(plans));
   }, {
     entries,
+    deviceEntries,
     focusRedemptions,
     plans,
     settings: baseSettings(settings),
@@ -1875,20 +1878,26 @@ test('due-check heartbeat auto-logs a cross-midnight block that ended overnight'
   await expect(page.locator('#recent-list')).toContainText('Scribe shift');
 });
 
-test('cross-midnight coverage sees a manual entry that lands entirely after midnight', async ({ page }) => {
+// TASK-068 rework (candidate bug C-1, BUILD_EVIDENCE): a scheduled auto-log fires at the FIRST render, before the account's
+// accounting history is hydrated, so the >50% coverage gate (templateSlotCovered) sees no entries and logs a block over confirmed
+// manual time; the commit-time reducer for `scheduled-log` only checks that the auto-log id is absent and never re-checks coverage
+// against the authoritative entries. Both tests below reach the coverage check with the manual entry confirmed on the server and
+// hydrated in the page, then assert the gate held. They FAIL today, so they are marked test.fail(): the required suite records the
+// known defect, and each test goes red ("expected to fail, but passed") the moment C-1 is fixed, which is the cue to delete the
+// marker. The fix is red zone (auto-log + accounting) and is tracked separately.
+async function crossMidnightCoverageHeldByConfirmedEntry(page, { deviceEntries }) {
   const nowTs = Date.UTC(2026, 6, 15, 8, 1, 0);
-  // TASK-068: still seeded as an unproven local cache with no server room: with a server room the scheduled log fires at
-  // startup over this entry (see BUILD_EVIDENCE C-1), so this case keeps its previous harness until that is decided.
+  const manual = {
+    // A manual/confirmed log of the same activity, entirely on the post-midnight
+    // side (01:00-07:00) - 6 of the shift's 10 hours, well over the 50% gate.
+    id: 'manual-1', ts: Date.UTC(2026, 6, 15, 7, 0, 0), tsStart: Date.UTC(2026, 6, 15, 1, 0, 0),
+    updatedAt: Date.UTC(2026, 6, 15, 7, 0, 0), blockIntervalMin: 360, date: '2026-07-15',
+    activity: 'Scribe shift', energy: 'nine5', category: 'nine5'
+  };
   await openApp(page, {
-    serverRoom: false,
     nowTs,
-    entries: [{
-      // A manual/confirmed log of the same activity, entirely on the post-midnight
-      // side (01:00-07:00) — 6 of the shift's 10 hours, well over the 50% gate.
-      id: 'manual-1', ts: Date.UTC(2026, 6, 15, 7, 0, 0), tsStart: Date.UTC(2026, 6, 15, 1, 0, 0),
-      updatedAt: Date.UTC(2026, 6, 15, 7, 0, 0), blockIntervalMin: 360, date: '2026-07-15',
-      activity: 'Scribe shift', energy: 'nine5', category: 'nine5'
-    }],
+    entries: [manual],
+    deviceEntries,
     settings: {
       templates: [{
         id: 'scribe', activity: 'Scribe shift', energy: 'nine5',
@@ -1897,12 +1906,37 @@ test('cross-midnight coverage sees a manual entry that lands entirely after midn
     }
   });
 
+  // Precondition (a failure here is a REAL failure, not the known defect): the confirmed manual entry is on the server and is
+  // loaded in the page, all four accounting sources were read, the commands settled, and the shift's template is due and ended.
+  await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4 && entries.some(e => e.id === 'manual-1'), null, { timeout: 15_000 });
+  await page.evaluate(() => accountingCoordinator().drain());
+  const precondition = await page.evaluate(() => ({
+    manualInPage: entries.some(e => e.id === 'manual-1' && e.tsStart === Date.UTC(2026, 6, 15, 1, 0, 0) && e.ts === Date.UTC(2026, 6, 15, 7, 0, 0)),
+    manualOnServer: !!window.__fbTest.get('rooms/uid_smoke-user/entries/e_manual-1'),
+    templateDue: Date.now() >= Date.UTC(2026, 6, 15, 8, 0, 0) && settings.templates.some(t => t.id === 'scribe' && t.autoLog && t.enabled)
+  }));
+  expect(precondition).toEqual({ manualInPage: true, manualOnServer: true, templateDue: true });
+
+  // From here on the known defect applies.
+  test.fail(true, 'candidate bug C-1: the scheduled auto-log fires at the first render over confirmed manual time (BUILD_EVIDENCE C-1, tracked separately)');
   const result = await page.evaluate(() => {
-    const before = entries.length;
     autoLogHeartbeatTick();
-    return { changed: entries.length !== before, autoLogIds: entries.filter(e => e.id.startsWith('tpllog_')).length };
+    return {
+      autoLogIds: entries.filter(e => e.id.startsWith('tpllog_')).length,
+      onServer: Object.keys(window.__fbTest.get('rooms/uid_smoke-user/entries') || {}).filter(k => k.startsWith('e_tpllog_')).length
+    };
   });
-  expect(result).toEqual({ changed: false, autoLogIds: 0 });
+  expect(result).toEqual({ autoLogIds: 0, onServer: 0 });
+}
+
+test('cross-midnight coverage sees a manual entry that lands entirely after midnight', async ({ page }) => {
+  // The device holds the entry and the server confirmed it.
+  await crossMidnightCoverageHeldByConfirmedEntry(page, { deviceEntries: null });
+});
+
+test('cross-midnight coverage sees a manual entry that exists only on the server (device starts empty)', async ({ page }) => {
+  // Second device / fresh sign-in / reinstall: nothing cached locally, the confirmed entry arrives by hydration.
+  await crossMidnightCoverageHeldByConfirmedEntry(page, { deviceEntries: [] });
 });
 
 test('passive browser-extension evidence does not suppress the scheduled auto-log', async ({ page }) => {

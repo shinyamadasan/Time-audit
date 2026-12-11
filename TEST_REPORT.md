@@ -4837,3 +4837,12 @@ pins: RELEASE_WEB_TREE b17a99bf…, RELEASE_BUNDLE_TREE 6d6c8ef0… for 54fa2eb.
 - Baseline: 297 -> 227. The 12 changed specs ran --workers=3 --repeat-each=3 (341 executions): 69 baseline tests 3/3 green, 72 still red 3/3,
   2 flaky (kept listed), 0 failures outside the baseline. Calendar token test 3/3 after the fix, plus the earlier green full-spec runs.
 - Hosted CI: workflow_dispatch run 48598925405 on c135c2f: all 16 jobs success, including "wider browser suite has no failure outside the recorded baseline" (against the reduced 227 baseline) and the release gate.
+
+## TASK-068 rework (2026-12-11, branch task-068-safety-net-repair)
+- MF-1 control: the old plan-linkage spec, test G x3: runner clock 22:00 UTC -> 3/3 fail ("Not done"); 10:00 -> 3/3 pass. Fixed spec: 22:00 3/3, 10:00 3/3.
+- 13 changed/ack-room specs, --workers=3 --repeat-each=3 (1047 executions) with the runner and browser Date shifted together (scratch preload
+  clock-shift.cjs): 22:12 real (after 18:00), 10:00 shifted, 17:45 shifted -> 0 failures outside the baseline in each; 211-214 failing executions
+  are the known-baseline tests (3/3) plus the two known-flaky plan.spec Start tests. G test 3/3 and the two C-1 tests expected-fail 3/3 in every run.
+- C-1 tests (marker removed temporarily): both reach the coverage check and fail on autoLogIds 1 / onServer 1 (expected 0/0).
+- npm test: exit 0, 2613 pass, 0 fail.
+- Hosted CI: see the run id in the report.

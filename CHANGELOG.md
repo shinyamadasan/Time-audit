@@ -6371,3 +6371,17 @@ changes (tests and baseline only):
 tests: see TEST_REPORT "TASK-068". Evidence: D:/ChronaSenseQualificationEvidence/20261210-task068/BUILD_EVIDENCE.md.
 blockers: none.
 deviations: 227 known failures remain (classified in the evidence); real-bug candidates C-1..C-3 are recorded, not fixed.
+
+## TASK-068 rework — independent review MF-1, MF-2 (branch: task-068-safety-net-repair)
+changes (tests, ci.yml count and docs only; no app code):
+  - tests/ack-room.js: plansAtPageClock(plans, nowTs): seeded plan updatedAt/doneAt newer than nowTs-1h are restamped to nowTs-1h. Used by
+    tests/plan.spec.js and tests/plan-linkage-up-next.spec.js openApp. MF-1: "G: a removed planned item is still shown as Removed" failed every
+    day after 18:00 UTC because the seed carried the runner clock while the page clock was mocked to 18:00. Audited every ack-room spec and smoke:
+    no other spec mixes a runner-clock seed with a mocked page clock.
+  - tests/smoke.spec.js: the C-1 test now runs with the server room, asserts its precondition (manual entry hydrated in the page and on the server,
+    template due) and is marked test.fail() after it (candidate bug C-1, tracked separately); new variant with the manual entry on the server only
+    and an empty device (openApp deviceEntries option), also test.fail().
+  - .github/workflows/ci.yml: WIDER_COUNT 1111 -> 1112 (the added smoke case). scripts/ci-known-failures.json unchanged (227).
+tests: see TEST_REPORT "TASK-068 rework". Evidence: D:/ChronaSenseQualificationEvidence/20261210-task068/BUILD_EVIDENCE.md section 6.
+blockers: none.
+deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounting-storage-durability.spec.js and edits ci.yml; keep one call, add the WIDER_COUNT deltas.

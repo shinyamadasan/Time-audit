@@ -3634,6 +3634,7 @@ acceptance:
   - [x] Baseline only goes down: 297 -> 227; nothing added; no assertion protecting confirmed time, account isolation or sync weakened.
   - [x] Real-bug candidates recorded, not fixed (C-1..C-3 in the evidence file).
   - [x] Hosted CI green on the branch: run 48598925405 at c135c2f, all 16 jobs success (see TEST_REPORT TASK-068).
+  - [x] Rework after independent review (MF-1 plan seeds vs page clock, proven with the runner clock on both sides of 18:00 UTC; MF-2 C-1 test no longer vacuous, test.fail() with a server-only variant, WIDER_COUNT 1112): see BUILD_EVIDENCE section 6; status stays review.
 constraints:
   Tests and the baseline file only. Never weaken an assertion that protects confirmed time, account isolation or sync correctness.
 evidence: D:/ChronaSenseQualificationEvidence/20261210-task068/BUILD_EVIDENCE.md

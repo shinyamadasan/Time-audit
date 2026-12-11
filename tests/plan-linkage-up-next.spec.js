@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import http from 'node:http';
-import { ackRoom, ackReady } from './ack-room.js';
+import { ackRoom, ackReady, plansAtPageClock } from './ack-room.js';
 
 // Device-Local Account Isolation V1: these stores are per account now; this spec's account is uid_plan-user.
 
@@ -149,7 +149,7 @@ async function openApp(page, { entries = [], plans = {}, reviews = {}, settings 
     localStorage.setItem('ta3-reviews:uid_plan-user', JSON.stringify(reviews));
     if (routines) localStorage.setItem('ta3-daily-routines-v1:uid_plan-user', JSON.stringify(routines));
     localStorage.setItem('ta3-test-seeded', '1');
-  }, { entries, plans, reviews, settings: baseSettings(settings), routines, nowTs });
+  }, { entries, plans: plansAtPageClock(plans, nowTs), reviews, settings: baseSettings(settings), routines, nowTs });
   // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
   await ackRoom(page, { uid: 'plan-user', entries: entries });
   await page.goto(APP_URL);
