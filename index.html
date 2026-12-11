@@ -3223,20 +3223,21 @@ function recoverAccountingCommand(operation, raw, ctx) {
   if (verdict || ctx?.held || operation?.input?.name !== 'scheduled-log') return verdict;
   return recoverScheduledLog(operation, raw);
 }
-// TASK-069 (C-1, two devices due at once): a scheduled block sealed against R whose write was overtaken — the same
-// occurrence is now on the server (another device logged, edited or deleted it), or its slot is now covered — is
-// archived through the superseded protocol (exact original read back before the fence; a late landing of its own write
-// is adopted as applied), never left as a blocking `original-source-changed`. Only when it provably never landed.
+// TASK-069 (C-1, two devices due at once): a scheduled block sealed against R whose write was overtaken — another
+// device's block for the same occurrence is on the server — is archived through the superseded protocol (exact
+// original read back before the fence; a late landing of its own write is adopted as applied), never left as a
+// blocking `original-source-changed`. Automatic only when it provably never landed (N1/N2/N3); `U` (the other block
+// moved on before this device re-read it) is settled by "Keep server version" (reconcileAccountingServer).
+// Rework 1 (review N1): recover only runs once R differs from the sealed basis {entries/<key>: null}, i.e. the key is
+// present (entries are never removed), so there is no "absent and covered" case here; the send-time check covers that.
 function recoverScheduledLog(operation, raw) {
   const entry = operation.input.observation?.facts?.entry;
   if (!entry || !operation.proposal) return null;
   const land = TimerCommand.landing(operation, raw, TimeAckCore.same);
   if (land.landed !== false) return null;
   const basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
-  const reason = basis.status === 'found' && basis.record?._csWrite?.operationId !== operation.id ? 'already-logged-by-another-device'
-    : basis.status === 'absent' && scheduledSlotCoveredIn(raw, entry) ? 'scheduled-slot-covered' : null;
-  if (!reason) return null;
-  return { v: TimerCommand.VERSION, outcome: 'superseded', reason, proof: land.proof, span: [entry.tsStart, entry.ts],
+  if (basis.status !== 'found' || basis.record?._csWrite?.operationId === operation.id) return null;
+  return { v: TimerCommand.VERSION, outcome: 'superseded', reason: 'already-logged-by-another-device', proof: land.proof, span: [entry.tsStart, entry.ts],
     serverTimer: raw.timer ? { running: !!raw.timer.running, lastTask: raw.timer.lastTask ?? null, taskStartTime: raw.timer.taskStartTime ?? null } : null };
 }
 // A rebase verdict is re-proved here against R before the CAS basis moves (defence in depth; same rule as the classifier).
@@ -3838,6 +3839,8 @@ async function hydrateAccounting() {
       && operation.input.confirmedOnly === true && operation.input.frame && operation.input.sourceCaches
       && !hydrateHasRefs(operation.input.frame) && !hydrateHasRefs(operation.input.sourceCaches));
     if (!retryBootstrap) {
+      // A truthy drain result is not proof that a hydrate applied in this generation; it is safe only because
+      // scheduledAutoLogReady() also requires that no hydrate is queued, captured or failed (review N3).
       if (result) markAccountingConfirmedSync(context);
       return result;
     }
@@ -3892,8 +3895,19 @@ function scheduledAutoLogReady() {
 }
 // TASK-069: the producer also applies the send-time rule (scheduledSlotCoveredIn: full tracked-work union, or the
 // ≥50% template rule) to this session's confirmed server view, so a covered slot is never even captured.
+// Rework 1 (review N2): memoized per confirmed view. `_accountingRawEntries` / `_accountingRawTimer` are replaced (never
+// mutated) on every server change, so their identity is the version; a slot that stays locally uncovered but is
+// covered on the server is not re-projected on every render.
+let _scheduledCoverageMemo = null;
 function scheduledSlotConfirmedCovered(entry) {
-  return !!globalThis.TimerCommand && scheduledSlotCoveredIn({ entries: _accountingRawEntries || {}, timer: _accountingRawTimer }, entry);
+  if (!globalThis.TimerCommand) return false;
+  const rawEntries = _accountingRawEntries || {}, timer = _accountingRawTimer;
+  if (_scheduledCoverageMemo?.entries !== rawEntries || _scheduledCoverageMemo.timer !== timer) {
+    _scheduledCoverageMemo = { entries: rawEntries, timer, results: new Map() };
+  }
+  const key = JSON.stringify([entry.id, entry.tsStart, entry.ts, entry.activity, entry.energy, entry.templateId ?? null]);
+  if (!_scheduledCoverageMemo.results.has(key)) _scheduledCoverageMemo.results.set(key, scheduledSlotCoveredIn({ entries: rawEntries, timer }, entry));
+  return _scheduledCoverageMemo.results.get(key);
 }
 
 function syncAccountingCompatibility(name, requested = null, requestMatches = true) {
@@ -4006,6 +4020,7 @@ function reconcileAccountingServer(raw, operation) {
   if (['legacy-accounting-caches', 'legacy-time-ack', 'hydrate-accounting'].includes(operation.input.name) || operation.input.name === 'scheduled-log' && !operation.proposal) {
     return accountingConfirmedFrame(raw, { ...captureAccountingFrame(), entries: [], focusRedemptions: [] }, operation.owner, false);
   }
+  if (scheduledLogOvertaken(raw, operation)) return keepServerForScheduledLog(raw, operation);
   const same = TimeAckCore.same, source = operation.proposal?.local || operation.input;
   if (!source.before || !source.after) throw Error('captured-fact-needs-resolution');
   if (operation.input.observation && (!operation.proposal
@@ -4059,6 +4074,28 @@ function reconcileAccountingServer(raw, operation) {
     || operation.proposal && Object.entries(operation.proposal.patch).every(([path, value]) => same(AccountingCommand.pathValue(raw, path), value));
   result.lastUndoAction = applied ? accountingAcceptedUndo(operation) : cloneUndoValue(source.before.lastUndoAction);
   return result;
+}
+// TASK-069 rework 1 (review MF-1). "Keep server version" for a SENT scheduled block whose own write is not on R (its
+// permanent fence is already confirmed, so it can never land): when R holds this occurrence (another device's block,
+// or this device's landed block, later edited or deleted there; entries are never removed) or R covers its slot, the
+// server copy is the record, exactly as for a block that was never sent (P4: a scheduled block is an estimate). This is
+// what the losing device of a two-device race needs when the winner's block moved on before it re-read (proof `U`),
+// under either flag state. Never written, never duplicated. Otherwise (key absent, slot uncovered) the block is a
+// genuinely uncovered one and is not discarded here (it stays retained; see DECISIONS #51).
+function scheduledLogOvertaken(raw, operation) {
+  const entry = operation.input?.name === 'scheduled-log' && operation.proposal ? operation.input.observation?.facts?.entry : null;
+  if (!entry || !globalThis.TimerCommand) return false;
+  if (Object.entries(operation.proposal.patch || {}).every(([path, value]) => TimeAckCore.same(AccountingCommand.pathValue(raw, path), value))) return false;
+  const basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
+  return basis.status === 'found' || basis.status === 'absent' && scheduledSlotCoveredIn(raw, entry);
+}
+// The exact original is kept on this device first (its own IndexedDB slot, read back byte for byte, as TASK-065's
+// archive does); if that copy cannot be verified nothing is discarded and the command stays `cancelling` (retried).
+async function keepServerForScheduledLog(raw, operation) {
+  let copy;
+  try { copy = await retainAccountingOriginal(operation.owner, cloneUndoValue(operation), 'original'); } catch { copy = null; }
+  if (copy == null || JSON.stringify(copy) !== JSON.stringify(operation)) throw Error('archive-unconfirmed');
+  return accountingConfirmedFrame(raw, { ...captureAccountingFrame(), entries: [], focusRedemptions: [] }, operation.owner, false);
 }
 
 function buildAccountingInput(name, before, after, { timer = false, extra = {}, effects = [], at = Date.now() } = {}) {
@@ -5010,6 +5047,11 @@ const ACCOUNTING_TRANSIENT_REASONS = new Set(['write-unconfirmed', 'inspection-u
   'accepted-readback-unconfirmed', 'predecessor-unconfirmed']);
 function accountingKeepServerEligible(operation) {
   if (!operation?.input || operation.hold || ['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) return false;
+  // TASK-069 rework 1: a sealed scheduled block that may still be sent (in flight, or its write unconfirmed) is not
+  // offered: fencing it before a fresh read could shows the occurrence on the server would discard a genuinely
+  // uncovered block. The next drain re-reads it; a block that lost a race is then offered (any flag state).
+  if (operation.input.name === 'scheduled-log' && operation.proposal
+    && (['sealed', 'pending'].includes(operation.phase) || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed')) return false;
   if (!accountingAutoSettle()) return true;
   const focus = !!operation.input.focus || String(operation.input.name || '').startsWith('focus-') || operation.input.timer?.mode === 'focus';
   if (focus || !(globalThis.TimerCommand ? TimerCommand.isTimerCommand(operation) : operation.input.timer || operation.input.ordinary)) return true;
@@ -14219,11 +14261,6 @@ function autoLogDueTemplates({ notify = true, captureOnly = false } = {}) {
       if (now < range.tsEnd) continue;
       if (running && (taskStartTime || timerStartedAt || now) < range.tsEnd && now > range.tsStart) continue;
       if (templateSlotCovered(tpl, dateKey, range)) continue;
-      // TASK-069 (C-1): nothing is captured until this session has loaded confirmed time (see scheduledAutoLogReady).
-      if (!captureOnly) {
-        if (ready === null) ready = scheduledAutoLogReady();
-        if (!ready) return false;
-      }
 
       const label = canonicalizeActivityInput(tpl.activity);
       const entry = {
@@ -14244,7 +14281,14 @@ function autoLogDueTemplates({ notify = true, captureOnly = false } = {}) {
       entry.category = getBucket(entry);
       entry.originalLabel = entry.energy || null;
       validateEntry(entry);
-      if (!captureOnly && scheduledSlotConfirmedCovered(entry)) continue;
+      if (!captureOnly) {
+        // TASK-069 (C-1): a slot the confirmed server view covers is skipped (memoized; rework 1 moved it before the
+        // readiness check, which is the costlier one; skipping captures nothing, so the order is safe).
+        if (scheduledSlotConfirmedCovered(entry)) continue;
+        // Nothing is captured until this session has loaded confirmed time (see scheduledAutoLogReady).
+        if (ready === null) ready = scheduledAutoLogReady();
+        if (!ready) return false;
+      }
       created.push(entry);
     }
   }

@@ -73,7 +73,7 @@ const room = (uid, entries = [manual]) => ({
   breakState: { active: false },
 });
 
-async function open(page, world, uid, { now = DUE, cached = null, device = 'c1-device', killSwitch = false } = {}) {
+async function open(page, world, uid, { now = DUE, cached = null, device = 'c1-device', killSwitch = false, templates = [template] } = {}) {
   page.on('pageerror', error => console.error('[runtime-pageerror]', error.message));
   for (const name of ['app', 'database']) await page.route(`https://www.gstatic.com/firebasejs/10.12.2/firebase-${name}-compat.js`, route => route.fulfill({
     contentType: 'text/javascript', body: readFileSync(path.join(root, `node_modules/firebase/firebase-${name}-compat.js`), 'utf8') }));
@@ -86,7 +86,7 @@ async function open(page, world, uid, { now = DUE, cached = null, device = 'c1-d
     firebase.auth=()=>({currentUser:user,onAuthStateChanged:fn=>{setTimeout(()=>fn(user),0);return()=>{};},signOut:async()=>{}});
     firebase.auth.GoogleAuthProvider=class{};firebase.auth.GoogleAuthProvider.credential=()=>({});
   })();` }));
-  await page.addInitScript(({ uid, template, cached, now, device, killSwitch, flag }) => {
+  await page.addInitScript(({ uid, templates, cached, now, device, killSwitch, flag }) => {
     if (location.protocol !== 'http:') return;
     // Each page load of this test sets its own wall clock; the device's storage persists across loads.
     localStorage.setItem('__proof-now', String(now));
@@ -102,13 +102,13 @@ async function open(page, world, uid, { now = DUE, cached = null, device = 'c1-d
     if (!localStorage.getItem('__proof-seeded')) {
       localStorage.setItem('__proof-seeded', '1');
       localStorage.setItem('ta3-onboarded', '1'); localStorage.setItem('ta3-device-id', device);
-      localStorage.setItem(`ta3-settings:uid_${uid}`, JSON.stringify({ timezone: 'UTC', intervalMin: 30, sleepSetupDone: true, presets: [], templates: [template] }));
+      localStorage.setItem(`ta3-settings:uid_${uid}`, JSON.stringify({ timezone: 'UTC', intervalMin: 30, sleepSetupDone: true, presets: [], templates }));
       localStorage.setItem(`ta3-tz:uid_${uid}`, 'UTC');
       // An upgraded device keeps the previous version's entry cache; a new device has none.
       if (cached) localStorage.setItem(`ta3-entries:uid_${uid}`, JSON.stringify(cached));
       if (killSwitch) localStorage.setItem(flag, '1');
     }
-  }, { uid, template, cached, now, device, killSwitch, flag: KILL_SWITCH });
+  }, { uid, templates, cached, now, device, killSwitch, flag: KILL_SWITCH });
   await page.goto(url);
   await page.waitForFunction(owner => globalThis.getChronaSenseRoomCode?.() === owner && _timeAckOnline?.online, `uid_${uid}`);
   await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
@@ -392,3 +392,225 @@ for (const covered of [false, true]) {
     }
   });
 }
+
+// ── TASK-069 rework 1 (review MF-1, SF-1, SF-3): the two-devices-due race, forced deterministically ─────────────────
+// When THIS device's scheduled-log PATCH leaves, the other device's block for the same occurrence is put on the server
+// first (seeded as admin), in the shape the scenario needs; then the PATCH continues (refused by the CAS rule) or is
+// lost on the network. No timing dependence: the interception decides the order.
+// Expected on older builds (TEST_REPORT.md, TASK-069 rework 1): at 5aae802 every case fails; at 247186f the
+// unchanged-winner case passes and the edited / deleted / lost-PATCH / kill-switch / backup cases fail (the losing
+// device stays jammed: "Keep server version" ends in `cancelling / captured-fact-needs-resolution`).
+const evening = { id: 'evening', activity: 'Evening review', energy: 'light', startTime: '18:30', endTime: '19:30',
+  days: [3], enabled: true, autoLog: true };
+const EVENING_ID = `tpllog_evening_${DAY}`;
+const DUE2 = at('19:31');                                  // the 18:30-19:30 slot ended a minute ago
+const WINNER = 'winnerDevice0001';
+
+// winner: 'same' = the other device's block as it landed (revision 1); 'edit' = the user then trimmed it on that device
+// (revision 2, 08:00-17:00); 'delete' = the user then deleted it there (revision 2, tombstone). lost: the PATCH never
+// reaches the server (a flaky phone): no inline re-read, the next drain finds the winner.
+async function raceOnPatch(page, world, uid, { winner = 'same', lost = false } = {}) {
+  const seen = [];
+  await page.route(target => target.pathname.startsWith(`/rooms/uid_${uid}`), async route => {
+    const request = route.request();
+    if (request.method() !== 'PATCH') return route.continue();
+    const body = JSON.parse(request.postData() || '{}');
+    const key = Object.keys(body).find(item => item.startsWith('entries/') && String(body[item]?.id || '') === AUTO_ID);
+    if (!key || seen.length) return route.continue();
+    const record = JSON.parse(JSON.stringify(body[key]));
+    record._csWrite = { ...record._csWrite, operationId: WINNER };
+    if (winner !== 'same') {
+      record._csWrite = { ...record._csWrite, baseExists: true, baseRevision: 1, revision: 2 };
+      record.updatedAt = at('18:30');
+      if (winner === 'edit') { record.ts = at('17:00'); record.blockIntervalMin = 540; }
+      if (winner === 'delete') record.deleted = true;
+    }
+    seen.push({ key, mine: body[key]._csWrite, winner: record._csWrite });
+    await world.seed(`rooms/uid_${uid}/${key}`, record);
+    return lost ? route.abort('failed') : route.continue();
+  });
+  return seen;
+}
+const serverShift = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {})
+  .filter(entry => entry && String(entry.id) === AUTO_ID);
+// The commands for THIS occurrence (the shift block), not the later evening block.
+const shiftHistory = page => page.evaluate(id => [...accountingCoordinator().snapshot().history, ...accountingCoordinator().snapshot().queue]
+  .filter(op => op.input?.name === 'scheduled-log' && op.input.observation?.facts?.entry?.id === id).map(op => [op.phase, op.resolution ?? null]), AUTO_ID);
+// Tick the producer and drain until the later, genuinely uncovered evening block is on the server (or give up).
+async function eveningLogged(page, world, uid, rounds = 12) {
+  let logged = 0;
+  for (let i = 0; i < rounds && !logged; i++) {
+    await page.evaluate(async () => { try { await requestAccountingRefresh(); } catch {} autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+    logged = (await liveEntries(world, uid)).filter(entry => String(entry.id) === EVENING_ID).length;
+    if (!logged) await page.waitForTimeout(250);
+  }
+  return logged;
+}
+// Hydrated before the slot ends; the race is armed; the slot ends and this device's block is sent.
+async function loseTheRace(page, world, uid, { killSwitch = false, ...race } = {}) {
+  await world.seed(`rooms/uid_${uid}`, room(uid, []));
+  await open(page, world, uid, { now: BEFORE, killSwitch, templates: [template, evening] });
+  await settle(page);
+  const seen = await raceOnPatch(page, world, uid, race);
+  await setNow(page, DUE);
+  await page.evaluate(async () => { autoLogHeartbeatTick(); await new Promise(resolve => setTimeout(resolve, 200)); await accountingCoordinator().drain(); });
+  await page.evaluate(async () => { await accountingCoordinator().drain(); });
+  expect(seen.length, JSON.stringify(seen)).toBe(1);
+  return seen;
+}
+// The jam the review found: the losing block holds the queue head; a later uncovered block is not sent.
+async function expectJammed(page, world, uid) {
+  const jam = await commands(page);
+  expect(jam.queue[0]?.[0], JSON.stringify(jam)).toBe('scheduled-log');
+  expect(['unknown', 'conflict'], JSON.stringify(jam)).toContain(jam.queue[0][1]);
+  await setNow(page, DUE2);
+  expect(await eveningLogged(page, world, uid, 3), JSON.stringify(await commands(page))).toBe(0);
+  expect(await page.evaluate(() => accountingKeepServerOffered())).toBe(true);
+}
+async function keepServer(page) {
+  return page.evaluate(async () => {
+    const head = accountingCoordinator().snapshot().queue[0];
+    await timeAckUserAction('keep-server', head.id);
+    return { id: head.id, entry: head.input.observation.facts.entry.id };
+  });
+}
+// After the loser settled: the server holds the winner's record unchanged (never the loser's, never two), nothing is
+// retained, the later evening block logs exactly once, and a reload changes nothing.
+async function expectSettledToWinner(page, world, uid, seen, { resolution, edited }) {
+  const order = await settle(page);
+  expect(order.queue, JSON.stringify(order)).toEqual([]);
+  expect(await shiftHistory(page), JSON.stringify(order)).toEqual([['fenced-reconciled', resolution]]);
+  const shift = await serverShift(world, uid);
+  expect(shift.length).toBe(1);
+  expect(shift[0]._csWrite, JSON.stringify(shift)).toEqual(seen[0].winner);
+  if (edited === 'edit') expect([shift[0].tsStart, shift[0].ts]).toEqual([at('08:00'), at('17:00')]);
+  expect(!!shift[0].deleted).toBe(edited === 'delete');
+  // This device shows the server's version of the occurrence.
+  const local = await page.evaluate(id => entries.filter(entry => String(entry.id) === id).map(entry => [entry.ts, !!entry.deleted]), AUTO_ID);
+  if (edited === 'delete') expect(local.filter(([, deleted]) => !deleted)).toEqual([]);
+  else expect(local).toEqual([[edited === 'edit' ? at('17:00') : at('18:00'), false]]);
+  await setNow(page, DUE2);
+  expect(await eveningLogged(page, world, uid), JSON.stringify(await commands(page))).toBe(1);
+  const toasts = await autoToasts(page);
+  await page.reload();
+  await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+  await settle(page);
+  await page.evaluate(async () => { autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+  const after = await commands(page);
+  expect(after.queue, JSON.stringify(after)).toEqual([]);
+  expect((await serverShift(world, uid)).map(entry => entry._csWrite)).toEqual([seen[0].winner]);
+  expect((await liveEntries(world, uid)).filter(entry => String(entry.id) === EVENING_ID).length).toBe(1);
+  return { order, toasts };
+}
+const backupOf = (page, id) => page.evaluate(id => AccountingHistoryArchive.readOriginal(roomCode, id), id);
+
+test.describe('two devices due at once, race forced deterministically', () => {
+  test.setTimeout(120_000);
+
+  test('the loser of the race settles automatically when the winner\'s block is unchanged (no toast, nothing retained)', async ({ page }) => {
+    const uid = 'alice', world = await emulator.fresh(rules);
+    const seen = await loseTheRace(page, world, uid);
+    const { toasts } = await expectSettledToWinner(page, world, uid, seen, { resolution: 'superseded-command', edited: 'same' });
+    // No "Auto-logged" for the block this device lost; the later evening block's toast is truthful.
+    expect(toasts).toEqual(['Auto-logged · Evening review · 1h']);
+  });
+
+  for (const winner of ['edit', 'delete']) {
+    test(`the winner ${winner === 'edit' ? 'edited' : 'deleted'} its block before the loser re-read: Keep server version settles it`, async ({ page }) => {
+      const uid = winner === 'edit' ? 'bob' : 'alice', world = await emulator.fresh(rules);
+      const seen = await loseTheRace(page, world, uid, { winner });
+      await expectJammed(page, world, uid);
+      const kept = await keepServer(page);
+      expect(kept.entry).toBe(AUTO_ID);
+      // The losing block's exact original is on this device, read back, before the server copy became the record.
+      expect((await backupOf(page, kept.id))?.input?.observation?.facts?.entry?.id).toBe(AUTO_ID);
+      await expectSettledToWinner(page, world, uid, seen, { resolution: 'keep-server', edited: winner });
+    });
+  }
+
+  test('the PATCH was lost on the network and the winner edited its block before the retry: Keep server version settles it', async ({ page }) => {
+    const uid = 'bob', world = await emulator.fresh(rules);
+    const seen = await loseTheRace(page, world, uid, { winner: 'edit', lost: true });
+    await page.evaluate(async () => { await accountingCoordinator().drain(); });
+    await expectJammed(page, world, uid);
+    await keepServer(page);
+    await expectSettledToWinner(page, world, uid, seen, { resolution: 'keep-server', edited: 'edit' });
+  });
+
+  test('kill switch on: the losing block is never written and Keep server version settles it', async ({ page }) => {
+    const uid = 'alice', world = await emulator.fresh(rules);
+    const seen = await loseTheRace(page, world, uid, { killSwitch: true });
+    await expectJammed(page, world, uid);
+    await keepServer(page);
+    await expectSettledToWinner(page, world, uid, seen, { resolution: 'keep-server', edited: 'same' });
+  });
+
+  test('Keep server version whose backup cannot be verified discards nothing and resumes after a reload', async ({ page }) => {
+    const uid = 'bob', world = await emulator.fresh(rules);
+    const seen = await loseTheRace(page, world, uid, { winner: 'edit' });
+    await expectJammed(page, world, uid);
+    // This browser cannot keep the on-device backup (the copy is not read back).
+    await page.evaluate(() => { AccountingHistoryArchive.putOriginal = async () => null; });
+    const kept = await keepServer(page);
+    const waiting = await commands(page);
+    expect(waiting.queue[0], JSON.stringify(waiting)).toEqual(['scheduled-log', 'cancelling', 'archive-unconfirmed', 'keep-server']);
+    expect(await page.evaluate(() => accountingBackupFailed())).toBe(true);
+    expect((await serverShift(world, uid)).map(entry => entry._csWrite)).toEqual([seen[0].winner]);
+    // A reload (storage works again) resumes the retained `cancelling` command on the next drain.
+    await page.reload();
+    await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+    await expectSettledToWinner(page, world, uid, seen, { resolution: 'keep-server', edited: 'edit' });
+    expect((await backupOf(page, kept.id))?.id).toBe(kept.id);
+  });
+
+  // The rule behind "Keep server version" for a sent scheduled block, on synthetic commands: not offered while it may
+  // still be sent; the server copy wins only when R holds the occurrence or covers the slot; a genuinely uncovered block
+  // (key absent, slot uncovered) is never discarded (reconcile refuses, the command stays retained).
+  test('Keep server version is not offered while a block may still be sent, and never discards a genuinely uncovered one', async ({ page }) => {
+    const uid = 'bob', world = await emulator.fresh(rules);
+    await world.seed(`rooms/uid_${uid}`, room(uid, []));
+    await open(page, world, uid, { now: BEFORE });
+    await settle(page);
+    const result = await page.evaluate(async ({ id, day, manual }) => {
+      const tpl = settings.templates[0], range = templateSlotRange(tpl, day);
+      const block = { id, tsStart: range.tsStart, ts: range.tsEnd, activity: tpl.activity, energy: tpl.energy, templateId: tpl.id,
+        scheduledAutoLog: true, date: day, updatedAt: range.tsEnd, blockIntervalMin: 600 };
+      const sent = (phase, reason = null) => ({ owner: roomCode, phase, reason, input: { name: 'scheduled-log', observation: { facts: { entry: block } } },
+        proposal: { patch: { [`entries/${id}`]: block }, before: { [`entries/${id}`]: null } } });
+      const winner = { ...block, ts: range.tsEnd - 3600000, _csWrite: { v: 1, revision: 2, baseRevision: 1, baseExists: true, operationId: 'winnerDevice0001' } };
+      const stale = sent('unknown', 'original-source-changed');
+      let reconciled;
+      try { reconciled = await reconcileAccountingServer({ entries: {} }, sent('cancelling')) ? 'settled' : 'none'; } catch (error) { reconciled = error.message; }
+      return {
+        offered: { sealed: accountingKeepServerEligible(sent('sealed')), pending: accountingKeepServerEligible(sent('pending')),
+          unconfirmed: accountingKeepServerEligible(sent('unknown', 'write-unconfirmed')), stale: accountingKeepServerEligible(stale) },
+        overtaken: { uncovered: scheduledLogOvertaken({ entries: {} }, stale), covered: scheduledLogOvertaken({ entries: { [`e_${manual.id}`]: manual } }, stale),
+          occurrence: scheduledLogOvertaken({ entries: { [id]: winner } }, stale), deleted: scheduledLogOvertaken({ entries: { [id]: { ...winner, deleted: true } } }, stale),
+          ownLanded: scheduledLogOvertaken({ entries: { [id]: block } }, stale) },
+        reconciled,
+      };
+    }, { id: AUTO_ID, day: DAY, manual });
+    expect(result).toEqual({
+      offered: { sealed: false, pending: false, unconfirmed: false, stale: true },
+      overtaken: { uncovered: false, covered: true, occurrence: true, deleted: true, ownLanded: false },
+      reconciled: 'captured-fact-needs-resolution',
+    });
+  });
+
+  // SF-1 (documented in DECISIONS #51): under the kill switch a block found covered at send time is a retained
+  // conflict at the queue head; later writes wait until "Keep server version", which settles it; then the later
+  // uncovered block logs once. It is never written.
+  test('kill switch on, covered at send time: later writes wait until Keep server version, then log once', async ({ page }) => {
+    const uid = 'alice', world = await emulator.fresh(rules);
+    await hydratedThenCovered(page, world, uid, { killSwitch: true, templates: [template, evening] });
+    expect(await stageBlockDirectly(page)).toBe(false);
+    await settle(page);
+    await expectJammed(page, world, uid);
+    await keepServer(page);
+    const order = await settle(page);
+    expect(order.queue, JSON.stringify(order)).toEqual([]);
+    expect(await shiftHistory(page), JSON.stringify(order)).toEqual([['fenced-reconciled', 'keep-server']]);
+    expect(await eveningLogged(page, world, uid)).toBe(1);
+    expect((await serverShift(world, uid)).length).toBe(0);
+  });
+});
