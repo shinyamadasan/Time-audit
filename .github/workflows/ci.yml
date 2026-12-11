@@ -81,7 +81,7 @@ env:
   # TASK-066 rework 3 (ac1fdec): index.html, timer-command.js, focus-mode.js, style.css (+ ?v= 20261210-task066r3 on the
   # last three), root and www/; was web ef1898b2..., bundle 0845aee4... at 5deda26 (same method reproduces both).
   # Rules unchanged.
-  # TASK-069 (b5da521): index.html only (C-1 scheduled auto-log gate + unconditional send-time coverage check), root and
+  # TASK-069 (b5da521, re-pinned at b819bc7): index.html only (C-1 scheduled auto-log gate + unconditional send-time coverage check), root and
   # www/; no ?v= change (no versioned script changed); was web 7efd4e80..., bundle 58346c9c... at 5aae802 (same method
   # reproduces both). Rules unchanged.
   RELEASE_WEB_TREE: 009b63a135d8b57f82a6f58dde763b9d473a50a62a26834d57b755ce079a4710
