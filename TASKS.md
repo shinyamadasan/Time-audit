@@ -3886,10 +3886,13 @@ acceptance:
   - [x] Toast truth: "Auto-logged · …" only for blocks present in entries.
   - [x] Tests: the three C-1 test.fail() cases are ordinary tests; kill switch, fresh-device ordering, toast truth,
         offline -> online (covered and uncovered), two devices both due (one block / none if covered), send-time race,
-        check unavailable, uncovered slot once; phone and PC roles; spec mandatory (MANDATORY_COUNT 652). Red on
-        7e86d4a (24/28) and 5aae802 (15/28).
-  - [x] Two devices due at once: the device whose block lost the race settles it (superseded, nothing written), it never
-        stays a blocking `original-source-changed`.
+        check unavailable, uncovered slot once; phone and PC roles; spec mandatory (MANDATORY_COUNT 652; 660 after
+        rework 1). Red on 7e86d4a (24/28) and 5aae802 (15/28).
+  - [x] Two devices due at once: the device whose block lost the race settles it and never stays jammed; nothing is
+        written, never duplicated. Automatically (superseded) when it re-reads the winner's block as it landed; when the
+        winner's block was edited or deleted before the re-read (proof `U`), "Keep server version" settles it under
+        either flag state (rework 1, review MF-1: original kept and read back first; not offered while the block may
+        still be sent; a genuinely uncovered block is never discarded). Deterministic forced-race tests.
   - [x] Invariants: no overlap/duplicate of confirmed time; no genuinely uncovered block dropped; idempotent; no data
         format / rules change; mixed old clients documented (DECISIONS #51: 7e86d4a clients can still over-count);
         rollback = code revert.
@@ -3900,6 +3903,15 @@ verification:
   - npm test, mandatory suite + judge, cross-device acceptance (5 gates), 4:05 phone fixture 20x, lint, www parity,
     release pins; hosted CI via workflow_dispatch. Evidence: D:/ChronaSenseQualificationEvidence/20261211-task069/
     BUILD_EVIDENCE.md.
+rework 1 (2026-12-11, review D:/ChronaSenseQualificationEvidence/20261211-review-069/REVIEW_REPORT.md: CHANGES REQUIRED):
+  - MF-1: "Keep server version" settles a race-lost scheduled block whose winner moved on (edited / deleted / PATCH
+    lost) via `reconcileAccountingServer` -> `scheduledLogOvertaken` / `keepServerForScheduledLog`; withheld while the
+    block may still be sent. Red: 5aae802 8/8 fail, 247186f 6/8 fail (the unchanged-winner and SF-1 cases pass there).
+  - SF-1: kill-switch head-of-line documented (DECISIONS #51 limit 5 + rollback note), not auto-settled (justified there).
+  - SF-2: DECISIONS #51 limit 3 rewritten as a new limit with the trade-off.
+  - SF-3: 8 deterministic forced-race cases in tests/c1-scheduled-autolog-coverage.spec.js (MANDATORY_COUNT 660).
+  - Nits: unreachable branch removed (N1); confirmed-coverage memo + check before the gate (N2); drain-marker comment (N3).
+    N4 (TASK-068 smoke `test.fail()` pair) is for the integrator.
 
 <!-- Paste new tasks above this line. -->
 

@@ -6660,3 +6660,24 @@ risks:
   observer argument (try/catch: it never changes an outcome); the drain path marks without re-reading the intake (the
   gate checks pending reads). Behaviour unchanged. www mirror; pins recomputed.
 - Pins commit: release pins web 009b63a1…, bundle ec7ad0df…, rules 93f0a774… unchanged.
+
+## TASK-069 rework 1 · 2026-12-11 · the device that loses a two-device race is never jammed (review CHANGES REQUIRED)
+- Review: D:/ChronaSenseQualificationEvidence/20261211-review-069/REVIEW_REPORT.md (MF-1, SF-1..3, N1..N3).
+- d43e244 (fix), index.html, root and www/ (no versioned script changed, so no ?v= change; storage.js, rules,
+  accounting-command.js, timer-command.js untouched):
+  - MF-1: `reconcileAccountingServer` calls `scheduledLogOvertaken(raw, operation)` /
+    `keepServerForScheduledLog(raw, operation)`: "Keep server version" for a sent scheduled block whose own patch is not
+    on R settles it when R holds the occurrence (another device's block, edited or deleted there) or covers the slot;
+    the exact original is kept in IndexedDB and read back byte for byte first (unverified -> nothing discarded, stays
+    `cancelling`, retried). A genuinely uncovered block (key absent, slot uncovered) is never discarded.
+  - `accountingKeepServerEligible`: not offered for a scheduled block that may still be sent (`sealed`, `pending`,
+    `unknown/write-unconfirmed`).
+  - N1: `recoverScheduledLog` loses its unreachable "absent and covered" branch (reason is always
+    `already-logged-by-another-device`). N2: `scheduledSlotConfirmedCovered` memoized per confirmed view
+    (`_scheduledCoverageMemo`) and run before `scheduledAutoLogReady()` in `autoLogDueTemplates`. N3: comment on the
+    drain-path marker.
+  - tests/c1-scheduled-autolog-coverage.spec.js: `open()` takes `templates`; 8 deterministic forced-race cases.
+- aa7606a (test): race assertions ignore a confirmed read a source listener captured a moment ago.
+- Docs/pins commit: MANDATORY_COUNT 660; release pins web ffbbb692…, bundle b552ec29…, rules 93f0a774… unchanged;
+  DECISIONS #51 (two-device bullet, limit 3 rewritten as a new limit (SF-2), limit 5 kill-switch head of line (SF-1),
+  limit 6 residual, rollback note); CODEMAP; TASKS TASK-069 (rework 1 block, status review).

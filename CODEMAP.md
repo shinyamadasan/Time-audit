@@ -145,18 +145,25 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
 - **TASK-069 (C-1, owner-direct 2026-12-10)**: the scheduled auto-log waits for confirmed hydration; the send-time
   coverage check is unconditional (DECISIONS #51).
   - index.html accounting section: `recoverAccountingCommand` falls back to `recoverScheduledLog(operation, raw)` (next
-    to it) for a never-landed `scheduled-log` whose occurrence is already on R (`already-logged-by-another-device`) or
-    whose slot R covers (`scheduled-slot-covered`): superseded verdict, settled by the coordinator's superseded protocol.
+    to it) for a never-landed `scheduled-log` whose occurrence is already on R under another writer
+    (`already-logged-by-another-device`): superseded verdict, settled by the coordinator's superseded protocol.
+  - (rework 1, MF-1) after `reconcileAccountingServer` (~4085): `scheduledLogOvertaken(raw, operation)` (a sent
+    scheduled block whose own patch is not on R, while R holds its occurrence or covers its slot) and
+    `keepServerForScheduledLog(raw, operation)` (original kept in IndexedDB and read back byte for byte, then the server
+    copy is the record); `reconcileAccountingServer` calls them for "Keep server version". `accountingKeepServerEligible`
+    withholds the button for a scheduled block that may still be sent.
   - index.html, after `hydrateAccounting` (~3860-3895): `markAccountingConfirmedSync(context)` (sets
     `window._accountingConfirmedSync = owner:generation` when a hydrate applied in this sync generation, then runs
     `autoLogHeartbeatTick`; on the submit path it is passed to `accountingOutcome(submitted, onOutcome)` as an observer of
     the raw outcome, no extra promise hop), `accountingHydratePending(coordinator, owner)` (used by the gate only), `scheduledAutoLogReady()` (the producer
-    gate), `scheduledSlotConfirmedCovered(entry)` (`scheduledSlotCoveredIn` on `_accountingRawEntries`/`_accountingRawTimer`).
+    gate), `scheduledSlotConfirmedCovered(entry)` (`scheduledSlotCoveredIn` on `_accountingRawEntries`/`_accountingRawTimer`,
+    memoized in `_scheduledCoverageMemo` per confirmed view).
   - `prepareAccountingObservation` (`scheduled-log`): coverage check regardless of `accountingAutoSettle()`; `wait`
     `scheduled-coverage-unavailable` without `TimerCommand`.
-  - Day Templates: `autoLogDueTemplates` calls the gate (non-`captureOnly`) and the confirmed-coverage check;
+  - Day Templates: `autoLogDueTemplates` runs the confirmed-coverage check, then the gate (non-`captureOnly`);
     `applyAutoTemplateEntries` toasts only blocks present in `entries`.
-  - Tests: `tests/c1-scheduled-autolog-coverage.spec.js` (mandatory; phone and PC roles, two-device cases);
+  - Tests: `tests/c1-scheduled-autolog-coverage.spec.js` (mandatory; phone and PC roles, two-device cases, and the
+    deterministic forced-race cases of rework 1);
     `entry-validation.test.js` (producer gate unit case).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)

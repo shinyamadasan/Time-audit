@@ -5052,3 +5052,25 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - b819bc7: bounded-history-recovery + C-1 specs 31/31 (3 workers); entry-validation 34/34; npm test exit 0 (2,680 tests,
   2,679 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK. Pins: web 009b63a1…, bundle ec7ad0df…,
   rules 93f0a774…. Hosted CI on the new head: see BUILD_EVIDENCE.md.
+
+## TASK-069 rework 1 · 2026-12-11 · two-devices-due race forced deterministically (runtime d43e244, tests aa7606a)
+- New cases (tests/c1-scheduled-autolog-coverage.spec.js, "two devices due at once, race forced deterministically"):
+  the other device's block is seeded when THIS device's PATCH leaves (interception decides the order):
+  unchanged winner (settles automatically); winner edited / deleted before the loser re-read; PATCH lost on the network
+  then winner edited; kill switch on; backup not verified then reload; eligibility/overtaken rule on synthetic
+  commands; kill-switch covered-at-send-time head of line (SF-1). Each later checks the evening block logs exactly once
+  and a reload changes nothing.
+- Red: 5aae802 8/8 FAIL (unchanged-winner race jams `unknown/original-source-changed`; the rest jam or lack the rule);
+  247186f 6/8 FAIL (Keep server version ends `cancelling / captured-fact-needs-resolution`), passing there: unchanged
+  winner and the SF-1 documentation case. Logs D:/ChronaSenseQualificationEvidence/20261211-task069/rework1/red-*.log.
+- After: race cases x10 80/80; C-1 spec x3 108/108 (a first x3 run had 1 test-only failure, a hydrate captured a
+  moment after settle; fixed in aa7606a).
+- Mandatory (660, 3 workers): run 1 658/660, run 2 657/660, judge FAIL both, every failure outside this change:
+  `accounting-stale-command.spec.js:1889` X4 skip (TASK-066; both runs) fails 10/20 isolated on this head AND 9/20
+  isolated on 247186f today (same assertion, line 1903, 5 s poll); run 2 also first-start-upgrade:94 (a captured
+  hydrate in the queue snapshot) and staged-effects:2226, both 40/40 isolated x10. Hosted CI: see BUILD_EVIDENCE.md.
+- Cross-device acceptance 18/18, judge met, 0 gaps; judge self-test pass; truthful startup 7/7 (`required 7`).
+- 4:05 phone fixture (stale-command:179) 25/25 at 4 workers. npm test exit 0 (2,680 tests, 2,679 pass, 0 fail,
+  1 skipped); entry-validation 34/34; lint 0 errors / 173 warnings; www parity, functions/shared, rules builder OK.
+- Release pins (aa7606a): web ffbbb692…, bundle b552ec29…, rules 93f0a774… unchanged; the same method reproduces
+  247186f's 009b63a1… / ec7ad0df….
