@@ -6681,3 +6681,24 @@ risks:
 - Docs/pins commit: MANDATORY_COUNT 660; release pins web ffbbb692…, bundle b552ec29…, rules 93f0a774… unchanged;
   DECISIONS #51 (two-device bullet, limit 3 rewritten as a new limit (SF-2), limit 5 kill-switch head of line (SF-1),
   limit 6 residual, rollback note); CODEMAP; TASKS TASK-069 (rework 1 block, status review).
+
+## TASK-069 rework 2 · 2026-12-11 · a block fenced on an earlier build never jams the device (re-review APPROVE WITH NITS)
+- Re-review: D:/ChronaSenseQualificationEvidence/20261211-rereview-069/REVIEW_REPORT.md (SF-A, SF-B, X4). b81a1e8 stays
+  the fallback candidate; this work is on top of it.
+- b9ed67d (fix + tests), index.html, root and www/ (no versioned script changed, so no ?v= change; storage.js, rules,
+  accounting-command.js, timer-command.js untouched):
+  - SF-A: `scheduledLogOvertaken` also returns true when the occurrence's key is absent and the slot uncovered (reconcile
+    runs only after the permanent fence, so the block can never land). A block fenced by "Keep server version" on
+    247186f / 5aae802 / production 7e86d4a whose write never arrived settles on the first drain after the upgrade;
+    `keepServerForScheduledLog` archives the exact original and reads it back byte for byte first (else nothing settles).
+    Not confirmed time; not re-logged (event key settled). An unresolved key (alias conflict) still refuses.
+  - tests/c1-scheduled-autolog-coverage.spec.js: the spec's server can serve an earlier commit's runtime from git
+    (`runtime`, and `C1_RUNTIME_REF=<sha>` for red baselines); 3 upgrade tests (stuck state produced on 5aae802,
+    247186f, 7e86d4a); the synthetic rule test now expects the uncovered case to settle with its archive and an alias
+    conflict to refuse.
+- 7321fab and 03d0723 (test only, tests/accounting-stale-command.spec.js): X4 skip (TASK-066)
+  reconnects at 52.5 and ends the resumed 1-minute work session at its planned end (53) before Exit at 70, so the
+  outcome no longer depends on a Focus re-sync race; "mixed builds" (:500) polls the queue empty before its snapshot.
+- Docs/pins commit: MANDATORY_COUNT 663; release pins web 29ef6498…, bundle 90b3fa76…, rules 93f0a774… unchanged;
+  DECISIONS #51 (Keep-server rule, "Never discarded silently", I2, limit 6 rewritten, limit 7 = SF-B, rollback note);
+  CODEMAP (scheduledLogOvertaken description); TASKS TASK-069 (rework 2 block, acceptance, status review).

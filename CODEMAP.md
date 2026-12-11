@@ -148,7 +148,8 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     to it) for a never-landed `scheduled-log` whose occurrence is already on R under another writer
     (`already-logged-by-another-device`): superseded verdict, settled by the coordinator's superseded protocol.
   - (rework 1, MF-1) after `reconcileAccountingServer` (~4085): `scheduledLogOvertaken(raw, operation)` (a sent
-    scheduled block whose own patch is not on R, while R holds its occurrence or covers its slot) and
+    scheduled block whose own patch is not on R and whose occurrence key resolves: R holds it, or (rework 2, SF-A) it is
+    absent, covered or not; reconcile runs only after the fence, so it can never land) and
     `keepServerForScheduledLog(raw, operation)` (original kept in IndexedDB and read back byte for byte, then the server
     copy is the record); `reconcileAccountingServer` calls them for "Keep server version". `accountingKeepServerEligible`
     withholds the button for a scheduled block that may still be sent.

@@ -37,6 +37,8 @@ env:
   # send-time race, coverage check unavailable, offline then online, and a genuinely uncovered slot logged exactly once.
   # TASK-069 rework 1: +8 deterministic two-devices-due race cases (the losing device never stays jammed; Keep server
   # version settles a block overtaken by an edited / deleted / lost-PATCH winner, kill switch, unverified backup).
+  # TASK-069 rework 2: +3 (re-review SF-A): a block fenced on 5aae802 / 247186f / 7e86d4a whose write never arrived
+  # settles on the first drain after the upgrade (archived and verified first), never logged, later blocks log once.
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -52,7 +54,7 @@ env:
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
     tests/c1-scheduled-autolog-coverage.spec.js
-  MANDATORY_COUNT: 660
+  MANDATORY_COUNT: 663
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -83,13 +85,15 @@ env:
   # TASK-066 rework 3 (ac1fdec): index.html, timer-command.js, focus-mode.js, style.css (+ ?v= 20261210-task066r3 on the
   # last three), root and www/; was web ef1898b2..., bundle 0845aee4... at 5deda26 (same method reproduces both).
   # Rules unchanged.
+  # TASK-069 rework 2 (b9ed67d): index.html only (a scheduled block fenced on an earlier build settles, archived first),
+  # root and www/; was web ffbbb692..., bundle b552ec29... at b81a1e8 (same method reproduces both). Rules unchanged.
   # TASK-069 rework 1 (d43e244): index.html only (Keep server version settles an overtaken scheduled block), root and
   # www/; was web 009b63a1..., bundle ec7ad0df... at b819bc7/247186f (same method reproduces both). Rules unchanged.
   # TASK-069 (b5da521, re-pinned at b819bc7): index.html only (C-1 scheduled auto-log gate + unconditional send-time coverage check), root and
   # www/; no ?v= change (no versioned script changed); was web 7efd4e80..., bundle 58346c9c... at 5aae802 (same method
   # reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: ffbbb6925375ba2c71677b78afc3f97695da94583635d27ed4ab30521a91999d
-  RELEASE_BUNDLE_TREE: b552ec296289cd1b69b6472d199257262278932a67234647cf46841bcd726aca
+  RELEASE_WEB_TREE: 29ef6498cfa8ad76224c3b5fe741ba63d44e1f2ae163fe27a9b2001d8a49135b
+  RELEASE_BUNDLE_TREE: 90b3fa764a114e34e8558632aaeca66b0fda7f3c69ac519ffaf8810dd13081f4
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

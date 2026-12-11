@@ -3892,8 +3892,15 @@ acceptance:
         written, never duplicated. Automatically (superseded) when it re-reads the winner's block as it landed; when the
         winner's block was edited or deleted before the re-read (proof `U`), "Keep server version" settles it under
         either flag state (rework 1, review MF-1: original kept and read back first; not offered while the block may
-        still be sent; a genuinely uncovered block is never discarded). Deterministic forced-race tests.
-  - [x] Invariants: no overlap/duplicate of confirmed time; no genuinely uncovered block dropped; idempotent; no data
+        still be sent). Deterministic forced-race tests. Scope (re-review SF-B): a block the server keeps refusing for
+        a non-race reason (e.g. a permanent 403) waits with no "Keep server version" (pre-existing class, DECISIONS #51
+        limit 7).
+  - [x] Rework 2 (re-review SF-A): a scheduled block fenced by "Keep server version" on 247186f / 5aae802 / 7e86d4a
+        whose write never arrived (key absent, slot uncovered) settles on the first drain after the upgrade: original
+        archived and read back byte for byte first; not confirmed time (not on the server, not shown, not re-logged);
+        later blocks log once; reload and rollback to b81a1e8 change nothing (DECISIONS #51 limit 6).
+  - [x] Invariants: no overlap/duplicate of confirmed time; no genuinely uncovered block dropped (except by the user's
+        explicit "Keep server version" after its fence, archived on the device first: rework 2); idempotent; no data
         format / rules change; mixed old clients documented (DECISIONS #51: 7e86d4a clients can still over-count);
         rollback = code revert.
 constraints:
@@ -3912,6 +3919,16 @@ rework 1 (2026-12-11, review D:/ChronaSenseQualificationEvidence/20261211-review
   - SF-3: 8 deterministic forced-race cases in tests/c1-scheduled-autolog-coverage.spec.js (MANDATORY_COUNT 660).
   - Nits: unreachable branch removed (N1); confirmed-coverage memo + check before the gate (N2); drain-marker comment (N3).
     N4 (TASK-068 smoke `test.fail()` pair) is for the integrator.
+rework 2 (2026-12-11, re-review D:/ChronaSenseQualificationEvidence/20261211-rereview-069/REVIEW_REPORT.md: APPROVE WITH
+  NITS; follow-up requested by the orchestrating thread):
+  - SF-A: `scheduledLogOvertaken` also true for key absent + slot uncovered (reconcile runs only after the permanent
+    fence, so the block can never land); `keepServerForScheduledLog` archives and verifies first. 3 upgrade tests produce
+    the stuck state on 5aae802 / 247186f / 7e86d4a (served from git); red on b81a1e8 4/4 (with the updated synthetic
+    rule test). DECISIONS #51 limit 6 rewritten; "Never discarded silently" bullet. MANDATORY_COUNT 663.
+  - SF-B: documented (DECISIONS #51 limit 7); no code exit (it would need a fence write such a refusal usually blocks).
+  - X4 skip (TASK-066 test) made deterministic: reconnect at 52.5, session ended at its planned end 53 before Exit.
+    "Mixed builds" (stale-command:500) polls the queue empty before its snapshot. Test-only.
+  - b81a1e8 stays the fallback candidate; this work is b9ed67d and later on top of it.
 
 <!-- Paste new tasks above this line. -->
 

@@ -5074,3 +5074,25 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   1 skipped); entry-validation 34/34; lint 0 errors / 173 warnings; www parity, functions/shared, rules builder OK.
 - Release pins (aa7606a): web ffbbb692…, bundle b552ec29…, rules 93f0a774… unchanged; the same method reproduces
   247186f's 009b63a1… / ec7ad0df….
+
+## TASK-069 rework 2 · 2026-12-11 · a block fenced on an earlier build settles; X4 deterministic (runtime b9ed67d)
+- New (tests/c1-scheduled-autolog-coverage.spec.js, "TASK-069 rework 2 (SF-A)"), x3 builds: the stuck state is
+  produced by 5aae802 / 247186f / 7e86d4a served from git on the same origin and storage (PATCH lost, Keep server version
+  pressed there, head `cancelling / captured-fact-needs-resolution / keep-server`, fence true, server empty). After the
+  upgrade: settled on the first drain (`fenced-reconciled / keep-server`); archived original JSON-identical to the
+  persisted command; not on the server, not in entries; Saving/Logging not blocked; the later evening block logs once;
+  a reload and then a rollback to b81a1e8 change nothing. Updated synthetic rule test (uncovered -> settled + archived;
+  alias conflict -> refused, nothing archived).
+- Red: C1_RUNTIME_REF=b81a1e8 4/4 FAIL (head stays `cancelling`; synthetic rule test expects the old refusal).
+- After: new tests x10 40/40; C-1 spec x3 117/117; X4 skip x20 per role 40/40 isolated, 40/40 at 4 workers, and with
+  mixed builds 60/60 at 6 workers (before the 52.5 reconnect: 2/40 failed at 4 workers, at the ['work', 52] poll and
+  nothing-blocks check; the review's 0/40 isolated on b81a1e8 shows the race was environment-dependent).
+- Mandatory (663, 3 workers): run 1 662/663, judge FAIL: `accounting-stale-command.spec.js:1231` (TASK-066 Save with a
+  backwards clock; the final Save at T+50 returned undefined under load), outside this change, 20/20 isolated and 20/20
+  at 4 workers; run 2 **663/663, judge PASS**.
+- Cross-device acceptance 18/18, judge met, 0 blocking, gaps=0; judge self-test 17/17; truthful startup 7/7.
+- 4:05 phone fixture (stale-command:179) 25/25 at 4 workers. npm test exit 0 (2,680 tests, 2,679 pass, 0 fail,
+  1 skipped); lint 0 errors / 173 warnings; www parity OK.
+- Release pins (b9ed67d): web 29ef6498…, bundle 90b3fa76…, rules 93f0a774… unchanged; the same method reproduces
+  b81a1e8's ffbbb692… / b552ec29…. Evidence: D:/ChronaSenseQualificationEvidence/20261211-task069/rework2/,
+  BUILD_EVIDENCE.md "Rework 2". Hosted CI: see BUILD_EVIDENCE.md.
