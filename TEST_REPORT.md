@@ -5016,3 +5016,30 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   tall (was 14), inside the 16 px gutters, above the bottom nav. Screenshots rework3/shot-toast-*.png. UI quick checks: pass.
 - Release pins (ac1fdec): web 7efd4e80…, bundle 58346c9c…, rules 93f0a774… unchanged; the same method reproduces
   5deda26's ef1898b2… / 0845aee4….
+
+## TASK-069 · 2026-12-11 · C-1 scheduled auto-log waits for confirmed hydration (runtime b5da521)
+- Failing first: tests/c1-scheduled-autolog-coverage.spec.js, 28 cases. On 7e86d4a 24/28 FAIL: C-1 over-count in the
+  empty, upgraded, stale-cache, kill-switch and offline cases (server holds manual-1 + tpllog_shift_2026-10-28);
+  `scheduled-log` applied before the first hydrate (ordering, uncovered-slot order assertion); false toast; the send-time
+  race and check-unavailable cases write the block; two devices: the losing block stays `unknown/original-source-changed`,
+  and covered devices write the block. Passing there: the warm-restart current-cache control and the uncovered
+  offline->online case (both roles). On 5aae802 15/28 FAIL: `scheduled-log` settled before the first hydrate (ordering,
+  stale cache, uncovered order), false "Auto-logged" toast, kill switch on writes the block (fresh device and send-time
+  race), check unavailable writes the block, two devices covered capture and archive. All 28 PASS on b5da521. Logs:
+  D:/ChronaSenseQualificationEvidence/20261211-task069/c1-069-red-{7e86d4a,5aae802}.log, c1-full.log.
+- Two-device race exercised both ways (4 repeats): loser archived (`fenced-reconciled`, `superseded-command`) and
+  second device keeping the existing block (`local-applied` receipt); exactly one block, nothing retained.
+- Unit: entry-validation 34/34. npm test: exit 0, 2,680 tests, 2,679 pass, 0 fail, 1 skipped. Lint 0 errors, 173
+  warnings (baseline). www/ parity OK (113-file closure).
+- Mandatory suite (MANDATORY_SPECS, 652, 3 workers), run 1: 650 passed, 2 failed, judge exit 1:
+  - first-start-upgrade "conflicts stored by the first release are planned again and drain": its fixture took the
+    `scheduled-log` history record from the C-1 pre-hydration capture; fixed in 1ee7820 (passes).
+  - stale-command "X4 skip" (PC): a load-dependent flake of TASK-066's test, not caused by this change. Under load
+    (X4 tests, 4 workers): this branch 3/120 fail, 5aae802 1/200 fail at the same assertion (line 1899); in isolation
+    20/20. Logs c1-069-x4*.log. Reported to the TASK-066 review.
+  - Run 2 on the head: see BUILD_EVIDENCE.md.
+- Cross-device acceptance: 18/18, `acceptance 18` judge met, 0 gaps; all five gate groups (C1-1/2/5/6/7) pass.
+  Truthful startup 7/7 (`required 7`).
+- Phone fixture (4:05, accounting-stale-command.spec.js:179): 20/20 at 4 workers.
+- Release pins (b5da521): web 9e40747f…, bundle d1787f12…, rules 93f0a774… unchanged; the same method reproduces
+  5aae802's 7efd4e80… / 58346c9c….

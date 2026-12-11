@@ -3849,6 +3849,57 @@ rework 3 (2026-12-10, third re-review CHANGES REQUIRED on MF-B, D:/ChronaSenseQu
     end to now, then `quickLogSameAsLast` treats end <= start as a midnight crossing); same code on 7e86d4a.
   - Evidence: BUILD_EVIDENCE.md ("Rework 3"), D:/ChronaSenseQualificationEvidence/20261209-task066/rework3/.
 
+### TASK-069 - C-1: scheduled auto-log waits for confirmed hydration
+status: review
+owner: codex
+source: owner-direct
+priority: P1 (P0 if the owner also times or Quick Saves the scheduled activity on a second device during an auto-log slot)
+depends-on: TASK-066 (stacked: branch task-069-c1-autolog-hydration starts from origin/task-066-quick-save-clock-auto-recovery
+  5aae802, itself stacked on TASK-065 e6e9bdd; production 7e86d4a). Ships as one release with TASK-065 + TASK-066.
+context:
+  Owner continuous-engineering directive (2026-12-09/10: P0/P1 data correctness first), relayed by the orchestrating
+  Claude thread on 2026-12-10 with goal, scope, constraints, acceptance and stop conditions. Defect C-1 from the review of
+  TASK-068 (D:/ChronaSenseQualificationEvidence/20261211-review-068/REVIEW_REPORT.md); design and root cause with
+  file:line in D:/ChronaSenseResearch/C1_AUTOLOG_INVESTIGATION_20261211.md (failing tests 3622a58 on
+  c1-autolog-investigation, merged here). At 7e86d4a the scheduled auto-log was captured on the first render, before the
+  device loaded its confirmed entries, and the send-time reducer checked only the block's own id: a 10 h block was written
+  over 6 h of server-confirmed manual time (over-count, not loss). TASK-065/066 closed the write path only behind the
+  auto-settle kill switch, kept a false "Auto-logged" toast and still captured before hydration. Red zone (accounting /
+  entry write path): review gate `approved` (held merge).
+objective:
+  A scheduled block is never written over server-confirmed time, whatever the flags; the producer captures nothing until
+  this session has loaded confirmed time; a genuinely uncovered slot is still logged exactly once; "Auto-logged" is shown
+  only for a block that is actually in entries.
+files:
+  index.html (accounting section: prepareAccountingObservation scheduled-log branch, recoverAccountingCommand /
+  recoverScheduledLog, hydrateAccounting + markAccountingConfirmedSync / accountingHydratePending / scheduledAutoLogReady /
+  scheduledSlotConfirmedCovered; Day Templates: autoLogDueTemplates, applyAutoTemplateEntries); www/index.html mirror;
+  tests/c1-scheduled-autolog-coverage.spec.js; entry-validation.test.js; tests/accounting-first-start-upgrade.spec.js
+  (fixture replays the first release's early capture explicitly); .github/workflows/ci.yml (mandatory list, count, pins);
+  CODEMAP.md, DECISIONS.md (#51), CHANGELOG.md, TEST_REPORT.md. No change to storage.js, rules, auth or entry schema.
+acceptance:
+  - [x] Send-time guard unconditional: covered -> not written with the kill switch on (retained conflict) or off
+        (archived through the superseded protocol, original verified first); check unavailable -> waits, never written.
+  - [x] Producer gate `scheduledAutoLogReady()`: all sources seen, no hydrate pending, a hydrate applied in this session;
+        a previous session's cache is not enough; heartbeat / post-hydrate retry logs an uncovered slot exactly once.
+  - [x] Toast truth: "Auto-logged · …" only for blocks present in entries.
+  - [x] Tests: the three C-1 test.fail() cases are ordinary tests; kill switch, fresh-device ordering, toast truth,
+        offline -> online (covered and uncovered), two devices both due (one block / none if covered), send-time race,
+        check unavailable, uncovered slot once; phone and PC roles; spec mandatory (MANDATORY_COUNT 652). Red on
+        7e86d4a (24/28) and 5aae802 (15/28).
+  - [x] Two devices due at once: the device whose block lost the race settles it (superseded, nothing written), it never
+        stays a blocking `original-source-changed`.
+  - [x] Invariants: no overlap/duplicate of confirmed time; no genuinely uncovered block dropped; idempotent; no data
+        format / rules change; mixed old clients documented (DECISIONS #51: 7e86d4a clients can still over-count);
+        rollback = code revert.
+constraints:
+  - Hard Rules intact (no change to doPing guard, heartbeat stops, crash IIFE, INIT order, rules, auth, entry schema).
+  - Never push to main, deploy, change rules, or touch production / real accounts.
+verification:
+  - npm test, mandatory suite + judge, cross-device acceptance (5 gates), 4:05 phone fixture 20x, lint, www parity,
+    release pins; hosted CI via workflow_dispatch. Evidence: D:/ChronaSenseQualificationEvidence/20261211-task069/
+    BUILD_EVIDENCE.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

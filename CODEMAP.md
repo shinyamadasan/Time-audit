@@ -142,6 +142,21 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
 - Tests: `tests/accounting-stale-command.spec.js` (phone-shape first load, Log this time, held Stop, mixed builds and
   rollback against 7e86d4a served from git; `MF1`–`MF6` and `SF` rework regressions, `M2_RUNTIME_REF=<ref>` serves
   another ref's runtime to prove they fail there); `tests/accounting-superseded-start.spec.js` runs with the kill switch.
+- **TASK-069 (C-1, owner-direct 2026-12-10)**: the scheduled auto-log waits for confirmed hydration; the send-time
+  coverage check is unconditional (DECISIONS #51).
+  - index.html accounting section: `recoverAccountingCommand` falls back to `recoverScheduledLog(operation, raw)` (next
+    to it) for a never-landed `scheduled-log` whose occurrence is already on R (`already-logged-by-another-device`) or
+    whose slot R covers (`scheduled-slot-covered`): superseded verdict, settled by the coordinator's superseded protocol.
+  - index.html, after `hydrateAccounting` (~3860-3895): `markAccountingConfirmedSync(context, coordinator)` (sets
+    `window._accountingConfirmedSync = owner:generation` when a hydrate applied in this sync generation, then runs
+    `autoLogHeartbeatTick`), `accountingHydratePending(coordinator, owner)`, `scheduledAutoLogReady()` (the producer
+    gate), `scheduledSlotConfirmedCovered(entry)` (`scheduledSlotCoveredIn` on `_accountingRawEntries`/`_accountingRawTimer`).
+  - `prepareAccountingObservation` (`scheduled-log`): coverage check regardless of `accountingAutoSettle()`; `wait`
+    `scheduled-coverage-unavailable` without `TimerCommand`.
+  - Day Templates: `autoLogDueTemplates` calls the gate (non-`captureOnly`) and the confirmed-coverage check;
+    `applyAutoTemplateEntries` toasts only blocks present in `entries`.
+  - Tests: `tests/c1-scheduled-autolog-coverage.spec.js` (mandatory; phone and PC roles, two-device cases);
+    `entry-validation.test.js` (producer gate unit case).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 

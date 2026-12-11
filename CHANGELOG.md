@@ -6631,3 +6631,25 @@ risks:
   `/* global */` for the two page globals it reads. `?v=20261210-task066r3` on style.css and focus-mode.js.
 - Docs/pins commit: MANDATORY_COUNT 624; release pins web 7efd4e80…, bundle 58346c9c…, rules 93f0a774… unchanged;
   CODEMAP, DECISIONS #50 "Rework 3", STATUS, TASKS (P1/P2 listed as candidates, not tasks).
+
+## TASK-069 · 2026-12-11 · C-1: scheduled auto-log waits for confirmed hydration (base 5aae802; production 7e86d4a)
+- Branch `task-069-c1-autolog-hydration` from origin/task-066-quick-save-clock-auto-recovery 5aae802 (unchanged while
+  this ran), merged with c1-autolog-investigation 3622a58 (the failing C-1 spec) in 91ae377.
+- b5da521 (fix), index.html, root and www/ (no versioned script changed, so no ?v= change; storage.js untouched):
+  - `prepareAccountingObservation` (`scheduled-log`): the coverage check on R (`scheduledSlotCoveredIn`) runs whatever
+    `accountingAutoSettle()` says; without `TimerCommand` the block waits (`scheduled-coverage-unavailable`).
+  - `hydrateAccounting` marks this session's confirmed read (`markAccountingConfirmedSync`,
+    `window._accountingConfirmedSync = owner:generation`) and retries the producer; `accountingHydratePending`.
+  - `scheduledAutoLogReady()` gates `autoLogDueTemplates` (non-`captureOnly`); `scheduledSlotConfirmedCovered(entry)`
+    applies the send-time rule to the confirmed server view (`_accountingRawEntries`).
+  - `recoverAccountingCommand` -> `recoverScheduledLog`: a never-landed scheduled block overtaken by the same occurrence
+    on R or by coverage settles through the superseded protocol (two devices due at once no longer leaves a blocking
+    `original-source-changed`).
+  - `applyAutoTemplateEntries` toasts "Auto-logged" only for blocks present in `entries`.
+  - entry-validation.test.js: harness stubs for the gate + a producer-gate unit case.
+  - tests/c1-scheduled-autolog-coverage.spec.js: C-1 markers removed; 28 cases (13 per role, phone 390x844 mobile UA and
+    PC 1366x900, + 2 two-device cases).
+- 1ee7820 (test): tests/accounting-first-start-upgrade.spec.js "conflicts stored by the first release…" replays the first
+  release's early scheduled capture explicitly (its fixture relied on the C-1 pre-hydration capture).
+- Docs/pins commit: MANDATORY_SPECS += the C-1 spec, MANDATORY_COUNT 652; release pins web 9e40747f…, bundle d1787f12…,
+  rules 93f0a774… unchanged; DECISIONS #51; CODEMAP; TASKS TASK-069 (status review).
