@@ -631,7 +631,8 @@ test('today daily basics logs common mandatory activity from clean mode', async 
   await expect(page.locator('.quick-retro-bar')).toBeVisible();
   await page.locator('#daily-basics').getByRole('button', { name: /Eat/ }).click();
 
-  const saved = await page.evaluate(() => {
+  // The quick log is an accounting command: the entry appears once it is applied, not synchronously with the click.
+  await expect.poll(() => page.evaluate(() => {
     const entry = entries.find(e => e.commonLogged && e.activity === 'Eat');
     return entry && {
       activity: entry.activity,
@@ -640,8 +641,7 @@ test('today daily basics logs common mandatory activity from clean mode', async 
       category: entry.category,
       retro: entry.retro
     };
-  });
-  expect(saved).toEqual({
+  })).toEqual({
     activity: 'Eat',
     energy: 'recovery',
     minutes: 30,
@@ -690,12 +690,12 @@ test('generic meal/chore check-in prompts are gone; Daily basics quick-log still
 
   // The passive Daily-basics quick-log grid is still there for when the user chooses to log.
   await page.locator('#daily-basics').getByRole('button', { name: /Eat/ }).click();
-  const saved = await page.evaluate(() => {
+  // The quick log is an accounting command: the entry appears once it is applied, not synchronously with the click.
+  await expect.poll(() => page.evaluate(() => {
     const entry = entries.find(e => e.activity === 'Eat');
     return entry && { activity: entry.activity, energy: entry.energy, commonLogged: entry.commonLogged, routinePrompt: entry.routinePrompt };
-  });
-  expect(saved).toMatchObject({ activity: 'Eat', energy: 'recovery', commonLogged: true });
-  expect(saved.routinePrompt).toBeUndefined();
+  })).toMatchObject({ activity: 'Eat', energy: 'recovery', commonLogged: true });
+  expect(await page.evaluate(() => entries.find(e => e.activity === 'Eat').routinePrompt)).toBeUndefined();
 });
 
 test('today no longer interrupts for a generic timeline gap (Phase 6J)', async ({ page }) => {
@@ -2381,10 +2381,10 @@ test('activity cleanup merges stored name variants with undo', async ({ page }) 
   await group.locator('input').fill('App Building');
   await group.getByRole('button', { name: 'Apply' }).click();
 
-  const cleaned = await page.evaluate(() => entries
+  // Apply is an accounting command: the renamed entries appear once it is applied, not synchronously with the click.
+  await expect.poll(() => page.evaluate(() => entries
     .sort((a, b) => a.id - b.id)
-    .map(e => ({ id: e.id, activity: e.activity, deleted: !!e.deleted })));
-  expect(cleaned).toEqual([
+    .map(e => ({ id: e.id, activity: e.activity, deleted: !!e.deleted })))).toEqual([
     { id: 1, activity: 'App Building', deleted: false },
     { id: 2, activity: 'App Building (Output: deploy)', deleted: false },
     { id: 3, activity: 'App Building', deleted: false },
