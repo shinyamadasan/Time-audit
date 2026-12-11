@@ -3838,7 +3838,7 @@ async function hydrateAccounting() {
       && operation.input.confirmedOnly === true && operation.input.frame && operation.input.sourceCaches
       && !hydrateHasRefs(operation.input.frame) && !hydrateHasRefs(operation.input.sourceCaches));
     if (!retryBootstrap) {
-      if (result) markAccountingConfirmedSync(context, coordinator);
+      if (result) markAccountingConfirmedSync(context);
       return result;
     }
   }
@@ -3853,10 +3853,9 @@ async function hydrateAccounting() {
     confirmedOnly: pending,
     frame: frame ? ref(frame) : null, sourceCaches: committed ? null : ref(Object.fromEntries(
       ['ta3-entries', 'ta3-focus-redemptions', TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer', 'ta3-heartbeat-ts']
-        .map(base => [base, localStorage.getItem(accountLocalKey(base))]))) }).then(outcome => {
-    if (outcome?.ownSettled) markAccountingConfirmedSync(context, coordinator);
-    return outcome;
-  }));
+        .map(base => [base, localStorage.getItem(accountLocalKey(base))]))) }),
+    // TASK-069: the raw outcome, inside accountingOutcome's own settlement (no extra promise hop on this hot path).
+    outcome => { if (outcome?.ownSettled) markAccountingConfirmedSync(context); });
 }
 
 // TASK-069 (C-1): a hydrate prepared against a coherent server read and applied in THIS sync generation (this page
@@ -3864,10 +3863,11 @@ async function hydrateAccounting() {
 // enough: it is exactly the stale cache the scheduled auto-log must not judge coverage against. The marker carries the
 // sync generation, which every bind/startSync (storage.js) increments, so a new owner or attach needs a new read; a
 // page load starts with none.
-function markAccountingConfirmedSync(context, coordinator) {
+// It only records the fact, cheaply; whether a newer read is still outstanding is checked where the marker is used
+// (scheduledAutoLogReady, only when a scheduled slot is due), not on every hydrate settlement.
+function markAccountingConfirmedSync(context) {
   try {
     if (!context || !TimeAckCore.same(context, accountingIdentity()) || window._accountingSourcesSeen?.size !== 4) return;
-    if (accountingHydratePending(coordinator, context.owner)) return;
     window._accountingConfirmedSync = `${context.owner}:${context.generation}`;
   } catch { return; }
   // The producer was gated while the read was outstanding; retry it now rather than waiting for the next heartbeat.
@@ -4141,10 +4141,11 @@ function showAccountingCaptureFailure(fallback) {
   renderTimeAckStatus();
 }
 
-function accountingOutcome(submitted) {
+function accountingOutcome(submitted, onOutcome = null) {
   const source = accountingIdentity();
   renderTimeAckStatus();
   return submitted.then(outcome => {
+    if (onOutcome) { try { onOutcome(outcome); } catch { /* an observer never changes the outcome */ } }
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
     if (outcome.status === 'storage-full') { showAccountingStorageFull(); return !!(outcome.ownSettled ?? outcome.ownApplied); }
     // TASK-065: another device changed the same time first; the original is kept (for review, or archived with a notice).
