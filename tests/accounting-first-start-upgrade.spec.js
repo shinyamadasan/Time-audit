@@ -171,6 +171,15 @@ test('conflicts stored by the first release are planned again and drain', async 
   await world.seed(`rooms/uid_${uid}`, previousRoom(uid));
   await open(page, world, uid);
   await expect.poll(async () => { await page.evaluate(() => accountingCoordinator().drain()); return queued(page); }, { timeout: 20_000 }).toEqual([]);
+  // TASK-069: this release no longer captures an occurrence that the confirmed view already holds (C-1). The first
+  // release captured today's Dinner block at its first render; replay that capture (the server already holds it, so
+  // it settles as a receipt) so its history record exists for the held queue below.
+  await page.evaluate(async () => {
+    const { _csWrite, ...entry } = cloneUndoValue(entries.find(item => item.id === 'tpllog_dinner_2026-10-28'));
+    await stageAccountingObservation('scheduled-log', { entry }, { eventKey: `scheduled:${entry.id}`, at: entry.updatedAt });
+  });
+  await expect.poll(async () => { await page.evaluate(() => accountingCoordinator().drain()); return queued(page); }, { timeout: 20_000 }).toEqual([]);
+  expect(await page.evaluate(() => accountingCoordinator().snapshot().history.some(op => op.input.name === 'scheduled-log'))).toBe(true);
   // Store the held queue the first release left on the owner's device, without the new flag.
   await page.evaluate(owner => {
     const key = `ta3-accounting-state-v1:${owner}`, state = JSON.parse(localStorage.getItem(key));
