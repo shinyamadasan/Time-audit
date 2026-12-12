@@ -4336,7 +4336,8 @@ noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale
   (rc2 review N-3) is unchanged.
 ### TASK-074 - Execution Review Log P0: the pure shared model (schema v1)
 status: review
-owner: codex
+owner: claude2 (built 01e4b89/b7b969b, orchestrator override of the codex default); Rework 1 by claude1 (the reviewer of
+  b7b969b implements its own findings, orchestrator instruction 2026-12-13), so claude2 reviews Rework 1
 source: owner-direct (owner message 2026-12-13 Asia/Manila, "ChronaSense - Durable Execution and Continuous Improvement
   System", in the orchestrating thread; relayed by the orchestrating Claude thread and verified against the owner's own
   message before recording)
@@ -4391,6 +4392,14 @@ acceptance:
         <= 48 KiB; refused whole with DOMAIN_LIMIT, never truncated.
   - [x] Typed errors: ExecutionReviewError with Action API codes (INVALID_INPUT, DOMAIN_LIMIT, NOT_FOUND, CONFLICT,
         STALE_REVISION), kebab-case reason, details.field; messages never contain user text.
+  - [x] Rework 1 (claude1 review D:/ChronaSenseQualificationEvidence/20261213-review-074/REVIEW_REPORT.md):
+        M1 an operational target id with an impossible month/day (2026-13-01, -00-10, -12-32) is INVALID_INPUT
+        target-id for tasks[].occurrence and mainPriority.ref, never an untyped RangeError; S1 carry unwrapping to a
+        fixed point (one task key over a 15-hop legacy chain), carry ids up to 1024 chars with the root <= 200; S2 with a
+        known wake the bedtime is at most 24 h after it (orchestrator default); S3 optional facts.unknownItemIds (<= 120,
+        unique, active in the plan, disjoint from detailed tasks) counted as reviewed-unknown, never missed, so a day
+        with more than 30 items can be complete (orchestrator default); S4 unknown keys echoed truncated (64 chars +
+        length); N1/N2 date and timezone in the content hash; N5 rootCauseVocabularyVersion stored per head.
 constraints:
   - Pure: no Date.now(), no I/O, no Firebase, no DOM; imports only packaged shared models.
   - No served-file, rules, Functions-source, Worker, storage or index.html change (web pin, bundle pin, rules pin
