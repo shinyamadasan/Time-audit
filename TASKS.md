@@ -4436,15 +4436,16 @@ constraints:
   - Additive only; no existing rule changes. Serialize rules merges with L0 (rebase + regenerate).
 verification:
   - npm run check:firebase-rules; npm run test:fence (Java).
-built: 5b9cff2 (rules + tests), a72f7d6 (accounting-capability.js rulesSha256 re-paired, root + www/), df7de3b (CI pins),
-  a9c7b6c (shapes without per-field regexes: emulator heap, see DECISIONS #57), 2fbae07 (pin), 0fbeab8 (CI pins),
-  stacked on TASK-074 b7b969b. 17 named predicates (DECISIONS #57): reviewOwnerRead, reviewOwnerWrite, reviewActionKind,
+built: 99485fb (rules + tests), f00a41b (accounting-capability.js rulesSha256 re-paired, root + www/), 9230f48 (CI pins),
+  92a981d (shapes without per-field regexes: emulator heap, see DECISIONS #57), 9b896f2 (pin), ed30dcd (CI pins),
+  721dabf (Rework 1 fields: rootCauseVocabularyVersion, facts.unknownItemIds <= 120, item ids <= 1024), 11a3ecf (pin),
+  7473a7e (CI pins); stacked on TASK-074 73d29f2 (Rework 1; first built on b7b969b). 17 named predicates (DECISIONS #57): reviewOwnerRead, reviewOwnerWrite, reviewActionKind,
   reviewTargetBinding, reviewActionIdBinding, reviewDateKey, reviewRevisionNext, reviewRevisionLinked, reviewRevisionBinding,
   reviewRevisionCreateOnly, reviewSummaryLinked, reviewSummaryBinding, reviewIndexLinked, reviewSeriesLinked, reviewNoDelete,
   reviewClosedShape, reviewSizeBound. Token for TASK-076: { chronasenseActionId, chronasenseActionKind: 'execution_review',
   chronasenseActionTarget: <date> }, provenance.actionId = chronasenseActionId. Rules without the node = 93f0a774... (additive).
   ARCHITECT NOTE: the rules hash is pinned inside a served file (accounting-capability.js), so the rules change moves the web
-  and bundle pins (2094fc2a... / 5c447226...; rules 7d483e41...). The audit assumed no served-file change (AT15); the only
+  and bundle pins (36374911... / 31f25898...; rules 10c7f21f...). The audit assumed no served-file change (AT15); the only
   served byte is that never-compared constant. Rules deploy needs owner approval and should ship with/after that web build.
   Evidence: D:/ChronaSenseQualificationEvidence/20261213-task075/BUILD_EVIDENCE.md.
 gate: `approved` (red zone: rules/security).
