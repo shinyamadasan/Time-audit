@@ -443,7 +443,7 @@ test('TASK-075 executionReviews: additive only — without the new node the rule
   const built = buildRules();
   assert.ok(built.rules.$userNode.executionReviews, 'the node exists');
   delete built.rules.$userNode.executionReviews;
-  // 93f0a774... = firebase.rules.json at b7b969b (= main, release-rc1, the installed Stage B rules).
+  // 93f0a774... = firebase.rules.json at b7b969b (the base of TASK-075, equal to origin/main when it was built).
   assert.equal(createHash('sha256').update(serializeRules(built)).digest('hex'), '93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00');
 });
 
