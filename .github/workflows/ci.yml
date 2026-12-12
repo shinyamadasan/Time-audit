@@ -131,8 +131,11 @@ env:
   # TASK-067's governed-group/storage.js token 20261210-task067 and household-my-day-model.js token stay (only TASK-067
   # changed those files); TASK-068 changed no runtime file. Was web 469c4dca..., bundle 3db2d08c... at cdac4f7 and web
   # d2fd7e85..., bundle 6affcbca... at 3ebb2be (D:/t/pins.mjs reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: 759da265060cd59332614c5cb5011aea64d19474063686941453877c8b78bcbc
-  RELEASE_BUNDLE_TREE: d8b3b236eafca515c26a418576fcb37de46a61e4b9aa9d820f85631add14a6bd
+  # release-rc2 (TASK-073 ab50a83 + rc2 fix fe84a90 on 3428f52): index.html only, root and www/; no ?v= change (no
+  # versioned file changed; index.html itself carries no token). TASK-073's own pins commit cdb4ff4 was dropped. Was web
+  # 759da265..., bundle d8b3b236... at 3428f52 (D:/t/pins.mjs reproduces both). Rules unchanged.
+  RELEASE_WEB_TREE: 0657eb9d5955b6c063019c2f1d21c9202ebeab5d3f3de167562adacf6995af0c
+  RELEASE_BUNDLE_TREE: 20112941a9e3e9a3fdc142a14bb178f57dc2c15182c58181a408e839071622a5
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
