@@ -1479,6 +1479,9 @@ test('TASK-075: closed, bounded shapes — oversize text, too many items, unknow
     'an actor reference without its prefix': h => { h.provenance.actorRef = 'user:me'; },
     'a content hash of the wrong length': h => { h.contentHash = 'A'.repeat(42); h.revisionToken = `err1:1:${h.contentHash}`; },
     'a malformed series key': h => { h.facts.tasks[0].seriesKey = 'Morning Workout'; },
+    'a missing root-cause vocabulary version': h => { delete h.rootCauseVocabularyVersion; },
+    'a 121st unknown item': h => { h.facts.unknownItemIds = Array.from({ length: 121 }, (_, i) => `p_${i}`); },
+    'an item id over 1024': h => { h.facts.tasks[0].occurrence.itemId = 'p'.repeat(1025); },
     'approval not true': h => { h.approval.approvedByUser = false; },
     'a missing approval': h => { delete h.approval; },
     'a revision token that does not name the hash': h => { h.revisionToken = `err1:1:${'A'.repeat(43)}`; },
@@ -1523,13 +1526,16 @@ test('TASK-075: a maximal model review (every count and text cap reached, Unicod
   const review = sampleReview({ note: 'R'.repeat(1993) + ' 我很累 🙂' });
   review.facts.obstacles = Array.from({ length: REVIEW_LIMITS.listItems }, (_, i) => (i ? `Obstacle ${i}` : 'O'.repeat(300)));
   review.facts.correctiveActions = Array.from({ length: REVIEW_LIMITS.listItems }, (_, i) => `Action ${i}`);
+  // Task 2 is a legacy carry chain at the model's LIMITS.chainedItemId (1024) whose root stays within LIMITS.itemId.
+  const carryChain = 'carry:2026-12-11:'.repeat(58) + 'p'.repeat(1024 - 17 * 58);
   review.facts.tasks = Array.from({ length: REVIEW_LIMITS.tasks }, (_, i) => ({
-    occurrence: { store: 'calendar', targetId: `cal1:${REVIEW_DATE}`, itemId: `api1_${String(i).padStart(36, '0')}`, planDate: REVIEW_DATE },
+    occurrence: { store: 'calendar', targetId: `cal1:${REVIEW_DATE}`, itemId: i === 2 ? carryChain : `api1_${String(i).padStart(36, '0')}`, planDate: REVIEW_DATE },
     status: TASK_STATUSES[i % TASK_STATUSES.length], plannedMinutes: 1440, actualMinutes: i,
     ...(i === 0 ? { userReason: 'Weil — '.padEnd(600, 'ü'), rootCauses: ['distraction', 'interruption', 'other_unknown'], otherLabel: 'L'.repeat(60) } : {}),
     ...(i === 1 ? { scheduledOutcome: 'X'.repeat(300), correctiveAction: 'C'.repeat(300), disposition: { kind: 'rescheduled', note: 'M'.repeat(300) } } : {}),
     ...(i % 3 === 0 ? { seriesKey: 'daily-focus-block' } : {}),
   }));
+  review.facts.unknownItemIds = Array.from({ length: REVIEW_LIMITS.unknownItems }, (_, i) => `p_unknown_${String(i).padStart(3, '0')}`);
   review.facts.unplanned = Array.from({ length: REVIEW_LIMITS.unplanned }, (_, i) => ({ id: `u1_aaaaaaaa-bbbb-4ccc-8ddd-${String(i).padStart(12, '0')}`, title: i ? `Unplanned ${i}` : 'U'.repeat(200), actualMinutes: 15 }));
   review.ai = { summary: 'S'.repeat(2000), recommendations: Array.from({ length: REVIEW_LIMITS.listItems }, (_, i) => (i ? `Rec ${i}` : 'E'.repeat(300))),
     taskInterpretations: [{ itemId: review.facts.tasks[0].occurrence.itemId, suggestedRootCauses: ['sleep_recovery'], interpretation: 'I'.repeat(600) }] };
@@ -1539,4 +1545,7 @@ test('TASK-075: a maximal model review (every count and text cap reached, Unicod
   assert.equal(stored.contentHash, built.head.contentHash);
   assert.equal(Object.keys(stored.facts.tasks).length, REVIEW_LIMITS.tasks);
   assert.equal(stored.facts.tasks[0].userReason, review.facts.tasks[0].userReason, 'verbatim');
+  assert.equal(Object.keys(stored.facts.unknownItemIds).length, REVIEW_LIMITS.unknownItems);
+  assert.equal(stored.rootCauseVocabularyVersion, built.head.rootCauseVocabularyVersion);
+  assert.ok(Object.values(stored.facts.tasks).some(task => task.occurrence.itemId === carryChain), 'a 1024-character carry id is stored');
 });
