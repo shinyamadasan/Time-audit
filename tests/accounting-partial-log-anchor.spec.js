@@ -146,7 +146,15 @@ function covered(list) {
 
 // ── Helpers ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const hhmm = minute => new Date(T0 + minute * MIN).toISOString().slice(11, 16);
-const at = async (page, minute) => { await setNow(page, T0 + minute * MIN); await quiet(page); };
+// Move the clock, and fire a ping that is due at the new time first: the page's own one-second ticker would fire it
+// anyway, and a press in that same instant is refused while the ping is in flight ("waits for your retained accounting
+// operation"), which is not what these tests are about. The event key makes the ticker's and this one the same ping.
+const at = async (page, minute) => {
+  await setNow(page, T0 + minute * MIN);
+  await act(page, '(running && !breakActive && timerOwnerDeviceId === syncedDeviceId && Date.now() >= timerStartedAt + totalSecs * 1000) ? doPing() : false');
+  await settle(page);
+  await quiet(page);
+};
 async function startAt0(page, world, uid, device, before = null) {
   await world.seed(`rooms/uid_${uid}`, { breakState: { active: false } });
   await open(page, world, uid, { now: T0, device });
@@ -282,7 +290,8 @@ test.describe('TASK-071 1a log form while running (PC)', () => {
     const uid = 'a6', world = await emulator.fresh(rules);
     await startAt0(page, world, uid, device);
     expect(await logForm(page, 20)).toBe(true);
-    await at(page, 40); expect(await act(page, 'startBreak(5)')).toBe(true); await settle(page);
+    // Breaks are ended by hand before they would end on their own (their own ticker ends them at the scheduled end).
+    await at(page, 40); expect(await act(page, 'startBreak(15)')).toBe(true); await settle(page);
     await at(page, 45); expect(await act(page, 'endBreak()')).toBe(true); await settle(page);
     await stopAt(page, 60);
     const list = await rows(world, uid);
@@ -321,7 +330,7 @@ test.describe('TASK-071 1a log form while running (PC)', () => {
   test('during a Break the form logs nothing (it used to log over the Break); the Break is logged once', async ({ page }) => {
     const uid = 'a10', world = await emulator.fresh(rules);
     await startAt0(page, world, uid, device);
-    await at(page, 20); expect(await act(page, 'startBreak(10)')).toBe(true); await settle(page);
+    await at(page, 20); expect(await act(page, 'startBreak(15)')).toBe(true); await settle(page);
     expect(await logForm(page, 25)).toBe(false);
     expect((await toasts(page)).at(-1)).toMatch(/^Nothing logged: you are on a break\./);
     await at(page, 30); expect(await act(page, 'endBreak()')).toBe(true); await settle(page);
