@@ -114,3 +114,9 @@ test('the nonce is still consumed and the read still happened only once for an o
   assert.equal(h.domain.reads.length, 1);
   assert.equal((await h.handle(request)).reason, 'replayed-request-id', 'the same request ID cannot be replayed to probe again');
 });
+
+test('TASK-076: review responses follow the same inclusive 64 KiB rule; the review read keeps a 1 KiB envelope reserve', async () => {
+  const { REVIEW_RESPONSE_BUDGET } = await import('../src/execution-review-query.js');
+  assert.equal(REVIEW_RESPONSE_BUDGET, MAX_RESPONSE_BYTES - 1024);
+  assert.equal(MAX_RESPONSE_BYTES, LIMIT);
+});

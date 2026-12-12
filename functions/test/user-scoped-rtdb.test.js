@@ -381,3 +381,82 @@ test('TASK-038: the legacy move collection CAS is pinned to rooms/uid_<uid>/plan
     assert.equal(outcome, expected, String(status));
   }
 });
+
+test('TASK-076: review reads are pinned to uid_<uid>/executionReviews (exact child or a bounded $key range) with the ordinary owner token', async () => {
+  const { rtdb, calls, tokenCalls } = ownerPrimitives({ body: null });
+  const taskKey = `tk1_${'A'.repeat(43)}`;
+  assert.equal(await rtdb.readExecutionReviewHead(IDENTITY, '2026-10-20'), null);
+  await rtdb.readExecutionReviewRevisions(IDENTITY, '2026-10-20');
+  await rtdb.readExecutionReviewSummaries(IDENTITY, '2026-10-01', '2026-10-31');
+  await rtdb.readTaskReviewIndex(IDENTITY, taskKey, { endAt: '2026-10-19', limitToLast: 31 });
+  await rtdb.readSeriesReviewIndex(IDENTITY, 'morning-workout', { limitToLast: 2 });
+  await rtdb.readAppDayReview(IDENTITY, '2026-10-20');
+  const urls = calls.map(([url]) => new URL(url));
+  assert.deepEqual(urls.map(url => url.pathname), [
+    `/uid_${UID}/executionReviews/days/2026-10-20.json`, `/uid_${UID}/executionReviews/revisions/2026-10-20.json`,
+    `/uid_${UID}/executionReviews/summaries.json`, `/uid_${UID}/executionReviews/taskIndex/${taskKey}.json`,
+    `/uid_${UID}/executionReviews/seriesIndex/morning-workout.json`, `/rooms/uid_${UID}/reviews/2026-10-20.json`]);
+  assert.deepEqual(Object.fromEntries([...urls[2].searchParams].filter(([name]) => name !== 'auth')),
+    { orderBy: '"$key"', startAt: '"2026-10-01"', endAt: '"2026-10-31"', limitToLast: '32' });
+  assert.deepEqual(Object.fromEntries([...urls[3].searchParams].filter(([name]) => name !== 'auth')), { orderBy: '"$key"', endAt: '"2026-10-19"', limitToLast: '31' });
+  assert.ok(calls.every(([, init]) => init.method === 'GET'));
+  assert.deepEqual(tokenCalls, [[UID], [UID], [UID], [UID], [UID], [UID]], 'reads never use an action token');
+  const bad = [
+    () => rtdb.readExecutionReviewHead(IDENTITY, '2026-13-01'), () => rtdb.readExecutionReviewHead(IDENTITY, '2026-10-20/x'),
+    () => rtdb.readExecutionReviewHead(IDENTITY, '../rooms'), () => rtdb.readExecutionReviewRevisions(IDENTITY, ''),
+    () => rtdb.readExecutionReviewSummaries(IDENTITY, '2026-10-31', '2026-10-01'), () => rtdb.readExecutionReviewSummaries(IDENTITY, undefined, '2026-10-01'),
+    () => rtdb.readTaskReviewIndex(IDENTITY, 'tk1_short', { limitToLast: 2 }), () => rtdb.readTaskReviewIndex(IDENTITY, taskKey, {}),
+    () => rtdb.readTaskReviewIndex(IDENTITY, taskKey, { limitToLast: 500 }), () => rtdb.readTaskReviewIndex(IDENTITY, taskKey, { limitToLast: 2, endAt: 'x' }),
+    () => rtdb.readSeriesReviewIndex(IDENTITY, 'Morning Workout', { limitToLast: 2 }), () => rtdb.readAppDayReview(IDENTITY, 'today'),
+    () => rtdb.readExecutionReviewHead({ firebaseUid: UID, roomId: 'uid_other' }, '2026-10-20'),
+  ];
+  for (const call of bad) await assert.rejects(call(), AuthorityBoundaryViolation, String(call));
+  for (const [status, expected] of [[401, 'FORBIDDEN'], [403, 'FORBIDDEN'], [500, 'RETRYABLE_TRANSPORT']]) {
+    assert.equal(await ownerPrimitives({ status }).rtdb.readExecutionReviewHead(IDENTITY, '2026-10-20').catch(error => error.code), expected);
+  }
+});
+
+test('TASK-076: a review revision is ONE PATCH of uid_<uid>/executionReviews with this date\'s paths only, under an execution_review token', async () => {
+  const actionId = 'act1_2d0b3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+  const date = '2026-10-20';
+  const tk = `tk1_${'B'.repeat(43)}`;
+  const patch = { [`days/${date}`]: { date, provenance: { actionId } }, [`summaries/${date}`]: { date }, [`revisions/${date}/r1`]: { date },
+    [`taskIndex/${tk}/${date}`]: { revision: 1 }, [`taskIndex/tk1_${'C'.repeat(43)}/${date}`]: null, [`seriesIndex/morning-workout/${date}/${tk}`]: { revision: 1 } };
+  const { rtdb, calls, tokenCalls } = ownerPrimitives();
+  assert.equal(await rtdb.patchExecutionReview(IDENTITY, { actionId, date, patch }), 'written');
+  assert.equal(new URL(calls[0][0]).pathname, `/uid_${UID}/executionReviews.json`);
+  assert.equal(calls[0][1].method, 'PATCH');
+  assert.deepEqual(JSON.parse(calls[0][1].body), patch);
+  assert.deepEqual(tokenCalls[0], [UID, actionId, { kind: 'execution_review', target: date }]);
+  const bad = [
+    { patch: { ...patch, 'days/2026-10-21': { date: '2026-10-21' } } }, { patch: { ...patch, [`revisions/${date}/r21`]: {} } },
+    { patch: { ...patch, [`revisions/${date}`]: {} } }, { patch: { ...patch, '../rooms/uid_x/plans': {} } }, { patch: { ...patch, [`taskIndex/${tk}`]: null } },
+    { patch: { ...patch, [`seriesIndex/Bad Key/${date}/${tk}`]: {} } }, { patch: { ...patch, [`days/${date}`]: { provenance: { actionId: 'act1_other' } } } },
+    { patch: { [`summaries/${date}`]: {} } }, { patch: {} }, { date: '2026-13-01' }, { actionId: 'act1_x' },
+  ];
+  for (const override of bad) {
+    await assert.rejects(rtdb.patchExecutionReview(IDENTITY, { actionId, date, patch, ...override }), AuthorityBoundaryViolation, JSON.stringify(override).slice(0, 120));
+  }
+  assert.equal(calls.length, 1, 'nothing invalid reached the network');
+  for (const [status, expected] of [[401, 'FORBIDDEN'], [403, 'FORBIDDEN'], [503, 'RETRYABLE_TRANSPORT']]) {
+    assert.equal(await ownerPrimitives({ status }).rtdb.patchExecutionReview(IDENTITY, { actionId, date, patch }).catch(error => error.code), expected, String(status));
+  }
+});
+
+test('TASK-076 execution_review token: kind, action and date claims are bound exactly, or the exchange is refused', async () => {
+  const actionId = 'act1_2d0b3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f';
+  const plan = { kind: 'execution_review', target: '2026-10-20' };
+  const claims = { chronasenseActionId: actionId, chronasenseActionKind: 'execution_review', chronasenseActionTarget: plan.target };
+  const admin = authAdmin();
+  const ok = createIdTokenProvider({ authAdmin: admin, webApiKey: 'k', fetch: recordingFetch(() => json(200, { idToken: jwt({ user_id: UID, ...claims }) })) });
+  await ok.getIdToken(UID, actionId, plan);
+  assert.deepEqual(admin.calls[1], ['createCustomToken', UID, claims]);
+  for (const name of Object.keys(claims)) {
+    const altered = createIdTokenProvider({ authAdmin: authAdmin(), webApiKey: 'k', fetch: recordingFetch(() => json(200, { idToken: jwt({ user_id: UID, ...claims, [name]: 'x' }) })) });
+    await assert.rejects(altered.getIdToken(UID, actionId, plan), error => error.code === 'FORBIDDEN', name);
+  }
+  for (const broken of [{ ...plan, target: 'cal1:2026-10-20' }, { ...plan, target: '2026-13-01' }, { ...plan, extra: 1 }]) {
+    await assert.rejects(ok.getIdToken(UID, actionId, broken), error => error.code === 'FORBIDDEN', JSON.stringify(broken));
+  }
+  await assert.rejects(ok.getIdToken(UID, undefined, plan), error => error.code === 'FORBIDDEN');
+});

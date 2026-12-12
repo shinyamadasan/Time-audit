@@ -20,6 +20,8 @@ import { getBrainDump } from './brain-dump-query.js';
 import { createBrainDumpAction } from './brain-dump-action.js';
 import { createPlanAction } from './plan-create-action.js';
 import { mutatePlanAction } from './plan-mutation-action.js';
+import { executionReviewAction } from './execution-review-action.js';
+import { getExecutionReview, getExecutionReviews, getTaskReviewHistory } from './execution-review-query.js';
 import { PLAN_REFRESH_KINDS, REFRESH_BUDGET_MS, refreshPartnerPlanUpdateWithin } from './partner-plan-update.js';
 import { withRequestTokenScope } from './user-scoped-rtdb.js';
 import { getToday, getPlan, getItem, getIntelligence } from './read-queries.js';
@@ -34,10 +36,14 @@ export const COMMAND_PATH = '/v1/command';
 export const MAX_RESPONSE_BYTES = MAX_BODY_BYTES;
 
 const QUERIES = Object.freeze({ get_brain_dump: getBrainDump, get_today: getToday, get_plan: getPlan,
-  get_item: getItem, get_intelligence: getIntelligence });
+  get_item: getItem, get_intelligence: getIntelligence,
+  // TASK-076: the Execution Review Log reads (execution-review-query.js).
+  get_execution_review: getExecutionReview, get_execution_reviews: getExecutionReviews, get_task_review_history: getTaskReviewHistory });
 /** Each command kind has its own write scope (COMMAND_KINDS) and its own guarded create or item mutation. */
 const COMMANDS = Object.freeze({ brain_dump_add: createBrainDumpAction, plan_create: createPlanAction,
-  plan_set_completion: mutatePlanAction, plan_edit: mutatePlanAction, plan_move: mutatePlanAction, plan_delete: mutatePlanAction });
+  plan_set_completion: mutatePlanAction, plan_edit: mutatePlanAction, plan_move: mutatePlanAction, plan_delete: mutatePlanAction,
+  // TASK-076: the Execution Review Log writes (execution-review-action.js). Not plan commands: no partner refresh.
+  execution_review_save: executionReviewAction, execution_review_correct: executionReviewAction });
 
 /**
  * @param {{keys:Map<string,Uint8Array>, owner:{ownerSubject:string, ownerFirebaseUid:string, secondSubject?:string, secondFirebaseUid?:string},

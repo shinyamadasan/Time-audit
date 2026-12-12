@@ -21,7 +21,13 @@ export const COMMAND_KINDS = Object.freeze({
   plan_edit: Object.freeze({ scope: 'chronasense:plan.write', mutation: true }),
   plan_move: Object.freeze({ scope: 'chronasense:plan.write', mutation: true }),
   plan_delete: Object.freeze({ scope: 'chronasense:plan.write', mutation: true }),
+  // TASK-076: the Execution Review Log (DECISIONS #58). A save creates a waking day's first review (no prior state:
+  // expectedRevision null); a correction replaces it whole, fenced by the head's revision token.
+  execution_review_save: Object.freeze({ scope: 'chronasense:review.write', review: true }),
+  execution_review_correct: Object.freeze({ scope: 'chronasense:review.write', review: true, correction: true }),
 });
+/** An execution review revision token exactly as the review reads return it (execution-review-model.js REVISION_TOKEN_RE). */
+const REVIEW_REVISION = /^err1:[1-9]\d{0,2}:[A-Za-z0-9_-]{43}$/;
 /** An item revision exactly as get_plan/get_item return it (`rev1:` + base64url SHA-256). */
 const ITEM_REVISION = /^rev1:[A-Za-z0-9_-]{43}$/;
 /** A stable plan item id as a single RTDB key segment: never a path, never a Firebase-reserved character. */
@@ -36,6 +42,11 @@ export const QUERY_KINDS = Object.freeze({
   get_plan: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze(['target']) }),
   get_item: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze(['source', 'id', 'target']) }),
   get_intelligence: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze([]) }),
+  // TASK-076: Execution Review Log reads (D2: the existing read scope). Every one names its date(s) explicitly.
+  get_execution_review: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze(['date', 'includeRevisions']) }),
+  get_execution_reviews: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze(['fromDate', 'toDate']) }),
+  get_task_review_history: Object.freeze({ scope: 'chronasense:read',
+    parameters: Object.freeze(['beforeDate', 'itemId', 'limit', 'seriesKey', 'target', 'taskKey']) }),
 });
 const ENVELOPE_KEYS = ['contractVersion', 'kind', 'parameters', 'requestId'];
 
@@ -64,7 +75,41 @@ export function parseQueryEnvelope(rawBody, { requestId }) {
     if (!['brain_dump', 'plan'].includes(parameters.source) || typeof parameters.id !== 'string' || !parameters.id || parameters.id.length > 500) throw invalid('A supported source and stable item ID are required.', 'item-identity');
     if (parameters.source === 'plan' ? !validTarget(parameters.target) : Object.hasOwn(parameters, 'target')) throw invalid('Plan items require an exact target; captures do not take one.', 'item-target');
   }
+  if (body.kind === 'get_execution_review') {
+    if (!validReviewDate(parameters.date)) throw invalid('An explicit waking-day date (YYYY-MM-DD) is required.', 'review-date');
+    if (Object.hasOwn(parameters, 'includeRevisions') && !['none', 'list'].includes(parameters.includeRevisions)) throw invalid('includeRevisions must be none or list.', 'review-include-revisions');
+  }
+  if (body.kind === 'get_execution_reviews' && (!validReviewDate(parameters.fromDate) || !validReviewDate(parameters.toDate))) {
+    throw invalid('Explicit fromDate and toDate (YYYY-MM-DD) are required.', 'review-date');
+  }
+  if (body.kind === 'get_task_review_history') taskHistoryParameters(parameters);
   return { kind: body.kind, parameters, scope: spec.scope };
+}
+
+/** A real calendar date `YYYY-MM-DD`. validPlanDate THROWS (RangeError) for an impossible month; that is a refusal here. */
+function validReviewDate(value) {
+  try { return typeof value === 'string' && validPlanDate(value); } catch { return false; }
+}
+
+/** TASK-076: exactly ONE selector — a task key, a plan item (its carry wrappers are unwrapped to the task's root id;
+ *  an optional exact target reads the item's own carriedFromId), or a series key — plus an optional page. */
+function taskHistoryParameters(parameters) {
+  const selectors = ['taskKey', 'itemId', 'seriesKey'].filter(key => Object.hasOwn(parameters, key));
+  if (selectors.length !== 1) throw invalid('Name exactly one of taskKey, itemId or seriesKey.', 'review-history-selector');
+  if (Object.hasOwn(parameters, 'taskKey') && (typeof parameters.taskKey !== 'string' || !/^tk1_[A-Za-z0-9_-]{43}$/.test(parameters.taskKey))) {
+    throw invalid('Invalid task key.', 'review-task-key');
+  }
+  if (Object.hasOwn(parameters, 'itemId') && (typeof parameters.itemId !== 'string' || !parameters.itemId || parameters.itemId.length > 1024)) {
+    throw invalid('A plan item ID is required.', 'review-item-id');
+  }
+  if (Object.hasOwn(parameters, 'target') && (!Object.hasOwn(parameters, 'itemId') || !validTarget(parameters.target))) {
+    throw invalid('A target is only valid with an itemId, as an exact plan target.', 'review-history-target');
+  }
+  if (Object.hasOwn(parameters, 'seriesKey') && (typeof parameters.seriesKey !== 'string' || !parameters.seriesKey || parameters.seriesKey.length > 200)) {
+    throw invalid('A series key is required.', 'review-series-key');
+  }
+  if (Object.hasOwn(parameters, 'limit') && !Number.isSafeInteger(parameters.limit)) throw invalid('limit must be a whole number.', 'review-history-limit');
+  if (Object.hasOwn(parameters, 'beforeDate') && !validReviewDate(parameters.beforeDate)) throw invalid('beforeDate must be YYYY-MM-DD.', 'review-date');
 }
 
 function validTarget(value) {
@@ -87,11 +132,15 @@ export function parseCreateEnvelope(rawBody, { requestId, subject }) {
   if (Object.keys(body).sort().join(',') !== fields.join(',') || body.contractVersion !== 1 || body.requestId !== requestId
     || typeof body.kind !== 'string' || !Object.hasOwn(COMMAND_KINDS, body.kind) || typeof body.actionId !== 'string' || !ACTION_ID.test(body.actionId)
     // A create has no prior state; a mutation names exactly the item revision its caller read.
-    || (COMMAND_KINDS[body.kind].mutation ? typeof body.expectedRevision !== 'string' || !ITEM_REVISION.test(body.expectedRevision) : body.expectedRevision !== null)) {
+    || (COMMAND_KINDS[body.kind].mutation ? typeof body.expectedRevision !== 'string' || !ITEM_REVISION.test(body.expectedRevision)
+      // TASK-076: a review correction names the head revision token its caller read; a save has no prior state.
+      : COMMAND_KINDS[body.kind].correction ? typeof body.expectedRevision !== 'string' || !REVIEW_REVISION.test(body.expectedRevision)
+        : body.expectedRevision !== null)) {
     throw invalid('Unsupported or malformed command.', 'command-envelope');
   }
   const parameters = COMMAND_KINDS[body.kind].mutation ? planMutationParameters(body.kind, body.parameters)
-    : body.kind === 'plan_create' ? planCreateParameters(body.parameters) : brainDumpParameters(body.parameters);
+    : COMMAND_KINDS[body.kind].review ? reviewParameters(body.kind, body.parameters)
+      : body.kind === 'plan_create' ? planCreateParameters(body.parameters) : brainDumpParameters(body.parameters);
   return { contractVersion: 1, actionId: body.actionId, kind: body.kind,
     parameters, expectedRevision: body.expectedRevision, actionProvenance: actionProvenance(body, subject) };
 }
@@ -211,6 +260,22 @@ function planMutationParameters(kind, parameters) {
     throw invalid('Name at least one change: title, time, durationMinutes or clearSchedule.', 'plan-edit-empty');
   }
   return normalized;
+}
+
+/** TASK-076: the shape of one execution review command. Only what the payload alone decides is decided here (exact keys,
+ *  an explicit waking-day date — never defaulted to "today" — and object-typed review/approval). The review itself is
+ *  validated by the shared model in the account's own timezone (execution-review-action.js), still before any receipt
+ *  exists, so an invalid review never consumes an action ID. */
+function reviewParameters(kind, parameters) {
+  const keys = kind === 'execution_review_correct' ? 'approval,correctionNote,date,review' : 'approval,date,review';
+  if (!parameters || typeof parameters !== 'object' || Array.isArray(parameters)) throw invalid('Unsupported execution review parameters.', 'review-parameters');
+  if (!Object.hasOwn(parameters, 'date') || parameters.date === null || parameters.date === '') throw invalid('An explicit waking-day date is required.', 'review-date-required');
+  if (Object.keys(parameters).sort().join(',') !== keys) throw invalid('Unsupported execution review parameters.', 'review-parameters');
+  if (!validReviewDate(parameters.date)) throw invalid('The waking-day date must be YYYY-MM-DD.', 'review-date');
+  for (const key of ['review', 'approval']) {
+    if (!parameters[key] || typeof parameters[key] !== 'object' || Array.isArray(parameters[key])) throw invalid(`${key} must be an object.`, `review-${key}`);
+  }
+  return parameters;
 }
 
 function brainDumpParameters(parameters) {
