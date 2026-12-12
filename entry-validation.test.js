@@ -114,6 +114,8 @@ function harness() {
     awayActive: false, breakActive: context.breakActive, breakStartTs: context.breakStartTs });
   // TASK-066 rework 2: the guard's state and its timer-written entry rule come from index.html as they are.
   vm.runInContext(index.match(/^const ACCOUNTING_CLOCK_GRACE_MS = .*$/m)[0].replace('const ', 'var '), context);
+  // TASK-072 (N3): the longest end-before-start window still read as a midnight crossing.
+  vm.runInContext(index.match(/^const RETRO_CROSSING_MAX_MS = .*$/m)[0].replace('const ', 'var '), context);
   vm.runInContext('var _accountingClockRefusalDetail = null, _accountingClockRefusals = 0;', context);
   context.localTime = ts => new Date(ts).toISOString().slice(11, 16);
   context.showActionToast = (text, actions) => { context.toastActions = actions; context.showToast(text); };
@@ -123,7 +125,9 @@ function harness() {
   for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockEntryEnd', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog',
     // TASK-071: the quick-retro window and the running-session cut it now shares with Same as last.
     'sameAsLastWindow', 'refuseEmptyRetroWindow', 'runningSessionWindow', 'planRunningSessionWindow',
-    'draftCarveRunningSession', 'rememberWindowUndo', 'carvedToastText', 'accountingIdleClockFloor']) {
+    'draftCarveRunningSession', 'rememberWindowUndo', 'carvedToastText', 'accountingIdleClockFloor',
+    // TASK-072 (N3): a reversed window over 16 h is refused.
+    'refuseLongRetroCrossing']) {
     vm.runInContext(fn(index, name), context);
   }
   return {
@@ -415,6 +419,25 @@ test('TASK-071 quick retro reads a typed crossing pressed during the day into th
   assert.ok(rows.every(row => row.ts <= NOW));
 });
 
+test('TASK-072 (N3) quick retro refuses a reversed window that would be over 16 h (a likely typo), and keeps a 9 h night', async () => {
+  const h = harness();
+  const toasts = [];
+  h.context.showToast = text => toasts.push(text);
+  h.bind('uid_A', []);
+  const minutesOf = (start, end) => { const span = h.context.sameAsLastWindow('2026-10-24', start, end, NOW, 30); return span && [(span.tsEnd - span.tsStart) / 60000, !!span.long]; };
+  assert.deepEqual(minutesOf('22:00', '07:00'), [540, false]);
+  assert.deepEqual(minutesOf('11:00', '03:00'), [960, false]);
+  assert.deepEqual(minutesOf('11:00', '03:01'), [961, true]);
+  assert.deepEqual(minutesOf('11:01', '03:00'), [959, false]);
+  h.context.document.getElementById('retro-task').value = 'Synthetic past work';
+  h.context.document.getElementById('retro-qstart').value = '11:00';
+  h.context.document.getElementById('retro-qend').value = '09:00';
+  assert.equal(await h.context.quickRetroLog(), false);
+  assert.deepEqual(h.rows(), []);
+  assert.equal(h.writes.length, 0);
+  assert.match(toasts.join(' | '), /^Nothing logged: 11:00–09:00 ends before it starts, which would be 1320 across midnight\./);
+});
+
 test('TASK-026 a positive sub-minute midnight fragment is kept with exact timestamps and one minute', async () => {
   const h = harness();
   h.bind('uid_A', []);
@@ -428,9 +451,12 @@ test('TASK-026 a positive sub-minute midnight fragment is kept with exact timest
   assert.equal(h.warnings.length, 0);
 });
 
+// TASK-072 (SF-2): the plain Log past block form reads its window like the quick-retro bar, so this case is also pressed
+// just after midnight, as a real crossing is (typed at noon it is now read into last night, not into tomorrow).
 test('TASK-026 retro modal ending exactly at midnight is one record, still splits a real crossing', async () => {
   const h = retroHarness();
   h.bind('uid_A', []);
+  afterMidnight(h);
   fillRetroModal(h, '23:00', '00:00');
   await h.context.saveRetroEntry();
   assert.deepEqual(h.rows().map(row => [row.date, row.blockIntervalMin]), [['2026-10-24', 60]]);
@@ -439,6 +465,28 @@ test('TASK-026 retro modal ending exactly at midnight is one record, still split
   assert.deepEqual(h.rows().map(row => row.blockIntervalMin).sort((a, b) => a - b), [15, 30, 60]);
   assert.ok(h.rows().every(row => row.ts > row.tsStart));
   assert.equal(h.warnings.length, 0);
+});
+
+test('TASK-072 (SF-2) Log past block: equal times log nothing (never 24 h); typed at noon a crossing is last night', async () => {
+  const h = retroHarness();
+  const toasts = [];
+  h.context.showToast = text => toasts.push(text);
+  h.context.accountingPendingEntries = () => [];
+  h.bind('uid_A', []);
+  fillRetroModal(h, '12:00', '12:00');
+  assert.equal(await h.context.saveRetroEntry(), false);
+  assert.deepEqual(h.rows(), []);
+  assert.equal(h.writes.length, 0);
+  assert.match(toasts.join(' | '), /^Nothing logged: 12:00–12:00 is an empty time window\. Set a start and an end time\.$/);
+  fillRetroModal(h, '23:00', '01:00');
+  await h.context.saveRetroEntry();
+  const rows = h.rows().sort((a, b) => a.tsStart - b.tsStart);
+  assert.deepEqual(rows.map(row => [row.date, row.blockIntervalMin]), [['2026-10-23', 60], ['2026-10-24', 60]]);
+  assert.ok(rows.every(row => row.ts <= NOW));
+  fillRetroModal(h, '11:00', '09:00');
+  assert.equal(await h.context.saveRetroEntry(), false);
+  assert.equal(h.rows().length, 2);
+  assert.match(toasts.at(-1), /^Nothing logged: 11:00–09:00 ends before it starts/);
 });
 
 test('TASK-026 editing a block to end exactly at midnight keeps its ID and creates no fragment', async () => {

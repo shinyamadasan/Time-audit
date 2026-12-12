@@ -2476,17 +2476,24 @@ function tombstoneUndoRedemptions(redemptionIds, now, list = focusRedemptions) {
 }
 
 /** The owned cursor an Undo may rewind, or null. Same device/owner/session guard as always. TASK-071: a window logged
- *  inside the running session moves the block start only forward to its end (a later ping stays), `blockThrough`. */
+ *  inside the running session moves the block start only forward to its end (a later ping stays), `blockThrough`.
+ *  TASK-072 (SF-1): a ping since the action moved only the block start (a ping logs nothing, and nothing else moves the
+ *  block start while the session cursor, task and session stay), so the session cursor is still rewound and the block
+ *  start stays where the ping put it. Null with an action that moved the cursor means the session has moved on since:
+ *  the Undo is refused (undoLastAction / requestAcknowledgedUndo), because removing its entries would lose that time. */
 function undoCursorTarget(cursor) {
+  const through = cursor ? (cursor.blockThrough ?? cursor.savedThrough) : null;
   if (cursor && running && timerStateOwnedByCurrentAccount()
     && timerStateOwnerRoom() === cursor.ownerRoom && timerOwnerDeviceId === cursor.deviceId
     && (!timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId)
-    && taskStartTime === cursor.savedThrough && blockStartTime === (cursor.blockThrough ?? cursor.savedThrough)
+    && taskStartTime === cursor.savedThrough && Number.isFinite(blockStartTime) && blockStartTime >= through
     && currentTask === cursor.task && (trackingStartedAt || taskStartTime) === cursor.trackingStart) {
-    return { taskStart: cursor.taskStart, blockStart: cursor.blockStart };
+    return { taskStart: cursor.taskStart, blockStart: blockStartTime === through ? cursor.blockStart : blockStartTime };
   }
   return null;
 }
+// TASK-072 (SF-1): why an Undo of a save or a cut window is refused once its session has moved on.
+const UNDO_SESSION_MOVED = 'Undo did not run: your timer has moved on since this was logged, so its time can no longer go back to the timer. Nothing was changed. Edit or delete the entry instead';
 
 function undoLastAction() {
   const action = lastUndoAction;
@@ -2494,6 +2501,7 @@ function undoLastAction() {
   // With an account, Undo is acknowledged by the server before anything local changes (TASK-039).
   // Without one there is no server copy of this time, so the one-slot Undo stays local.
   if (roomCode) return requestAcknowledgedUndo(action);
+  if (action.timerCursor && !undoCursorTarget(action.timerCursor)) { showToast(UNDO_SESSION_MOVED); return false; }
   lastUndoAction = null;
   const now = Date.now();
   let entriesChanged = false;
@@ -3262,6 +3270,15 @@ function accountingPeerOvertook(operation, raw, history) {
   if (!globalThis.TimerCommand) return false;
   return TimerCommand.peerOvertook(operation, raw, TimerCommand.basisOf(operation, { history }));
 }
+// TASK-072 (SF-1): since the action an Undo reverts, only pings moved the server timer: the same running session
+// (TimerCommand.sameSession: owner, device, task, session and task start unchanged; only ping fields differ), with the
+// block start and the revision moved forward. A ping logs nothing, so the Undo's cursor rewind still returns exactly
+// the action's time to the session. Without the timer module the receipt must match exactly, as before.
+function accountingUndoTimerPingedSince(receiptTimer, rawTimer) {
+  return !!globalThis.TimerCommand && TimerCommand.sameSession(rawTimer, receiptTimer, TimeAckCore.same)
+    && (rawTimer.blockStartTime ?? 0) >= (receiptTimer.blockStartTime ?? 0)
+    && (rawTimer._csWrite?.revision || 0) > (receiptTimer._csWrite?.revision || 0);
+}
 function rebaseAccountingInput(input, raw) {
   input.timerBefore = cloneUndoValue(raw.timer || null);
   input.auxBefore = { awayState: cloneUndoValue(raw.awayState || null), breakState: cloneUndoValue(raw.breakState || null) };
@@ -3538,7 +3555,8 @@ function accountingCoordinator() {
         for (const [path, expected] of Object.entries(receipt.records)) {
           if (!same(AccountingCommand.pathValue(raw, path), expected)) return { status: 'conflict', reason: 'undo-source-changed' };
         }
-        if (input.timer && receipt.timer && !same(raw.timer, receipt.timer)) return { status: 'conflict', reason: 'undo-cursor-revision-changed' };
+        if (input.timer && receipt.timer && !same(raw.timer, receipt.timer)
+          && !accountingUndoTimerPingedSince(receipt.timer, raw.timer)) return { status: 'conflict', reason: 'undo-cursor-revision-changed' };
       }
       const before = {}, patch = {};
       for (const change of records) {
@@ -4946,6 +4964,9 @@ async function requestAcknowledgedUndo(action) {
   }
   if (_restoredTimerSync) { showToast('Your timer is still syncing — try Undo again in a moment', true); return false; }
   const target = undoCursorTarget(action.timerCursor);
+  // TASK-072 (SF-1): a save or cut window whose session has moved on (a Stop, even one that logged nothing, a Switch,
+  // Away, Break, Focus, a takeover, another session) keeps its entries: removing them would lose that time.
+  if (action.timerCursor && !target) { showToast(UNDO_SESSION_MOVED); return false; }
   _timeAckBusy = true;
   try {
     const accepted = await stageAccountingChange('undo', (draft, at) => {
@@ -6845,7 +6866,8 @@ function openRetroLog() {
   // Default: last block's end time as start, now as end
   const nowStr = tzHHMM(Date.now());
   const lastEntry = entries.filter(e => !e.deleted)[0];
-  const startStr = lastEntry?.ts ? tzHHMM(lastEntry.ts) : nowStr;
+  // TASK-072 (SF-2): like the quick-retro bar, a last entry that ends later than now starts the window at now.
+  const startStr = lastEntry?.ts && lastEntry.ts <= Date.now() ? tzHHMM(lastEntry.ts) : nowStr;
   document.getElementById('retro-start').value = startStr;
   document.getElementById('retro-end').value = nowStr;
   document.getElementById('retro-overlay').classList.add('open');
@@ -6878,10 +6900,25 @@ async function saveRetroEntry() {
   const baseDateKey = editingEntryBase
     ? toDateKey(editingEntryBase.startDate)  // date the block was on, in user's TZ
     : toDateKey(new Date());                  // today in user's TZ
-  const tsStart = tzParseTime(baseDateKey, startVal);
+  let tsStart = tzParseTime(baseDateKey, startVal);
   let tsEnd     = tzParseTime(baseDateKey, endVal);
-  // Midnight-crossing: if end ≤ start as wall-clock, end is on the next calendar day
-  if (tsEnd <= tsStart) tsEnd += 24 * 60 * 60 * 1000;
+  if (editingEntryId === null && tsEnd === tsStart) {
+    // TASK-072 (SF-2): a new block never reads equal times as 24 h. The plain Log past block form opens on the last
+    // entry's end → now, so `l` + Save right after a Stop read "09:30–09:30" as 24 h ending tomorrow.
+    return refuseEmptyRetroWindow(startVal, endVal, Date.now(), { modal: true });
+  }
+  if (editingEntryId === null && !editingEntryBase) {
+    // TASK-072 (SF-2): the plain form (today, no anchored day) reads its window like the quick-retro bar and Same as
+    // last: a crossing is read so that it does not end later than now when it can; a crossing over 16h is refused (N3).
+    const span = sameAsLastWindow(baseDateKey, startVal, endVal, Date.now(), settings.intervalMin || 30);
+    if (!span) return refuseEmptyRetroWindow(startVal, endVal, Date.now(), { modal: true });
+    if (span.long) return refuseLongRetroCrossing(startVal, endVal, span);
+    ({ tsStart, tsEnd } = span);
+  } else if (tsEnd <= tsStart) {
+    // Midnight-crossing: if end ≤ start as wall-clock, end is on the next calendar day. Edits, and a block prefilled
+    // from a gap or a template slot, are anchored to the day the block starts on.
+    tsEnd += 24 * 60 * 60 * 1000;
+  }
   const dur = Math.round((tsEnd - tsStart) / 60000);
 
 
@@ -10168,6 +10205,11 @@ function runningSessionWindow(tsStart, tsEnd, at, { startsTimer = false } = {}) 
   if (!running || awayActive || breakActive || !timerStateOwnedByCurrentAccount()) return null;
   const cursor = taskStartTime || blockStartTime;
   if (!Number.isFinite(cursor) || !(tsEnd > cursor)) return null;
+  // TASK-072 (SF-3): a running timer with no owning device (only state written before timer ownership, or by a foreign
+  // writer: every start, takeover and resume records one, and accounting never proves such a timer) is not moved here.
+  // It used to get the "another device / take over" text, but the takeover answers that this device already owns it.
+  // Save and Stop both treat it as this device's timer, so the message points there. Nothing is written.
+  if (!timerOwnerDeviceId) return { refuse: `Nothing logged: ${span} is inside a running timer with no device recorded as its owner. Save or stop the timer first, then log this time.` };
   if (timerOwnerDeviceId !== syncedDeviceId) return { refuse: `Nothing logged: ${span} is inside the timer running on another device. Take over the timer first, or log it there.` };
   if (tsEnd > at) return { refuse: `Nothing logged: ${span} ends after now while your timer is running. Log time that has already passed, or stop the timer first.` };
   return { carve: true };
@@ -10194,7 +10236,7 @@ function draftCarveRunningSession(draft, tsStart, tsEnd, at) {
     const energy = draft.entries.find(e => !e.missed && !e.deleted && !e.break && e.energy)?.energy || 'deep';
     carved = { id: newEntryId(draft.entries), ts: tsStart, tsStart: cursor, updatedAt: at,
       blockIntervalMin: Math.max(1, Math.round((tsStart - cursor) / 60000)), date: toDateKey(new Date(tsStart)),
-      activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: false };
+      activity, energy, onPlan: true, retro: false }; // TASK-072 (N1): the same plan flag as the Stop it stands in for
     if (draft.currentTaskPlanItemId) carved.planItemId = draft.currentTaskPlanItemId;
     carved.category = getBucket(carved); carved.originalLabel = energy;
     validateEntry(carved);
@@ -10215,7 +10257,7 @@ function carvedToastText(cut) {
 }
 // TASK-070/071: why an empty bar window logs nothing (Same as last and the quick-retro Log button). The bar is also
 // empty when this device's clock is behind the last timer entry: that is the TASK-066 refusal, with its own message.
-function refuseEmptyRetroWindow(startVal, endVal, now, { startsTimer = false } = {}) {
+function refuseEmptyRetroWindow(startVal, endVal, now, { startsTimer = false, modal = false } = {}) {
   const last = [...entries].filter(e => !e.missed && !e.deleted && e.activity).sort((a, b) => b.ts - a.ts)[0];
   // A typed retro entry for later never counts toward the idle floor, so it gets the message below.
   const idleFloor = running ? null : accountingIdleClockFloor([entries, accountingPendingEntries()], now);
@@ -10224,7 +10266,16 @@ function refuseEmptyRetroWindow(startVal, endVal, now, { startsTimer = false } =
   const nothing = startsTimer ? 'Nothing logged and no timer started' : 'Nothing logged';
   showToast(last && last.ts > now
     ? `${nothing}: your last entry ends at ${localTime(last.ts)}, so there is no time before now to log.`
-    : `${nothing}: ${startVal}–${endVal} is an empty time window. Set a start and end in the bar below.`);
+    : `${nothing}: ${startVal}–${endVal} is an empty time window. ${modal ? 'Set a start and an end time.' : 'Set a start and end in the bar below.'}`);
+  return false;
+}
+// TASK-072 (N3): an end before the start reads as a midnight crossing; one that would last longer than this is more
+// likely a typo ("11:00–09:00" at 10:00 would be 22 h from yesterday 11:00) than a real overnight block, so it is
+// refused instead of logged. A genuine longer stretch can be logged in two parts.
+const RETRO_CROSSING_MAX_MS = 16 * 60 * 60000;
+function refuseLongRetroCrossing(startVal, endVal, span, { startsTimer = false } = {}) {
+  const nothing = startsTimer ? 'Nothing logged and no timer started' : 'Nothing logged';
+  showToast(`${nothing}: ${startVal}–${endVal} ends before it starts, which would be ${fmtDur(Math.round((span.tsEnd - span.tsStart) / 60000))} across midnight. Check the times, or log a stretch over 16h in two parts.`);
   return false;
 }
 
@@ -10247,6 +10298,7 @@ async function quickRetroLog() {
     // End before start is a genuine midnight crossing, read so that it does not end later than now when it can.
     const span = sameAsLastWindow(todayKey, startVal, endVal, now, settings.intervalMin || 30);
     if (!span) return refuseEmptyRetroWindow(startVal, endVal, now);
+    if (span.long) return refuseLongRetroCrossing(startVal, endVal, span);
     ({ tsStart, tsEnd } = span);
   } else if (startVal) {
     tsStart = tzParseTime(todayKey, startVal);
@@ -10315,6 +10367,7 @@ async function quickRetroLog() {
 // shown only on today's view). Blank values: the last interval up to `now`. Equal values: an empty window, null (never
 // 24 h). End before start: a genuine midnight crossing; read so the window does not end later than `now` when it can
 // (pressed after midnight, it started yesterday; viewing an earlier day, it ends the next day). Always 0 < length < 24 h.
+// TASK-072 (N3): a crossing longer than RETRO_CROSSING_MAX_MS is returned with `long: true`; callers refuse it.
 function sameAsLastWindow(dateKey, startVal, endVal, now, intervalMin) {
   if (!startVal || !endVal) return { tsStart: now - intervalMin * 60000, tsEnd: now };
   let tsStart = tzParseTime(dateKey, startVal), tsEnd = tzParseTime(dateKey, endVal);
@@ -10323,6 +10376,7 @@ function sameAsLastWindow(dateKey, startVal, endVal, now, intervalMin) {
     const nextDayEnd = tzParseTime(_dateKeyPlusDays(dateKey, 1), endVal);
     if (nextDayEnd <= now) tsEnd = nextDayEnd;
     else tsStart = tzParseTime(_dateKeyPlusDays(dateKey, -1), startVal);
+    if (tsEnd - tsStart > RETRO_CROSSING_MAX_MS) return { tsStart, tsEnd, long: true };
   }
   return tsEnd > tsStart ? { tsStart, tsEnd } : null;
 }
@@ -10343,6 +10397,7 @@ async function quickLogSameAsLast() {
   // timer already running the message no longer says that no timer was started.
   const startTimer = !running;
   if (!span) return refuseEmptyRetroWindow(startVal, endVal, now, { startsTimer: startTimer });
+  if (span.long) return refuseLongRetroCrossing(startVal, endVal, span, { startsTimer: startTimer });
   const { tsStart, tsEnd } = span;
   // TASK-071: with a timer running, the window is cut out of the running session (or refused), as for every explicit
   // window; with nothing running, the timer it starts now must not cover a window that ends later than now.
