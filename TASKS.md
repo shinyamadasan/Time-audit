@@ -4334,6 +4334,166 @@ built: 19bdf44 (fix + tests + docs), 62b1307 (pins), docs commit after; DECISION
 noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale comment saying the shared helper throws
   (governed ?v= group; change with the next token move). The "Another device already logged that time" toast wording
   (rc2 review N-3) is unchanged.
+### TASK-074 - Execution Review Log P0: the pure shared model (schema v1)
+status: review
+owner: codex
+source: owner-direct (owner message 2026-12-13 Asia/Manila, "ChronaSense - Durable Execution and Continuous Improvement
+  System", in the orchestrating thread; relayed by the orchestrating Claude thread and verified against the owner's own
+  message before recording)
+priority: P0 (the owner's next objective after RC1)
+depends-on: none (base origin/main 3428f52 = production RC1)
+context:
+  Spec: D:/ChronaSenseResearch/EXECUTION_REVIEW_LOG_AUDIT_20261213.md (Phase 1 audit, sec. 3-sec. 4, sec. 11). The owner's message
+  gives the goal (durable, structured, MCP-retrievable daily execution reviews), the scope (P0 log + MCP capabilities;
+  experiments / cumulative reviews / goals designed for, not built), constraints (no startup cost, bounded reads, no
+  new UI, no change to timer/focus/planning/sync, facts vs AI separate, never infer unchecked = missed, isolated test
+  data only), acceptance tests and stop conditions (no production deploy without explicit approval; RC batch approval
+  does not cover this feature). Orchestrator defaults adopted (owner may override; built to be easy to change):
+  D1 write scope `chronasense:review.write`, reads reuse `chronasense:read`; D3 correction = whole-day replace with a
+  required correction note + expectedRevision; D4 no MCP deletion, revisions immutable; D5 the app Day Review
+  (`rooms/uid_<uid>/reviews/<date>`) untouched, echoed read-only later; D6 day D records the wake that started it and
+  the bedtime that ended it (even after midnight), unknown until corrected; D7 optional `seriesKey`; task key =
+  `carriedFromId || itemId`; occurrence = plan day + itemId on a waking-day date; data at top-level
+  `uid_<uid>/executionReviews/` (not inside rooms/), owner-only.
+objective:
+  One pure, dependency-free module (root authority + generated functions/shared/ copy) that every later P0 layer uses:
+  input validation + normalization, canonical hashing, revision tokens, task / occurrence / series keys, the head
+  record and its summary / task-index / series-index projections, the one multi-path patch, computed review state and
+  coverage, save / correction decisions, range + history read shaping, waking-day date rules, size bounds and the
+  RTDB wire form with its exact inverse. No Firebase, no app wiring, no index.html change, no startup cost.
+files:
+  execution-review-model.js (new), functions/shared/execution-review-model.js (generated), execution-review-model.test.js
+  (new), scripts/functions-shared.mjs (SHARED_FILES), package.json (test chain + lint list), eslint.config.js (module
+  block), npm-test-wiring.test.js; CODEMAP.md, DECISIONS.md (#56), CHANGELOG.md, TEST_REPORT.md. No served file, rules,
+  Functions source, Worker or storage change.
+acceptance:
+  - [x] validateReviewInput: explicit waking-day date (required, never "today", not future in the account zone, <= 400
+        days old); facts vs ai separation (AI-only keys in facts, fact keys in ai and server keys in input each refused
+        with their own reason); statuses completed/partial/missed/intentionally_deferred/canceled/unknown; root causes
+        v1 (owner's list + other_unknown with otherLabel), multi-valued, optional; user text verbatim (refused, never
+        rewritten or truncated); unplanned accomplishments; approval approvedByUser === true; explicit null for every
+        unreported field, [] = explicitly none; canonical ordering.
+  - [x] Waking-day windows for any IANA zone: wake on D; bedtime in [D 12:00, D+2 00:00) so 01:20 on D+1 belongs to D;
+        bedtime after wake; instants ISO-8601 with an offset; no future instants; DST zone covered.
+  - [x] Coverage: an unreviewed plan item is listed in coverage.unreviewedItemIds, never counted as missed; reviewState
+        computed (missing / incomplete / complete), never accepted from input.
+  - [x] canonicalReviewHash (RFC 8785, identical to functions/src/canonical-json.js), revision tokens `err1:<n>:<hash>`,
+        task key `tk1_<sha256(carriedFromId || itemId)>` (moves, ocarry1 and nested legacy carry ids), occurrence key,
+        normalizeSeriesKey.
+  - [x] buildReviewHead (snapshot copy, NOT_FOUND for a missing occurrence, duplicate task key refused, revision
+        chaining + correction note), projections, buildReviewPatch (one multi-path write under executionReviews only,
+        nulls for dropped tasks/series), decideSave / decideCorrection (unchanged / CONFLICT review-exists /
+        STALE_REVISION / NOT_FOUND / revision cap), summarizeRange (<= 31 days, missing named, never failure),
+        taskHistoryPage (newest first, cursor, cap 30).
+  - [x] Wire form: headToWire / normalizeWire round-trip exactly (hash verifies after readback), RTDB object-form arrays
+        accepted, future vocabulary tolerated, malformed records refused with a typed result.
+  - [x] Size bounds: submitted review <= 30 KiB canonical (a 30-task batch stays under the backend's 64 KiB body), head
+        <= 48 KiB; refused whole with DOMAIN_LIMIT, never truncated.
+  - [x] Typed errors: ExecutionReviewError with Action API codes (INVALID_INPUT, DOMAIN_LIMIT, NOT_FOUND, CONFLICT,
+        STALE_REVISION), kebab-case reason, details.field; messages never contain user text.
+constraints:
+  - Pure: no Date.now(), no I/O, no Firebase, no DOM; imports only packaged shared models.
+  - No served-file, rules, Functions-source, Worker, storage or index.html change (web pin, bundle pin, rules pin
+    unchanged).
+  - Owner-direct: interactive only, never Execution: Chained or run by the dispatcher.
+verification:
+  - node --test execution-review-model.test.js; npm test; npm run lint; functions-shared parity; www parity; release
+    pins (D:/t/pins.mjs) equal to main's; mandatory suite + judge; hosted CI via workflow_dispatch.
+    Evidence: D:/ChronaSenseQualificationEvidence/20261213-task074/BUILD_EVIDENCE.md.
+gate: `done`-eligible on its own (an unused pure module), but held as `approved` with TASK-075/076 per the audit.
+
+### TASK-075 - Execution Review Log P0: rules for uid_<uid>/executionReviews
+status: codex
+owner: codex
+source: owner-direct (same owner message 2026-12-13; audit sec. 4.3, sec. 4.7, sec. 11 TASK-075)
+priority: P0
+depends-on: TASK-074 merged into main
+context:
+  An owner-read, action-token-write node with rules-enforced atomic revisions (REST PATCH has no If-Match; the rules
+  are the CAS). Partner and shared/public paths unaffected. Stop condition (audit sec. 12): if the linked-revision
+  predicate cannot be expressed on the emulator, stop and propose the ETag fallback to the Architect.
+objective:
+  New `$userNode` child `executionReviews` with named predicates reviewOwnerRead, reviewActionKind, reviewDateKey,
+  reviewRevisionNext, reviewRevisionLinked, reviewRevisionCreateOnly, reviewSummaryLinked, reviewIndexLinked,
+  reviewNoDelete (+ seriesIndex linkage), writes only by an ID token with chronasenseActionKind == 'execution_review'.
+files:
+  scripts/firebase-rules-builder.mjs, generated firebase.rules.json, firebase-rules.test.js,
+  firebase-rules-emulator.test.js, firebase-rules-mutation.test.js, fence-rules-fixtures.js.
+acceptance:
+  - [ ] AT11 (owner read OK; partner read denied; ordinary owner token write denied; other user denied; second
+        allowlisted user isolated) and the AT5 concurrency half (two concurrent n+1 writes: exactly one commits).
+  - [ ] Every new named predicate is killed by its mutation; the rules diff is limited to the new node + PREDICATES.
+constraints:
+  - Additive only; no existing rule changes. Serialize rules merges with L0 (rebase + regenerate).
+verification:
+  - npm run check:firebase-rules; npm run test:fence (Java).
+gate: `approved` (red zone: rules/security).
+
+### TASK-076 - Execution Review Log P0: Functions commands and queries
+status: codex
+owner: codex
+source: owner-direct (same owner message 2026-12-13; audit sec. 4.4, sec. 4.6, sec. 11 TASK-076)
+priority: P0
+depends-on: TASK-074 merged into main (integrates against TASK-075 rules on the emulator)
+context:
+  Two command kinds (execution_review_save, execution_review_correct) and three query kinds (get_execution_review,
+  get_execution_reviews, get_task_review_history) through the existing Action API pipeline, reusing receipts,
+  identity binding, scopes, nonces, the plan read model for snapshots, and the TASK-074 model for every decision.
+objective:
+  Receipt claim/replay, plan snapshot via plan-read (present/tombstoned/relocated accepted, NOT_FOUND refused), one
+  atomic PATCH, verified readback, unknown-outcome recovery; bounded key-range reads; app Day Review echoed read-only.
+files:
+  functions/src/envelope.js, functions/src/service-auth.js (KNOWN_SCOPES + chronasense:review.write),
+  functions/src/action-api.js, functions/src/user-scoped-rtdb.js, new functions/src/execution-review-action.js, new
+  functions/src/execution-review-query.js, functions/test/execution-review-*.test.js (+ two-user-identity,
+  response-limit, authority-boundary extensions), root execution-review-emulator.test.js.
+acceptance:
+  - [ ] AT1-AT9, AT12-AT14, AT16 (Functions side), including the get_execution_review response arithmetic under 64 KiB
+        (48 KiB head + unknownFields + revision list + app Day Review echo: bound or omit the echo when it does not fit).
+constraints:
+  - No plan writer imported; no rooms/ write; logs carry codes only; no change to existing kinds.
+verification:
+  - cd functions && npm test; the emulator suite.
+gate: `approved` (red zone: Functions/auth/data).
+
+### TASK-077 - Execution Review Log P0: Worker MCP tools and scope
+status: codex
+owner: codex
+source: owner-direct (same owner message 2026-12-13; audit sec. 4.6, sec. 11 TASK-077)
+priority: P0
+depends-on: TASK-074 merged into main (built against TASK-076's contract with fakes)
+context:
+  Five MCP tools following the existing conventions; the Worker's 8 KiB request cap (mcp.js maxRequestBodySize) must
+  rise so a one-batch review (<= 30 KiB canonical, TASK-074 LIMITS.inputBytes) fits within the backend's 64 KiB.
+objective:
+  zod schemas and descriptions (approval, overnight and never-infer-missed rules), REVIEW_WRITE_SCOPE, consent wording,
+  raised body cap, unknown-write retry shape.
+files:
+  workers/chronasense-conversational-bridge/src/mcp.js, src/action-client.js, src/index.js,
+  test/execution-review.test.js.
+acceptance:
+  - [ ] AT17, AT16 (Worker side), scope challenge behaviour, unknown-write retry shape; existing tools byte-for-byte
+        unchanged in behaviour.
+verification:
+  - Worker npm test, npm run check:bundle.
+gate: `approved` (red zone: MCP/auth).
+
+### TASK-078 - Execution Review Log P0: acceptance, docs and release runbook
+status: codex
+owner: codex
+source: owner-direct (same owner message 2026-12-13; audit sec. 6, sec. 8, sec. 11 TASK-078)
+priority: P0
+depends-on: TASK-075, TASK-076, TASK-077 merged into main
+objective:
+  End-to-end proof (AT1-AT17 mapped to evidence) and operating docs: docs/CHRONASENSE_ACTION_API_V1.md review section,
+  docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md, release runbook (rules -> Functions -> Worker, reconnect, read-only
+  production check, rollback), DECISIONS/CODEMAP updates.
+acceptance:
+  - [ ] Every AT has passing evidence under D:/ChronaSenseQualificationEvidence/<date>-TASK-07x/; web pins unchanged
+        (AT15).
+constraints:
+  - The production deploy is a separate owner action needing explicit approval (not covered by RC batch approval).
+gate: `approved`.
 
 <!-- Paste new tasks above this line. -->
 
