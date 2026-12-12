@@ -131,9 +131,12 @@ env:
   # keeps web/bundle and moves only rules).
   # TASK-075 slimming (a9c7b6c rules + 2fbae07 pin): the executionReviews shapes drop per-field regexes (emulator heap;
   # DECISIONS #57) and the capability re-pairs again. Was web 5eb23f00..., bundle c9add798..., rules 2a4a03ba... at df7de3b.
-  RELEASE_WEB_TREE: 2094fc2ae932c9c6106a3f7dd076a06e0cf2d0215b66ba4a63c36715c3cc1861
-  RELEASE_BUNDLE_TREE: 5c4472269c84e636840be31a7a118344e4b7f5ac1a714afda968cdf286a00703
-  RELEASE_RULES_SHA256: 7d483e41dc14f0c95f5e160621bed94760cc8a08df118ab7b30401707c872ea2
+  # TASK-075 rebased onto TASK-074 Rework 1 (73d29f2, pins = b7b969b): the head gains rootCauseVocabularyVersion and
+  # facts.unknownItemIds, item ids bound at 1024; the capability re-pairs. Was web 2094fc2a..., bundle 5c447226...,
+  # rules 7d483e41... before the rebase.
+  RELEASE_WEB_TREE: 36374911bc1db0063696aac3928936205518e59c962feb4fdc0b129754a3c066
+  RELEASE_BUNDLE_TREE: 31f25898e30a12c56c8ab2fb0ab2d9fa25b0fcf07205e9f0aa6b5dee1eb61e0f
+  RELEASE_RULES_SHA256: 10c7f21f287c7c3be491c92f830230be2fa68bf878ea951e3d63c98f031e3ea3
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
