@@ -284,6 +284,31 @@ export async function createPlanRead(identity, { domain, nowMs }) {
     } catch { return null; }
   }
 
+  /** TASK-076: the ONE plan target Plan Authority routes the plan day `dateKey` to — the calendar plan once that date is
+   *  calendar-authoritative, otherwise the legacy record or the operational day that starts on that date (resolved at
+   *  local noon, so any boundary up to 12:00 names its own date). Null when no plan day starts on that date. Read-only. */
+  function dayTarget(dateKey) {
+    if (!validDate(dateKey)) return null;
+    if (calendarAuthorityForDate(dateKey, activation) === 'calendar') return { store: 'calendar', id: calendarPlanId(dateKey) };
+    try {
+      const noon = calendarPlanInterval(dateKey, timezone).startMs + 12 * 3_600_000;
+      const ref = operationalDayContaining(noon, history);
+      if (ref.boundaryStartDate !== dateKey) return null;
+      const authority = resolvePlanAuthority(ref, history);
+      return authority.store === 'legacy' ? { store: 'legacy', id: authority.dateKey } : { store: 'operational', id: authority.operationalDayId };
+    } catch { return null; }
+  }
+
+  /** TASK-076: EVERY stored item of one exact target — active ('present'), deleted or moved away ('tombstoned'), or
+   *  superseded by a relocation elsewhere ('relocated') — exactly as stored (record items with fences folded in), for
+   *  the execution review's plan snapshots. Read-only; validated by the same day-record load as `read`. */
+  async function itemsWithState(targetParameter) {
+    const target = resolveExact(targetParameter);
+    const { dayRecords, canonical } = await loadDayRecords();
+    return (dayRecords[target.id]?.items || []).map(item => ({ item,
+      state: item.deleted === true ? 'tombstoned' : planItemIsActiveInDay(item, target.id, canonical) ? 'present' : 'relocated' }));
+  }
+
   // TASK-036: once any activation fact exists every legacy day is ended (DECISIONS #29); a legacy write is then refused.
-  return { today, timezone, calendarActivated: activation !== null, legacyDay, read, stale, inactiveItem };
+  return { today, timezone, calendarActivated: activation !== null, legacyDay, read, stale, inactiveItem, dayTarget, itemsWithState };
 }

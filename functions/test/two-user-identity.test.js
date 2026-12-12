@@ -153,3 +153,25 @@ test('logs never carry a subject, UID, room or capture text', async () => {
   const text = JSON.stringify(h.logs);
   for (const secret of [A.subject, B.subject, 'access-sub-unknown', A.uid, B.uid, 'private']) assert.ok(!text.includes(secret), secret);
 });
+
+test('TASK-076: B\'s execution review lands only in B\'s own review node; A reads nothing of it; neither subject can name the other', async () => {
+  const { reviewDomain, reviewHarness, reviewCommand, reviewQuery, D, SECOND } = await import('./execution-review-support.js');
+  const { OWNER } = await import('./support.js');
+  const domain = reviewDomain();
+  const h = reviewHarness({ domain });
+  const actionId = `act1_${randomUUID()}`;
+  const b = await h.handle(reviewCommand({ actionId, subject: SECOND.secondSubject }).request);
+  assert.equal(b.status, 200, JSON.stringify(b.body));
+  assert.ok(domain.node(SECOND.secondFirebaseUid).days[D]);
+  assert.equal(domain.node(OWNER.ownerFirebaseUid), null, 'A\'s node does not exist');
+  assert.equal(h.infra.data.has(`serverActionReceipts/${SECOND.secondFirebaseUid}/${actionId}`), true, 'B\'s receipt under B');
+  const aRange = await h.handle(reviewQuery('get_execution_reviews', { fromDate: D, toDate: D }));
+  assert.deepEqual(aRange.body.result.missingDates, [D]);
+  const bRange = await h.handle(reviewQuery('get_execution_reviews', { fromDate: D, toDate: D }, { subject: SECOND.secondSubject }));
+  assert.deepEqual(bRange.body.result.incompleteDates, [D]);
+  // The same action ID from A is A's own, separate action (A's own node, A's own receipt).
+  const a = await h.handle(reviewCommand({ actionId }).request);
+  assert.equal(a.status, 200);
+  assert.ok(domain.node(OWNER.ownerFirebaseUid).days[D]);
+  assert.equal(domain.node(OWNER.ownerFirebaseUid).days[D].provenance.actorRef === domain.node(SECOND.secondFirebaseUid).days[D].provenance.actorRef, false);
+});
