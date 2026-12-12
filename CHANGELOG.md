@@ -7144,3 +7144,32 @@ deviations: parent-authorized bounded fixture correction and test timezone porta
   - `accounting-capability.js` (root and www/) `rulesSha256` 10c7f21f… -> c06c20ce…; ci.yml RELEASE_RULES_SHA256.
 - 1abe45c: ci.yml RELEASE_WEB_TREE 4286eb7e…, RELEASE_BUNDLE_TREE f0d9998e… (D:/t/pins.mjs; reproduced at 1abe45c).
 - SF-1 (owner acceptance before the held merge): the served `accounting-capability.js` constant changes again.
+
+## TASK-076 · 2026-12-13 · Execution Review Log P0: Functions commands and queries (implementer claude1)
+- Base origin/task-074-execution-review-model 73d29f2 (TASK-074 Rework 1). Functions source + tests, docs and the CI
+  emulator line only; no served file, rules, Worker, storage or index.html change; no deploy.
+- New kinds through the existing Action API pipeline (signature → envelope → identity → scope → nonce):
+  - `execution_review_save` / `execution_review_correct` (`/v1/command`, new scope `chronasense:review.write` in
+    `KNOWN_SCOPES`): exact parameter keys `date`, `review`, `approval` (+ `correctionNote` for correct);
+    `expectedRevision` null for save, an `err1:<n>:<hash>` token for correct.
+  - `get_execution_review` (`date`, `includeRevisions` none|list), `get_execution_reviews` (`fromDate`, `toDate`),
+    `get_task_review_history` (exactly one of `taskKey` / `itemId`(+`target`) / `seriesKey`; `limit`, `beforeDate`).
+- `functions/src/execution-review-action.js` (new): validate before the receipt → receipt claim/replay
+  (IDEMPOTENCY_CONFLICT on a different command) → head read (hash-verified; malformed → CONFLICT, receipt `conflict`) →
+  model decision → plan snapshots via the plan read model (present / tombstoned / relocated; NOT_FOUND otherwise) →
+  ONE multi-path PATCH → readback proof (the head, or its immutable `r<n>` copy). Rules refusals become
+  STALE_REVISION / CONFLICT review-exists / unchanged from the readback; uncertain outcomes stay PENDING_UNKNOWN.
+- `functions/src/execution-review-query.js` (new): bounded exact-child and key-range reads; computed state;
+  read-only app Day Review echo (present / absent / unreadable / unavailable / omitted); the 64 KiB response rule
+  (omit the echo, else DOMAIN_LIMIT `review-response-too-large`; never truncated); range ≤ 31 days naming missing days;
+  history pages ≤ 30 with a cursor, carry ids unwrapped.
+- `functions/src/user-scoped-rtdb.js`: `execution_review` action token (kind + action + date claims), path allowlist for
+  the review PATCH (this date's `days`, `summaries`, `revisions/r1..r20`, `taskIndex`, `seriesIndex` only; provenance
+  must name the action), review read helpers (`orderBy="$key"` ranges with `limitToLast` ≤ 32), app Day Review read.
+- `functions/src/plan-read.js`: `dayTarget(date)` (the date's authoritative plan target) and `itemsWithState(target)`
+  (every stored item with present / tombstoned / relocated). `envelope.js`, `action-api.js`, `service-auth.js` wiring.
+- Tests: `functions/test/execution-review-action.test.js` (22), `execution-review-query.test.js` (12),
+  `execution-review-support.js`; +3 user-scoped-rtdb, +1 authority-boundary, +1 two-user-identity, +1 response-limit.
+  Root `execution-review-emulator.test.js` (12; real emulator + rules; skips "PENDING TASK-075" until the rules node
+  exists; `EXECUTION_REVIEW_RULES` override) added to `test:rules-emulator` and the CI rules-emulator step.
+- Docs: functions/README.md "Execution Review Log" (inputs / outputs / errors); DECISIONS #58; TASKS.md TASK-076 → review.

@@ -99,6 +99,78 @@ Check order: method/path → headers → service → key → freshness → HMAC 
 → replay nonce → user-scoped domain operation.
 No domain data is accessed until authentication, envelope, owner binding, scope and nonce checks pass.
 
+## Execution Review Log (TASK-076)
+
+> Local candidate only (TASK-076, red zone, `approved` gate). Nothing here deploys the Function, the Worker tools
+> (TASK-077), the OAuth scope or the TASK-075 rules. The writes need the TASK-075 rules node
+> `uid_<uid>/executionReviews` to be installed; without it every write is refused by the database.
+
+One approved review per **waking day**, stored outside the room at `uid_<uid>/executionReviews`
+(`days/<date>` head, `summaries/<date>`, immutable `revisions/<date>/r<n>`, `taskIndex/<taskKey>/<date>`,
+`seriesIndex/<seriesKey>/<date>/<taskKey>`). Every data decision is the shared TASK-074 model's
+(`shared/execution-review-model.js`); DECISIONS #56 (model), #57 (rules), #58 (this API).
+
+**Dates.** Every command and query names its date explicitly; nothing defaults to "today". A review's date is a
+waking day in the account's timezone (`rooms/uid_<uid>/settings/timezone`), not after the local today and at most
+400 days old, so a review saved at 02:00 on D+1 for D is valid and a 01:20 bedtime is D's.
+
+### Commands (`/v1/command`, scope `chronasense:review.write`)
+
+| Kind | Parameters (exactly these keys) | `expectedRevision` |
+|---|---|---|
+| `execution_review_save` | `{ date, review: { facts, ai? }, approval: { approvedByUser: true, approvedVia } }` | `null` |
+| `execution_review_correct` | the same + `correctionNote` (required, non-empty) | the current `revisionToken` (`err1:<n>:<hash>`) |
+
+`review.facts` holds the user's facts (sleep, main priority, tasks with status / verbatim `userReason` /
+root causes, unplanned work, `unknownItemIds`, completeness, reflection); `review.ai` holds AI interpretation and is
+never counted as fact. Each task names its occurrence `{ store, targetId, itemId, planDate }` in **that day's**
+authoritative plan (from `get_plan`).
+
+Write path: validate (before any receipt) → receipt claim `serverActionReceipts/<uid>/<actionId>` → read the head →
+model decision → plan snapshots from the authoritative plan read model (present, tombstoned and relocated items
+are all accepted and snapshotted with their `planState`; an item absent from that day's plan is `NOT_FOUND`) →
+**one** multi-path PATCH (head, summary, `r<n>`, task/series index changes incl. removals) with an action token whose
+claims bind the action ID and the date → readback. The rules are the compare-and-set: the head revision must be
+exactly the previous + 1, so of two concurrent writes from the same revision exactly one commits.
+
+Result: `{ actionId, date, revision, revisionToken, reviewState, changed, previousRevision, coverage: { planItemCount,
+reviewedCount, unreviewedItemIds, planDisagreements }, taskKeys: [{ itemId, taskKey }] }`.
+
+| Outcome | Response |
+|---|---|
+| Same `actionId` + same command, applied | the stored result, `idempotentReplay: true` |
+| New `actionId`, identical content already stored (a retry of an applied save or correction) | `changed: false`, the **current** token; no new revision |
+| Same `actionId`, different command | `IDEMPOTENCY_CONFLICT` (`action-id-reuse`) |
+| Save when a different review exists | `CONFLICT` (`review-review-exists`, `details.revisionToken`) — use correct |
+| Correct with a token that is not current | `STALE_REVISION` (`review-stale-revision`, `details.revisionToken`) |
+| Correct with no review for the date | `NOT_FOUND` (`review-review-missing`) |
+| 21st revision / over-size input or head / range > 31 days / history limit > 30 | `DOMAIN_LIMIT` (`review-revision-limit`, `review-text-too-long`, …) |
+| Invalid input (future date, unknown field, AI field in facts, bad occurrence, …) | `INVALID_INPUT` (`review-<reason>`, `details.field`) — before any receipt |
+| Write denied by the rules | `FORBIDDEN` (terminal) |
+| Outcome unknown (transport failure, unreadable readback) | `PENDING_UNKNOWN` (`review-outcome-unknown`): retry with the same `actionId` and parameters and a new `requestId`; the retry proves the outcome by readback (the head, or its immutable `r<n>` copy if it has moved on) and never writes twice |
+| A stored head that fails its own content hash | `CONFLICT` (`malformed-review-head`); never overwritten |
+
+Model refusals keep the model's code; their `reason` is `review-<model reason>` and `details.reason` the bare one.
+Logs, receipts and errors carry codes, IDs and counts only — never review text.
+
+### Queries (`/v1/query`, scope `chronasense:read`; no receipt, no write)
+
+| Kind | Parameters | Result | Reads |
+|---|---|---|---|
+| `get_execution_review` | `{ date, includeRevisions?: "none" \| "list" }` | `{ date, state, review, unknownFields, revisions?, appDayReview }`; `state` is `missing`, `incomplete` or `complete` (computed: a declared-complete day with an unreviewed plan item is `incomplete`) | head + app Day Review (+ revisions) |
+| `get_execution_reviews` | `{ fromDate, toDate }` (inclusive, ≤ 31 days) | `{ days[], missingDates, incompleteDates, completeDates, unreadableDates }` — every date named; a day without a review is `missing`, never failed | one `summaries` key-range read |
+| `get_task_review_history` | exactly one of `{ taskKey }`, `{ itemId, target? }` (carry wrappers unwrapped; with `target` the stored item's `carriedFromId` is used), `{ seriesKey }`; plus `limit?` (1–30, default 30), `beforeDate?` (exclusive cursor) | `{ taskKey \| seriesKey, entries[] newest first, nextBeforeDate }` — occurrences survive reschedules and deletions | one index key-range read (`limitToLast: limit + 1`) |
+
+`appDayReview` is the app's own Day Review (`rooms/uid_<uid>/reviews/<date>`) echoed **read-only** (`state`
+`present` / `absent` / `unreadable` / `unavailable` / `omitted`); it is never merged into or counted as the execution
+review. **Response rule:** the review and its revision list are never cut. If the whole body would exceed 64 KiB the
+echo is replaced by `{ state: "omitted", reason: "response-size" }`, and an echo text field over 4,000 characters
+omits the echo (`field-too-large`); if the review plus the requested revision list alone would not fit, the read is
+refused whole with `DOMAIN_LIMIT` (`review-response-too-large`) and is retried with `includeRevisions: "none"` (a
+head is capped at 48 KiB, so a review alone always fits). Query errors: `INVALID_INPUT` (`review-date`,
+`review-history-selector`, …), `DOMAIN_LIMIT`, `NOT_FOUND` (`plan-item-absent`, history by `itemId` + `target`),
+`CONFLICT` (`malformed-review-*`).
+
 ## Authority split
 
 | Concern | Mechanism | Module |
@@ -143,7 +215,11 @@ npm test                                  # from the repo root: includes functio
 node --test functions/test/*.test.js      # just this package (needs no functions/node_modules)
 cd workers/chronasense-conversational-bridge && npm ci && npm test  # thin OAuth/MCP Worker
 npm run test:rules-emulator               # real RTDB emulator: private paths, protected capture attribution,
-                                          # conditional create, receipt ETags, user-scoped reads
+                                          # conditional create, receipt ETags, user-scoped reads;
+                                          # includes execution-review-emulator.test.js (TASK-076 end to end),
+                                          # which SKIPS with "PENDING TASK-075" until firebase.rules.json has the
+                                          # uid_<uid>/executionReviews node. To integrate against an unmerged rules
+                                          # build: EXECUTION_REVIEW_RULES=<path to its firebase.rules.json>
 ```
 
 `functions/node_modules` is only needed to load `index.js` (the Firebase entry); `src/` and its tests depend on
