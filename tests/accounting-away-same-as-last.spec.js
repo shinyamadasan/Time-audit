@@ -107,7 +107,16 @@ async function open(page, world, uid, { now, device }) {
   await page.goto(url);
   await page.waitForFunction(owner => globalThis.getChronaSenseRoomCode?.() === owner && _timeAckOnline?.online, `uid_${uid}`);
   await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
-  await act(page, 'accountingCoordinator().drain()');
+  await quiet(page);
+}
+// Until the startup hydrate (and anything else this page queued) has been sent: a press while it is in flight is
+// refused by design ("Checking your confirmed time"), which is not what these tests are about.
+async function quiet(page) {
+  await expect.poll(() => page.evaluate(async () => {
+    await accountingCoordinator().drain();
+    return accountingCoordinator().snapshot().queue.filter(op => !op.hold && op.phase !== 'conflict').length
+      + accountingCoordinator().captures(roomCode).length;
+  }), { timeout: 30000 }).toBe(0);
 }
 // Retained, polled app action (a real app error still surfaces).
 async function act(page, expression) {
@@ -153,7 +162,8 @@ async function ping(page, world, uid, minute) {
 }
 async function awayAt(page, minute, expected = true) {
   await setNow(page, T0 + minute * MIN);
-  expect(await act(page, "startAway('Lunch')")).toBe(expected);
+  await quiet(page);
+  expect(await act(page, "startAway('Lunch')"), JSON.stringify(await toasts(page))).toBe(expected);
   await settle(page);
 }
 
@@ -304,16 +314,22 @@ test('P1 two devices: phone Start 0 + ping 30, PC takes over at 40 and starts Aw
 
 // ── P2: "Same as last" ──────────────────────────────────────────────────────────────────────────────────────────
 async function retro(page, task, start, end) {
-  await page.evaluate(([task, start, end]) => {
-    document.getElementById('retro-task').value = task;
-    document.getElementById('retro-qstart').value = start;
-    document.getElementById('retro-qend').value = end;
-  }, [task, start, end]);
-  expect(await act(page, 'quickRetroLog()')).toBe(true);
+  await quiet(page);
+  // Fill the bar and press Log in one step, so no render in between can reset the inputs.
+  const expression = `(() => { document.getElementById('retro-task').value = ${JSON.stringify(task)};
+    document.getElementById('retro-qstart').value = ${JSON.stringify(start)};
+    document.getElementById('retro-qend').value = ${JSON.stringify(end)}; return quickRetroLog(); })()`;
+  expect(await act(page, expression), JSON.stringify(await toasts(page))).toBe(true);
   await settle(page);
 }
 const bar = page => page.evaluate(() => [document.getElementById('retro-qstart').value, document.getElementById('retro-qend').value]);
-const sameAsLast = page => act(page, 'quickLogSameAsLast()');
+const sameAsLast = async page => { await quiet(page); return act(page, 'quickLogSameAsLast()'); };
+// Typed times, then the press, in one step (a render in between would reset the bar).
+const sameAsLastTyped = async (page, start, end) => {
+  await quiet(page);
+  return act(page, `(() => { document.getElementById('retro-qstart').value = ${JSON.stringify(start)};
+    document.getElementById('retro-qend').value = ${JSON.stringify(end)}; return quickLogSameAsLast(); })()`);
+};
 async function openIdle(page, world, uid, device, now) {
   await world.seed(`rooms/uid_${uid}`, { breakState: { active: false } });
   await open(page, world, uid, { now, device });
@@ -398,8 +414,7 @@ for (const role of ROLES) test.describe(`TASK-070 P2 Same as last (${role.name})
     await retro(page, 'Reading', '20:00', '21:00');
     await setNow(page, clock('01:30', NEXT));
     await act(page, 'renderToday()');
-    await page.evaluate(() => { document.getElementById('retro-qstart').value = '22:00'; document.getElementById('retro-qend').value = '01:00'; });
-    expect(await sameAsLast(page)).toBe(true);
+    expect(await sameAsLastTyped(page, '22:00', '01:00')).toBe(true);
     await settle(page);
     const list = await rows(world, uid, base);
     expect(list).toEqual([{ a: 'Reading', s: 20 * 60, e: 21 * 60 }, { a: 'Reading', s: 22 * 60, e: 25 * 60 }]);
@@ -419,8 +434,7 @@ for (const role of ROLES) test.describe(`TASK-070 P2 Same as last (${role.name})
     await act(page, 'renderToday()');
     expect(await sameAsLast(page)).toBe(false);
     // Behind with a typed, non-empty window: the TASK-066 idle-start floor refuses it.
-    await page.evaluate(() => { document.getElementById('retro-qstart').value = '10:00'; document.getElementById('retro-qend').value = '10:15'; });
-    expect(await sameAsLast(page)).toBe(false);
+    expect(await sameAsLastTyped(page, '10:00', '10:15')).toBe(false);
     await settle(page);
     expect(await rows(world, uid, base)).toEqual([{ a: 'Writing', s: 600, e: 630 }]);
     expect((await timerOf(world, uid))?.running ?? false).toBe(false);
