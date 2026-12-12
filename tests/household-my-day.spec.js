@@ -23,10 +23,27 @@ test.beforeAll(async ({browser}) => {
 });
 test.afterAll(async () => { await env?.stop(); });
 
+// Test isolation for the shared emulator room (TASK-066 owner decision: an idle Start is refused while the device clock
+// is behind the newest timer-written entry). Tests that fast-forward their page clock log entries that end in the real
+// future. A real device with a correct clock can never be behind time that clock already recorded, so every page here
+// starts its clock just after the newest entry end it can see in this person's room (never earlier than real time).
+// The clock guard itself is untouched: a page is never placed behind an entry.
+async function latestEntryEnd(who) {
+  let latest = 0;
+  const walk = value => {
+    if (!value || typeof value !== 'object') return;
+    if (Number.isFinite(value.ts) && Number.isFinite(value.tsStart)) { if (!value.deleted) latest = Math.max(latest, value.ts); return; }
+    for (const child of Object.values(value)) walk(child);
+  };
+  walk(await env.rtdb.read(`rooms/uid_${PEOPLE[who].uid}/entries`));
+  return latest;
+}
 async function open(browser, who = 'me', {viewport, clock, taskCount = 5} = {}) {
   const context = await browser.newContext(viewport ? {viewport} : {});
   const page = await context.newPage();
-  if (clock) await page.clock.install();
+  const recordedUntil = await latestEntryEnd(who);
+  const clockStart = recordedUntil >= Date.now() ? recordedUntil + 1000 : null;
+  if (clock || clockStart) await page.clock.install(clockStart ? {time: clockStart} : undefined);
   const outside = [];
   page.on('request', request => {
     const url = new URL(request.url());
@@ -39,7 +56,24 @@ async function open(browser, who = 'me', {viewport, clock, taskCount = 5} = {}) 
   await page.waitForFunction(uid => localStorage.getItem('household-preview-seeded:' + uid) === '1', PEOPLE[who].uid, {timeout: 30000});
   await expect.poll(() => page.evaluate(() => PlanAuthority.items(PlanAuthority.current()).length), {timeout: 15000}).toBe(taskCount);
   await expect(page.locator('#household-mine')).toBeVisible();
-  return {context, page, outside};
+  return {context, page, outside, clockInstalled: !!(clock || clockStart)};
+}
+// Async app calls a test awaits. Chromium's DevTools protocol intermittently answers a page.evaluate that awaits one of
+// these with "Promise was collected" (Playwright reports it as "Execution context was destroyed"; seen on startBreak and
+// startAway, also at 3ebb2be), although the call itself settles normally. So the call runs in the page, its outcome is
+// kept there and the test polls for it. A throw, a rejection or a wrong returned value still fails the test as before.
+async function callApp(page, name, ...args) {
+  await page.evaluate(([name, args]) => {
+    const slot = globalThis.__householdCall = {state: 'pending'};
+    let result;
+    try { result = Promise.resolve(globalThis[name](...args)); } catch (error) { result = Promise.reject(error); }
+    result.then(value => Object.assign(slot, {state: 'resolved', value}),
+      error => Object.assign(slot, {state: 'rejected', error: String(error?.stack || error)}));
+  }, [name, args]);
+  await expect.poll(() => page.evaluate(() => globalThis.__householdCall.state), {timeout: 15000}).not.toBe('pending');
+  const outcome = await page.evaluate(() => globalThis.__householdCall);
+  if (outcome.state === 'rejected') throw new Error(`${name} rejected: ${outcome.error}`);
+  return outcome.value;
 }
 async function connectMeal(page, email, password = MEAL.password) {
   const form = page.getByRole('form', {name: 'Connect Meal Prep'});
@@ -148,7 +182,7 @@ test('Meal Prep: live inventory updates, own-account-only rules, mismatched acco
   expect(await mealReadAs(env.meal.me.idToken, env.meal.alyssa.uid)).toBe(403);
   expect(await mealReadAs(env.meal.me.idToken, env.meal.me.uid)).toBe(200);
 
-  const {context, page} = await open(browser);
+  const {context, page, clockInstalled} = await open(browser);
   await connectMeal(page, PEOPLE.me.email);
   await expect(foodCard(page)).toContainText('Chicken and rice');
   const food = FOOD.me();
@@ -172,7 +206,7 @@ test('Meal Prep: live inventory updates, own-account-only rules, mismatched acco
   // ChronaSense sign-out ends the Meal Prep session and hides any other account's page-only draft.
   await page.locator('#command-capture-text').fill('Private unsent thought');
   // A broken unrelated panel must not postpone account cleanup until the refresh interval.
-  await page.clock.install();
+  if (!clockInstalled) await page.clock.install(); // a second install would move the clock back to real time
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
   const afterSignOut = await page.evaluate(async () => {
     const renderRoutines = renderDailyRoutines;
@@ -467,7 +501,7 @@ test('tracking strip uses existing Break, Away and Focus state rather than the p
   await task.getByRole('button',{name:'Start: Review the budget'}).click();
   await expect.poll(()=>page.evaluate(()=>running)).toBe(true);
   await page.clock.fastForward('02:05');
-  expect(await page.evaluate(()=>startBreak(5))).toBe(true);
+  expect(await callApp(page,'startBreak',5)).toBe(true);
   await page.evaluate(()=>HouseholdMyDay.refresh());
   await expect(page.locator('#household-timer strong')).toHaveText('Break');
   await expect(page.locator('#household-timer-elapsed')).toHaveText(/Remaining/);
@@ -477,14 +511,14 @@ test('tracking strip uses existing Break, Away and Focus state rather than the p
   await page.clock.fastForward('02:05');
   await page.locator('#household-timer').getByRole('button',{name:'Stop',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>running)).toBe(false);
-  await page.evaluate(()=>startAway('Walk'));
+  await callApp(page,'startAway','Walk');
   await page.clock.fastForward('02:05');
   await page.evaluate(()=>HouseholdMyDay.refresh());
   await expect(page.locator('#household-timer strong')).toHaveText('Walk');
   expect(await page.locator('#household-timer-elapsed').textContent()).toBe(await page.locator('#hero-away-elapsed').textContent());
   await page.locator('#household-timer').getByRole('button',{name:'Back to work',exact:true}).click();
   await expect.poll(()=>page.evaluate(()=>awayActive)).toBe(false);
-  await page.evaluate(()=>enterFocusMode({task:'Focus strip proof',autoStart:true}));
+  await callApp(page,'enterFocusMode',{task:'Focus strip proof',autoStart:true});
   await expect.poll(()=>page.evaluate(()=>focusModeOn)).toBe(true);
   await page.clock.fastForward('02:05');
   await page.evaluate(()=>{hideFocusOverlay();HouseholdMyDay.refresh();});
@@ -492,7 +526,7 @@ test('tracking strip uses existing Break, Away and Focus state rather than the p
   expect(await page.locator('#household-timer-elapsed').textContent()).toBe('Remaining '+await page.locator('#focus-countdown').textContent());
   await page.locator('#household-timer').getByRole('button',{name:'Open focus',exact:true}).click();
   await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
-  await page.evaluate(()=>confirmExitFocus());
+  await callApp(page,'confirmExitFocus');
   await expect.poll(()=>page.evaluate(()=>focusModeOn)).toBe(false);
   await context.close();
 });
