@@ -186,6 +186,18 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   - Undo: `undoCursorTarget` accepts `timerCursor.blockThrough` (the block start a cut left).
   - Tests: `tests/accounting-partial-log-anchor.spec.js` (mandatory; phone and PC roles, two-device case;
     `T071_RUNTIME_REF=<sha>` for red baselines); `entry-validation.test.js` (quick-retro window unit cases).
+- **TASK-072 (Undo never loses session time; Log past block window, 2026-12-12)** (DECISIONS #54):
+  - Undo: `undoCursorTarget` rewinds the session cursor past a ping (the block start stays where the ping put it);
+    `UNDO_SESSION_MOVED` (const after it): `undoLastAction` / `requestAcknowledgedUndo` refuse an action with a
+    `timerCursor` that can no longer be rewound. Accounting coordinator prepare (Undo receipt check):
+    `accountingUndoTimerPingedSince(receiptTimer, rawTimer)` (next to `rebaseAccountingInput`; `TimerCommand.sameSession`).
+  - Quick-Retro Bar: `runningSessionWindow` refuses a timer with no owning device with its own text (SF-3);
+    `draftCarveRunningSession` writes `onPlan: true`; `RETRO_CROSSING_MAX_MS` + `refuseLongRetroCrossing()` (after
+    `refuseEmptyRetroWindow`, which takes `{ modal }`). `sameAsLastWindow` flags a crossing over 16 h (`long: true`).
+  - Retro Log modal: `saveRetroEntry` new blocks in the plain form read their window with `sameAsLastWindow`; equal
+    times refused for every new block; `openRetroLog` starts at now when the last entry ends later than now.
+  - Tests: `tests/accounting-undo-cut-log-past.spec.js` (mandatory; phone and PC roles, two-device case;
+    `T072_RUNTIME_REF=<sha>` for red baselines); `entry-validation.test.js` (TASK-072 unit cases).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 
@@ -1476,7 +1488,7 @@ Depends on: `buildHeroSuggestions()`, `buildSugItem()`, Entry logging section
 ## [Quick-Retro Bar]
 Lines: 4944–5162
 Purpose: The inline "log a past block" bar on the Today tab — text + time inputs, suggestion dropdown with waste-pattern hints, save handler.
-Functions: `showQuickRetroSuggestions()`, `hideQuickRetroSuggestions()`, `selectQuickRetroSuggestion()`, `handleQuickRetroKey()`, `runningSessionWindow()`, `planRunningSessionWindow()`, `draftCarveRunningSession()`, `rememberWindowUndo()`, `carvedToastText()`, `refuseEmptyRetroWindow()` (TASK-071), `quickRetroLog()`
+Functions: `showQuickRetroSuggestions()`, `hideQuickRetroSuggestions()`, `selectQuickRetroSuggestion()`, `handleQuickRetroKey()`, `runningSessionWindow()`, `planRunningSessionWindow()`, `draftCarveRunningSession()`, `rememberWindowUndo()`, `carvedToastText()`, `refuseEmptyRetroWindow()` (TASK-071), `refuseLongRetroCrossing()` (TASK-072), `quickRetroLog()`
 Variables: `_quickRetroSugIndex`
 Depends on: `buildHeroSuggestions()`, `buildSugItem()`, `entries`, `persist()`, `syncEntries()`, `renderToday()`
 

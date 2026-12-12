@@ -6749,3 +6749,27 @@ risks:
   2e32daaf…, rules 93f0a774… unchanged; DECISIONS #52 corrected (claim, limits 2 and 3) and #53; `startAway` comment;
   CODEMAP (TASK-071 bullet, Quick-Retro Bar functions); TASKS TASK-071 (status review); TEST_REPORT TASK-070 red
   numbers corrected.
+
+## TASK-072 · 2026-12-12 · Undo never loses session time; Log past block never logs an empty or 24 h window
+- Source: TASK-071 review (20261212-review-071) SF-1, SF-2, SF-3, N1, N3; probes P1, P1b, P7, P9, P13. Stacked on 056e4db
+  (TASK-071). Red zone (Undo of the timer cursor; the coordinator's Undo receipt check).
+- a14a30c (fix + tests), index.html, root and www/ (no versioned script changed, so no ?v= change; storage.js, rules,
+  timer-command.js, accounting-command.js untouched):
+  - SF-1: `undoCursorTarget` rewinds the session cursor past a ping (the block start stays where the ping put it); the
+    coordinator's Undo receipt check accepts a server timer changed only by pings since the action
+    (`accountingUndoTimerPingedSince`: `TimerCommand.sameSession`, block start and revision forward). An Undo whose
+    action moved the cursor (`timerCursor`) and can no longer rewind it is refused before staging (`UNDO_SESSION_MOVED`),
+    in `undoLastAction` and `requestAcknowledgedUndo`: the entries stay.
+  - SF-2: `saveRetroEntry` new blocks in the plain form read their window with `sameAsLastWindow` (empty refused via
+    `refuseEmptyRetroWindow({ modal })`, crossing read into the past); equal times refused for every new block;
+    prefilled/edited blocks stay anchored to their start day; `openRetroLog` starts at now when the last entry ends
+    later than now.
+  - SF-3: `runningSessionWindow` refuses a timer with no owning device with "Save or stop the timer first, then log this
+    time" (was the "another device / take over" text). N1: `draftCarveRunningSession` writes `onPlan: true` like Stop.
+    N3: `sameAsLastWindow` flags a crossing over 16 h (`RETRO_CROSSING_MAX_MS`); the form, `quickRetroLog` and
+    `quickLogSameAsLast` refuse it (`refuseLongRetroCrossing`).
+  - tests/accounting-undo-cut-log-past.spec.js: 25 cases, mandatory; `T072_RUNTIME_REF=<sha>` for red baselines.
+    entry-validation.test.js: harness gains `RETRO_CROSSING_MAX_MS` and `refuseLongRetroCrossing`; the TASK-026 retro modal
+    crossing case is pressed just after midnight (typed at noon it is now read into last night); two new TASK-072 cases.
+- Docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 753 (728 + 25), release pins; DECISIONS #53 limit 5 marked
+  fixed + addendum, #54; CODEMAP (TASK-072 bullet, Quick-Retro Bar functions); TASKS TASK-072 (status review).

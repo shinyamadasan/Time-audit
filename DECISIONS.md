@@ -1369,8 +1369,46 @@ If the archive copy cannot be verified, nothing changes and `verdictOf` is reset
 2. *Away, Break and Focus spans* have their own anchors (`awayStartTime`, `breakStartTs`, the Focus phase start). A retro window typed into a running Away, Break or Focus phase is not cut (as before).
 3. *Minute precision.* The bar holds minutes, so a window typed up to "now" can end up to 59 s before the instant it was pressed; the cursor is the window's end, so those seconds stay with the session (nothing is lost).
 4. *Mixed clients.* The device that logs decides: the form or a window used on 01f9a02 or earlier still repeats or drops time as before. No data format, rules or schema change; the timer fields written are the ones Quick Save writes.
-5. *The Log past block modal* still reads its own window with `+24 h` when end <= start (typed or right after a Stop, "now–now"), the same defect class as R5 for that modal. While a timer runs such a window ends after now and is refused; with nothing running it is not fixed here (reported, not recorded as a task).
+5. *The Log past block modal* still reads its own window with `+24 h` when end <= start (typed or right after a Stop, "now–now"), the same defect class as R5 for that modal. While a timer runs such a window ends after now and is refused; with nothing running it is not fixed here (reported, not recorded as a task). **Fixed by TASK-072 (#54).**
+
+*Addendum (TASK-072, #54).* "One Undo removes the window's entry and the cut entry and rewinds the cursor" holds only while the cursor can be rewound. The TASK-071 review (SF-1) found that when it could not (a ping since, or a Stop in the same minute), the Undo still removed the cut entry and that time was lost. #54 makes the Undo rewind past a ping and refuses it otherwise.
 
 **Rollback.** Code only (index.html, root and www/). A rollback brings both defects back; entries already written stay as they are.
 
 ---
+
+## 54. An Undo of a save or a cut window returns its time to the session or is refused; Log past block reads its window like the quick-retro bar (December 12, 2026, TASK-072)
+
+**Context.** The TASK-071 review (D:/ChronaSenseQualificationEvidence/20261212-review-071) found:
+- *SF-1.* An Undo of a cut window, or of a Quick Save (production 7e86d4a too), removed its entries even when the session's cursor could not be rewound. `undoCursorTarget` required the block start to be the one the action set, so a ping since the action (it moves only `blockStartTime`) made the rewind impossible: P1 lost `[0,20]`, and Quick Save lost `[0,20]` (P1b). A Stop in the same minute logs no entry, so the Undo slot still held the action: P13 lost `[0,30]`. The slot survives a reload, and the toast's 5.2 s is not the only way to reach it, so a later ping is a realistic order.
+- *SF-2.* The plain Log past block form added 24 h when end <= start. It opens on the last end → now, so `l` + Save right after a Stop logged 24 h ending tomorrow (#53 limit 5).
+- *SF-3.* A running timer with no owning device got the "another device, take over" refusal, but the takeover answers that this device already owns the timer.
+- *N1, N3.* The cut entry's plan flag depended on its energy, while Stop always writes on plan. A reversed typo ("11:00–09:00" at 10:00) was read as 22 h.
+
+**Decision.**
+- **Undo returns the action's time to the session, or does nothing.** An action that moved the session cursor records `timerCursor` (Quick Save, the log form, a cut window).
+  - *Rewind.* The Undo rewinds `taskStartTime` when the same session still runs on this device from the cursor the action set: running, owned by this account and device, same task and session, `taskStartTime` unchanged. The block start may have moved forward since. Only a ping does that while the cursor, task and session stay (every other writer of `blockStartTime` also moves `taskStartTime`, stops the timer or changes the owner). A ping logs nothing, so the block start stays where the ping put it, and the session's next log covers the action's time again: exactly once.
+  - *Server side.* The coordinator's Undo receipt check accepted only an identical server timer. It now also accepts one changed only by pings since the action: `TimerCommand.sameSession` (owner, device, task, session and task start equal; only ping fields differ), with the block start and the revision forward (`accountingUndoTimerPingedSince`). Without the timer module it stays exact. The send-time `timerBefore` check is unchanged.
+  - *Refuse.* Otherwise the session has moved on: a Stop (even one that logged nothing), Switch, Away, Break, Focus, a takeover, or another session. Removing the entries would lose that time, so the Undo is refused before anything is staged ("Undo did not run: your timer has moved on since this was logged…"). The entries stay; the user can still edit or delete them deliberately. An Undo that moved no cursor (an independent window, a delete) is unchanged.
+- **Log past block (a new block in the plain form, today) reads its window with `sameAsLastWindow`**, like the quick-retro bar and Same as last:
+  - equal times log nothing (`refuseEmptyRetroWindow`, with the form's own wording);
+  - a crossing is read so that it does not end later than now when it can;
+  - the form opens on now → now when the last entry ends later than now, so it gets that refusal's reason.
+  - A new block prefilled from a gap or a template slot, and every edit, stays anchored to its start day (`+24 h` when end < start). A template's overnight slot is tonight, not last night. Equal times are refused there too, for new blocks.
+- **A reversed window over 16 h is refused** (`RETRO_CROSSING_MAX_MS`, `refuseLongRetroCrossing`) in the form, the bar and Same as last. End before start is a crossing or a typo; real overnight blocks (sleep, a night shift) stay well under 16 h, while a typo with the end shortly before the start reads as 16–24 h. A genuine longer stretch is logged in two parts.
+- **A running timer with no owning device** is not cut. Accounting never proves such a timer (`timer-source-unproven`, `validateAccountingFrame`), and every start, takeover and resume records an owner. The refusal now says "Save or stop the timer first, then log this time": Save and Stop treat it as this device's timer, and nothing is written. Accepting it as this device's timer, as Quick Save's guard does, would move a cursor whose owner is unproven.
+- **The cut entry is on plan**, like the Stop it stands in for.
+
+**Alternatives rejected.**
+- Keeping the cut entry and removing only the window: Quick Save has no cut entry, and the window's span would still drop out of a session that tracked it.
+- Re-creating a session entry over the action's span when the cursor cannot be rewound: Undo would then invent a relabel nobody asked for.
+- Refusing every Undo after a ping: safe, but it blocks the common "ping landed, then Undo" order for no accounting reason.
+- Relaxing the receipt check to any same-owner timer: not proven time-neutral.
+
+**Known limits.**
+1. An Undo of a Stop's or Switch's own log still removes that block, as on every build. That is an explicit undo of a logged block whose session has ended; it is unchanged here.
+2. The 16 h threshold is a heuristic, and a reversed typo shorter than 16 h is still read as a crossing.
+3. Mixed clients: an older client still undoes the old way until it updates. No data format, rules or schema change.
+
+**Rollback.** Code only (index.html, root and www/). A rollback brings back the Undo loss and the modal's 24 h reading. Entries already written stay as they are.
+

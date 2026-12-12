@@ -45,6 +45,9 @@ env:
   # TASK-071: 37 cases (log form R1-R4 then Switch/Break/Focus/reload/Undo/Break/clock; explicit windows cut out of the
   # running session per role: common log, quick retro, Same as last; Log past block, refusals, reload, Undo, ping kept,
   # clock; one two-device case; quick-retro Log empty window R5/R6 and typed crossings per role).
+  # TASK-072: 25 cases (Undo of a cut or a Quick Save after a ping rewinds, after a same-minute Stop / Switch / Away,
+  # a takeover or a reload it is refused or exact, per role for P1/P1b/P13; Log past block empty/future/crossing/16 h;
+  # legacy no-owner timer; the cut entry's plan flag).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -62,7 +65,8 @@ env:
     tests/c1-scheduled-autolog-coverage.spec.js
     tests/accounting-away-same-as-last.spec.js
     tests/accounting-partial-log-anchor.spec.js
-  MANDATORY_COUNT: 728
+    tests/accounting-undo-cut-log-past.spec.js
+  MANDATORY_COUNT: 753
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -106,8 +110,11 @@ env:
   # TASK-071 (fcb3ce4): index.html only (partial logs move the session cursor; quick-retro Log window), root and www/;
   # no ?v= change (no versioned script changed); was web c6cf43ca..., bundle db03184b... at 01f9a02 (same method
   # reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: 5e7bf729541c2c71cfa7f7221a9626eaa082e4c00e92d2b4709f3d404f5ad722
-  RELEASE_BUNDLE_TREE: 2e32daaf0a34fd773a36f69d3d3d1ab677c7b80050e73da7cf554d41d5eedf87
+  # TASK-072 (a14a30c): index.html only (Undo never loses session time; Log past block window), root and www/; no ?v=
+  # change (no versioned script changed); was web 5e7bf729..., bundle 2e32daaf... at 056e4db (same method reproduces
+  # both). Rules unchanged.
+  RELEASE_WEB_TREE: 469c4dcac0ff839c39dd860e69028242625c011d49f1995aff508814fc66c9c2
+  RELEASE_BUNDLE_TREE: 3db2d08ce8ceb9b5cccdf3b6ae2cd62a169d4cb1d59ccad0bf95ef790586ca1c
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

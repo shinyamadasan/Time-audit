@@ -4033,6 +4033,64 @@ verification:
 noticed, not built (DECISIONS #53 limit 5; reported, not recorded as a task): the Log past block modal reads its own
   window with +24 h when end <= start ("now-now" right after a Stop) while nothing runs.
 
+### TASK-072 - Undo never loses session time; Log past block never logs an empty or 24 h window (TASK-071 review)
+status: review
+owner: codex
+source: reviewer findings (TASK-071 review, D:/ChronaSenseQualificationEvidence/20261212-review-071/REVIEW_REPORT.md:
+  SF-1, SF-2, SF-3, N1, N3; probes P1, P1b, P7, P9, P13 in review071-probe.spec.js; DECISIONS #53 limit 5)
+priority: P1 (tracked time lost by Undo; a 24 h entry invented)
+depends-on: TASK-071 (stacked: branch task-072-undo-cut-log-past starts from origin/task-071-partial-log-anchor 056e4db,
+  reviewed APPROVE WITH NITS, gate approved; on 01f9a02 <- 9633129; production 7e86d4a).
+context:
+  Autonomous continuous-engineering P1 fix per the owner directive 2026-12-09/10 (P0/P1 data correctness first), relayed
+  by the orchestrating Claude thread on 2026-12-11; built by a Claude sub-agent (claude1), reviewed by another account.
+  (SF-1, introduced by 071 for cut windows; on production for Quick Save) Undo removed the action's entries even when the
+  session cursor could not be rewound: a ping since the action (P1: [0,20] lost; P1b Quick Save: [0,20] lost) or a Stop
+  in the same minute (P13: [0,30] lost). (SF-2, pre-existing) the plain Log past block form read "now-now" (`l` + Save
+  right after a Stop) as 24 h ending tomorrow. (SF-3) a legacy timer with no owning device got the "take over" refusal
+  while the takeover says this device owns it. (N1) the cut entry's plan flag differed from Stop. (N3) a reversed typo
+  read as up to 23 h. Red zone (Undo of the timer cursor; the accounting coordinator's Undo receipt check): gate
+  `approved`.
+objective:
+  An Undo of a save or a cut window either returns its time to the running session exactly once or changes nothing, in
+  every order (before/after a ping, Stop, Switch, Away, reload, another device's takeover); Log past block never creates
+  an empty or 24 h entry and reads a typed crossing like the quick-retro bar; the legacy no-owner refusal is truthful.
+files:
+  index.html (Undo `undoCursorTarget`, `UNDO_SESSION_MOVED`, `undoLastAction`, `requestAcknowledgedUndo`; accounting
+  coordinator prepare + `accountingUndoTimerPingedSince`; Quick-Retro Bar `runningSessionWindow`,
+  `draftCarveRunningSession`, `refuseEmptyRetroWindow`, `RETRO_CROSSING_MAX_MS`, `refuseLongRetroCrossing`,
+  `quickRetroLog`; Quick-Log `sameAsLastWindow`, `quickLogSameAsLast`; Retro Log modal `openRetroLog`,
+  `saveRetroEntry`); www/index.html mirror; tests/accounting-undo-cut-log-past.spec.js; entry-validation.test.js;
+  .github/workflows/ci.yml (mandatory list, MANDATORY_COUNT, pins); CODEMAP.md, DECISIONS.md (#53 limit 5 + addendum,
+  #54), CHANGELOG.md, TEST_REPORT.md. No change to storage.js, timer-command.js, accounting-command.js, rules, auth or
+  entry schema.
+acceptance:
+  - [x] Undo after a ping rewinds the session cursor (block start stays where the ping put it) and the coordinator
+        accepts a server timer changed only by pings since the action: P1 cut, ping 60, Undo, Stop 70 -> [0,70];
+        P1b Quick Save 20, ping 50, Undo, Stop 60 -> [0,60]; Quick Save extension restored and rewound; Undo before the
+        ping and after a reload rewind exactly.
+  - [x] Undo after the session moved on is refused before anything is staged, entries kept: P13 common log + Stop in
+        the same minute; Quick Save + same-minute Stop; same-minute Switch; same-minute Away; same-minute Stop then
+        reload; another device's takeover. Totals exact afterwards.
+  - [x] Log past block (plain form): "09:30-09:30" right after a Stop (PC key `l` and the button, both roles) and idle
+        with no entries is refused with the form's wording; after a future-ending entry the form opens on now-now and
+        gives its reason; a future window while running is refused; 23:30-00:15 at 00:15 splits 30 + 15 last night;
+        23:00-01:00 typed at 10:00 is last night; a template prefill stays anchored (23:00 -> 07:00 next day).
+  - [x] N3: a reversed window over 16 h is refused in the form, the quick-retro bar and Same as last.
+  - [x] SF-3: a running timer with no owning device: the window is refused with "Save or stop the timer first", never
+        "take over"; nothing written. N1: the cut entry is on plan, like Stop.
+  - [x] Tests red before the fix on 056e4db and 7e86d4a.
+constraints:
+  - Hard Rules intact (doPing guard, heartbeat stops, crash IIFE, INIT order, rules, auth, entry schema untouched).
+  - Never push to main, deploy, change rules, or touch production / real accounts.
+verification:
+  - New spec x10, TASK-070 + TASK-071 specs x1, mandatory suite + judge (MANDATORY_COUNT 753 = 728 + 25), cross-device
+    acceptance 18/18 0 gaps, 4:05 phone fixture >=20x, C-1 spec x1, npm test, lint, www parity, release pins; hosted CI
+    via workflow_dispatch. Evidence: D:/ChronaSenseQualificationEvidence/20261212-task072/BUILD_EVIDENCE.md.
+noticed, not built (reported, not recorded as tasks): an edit of an existing entry to equal start/end times is still
+  read as 24 h (edits are anchored to their day, out of scope); an Undo of a Stop's or Switch's own log still removes
+  that block (an explicit undo of a logged block, unchanged on every build).
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
