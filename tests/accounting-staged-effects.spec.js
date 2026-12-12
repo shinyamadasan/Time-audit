@@ -591,7 +591,9 @@ for (const uid of ['alice', 'bob']) {
       const historical = { ...record(79, T0 - 1500 * MIN, T0 - 1490 * MIN), date: '2026-10-27', activity: 'Historical work' };
       await world.seed(`rooms/uid_${uid}/entries`, { 77: first, e_78: second, e_79: historical });
       await open(page, world, uid); await pinned(page, world);
-      if (writer === 'away-start') expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
+      // TASK-071: the full log form logs the running block (a Quick Save with the form's details); with nothing running
+      // it logs nothing (the UI sends an idle `l` to Log past block), so this writer runs with a timer.
+      if (writer === 'away-start' || writer === 'manual-form') expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
       if (writer === 'away-end') expect(await page.evaluate(() => startAway('Lunch'))).toBe(true);
       await page.evaluate(now => window.__setNow(now), T0 + 10 * MIN);
       page.on('dialog', dialog => dialog.accept());
@@ -658,6 +660,10 @@ for (const uid of ['alice', 'bob']) {
           expect(raw.timer).toMatchObject({ running: false, stopped: true }); expect(raw.awayState.active).toBe(true);
           expect(raw.timer._csWrite.operationId).toBe(raw.awayState._csWrite.operationId);
           expect(Object.values(rows).find(e => e.activity === 'Writing')).toMatchObject({ tsStart: T0, ts: T0 + 10 * MIN, blockIntervalMin: 10 });
+        }
+        if (writer === 'manual-form') {
+          expect(Object.values(rows).find(e => e.activity === 'Manual form')).toMatchObject({ tsStart: T0, ts: T0 + 10 * MIN, blockIntervalMin: 10, energy: 'shallow', onPlan: true });
+          expect(raw.timer).toMatchObject({ running: true, taskStartTime: T0 + 10 * MIN, blockStartTime: T0 + 10 * MIN });
         }
         if (writer === 'away-end') {
           expect(raw.awayState.active).toBe(false);
