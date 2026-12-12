@@ -15,17 +15,35 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { ROOM, startEmulator } from './rtdb-emulator-support.js';
+import { MALLORY, ROOM, startEmulator, token } from './rtdb-emulator-support.js';
 import { PREDICATES, artifactMatchesBuilder, buildRules, serializeRules } from './scripts/firebase-rules-builder.mjs';
 import { ITEM_ID, STORES, T, capture, captureAt, claim, expired, fencedItem, planRecord, promotedCapture,
   ACTION_A, ACTION_B, ACTION_OTHER_PLAN, ACTION_PLAN, actionItem, actionItemAt, actionItemId, planActionToken, seedCalendarAuthority,
-  FENCES_AT, moveToken, movePatch, relocation, lockedItem, SERVER_TIME } from './fence-rules-fixtures.js';
+  FENCES_AT, moveToken, movePatch, relocation, lockedItem, SERVER_TIME,
+  REVIEW_ACTION, REVIEW_ACTION_B, REVIEW_DATE, REVIEW_OTHER_DATE, reviewToken, reviewWrite, reviewsAt, sampleReview } from './fence-rules-fixtures.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const COMMITTED = readFileSync(path.join(HERE, 'firebase.rules.json'), 'utf8');
 const CAL = STORES.calendar;
 const LEGACY = STORES.legacy;
 const revoked = (def, extra = {}) => capture({ promotionClaim: claim(def, { revokedAt: T + 5 }), ...extra });
+
+// TASK-075 Execution Review Log: r1 stored (as the admin, so a mutant's own gaps cannot shape the starting state), and the
+// model's next revision. Each attack is otherwise a well-formed update.
+const REVIEWS = reviewsAt();
+async function seedReview(db) {
+  const r1 = await reviewWrite();
+  for (const [at, value] of Object.entries(r1.patch)) if (value !== null) await db.seed(`${REVIEWS}/${at}`, value);
+  return r1;
+}
+const nextReview = r1 => reviewWrite({ previous: r1.head, review: sampleReview({ note: 'Corrected' }) });
+const omit = (patch, prefix) => Object.fromEntries(Object.entries(patch).filter(([at]) => !at.startsWith(prefix)));
+const tamper = (patch, head, edit) => {
+  const copy = structuredClone(patch);
+  edit(copy[`days/${head.date}`]);
+  edit(copy[`revisions/${head.date}/r${head.revision}`]);
+  return copy;
+};
 
 let emulator;
 test.before(async () => { emulator = await startEmulator(); });
@@ -184,6 +202,63 @@ const ATTACKS = {
     return db.write(captureAt(id), capture({ id, creationActionId: ACTION_A }), planActionToken());
   },
   async arrayActionRefused(db) { return db.write(CAL.planAt, planRecord([actionItem()])); },
+  // ── TASK-075 Execution Review Log ──
+  async reviewOwnerRead(db) {
+    await seedReview(db);
+    return (await fetch(`${emulator.base}/${REVIEWS}.json?ns=${db.name}&auth=${MALLORY}`)).status === 200; // another user reads alice's reviews
+  },
+  async reviewOwnerWrite(db) { return db.patch(REVIEWS, (await reviewWrite()).patch, reviewToken({ uid: 'mallory' })); }, // the second user's own token
+  async reviewActionKind(db) {
+    // A token minted for another action kind that happens to carry this action id and date.
+    return db.patch(REVIEWS, (await reviewWrite()).patch, token('alice', { chronasenseActionId: REVIEW_ACTION, chronasenseActionKind: 'plan_create', chronasenseActionTarget: REVIEW_DATE }));
+  },
+  async reviewTargetBinding(db) { return db.patch(REVIEWS, (await reviewWrite()).patch, reviewToken({ date: REVIEW_OTHER_DATE })); }, // a token for another day
+  async reviewActionIdBinding(db) { return db.patch(REVIEWS, (await reviewWrite()).patch, reviewToken({ actionId: REVIEW_ACTION_B })); }, // provenance of another action
+  async reviewDateKey(db) {
+    // The review of another waking day, stored under this date (its own date field still says the other day).
+    const other = await reviewWrite({ date: REVIEW_OTHER_DATE, review: sampleReview({ date: REVIEW_OTHER_DATE }) });
+    return db.patch(REVIEWS, Object.fromEntries(Object.entries(other.patch).map(([at, value]) => [at.replace(REVIEW_OTHER_DATE, REVIEW_DATE), value])), reviewToken());
+  },
+  async reviewRevisionNext(db) {
+    // History rewritten in place: the head's content changed at the same revision, token and hash.
+    const r1 = await seedReview(db);
+    const head = structuredClone(r1.patch[`days/${REVIEW_DATE}`]);
+    head.facts.reflection = 'Rewritten without a new revision';
+    return db.write(`${REVIEWS}/days/${REVIEW_DATE}`, head, reviewToken());
+  },
+  async reviewRevisionLinked(db) { const r1 = await seedReview(db); return db.patch(REVIEWS, omit((await nextReview(r1)).patch, 'revisions/'), reviewToken()); }, // r2 with no r2 copy
+  async reviewRevisionBinding(db) {
+    // A junk revision copy r5 injected next to a head that is at r1.
+    const r1 = await seedReview(db);
+    const copy = { ...structuredClone(r1.patch[`revisions/${REVIEW_DATE}/r1`]), revision: 5, revisionToken: `err1:5:${r1.head.contentHash}` };
+    return db.write(`${REVIEWS}/revisions/${REVIEW_DATE}/r5`, copy, reviewToken());
+  },
+  async reviewRevisionCreateOnly(db) {
+    const r1 = await seedReview(db);
+    const copy = structuredClone(r1.patch[`revisions/${REVIEW_DATE}/r1`]);
+    copy.facts.reflection = 'Rewritten r1';
+    return db.write(`${REVIEWS}/revisions/${REVIEW_DATE}/r1`, copy, reviewToken());
+  },
+  async reviewSummaryLinked(db) { const r1 = await seedReview(db); return db.patch(REVIEWS, omit((await nextReview(r1)).patch, 'summaries/'), reviewToken()); }, // r2 leaving a stale summary
+  async reviewSummaryBinding(db) {
+    const r1 = await seedReview(db);
+    const summary = structuredClone(r1.patch[`summaries/${REVIEW_DATE}`]);
+    summary.counts.completed = 9; summary.reviewState = 'complete';
+    return db.write(`${REVIEWS}/summaries/${REVIEW_DATE}`, summary, reviewToken()); // forged counts, no head change
+  },
+  async reviewIndexLinked(db) {
+    const r1 = await seedReview(db);
+    const [entry] = Object.entries(r1.patch).filter(([at]) => at.startsWith('taskIndex/')).map(([, value]) => value);
+    return db.write(`${REVIEWS}/taskIndex/tk1_${'F'.repeat(43)}/${REVIEW_DATE}`, { ...entry, status: 'completed' }, reviewToken()); // forged history entry
+  },
+  async reviewSeriesLinked(db) {
+    const r1 = await seedReview(db);
+    const [entry] = Object.entries(r1.patch).filter(([at]) => at.startsWith('seriesIndex/')).map(([, value]) => value);
+    return db.write(`${REVIEWS}/seriesIndex/forged-series/${REVIEW_DATE}/tk1_${'F'.repeat(43)}`, entry, reviewToken());
+  },
+  async reviewNoDelete(db) { await seedReview(db); return db.write(`${REVIEWS}/revisions/${REVIEW_DATE}/r1`, null, reviewToken()); }, // history erased
+  async reviewClosedShape(db) { const r1 = await reviewWrite(); return db.patch(REVIEWS, tamper(r1.patch, r1.head, head => { head.unexpected = 'x'; }), reviewToken()); },
+  async reviewSizeBound(db) { const r1 = await reviewWrite(); return db.patch(REVIEWS, tamper(r1.patch, r1.head, head => { head.facts.tasks[0].userReason = 'r'.repeat(601); }), reviewToken()); },
 };
 
 test('every named predicate has an attack in this suite (a new predicate cannot ship unproven)', () => {
