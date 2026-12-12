@@ -4092,6 +4092,60 @@ noticed, not built (reported, not recorded as tasks): an edit of an existing ent
   read as 24 h (edits are anchored to their day, out of scope); an Undo of a Stop's or Switch's own log still removes
   that block (an explicit undo of a logged block, unchanged on every build).
 
+### TASK-073 - Review follow-ups: an edit to equal times is refused; the take-back Undo is refused cleanly; an abandoned scheduled block's slot is offered once
+status: review
+owner: codex
+source: reviewer findings: TASK-072 review (D:/ChronaSenseQualificationEvidence/20261212-review-072/REVIEW_REPORT.md N-A,
+  N-D; BUILD_EVIDENCE "noticed, not built"); TASK-069 rework 2 re-review (D:/ChronaSenseQualificationEvidence/
+  20261212-rereview-069c/REVIEW_REPORT.md SF-1, SF-2, N-2; F-069a); owner decision M2 Q2 (uncovered time gets a one-tap
+  "Log this time", never logged automatically).
+priority: P1/P2 (a 24 h entry invented by an edit; a needless "kept for review" item; uncovered time removed without notice)
+depends-on: TASK-072 (stacked: branch task-073-followups starts from origin/task-072-undo-cut-log-past cdac4f7). Next train
+  after release-rc1; not in rc1.
+context:
+  Autonomous continuous engineering per the owner directives 2026-12-09/10 and 2026-12-12 ("continue non-conflicting
+  development while awaiting approval"), relayed by the orchestrating Claude thread on 2026-12-12; built by a Claude
+  sub-agent (claude2), reviewed by another account. (1) saveRetroEntry refused equal times only for new blocks, so an
+  edit to 09:30-09:30 saved 24 h. (2) A cut, a takeover by another device and a take back here left the local cursor
+  as it was, so the Undo was sent and the coordinator held it ("kept for review"). (3) On the first drain after an
+  upgrade, a scheduled block fenced on an earlier build whose write never arrived settled with no notice, although the
+  earlier build had said its captured time was retained; DECISIONS #51 said "never discarded silently". Red zone (Undo
+  of the timer cursor; accounting review of settled scheduled blocks): gate `approved`.
+objective:
+  An edit never saves an empty or 24 h window; an Undo the server would hold after a takeover and take back gets the
+  clean refusal before anything is queued; an abandoned scheduled block's uncovered slot is shown once with "Log this
+  time" / "Don't log" and never logged automatically; DECISIONS #51 says what the user is actually told.
+files:
+  index.html (Retro Log modal `saveRetroEntry`; Undo `undoServerTimerMovedOn`, `requestAcknowledgedUndo`; accounting
+  review `accountingAbandonedScheduledBlock`, `accountingReviewItems`, `renderAccountingReview`); www/index.html mirror;
+  tests/accounting-task073-followups.spec.js (new); tests/c1-scheduled-autolog-coverage.spec.js (+2 cases, 2 control
+  asserts); .github/workflows/ci.yml (mandatory list, MANDATORY_COUNT 761, pins); CODEMAP.md, DECISIONS.md (#51
+  corrected, #54 pointer, #55), CHANGELOG.md, TEST_REPORT.md. No change to storage.js, timer-command.js,
+  accounting-command.js, rules, auth, entry schema, household-my-day.* or any ?v= token.
+acceptance:
+  - [x] An edit of a single entry, or of a merged block, to equal start and end times is refused ("Not saved: ... is an
+        empty time window ..."), nothing changes, the form stays open (both roles); a real edit then saves; a genuine
+        overnight edit (22:00-23:00 -> 23:00-01:00) still splits from the entry's own day.
+  - [x] Phone cut at 40, PC takeover 41, phone takes back 42, phone Undo: "Undo did not run: your timer has moved on
+        ..."; server entries and timer unchanged; no Undo command in the queue or history, no review item; an action
+        taken after the take back still undoes exactly; Stop 50 tiles [0,50] once.
+  - [x] A block fenced on 7e86d4a whose write never arrived, settled after the upgrade: one review row "Scheduled block ·
+        Scribe shift · ... was not logged" with "Log this time" / "Don't log"; not logged by more drains, producer ticks
+        or a reload; "Log this time" logs the slot exactly once; "Don't log" keeps it unlogged; not listed again after a
+        reload. No row when the occurrence is on the server (edited or deleted there) or the slot is covered.
+  - [x] DECISIONS #51 states that the settle is silent by itself, what the earlier build said, that the archived original
+        is not visible, and the N-2 nuance; #55 records the choices.
+  - [x] New tests red on cdac4f7 (T073_RUNTIME_REF / C1_RUNTIME_REF), green after.
+constraints:
+  - Hard Rules intact (doPing guard, heartbeat stops, crash IIFE, INIT order, rules, auth, entry schema untouched).
+  - Rebase-friendly onto release-rc1: no change to the household-my-day.js ?v= token line, household-my-day.* or the
+    release-rc1 CI pins beyond this branch's own re-pin commit.
+  - Never push to main, deploy, change rules, or touch production / real accounts.
+verification:
+  - New tests x10, TASK-069 (C-1) / 070 / 071 / 072 specs x1, mandatory suite + judge (MANDATORY_COUNT 761 = 753 + 8),
+    cross-device acceptance 18/18 0 gaps, 4:05 phone fixture >=20x, npm test, lint, www parity, release pins; hosted CI
+    via workflow_dispatch. Evidence: D:/ChronaSenseQualificationEvidence/20261212-task073/BUILD_EVIDENCE.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

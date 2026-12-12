@@ -6778,3 +6778,28 @@ risks:
   Undo of a Quick Save whose session moved on (Focus + transfer; takeover + Stop on another device) is now refused
   (entries and the newer timer asserted unchanged; it used to delete the saved block); the retro-midnight writer's
   23:50-00:10 typed during the day is last night (timestamps one day earlier; staged-frame assertions unchanged).
+
+## TASK-073 · 2026-12-12 · Review follow-ups: edit to equal times; take-back Undo; abandoned scheduled slot offered once
+- Source: TASK-072 review (20261212-review-072) N-A, N-D; TASK-069 rework 2 re-review (20261212-rereview-069c) SF-1,
+  SF-2, N-2 (F-069a); owner decision M2 Q2. Stacked on cdac4f7 (TASK-072); next train after release-rc1. Red zone (Undo of
+  the timer cursor; accounting review of settled scheduled blocks).
+- ab50a83 (fix + tests), index.html, root and www/ (no versioned script changed, so no ?v= change; storage.js, rules,
+  timer-command.js, accounting-command.js, household-my-day.* untouched):
+  - Item 1: `saveRetroEntry` refuses equal start and end times in an edit (single, merged, untracked): "Not saved: … is
+    an empty time window. Set a start and an end time, or delete the entry instead." The form stays open; a genuine
+    overnight edit still crosses midnight from its own day.
+  - Item 2: `undoServerTimerMovedOn(action)` runs the coordinator's Undo receipt check (`accountingUndoTimerPingedSince`)
+    on `_accountingRawTimer`; `requestAcknowledgedUndo` refuses with `UNDO_SESSION_MOVED` before staging when it fails.
+    Takeover, take back, Undo is no longer held "for review"; nothing is queued or written.
+  - Item 3: `accountingAbandonedScheduledBlock(operation)` + `accountingReviewItems`: a `scheduled-log` settled
+    `fenced-reconciled` / `keep-server` whose occurrence is absent on the server and whose slot is not covered (C-1 rule)
+    is listed once as `kept-server` / `scheduled-not-logged` ("Scheduled block · … was not logged: you kept the saved
+    version…") with the existing "Log this time" / "Don't log". Read only; never logged automatically.
+  - tests/accounting-task073-followups.spec.js: 6 cases, mandatory; `T073_RUNTIME_REF=<sha>` for red baselines.
+    tests/c1-scheduled-autolog-coverage.spec.js: +2 cases ("TASK-073 (F-069a)", log / don't log) and a no-row assert in
+    the winner edit/delete and kill-switch covered cases (controls).
+- Docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 761 (753 + 8); DECISIONS #51 corrected (the settle is silent
+  by itself; what 7e86d4a last said; the archived original is not user-visible; N-2), #54 pointer, #55; CODEMAP (TASK-073
+  bullet, `undoServerTimerMovedOn`); TASKS TASK-073 (status review).
+- Pins commit: release pins web 0743e654…, bundle fba55065…, rules 93f0a774… unchanged (was web 469c4dca…, bundle
+  3db2d08c… at cdac4f7; the same method reproduces both).

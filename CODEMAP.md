@@ -198,6 +198,17 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     times refused for every new block; `openRetroLog` starts at now when the last entry ends later than now.
   - Tests: `tests/accounting-undo-cut-log-past.spec.js` (mandatory; phone and PC roles, two-device case;
     `T072_RUNTIME_REF=<sha>` for red baselines); `entry-validation.test.js` (TASK-072 unit cases).
+- **TASK-073 (follow-ups from the 072 and 069c reviews, 2026-12-12)** (DECISIONS #55, #51 corrected):
+  - Undo: `undoServerTimerMovedOn(action)` (after `undoCursorTarget`): the coordinator's Undo receipt check
+    (`accountingUndoTimerPingedSince`) run on `_accountingRawTimer`; `requestAcknowledgedUndo` refuses with
+    `UNDO_SESSION_MOVED` before staging when it fails (takeover, then take back).
+  - Retro Log modal: `saveRetroEntry` refuses equal start and end times in an edit (single, merged, untracked).
+  - Accounting review: `accountingAbandonedScheduledBlock(operation)` (before `accountingGapsText`): a `scheduled-log`
+    settled `fenced-reconciled` / `keep-server` whose occurrence is absent on the server and whose slot is not
+    covered (`scheduledSlotConfirmedCovered`); `accountingReviewItems` lists it as `kept-server` with reason
+    `scheduled-not-logged` ("Log this time" / "Don't log"); `renderAccountingReview` has its text.
+  - Tests: `tests/accounting-task073-followups.spec.js` (mandatory; items 1 and 2; `T073_RUNTIME_REF=<sha>`);
+    `tests/c1-scheduled-autolog-coverage.spec.js` "TASK-073 (F-069a)" (item 3; `C1_RUNTIME_REF=<sha>`).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 
@@ -1342,7 +1353,7 @@ Depends on: —
 ## [Undo — Last Action]
 Lines: ~1447–1549
 Purpose: One-slot in-memory undo for deliberate daily actions. Created entries/redemptions are tombstoned; deleted/extended entries are restored from snapshots with newer sync stamps.
-Functions: `cloneUndoValue()`, `sameUndoId()`, `rememberUndoAction()`, `rememberCreatedUndo()`, `rememberRestoreEntriesUndo()`, `tombstoneUndoEntries()`, `restoreUndoEntries()`, `tombstoneUndoRedemptions()`, `undoCursorTarget()`, `undoLastAction()`, `showUndoToast()`, `timeAckEngine()`, `timeAckOpenOperation()`, `timeAckHeldPaths()`, `timeAckDefer()`, `timeAckFlushDeferred()`, `timeAckBlocks()`, `timeAckOnConnection()`, `timeAckAttached()`, `timeAckLiveRecord()`, `timeAckCursorFrame()`, `requestAcknowledgedUndo()`, `applyAcknowledgedUndo()`, `timeAckFinalize()`, `timeAckReconcile()`, `timeAckUserAction()`, `renderTimeAckStatus()`
+Functions: `cloneUndoValue()`, `sameUndoId()`, `rememberUndoAction()`, `rememberCreatedUndo()`, `rememberRestoreEntriesUndo()`, `tombstoneUndoEntries()`, `restoreUndoEntries()`, `tombstoneUndoRedemptions()`, `undoCursorTarget()`, `undoServerTimerMovedOn()`, `undoLastAction()`, `showUndoToast()`, `timeAckEngine()`, `timeAckOpenOperation()`, `timeAckHeldPaths()`, `timeAckDefer()`, `timeAckFlushDeferred()`, `timeAckBlocks()`, `timeAckOnConnection()`, `timeAckAttached()`, `timeAckLiveRecord()`, `timeAckCursorFrame()`, `requestAcknowledgedUndo()`, `applyAcknowledgedUndo()`, `timeAckFinalize()`, `timeAckReconcile()`, `timeAckUserAction()`, `renderTimeAckStatus()`
 Acknowledged Undo (TASK-039): named section following Undo — Last Action (see the block at the top).
 Variables: `lastUndoAction`, `_timeAckOnline`, `_timeAckBusy`, `_timeAckRecheck`, `_timeAckDeferred`
 Depends on: `entries`, `focusRedemptions`, `persist()`, `scheduleRenderToday()`, `renderWeek()`, `renderWeekTable()`, `syncEntries()`, `syncFocusRedemptions()`, `showToast()`, `TimeAckCore` (time-ack.js), `buildTimerPublication()`, `rememberTimerSyncStamp()`
