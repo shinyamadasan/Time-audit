@@ -57,8 +57,13 @@ test('fix: exactly one Action API source addresses /shared (the caller\'s own no
   const urls = [...rtdb.matchAll(/new URL\(`\$\{databaseUrl\}\/([^`]*)`/g)].map(m => m[1]);
   assert.ok(urls.length >= 8, 'user-scoped URL builders were found');
   const outside = urls.filter(url => !/^rooms\/\$\{identity\.roomId\}\//.test(url));
-  assert.deepEqual(outside, ['uid_${identity.firebaseUid}/${node}.json'], 'the bound UID\'s own node, never a request value');
+  // TASK-076 (DECISIONS #58) adds exactly one more: the caller's own Execution Review Log, a fixed child of the bound
+  // UID's node whose segments are checked against the review layout (never /shared, never a request path).
+  assert.deepEqual(outside, ['uid_${identity.firebaseUid}/${node}.json', 'uid_${identity.firebaseUid}/executionReviews${segments.map(part => '],
+    'the bound UID\'s own nodes, never a request value');
   assert.match(rtdb, /\['partnerUid', 'shared'\]\.includes\(node\)/, 'and only partnerUid (read) or shared');
+  assert.match(rtdb, /collection === 'summaries'\)\n\s*\|\| \(segments\.length === 2 && \(\(\['days', 'revisions'\]\.includes\(collection\) && reviewDateKey\(key\)\)/,
+    'and the review builder only addresses the review layout');
   // The one caller that writes it is the plan refresh, which only ADDS planUpdate (putOwnSharedIfMatch requires one)
   // or REMOVES it (removeOwnPlanUpdateIfMatch requires the node read to hold one): it never changes another key.
   for (const writer of [/putOwnSharedIfMatch\(/, /removeOwnPlanUpdateIfMatch\(/]) {
