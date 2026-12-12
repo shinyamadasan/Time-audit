@@ -66,6 +66,24 @@ function jwtClaims(idToken) {
 const calendarPlanKey = value => typeof value === 'string' && parseCalendarPlanId(value) !== null && value === `cal1:${parseCalendarPlanId(value)}`;
 /** TASK-036: a legacy plan's own Firebase key (a valid `YYYY-MM-DD`), never a path. */
 const legacyPlanKey = value => validPlanDate(value);
+/** TASK-076: a waking-day date key of the Execution Review Log (a real `YYYY-MM-DD`; an impossible month is false). */
+const reviewDateKey = value => { try { return typeof value === 'string' && validPlanDate(value); } catch { return false; } };
+const REVIEW_TASK_KEY = /^tk1_[A-Za-z0-9_-]{43}$/;
+const REVIEW_SERIES_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const reviewSeriesKey = value => typeof value === 'string' && value.length >= 2 && value.length <= 48 && REVIEW_SERIES_KEY.test(value);
+/** TASK-076: every path ONE execution review revision may write, relative to uid_<uid>/executionReviews, all for the same
+ *  date: its head, summary, immutable revision copy, and task / series index entries (execution-review-model.js
+ *  buildReviewPatch). Anything else is an authority boundary violation, before any token is minted. */
+function reviewPatchPathOk(path, date) {
+  const parts = path.split('/');
+  switch (parts[0]) {
+    case 'days': case 'summaries': return parts.length === 2 && parts[1] === date;
+    case 'revisions': return parts.length === 3 && parts[1] === date && /^r([1-9]|1\d|20)$/.test(parts[2]);
+    case 'taskIndex': return parts.length === 3 && REVIEW_TASK_KEY.test(parts[1]) && parts[2] === date;
+    case 'seriesIndex': return parts.length === 4 && reviewSeriesKey(parts[1]) && parts[2] === date && REVIEW_TASK_KEY.test(parts[3]);
+    default: return false;
+  }
+}
 
 /** The custom claims of an action-scoped token. Brain Dump (TASK-010) keeps exactly its original single claim;
  *  a plan create (TASK-011) also names its kind and its ONE target plan, so the rules let that token create
@@ -78,10 +96,14 @@ function actionClaims(actionId, plan) {
     return { chronasenseActionId: actionId, chronasenseActionKind: 'plan_move', chronasenseActionTarget: plan.target,
       chronasenseActionSource: plan.source, chronasenseActionItem: plan.item };
   }
+  // TASK-076: the ONE atomic multi-path write of one execution review revision. The rules let this token write only
+  // uid_<uid>/executionReviews/** for exactly this waking-day date (DECISIONS #57/#58).
+  if (plan.kind === 'execution_review') return { chronasenseActionId: actionId, chronasenseActionKind: 'execution_review', chronasenseActionTarget: plan.target };
   return { chronasenseActionId: actionId, chronasenseActionKind: 'plan_create', chronasenseActionTarget: plan.target };
 }
 const validMovePlan = plan => plan.kind === 'plan_move' && calendarPlanKey(plan.source) && plan.source !== plan.target
   && isActionPlanItemId(plan.item) && Object.keys(plan).sort().join(',') === 'item,kind,source,target';
+const validReviewPlan = plan => plan.kind === 'execution_review' && reviewDateKey(plan.target) && Object.keys(plan).sort().join(',') === 'kind,target';
 
 /**
  * @param {{authAdmin:{getUser(uid:string):Promise<{disabled?:boolean}>, createCustomToken(uid:string, claims?:object):Promise<string>},
@@ -93,8 +115,8 @@ export function createIdTokenProvider({ authAdmin, webApiKey, fetch: fetchImpl =
     async getIdToken(firebaseUid, actionId, plan) {
       if (!validFirebaseUid(firebaseUid)) throw denied('invalid-uid');
       if (actionId !== undefined && (typeof actionId !== 'string' || !ACTION_ID.test(actionId))) throw denied('invalid-action-id');
-      if (plan !== undefined && (actionId === undefined || !plan || !calendarPlanKey(plan.target)
-        || (plan.kind !== undefined && !validMovePlan(plan)))) throw denied('invalid-action-target');
+      if (plan !== undefined && (actionId === undefined || !plan || (plan.kind === 'execution_review' ? !validReviewPlan(plan)
+        : !calendarPlanKey(plan.target) || (plan.kind !== undefined && !validMovePlan(plan))))) throw denied('invalid-action-target');
       const claimsWanted = actionId ? actionClaims(actionId, plan) : undefined;
       let user;
       try { user = await authAdmin.getUser(firebaseUid); } catch (error) {
@@ -263,6 +285,49 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
     url.searchParams.set('auth', idToken);
     return url;
   }
+  /** TASK-076: the caller's OWN Execution Review Log node `uid_<uid>/executionReviews` (outside the room), derived only from
+   *  the bound UID: the node itself (the one atomic PATCH), one day's head or revision copies, the summaries collection
+   *  (key-range reads only), or one task / series index. Never another account's node, never another child or depth. */
+  function executionReviewUrl(identity, segments, idToken, query = {}) {
+    const [collection, key] = segments;
+    const ok = segments.length === 0
+      || (segments.length === 1 && collection === 'summaries')
+      || (segments.length === 2 && ((['days', 'revisions'].includes(collection) && reviewDateKey(key))
+        || (collection === 'taskIndex' && REVIEW_TASK_KEY.test(key)) || (collection === 'seriesIndex' && reviewSeriesKey(key))));
+    if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}` || !ok) {
+      throw new AuthorityBoundaryViolation('execution review address is not derived from the bound UID and a review key');
+    }
+    const url = new URL(`${databaseUrl}/uid_${identity.firebaseUid}/executionReviews${segments.map(part => `/${part}`).join('')}.json`);
+    if (namespace) url.searchParams.set('ns', namespace);
+    for (const [name, value] of Object.entries(query)) url.searchParams.set(name, value);
+    url.searchParams.set('auth', idToken);
+    return url;
+  }
+  /** TASK-076: the app's own Day Review for one date (`rooms/uid_<uid>/reviews/<date>`), read-only, exact child only. */
+  function appDayReviewUrl(identity, date, idToken) {
+    if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}` || !reviewDateKey(date)) {
+      throw new AuthorityBoundaryViolation('day review address is not derived from the bound UID and a date');
+    }
+    const url = new URL(`${databaseUrl}/rooms/${identity.roomId}/reviews/${date}.json`);
+    if (namespace) url.searchParams.set('ns', namespace);
+    url.searchParams.set('auth', idToken);
+    return url;
+  }
+  /** An ordinary-owner GET (null = authoritatively absent; unknown is never absent). Bounded like every domain read. */
+  async function readJson(url, label) {
+    let response;
+    try { response = await fetchImpl(url, { method: 'GET', signal: AbortSignal.timeout(timeoutMs) }); }
+    catch { throw transport(`domain-${label}-read-network`); }
+    if (response.status === 401 || response.status === 403) throw denied(`domain-${label}-read-${response.status}`);
+    if (response.status !== 200) throw transport(`domain-${label}-read-${response.status}`);
+    return boundedSourceJson(response);
+  }
+  const keyRange = ({ startAt, endAt, limitToLast } = {}) => ({ orderBy: '"$key"',
+    ...(startAt !== undefined ? { startAt: JSON.stringify(startAt) } : {}),
+    ...(endAt !== undefined ? { endAt: JSON.stringify(endAt) } : {}),
+    ...(limitToLast !== undefined ? { limitToLast: String(limitToLast) } : {}) });
+  const validRange = range => [range?.startAt, range?.endAt].every(value => value === undefined || reviewDateKey(value))
+    && (range?.limitToLast === undefined || (Number.isSafeInteger(range.limitToLast) && range.limitToLast >= 1 && range.limitToLast <= 32));
   /** An ordinary-owner GET with its ETag (value null = authoritatively absent). */
   async function readWithEtag(url, label) {
     let response;
@@ -546,6 +611,59 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
       if (response.status === 412) return 'changed';
       if (response.status === 401 || response.status === 403) throw denied(`domain-plan-record-write-${response.status}`);
       throw transport(`domain-plan-record-write-${response.status}`);
+    },
+    /** TASK-076: one waking day's current review head (null = no review), as the ordinary owner. */
+    async readExecutionReviewHead(identity, date) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readJson(executionReviewUrl(identity, ['days', date], idToken), 'review-head');
+    },
+    /** TASK-076: one day's immutable revision copies (at most LIMITS.revisions), only when a caller asked for the list. */
+    async readExecutionReviewRevisions(identity, date) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readJson(executionReviewUrl(identity, ['revisions', date], idToken), 'review-revisions');
+    },
+    /** TASK-076: the day summaries in ONE inclusive key range (a bounded REST query, never the whole collection). */
+    async readExecutionReviewSummaries(identity, fromDate, toDate) {
+      if (!reviewDateKey(fromDate) || !reviewDateKey(toDate) || fromDate > toDate) throw new AuthorityBoundaryViolation('summary reads need an explicit date range');
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readJson(executionReviewUrl(identity, ['summaries'], idToken, keyRange({ startAt: fromDate, endAt: toDate, limitToLast: 32 })), 'review-summaries');
+    },
+    /** TASK-076: the newest entries (dates) of ONE task's history at or before `endAt` (a bounded key-range query). */
+    async readTaskReviewIndex(identity, taskKey, range) {
+      if (!validRange(range) || range.limitToLast === undefined) throw new AuthorityBoundaryViolation('task history reads are bounded');
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readJson(executionReviewUrl(identity, ['taskIndex', taskKey], idToken, keyRange(range)), 'review-task-index');
+    },
+    /** TASK-076: the newest dates of ONE series at or before `endAt` (a bounded key-range query). */
+    async readSeriesReviewIndex(identity, seriesKey, range) {
+      if (!validRange(range) || range.limitToLast === undefined) throw new AuthorityBoundaryViolation('series history reads are bounded');
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readJson(executionReviewUrl(identity, ['seriesIndex', seriesKey], idToken, keyRange(range)), 'review-series-index');
+    },
+    /** TASK-076: ONE atomic multi-path update of one review revision (execution-review-model.js buildReviewPatch), with a
+     *  token whose claims name exactly this action, the execution_review kind and this date. The rules accept every path
+     *  or none, and only when the head advances by exactly one revision (the compare-and-set REST PATCH lacks).
+     *  @returns {Promise<'written'>} */
+    async patchExecutionReview(identity, { actionId, date, patch }) {
+      if (typeof actionId !== 'string' || !ACTION_ID.test(actionId) || !reviewDateKey(date) || !patch || typeof patch !== 'object' || Array.isArray(patch)
+        || !Object.keys(patch).length || Object.keys(patch).some(path => !reviewPatchPathOk(path, date))
+        || !patch[`days/${date}`] || patch[`days/${date}`].provenance?.actionId !== actionId) {
+        throw new AuthorityBoundaryViolation('a review write is one date\'s head, summary, revision copy and index entries, attributed to its action');
+      }
+      const idToken = await idTokens.getIdToken(identity.firebaseUid, actionId, { kind: 'execution_review', target: date });
+      const url = executionReviewUrl(identity, [], idToken);
+      let response;
+      try { response = await fetchImpl(url, { method: 'PATCH', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(patch), signal: AbortSignal.timeout(timeoutMs) }); }
+      catch { throw transport('domain-review-write-network'); }
+      if (response.status === 200) return 'written';
+      if (response.status === 401 || response.status === 403) throw denied(`domain-review-write-${response.status}`);
+      throw transport(`domain-review-write-${response.status}`);
+    },
+    /** TASK-076 (D5): the app's own Day Review for one date, read-only (null = none). Never written by the Action API. */
+    async readAppDayReview(identity, date) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readJson(appDayReviewUrl(identity, date, idToken), 'app-day-review');
     },
     async readCapture(identity, captureId) {
       const idToken = await idTokens.getIdToken(identity.firebaseUid);

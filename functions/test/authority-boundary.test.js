@@ -218,3 +218,31 @@ test('runtime: an authority-boundary violation anywhere is a closed failure with
   assert.ok(!JSON.stringify(response.body).includes('AUTHORITY'));
   assert.ok(!JSON.stringify(response.body).includes(OWNER.ownerFirebaseUid));
 });
+
+test('TASK-076 AT14: review code imports no plan writer and calls only review reads/write and read-only plan reads', () => {
+  const PLAN_WRITERS = ['plan-create-action.js', 'plan-mutation-action.js', 'partner-plan-update.js', 'brain-dump-action.js', 'completion-domain.js', 'infra-rtdb.js'];
+  const ALLOWED_DOMAIN_CALLS = new Set(['readRoomCollection', 'readExecutionReviewHead', 'readExecutionReviewRevisions', 'readExecutionReviewSummaries',
+    'readTaskReviewIndex', 'readSeriesReviewIndex', 'readAppDayReview', 'patchExecutionReview']);
+  const reviewModules = ['execution-review-action.js', 'execution-review-query.js'];
+  const seen = new Set();
+  const reachable = file => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    for (const spec of specifiersOf(source(file))) if (spec.startsWith('./')) reachable(spec.slice(2));
+  };
+  for (const file of reviewModules) reachable(file);
+  for (const writer of PLAN_WRITERS) assert.ok(!seen.has(writer), `${writer} is reachable from review code`);
+  for (const file of reviewModules) {
+    const calls = [...source(file).matchAll(/\bdomain\.([A-Za-z]+)\(/g)].map(match => match[1]);
+    assert.ok(calls.length > 0);
+    for (const name of calls) assert.ok(ALLOWED_DOMAIN_CALLS.has(name), `${file} calls domain.${name}`);
+  }
+  // plan-read.js (reached through createPlanRead) only ever READS.
+  assert.ok(seen.has('plan-read.js'));
+  assert.deepEqual([...source('plan-read.js').matchAll(/\bdomain\.([A-Za-z]+)\(/g)].map(match => match[1]), ['readRoomCollection']);
+  // The only review write names the review node; no rooms/ path is ever built for writing.
+  const transport = source('user-scoped-rtdb.js');
+  const patchBody = transport.slice(transport.indexOf('async patchExecutionReview('), transport.indexOf('async readAppDayReview('));
+  assert.match(patchBody, /executionReviewUrl\(identity, \[\], idToken\)/);
+  assert.doesNotMatch(patchBody, /rooms\//);
+});
