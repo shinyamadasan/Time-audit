@@ -141,9 +141,14 @@ env:
   # index.html carries no token and plan-tomorrow-model.js is a bare import outside the governed map (a stale cached
   # copy keeps the old, still-correct-for-valid-dates helper). Was web 0657eb9d..., bundle 20112941... at 3d14ece
   # (D:/t/pins.mjs reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: fc2ba97c8285a5531463123b314f5ed629573a30d66d4850bd78a40894994e17
-  RELEASE_BUNDLE_TREE: 26f3d6b4ebb1b4064031cd5229866eaf1fdb58ef780c37767d31d9e9552bdf21
-  RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
+  # TASK-075 (5b9cff2 rules + a72f7d6 pin): firebase.rules.json gains the additive executionReviews node (rules without it
+  # are byte-identical to 93f0a774...), and accounting-capability.js (root and www/) re-pairs its rulesSha256 to the new
+  # rules; that constant is the only served byte that changed (never compared at runtime; no ?v= change). Was web
+  # 759da265..., bundle d8b3b236..., rules 93f0a774... at b7b969b (D:/t/pins.mjs reproduces all three; 5b9cff2 alone
+  # keeps web/bundle and moves only rules).
+  RELEASE_WEB_TREE: 5eb23f00ac06f4e821ca9351deffa88a2996c9a42c44b686701e384254aad721
+  RELEASE_BUNDLE_TREE: c9add798bfc0a3136cd849559a12c86188f18c0308b5dcba48c5c1db1a8e3db9
+  RELEASE_RULES_SHA256: 2a4a03ba9f6d2649e95294245e77b2bd114aa6a2d16942d6ada432bda9be93cf
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
