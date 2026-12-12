@@ -174,6 +174,18 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     now; `quickLogSameAsLast` refuses null with a toast (nothing logged, no timer started).
   - Tests: `tests/accounting-away-same-as-last.spec.js` (mandatory; phone and PC roles, two-device cases, mixed builds
     with 7e86d4a; `T070_RUNTIME_REF=<sha>` serves another ref's runtime for red baselines).
+- **TASK-071 (partial logs move the session cursor; quick-retro Log window, 2026-12-11)** (DECISIONS #53):
+  - Quick Save: `_doQuickSave(activity, energy, details)`; `saveEntry` (Entry logging, the full log form) calls it with
+    the form's fields (logs from `taskStartTime || blockStartTime`, moves the cursor, refuses during a Break).
+  - Quick-Retro Bar (before `quickRetroLog`): `runningSessionWindow(tsStart, tsEnd, at, { startsTimer })` /
+    `planRunningSessionWindow(...)` (press-time: null independent, false refused, `{ carve }`), `draftCarveRunningSession(draft,
+    tsStart, tsEnd, at)` (in the command: logs the session's task up to the window, moves the cursor to its end),
+    `rememberWindowUndo()`, `carvedToastText()`, `refuseEmptyRetroWindow()` (shared with `quickLogSameAsLast`). Callers:
+    `quickRetroLog` (two-time window via `sameAsLastWindow`), `quickLogSameAsLast`, `logCommonActivity`, `saveRetroEntry`
+    (new entries only).
+  - Undo: `undoCursorTarget` accepts `timerCursor.blockThrough` (the block start a cut left).
+  - Tests: `tests/accounting-partial-log-anchor.spec.js` (mandatory; phone and PC roles, two-device case;
+    `T071_RUNTIME_REF=<sha>` for red baselines); `entry-validation.test.js` (quick-retro window unit cases).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 
@@ -1464,7 +1476,7 @@ Depends on: `buildHeroSuggestions()`, `buildSugItem()`, Entry logging section
 ## [Quick-Retro Bar]
 Lines: 4944–5162
 Purpose: The inline "log a past block" bar on the Today tab — text + time inputs, suggestion dropdown with waste-pattern hints, save handler.
-Functions: `showQuickRetroSuggestions()`, `hideQuickRetroSuggestions()`, `selectQuickRetroSuggestion()`, `handleQuickRetroKey()`, `quickRetroLog()`
+Functions: `showQuickRetroSuggestions()`, `hideQuickRetroSuggestions()`, `selectQuickRetroSuggestion()`, `handleQuickRetroKey()`, `runningSessionWindow()`, `planRunningSessionWindow()`, `draftCarveRunningSession()`, `rememberWindowUndo()`, `carvedToastText()`, `refuseEmptyRetroWindow()` (TASK-071), `quickRetroLog()`
 Variables: `_quickRetroSugIndex`
 Depends on: `buildHeroSuggestions()`, `buildSugItem()`, `entries`, `persist()`, `syncEntries()`, `renderToday()`
 

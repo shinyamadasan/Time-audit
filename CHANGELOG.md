@@ -6720,3 +6720,27 @@ risks:
   clock refusal and message (mandatory Q1, both roles, had shown the P2 message).
 - Docs/pins commit: release pins web c6cf43ca…, bundle db03184b…, rules 93f0a774… unchanged; DECISIONS #52; CODEMAP
   (TASK-070 bullet, `sameAsLastWindow`); TASKS TASK-070 (status review).
+
+## TASK-071 · 2026-12-11 · Partial logs while a timer runs move the session cursor; quick-retro Log never logs an empty or 24 h window
+- Source: TASK-070 review (20261212-review-070) SF-1a/b, SF-2, N3; pre-existing, reproduced on 01f9a02, 9633129 and
+  production 7e86d4a (probes R1-R6). Stacked on 01f9a02 (TASK-070). Red zone (timer cursor / entry-creating paths).
+- fcb3ce4 (fix + tests), index.html, root and www/ (no versioned script changed, so no ?v= change; storage.js, rules,
+  timer-command.js, accounting-command.js untouched):
+  - `_doQuickSave(activity, energy, details)`; `saveEntry` (full log form) now calls it with the form's fields: logs from
+    `taskStartTime || blockStartTime` and moves the cursor to now in the same command (owner-only, TASK-066 clock
+    guard, Undo rewinds the cursor, its own double-submit guard `_logFormSaving`); refused during a Break.
+  - New `runningSessionWindow` / `planRunningSessionWindow` / `draftCarveRunningSession` / `rememberWindowUndo` /
+    `carvedToastText`: an explicit window that reaches past the cursor (quick retro, Log past block new entry, Same as
+    last while running, common log) is cut out of the running session (the session's task logged up to the window, the
+    cursor moved to its end, a later ping kept); refused when it ends after now, lies inside another device's timer, or
+    the clock is behind. `undoCursorTarget` accepts `timerCursor.blockThrough`.
+  - `quickRetroLog` reads two-time windows with `sameAsLastWindow`; `refuseEmptyRetroWindow` is shared with
+    `quickLogSameAsLast` (TASK-066 clock refusal kept). Same as last while running: refusal and success toasts no longer
+    say "timer started" (N3); with nothing running it refuses a window that ends after now.
+  - tests/accounting-partial-log-anchor.spec.js: 37 cases, mandatory; `T071_RUNTIME_REF=<sha>` for red baselines.
+    entry-validation.test.js: harness gains the new functions; two TASK-026 quick-retro crossing cases are pressed just
+    after midnight (a crossing typed at noon is now read into the past); two new TASK-071 unit cases.
+- Docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 728 (691 + 37), release pins web 5e7bf729…, bundle
+  2e32daaf…, rules 93f0a774… unchanged; DECISIONS #52 corrected (claim, limits 2 and 3) and #53; `startAway` comment;
+  CODEMAP (TASK-071 bullet, Quick-Retro Bar functions); TASKS TASK-071 (status review); TEST_REPORT TASK-070 red
+  numbers corrected.

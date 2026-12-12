@@ -5105,8 +5105,12 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   that a ping logs nothing. P2: future-ending last entry (stale and re-rendered bar) refused, no 24 h, no timer; right
   after a Stop refused, then the ordinary 20-min case; genuine crossing 23:30 -> 00:15 = 45 min last night; typed
   22:00-01:00 at 01:30 = 3 h; clock behind refused (TASK-066 message), forward jump; two devices.
-- Red (final spec): T070_RUNTIME_REF=9633129 24 FAIL / 2 pass (controls) / 2 skip (mixed-build cases serve one runtime);
+- Red: T070_RUNTIME_REF=9633129 24 FAIL / 2 pass (controls) / 2 skip (mixed-build cases serve one runtime);
   T070_RUNTIME_REF=7e86d4a the same 24 / 2 / 2 (there the guard cases fail earlier: 7e86d4a has no TASK-066 guard).
+  Corrected by TASK-071 (TASK-070 review SF-2): those logs (17:27 / 17:31) were taken before 6e53d34 (17:53), which
+  changed the two P2 TASK-066-guard cases to expect the TASK-066 message. With the final spec 9633129 gives 22 fail /
+  4 pass / 2 skip (the two guard cases are controls there; review log red-on-9633129.log); 7e86d4a: see TEST_REPORT
+  TASK-071.
   On 9633129 "right after a Stop" is not written but retained as `conflicting-local-identities` (the 24 h entry's id is
   Date.now(), equal to the Stop's id under the frozen test clock); with a moving clock it writes 24 h (re-review I2).
 - After: new spec x10 at 4 workers 280/280 (first two x10 runs 274/280 and 262/280 failed in test setup only: a press

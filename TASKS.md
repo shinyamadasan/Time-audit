@@ -3977,6 +3977,62 @@ noticed, not built (DECISIONS #52 limit 3; reported to the orchestrator, not rec
   button reads an empty bar window as 24 h too; the full log form (`saveEntry`) logs from `blockStartTime` without
   advancing `taskStartTime`.
 
+### TASK-071 - Partial logs while a timer runs move the session cursor; quick-retro Log never logs an empty or 24 h window
+status: review
+owner: codex
+source: reviewer findings (TASK-070 review, D:/ChronaSenseQualificationEvidence/20261212-review-070/REVIEW_REPORT.md:
+  SF-1a/b, SF-2, N3; probes R1-R6 in review070-probe.spec.js; DECISIONS #52 limit 3)
+priority: P1 (confirmed time logged twice / tracked time dropped / a 24 h entry invented)
+depends-on: TASK-070 (stacked: branch task-071-partial-log-anchor starts from origin/task-070-away-ping-same-as-last
+  01f9a02, reviewed APPROVE WITH NITS, on 9633129 = TASK-065 + 066 + 069; production 7e86d4a).
+context:
+  Autonomous continuous-engineering P1 fix per the owner directive 2026-12-09/10 (P0/P1 data correctness first), relayed
+  by the orchestrating Claude thread on 2026-12-11; built by a Claude sub-agent, reviewed by another account. Both
+  defects are pre-existing and reproduced on 01f9a02, 9633129 and 7e86d4a. (1) The full log form (`saveEntry`, PC key
+  `l`) logged [blockStartTime, now] and never advanced `taskStartTime`; a common log, Same as last while running and
+  retro logs left it alone too; so a later Stop / Away / Switch / Break / Focus re-logged the span (R1 save 20, ping 30,
+  Away 50 -> [0,20]+[0,50]; R2 save 20, Stop 50 -> double; R3 ping 30, save 40, Away 50 -> overlap). (2) `quickRetroLog`
+  added 24 h when end <= start: "09:30-09:30" right after any Stop logged 24 h ending tomorrow (R5); after a
+  future-ending entry it overlapped it (R6). Red zone (timer cursor / entry-creating paths): review gate `approved`.
+objective:
+  A later Stop, Away, Switch, Break or Focus never re-logs confirmed time and never drops untracked time after any
+  partial log while a timer runs; the quick-retro Log button never creates an empty, future-ending-by-accident or 24 h
+  entry, and genuine typed midnight crossings still work.
+files:
+  index.html (Quick Save `_doQuickSave` details; Entry logging `saveEntry`, `undoCursorTarget`; Quick-Retro Bar
+  `runningSessionWindow`, `planRunningSessionWindow`, `draftCarveRunningSession`, `rememberWindowUndo`,
+  `carvedToastText`, `refuseEmptyRetroWindow`, `quickRetroLog`; `saveRetroEntry` new entries; `logCommonActivity`;
+  `quickLogSameAsLast`; `startAway` comment); www/index.html mirror; tests/accounting-partial-log-anchor.spec.js;
+  entry-validation.test.js; .github/workflows/ci.yml (mandatory list, MANDATORY_COUNT, pins); CODEMAP.md, DECISIONS.md
+  (#52 corrected, #53), CHANGELOG.md, TEST_REPORT.md (TASK-070 red numbers corrected). No change to storage.js,
+  timer-command.js, accounting-command.js, rules, auth or entry schema.
+acceptance:
+  - [x] The full log form logs from `taskStartTime || blockStartTime` and moves the cursor to now (a Quick Save with the
+        form's details: owner-only, TASK-066 clock guard, Undo rewinds): R1 -> [0,20]+[20,50]; R2, R4 -> [0,20]+[20,50];
+        R3 -> [0,40]+[40,50]; then Switch, Break, Focus, reload (timer restore, no recovery modal), Undo; refused during a
+        Break and with the clock behind the ping.
+  - [x] An explicit window that reaches past the cursor (quick retro, Log past block new entry, Same as last while
+        running, common log) is cut out of the session: the session's task is logged up to the window, the cursor moves
+        to its end (a later ping stays), one Undo removes both and rewinds; windows before the cursor are independent;
+        a window ending after now, a window inside another device's timer and a cut with the clock behind are refused.
+  - [x] Quick-retro Log reads two-time windows with `sameAsLastWindow` and the shared refusal: R5 and R6 refused with
+        a toast, nothing written; a typed crossing pressed after midnight splits 30 + 15 last night; typed during the
+        day it is read into the past.
+  - [x] Two devices: the non-owner is refused inside the session (form and window) and can log time before it; after a
+        save on the owner and a takeover, Away logs only the unsaved rest.
+  - [x] Docs: DECISIONS #52 claim and the `startAway` comment made accurate; #52 limit 3 "reproduced"; TASK-070 red
+        numbers corrected (final spec on 9633129: 22 fail / 4 pass / 2 skip); N3 refusal text accurate while running.
+  - [x] Tests red before the fix on 01f9a02 and 7e86d4a.
+constraints:
+  - Hard Rules intact (doPing guard, heartbeat stops, crash IIFE, INIT order, rules, auth, entry schema untouched).
+  - Never push to main, deploy, change rules, or touch production / real accounts.
+verification:
+  - New spec x10, TASK-070 spec x3, mandatory suite + judge, cross-device acceptance 18/18 0 gaps, 4:05 phone fixture
+    >=20x, C-1 spec x1, npm test, lint, www parity, release pins; hosted CI via workflow_dispatch. Evidence:
+    D:/ChronaSenseQualificationEvidence/20261212-task071/BUILD_EVIDENCE.md.
+noticed, not built (DECISIONS #53 limit 5; reported, not recorded as a task): the Log past block modal reads its own
+  window with +24 h when end <= start ("now-now" right after a Stop) while nothing runs.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
