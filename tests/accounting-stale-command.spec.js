@@ -1267,6 +1267,11 @@ test('TASK-066: a Save with the clock behind the last Save is refused; the saved
   }, { t: T_TAP, min: MIN })).toEqual({ result: null, ts: T_TAP + 45 * MIN, count: 1 });
   // With the clock right again the next Save extends the same entry to exactly T+50.
   await page.evaluate(ts => window.__setNow(ts), T_TAP + 50 * MIN);
+  // TASK-071: the 30-minute ping has been due since T+30 and the page's own ticker fires it whenever the clock jumps;
+  // a Save pressed while it is in flight waits. Fire it here and let it settle first (a ping never moves the session
+  // start, so the Save still extends from T+45).
+  await page.evaluate(() => (running && Date.now() >= timerStartedAt + totalSecs * 1000) ? doPing() : false);
+  await expect.poll(() => page.evaluate(() => accountingHasPending())).toBe(false);
   expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
   expect(Object.values((await world.read(`rooms/uid_${uid}`)).entries).filter(entry => !entry.deleted)
     .map(entry => [entry.tsStart - T_TAP, entry.ts - T_TAP])).toEqual([[0, 50 * MIN]]);
