@@ -51,6 +51,9 @@ env:
   # TASK-073: +8. 6 cases in accounting-task073-followups (an edit to equal times is refused, single and merged, per role;
   # overnight edit control; takeover, take back, Undo refused with nothing queued) and 2 in c1-scheduled-autolog-coverage
   # (an abandoned scheduled block's uncovered slot is listed once with Log this time / Don't log).
+  # release-rc2: +5 in c1-scheduled-autolog-coverage (073 review SF-1: two devices press Log this time for the same slot,
+  # each device as the winner and simultaneous: logged once, the other settles, nothing waits; SF-2: the block's own
+  # energy with no earlier entry of the activity, and an earlier entry's energy when there is one).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -70,7 +73,7 @@ env:
     tests/accounting-partial-log-anchor.spec.js
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
-  MANDATORY_COUNT: 761
+  MANDATORY_COUNT: 766
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js

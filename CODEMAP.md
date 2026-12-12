@@ -223,6 +223,12 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     `scheduled-not-logged` ("Log this time" / "Don't log"); `renderAccountingReview` has its text.
   - Tests: `tests/accounting-task073-followups.spec.js` (mandatory; items 1 and 2; `T073_RUNTIME_REF=<sha>`);
     `tests/c1-scheduled-autolog-coverage.spec.js` "TASK-073 (F-069a)" (item 3; `C1_RUNTIME_REF=<sha>`).
+  - release-rc2 (073 review SF-1/SF-2, DECISIONS #55 amendment): `prepareKeptLog` counts a same-id server entry as
+    coverage unless its `_csWrite` names this command; `recoverKeptLog(operation, raw)` (after
+    `recoverAccountingCommand`, which now routes `keptLog` commands to it) archives a "Log this time" whose record CAS was
+    refused because another device's entry now covers it. `accountingReviewItems` gives the `scheduled-not-logged` row
+    the block's `energy`, which `logAccountingKept` uses when no earlier entry of the activity has one. Tests:
+    c1-scheduled-autolog-coverage "release-rc2 (073 review SF-1)" (3 two-device cases) and "(… SF-2)" (2).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 

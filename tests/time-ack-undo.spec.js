@@ -88,7 +88,9 @@ async function savedSession(page,world){
   await page.evaluate(ts=>window.__setNow(ts),T0+10*MIN);
   await page.evaluate(()=>{quickLogBusy=false;_doQuickSave('Writing','deep');});
   await expect.poll(async()=>{const r=await remote(world);return [r.entries.filter(e=>!e.deleted).length,r.timer?.taskStartTime];}).toEqual([1,T0+10*MIN]);
-  expect((await local(page)).taskStartTime).toBe(T0+10*MIN);
+  // release-rc2 (rc1 review SF-1): the page applies the Save only after the server ACK (O1: confirmed globals are
+  // ACK-only), so its local cursor can trail the server by a moment on a slow runner. Wait for it; the value is unchanged.
+  await expect.poll(async()=>(await local(page)).taskStartTime,{timeout:20_000}).toBe(T0+10*MIN);
 }
 const patches=page=>{const seen=[];page.on('request',r=>{if(r.method()==='PATCH'&&r.url().includes(`:${emulator.port}/`))seen.push(r.url());});return seen;};
 const ackRoute=`http://127.0.0.1:*/rooms/uid_alice.json*`;

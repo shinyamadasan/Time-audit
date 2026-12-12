@@ -4206,9 +4206,11 @@ noticed, not built (reported, not recorded as tasks): an edit of an existing ent
   that block (an explicit undo of a logged block, unchanged on every build).
 
 ### TASK-073 - Review follow-ups: an edit to equal times is refused; the take-back Undo is refused cleanly; an abandoned scheduled block's slot is offered once
-status: review
-owner: codex
-source: reviewer findings: TASK-072 review (D:/ChronaSenseQualificationEvidence/20261212-review-072/REVIEW_REPORT.md N-A,
+status: approved
+owner: claude2 (built by a Claude sub-agent on account 2; corrected in release-rc2 from `codex`, 20261213-review-073 N-4)
+source: orchestrator-planned follow-ups from independent reviews, under the owner's continuous-engineering directive
+  (2026-12-09/10, 2026-12-12); neither an approved BUILD_QUEUE item nor an owner-direct instruction (20261213-review-073
+  N-4). Findings: TASK-072 review (D:/ChronaSenseQualificationEvidence/20261212-review-072/REVIEW_REPORT.md N-A,
   N-D; BUILD_EVIDENCE "noticed, not built"); TASK-069 rework 2 re-review (D:/ChronaSenseQualificationEvidence/
   20261212-rereview-069c/REVIEW_REPORT.md SF-1, SF-2, N-2; F-069a); owner decision M2 Q2 (uncovered time gets a one-tap
   "Log this time", never logged automatically).
@@ -4258,6 +4260,16 @@ verification:
   - New tests x10, TASK-069 (C-1) / 070 / 071 / 072 specs x1, mandatory suite + judge (MANDATORY_COUNT 761 = 753 + 8),
     cross-device acceptance 18/18 0 gaps, 4:05 phone fixture >=20x, npm test, lint, www parity, release pins; hosted CI
     via workflow_dispatch. Evidence: D:/ChronaSenseQualificationEvidence/20261212-task073/BUILD_EVIDENCE.md.
+review: 20261213-review-073 (claude1) APPROVE WITH NITS, no must-fix; gate `approved` (held, red zone).
+release-rc2 (integration on production main 3428f52, built by claude1; reviewed separately before it ships):
+  - Rebased: ab50a83, 43eefe4, fd1642f cherry-picked; cdb4ff4 (pins only) dropped and the pins recomputed.
+  - SF-1: a same-id entry already on the server counts as coverage in `prepareKeptLog` (unless it is this command's own
+    write); a refused simultaneous send is archived by `recoverKeptLog`. Two devices pressing "Log this time" for the
+    same slot: logged once, the other settles with "Another device already logged that time", nothing waits.
+  - SF-2: "Log this time" for a scheduled block falls back to the block's own energy, not `deep`.
+  - rc1 review SF-1: tests/time-ack-undo.spec.js `savedSession` polls the page's cursor (test only).
+  - DECISIONS #55 limit 4 (N-2) and the rc2 amendment. Evidence: D:/ChronaSenseQualificationEvidence/20261213-release-rc2/
+    BUILD_EVIDENCE.md.
 
 <!-- Paste new tasks above this line. -->
 

@@ -3240,8 +3240,24 @@ function classifyAccountingCommand(operation, raw, ctx) {
 // clock ran backwards; otherwise unchanged (re-planned, MF6 fallback available).
 function recoverAccountingCommand(operation, raw, ctx) {
   const verdict = TimerCommand.recover(operation, raw, { ...ctx, same: TimeAckCore.same });
-  if (verdict || ctx?.held || operation?.input?.name !== 'scheduled-log') return verdict;
+  if (verdict || ctx?.held) return verdict;
+  if (operation?.input?.keptLog) return recoverKeptLog(operation, raw);
+  if (operation?.input?.name !== 'scheduled-log') return verdict;
   return recoverScheduledLog(operation, raw);
+}
+// release-rc2 (073 review SF-1, the simultaneous order): two devices sealed "Log this time" for the same gap against R
+// before either landed; the loser's record CAS is refused because the winner's entry now holds that id. When its own
+// write provably never landed (N1/N2/N3) and R now covers its time (prepareKeptLog, same rule as at send time), it is
+// archived through the superseded protocol (exact original read back before the fence), never a blocking
+// `original-source-changed`. Nothing is written by it; the winner's entry is the slot's only record.
+function recoverKeptLog(operation, raw) {
+  if (!operation.proposal || !globalThis.TimerCommand) return null;
+  const land = TimerCommand.landing(operation, raw, TimeAckCore.same);
+  if (land.landed !== false) return null;
+  const covered = prepareKeptLog(operation, raw);
+  if (covered?.status !== 'superseded') return null;
+  return { v: TimerCommand.VERSION, outcome: 'superseded', reason: covered.reason, proof: land.proof, ...covered.verdict,
+    serverTimer: raw.timer ? { running: !!raw.timer.running, lastTask: raw.timer.lastTask ?? null, taskStartTime: raw.timer.taskStartTime ?? null } : null };
 }
 // TASK-069 (C-1, two devices due at once): a scheduled block sealed against R whose write was overtaken — another
 // device's block for the same occurrence is on the server — is archived through the superseded protocol (exact
@@ -3336,12 +3352,17 @@ function scheduledSlotCoveredIn(raw, entry) {
 }
 // Review must-fix 3: a "Log this time" command writes only time that no confirmed tracked work covers in R, the
 // authoritative read made at send time under the account lock. Any overlap -> superseded (archived, nothing written).
+// release-rc2 (073 review SF-1): an entry already on R under the same id counts as coverage unless it is this command's
+// own write (its _csWrite names this operation). Two devices showing the same gap build the same id (the gap's end);
+// the second one is then archived ("Another device already logged that time"), never left blocking on the record CAS.
 function prepareKeptLog(operation, raw) {
   const kept = operation.input.keptLog, records = operation.input.records || [];
   if (kept?.v !== 1 || !records.length || records.some(record => record.store !== 'entries' || record.before || !record.after)) {
     return { status: 'held', reason: 'kept-log-unreadable' };
   }
-  const whole = record => { const gaps = TimerCommand.uncoveredIntervals(record.after.tsStart, record.after.ts, accountingCoverageRaw(raw, record.after.id));
+  const own = id => Object.values(raw?.entries || {}).some(entry => entry && String(entry.id) === String(id) && entry._csWrite?.operationId === operation.id);
+  const whole = record => { const gaps = TimerCommand.uncoveredIntervals(record.after.tsStart, record.after.ts,
+    accountingCoverageRaw(raw, own(record.after.id) ? record.after.id : null));
     return gaps.length === 1 && gaps[0][0] === record.after.tsStart && gaps[0][1] === record.after.ts; };
   const overlaps = records.filter(record => !whole(record));
   if (overlaps.length) {
@@ -5268,7 +5289,8 @@ function accountingReviewItems() {
     if (abandoned) {
       const span = [abandoned.tsStart, abandoned.ts], gaps = accountingGapsNow(span, accountingCoverFor(cover, operation));
       if (gaps.length) items.push({ id: operation.id, kind: 'kept-server', reason: 'scheduled-not-logged', held: false,
-        label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation), at: operation.at, span, gaps, loggable: true });
+        label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation), energy: abandoned.energy || null,
+        at: operation.at, span, gaps, loggable: true });
       continue;
     }
     if (!evidence?.automatic || !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) continue;
@@ -5388,7 +5410,10 @@ async function logAccountingKept(item) {
     return false;
   }
   const activity = canonicalizeActivityInput(item.activity || 'Work block');
-  const energy = entries.find(entry => !entry.missed && !entry.deleted && !entry.break && entry.activity === activity && entry.energy)?.energy || 'deep';
+  // release-rc2 (073 review SF-2): the last entry of this activity wins (the owner's latest labelling); with none, a
+  // scheduled block keeps its own (the template's) energy; `deep` only when neither is known.
+  const ownEnergy = typeof item.energy === 'string' && item.energy.trim() ? item.energy : null;
+  const energy = entries.find(entry => !entry.missed && !entry.deleted && !entry.break && entry.activity === activity && entry.energy)?.energy || ownEnergy || 'deep';
   const logged = gaps.map(([tsStart, tsEnd]) => {
     const entry = { id: tsEnd, ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
       date: toDateKey(new Date(tsEnd)), activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: true, updatedAt: Date.now() };

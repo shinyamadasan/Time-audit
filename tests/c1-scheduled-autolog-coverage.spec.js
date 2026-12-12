@@ -811,3 +811,174 @@ test.describe('TASK-073 (F-069a): the abandoned block\'s uncovered slot is offer
     });
   }
 });
+// ── release-rc2 (TASK-073 review SF-1, SF-2) ─────────────────────────────────────────────────────────────────────
+// SF-1: two devices list the same abandoned slot and both press "Log this time". Both build the same entry id (the
+// gap's end). The slot must be logged exactly once and the second device must settle cleanly ("Another device already
+// logged that time"): nothing retained, no "Keep server version", saving never waits. Forced deterministically:
+//  - ordered (each device as the winner): the loser's authoritative read is held until the winner's entry landed, so
+//    its send-time check sees the winner's entry under its own id (prepareKeptLog);
+//  - simultaneous: both PATCHes are held until both commands are sealed against a server without the entry, then the
+//    winner's is released, then the loser's (its record CAS is refused; recoverKeptLog).
+// SF-2: with no earlier entry of the activity, the slot is logged with the block's own (template) energy, not `deep`;
+// an earlier entry of the activity still wins. Expected on b55e870 (073 rebased on 3428f52, C1_RUNTIME_REF=b55e870):
+// the three two-device cases fail (the loser stays `unknown / original-source-changed`, saving waits) and the SF-2
+// case fails (energy `deep`).
+const templateOwn = { ...template, energy: 'learning' };
+async function fencedThenUpgraded(page, world, uid, device, { seed = true } = {}) {
+  runtime = '7e86d4a';
+  if (seed) await world.seed(`rooms/uid_${uid}`, room(uid, []));
+  await open(page, world, uid, { now: BEFORE, templates: [templateOwn], device });
+  expect(await page.evaluate(() => typeof scheduledLogOvertaken)).toBe('undefined'); // really the earlier build
+  await settle(page);
+  const rest = target => target.pathname.startsWith(`/rooms/uid_${uid}`);
+  await page.route(rest, route => {
+    const request = route.request();
+    if (request.method() !== 'PATCH') return route.continue();
+    const body = JSON.parse(request.postData() || '{}');
+    return Object.values(body).some(value => String(value?.id || '') === AUTO_ID) ? route.abort('failed') : route.continue();
+  });
+  await setNow(page, DUE);
+  await page.evaluate(async () => { autoLogHeartbeatTick(); await new Promise(resolve => setTimeout(resolve, 200)); await accountingCoordinator().drain(); });
+  expect((await headOf(page))?.[0]).toBe('scheduled-log');
+  await page.evaluate(async () => { await timeAckUserAction('keep-server', accountingCoordinator().snapshot().queue[0].id); });
+  await page.unroute(rest);
+  for (let i = 0; i < 3; i++) await page.evaluate(async () => { await accountingCoordinator().drain(); });
+}
+async function upgradedToThisBuild(page) {
+  runtime = null;
+  await page.reload();
+  await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+  expect(await page.evaluate(() => typeof scheduledLogOvertaken)).toBe('function'); // really this build now
+  await page.evaluate(async () => { await accountingCoordinator().drain(); });
+  expect(await shiftHistory(page), JSON.stringify(await commands(page))).toEqual([['fenced-reconciled', 'keep-server']]);
+}
+// Holds every request on this account's REST path that `match` selects until `release()`; others pass unchanged.
+async function holdRequests(page, uid, match) {
+  const held = [];
+  let caught;
+  const first = new Promise(resolve => { caught = resolve; });
+  const where = target => target.pathname.startsWith(`/rooms/uid_${uid}`);
+  const handler = route => {
+    if (!match(route.request())) return route.fallback();
+    held.push(route); caught();
+  };
+  await page.route(where, handler);
+  return { first, async release() { await page.unroute(where, handler); for (const route of held.splice(0)) await route.continue(); } };
+}
+const pressLog = page => page.evaluate(async () => logAccountingKept(accountingReviewItems().find(item => item.reason === 'scheduled-not-logged')));
+const shiftOnServer = async (world, uid) => (await liveEntries(world, uid)).filter(entry => entry.activity === 'Scribe shift')
+  .map(entry => [entry.tsStart, entry.ts, entry.energy]);
+const shiftSpans = async (world, uid) => (await shiftOnServer(world, uid)).map(([from, to]) => [from, to]);
+const keptCommands = page => page.evaluate(() => [...accountingCoordinator().snapshot().history, ...accountingCoordinator().snapshot().queue]
+  .filter(op => op.input?.keptLog).map(op => [op.phase, op.evidence?.classification?.reason ?? null]));
+
+test.describe('release-rc2 (073 review SF-1): two devices press Log this time for the same abandoned slot', () => {
+  test.setTimeout(240_000);
+
+  for (const mode of ['ordered: the first device wins', 'ordered: the second device wins', 'simultaneous']) {
+    test(`${mode}: logged exactly once; the other device settles with "Another device already logged that time", nothing waits`, async ({ browser }) => {
+      const uid = { 'ordered: the first device wins': 'sfa', 'ordered: the second device wins': 'sfb', simultaneous: 'sfc' }[mode];
+      const world = await emulator.fresh(rules);
+      const contexts = await Promise.all([0, 1].map(() => browser.newContext({ serviceWorkers: 'block' })));
+      try {
+        for (const context of contexts) await context.route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+        const [a, b] = await Promise.all(contexts.map(context => context.newPage()));
+        await fencedThenUpgraded(a, world, uid, 'sf1-a');
+        await fencedThenUpgraded(b, world, uid, 'sf1-b', { seed: false });
+        await upgradedToThisBuild(a);
+        await upgradedToThisBuild(b);
+        const slot = [at('08:00'), at('18:00')];
+        for (const page of [a, b]) expect((await scheduledReview(page)).map(item => item.gaps)).toEqual([[slot]]);
+        const [winner, loser] = mode === 'ordered: the second device wins' ? [b, a] : [a, b];
+        if (mode === 'simultaneous') {
+          const isLog = request => request.method() === 'PATCH'
+            && Object.values(JSON.parse(request.postData() || '{}')).some(value => value?.activity === 'Scribe shift');
+          const [gateW, gateL] = [await holdRequests(winner, uid, isLog), await holdRequests(loser, uid, isLog)];
+          const pressedW = pressLog(winner), pressedL = pressLog(loser);
+          // Both commands are sealed against a server that has no entry for the slot.
+          await Promise.all([gateW.first, gateL.first]);
+          for (const page of [winner, loser]) {
+            expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.filter(op => op.input?.keptLog)
+              .map(op => [op.phase, Object.values(op.proposal?.before || {})]))).toEqual([['pending', [null]]]);
+          }
+          await gateW.release();
+          expect(await pressedW).toBe(true);
+          await expect.poll(() => shiftSpans(world, uid)).toEqual([slot]);
+          await gateL.release();
+          await pressedL;
+        } else {
+          // The coordinator's authoritative read of the whole account (accounting-capability.js inspect).
+          const isRead = request => request.method() === 'GET' && new URL(request.url()).pathname.endsWith(`/rooms/uid_${uid}.json`);
+          const gateL = await holdRequests(loser, uid, isRead);
+          const pressedL = pressLog(loser);
+          await gateL.first;                 // the loser pressed with the gap shown; its send-time read waits
+          expect(await pressLog(winner)).toBe(true);
+          await expect.poll(() => shiftSpans(world, uid)).toEqual([slot]);
+          await gateL.release();             // the loser's read now holds the winner's entry under the same id
+          await pressedL;
+        }
+        for (const page of [winner, loser]) await settle(page);
+        // Exactly once on the server and once in each device's entries.
+        expect(await shiftSpans(world, uid)).toEqual([slot]);
+        expect((await serverShift(world, uid)).length).toBe(0);
+        for (const page of [winner, loser]) {
+          expect(await page.evaluate(() => entries.filter(entry => !entry.deleted && entry.activity === 'Scribe shift')
+            .map(entry => [entry.tsStart, entry.ts]))).toEqual([slot]);
+        }
+        expect(await winner.evaluate(() => window.__toasts.some(text => text.startsWith('Logged ')))).toBe(true);
+        expect(await loser.evaluate(() => window.__toasts.includes('Another device already logged that time; nothing was logged twice.')),
+          JSON.stringify(await loser.evaluate(() => window.__toasts))).toBe(true);
+        expect(await keptCommands(winner)).toEqual([['local-applied', null]]);
+        expect(await keptCommands(loser), JSON.stringify(await commands(loser))).toEqual([['fenced-reconciled', 'kept-span-covered']]);
+        // Nothing retained and nothing waits on either device, now and after a reload; no Keep server version.
+        for (const page of [winner, loser]) {
+          for (let round = 0; round < 2; round++) {
+            const order = await commands(page);
+            expect(retained(order), JSON.stringify(order)).toEqual([]);
+            expect(await page.evaluate(() => [timeAckBlocks('Saving'), timeAckBlocks('Logging'), accountingKeepServerOffered()])).toEqual([false, false, false]);
+            expect(await scheduledReview(page)).toEqual([]);
+            if (round) break;
+            await page.reload();
+            await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+            await settle(page);
+            for (let i = 0; i < 2; i++) await page.evaluate(async () => { autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+          }
+        }
+        expect(await shiftSpans(world, uid)).toEqual([slot]);
+        // SF-2: logged with the block's own (template) energy; no earlier entry of the activity exists.
+        expect(await shiftOnServer(world, uid)).toEqual([[...slot, 'learning']]);
+      } finally { await Promise.all(contexts.map(context => context.close())); }
+    });
+  }
+});
+
+test.describe('release-rc2 (073 review SF-2): Log this time keeps the scheduled block\'s own energy', () => {
+  test.setTimeout(150_000);
+
+  for (const earlier of [false, true]) {
+    test(earlier ? 'an earlier entry of the activity exists: its energy is used'
+      : 'no earlier entry of the activity: the block\'s own energy is used, not deep', async ({ page }) => {
+      const uid = earlier ? 'sf2b' : 'sf2a', world = await emulator.fresh(rules);
+      await fencedThenUpgraded(page, world, uid, 'sf2-device');
+      // The owner's latest labelling of the activity (the day before, outside the slot).
+      const previous = { id: at('07:00') - 86400000, activity: 'Scribe shift', energy: 'shallow', date: '2026-10-27',
+        tsStart: at('06:00') - 86400000, ts: at('07:00') - 86400000, updatedAt: at('07:00') - 86400000, blockIntervalMin: 60, onPlan: true, retro: true };
+      if (earlier) await world.seed(`rooms/uid_${uid}/entries/e_${previous.id}`, previous);
+      await upgradedToThisBuild(page);
+      if (earlier) {
+        await page.evaluate(async () => { try { await requestAccountingRefresh(); } catch {} await accountingCoordinator().drain(); });
+        await expect.poll(() => page.evaluate(id => entries.some(entry => entry.id === id), previous.id)).toBe(true);
+      }
+      const slot = [at('08:00'), at('18:00')];
+      expect((await scheduledReview(page)).map(item => item.gaps)).toEqual([[slot]]);
+      await page.evaluate(() => renderTimeAckStatus());
+      await scheduledRow(page).getByRole('button', { name: 'Log this time', exact: true }).click();
+      await scheduledRow(page).getByRole('button', { name: 'Confirm log', exact: true }).click();
+      const expected = [...slot, earlier ? 'shallow' : 'learning'];
+      await expect.poll(async () => (await shiftOnServer(world, uid)).filter(row => row[0] === slot[0]), { timeout: 25_000 }).toEqual([expected]);
+      await settle(page);
+      expect(await page.evaluate(start => entries.filter(entry => !entry.deleted && entry.tsStart === start).map(entry => entry.energy), slot[0]))
+        .toEqual([expected[2]]);
+    });
+  }
+});
