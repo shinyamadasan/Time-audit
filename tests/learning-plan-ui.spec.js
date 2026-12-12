@@ -17,6 +17,7 @@ import {
 } from '../learning-plan-repository.js';
 import { LIFE_LEDGER_RUNTIME_KEY, learningPlanStepSourceEntityId } from '../life-ledger-runtime.js';
 import { deriveLifeLedgerKey, fingerprintLifeLedgerEvent } from '../life-ledger-core.js';
+import { ackRoom, ackReady } from './ack-room.js';
 import {
   LIFE_LEDGER_EXPORT_FILENAME,
   LIFE_LEDGER_TRANSPORT_KIND,
@@ -314,7 +315,10 @@ async function openApp(page, { learningPlanRaw = null, dailyPlans = {}, lifeLedg
     localStorage.setItem('firebase-auth-token', 'unrelated-secret-token');
     localStorage.setItem('ta3-learning-ui-test-seeded', '1');
   }, { learningPlanRaw, dailyPlans, lifeLedgerRaw, settings: baseSettings() });
+  // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
+  await ackRoom(page, { uid: 'learning-user', entries: [] });
   await page.goto(appUrl);
+  await ackReady(page);
   await page.waitForFunction(() => typeof window.renderLearningPlans === 'function');
   await expect(page.locator('#signin-overlay')).toBeHidden();
 }

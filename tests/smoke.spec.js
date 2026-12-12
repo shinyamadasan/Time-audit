@@ -20,6 +20,7 @@ const firebaseStub = `
     get: p => JSON.parse(JSON.stringify(p.split('/').filter(Boolean).reduce((node, key) => node && node[key], room) ?? null)),
     remoteWrite: put,
   };
+  for (const e of (room && window.__smokeSeedEntries) || []) put('rooms/uid_smoke-user/entries/e_' + e.id, e);
   const snapshot = value => ({ val: () => value, ref: { remove: () => Promise.resolve() } });
   const makeRef = refPath => ({
     path: refPath,
@@ -107,13 +108,18 @@ function utcDateKey(ts) {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
-async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, settings = {}, nowTs = null } = {}) {
+// deviceEntries: what the device already holds in localStorage (default: the same as the server's `entries`). Pass [] with
+// `entries` to model a device that has not seen the account's confirmed time yet (second device, fresh sign-in, reinstall).
+async function openApp(page, { entries = [], deviceEntries = null, focusRedemptions = [], plans = {}, settings = {}, nowTs = null, serverRoom = true } = {}) {
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({
     status: 200,
     contentType: 'application/javascript',
     body: firebaseStub
   }));
-  await page.addInitScript(({ entries, focusRedemptions, plans, settings, nowTs }) => {
+  // TASK-068: signed-in time is confirmed by the account's server room, so every spec gets the acknowledging room and
+  // the seeded entries are its server state (the real accounting capability would otherwise stay unverified).
+  if (serverRoom) await acknowledgingRoom(page);
+  await page.addInitScript(({ entries, deviceEntries, focusRedemptions, plans, settings, nowTs }) => {
     if (nowTs) {
       const RealDate = Date;
       window.Date = class MockDate extends RealDate {
@@ -125,17 +131,19 @@ async function openApp(page, { entries = [], focusRedemptions = [], plans = {}, 
         }
       };
     }
+    window.__smokeSeedEntries = entries;
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('ta3-onboarded', '1');
     sessionStorage.setItem('ta3-session-started', '1');
     localStorage.setItem('ta3-tz:uid_smoke-user', settings.timezone || 'UTC');
     localStorage.setItem('ta3-settings:uid_smoke-user', JSON.stringify(settings));
-    localStorage.setItem('ta3-entries:uid_smoke-user', JSON.stringify(entries));
+    localStorage.setItem('ta3-entries:uid_smoke-user', JSON.stringify(deviceEntries ?? entries));
     localStorage.setItem('ta3-focus-redemptions', JSON.stringify(focusRedemptions));
     localStorage.setItem('ta3-plans:uid_smoke-user', JSON.stringify(plans));
   }, {
     entries,
+    deviceEntries,
     focusRedemptions,
     plans,
     settings: baseSettings(settings),
@@ -623,7 +631,8 @@ test('today daily basics logs common mandatory activity from clean mode', async 
   await expect(page.locator('.quick-retro-bar')).toBeVisible();
   await page.locator('#daily-basics').getByRole('button', { name: /Eat/ }).click();
 
-  const saved = await page.evaluate(() => {
+  // The quick log is an accounting command: the entry appears once it is applied, not synchronously with the click.
+  await expect.poll(() => page.evaluate(() => {
     const entry = entries.find(e => e.commonLogged && e.activity === 'Eat');
     return entry && {
       activity: entry.activity,
@@ -632,8 +641,7 @@ test('today daily basics logs common mandatory activity from clean mode', async 
       category: entry.category,
       retro: entry.retro
     };
-  });
-  expect(saved).toEqual({
+  })).toEqual({
     activity: 'Eat',
     energy: 'recovery',
     minutes: 30,
@@ -682,12 +690,12 @@ test('generic meal/chore check-in prompts are gone; Daily basics quick-log still
 
   // The passive Daily-basics quick-log grid is still there for when the user chooses to log.
   await page.locator('#daily-basics').getByRole('button', { name: /Eat/ }).click();
-  const saved = await page.evaluate(() => {
+  // The quick log is an accounting command: the entry appears once it is applied, not synchronously with the click.
+  await expect.poll(() => page.evaluate(() => {
     const entry = entries.find(e => e.activity === 'Eat');
     return entry && { activity: entry.activity, energy: entry.energy, commonLogged: entry.commonLogged, routinePrompt: entry.routinePrompt };
-  });
-  expect(saved).toMatchObject({ activity: 'Eat', energy: 'recovery', commonLogged: true });
-  expect(saved.routinePrompt).toBeUndefined();
+  })).toMatchObject({ activity: 'Eat', energy: 'recovery', commonLogged: true });
+  expect(await page.evaluate(() => entries.find(e => e.activity === 'Eat').routinePrompt)).toBeUndefined();
 });
 
 test('today no longer interrupts for a generic timeline gap (Phase 6J)', async ({ page }) => {
@@ -1870,17 +1878,25 @@ test('due-check heartbeat auto-logs a cross-midnight block that ended overnight'
   await expect(page.locator('#recent-list')).toContainText('Scribe shift');
 });
 
-test('cross-midnight coverage sees a manual entry that lands entirely after midnight', async ({ page }) => {
+// TASK-068 rework (candidate bug C-1, BUILD_EVIDENCE): a scheduled auto-log fires at the FIRST render, before the account's
+// accounting history is hydrated, so the >50% coverage gate (templateSlotCovered) sees no entries and logs a block over confirmed
+// manual time; the commit-time reducer for `scheduled-log` only checks that the auto-log id is absent and never re-checks coverage
+// against the authoritative entries. Both tests below reach the coverage check with the manual entry confirmed on the server and
+// hydrated in the page, then assert the gate held. TASK-068 marked them test.fail() while C-1 was open; TASK-069 fixed C-1, so the
+// release-rc1 integration removed the marker and both now pass as ordinary required tests.
+async function crossMidnightCoverageHeldByConfirmedEntry(page, { deviceEntries }) {
   const nowTs = Date.UTC(2026, 6, 15, 8, 1, 0);
+  const manual = {
+    // A manual/confirmed log of the same activity, entirely on the post-midnight
+    // side (01:00-07:00) - 6 of the shift's 10 hours, well over the 50% gate.
+    id: 'manual-1', ts: Date.UTC(2026, 6, 15, 7, 0, 0), tsStart: Date.UTC(2026, 6, 15, 1, 0, 0),
+    updatedAt: Date.UTC(2026, 6, 15, 7, 0, 0), blockIntervalMin: 360, date: '2026-07-15',
+    activity: 'Scribe shift', energy: 'nine5', category: 'nine5'
+  };
   await openApp(page, {
     nowTs,
-    entries: [{
-      // A manual/confirmed log of the same activity, entirely on the post-midnight
-      // side (01:00-07:00) — 6 of the shift's 10 hours, well over the 50% gate.
-      id: 'manual-1', ts: Date.UTC(2026, 6, 15, 7, 0, 0), tsStart: Date.UTC(2026, 6, 15, 1, 0, 0),
-      updatedAt: Date.UTC(2026, 6, 15, 7, 0, 0), blockIntervalMin: 360, date: '2026-07-15',
-      activity: 'Scribe shift', energy: 'nine5', category: 'nine5'
-    }],
+    entries: [manual],
+    deviceEntries,
     settings: {
       templates: [{
         id: 'scribe', activity: 'Scribe shift', energy: 'nine5',
@@ -1889,12 +1905,35 @@ test('cross-midnight coverage sees a manual entry that lands entirely after midn
     }
   });
 
+  // Precondition (a failure here is a REAL failure, not the known defect): the confirmed manual entry is on the server and is
+  // loaded in the page, all four accounting sources were read, the commands settled, and the shift's template is due and ended.
+  await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4 && entries.some(e => e.id === 'manual-1'), null, { timeout: 15_000 });
+  await page.evaluate(() => accountingCoordinator().drain());
+  const precondition = await page.evaluate(() => ({
+    manualInPage: entries.some(e => e.id === 'manual-1' && e.tsStart === Date.UTC(2026, 6, 15, 1, 0, 0) && e.ts === Date.UTC(2026, 6, 15, 7, 0, 0)),
+    manualOnServer: !!window.__fbTest.get('rooms/uid_smoke-user/entries/e_manual-1'),
+    templateDue: Date.now() >= Date.UTC(2026, 6, 15, 8, 0, 0) && settings.templates.some(t => t.id === 'scribe' && t.autoLog && t.enabled)
+  }));
+  expect(precondition).toEqual({ manualInPage: true, manualOnServer: true, templateDue: true });
+
   const result = await page.evaluate(() => {
-    const before = entries.length;
     autoLogHeartbeatTick();
-    return { changed: entries.length !== before, autoLogIds: entries.filter(e => e.id.startsWith('tpllog_')).length };
+    return {
+      autoLogIds: entries.filter(e => e.id.startsWith('tpllog_')).length,
+      onServer: Object.keys(window.__fbTest.get('rooms/uid_smoke-user/entries') || {}).filter(k => k.startsWith('e_tpllog_')).length
+    };
   });
-  expect(result).toEqual({ changed: false, autoLogIds: 0 });
+  expect(result).toEqual({ autoLogIds: 0, onServer: 0 });
+}
+
+test('cross-midnight coverage sees a manual entry that lands entirely after midnight', async ({ page }) => {
+  // The device holds the entry and the server confirmed it.
+  await crossMidnightCoverageHeldByConfirmedEntry(page, { deviceEntries: null });
+});
+
+test('cross-midnight coverage sees a manual entry that exists only on the server (device starts empty)', async ({ page }) => {
+  // Second device / fresh sign-in / reinstall: nothing cached locally, the confirmed entry arrives by hydration.
+  await crossMidnightCoverageHeldByConfirmedEntry(page, { deviceEntries: [] });
 });
 
 test('passive browser-extension evidence does not suppress the scheduled auto-log', async ({ page }) => {
@@ -2339,10 +2378,10 @@ test('activity cleanup merges stored name variants with undo', async ({ page }) 
   await group.locator('input').fill('App Building');
   await group.getByRole('button', { name: 'Apply' }).click();
 
-  const cleaned = await page.evaluate(() => entries
+  // Apply is an accounting command: the renamed entries appear once it is applied, not synchronously with the click.
+  await expect.poll(() => page.evaluate(() => entries
     .sort((a, b) => a.id - b.id)
-    .map(e => ({ id: e.id, activity: e.activity, deleted: !!e.deleted })));
-  expect(cleaned).toEqual([
+    .map(e => ({ id: e.id, activity: e.activity, deleted: !!e.deleted })))).toEqual([
     { id: 1, activity: 'App Building', deleted: false },
     { id: 2, activity: 'App Building (Output: deploy)', deleted: false },
     { id: 3, activity: 'App Building', deleted: false },

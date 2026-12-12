@@ -72,6 +72,9 @@ async function ready(page){
     &&globalThis.getChronaSenseRoomCode?.()==='uid_alice'&&typeof _doQuickSave==='function'
     &&!!globalThis.TimeAckCore);
   await page.waitForFunction(()=>typeof _timeAckOnline!=='undefined'&&_timeAckOnline?.online===true);
+  // TASK-068: Start is refused until the account's four accounting sources are read (about 3 s after load).
+  await page.waitForFunction(()=>window._accountingSourcesSeen?.size===4);
+  await page.evaluate(()=>accountingCoordinator().drain());
 }
 
 const local=page=>page.evaluate(()=>({running,taskStartTime,blockStartTime,undo:lastUndoAction&&{label:lastUndoAction.label,type:lastUndoAction.type},

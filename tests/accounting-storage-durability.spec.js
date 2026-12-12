@@ -6,9 +6,6 @@ import { fileURLToPath } from 'node:url';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
 import { computeClosure } from '../scripts/runtime-mirror.mjs';
 import { holdEvaluates } from './accounting-retained-action.js';
-
-// Retained, polled evaluates (runner-side CDP "Execution context was destroyed"; a real navigation still fails).
-holdEvaluates(test);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
 const allowed = new Set([...computeClosure({ rootDir: root }).files, 'sw.js']);
@@ -20,6 +17,9 @@ const proofEndpoint = value => {
 };
 
 test.use({ serviceWorkers: 'block' });
+// TASK-068: Chromium can answer a pending page.evaluate with CDP -32000 'Promise was collected', which Playwright reports as
+// 'Execution context was destroyed' with no navigation (TEST_REPORT TASK-063 round 3). The held evaluate keeps each result in the page.
+holdEvaluates(test);
 test.beforeAll(async () => {
   emulator = await startEmulator();
   server = http.createServer((request, response) => {

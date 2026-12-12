@@ -5017,6 +5017,23 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Release pins (ac1fdec): web 7efd4e80…, bundle 58346c9c…, rules 93f0a774… unchanged; the same method reproduces
   5deda26's ef1898b2… / 0845aee4….
 
+## TASK-068 — M4 safety-net repair (2026-12-10, branch task-068-safety-net-repair)
+- Named failures: storage-durability whole file --workers=3 --repeat-each=20: 140/140 pass after the fix (single test 20/20 before: not
+  reproducible locally; hosted failure was the CDP "Promise was collected" artefact). planning-continuity "3 priorities fill the cap":
+  10/10 (1 worker) + 20/20 (4 workers) on 7e86d4a, already fixed by d8df843.
+- Baseline: 297 -> 227. The 12 changed specs ran --workers=3 --repeat-each=3 (341 executions): 69 baseline tests 3/3 green, 72 still red 3/3,
+  2 flaky (kept listed), 0 failures outside the baseline. Calendar token test 3/3 after the fix, plus the earlier green full-spec runs.
+- Hosted CI: workflow_dispatch run 48598925405 on c135c2f: all 16 jobs success, including "wider browser suite has no failure outside the recorded baseline" (against the reduced 227 baseline) and the release gate.
+
+## TASK-068 rework (2026-12-11, branch task-068-safety-net-repair)
+- MF-1 control: the old plan-linkage spec, test G x3: runner clock 22:00 UTC -> 3/3 fail ("Not done"); 10:00 -> 3/3 pass. Fixed spec: 22:00 3/3, 10:00 3/3.
+- 13 changed/ack-room specs, --workers=3 --repeat-each=3 (1047 executions) with the runner and browser Date shifted together (scratch preload
+  clock-shift.cjs): 22:12 real (after 18:00), 10:00 shifted, 17:45 shifted -> 0 failures outside the baseline in each; 211-214 failing executions
+  are the known-baseline tests (3/3) plus the two known-flaky plan.spec Start tests. G test 3/3 and the two C-1 tests expected-fail 3/3 in every run.
+- C-1 tests (marker removed temporarily): both reach the coverage check and fail on autoLogIds 1 / onServer 1 (expected 0/0).
+- npm test: exit 0, 2613 pass, 0 fail.
+- Hosted CI: run 48702299784 at f61c097 (03:00 UTC) FAILED the aggregate job on 3 smoke tests outside the baseline (quick-log x2, activity cleanup: each read `entries` once right after the click and raced the accounting command; not time-of-day: they pass with the runner clock at 03:00/06:00/12:00/23:30). Fixed by polling the same assertions (d1fd047). Run 48706257514 at d1fd047: success, all 16 jobs, including "wider browser suite has no failure outside the recorded baseline".
+
 ## TASK-069 · 2026-12-11 · C-1 scheduled auto-log waits for confirmed hydration (runtime b5da521)
 - Failing first: tests/c1-scheduled-autolog-coverage.spec.js, 28 cases. On 7e86d4a 24/28 FAIL: C-1 over-count in the
   empty, upgraded, stale-cache, kill-switch and offline cases (server holds manual-1 + tpllog_shift_2026-10-28);

@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addLesson, addPhase, addStep, completeStep, createLearningPlan } from '../learning-plan-model.js';
+import { ackRoom, ackReady } from './ack-room.js';
 
 // Device-Local Account Isolation V1: these stores are per account now; this spec's account is uid_plan-user.
 
@@ -81,7 +82,10 @@ async function openApp(page, { timezone = 'Etc/UTC', routines = [], plans = {}, 
       Storage.prototype.setItem = function(key, value) { if (key === 'ta3-plans:uid_plan-user') throw new Error('Plan quota exceeded'); return set.call(this, key, value); };
     }
   }, { timezone, routines, plans, learningPlans, now: NOW, failPlanWrite, deviceId });
+  // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
+  await ackRoom(page, { uid: 'plan-user', entries: [] });
   await page.goto(appUrl);
+  await ackReady(page);
   await page.waitForFunction(() => typeof openPlanTomorrow === 'function' && typeof getPlanTomorrowAppContext === 'function');
   await expect(page.locator('#signin-overlay')).toBeHidden();
   await page.evaluate(() => openPlanTomorrow());

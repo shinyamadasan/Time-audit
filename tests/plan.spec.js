@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import http from 'node:http';
+import { ackRoom, ackReady, plansAtPageClock } from './ack-room.js';
 
 let APP_URL;
 let appServer;
@@ -130,8 +131,11 @@ async function openApp(page, { entries = [], plans = {}, reviews = {}, settings 
     localStorage.setItem('ta3-plans:uid_plan-user', JSON.stringify(plans));
     localStorage.setItem('ta3-reviews', JSON.stringify(reviews));
     localStorage.setItem('ta3-test-seeded', '1');
-  }, { entries, plans, reviews, settings: baseSettings(settings), nowTs });
+  }, { entries, plans: plansAtPageClock(plans, nowTs), reviews, settings: baseSettings(settings), nowTs });
+  // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
+  await ackRoom(page, { uid: 'plan-user', entries: entries });
   await page.goto(APP_URL);
+  await ackReady(page);
   await page.waitForFunction(() => typeof window.renderTodayPlan === 'function' && typeof window.openPlanTomorrow === 'function');
   await page.evaluate(() => { document.getElementById('today-commitments').hidden = false; });
   await expect(page.locator('#signin-overlay')).toBeHidden();

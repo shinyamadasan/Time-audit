@@ -8,6 +8,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ackRoom, ackReady } from './ack-room.js';
 
 // Device-Local Account Isolation V1: these stores are per account now; this spec's account is uid_rr-user.
 
@@ -74,7 +75,10 @@ async function openApp(page, { timezone = 'Etc/UTC', entries = [], reviews = {},
     localStorage.setItem('ta3-daily-routines-v1:uid_rr-user', JSON.stringify({ schemaVersion: 1, timezone, routines: [], manual: {}, links: {}, focus: {}, skips: {} }));
     if (coarse) localStorage.setItem('ta3-coarse-life-evidence-v1:uid_rr-user', JSON.stringify(coarse));
   }, { timezone, entries, reviews, coarse, now, suppressSleep });
+  // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
+  await ackRoom(page, { uid: 'rr-user', entries: entries });
   await page.goto(appUrl);
+  await ackReady(page);
   await page.waitForFunction(() => typeof openReview === 'function' && typeof renderCoarseEvidenceList === 'function');
   await expect(page.locator('#signin-overlay')).toBeHidden();
 }

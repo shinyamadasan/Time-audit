@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ackRoom, ackReady } from './ack-room.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(ROOT, '..');
@@ -66,7 +67,10 @@ async function openApp(page, { timezone = 'Etc/UTC', entries = [] } = {}) {
     localStorage.setItem('ta3-plans:uid_cle-user', '{}');
     localStorage.setItem('ta3-daily-routines-v1', JSON.stringify({ schemaVersion: 1, timezone, routines: [], manual: {}, links: {}, focus: {}, skips: {} }));
   }, { timezone, entries, now: NOW });
+  // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
+  await ackRoom(page, { uid: 'cle-user', entries: entries });
   await page.goto(appUrl);
+  await ackReady(page);
   await page.waitForFunction(() => typeof openReview === 'function' && typeof renderCoarseEvidenceList === 'function');
   await expect(page.locator('#signin-overlay')).toBeHidden();
 }

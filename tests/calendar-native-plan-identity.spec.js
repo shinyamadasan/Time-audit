@@ -11,6 +11,7 @@ import { openMyDayTools } from './my-day-tools.mjs';
 import { test, expect } from '@playwright/test';
 import { revealAgendaItem } from './agenda-actions.js';
 import fs from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,7 +26,10 @@ const ROOM = 'uid_account-a';
 const at = (date, hhmm) => Date.parse(`${date}T${hhmm}:00+08:00`);
 const SUN = '2026-09-27';
 const MON = '2026-09-28';
-const TOKEN = '20261028-task039-accounting-hazards-v1';
+// TASK-068: the ONE release token is whatever index.html declares. It was a hard-coded constant that went stale at every release
+// (the last two: task063, task064); the test's claim is that the meta, the import map and every loaded module agree, and that
+// each is loaded once. That a release uses a NEW token is pinned in personal-day-boundary-web-runtime.test.js (CURRENT_RELEASE).
+const TOKEN = readFileSync(path.join(APP_ROOT, 'index.html'), 'utf8').match(/<meta name="pdb-release" content="([^"]+)"/)?.[1];
 
 const BOUNDARY_ID = 'r-1800';
 const boundaryStore = () => JSON.stringify({ schemaVersion: 1, revisions: {
@@ -942,7 +946,12 @@ test('release generation: the meta, the import map and every loaded calendar/pla
   await openApp(page, { now: at(SUN, '11:00') });
   const seen = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name).filter(url => /(calendar-plan|plan-authority|plan-by-deadline|personal-day-boundary-live|operational-plan)[^/]*\.js/.test(url)));
   expect(seen.length).toBeGreaterThanOrEqual(8);
-  for (const url of seen) expect(url).toContain(`?v=${TOKEN}`);
+  // TASK-068: only the governed group (the import map's modules) moves with the release token. A file outside the map, such as
+  // plan-by-deadline-ui.js, keeps the token of its last change (see the CURRENT_RELEASE comment in personal-day-boundary-web-runtime.test.js).
+  const governed = new Set(await page.evaluate(() => Object.keys(JSON.parse(document.querySelector('script[type="importmap"]').textContent).imports).map(key => key.replace('./', ''))));
+  const governedSeen = seen.filter(url => governed.has(new URL(url).pathname.slice(1)));
+  expect(governedSeen.length).toBeGreaterThanOrEqual(8);
+  for (const url of governedSeen) expect(url).toContain(`?v=${TOKEN}`);
   expect(new Set(seen).size).toBe(seen.length);
   expect(await page.evaluate(() => document.querySelector('meta[name="pdb-release"]').content)).toBe(TOKEN);
   for (const file of ['calendar-plan-model.js', 'calendar-plan-repository.js', 'calendar-plan-sync.js', 'calendar-plan-live.js', 'calendar-plan-ui.js']) {
