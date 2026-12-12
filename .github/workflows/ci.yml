@@ -117,8 +117,11 @@ env:
   # TASK-072 (a14a30c): index.html only (Undo never loses session time; Log past block window), root and www/; no ?v=
   # change (no versioned script changed); was web 5e7bf729..., bundle 2e32daaf... at 056e4db (same method reproduces
   # both). Rules unchanged.
-  RELEASE_WEB_TREE: 469c4dcac0ff839c39dd860e69028242625c011d49f1995aff508814fc66c9c2
-  RELEASE_BUNDLE_TREE: 3db2d08ce8ceb9b5cccdf3b6ae2cd62a169d4cb1d59ccad0bf95ef790586ca1c
+  # TASK-073 (ab50a83): index.html only (edit to equal times refused; take-back Undo refused before queueing; abandoned
+  # scheduled slot offered once), root and www/; no ?v= change (no versioned script changed); was web 469c4dca..., bundle
+  # 3db2d08c... at cdac4f7 (same method reproduces both). Rules unchanged. On release-rc1 recompute from the merged bytes.
+  RELEASE_WEB_TREE: 0743e654938df6efc98c55a8261a8d40a6905f282e1dfbe3a3d8fdba33ef5c50
+  RELEASE_BUNDLE_TREE: fba5506558d06e6a451ff76e34a1ad1f365dfaca25bc4006db01d9a309c51507
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
