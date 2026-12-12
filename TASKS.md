@@ -4283,7 +4283,7 @@ verification:
 gate: `done`-eligible on its own (an unused pure module), but held as `approved` with TASK-075/076 per the audit.
 
 ### TASK-075 - Execution Review Log P0: rules for uid_<uid>/executionReviews
-status: codex
+status: review
 owner: codex
 source: owner-direct (same owner message 2026-12-13; audit sec. 4.3, sec. 4.7, sec. 11 TASK-075)
 priority: P0
@@ -4300,13 +4300,24 @@ files:
   scripts/firebase-rules-builder.mjs, generated firebase.rules.json, firebase-rules.test.js,
   firebase-rules-emulator.test.js, firebase-rules-mutation.test.js, fence-rules-fixtures.js.
 acceptance:
-  - [ ] AT11 (owner read OK; partner read denied; ordinary owner token write denied; other user denied; second
+  - [x] AT11 (owner read OK; partner read denied; ordinary owner token write denied; other user denied; second
         allowlisted user isolated) and the AT5 concurrency half (two concurrent n+1 writes: exactly one commits).
-  - [ ] Every new named predicate is killed by its mutation; the rules diff is limited to the new node + PREDICATES.
+  - [x] Every new named predicate is killed by its mutation; the rules diff is limited to the new node + PREDICATES.
 constraints:
   - Additive only; no existing rule changes. Serialize rules merges with L0 (rebase + regenerate).
 verification:
   - npm run check:firebase-rules; npm run test:fence (Java).
+built: 5b9cff2 (rules + tests), a72f7d6 (accounting-capability.js rulesSha256 re-paired, root + www/), df7de3b (CI pins),
+  a9c7b6c (shapes without per-field regexes: emulator heap, see DECISIONS #57), 2fbae07 (pin), 0fbeab8 (CI pins),
+  stacked on TASK-074 b7b969b. 17 named predicates (DECISIONS #57): reviewOwnerRead, reviewOwnerWrite, reviewActionKind,
+  reviewTargetBinding, reviewActionIdBinding, reviewDateKey, reviewRevisionNext, reviewRevisionLinked, reviewRevisionBinding,
+  reviewRevisionCreateOnly, reviewSummaryLinked, reviewSummaryBinding, reviewIndexLinked, reviewSeriesLinked, reviewNoDelete,
+  reviewClosedShape, reviewSizeBound. Token for TASK-076: { chronasenseActionId, chronasenseActionKind: 'execution_review',
+  chronasenseActionTarget: <date> }, provenance.actionId = chronasenseActionId. Rules without the node = 93f0a774... (additive).
+  ARCHITECT NOTE: the rules hash is pinned inside a served file (accounting-capability.js), so the rules change moves the web
+  and bundle pins (2094fc2a... / 5c447226...; rules 7d483e41...). The audit assumed no served-file change (AT15); the only
+  served byte is that never-compared constant. Rules deploy needs owner approval and should ship with/after that web build.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261213-task075/BUILD_EVIDENCE.md.
 gate: `approved` (red zone: rules/security).
 
 ### TASK-076 - Execution Review Log P0: Functions commands and queries

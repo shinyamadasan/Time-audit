@@ -5389,3 +5389,49 @@ result:
   - no served-file diff.
 - Hosted CI run 49038850923 (workflow_dispatch, 17aa26c): 16/16 jobs green on the first attempt.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task074/BUILD_EVIDENCE.md (Rework 1).
+
+## TASK-075 · 2026-12-13 · Execution Review Log P0: rules for uid_<uid>/executionReviews (5b9cff2, a72f7d6, df7de3b, a9c7b6c, 2fbae07, 0fbeab8)
+- New tests:
+  - `firebase-rules-emulator.test.js` (real RTDB emulator), 8 cases: AT11 reads (owner app + backend token read;
+    reciprocal partner, other user, other user's review token and unauthenticated denied on every subpath; /shared
+    partner grant unchanged; key-range summaries read); AT11 writes (11 refused credentials: ordinary owner token,
+    unauthenticated, other user, the second allowlisted user's review token, kind-less action token, plan_create,
+    plan_move, kind without id, no target, other date, other action id — nothing written; the exact token commits;
+    second-user isolation both ways); the review token writes nothing outside the node (Day Review, timer, settings,
+    api1_ item, capture, shared/public/partnerUid/pairCode, nudge cleanup); AT5 revision rules (second r1, skipped
+    revision, head without copy, head without summary, copy alone, summary alone, index alone, r1 overwrite all refused;
+    r2 commits with the dropped task's index entry nulled and r1 byte-identical; r2 replay refused); AT5 concurrency (two
+    concurrent first saves and two concurrent corrections from one base: exactly one commits each time, the stored
+    head, copy and summary are the winner's); no delete / no parent overwrite; 17 malformed shapes refused and the
+    r1..r20 chain committed with r21 refused; a model-maximal review (every count and text cap, Unicode) commits.
+  - `firebase-rules-mutation.test.js`: 17 new attacks, each refused by the real rules and accepted by its mutant.
+  - `firebase-rules.test.js` (targaryen, npm test): additive-only hash, owner-only read + record-level writes only,
+    reads/writes matrix.
+- All runs one at a time, TMP/TEMP=D:/t, base b7b969b:
+  - `npm test`: exit 0, 2778 node:test passes, 0 fail (TASK-074's 2775 + 3).
+  - Rules CI set (firebase-rules-emulator, task-completion-emulator, nudge-rules-emulator, partner-plan-update-emulator,
+    time-ack, scripts/verify-installed-rules): 160/160. Tombstone suite via ci-node-superseded: exit 0 (the 4 listed
+    superseded cases). Fence SDK (brain-dump-fence-sdk, online-planner-sdk): 23/23; entry-reliability-sdk via
+    ci-node-superseded: exit 0 (its 5 listed superseded cases). Mutation: 60/60.
+  - `npm run check:firebase-rules`, functions-shared parity, www parity (114-file closure): OK. Lint: 0 errors /
+    173 warnings (unchanged; the changed files are not in the lint list).
+  - Pins (D:/t/pins.mjs): b7b969b web 759da265…, bundle d8b3b236…, rules 93f0a774… (= ci.yml before); 5b9cff2 same
+    web/bundle, rules 2a4a03ba…; a72f7d6 web 5eb23f00…, bundle c9add798…, rules 2a4a03ba….
+- Found while building (reported, DECISIONS #57): the rules hash is pinned in the served accounting-capability.js, so any
+  rules change moves the web/bundle pins; the audit's AT15 "web pins unchanged" cannot hold for TASK-075.
+- Hosted CI run 49034159803 (df7de3b): FAILED, attempt 1 and 2, only "Required / accounting suite (shard 2/3)":
+  tests/accounting-staged-effects.spec.js:585 (bob: qualified writer clear-today ... repairs it once after reload)
+  timed out (30 s) as test ~167 of the shard both times; 6/6 locally in ~4 s. Not a flake: measured retained RTDB
+  emulator heap per namespace (jcmd GC.run + GC.heap_info, 80 namespaces): released rules 8.46 MB, 5b9cff2 rules
+  23.32 MB; micro-benchmarks: a `.matches()` regex costs ~260 KB per namespace whatever its pattern, a plain predicate
+  ~3-5 KB. ~4 GB / 23.3 MB ≈ 172 namespaces. Fixed in a9c7b6c (DECISIONS #57): 39 -> 3 regexes, 10.00 MB per namespace.
+- After a9c7b6c/2fbae07/0fbeab8 (one at a time, TMP/TEMP=D:/t):
+  - firebase-rules.test.js 29/29; TASK-075 emulator cases 8/8 (the shape case now also refuses a leading-zero, a
+    digit-and-letter and a signed list key, the 1001st coverage id, a 21st root cause, 24:00, an unprefixed actor, a
+    42-character hash, a non-slug series key, and a non-calendar date key 2026-02-30 even with a token for it).
+  - `npm test`: exit 0, 2778 passes, 0 fail. Lint 0 errors / 173 warnings (unchanged). www parity (114 files) OK.
+    `check:firebase-rules` OK.
+  - Rules emulator files: 163/167, the 4 failures exactly the listed superseded tombstone cases; tombstone and
+    entry-reliability superseded runners exit 0; fence SDK 23/23; mutation 60/60 (all 17 TASK-075 mutants killed).
+  - Pins (D:/t/pins.mjs) at 0fbeab8: web 2094fc2a…, bundle 5c447226…, rules 7d483e41… (= ci.yml).
+- Hosted CI run CI_RUN (0fbeab8): CI_RESULT.
