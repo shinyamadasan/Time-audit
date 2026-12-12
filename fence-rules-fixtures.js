@@ -139,9 +139,10 @@ export async function reviewWrite({ previous = null, review, date = REVIEW_DATE,
   const model = await import('./execution-review-model.js');
   const normalized = model.validateReviewInput({ date, timezone: 'Asia/Manila', nowMs, review: review ?? sampleReview({ date }), approval: { approvedByUser: true, approvedVia: 'conversation' } });
   const snapshots = new Map(normalized.facts.tasks.map(task => [model.occurrenceKey(task.occurrence),
-    { task: `Title of ${task.occurrence.itemId}`, kind: 'task', when: '09:00', whenDayOffset: 0, whenTz: 'Asia/Manila', durationMinutes: 90, done: false, planState: 'present' }]));
+    { task: `Title of ${task.occurrence.itemId.slice(-60)}`, kind: 'task', when: '09:00', whenDayOffset: 0, whenTz: 'Asia/Manila', durationMinutes: 90, done: false, planState: 'present' }]));
   const head = await model.buildReviewHead({
-    review: normalized, snapshots, planItems: [...normalized.facts.tasks.map(task => ({ itemId: task.occurrence.itemId, done: false })), { itemId: 'p_unreviewed', done: false }],
+    review: normalized, snapshots,
+    planItems: [...normalized.facts.tasks.map(task => task.occurrence.itemId), ...(normalized.facts.unknownItemIds || []), 'p_unreviewed'].map(itemId => ({ itemId, done: false })),
     revision: previous ? previous.revision + 1 : 1, previousHead: previous, correctionNote: previous ? correctionNote : null,
     provenance: { sourceKind: 'chatgpt_plugin', actorRef: 'actor1:test', actionId, capturedAt: '2026-12-12T16:40:12.000Z' }, nowMs,
   });

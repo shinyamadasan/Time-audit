@@ -503,11 +503,14 @@ export function buildRules({ without = [] } = {}) {
     };
     const withKey = (node, keyCheck) => ({ ...node, '.validate': `${keyCheck} && ${group(node['.validate'])}` });
 
+    // ITEM: a plan item id, which a legacy carry chain may lengthen to the model's LIMITS.chainedItemId (TASK-074 Rework 1).
+    const ITEM = str(1024);
     const ID = str(200), WORD = str(40), SHORT = str(300), MINUTES = int(0, 1440), INSTANT = str(40), TIME_MS = int(1, 8640000000000000);
     const STATE = `${N}.val() === 'incomplete' || ${N}.val() === 'complete'`;
     const causes = name => list(20, WORD, name);
     const head = () => object({
       schemaVersion: `${N}.val() === 1`,
+      rootCauseVocabularyVersion: int(1),
       date: DATE_TEXT,
       timezone: `${N}.isString() && ${V}.length >= 1 && !${V}.contains(' ')${sized ? ` && ${V}.length <= 64` : ''}`,
       revision: int(1, REVIEW_MAX_REVISION),
@@ -528,13 +531,13 @@ export function buildRules({ without = [] } = {}) {
           actualWakeAt: INSTANT,
         }),
         wakeToPriority: object({ minutes: MINUTES, basis: WORD }, ['minutes', 'basis']),
-        mainPriority: object({ ref: object({ store: WORD, targetId: ID, itemId: ID }, ['store', 'targetId', 'itemId']), title: str(200), status: WORD, note: SHORT }, ['status']),
+        mainPriority: object({ ref: object({ store: WORD, targetId: ID, itemId: ITEM }, ['store', 'targetId', 'itemId']), title: str(200), status: WORD, note: SHORT }, ['status']),
         reflection: str(2000),
         obstacles: list(10, SHORT, '$obstacle'),
         correctiveActions: list(10, SHORT, '$correctiveAction'),
         completeness: WORD,
         tasks: list(30, object({
-          occurrence: object({ store: WORD, targetId: ID, itemId: ID, planDate: DATE_TEXT }, ['store', 'targetId', 'itemId', 'planDate']),
+          occurrence: object({ store: WORD, targetId: ID, itemId: ITEM, planDate: DATE_TEXT }, ['store', 'targetId', 'itemId', 'planDate']),
           seriesKey: SLUG,
           status: WORD,
           scheduledOutcome: SHORT,
@@ -548,26 +551,27 @@ export function buildRules({ without = [] } = {}) {
           taskKey: TASK_KEY,
           snapshot: object({
             title: str(300), kind: ID, when: ID, whenDayOffset: `${N}.isNumber() && ${N}.val() % 1 === 0`, whenTz: ID, plannedMinutes: int(0),
-            planState: WORD, planDone: `${N}.isBoolean()`, movedToDayId: ID, carriedFromId: ID, carriedFromDayId: ID,
+            planState: WORD, planDone: `${N}.isBoolean()`, movedToDayId: ID, carriedFromId: ITEM, carriedFromDayId: ID,
           }, ['title', 'planState']),
         }, ['occurrence', 'status', 'taskKey', 'snapshot']), '$task'),
         unplanned: list(20, object({ id: prefixed('u1_', 39), title: str(200), actualMinutes: MINUTES, note: SHORT }, ['id', 'title']), '$unplanned'),
+        unknownItemIds: list(120, ITEM, '$unknownItem'),
       }),
       ai: object({
         summary: str(2000),
-        taskInterpretations: list(30, object({ itemId: ID, suggestedRootCauses: causes('$suggestedRootCause'), interpretation: str(600) }, ['itemId']), '$interpretation'),
+        taskInterpretations: list(30, object({ itemId: ITEM, suggestedRootCauses: causes('$suggestedRootCause'), interpretation: str(600) }, ['itemId']), '$interpretation'),
         recommendations: list(10, SHORT, '$recommendation'),
       }),
       coverage: object({
         planItemCount: int(0), reviewedCount: int(0),
-        unreviewedItemIds: list(1000, ID, '$unreviewed'),
-        planDisagreements: list(1000, object({ itemId: ID, plan: WORD, review: WORD }, ['itemId', 'plan', 'review']), '$disagreement'),
+        unreviewedItemIds: list(1000, ITEM, '$unreviewed'),
+        planDisagreements: list(1000, object({ itemId: ITEM, plan: WORD, review: WORD }, ['itemId', 'plan', 'review']), '$disagreement'),
       }, ['planItemCount', 'reviewedCount']),
       reviewState: STATE,
       derived: object({ actualWakeLocal: str(20), actualBedtimeLocal: str(20) }),
       correction: object({ note: str(600), previousRevision: int(1, REVIEW_MAX_REVISION - 1), previousRevisionToken: str(60) }, ['note', 'previousRevision', 'previousRevisionToken']),
       emptyLists: list(100, str(100), '$emptyList'),
-    }, ['schemaVersion', 'date', 'timezone', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'approval', 'coverage', 'reviewState']);
+    }, ['schemaVersion', 'rootCauseVocabularyVersion', 'date', 'timezone', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'approval', 'coverage', 'reviewState']);
     // The immutable revision copy: the same top level and scalars as the head, its nested content only as objects. It is
     // create-only and carries the same revision token and content hash as the fully validated head written in the SAME
     // update, so repeating the deep shape here would only double the per-namespace rules cost (the emulator holds every
@@ -591,10 +595,10 @@ export function buildRules({ without = [] } = {}) {
       updatedAt: TIME_MS,
     }, ['date', 'revision', 'revisionToken', 'reviewState', 'counts', 'updatedAt']);
     const taskEntry = () => object({
-      revision: int(1, REVIEW_MAX_REVISION), targetId: ID, itemId: ID, title: str(300), status: WORD, rootCauses: causes('$rootCause'), userReason: str(600),
+      revision: int(1, REVIEW_MAX_REVISION), targetId: ID, itemId: ITEM, title: str(300), status: WORD, rootCauses: causes('$rootCause'), userReason: str(600),
       seriesKey: SLUG,
     }, ['revision', 'targetId', 'itemId', 'status']);
-    const seriesEntry = () => object({ revision: int(1, REVIEW_MAX_REVISION), itemId: ID, status: WORD }, ['revision', 'itemId', 'status']);
+    const seriesEntry = () => object({ revision: int(1, REVIEW_MAX_REVISION), itemId: ITEM, status: WORD }, ['revision', 'itemId', 'status']);
 
     // The head for this rule's $date: as stored before the update (root) and in the merged new state (newData, `depth`
     // levels below executionReviews).
