@@ -6961,7 +6961,7 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
     echo bound, known limits 4-5); TASKS.md TASK-074 owner (N7) + Rework 1 acceptance.
 
 ## TASK-075 · 2026-12-13 · Execution Review Log P0: rules for uid_<uid>/executionReviews (owner-direct, red zone)
-- 5b9cff2 (rules + tests; no served file, Functions, Worker or storage change):
+- 99485fb (rules + tests; no served file, Functions, Worker or storage change):
   - `scripts/firebase-rules-builder.mjs` `executionReviewRules()` + 17 named predicates in `PREDICATES`; generated
     `firebase.rules.json` gains `rules.$userNode.executionReviews` (days, summaries, revisions, taskIndex, seriesIndex).
     Additive only: without the node the output is byte-identical to the released rules 93f0a774….
@@ -6972,16 +6972,22 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
     Closed, bounded shapes = the model's LIMITS (revision cap 20).
   - `fence-rules-fixtures.js`: `reviewToken`, `reviewWrite` (the real TASK-074 model's multi-path patch),
     `sampleReview`, `reviewsAt`. Tests: 8 emulator cases, 17 mutation attacks, 3 static cases.
-- a72f7d6: `accounting-capability.js` (root and www/) `CAPABILITY.rulesSha256` 93f0a774… -> 2a4a03ba… (the
+- f00a41b: `accounting-capability.js` (root and www/) `CAPABILITY.rulesSha256` 93f0a774… -> 2a4a03ba… (the
   capability pins its paired rules; never compared at runtime). This is the only served byte that changed.
-- df7de3b: `.github/workflows/ci.yml` RELEASE_RULES_SHA256 2a4a03ba…, RELEASE_WEB_TREE 5eb23f00…, RELEASE_BUNDLE_TREE
+- 9230f48: `.github/workflows/ci.yml` RELEASE_RULES_SHA256 2a4a03ba…, RELEASE_WEB_TREE 5eb23f00…, RELEASE_BUNDLE_TREE
   c9add798… (D:/t/pins.mjs; reproduces the old pins at b7b969b). Counts unchanged.
-- a9c7b6c (fix after hosted run 49034159803 failed accounting shard 2/3 at test ~167, twice): the emulator keeps every
+- 92a981d (fix after hosted run 49034159803 failed accounting shard 2/3 at test ~167, twice): the emulator keeps every
   compiled rule per namespace (~260 KB per `.matches()` regex, ~3 KB per plain predicate) and the node had 39 regexes
   (23.3 MB per namespace, 8.5 MB before; a ~264-test shard fills the ~4 GB heap). Field formats are now prefix + exact
   length, digit-only list keys (replace()/string order) and bounded text; regexes remain only on the head's $date and
   the taskIndex/seriesIndex keys; the revision copy keeps the head's top level and scalars, nested content as objects.
   10.0 MB per namespace. +10 emulator shape cases for the regex-free checks and a non-calendar date key.
-- 2fbae07: `CAPABILITY.rulesSha256` -> 7d483e41…. 0fbeab8: CI pins RELEASE_RULES_SHA256 7d483e41…, RELEASE_WEB_TREE
+- 9b896f2: `CAPABILITY.rulesSha256` -> 7d483e41…. ed30dcd: CI pins RELEASE_RULES_SHA256 7d483e41…, RELEASE_WEB_TREE
   2094fc2a…, RELEASE_BUNDLE_TREE 5c447226… (D:/t/pins.mjs).
-- Docs: TASKS.md TASK-075 (review), DECISIONS #57, CODEMAP (TASK-074 section, rules bullet). Stacked on TASK-074 b7b969b.
+- Rebased onto TASK-074 Rework 1 (73d29f2; pre-rebase SHAs 5b9cff2/a72f7d6/df7de3b/a9c7b6c/2fbae07/0fbeab8 are the
+  commits above). 721dabf: the head requires `rootCauseVocabularyVersion` (integer >= 1) and accepts
+  `facts.unknownItemIds` (<= 120 ids); plan item ids (occurrence, main priority ref, snapshot carriedFromId, AI
+  interpretations, coverage lists, index entries) bounded at LIMITS.chainedItemId 1024; fixtures build planItems from
+  the unknown ids; maximal review with 120 unknown ids and a 1024-character carry chain; 3 new refused shapes.
+  11a3ecf: `rulesSha256` -> 10c7f21f…. 7473a7e: CI pins rules 10c7f21f…, web 36374911…, bundle 31f25898….
+- Docs: TASKS.md TASK-075 (review), DECISIONS #57, CODEMAP (TASK-074 section, rules bullet). Stacked on TASK-074 73d29f2 (rebased from b7b969b).

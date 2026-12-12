@@ -5390,7 +5390,7 @@ result:
 - Hosted CI run 49038850923 (workflow_dispatch, 17aa26c): 16/16 jobs green on the first attempt.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task074/BUILD_EVIDENCE.md (Rework 1).
 
-## TASK-075 · 2026-12-13 · Execution Review Log P0: rules for uid_<uid>/executionReviews (5b9cff2, a72f7d6, df7de3b, a9c7b6c, 2fbae07, 0fbeab8)
+## TASK-075 · 2026-12-13 · Execution Review Log P0: rules for uid_<uid>/executionReviews (99485fb, f00a41b, 9230f48, 92a981d, 9b896f2, ed30dcd)
 - New tests:
   - `firebase-rules-emulator.test.js` (real RTDB emulator), 8 cases: AT11 reads (owner app + backend token read;
     reciprocal partner, other user, other user's review token and unauthenticated denied on every subpath; /shared
@@ -5415,17 +5415,17 @@ result:
     ci-node-superseded: exit 0 (its 5 listed superseded cases). Mutation: 60/60.
   - `npm run check:firebase-rules`, functions-shared parity, www parity (114-file closure): OK. Lint: 0 errors /
     173 warnings (unchanged; the changed files are not in the lint list).
-  - Pins (D:/t/pins.mjs): b7b969b web 759da265…, bundle d8b3b236…, rules 93f0a774… (= ci.yml before); 5b9cff2 same
-    web/bundle, rules 2a4a03ba…; a72f7d6 web 5eb23f00…, bundle c9add798…, rules 2a4a03ba….
+  - Pins (D:/t/pins.mjs): b7b969b web 759da265…, bundle d8b3b236…, rules 93f0a774… (= ci.yml before); 99485fb same
+    web/bundle, rules 2a4a03ba…; f00a41b web 5eb23f00…, bundle c9add798…, rules 2a4a03ba….
 - Found while building (reported, DECISIONS #57): the rules hash is pinned in the served accounting-capability.js, so any
   rules change moves the web/bundle pins; the audit's AT15 "web pins unchanged" cannot hold for TASK-075.
-- Hosted CI run 49034159803 (df7de3b): FAILED, attempt 1 and 2, only "Required / accounting suite (shard 2/3)":
+- Hosted CI run 49034159803 (pre-rebase df7de3b = 9230f48): FAILED, attempt 1 and 2, only "Required / accounting suite (shard 2/3)":
   tests/accounting-staged-effects.spec.js:585 (bob: qualified writer clear-today ... repairs it once after reload)
   timed out (30 s) as test ~167 of the shard both times; 6/6 locally in ~4 s. Not a flake: measured retained RTDB
-  emulator heap per namespace (jcmd GC.run + GC.heap_info, 80 namespaces): released rules 8.46 MB, 5b9cff2 rules
+  emulator heap per namespace (jcmd GC.run + GC.heap_info, 80 namespaces): released rules 8.46 MB, 99485fb rules
   23.32 MB; micro-benchmarks: a `.matches()` regex costs ~260 KB per namespace whatever its pattern, a plain predicate
-  ~3-5 KB. ~4 GB / 23.3 MB ≈ 172 namespaces. Fixed in a9c7b6c (DECISIONS #57): 39 -> 3 regexes, 10.00 MB per namespace.
-- After a9c7b6c/2fbae07/0fbeab8 (one at a time, TMP/TEMP=D:/t):
+  ~3-5 KB. ~4 GB / 23.3 MB ≈ 172 namespaces. Fixed in 92a981d (DECISIONS #57): 39 -> 3 regexes, 10.00 MB per namespace.
+- After 92a981d/9b896f2/ed30dcd (one at a time, TMP/TEMP=D:/t):
   - firebase-rules.test.js 29/29; TASK-075 emulator cases 8/8 (the shape case now also refuses a leading-zero, a
     digit-and-letter and a signed list key, the 1001st coverage id, a 21st root cause, 24:00, an unprefixed actor, a
     42-character hash, a non-slug series key, and a non-calendar date key 2026-02-30 even with a token for it).
@@ -5433,5 +5433,15 @@ result:
     `check:firebase-rules` OK.
   - Rules emulator files: 163/167, the 4 failures exactly the listed superseded tombstone cases; tombstone and
     entry-reliability superseded runners exit 0; fence SDK 23/23; mutation 60/60 (all 17 TASK-075 mutants killed).
-  - Pins (D:/t/pins.mjs) at 0fbeab8: web 2094fc2a…, bundle 5c447226…, rules 7d483e41… (= ci.yml).
-- Hosted CI run CI_RUN (0fbeab8): CI_RESULT.
+  - Pins (D:/t/pins.mjs) at ed30dcd: web 2094fc2a…, bundle 5c447226…, rules 7d483e41… (= ci.yml).
+- Hosted CI run 49040234827 (pre-rebase 0fbeab8 = ed30dcd): success, every job including accounting shard 2/3 — the
+  heap fix confirmed.
+- Rebased onto TASK-074 Rework 1 73d29f2 (base pins = b7b969b's) + 721dabf/11a3ecf/7473a7e, one at a time:
+  - firebase-rules.test.js 29/29; TASK-075 emulator 8/8 (maximal review now with 120 unknown item ids and a
+    1024-character carry chain; refused: missing rootCauseVocabularyVersion, 121st unknown item, 1025-character id).
+  - Mutation 60/60. Retained emulator heap 10.01 MB per namespace.
+  - `npm test`: exit 0, 2787 passes, 0 fail (TASK-074 Rework 1's 2784 + 3). Lint 0 errors / 173 warnings. www parity OK.
+    `check:firebase-rules` OK.
+  - Rules CI set 160/160; tombstone and entry-reliability superseded runners exit 0; fence SDK 23/23.
+  - Pins at 7473a7e: web 36374911…, bundle 31f25898…, rules 10c7f21f… (= ci.yml).
+- Hosted CI run CI_RUN (7473a7e+docs): CI_RESULT.
