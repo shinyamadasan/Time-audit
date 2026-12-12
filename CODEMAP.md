@@ -38,6 +38,31 @@
   The app publisher is unchanged; its `.set()` removes planUpdate. Tests: `partner-plan-update-model.test.js`,
   `functions/test/partner-plan-update.test.js`, `partner-plan-update-emulator.test.js`, household spec TASK-067 case.
 
+## TASK-074 Execution Review Log (P0) — shared model
+
+Spec: `D:/ChronaSenseResearch/EXECUTION_REVIEW_LOG_AUDIT_20261213.md`; DECISIONS #56. NOT loaded by the app (no served
+file references it; zero startup cost). Data path (written by TASK-076 only): top-level `uid_<uid>/executionReviews/`
+(`days/<date>`, `summaries/<date>`, `revisions/<date>/r<n>`, `taskIndex/<taskKey>/<date>`,
+`seriesIndex/<seriesKey>/<date>/<taskKey>`), never inside `rooms/`.
+- **`execution-review-model.js` (NEW, pure ES module, no Firebase/DOM/clock; mirrored to `functions/shared/` by
+  `scripts/functions-shared.mjs`; imports `plan-tomorrow-model.js`, `plan-item-origin.js`,
+  `personal-day-boundary-model.js`)**:
+  - Validation: `validateReviewInput` (facts / ai / approval; explicit nulls; canonical order; byte cap),
+    `validateReviewDate`, `validateDateRange`, `validateCorrectionNote`, `parseOffsetInstant`, `localDateTimeOf`,
+    `normalizeSeriesKey`, `normalizeHistoryLimit`.
+  - Identity + hashing: `canonicalJson` (RFC 8785 = `functions/src/canonical-json.js`), `canonicalByteLength`,
+    `canonicalReviewContent`, `canonicalReviewHash`, `revisionToken`, `parseRevisionToken`, `rootItemIdOf`,
+    `taskKeyFor`, `occurrenceKey`.
+  - Record: `normalizeTaskSnapshot`, `computeCoverage`, `deriveReviewState`, `buildReviewHead`, `projectSummary`,
+    `projectTaskIndex`, `projectSeriesIndex`, `buildReviewPatch`, `headMatches`.
+  - Wire: `pruneForWire`, `headToWire`, `normalizeWire`, `unknownFactFields`, `normalizeSummaryWire`.
+  - Decisions + reads: `decideSave`, `decideCorrection`, `summarizeRange`, `taskHistoryPage`.
+  - Errors: `ExecutionReviewError`, `isExecutionReviewError`, `EXECUTION_REVIEW_ERROR_CODES`. Constants:
+    `TASK_STATUSES`, `ROOT_CAUSES` (v1), `DISPOSITION_KINDS`, `COMPLETENESS_VALUES`, `PLAN_STATES`, `REVIEW_STATES`,
+    `LIMITS`, `SERIES_KEY_RE`, `TASK_KEY_RE`, `REVISION_TOKEN_RE`, `UNPLANNED_ID_RE`, `EXECUTION_REVIEW_ROOT`,
+    `DEFAULT_REVIEW_TIMEZONE`.
+- Tests: `execution-review-model.test.js` (npm test); `npm-test-wiring.test.js` TASK-074 case.
+
 ## TASK-065 self-recovering timer commands (M2)
 
 Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill switch: localStorage

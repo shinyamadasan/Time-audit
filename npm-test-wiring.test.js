@@ -106,3 +106,11 @@ test('CI runs the Firebase fence suites as a required, non-skippable gate', () =
   assert.match(provision, /EMULATOR_VERSION = '4\.11\.2'/);
   assert.match(provision, /EMULATOR_SHA256 = '[0-9a-f]{64}'/);
 });
+
+test('TASK-074: the execution review model is wired everywhere: shared package, lint, tests — and never served', async () => {
+  const { SHARED_FILES } = await import('./scripts/functions-shared.mjs');
+  assert.ok(SHARED_FILES.includes('execution-review-model.js'), 'packaged into functions/shared/');
+  assert.ok(new Set(pkg.scripts.lint.split(/\s+/)).has('execution-review-model.js'), 'linted');
+  assert.ok(pkg.scripts.test.includes('node --test execution-review-model.test.js'), 'runs under npm test');
+  assert.doesNotMatch(html, /execution-review-model/, 'the app never loads it (no startup cost)');
+});

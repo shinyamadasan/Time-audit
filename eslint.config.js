@@ -155,5 +155,18 @@ export default [
         btoa: 'readonly', atob: 'readonly'
       }
     }
+  },
+  {
+    // TASK-074: the pure, shared Execution Review Log model (also packaged into functions/shared/). Not loaded by the app.
+    files: ['execution-review-model.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        globalThis: 'readonly', Date: 'readonly', Intl: 'readonly', Number: 'readonly', String: 'readonly',
+        Set: 'readonly', Map: 'readonly', JSON: 'readonly', Array: 'readonly', Object: 'readonly',
+        Error: 'readonly', TypeError: 'readonly', Uint8Array: 'readonly', btoa: 'readonly'
+      }
+    }
   }
 ];
