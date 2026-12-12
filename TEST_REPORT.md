@@ -5451,3 +5451,23 @@ result:
   - Locally the same test passed 10/10 (alice and bob, --repeat-each=5).
   - Attempt 2 (failed jobs rerun): 16/16 jobs green.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task074/BUILD_EVIDENCE.md.
+
+## TASK-074 Rework 1 · 2026-12-13 · fixes from the claude1 review of b7b969b (17aa26c)
+- `execution-review-model.test.js`: 61/61 (52 + 9 new). The new cases cover:
+  - M1, operational target ids 2026-13-01 / -00-10 / -12-32 on both the occurrence and mainPriority.ref (flipped probe P16b);
+  - S1, a 15-hop legacy chain with one taskKey, reviewable end to end (flipped probe P11), plus fixed-point unwrap, hostile 50 000-prefix nesting in linear time, and the root and raw id caps;
+  - S2, wake 07:00 D with bedtime 23:30 D+1 refused, 01:30 D+1 and exactly 24 h accepted;
+  - S3, a 120-item day complete through unknownItemIds, never missed, hashed, the wire round-trip with [], and the bounds, uniqueness, overlap, active-in-plan, fact-side and main-priority checks;
+  - S4, truncated key echo with surrogate safety;
+  - N1/N2, tokens differ across days and the zone changes the hash;
+  - N5, the vocabulary version is stored and survives the wire.
+- Flipped review probes (D:/ChronaSenseQualificationEvidence/20261213-task074/probes.rework1.test.mjs): 23/23.
+- All runs one at a time, TMP/TEMP=D:/t:
+  - `npm test`: exit 0, 2785 tests (2784 pass, 0 fail, 1 skipped);
+  - task-gating 28/28 after the TASKS.md edit;
+  - lint 0 errors / 173 warnings (unchanged);
+  - functions/shared parity holds;
+  - pins at 17aa26c are identical to main (web 759da265…, bundle d8b3b236…, rules 93f0a774…);
+  - no served-file diff.
+- Hosted CI run 49038850923 (workflow_dispatch, 17aa26c): 16/16 jobs green on the first attempt.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task074/BUILD_EVIDENCE.md (Rework 1).
