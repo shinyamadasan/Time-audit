@@ -166,6 +166,14 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   - Tests: `tests/c1-scheduled-autolog-coverage.spec.js` (mandatory; phone and PC roles, two-device cases, and the
     deterministic forced-race cases of rework 1);
     `entry-validation.test.js` (producer gate unit case).
+- **TASK-070 (P1/P2 from the TASK-066 re-reviews, 2026-12-11)** (DECISIONS #52):
+  - Away & Status Management: `startAway` logs the running block from `taskStartTime || blockStartTime` (a ping moves
+    only `blockStartTime` and logs nothing), like Stop, Switch, Break and Quick Save.
+  - Quick-Log Special Shortcuts: `sameAsLastWindow(dateKey, startVal, endVal, now, intervalMin)` (pure, next to
+    `quickLogSameAsLast`): null for an empty window (start = end), a midnight crossing read so it does not end later than
+    now; `quickLogSameAsLast` refuses null with a toast (nothing logged, no timer started).
+  - Tests: `tests/accounting-away-same-as-last.spec.js` (mandatory; phone and PC roles, two-device cases, mixed builds
+    with 7e86d4a; `T070_RUNTIME_REF=<sha>` serves another ref's runtime for red baselines).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 
@@ -1470,7 +1478,7 @@ Depends on: Timer section (`switchTaskMidBlock`), `entries`
 ## [Quick-Log Special Shortcuts]
 Lines: 5162–5266
 Purpose: One-tap shortcuts on the Today tab — "log same as last" button and the sleep quick-log pill.
-Functions: `quickLogSameAsLast()`, `getQuickSleepWindow()`, `quickLogSleep()`
+Functions: `sameAsLastWindow()` (TASK-070), `quickLogSameAsLast()`, `getQuickSleepWindow()`, `quickLogSleep()`
 Variables: —
 Depends on: `entries`, `persist()`, `syncEntries()`, `renderToday()`, `showToast()`
 

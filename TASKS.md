@@ -3930,6 +3930,53 @@ rework 2 (2026-12-11, re-review D:/ChronaSenseQualificationEvidence/20261211-rer
     "Mixed builds" (stale-command:500) polls the queue empty before its snapshot. Test-only.
   - b81a1e8 stays the fallback candidate; this work is b9ed67d and later on top of it.
 
+### TASK-070 - Away after a ping drops [start, ping]; "Same as last" logs 24 h after a future-ending entry
+status: review
+owner: codex
+source: reviewer findings (TASK-066 re-reviews: P1 in D:/ChronaSenseQualificationEvidence/20261210-rereview-066b/
+  REVIEW_REPORT.md, P2 in 20261211-rereview-066c/REVIEW_REPORT.md; DECISIONS #50 limit 3)
+priority: P1 (tracked time lost / a 24 h entry invented)
+depends-on: TASK-069 (stacked: branch task-070-away-ping-same-as-last starts from origin/task-069-c1-autolog-hydration
+  9633129 = TASK-065 + TASK-066 + TASK-069, the frozen candidate awaiting owner deploy approval; production 7e86d4a).
+context:
+  Autonomous continuous-engineering P1 defect fix per the owner directive 2026-12-09/10 (P0/P1 data correctness first),
+  relayed by the orchestrating Claude thread on 2026-12-11; built by a Claude sub-agent, reviewed by another account.
+  Both defects are pre-existing (same code on 7e86d4a). P1: a ping logs nothing and moves only `blockStartTime`;
+  `startAway` logged from `blockStartTime`, so Start 0 / ping 30 / Away 50 left only [30,50] (correct clock). P2:
+  `resetRetroBar` clamps the last end to now, so start = end; `quickLogSameAsLast` read that as a midnight crossing and
+  logged 24 h. Red zone (timer / accounting write path): review gate `approved` (held merge).
+objective:
+  No tracked time is lost when Away starts after a ping, nothing is counted twice; "Same as last" never creates a zero,
+  negative or 24 h entry, and a genuine midnight crossing logs the right (past) window.
+files:
+  index.html (Away & Status Management: `startAway`; Quick-Log Special Shortcuts: `sameAsLastWindow`,
+  `quickLogSameAsLast`); www/index.html mirror; tests/accounting-away-same-as-last.spec.js; .github/workflows/ci.yml
+  (mandatory list, MANDATORY_COUNT 691, pins); CODEMAP.md, DECISIONS.md (#52), CHANGELOG.md, TEST_REPORT.md. No change
+  to storage.js, timer-command.js, accounting-command.js, rules, auth or entry schema; no ?v= change.
+acceptance:
+  - [x] P1: Away logs from `taskStartTime || blockStartTime` (like Stop/Switch/Break/Quick Save): Start 0, ping 30,
+        Away 50 -> [0,50] once; Away at the ping instant -> [0,30]; Quick Save 20 + ping 30 + Away 50 -> [0,20]+[20,50]
+        (no double count); phone and PC roles; offline (captured, lands once); two devices (takeover then Away);
+        mixed builds (started and pinged on 7e86d4a, Away on this build).
+  - [x] TASK-066 guard: Away behind the ping is still refused and moves nothing; a forward jump (ping at the jumped time,
+        Away in the same instant) logs the whole block.
+  - [x] P2: an empty window is refused before capture (toast; no entry; no timer): future-ending last entry (stale and
+        re-rendered bar), right after a Stop, two devices; ordinary window unchanged; genuine crossing (23:30 -> pressed
+        00:15) and typed crossing (22:00-01:00 at 01:30) log last night, never 24 h or in the future; behind-clock still
+        refused (empty window or TASK-066 idle floor); forward jump logs up to the new now.
+  - [x] Tests red before the fix on 9633129 and 7e86d4a (24 fail, 2 controls pass, 2 mixed-build cases skip there).
+  - [x] Mixed old clients documented (DECISIONS #52 limit 1: an Away pressed on an old build still drops the span).
+constraints:
+  - Hard Rules intact (doPing guard, heartbeat stops, crash IIFE, INIT order, rules, auth, entry schema untouched).
+  - Never push to main, deploy, change rules, or touch production / real accounts.
+verification:
+  - New spec x10, mandatory suite + judge, cross-device acceptance 18/18 0 gaps, 4:05 phone fixture >=20x, C-1 spec x1,
+    npm test, lint, www parity, functions/shared, release pins; hosted CI via workflow_dispatch. Evidence:
+    D:/ChronaSenseQualificationEvidence/20261212-task070/BUILD_EVIDENCE.md.
+noticed, not built (DECISIONS #52 limit 3; reported to the orchestrator, not recorded as tasks): the quick-retro Log
+  button reads an empty bar window as 24 h too; the full log form (`saveEntry`) logs from `blockStartTime` without
+  advancing `taskStartTime`.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

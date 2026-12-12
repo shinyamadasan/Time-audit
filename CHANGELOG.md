@@ -6702,3 +6702,21 @@ risks:
 - Docs/pins commit: MANDATORY_COUNT 663; release pins web 29ef6498…, bundle 90b3fa76…, rules 93f0a774… unchanged;
   DECISIONS #51 (Keep-server rule, "Never discarded silently", I2, limit 6 rewritten, limit 7 = SF-B, rollback note);
   CODEMAP (scheduledLogOvertaken description); TASKS TASK-069 (rework 2 block, acceptance, status review).
+
+## TASK-070 · 2026-12-11 · Away after a ping logs from the task start; "Same as last" never logs an empty or 24 h window
+- Source: TASK-066 re-review findings P1 (20261210-rereview-066b) and P2 (20261211-rereview-066c); pre-existing, also on
+  production 7e86d4a. Stacked on the frozen candidate 9633129 (TASK-065 + 066 + 069). Red zone (timer / accounting).
+- d715bfe (fix + tests), index.html, root and www/ (no versioned script changed, so no ?v= change; storage.js, rules,
+  timer-command.js, accounting-command.js untouched):
+  - P1: `startAway` logs the running block from `taskStartTime || blockStartTime` (was `blockStartTime`, which a ping
+    moves while logging nothing), like Stop, Switch, Break and Quick Save.
+  - P2: new pure `sameAsLastWindow(dateKey, startVal, endVal, now, intervalMin)`; `quickLogSameAsLast` refuses an empty
+    window before capture (toast, nothing logged, no timer started) and reads a midnight crossing so it does not end
+    later than now.
+  - tests/accounting-away-same-as-last.spec.js: 28 cases (13 per role, phone 390x844 mobile UA and PC 1366x900, plus 2
+    two-device), mandatory; `T070_RUNTIME_REF=<sha>` for red baselines. CI: MANDATORY_SPECS + MANDATORY_COUNT 691.
+- 95aa3fd (test only): wait for a quiet accounting queue before each press; fill and press the retro bar in one step.
+- 6e53d34 (fix): an empty window caused by this device's clock being behind the last timer entry keeps the TASK-066
+  clock refusal and message (mandatory Q1, both roles, had shown the P2 message).
+- Docs/pins commit: release pins web c6cf43ca…, bundle db03184b…, rules 93f0a774… unchanged; DECISIONS #52; CODEMAP
+  (TASK-070 bullet, `sameAsLastWindow`); TASKS TASK-070 (status review).

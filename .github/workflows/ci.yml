@@ -89,6 +89,9 @@ env:
   # TASK-066 rework 3 (ac1fdec): index.html, timer-command.js, focus-mode.js, style.css (+ ?v= 20261210-task066r3 on the
   # last three), root and www/; was web ef1898b2..., bundle 0845aee4... at 5deda26 (same method reproduces both).
   # Rules unchanged.
+  # TASK-070 (6e53d34): index.html only (Away after a ping logs from the task start; "Same as last" never logs an empty
+  # or 24 h window), root and www/; no ?v= change (no versioned script changed); was web 29ef6498..., bundle 90b3fa76...
+  # at 9633129 (same method reproduces both). Rules unchanged.
   # TASK-069 rework 2 (b9ed67d): index.html only (a scheduled block fenced on an earlier build settles, archived first),
   # root and www/; was web ffbbb692..., bundle b552ec29... at b81a1e8 (same method reproduces both). Rules unchanged.
   # TASK-069 rework 1 (d43e244): index.html only (Keep server version settles an overtaken scheduled block), root and
@@ -96,8 +99,8 @@ env:
   # TASK-069 (b5da521, re-pinned at b819bc7): index.html only (C-1 scheduled auto-log gate + unconditional send-time coverage check), root and
   # www/; no ?v= change (no versioned script changed); was web 7efd4e80..., bundle 58346c9c... at 5aae802 (same method
   # reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: 29ef6498cfa8ad76224c3b5fe741ba63d44e1f2ae163fe27a9b2001d8a49135b
-  RELEASE_BUNDLE_TREE: 90b3fa764a114e34e8558632aaeca66b0fda7f3c69ac519ffaf8810dd13081f4
+  RELEASE_WEB_TREE: c6cf43ca02be814a5e7843b7d177d78470e7b64e03ad6c174debf18f95a9310e
+  RELEASE_BUNDLE_TREE: db03184b1d6ed0fbaf9dd0e03cbb9d6a866cd4a55b236d82b322fb6cf55aff1d
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:

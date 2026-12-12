@@ -5096,3 +5096,30 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Release pins (b9ed67d): web 29ef6498…, bundle 90b3fa76…, rules 93f0a774… unchanged; the same method reproduces
   b81a1e8's ffbbb692… / b552ec29…. Evidence: D:/ChronaSenseQualificationEvidence/20261211-task069/rework2/,
   BUILD_EVIDENCE.md "Rework 2". Hosted CI: see BUILD_EVIDENCE.md.
+
+## TASK-070 · 2026-12-11 · Away after a ping; "Same as last" empty / crossing window (runtime 6e53d34)
+- New: tests/accounting-away-same-as-last.spec.js, 28 cases (13 per role + 2 two-device). P1: Start 0 / ping 30 /
+  Away 50 -> [0,50]; Away at the ping instant -> [0,30]; Quick Save 20 + ping + Away -> [0,20]+[20,50] (50 min, no
+  overlap); TASK-066 guard (Away behind the ping refused, nothing moves); forward jump; offline (captured, lands once);
+  mixed builds (started and pinged on 7e86d4a, Away here); two devices (takeover, Away on the PC). Each ping step asserts
+  that a ping logs nothing. P2: future-ending last entry (stale and re-rendered bar) refused, no 24 h, no timer; right
+  after a Stop refused, then the ordinary 20-min case; genuine crossing 23:30 -> 00:15 = 45 min last night; typed
+  22:00-01:00 at 01:30 = 3 h; clock behind refused (TASK-066 message), forward jump; two devices.
+- Red (final spec): T070_RUNTIME_REF=9633129 24 FAIL / 2 pass (controls) / 2 skip (mixed-build cases serve one runtime);
+  T070_RUNTIME_REF=7e86d4a the same 24 / 2 / 2 (there the guard cases fail earlier: 7e86d4a has no TASK-066 guard).
+  On 9633129 "right after a Stop" is not written but retained as `conflicting-local-identities` (the 24 h entry's id is
+  Date.now(), equal to the Stop's id under the frozen test clock); with a moving clock it writes 24 h (re-review I2).
+- After: new spec x10 at 4 workers 280/280 (first two x10 runs 274/280 and 262/280 failed in test setup only: a press
+  while the startup hydrate was in flight, and a render resetting the bar between fill and press; fixed in 95aa3fd).
+- Mandatory (691, 3 workers): run 1 (d715bfe+95aa3fd) 689/691: TASK-066 Q1 x2 roles showed the P2 message instead of the
+  clock refusal (still refused, nothing written) -> fixed in 6e53d34. Run 2 (6e53d34) 689/691: staged-effects:1856
+  context teardown timeout (120/120 isolated x20) and stale-command:1231; run 3 690/691: stale-command:1231 only.
+  stale-command:1231 (TASK-066 Save, final Save at T+50 returns undefined under load; recorded by TASK-069 too): 20/20
+  isolated; at 6 workers x24 2 fail on this head and 3 fail on M2_RUNTIME_REF=9633129: pre-existing load flake.
+- Cross-device acceptance 18/18, judge met, 0 blocking, gaps=0; truthful startup 7/7. 4:05 phone fixture
+  (stale-command:179) 20/20 at 4 workers. C-1 spec 39/39. Adjacent: today-simplification "repeat logging" fails with and
+  without this change and is in scripts/ci-known-failures.json; qualification-closure same-as-last 2/2.
+- npm test exit 0 (2,680 tests, 2,679 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity,
+  functions/shared, rules builder OK. Release pins (6e53d34): web c6cf43ca…, bundle db03184b…, rules 93f0a774…
+  unchanged; the same method reproduces 9633129's 29ef6498… / 90b3fa76…. UI: tier 1 (two toast texts, existing toast
+  component); quick checks pass. Evidence: D:/ChronaSenseQualificationEvidence/20261212-task070/BUILD_EVIDENCE.md.
