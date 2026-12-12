@@ -36,6 +36,8 @@ import {
   ACTION_A, ACTION_B, ACTION_OTHER_PLAN, ACTION_PLAN, actionItem, actionItemAt, actionItemId, planActionToken, seedCalendarAuthority,
   FENCES_AT, MOVE_ACTION, moveToken, movePatch, lockedItem, SERVER_TIME,
 } from './fence-rules-fixtures.js';
+import { REVIEW_ACTION, REVIEW_ACTION_B, REVIEW_DATE, REVIEW_OTHER_DATE, reviewToken, reviewWrite, reviewsAt, sampleReview } from './fence-rules-fixtures.js';
+import { LIMITS as REVIEW_LIMITS, TASK_STATUSES } from './execution-review-model.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const RULES = readFileSync(path.join(HERE, 'firebase.rules.json'), 'utf8');
@@ -1279,4 +1281,248 @@ test('TASK-038 (emulator, known limit): stored history the rules no longer accep
   assert.equal(response.body.error?.code, 'CONFLICT', JSON.stringify(response.body));
   assert.match(response.body.error.message, /Nothing was moved; move it in the ChronaSense app/);
   assert.deepEqual(await db.read(`${ROOM}/plans`), before, 'nothing written');
+});
+
+// ── TASK-075 (DECISIONS #57): the Durable Execution Review Log at uid_<uid>/executionReviews ─────────────────────────
+// AT11 (owner-only read; writes only by the execution_review action token of that owner and date; partner, household,
+// other users and the app's ordinary token never write) and the AT5 concurrency half (two writers that both computed
+// n+1: exactly one commits). Every committed write is the REAL TASK-074 model's multi-path update.
+
+const REVIEWS = reviewsAt();
+const reviewHead = (date = REVIEW_DATE, uid = 'alice') => `${reviewsAt(uid)}/days/${date}`;
+/** true iff the server ALLOWED the read as `as` (no token = unauthenticated). */
+const readable = async (db, at, as) => (await fetch(`${emulator.base}/${at}.json?ns=${db.name}${as ? `&auth=${as}` : ''}`)).status === 200;
+/** r1 committed through the real rules by the backend token; returns the model head. */
+async function reviewR1(db, options = {}) {
+  const r1 = await reviewWrite(options);
+  assert.equal(await db.patch(reviewsAt(options.uid), r1.patch, reviewToken({ actionId: options.actionId, date: options.date, uid: options.uid })), true, 'r1 commits');
+  return r1.head;
+}
+/** The whole patch with one path's value replaced (the head and its revision copy edited the same way). */
+const editHeadAndCopy = (patch, head, edit) => {
+  const copy = structuredClone(patch);
+  edit(copy[`days/${head.date}`]);
+  edit(copy[`revisions/${head.date}/r${head.revision}`]);
+  return copy;
+};
+
+test('TASK-075 AT11: owner reads (either token); partner, household, other users and the unauthenticated never read', async () => {
+  const db = await freshDb();
+  await db.seed('uid_alice/partnerUid', 'bob');
+  await db.seed('uid_bob/partnerUid', 'alice');
+  await db.seed('uid_alice/shared', { version: 1 });
+  await reviewR1(db);
+  const BOB = token('bob');
+  for (const at of [REVIEWS, `${REVIEWS}/days`, reviewHead(), `${REVIEWS}/summaries/${REVIEW_DATE}`, `${REVIEWS}/revisions/${REVIEW_DATE}/r1`, `${REVIEWS}/taskIndex`, `${REVIEWS}/seriesIndex`]) {
+    assert.equal(await readable(db, at, ALICE), true, `owner (app token) reads ${at}`);
+    assert.equal(await readable(db, at, reviewToken()), true, `owner (backend review token) reads ${at}`);
+    assert.equal(await readable(db, at, BOB), false, `reciprocal partner never reads ${at}`);
+    assert.equal(await readable(db, at, MALLORY), false, `another user never reads ${at}`);
+    assert.equal(await readable(db, at, reviewToken({ uid: 'mallory' })), false, `another user's review token never reads ${at}`);
+    assert.equal(await readable(db, at, null), false, `unauthenticated never reads ${at}`);
+  }
+  assert.equal(await readable(db, 'uid_alice/shared', BOB), true, 'the partner grant on /shared is unchanged');
+  assert.equal(await readable(db, 'uid_alice', ALICE), false, 'no new grant above the node: uid_<uid> itself is still unreadable');
+  // A range read by key (the get_execution_reviews query shape) needs no index.
+  const range = await fetch(`${emulator.base}/${REVIEWS}/summaries.json?ns=${db.name}&auth=${ALICE}&orderBy="$key"&startAt="2026-12-01"&endAt="2026-12-31"`);
+  assert.equal(range.status, 200);
+  assert.deepEqual(Object.keys(await range.json()), [REVIEW_DATE]);
+});
+
+test('TASK-075 AT11: only the execution_review token of the owner, for exactly that date, writes; every other credential is refused and writes nothing', async () => {
+  const db = await freshDb();
+  const { patch } = await reviewWrite();
+  const refusedBy = {
+    'the app\'s ordinary owner token': ALICE,
+    'unauthenticated': undefined,
+    'another user\'s ordinary token': MALLORY,
+    'another user\'s review token (the second allowlisted user)': reviewToken({ uid: 'mallory' }),
+    'an action token without a kind (Brain Dump shape)': withActionClaim(REVIEW_ACTION),
+    'a plan_create token': reviewToken({ kind: 'plan_create' }),
+    'a plan_move token': reviewToken({ kind: 'plan_move' }),
+    'a kind claim without an action id': token('alice', { chronasenseActionKind: 'execution_review', chronasenseActionTarget: REVIEW_DATE }),
+    'a review token without a target date': reviewToken({ date: null }),
+    'a review token for another date': reviewToken({ date: REVIEW_OTHER_DATE }),
+    'a review token of another action than the head\'s provenance': reviewToken({ actionId: REVIEW_ACTION_B }),
+  };
+  for (const [who, as] of Object.entries(refusedBy)) {
+    const allowed = as === undefined
+      ? (await fetch(`${emulator.base}/${REVIEWS}.json?ns=${db.name}`, { method: 'PATCH', body: JSON.stringify(patch) })).status === 200
+      : await db.patch(REVIEWS, patch, as);
+    assert.equal(allowed, false, `${who} must not write`);
+  }
+  assert.equal(await db.read(REVIEWS), null, 'nothing was written by any refused credential');
+  assert.equal(await db.patch(REVIEWS, patch, reviewToken()), true, 'the exact review token commits the same update');
+  // Isolation of the second allowlisted user: each writes only its own node, and only with its own token.
+  const own = await reviewWrite();
+  assert.equal(await db.patch(reviewsAt('mallory'), own.patch, reviewToken({ uid: 'mallory' })), true, 'mallory writes her own node');
+  assert.equal(await db.patch(reviewsAt('mallory'), own.patch, reviewToken()), false, 'alice\'s token never writes mallory\'s node');
+  assert.equal(await readable(db, reviewsAt('mallory'), ALICE), false, 'alice never reads mallory\'s node');
+  assert.equal((await db.read(reviewHead())).revision, 1, 'alice\'s review untouched');
+});
+
+test('TASK-075: the review token writes nothing outside executionReviews (rooms, plans, captures, shared, public, nudges)', async () => {
+  const db = await freshDb();
+  await seedCalendarAuthority(db);
+  const as = reviewToken();
+  assert.equal(await db.write(`${ROOM}/reviews/${REVIEW_DATE}`, { win: 'x' }), true, 'sanity: the ordinary owner token writes its app Day Review');
+  assert.equal(await db.write(`${ROOM}/reviews/${REVIEW_DATE}`, { win: 'y' }, as), false, 'the app Day Review (D5: untouched)');
+  assert.equal(await db.write(`${ROOM}/timer`, { running: true }, as), false, 'timer');
+  assert.equal(await db.write(`${ROOM}/settings`, { x: 1 }, as), false, 'settings');
+  assert.equal(await db.write(actionItemAt(REVIEW_ACTION), actionItem({ id: actionItemId(REVIEW_ACTION), creationActionId: REVIEW_ACTION }), as), false, 'an api1_ plan item');
+  const id = `bdc1_${REVIEW_ACTION.slice(5)}`;
+  assert.equal(await db.write(captureAt(id), capture({ id, creationActionId: REVIEW_ACTION }), as), false, 'a Brain Dump capture');
+  for (const at of ['uid_alice/shared', 'uid_alice/public', 'uid_alice/partnerUid', 'uid_alice/pairCode']) assert.equal(await db.write(at, { x: 1 }, as), false, at);
+  await db.seed('uid_alice/nudges/n1', { text: 'hi' });
+  assert.equal(await db.write('uid_alice/nudges/n1', null, as), false, 'nudge cleanup belongs to the ordinary owner token only');
+  assert.deepEqual(await db.read('uid_alice/nudges/n1'), { text: 'hi' });
+});
+
+test('TASK-075 AT5: revisions are exactly previous+1, write-once and linked; a correction drops a task from the index in the same update', async () => {
+  const db = await freshDb();
+  const r1 = await reviewR1(db);
+  const as = reviewToken();
+  const asB = reviewToken({ actionId: REVIEW_ACTION_B });
+  // Re-saving revision 1 over itself (a second "save" of the same day) and skipping a revision are refused.
+  const again = await reviewWrite({ review: sampleReview({ note: 'A different first review' }) });
+  assert.equal(await db.patch(REVIEWS, again.patch, as), false, 'a second revision 1 is refused');
+  const r2 = await reviewWrite({ previous: r1, actionId: REVIEW_ACTION_B, review: { ...sampleReview({ note: 'Corrected' }), facts: { ...sampleReview().facts, reflection: 'Corrected', tasks: sampleReview().facts.tasks.slice(1) } } });
+  const r3 = await reviewWrite({ previous: r2.head, actionId: REVIEW_ACTION_B, review: sampleReview({ note: 'Third' }) });
+  assert.equal(await db.patch(REVIEWS, r3.patch, asB), false, 'r3 straight after r1 (a skipped revision) is refused');
+  // The head cannot advance without its immutable copy, nor without its summary; neither can be written alone.
+  const without = (patch, prefix) => Object.fromEntries(Object.entries(patch).filter(([at]) => !at.startsWith(prefix)));
+  assert.equal(await db.patch(REVIEWS, without(r2.patch, 'revisions/'), asB), false, 'head without its revision copy');
+  assert.equal(await db.patch(REVIEWS, without(r2.patch, 'summaries/'), asB), false, 'head without its summary');
+  assert.equal(await db.patch(REVIEWS, { [`revisions/${REVIEW_DATE}/r2`]: r2.patch[`revisions/${REVIEW_DATE}/r2`] }, asB), false, 'a revision copy alone');
+  assert.equal(await db.patch(REVIEWS, { [`summaries/${REVIEW_DATE}`]: r2.patch[`summaries/${REVIEW_DATE}`] }, asB), false, 'a summary alone');
+  const indexOnly = Object.fromEntries(Object.entries(r2.patch).filter(([at]) => at.startsWith('taskIndex/') || at.startsWith('seriesIndex/')));
+  assert.equal(await db.patch(REVIEWS, indexOnly, asB), false, 'index changes alone (forged or erased history)');
+  // The correction commits as ONE update; the dropped task's index entry is nulled in it; r1 is kept exactly.
+  const r1Copy = await db.read(`${REVIEWS}/revisions/${REVIEW_DATE}/r1`);
+  const rewritten = { ...structuredClone(r1Copy), facts: { ...r1Copy.facts, reflection: 'Rewritten history' } };
+  assert.equal(await db.write(`${REVIEWS}/revisions/${REVIEW_DATE}/r1`, rewritten, as), false, 'the r1 copy cannot be overwritten (same revision, token and hash)');
+  assert.equal(await db.patch(REVIEWS, r2.patch, asB), true, 'r2 commits');
+  const stored = await db.read(REVIEWS);
+  assert.equal(stored.days[REVIEW_DATE].revision, 2);
+  assert.equal(stored.days[REVIEW_DATE].correction.previousRevisionToken, r1.revisionToken);
+  assert.equal(stored.summaries[REVIEW_DATE].revisionToken, r2.head.revisionToken);
+  assert.deepEqual(stored.revisions[REVIEW_DATE].r1, r1Copy, 'r1 immutable');
+  assert.deepEqual(Object.keys(stored.revisions[REVIEW_DATE]).sort(), ['r1', 'r2']);
+  const dropped = r1.facts.tasks.find(task => !r2.head.facts.tasks.some(kept => kept.taskKey === task.taskKey));
+  assert.equal(stored.taskIndex[dropped.taskKey], undefined, 'the dropped task left the index in the same update');
+  for (const task of r2.head.facts.tasks) assert.equal(stored.taskIndex[task.taskKey][REVIEW_DATE].revision, 2);
+  assert.equal(await db.patch(REVIEWS, r2.patch, asB), false, 'replaying r2 is refused (r2 now exists; the head is at 2)');
+});
+
+test('TASK-075 AT5: two concurrent writers that both computed n+1 — exactly one commits, the other is refused and changes nothing', async () => {
+  const db = await freshDb();
+  // Two concurrent first saves of one day.
+  const a = await reviewWrite({ review: sampleReview({ note: 'Writer A' }) });
+  const b = await reviewWrite({ actionId: REVIEW_ACTION_B, review: sampleReview({ note: 'Writer B' }) });
+  const first = await Promise.all([db.patch(REVIEWS, a.patch, reviewToken()), db.patch(REVIEWS, b.patch, reviewToken({ actionId: REVIEW_ACTION_B }))]);
+  assert.equal(first.filter(Boolean).length, 1, `exactly one first save commits (${first})`);
+  const winner1 = first[0] ? a.head : b.head;
+  assert.equal((await db.read(reviewHead())).contentHash, winner1.contentHash, 'the head is the winner\'s, whole');
+  assert.equal((await db.read(`${REVIEWS}/summaries/${REVIEW_DATE}`)).revisionToken, winner1.revisionToken);
+  // Two concurrent corrections from the same base revision.
+  const c = await reviewWrite({ previous: winner1, actionId: 'act1_5a3e6b7c-8d9e-4fa0-9b1c-3d4e5f607182', review: sampleReview({ note: 'Correction C' }) });
+  const d = await reviewWrite({ previous: winner1, actionId: 'act1_6b4f7c8d-9eaf-4b01-8c2d-4e5f60718293', review: sampleReview({ note: 'Correction D' }) });
+  const second = await Promise.all([
+    db.patch(REVIEWS, c.patch, reviewToken({ actionId: 'act1_5a3e6b7c-8d9e-4fa0-9b1c-3d4e5f607182' })),
+    db.patch(REVIEWS, d.patch, reviewToken({ actionId: 'act1_6b4f7c8d-9eaf-4b01-8c2d-4e5f60718293' })),
+  ]);
+  assert.equal(second.filter(Boolean).length, 1, `exactly one correction commits (${second})`);
+  const winner2 = second[0] ? c.head : d.head;
+  const stored = await db.read(REVIEWS);
+  assert.equal(stored.days[REVIEW_DATE].contentHash, winner2.contentHash);
+  assert.equal(stored.revisions[REVIEW_DATE].r2.contentHash, winner2.contentHash, 'the r2 copy is the winner\'s');
+  assert.equal(stored.summaries[REVIEW_DATE].revisionToken, winner2.revisionToken);
+  assert.deepEqual(Object.keys(stored.revisions[REVIEW_DATE]).sort(), ['r1', 'r2']);
+});
+
+test('TASK-075: nothing under days, summaries or revisions is ever deleted; no parent overwrite is granted', async () => {
+  const db = await freshDb();
+  const r1 = await reviewR1(db);
+  const as = reviewToken();
+  for (const at of [reviewHead(), `${REVIEWS}/summaries/${REVIEW_DATE}`, `${REVIEWS}/revisions/${REVIEW_DATE}/r1`, `${REVIEWS}/revisions/${REVIEW_DATE}`]) {
+    assert.equal(await db.write(at, null, as), false, `delete ${at}`);
+    assert.equal(await db.write(at, null), false, `delete ${at} (ordinary token)`);
+  }
+  for (const at of [REVIEWS, `${REVIEWS}/days`, `${REVIEWS}/summaries`, `${REVIEWS}/revisions`, `${REVIEWS}/taskIndex`, 'uid_alice']) {
+    assert.equal(await db.write(at, {}, as), false, `overwrite ${at}`);
+  }
+  const { patch } = await reviewWrite({ previous: r1, actionId: REVIEW_ACTION_B });
+  assert.equal(await db.write(REVIEWS, Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== null).map(([at, v]) => [at.replaceAll('/', '_'), v])), reviewToken({ actionId: REVIEW_ACTION_B })), false, 'a PUT of the whole node');
+  assert.equal((await db.read(reviewHead())).revision, 1);
+});
+
+test('TASK-075: closed, bounded shapes — oversize text, too many items, unknown children, bad keys and the revision cap are refused', async () => {
+  const db = await freshDb();
+  const r1 = await reviewWrite();
+  const as = reviewToken();
+  const variants = {
+    'a user reason one character over 600': h => { h.facts.tasks[0].userReason = 'r'.repeat(601); },
+    'a reflection over 2000': h => { h.facts.reflection = 'x'.repeat(2001); },
+    'a 31st task': h => { h.facts.tasks[30] = h.facts.tasks[0]; },
+    'an 11th obstacle': h => { h.facts.obstacles = Array.from({ length: 11 }, () => 'o'); },
+    'an unknown top-level child': h => { h.extra = 'x'; },
+    'an unknown facts child': h => { h.facts.summary = 'ai text in facts'; },
+    'an unknown task child': h => { h.facts.tasks[0].interpretation = 'x'; },
+    'a non-index list key': h => { h.facts.obstacles = { first: 'o' }; },
+    'approval not true': h => { h.approval.approvedByUser = false; },
+    'a missing approval': h => { delete h.approval; },
+    'a revision token that does not name the hash': h => { h.revisionToken = `err1:1:${'A'.repeat(43)}`; },
+    'schemaVersion 2': h => { h.schemaVersion = 2; },
+    'reviewState missing': h => { h.reviewState = 'missing'; },
+    'a malformed task key': h => { h.facts.tasks[0].taskKey = 'tk1_short'; },
+    'minutes over a day': h => { h.facts.tasks[0].actualMinutes = 1441; },
+  };
+  for (const [what, edit] of Object.entries(variants)) assert.equal(await db.patch(REVIEWS, editHeadAndCopy(r1.patch, r1.head, edit), as), false, what);
+  assert.equal(await db.patch(REVIEWS, { ...r1.patch, [`summaries/${REVIEW_DATE}`]: { ...r1.patch[`summaries/${REVIEW_DATE}`], extra: 1 } }, as), false, 'an unknown summary child');
+  const indexAt = Object.keys(r1.patch).find(at => at.startsWith('taskIndex/'));
+  assert.equal(await db.patch(REVIEWS, { ...r1.patch, [indexAt]: { ...r1.patch[indexAt], userReason: 'u'.repeat(601) } }, as), false, 'an oversize index reason');
+  assert.equal(await db.patch(REVIEWS, { ...r1.patch, [`taskIndex/not-a-task-key/${REVIEW_DATE}`]: r1.patch[indexAt] }, as), false, 'a malformed task-index key');
+  // The date key: a real calendar date that equals the record's date.
+  const wrongDay = await reviewWrite({ date: REVIEW_OTHER_DATE, review: sampleReview({ date: REVIEW_OTHER_DATE }) });
+  const moved = Object.fromEntries(Object.entries(wrongDay.patch).map(([at, v]) => [at.replace(REVIEW_OTHER_DATE, REVIEW_DATE), v]));
+  assert.equal(await db.patch(REVIEWS, moved, as), false, 'a review of another day stored under this date');
+  assert.equal(await db.read(REVIEWS), null, 'every malformed variant wrote nothing');
+  assert.equal(await db.patch(REVIEWS, r1.patch, as), true, 'the well-formed update still commits');
+  // The revision cap (LIMITS.revisions = 20): r21 is never accepted.
+  let previous = r1.head;
+  for (let n = 2; n <= REVIEW_LIMITS.revisions; n++) {
+    const next = await reviewWrite({ previous, review: sampleReview({ note: `Revision ${n}` }) });
+    assert.equal(await db.patch(REVIEWS, next.patch, as), true, `r${n}`);
+    previous = next.head;
+  }
+  const r20 = await db.read(reviewHead());
+  assert.equal(r20.revision, 20);
+  const forged = { ...r20, revision: 21, revisionToken: `err1:21:${r20.contentHash}`, correction: { note: 'One more', previousRevision: 20, previousRevisionToken: r20.revisionToken } };
+  const summary = await db.read(`${REVIEWS}/summaries/${REVIEW_DATE}`);
+  assert.equal(await db.patch(REVIEWS, { [`days/${REVIEW_DATE}`]: forged, [`revisions/${REVIEW_DATE}/r21`]: forged,
+    [`summaries/${REVIEW_DATE}`]: { ...summary, revision: 21, revisionToken: forged.revisionToken } }, as), false, 'r21 is refused');
+});
+
+test('TASK-075: a maximal model review (every count and text cap reached, Unicode) commits through the real rules', async () => {
+  const db = await freshDb();
+  // Every list at its count cap and every text field at its length cap at least once, within the model's 30 KiB input cap.
+  const review = sampleReview({ note: 'R'.repeat(1993) + ' 我很累 🙂' });
+  review.facts.obstacles = Array.from({ length: REVIEW_LIMITS.listItems }, (_, i) => (i ? `Obstacle ${i}` : 'O'.repeat(300)));
+  review.facts.correctiveActions = Array.from({ length: REVIEW_LIMITS.listItems }, (_, i) => `Action ${i}`);
+  review.facts.tasks = Array.from({ length: REVIEW_LIMITS.tasks }, (_, i) => ({
+    occurrence: { store: 'calendar', targetId: `cal1:${REVIEW_DATE}`, itemId: `api1_${String(i).padStart(36, '0')}`, planDate: REVIEW_DATE },
+    status: TASK_STATUSES[i % TASK_STATUSES.length], plannedMinutes: 1440, actualMinutes: i,
+    ...(i === 0 ? { userReason: 'Weil — '.padEnd(600, 'ü'), rootCauses: ['distraction', 'interruption', 'other_unknown'], otherLabel: 'L'.repeat(60) } : {}),
+    ...(i === 1 ? { scheduledOutcome: 'X'.repeat(300), correctiveAction: 'C'.repeat(300), disposition: { kind: 'rescheduled', note: 'M'.repeat(300) } } : {}),
+    ...(i % 3 === 0 ? { seriesKey: 'daily-focus-block' } : {}),
+  }));
+  review.facts.unplanned = Array.from({ length: REVIEW_LIMITS.unplanned }, (_, i) => ({ id: `u1_aaaaaaaa-bbbb-4ccc-8ddd-${String(i).padStart(12, '0')}`, title: i ? `Unplanned ${i}` : 'U'.repeat(200), actualMinutes: 15 }));
+  review.ai = { summary: 'S'.repeat(2000), recommendations: Array.from({ length: REVIEW_LIMITS.listItems }, (_, i) => (i ? `Rec ${i}` : 'E'.repeat(300))),
+    taskInterpretations: [{ itemId: review.facts.tasks[0].occurrence.itemId, suggestedRootCauses: ['sleep_recovery'], interpretation: 'I'.repeat(600) }] };
+  const built = await reviewWrite({ review });
+  assert.equal(await db.patch(REVIEWS, built.patch, reviewToken()), true, 'a model-maximal review is never refused by the rules');
+  const stored = await db.read(reviewHead());
+  assert.equal(stored.contentHash, built.head.contentHash);
+  assert.equal(Object.keys(stored.facts.tasks).length, REVIEW_LIMITS.tasks);
+  assert.equal(stored.facts.tasks[0].userReason, review.facts.tasks[0].userReason, 'verbatim');
 });

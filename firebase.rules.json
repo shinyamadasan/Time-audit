@@ -300,6 +300,920 @@
         "$nudgeId": {
           ".write": "auth != null && auth.token.chronasenseActionId == null && $userNode === ('uid_' + auth.uid) && !newData.exists()"
         }
+      },
+      "executionReviews": {
+        ".read": "auth != null && $userNode === ('uid_' + auth.uid)",
+        "days": {
+          "$date": {
+            ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'execution_review' && $date === auth.token.chronasenseActionTarget && newData.exists() && $date.matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/) && newData.child('date').val() === $date && newData.child('revision').val() === (data.exists() ? data.child('revision').val() + 1 : 1) && (data.exists() ? (newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('correction').child('previousRevision').val() === data.child('revision').val() && newData.child('correction').child('previousRevisionToken').val() === data.child('revisionToken').val()) : !newData.child('correction').exists()) && newData.parent().parent().child('revisions').child($date).child('r' + newData.child('revision').val()).child('revision').val() === newData.child('revision').val() && newData.parent().parent().child('revisions').child($date).child('r' + newData.child('revision').val()).child('revisionToken').val() === newData.child('revisionToken').val() && newData.parent().parent().child('revisions').child($date).child('r' + newData.child('revision').val()).child('contentHash').val() === newData.child('contentHash').val() && newData.parent().parent().child('summaries').child($date).child('revision').val() === newData.child('revision').val() && newData.parent().parent().child('summaries').child($date).child('revisionToken').val() === newData.child('revisionToken').val() && newData.child('provenance').child('actionId').val() === auth.token.chronasenseActionId",
+            ".validate": "newData.hasChildren(['schemaVersion', 'date', 'timezone', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'approval', 'coverage', 'reviewState'])",
+            "schemaVersion": {
+              ".validate": "newData.val() === 1"
+            },
+            "date": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/)"
+            },
+            "timezone": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z][A-Za-z0-9_+.-]*(\\/[A-Za-z0-9_+.-]+)*$/) && newData.val().length <= 64"
+            },
+            "revision": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
+            },
+            "revisionToken": {
+              ".validate": "newData.isString() && newData.val() === ('err1:' + newData.parent().child('revision').val() + ':' + newData.parent().child('contentHash').val())"
+            },
+            "contentHash": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{43}$/)"
+            },
+            "createdAt": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 8640000000000000"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 8640000000000000 && newData.val() >= newData.parent().child('createdAt').val()"
+            },
+            "provenance": {
+              ".validate": "newData.hasChildren(['sourceKind', 'actorRef', 'actionId', 'capturedAt'])",
+              "sourceKind": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z_]{1,40}$/)"
+              },
+              "actorRef": {
+                ".validate": "newData.isString() && newData.val().matches(/^actor1:[A-Za-z0-9_-]{1,100}$/)"
+              },
+              "actionId": {
+                ".validate": "newData.isString() && newData.val().matches(/^act1_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)"
+              },
+              "capturedAt": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "approval": {
+              ".validate": "newData.hasChildren(['approvedByUser', 'approvedVia'])",
+              "approvedByUser": {
+                ".validate": "newData.val() === true"
+              },
+              "approvedVia": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "facts": {
+              ".validate": "newData.hasChildren()",
+              "sleep": {
+                ".validate": "newData.hasChildren()",
+                "plannedBedtime": {
+                  ".validate": "newData.hasChildren(['localTime', 'dayOffset'])",
+                  "localTime": {
+                    ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                  },
+                  "dayOffset": {
+                    ".validate": "newData.val() === 0 || newData.val() === 1"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "actualBedtimeAt": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "actualWakeAt": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "wakeToPriority": {
+                ".validate": "newData.hasChildren(['minutes', 'basis'])",
+                "minutes": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                },
+                "basis": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "mainPriority": {
+                ".validate": "newData.hasChildren(['status'])",
+                "ref": {
+                  ".validate": "newData.hasChildren(['store', 'targetId', 'itemId'])",
+                  "store": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "targetId": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "itemId": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "title": {
+                  ".validate": "newData.isString() && newData.val().length <= 200"
+                },
+                "status": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "note": {
+                  ".validate": "newData.isString() && newData.val().length <= 300"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "reflection": {
+                ".validate": "newData.isString() && newData.val().length <= 2000"
+              },
+              "obstacles": {
+                ".validate": "newData.hasChildren()",
+                "$obstacle": {
+                  ".validate": "$obstacle.matches(/^[0-9]$/) && (newData.isString() && newData.val().length <= 300)"
+                }
+              },
+              "correctiveActions": {
+                ".validate": "newData.hasChildren()",
+                "$correctiveAction": {
+                  ".validate": "$correctiveAction.matches(/^[0-9]$/) && (newData.isString() && newData.val().length <= 300)"
+                }
+              },
+              "completeness": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "tasks": {
+                ".validate": "newData.hasChildren()",
+                "$task": {
+                  ".validate": "$task.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29)$/) && (newData.hasChildren(['occurrence', 'status', 'taskKey', 'snapshot']))",
+                  "occurrence": {
+                    ".validate": "newData.hasChildren(['store', 'targetId', 'itemId', 'planDate'])",
+                    "store": {
+                      ".validate": "newData.isString() && newData.val().length <= 40"
+                    },
+                    "targetId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "itemId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "planDate": {
+                      ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/)"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "seriesKey": {
+                    ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]+(-[a-z0-9]+)*$/) && newData.val().length <= 48"
+                  },
+                  "status": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "scheduledOutcome": {
+                    ".validate": "newData.isString() && newData.val().length <= 300"
+                  },
+                  "plannedMinutes": {
+                    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                  },
+                  "actualMinutes": {
+                    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                  },
+                  "userReason": {
+                    ".validate": "newData.isString() && newData.val().length <= 600"
+                  },
+                  "rootCauses": {
+                    ".validate": "newData.hasChildren()",
+                    "$rootCause": {
+                      ".validate": "$rootCause.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)$/) && (newData.isString() && newData.val().length <= 40)"
+                    }
+                  },
+                  "otherLabel": {
+                    ".validate": "newData.isString() && newData.val().length <= 60"
+                  },
+                  "correctiveAction": {
+                    ".validate": "newData.isString() && newData.val().length <= 300"
+                  },
+                  "disposition": {
+                    ".validate": "newData.hasChildren(['kind'])",
+                    "kind": {
+                      ".validate": "newData.isString() && newData.val().length <= 40"
+                    },
+                    "note": {
+                      ".validate": "newData.isString() && newData.val().length <= 300"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "taskKey": {
+                    ".validate": "newData.isString() && newData.val().matches(/^tk1_[A-Za-z0-9_-]{43}$/)"
+                  },
+                  "snapshot": {
+                    ".validate": "newData.hasChildren(['title', 'planState'])",
+                    "title": {
+                      ".validate": "newData.isString() && newData.val().length <= 300"
+                    },
+                    "kind": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "when": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "whenDayOffset": {
+                      ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+                    },
+                    "whenTz": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "plannedMinutes": {
+                      ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+                    },
+                    "planState": {
+                      ".validate": "newData.isString() && newData.val().length <= 40"
+                    },
+                    "planDone": {
+                      ".validate": "newData.isBoolean()"
+                    },
+                    "movedToDayId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "carriedFromId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "carriedFromDayId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "unplanned": {
+                ".validate": "newData.hasChildren()",
+                "$unplanned": {
+                  ".validate": "$unplanned.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)$/) && (newData.hasChildren(['id', 'title']))",
+                  "id": {
+                    ".validate": "newData.isString() && newData.val().matches(/^u1_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)"
+                  },
+                  "title": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "actualMinutes": {
+                    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                  },
+                  "note": {
+                    ".validate": "newData.isString() && newData.val().length <= 300"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "ai": {
+              ".validate": "newData.hasChildren()",
+              "summary": {
+                ".validate": "newData.isString() && newData.val().length <= 2000"
+              },
+              "taskInterpretations": {
+                ".validate": "newData.hasChildren()",
+                "$interpretation": {
+                  ".validate": "$interpretation.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29)$/) && (newData.hasChildren(['itemId']))",
+                  "itemId": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "suggestedRootCauses": {
+                    ".validate": "newData.hasChildren()",
+                    "$suggestedRootCause": {
+                      ".validate": "$suggestedRootCause.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)$/) && (newData.isString() && newData.val().length <= 40)"
+                    }
+                  },
+                  "interpretation": {
+                    ".validate": "newData.isString() && newData.val().length <= 600"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "recommendations": {
+                ".validate": "newData.hasChildren()",
+                "$recommendation": {
+                  ".validate": "$recommendation.matches(/^[0-9]$/) && (newData.isString() && newData.val().length <= 300)"
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "coverage": {
+              ".validate": "newData.hasChildren(['planItemCount', 'reviewedCount'])",
+              "planItemCount": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+              },
+              "reviewedCount": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+              },
+              "unreviewedItemIds": {
+                ".validate": "newData.hasChildren()",
+                "$unreviewed": {
+                  ".validate": "$unreviewed.matches(/^(0|[1-9][0-9]{0,2})$/) && (newData.isString() && newData.val().length <= 200)"
+                }
+              },
+              "planDisagreements": {
+                ".validate": "newData.hasChildren()",
+                "$disagreement": {
+                  ".validate": "$disagreement.matches(/^(0|[1-9][0-9]{0,2})$/) && (newData.hasChildren(['itemId', 'plan', 'review']))",
+                  "itemId": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "plan": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "review": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "reviewState": {
+              ".validate": "newData.val() === 'incomplete' || newData.val() === 'complete'"
+            },
+            "derived": {
+              ".validate": "newData.hasChildren()",
+              "actualWakeLocal": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "actualBedtimeLocal": {
+                ".validate": "newData.isString() && newData.val().length <= 20"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "correction": {
+              ".validate": "newData.hasChildren(['note', 'previousRevision', 'previousRevisionToken'])",
+              "note": {
+                ".validate": "newData.isString() && newData.val().length <= 600"
+              },
+              "previousRevision": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 19"
+              },
+              "previousRevisionToken": {
+                ".validate": "newData.isString() && newData.val().length <= 60"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "emptyLists": {
+              ".validate": "newData.hasChildren()",
+              "$emptyList": {
+                ".validate": "$emptyList.matches(/^(0|[1-9][0-9]{0,1})$/) && (newData.isString() && newData.val().length <= 100)"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "summaries": {
+          "$date": {
+            ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'execution_review' && $date === auth.token.chronasenseActionTarget && newData.exists() && $date.matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/) && newData.child('date').val() === $date && newData.child('revision').val() === newData.parent().parent().child('days').child($date).child('revision').val() && newData.child('revisionToken').val() === newData.parent().parent().child('days').child($date).child('revisionToken').val() && newData.parent().parent().child('days').child($date).child('revision').val() !== root.child($userNode).child('executionReviews').child('days').child($date).child('revision').val()",
+            ".validate": "newData.hasChildren(['date', 'revision', 'revisionToken', 'reviewState', 'counts', 'updatedAt'])",
+            "date": {
+              ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/)"
+            },
+            "revision": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
+            },
+            "revisionToken": {
+              ".validate": "newData.isString() && newData.val().matches(/^err1:([1-9]|1[0-9]|20):[A-Za-z0-9_-]{43}$/)"
+            },
+            "reviewState": {
+              ".validate": "newData.val() === 'incomplete' || newData.val() === 'complete'"
+            },
+            "counts": {
+              ".validate": "newData.hasChildren(['completed', 'partial', 'missed', 'intentionally_deferred', 'canceled', 'unknown', 'unplanned', 'unreviewed'])",
+              "completed": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "partial": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "missed": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "intentionally_deferred": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "canceled": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "unknown": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "unplanned": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "unreviewed": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1000"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "mainPriorityStatus": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "actualWakeAt": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "actualBedtimeAt": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "updatedAt": {
+              ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 8640000000000000"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "revisions": {
+          "$date": {
+            "$rev": {
+              ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'execution_review' && $date === auth.token.chronasenseActionTarget && newData.exists() && !data.exists() && $date.matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/) && newData.child('date').val() === $date && $rev === ('r' + newData.child('revision').val()) && newData.child('revision').val() === newData.parent().parent().parent().child('days').child($date).child('revision').val() && newData.child('revisionToken').val() === newData.parent().parent().parent().child('days').child($date).child('revisionToken').val() && newData.child('contentHash').val() === newData.parent().parent().parent().child('days').child($date).child('contentHash').val() && newData.child('provenance').child('actionId').val() === auth.token.chronasenseActionId",
+              ".validate": "$rev.matches(/^r([1-9]|1[0-9]|20)$/) && (newData.hasChildren(['schemaVersion', 'date', 'timezone', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'approval', 'coverage', 'reviewState']))",
+              "schemaVersion": {
+                ".validate": "newData.val() === 1"
+              },
+              "date": {
+                ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/)"
+              },
+              "timezone": {
+                ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z][A-Za-z0-9_+.-]*(\\/[A-Za-z0-9_+.-]+)*$/) && newData.val().length <= 64"
+              },
+              "revision": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
+              },
+              "revisionToken": {
+                ".validate": "newData.isString() && newData.val() === ('err1:' + newData.parent().child('revision').val() + ':' + newData.parent().child('contentHash').val())"
+              },
+              "contentHash": {
+                ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{43}$/)"
+              },
+              "createdAt": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 8640000000000000"
+              },
+              "updatedAt": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 8640000000000000 && newData.val() >= newData.parent().child('createdAt').val()"
+              },
+              "provenance": {
+                ".validate": "newData.hasChildren(['sourceKind', 'actorRef', 'actionId', 'capturedAt'])",
+                "sourceKind": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[a-z_]{1,40}$/)"
+                },
+                "actorRef": {
+                  ".validate": "newData.isString() && newData.val().matches(/^actor1:[A-Za-z0-9_-]{1,100}$/)"
+                },
+                "actionId": {
+                  ".validate": "newData.isString() && newData.val().matches(/^act1_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)"
+                },
+                "capturedAt": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "approval": {
+                ".validate": "newData.hasChildren(['approvedByUser', 'approvedVia'])",
+                "approvedByUser": {
+                  ".validate": "newData.val() === true"
+                },
+                "approvedVia": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "facts": {
+                ".validate": "newData.hasChildren()",
+                "sleep": {
+                  ".validate": "newData.hasChildren()",
+                  "plannedBedtime": {
+                    ".validate": "newData.hasChildren(['localTime', 'dayOffset'])",
+                    "localTime": {
+                      ".validate": "newData.isString() && newData.val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"
+                    },
+                    "dayOffset": {
+                      ".validate": "newData.val() === 0 || newData.val() === 1"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "actualBedtimeAt": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "actualWakeAt": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "wakeToPriority": {
+                  ".validate": "newData.hasChildren(['minutes', 'basis'])",
+                  "minutes": {
+                    ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                  },
+                  "basis": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "mainPriority": {
+                  ".validate": "newData.hasChildren(['status'])",
+                  "ref": {
+                    ".validate": "newData.hasChildren(['store', 'targetId', 'itemId'])",
+                    "store": {
+                      ".validate": "newData.isString() && newData.val().length <= 40"
+                    },
+                    "targetId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "itemId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  },
+                  "title": {
+                    ".validate": "newData.isString() && newData.val().length <= 200"
+                  },
+                  "status": {
+                    ".validate": "newData.isString() && newData.val().length <= 40"
+                  },
+                  "note": {
+                    ".validate": "newData.isString() && newData.val().length <= 300"
+                  },
+                  "$other": {
+                    ".validate": false
+                  }
+                },
+                "reflection": {
+                  ".validate": "newData.isString() && newData.val().length <= 2000"
+                },
+                "obstacles": {
+                  ".validate": "newData.hasChildren()",
+                  "$obstacle": {
+                    ".validate": "$obstacle.matches(/^[0-9]$/) && (newData.isString() && newData.val().length <= 300)"
+                  }
+                },
+                "correctiveActions": {
+                  ".validate": "newData.hasChildren()",
+                  "$correctiveAction": {
+                    ".validate": "$correctiveAction.matches(/^[0-9]$/) && (newData.isString() && newData.val().length <= 300)"
+                  }
+                },
+                "completeness": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "tasks": {
+                  ".validate": "newData.hasChildren()",
+                  "$task": {
+                    ".validate": "$task.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29)$/) && (newData.hasChildren(['occurrence', 'status', 'taskKey', 'snapshot']))",
+                    "occurrence": {
+                      ".validate": "newData.hasChildren(['store', 'targetId', 'itemId', 'planDate'])",
+                      "store": {
+                        ".validate": "newData.isString() && newData.val().length <= 40"
+                      },
+                      "targetId": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "itemId": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "planDate": {
+                        ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/)"
+                      },
+                      "$other": {
+                        ".validate": false
+                      }
+                    },
+                    "seriesKey": {
+                      ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]+(-[a-z0-9]+)*$/) && newData.val().length <= 48"
+                    },
+                    "status": {
+                      ".validate": "newData.isString() && newData.val().length <= 40"
+                    },
+                    "scheduledOutcome": {
+                      ".validate": "newData.isString() && newData.val().length <= 300"
+                    },
+                    "plannedMinutes": {
+                      ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                    },
+                    "actualMinutes": {
+                      ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                    },
+                    "userReason": {
+                      ".validate": "newData.isString() && newData.val().length <= 600"
+                    },
+                    "rootCauses": {
+                      ".validate": "newData.hasChildren()",
+                      "$rootCause": {
+                        ".validate": "$rootCause.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)$/) && (newData.isString() && newData.val().length <= 40)"
+                      }
+                    },
+                    "otherLabel": {
+                      ".validate": "newData.isString() && newData.val().length <= 60"
+                    },
+                    "correctiveAction": {
+                      ".validate": "newData.isString() && newData.val().length <= 300"
+                    },
+                    "disposition": {
+                      ".validate": "newData.hasChildren(['kind'])",
+                      "kind": {
+                        ".validate": "newData.isString() && newData.val().length <= 40"
+                      },
+                      "note": {
+                        ".validate": "newData.isString() && newData.val().length <= 300"
+                      },
+                      "$other": {
+                        ".validate": false
+                      }
+                    },
+                    "taskKey": {
+                      ".validate": "newData.isString() && newData.val().matches(/^tk1_[A-Za-z0-9_-]{43}$/)"
+                    },
+                    "snapshot": {
+                      ".validate": "newData.hasChildren(['title', 'planState'])",
+                      "title": {
+                        ".validate": "newData.isString() && newData.val().length <= 300"
+                      },
+                      "kind": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "when": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "whenDayOffset": {
+                        ".validate": "newData.isNumber() && newData.val() % 1 === 0"
+                      },
+                      "whenTz": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "plannedMinutes": {
+                        ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+                      },
+                      "planState": {
+                        ".validate": "newData.isString() && newData.val().length <= 40"
+                      },
+                      "planDone": {
+                        ".validate": "newData.isBoolean()"
+                      },
+                      "movedToDayId": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "carriedFromId": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "carriedFromDayId": {
+                        ".validate": "newData.isString() && newData.val().length <= 200"
+                      },
+                      "$other": {
+                        ".validate": false
+                      }
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                },
+                "unplanned": {
+                  ".validate": "newData.hasChildren()",
+                  "$unplanned": {
+                    ".validate": "$unplanned.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)$/) && (newData.hasChildren(['id', 'title']))",
+                    "id": {
+                      ".validate": "newData.isString() && newData.val().matches(/^u1_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)"
+                    },
+                    "title": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "actualMinutes": {
+                      ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 1440"
+                    },
+                    "note": {
+                      ".validate": "newData.isString() && newData.val().length <= 300"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "ai": {
+                ".validate": "newData.hasChildren()",
+                "summary": {
+                  ".validate": "newData.isString() && newData.val().length <= 2000"
+                },
+                "taskInterpretations": {
+                  ".validate": "newData.hasChildren()",
+                  "$interpretation": {
+                    ".validate": "$interpretation.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29)$/) && (newData.hasChildren(['itemId']))",
+                    "itemId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "suggestedRootCauses": {
+                      ".validate": "newData.hasChildren()",
+                      "$suggestedRootCause": {
+                        ".validate": "$suggestedRootCause.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)$/) && (newData.isString() && newData.val().length <= 40)"
+                      }
+                    },
+                    "interpretation": {
+                      ".validate": "newData.isString() && newData.val().length <= 600"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                },
+                "recommendations": {
+                  ".validate": "newData.hasChildren()",
+                  "$recommendation": {
+                    ".validate": "$recommendation.matches(/^[0-9]$/) && (newData.isString() && newData.val().length <= 300)"
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "coverage": {
+                ".validate": "newData.hasChildren(['planItemCount', 'reviewedCount'])",
+                "planItemCount": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+                },
+                "reviewedCount": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0"
+                },
+                "unreviewedItemIds": {
+                  ".validate": "newData.hasChildren()",
+                  "$unreviewed": {
+                    ".validate": "$unreviewed.matches(/^(0|[1-9][0-9]{0,2})$/) && (newData.isString() && newData.val().length <= 200)"
+                  }
+                },
+                "planDisagreements": {
+                  ".validate": "newData.hasChildren()",
+                  "$disagreement": {
+                    ".validate": "$disagreement.matches(/^(0|[1-9][0-9]{0,2})$/) && (newData.hasChildren(['itemId', 'plan', 'review']))",
+                    "itemId": {
+                      ".validate": "newData.isString() && newData.val().length <= 200"
+                    },
+                    "plan": {
+                      ".validate": "newData.isString() && newData.val().length <= 40"
+                    },
+                    "review": {
+                      ".validate": "newData.isString() && newData.val().length <= 40"
+                    },
+                    "$other": {
+                      ".validate": false
+                    }
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "reviewState": {
+                ".validate": "newData.val() === 'incomplete' || newData.val() === 'complete'"
+              },
+              "derived": {
+                ".validate": "newData.hasChildren()",
+                "actualWakeLocal": {
+                  ".validate": "newData.isString() && newData.val().length <= 20"
+                },
+                "actualBedtimeLocal": {
+                  ".validate": "newData.isString() && newData.val().length <= 20"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "correction": {
+                ".validate": "newData.hasChildren(['note', 'previousRevision', 'previousRevisionToken'])",
+                "note": {
+                  ".validate": "newData.isString() && newData.val().length <= 600"
+                },
+                "previousRevision": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 19"
+                },
+                "previousRevisionToken": {
+                  ".validate": "newData.isString() && newData.val().length <= 60"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              },
+              "emptyLists": {
+                ".validate": "newData.hasChildren()",
+                "$emptyList": {
+                  ".validate": "$emptyList.matches(/^(0|[1-9][0-9]{0,1})$/) && (newData.isString() && newData.val().length <= 100)"
+                }
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "taskIndex": {
+          "$taskKey": {
+            "$date": {
+              ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'execution_review' && $date === auth.token.chronasenseActionTarget && newData.parent().parent().parent().child('days').child($date).child('revision').val() !== root.child($userNode).child('executionReviews').child('days').child($date).child('revision').val() && (!newData.exists() || newData.child('revision').val() === newData.parent().parent().parent().child('days').child($date).child('revision').val())",
+              ".validate": "$taskKey.matches(/^tk1_[A-Za-z0-9_-]{43}$/) && (newData.hasChildren(['revision', 'targetId', 'itemId', 'status']))",
+              "revision": {
+                ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
+              },
+              "targetId": {
+                ".validate": "newData.isString() && newData.val().length <= 200"
+              },
+              "itemId": {
+                ".validate": "newData.isString() && newData.val().length <= 200"
+              },
+              "title": {
+                ".validate": "newData.isString() && newData.val().length <= 300"
+              },
+              "status": {
+                ".validate": "newData.isString() && newData.val().length <= 40"
+              },
+              "rootCauses": {
+                ".validate": "newData.hasChildren()",
+                "$rootCause": {
+                  ".validate": "$rootCause.matches(/^(0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19)$/) && (newData.isString() && newData.val().length <= 40)"
+                }
+              },
+              "userReason": {
+                ".validate": "newData.isString() && newData.val().length <= 600"
+              },
+              "seriesKey": {
+                ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]+(-[a-z0-9]+)*$/) && newData.val().length <= 48"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "seriesIndex": {
+          "$seriesKey": {
+            "$date": {
+              "$taskKey": {
+                ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'execution_review' && $date === auth.token.chronasenseActionTarget && newData.parent().parent().parent().parent().child('days').child($date).child('revision').val() !== root.child($userNode).child('executionReviews').child('days').child($date).child('revision').val() && (!newData.exists() || newData.child('revision').val() === newData.parent().parent().parent().parent().child('days').child($date).child('revision').val())",
+                ".validate": "$seriesKey.matches(/^[a-z0-9]+(-[a-z0-9]+)*$/) && $seriesKey.length >= 2 && $seriesKey.length <= 48 && $taskKey.matches(/^tk1_[A-Za-z0-9_-]{43}$/) && (newData.hasChildren(['revision', 'itemId', 'status']))",
+                "revision": {
+                  ".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 1 && newData.val() <= 20"
+                },
+                "itemId": {
+                  ".validate": "newData.isString() && newData.val().length <= 200"
+                },
+                "status": {
+                  ".validate": "newData.isString() && newData.val().length <= 40"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        }
       }
     }
   }

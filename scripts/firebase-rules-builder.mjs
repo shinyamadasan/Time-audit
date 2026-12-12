@@ -45,6 +45,12 @@ export const PREDICATES = Object.freeze([
   // content (ETag); while a lock is active no ordinary write can change the source.
   'actionMoveLocked', 'actionMoveLockExclusive', 'actionMoveLockServerTime', 'actionMoveLockRespected',
   'accountingRevision', 'accountingProtocol', 'accountingCancellation', 'accountingPhysicalBinding', 'accountingMarkerPermanent',
+  // TASK-075 (DECISIONS #57): the Durable Execution Review Log at uid_<uid>/executionReviews. Owner-only read; writes only
+  // by the backend's execution_review action token for ONE waking-day date, as ONE atomic multi-path update whose head
+  // revision is exactly previous+1 (the rules are the compare-and-set: REST PATCH has no If-Match).
+  'reviewOwnerRead', 'reviewOwnerWrite', 'reviewActionKind', 'reviewTargetBinding', 'reviewActionIdBinding', 'reviewDateKey',
+  'reviewRevisionNext', 'reviewRevisionLinked', 'reviewRevisionBinding', 'reviewRevisionCreateOnly', 'reviewSummaryLinked',
+  'reviewSummaryBinding', 'reviewIndexLinked', 'reviewSeriesLinked', 'reviewNoDelete', 'reviewClosedShape', 'reviewSizeBound',
 ]);
 
 const ROOM_REF = "root.child('rooms').child($roomId)";
@@ -60,6 +66,15 @@ const ITEM_ID_FORMAT = '/^bdp1\\|[A-Za-z0-9_-]{3,64}$/';
 const ACTION_UUID = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const ACTION_ITEM_ID_FORMAT = `/^api1_${ACTION_UUID}$/`;
 const ACTION_ID_FORMAT = `/^act1_${ACTION_UUID}$/`;
+
+// ── Execution Review Log formats (= execution-review-model.js TASK_KEY_RE / SERIES_KEY_RE / REVISION_TOKEN_RE / LIMITS) ──
+const REVIEW_DATE_FORMAT = '/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/';
+const REVIEW_TASK_KEY_FORMAT = '/^tk1_[A-Za-z0-9_-]{43}$/';
+const REVIEW_SERIES_KEY_FORMAT = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
+const REVIEW_HASH_FORMAT = '/^[A-Za-z0-9_-]{43}$/';
+const REVIEW_REVISION_KEY_FORMAT = '/^r([1-9]|1[0-9]|20)$/';
+const REVIEW_MAX_REVISION = 20;
+const UNPLANNED_ID_FORMAT = `/^u1_${ACTION_UUID}$/`;
 
 export function buildRules({ without = [] } = {}) {
   const off = new Set(without);
@@ -437,6 +452,180 @@ export function buildRules({ without = [] } = {}) {
       },
     },
   };
+
+  // ── Execution Review Log (TASK-075, DECISIONS #57): uid_<uid>/executionReviews ────────────────────────────────
+  // Outside the room (no room-wide reader or writer ever loads it). The backend writes ONE atomic multi-path update per
+  // revision (execution-review-model.js buildReviewPatch): days/<d> (head), summaries/<d>, revisions/<d>/r<n> and every
+  // taskIndex/seriesIndex change, nulls included. RTDB evaluates each path against the MERGED new state, so each end is
+  // checked against the others' new values:
+  //   - the head revision is exactly previous+1 (1 when absent): two writers that both computed n+1 cannot both commit;
+  //   - the head cannot advance without its immutable revision copy r<n> and its summary at the same revision token;
+  //   - a revision copy is create-only and must be the new head's own revision; a summary or index entry is written only
+  //     in the update that advances the head, at the head's new revision;
+  //   - nothing under days/summaries/revisions is ever deleted (no erasure in P0, D4).
+  // Only the execution_review action token for exactly that date writes (owner-bound); any owner token reads (the app's
+  // ordinary token and the backend's). No partner, household or other user ever reads or writes. Shapes are closed and
+  // bounded with the model's LIMITS, so the server stores nothing the model would not have produced.
+  const executionReviewRules = () => {
+    const N = 'newData';
+    const sized = on('reviewSizeBound');
+    const leaf = validate => ({ '.validate': validate });
+    const str = max => (sized ? `${N}.isString() && ${N}.val().length <= ${max}` : `${N}.isString()`);
+    const fmt = (format, max) => `${N}.isString() && ${N}.val().matches(${format})${max && sized ? ` && ${N}.val().length <= ${max}` : ''}`;
+    const int = (min, max) => `${N}.isNumber() && ${N}.val() % 1 === 0 && ${N}.val() >= ${min}${max === undefined ? '' : ` && ${N}.val() <= ${max}`}`;
+    const closed = on('reviewClosedShape') ? { $other: { '.validate': false } } : {};
+    const object = (fields, required = []) => ({
+      '.validate': required.length ? `${N}.hasChildren([${required.map(key => `'${key}'`).join(', ')}])` : `${N}.hasChildren()`,
+      ...Object.fromEntries(Object.entries(fields).map(([key, rule]) => [key, typeof rule === 'string' ? leaf(rule) : rule])),
+      ...closed,
+    });
+    // RTDB stores a JSON array as an object keyed "0".."n-1": the index regex bounds the item count and admits no other key.
+    const indexBelow = max => {
+      if (!sized) return '/^(0|[1-9][0-9]*)$/';
+      const digits = Math.log10(max);
+      if (Number.isInteger(digits)) return digits === 1 ? '/^[0-9]$/' : `/^(0|[1-9][0-9]{0,${digits - 1}})$/`;
+      return `/^(${Array.from({ length: max }, (_, index) => index).join('|')})$/`;
+    };
+    const list = (max, item, name) => {
+      const rule = typeof item === 'string' ? leaf(item) : item;
+      return { '.validate': `${N}.hasChildren()`, [name]: { ...rule, '.validate': `${name}.matches(${indexBelow(max)}) && ${group(rule['.validate'])}` } };
+    };
+    const withKey = (node, keyCheck) => ({ ...node, '.validate': `${keyCheck} && ${group(node['.validate'])}` });
+
+    const ID = str(200), WORD = str(40), SHORT = str(300), MINUTES = int(0, 1440), INSTANT = str(40), TIME_MS = int(1, 8640000000000000);
+    const STATE = `${N}.val() === 'incomplete' || ${N}.val() === 'complete'`;
+    const causes = name => list(20, WORD, name);
+    const head = () => object({
+      schemaVersion: `${N}.val() === 1`,
+      date: fmt(REVIEW_DATE_FORMAT),
+      timezone: fmt('/^[A-Za-z][A-Za-z0-9_+.-]*(\\/[A-Za-z0-9_+.-]+)*$/', 64),
+      revision: int(1, REVIEW_MAX_REVISION),
+      // err1:<n>:<contentHash> — the token names exactly this record's revision and hash.
+      revisionToken: `${N}.isString() && ${N}.val() === ('err1:' + ${N}.parent().child('revision').val() + ':' + ${N}.parent().child('contentHash').val())`,
+      contentHash: fmt(REVIEW_HASH_FORMAT),
+      createdAt: TIME_MS,
+      updatedAt: `${TIME_MS} && ${N}.val() >= ${N}.parent().child('createdAt').val()`,
+      provenance: object({ sourceKind: fmt('/^[a-z_]{1,40}$/'), actorRef: fmt('/^actor1:[A-Za-z0-9_-]{1,100}$/'), actionId: fmt(ACTION_ID_FORMAT), capturedAt: INSTANT },
+        ['sourceKind', 'actorRef', 'actionId', 'capturedAt']),
+      approval: object({ approvedByUser: `${N}.val() === true`, approvedVia: WORD }, ['approvedByUser', 'approvedVia']),
+      facts: object({
+        sleep: object({
+          plannedBedtime: object({ localTime: fmt('/^([01][0-9]|2[0-3]):[0-5][0-9]$/'), dayOffset: `${N}.val() === 0 || ${N}.val() === 1` }, ['localTime', 'dayOffset']),
+          actualBedtimeAt: INSTANT,
+          actualWakeAt: INSTANT,
+        }),
+        wakeToPriority: object({ minutes: MINUTES, basis: WORD }, ['minutes', 'basis']),
+        mainPriority: object({ ref: object({ store: WORD, targetId: ID, itemId: ID }, ['store', 'targetId', 'itemId']), title: str(200), status: WORD, note: SHORT }, ['status']),
+        reflection: str(2000),
+        obstacles: list(10, SHORT, '$obstacle'),
+        correctiveActions: list(10, SHORT, '$correctiveAction'),
+        completeness: WORD,
+        tasks: list(30, object({
+          occurrence: object({ store: WORD, targetId: ID, itemId: ID, planDate: fmt(REVIEW_DATE_FORMAT) }, ['store', 'targetId', 'itemId', 'planDate']),
+          seriesKey: fmt(REVIEW_SERIES_KEY_FORMAT, 48),
+          status: WORD,
+          scheduledOutcome: SHORT,
+          plannedMinutes: MINUTES,
+          actualMinutes: MINUTES,
+          userReason: str(600),
+          rootCauses: causes('$rootCause'),
+          otherLabel: str(60),
+          correctiveAction: SHORT,
+          disposition: object({ kind: WORD, note: SHORT }, ['kind']),
+          taskKey: fmt(REVIEW_TASK_KEY_FORMAT),
+          snapshot: object({
+            title: str(300), kind: ID, when: ID, whenDayOffset: `${N}.isNumber() && ${N}.val() % 1 === 0`, whenTz: ID, plannedMinutes: int(0),
+            planState: WORD, planDone: `${N}.isBoolean()`, movedToDayId: ID, carriedFromId: ID, carriedFromDayId: ID,
+          }, ['title', 'planState']),
+        }, ['occurrence', 'status', 'taskKey', 'snapshot']), '$task'),
+        unplanned: list(20, object({ id: fmt(UNPLANNED_ID_FORMAT), title: str(200), actualMinutes: MINUTES, note: SHORT }, ['id', 'title']), '$unplanned'),
+      }),
+      ai: object({
+        summary: str(2000),
+        taskInterpretations: list(30, object({ itemId: ID, suggestedRootCauses: causes('$suggestedRootCause'), interpretation: str(600) }, ['itemId']), '$interpretation'),
+        recommendations: list(10, SHORT, '$recommendation'),
+      }),
+      coverage: object({
+        planItemCount: int(0), reviewedCount: int(0),
+        unreviewedItemIds: list(1000, ID, '$unreviewed'),
+        planDisagreements: list(1000, object({ itemId: ID, plan: WORD, review: WORD }, ['itemId', 'plan', 'review']), '$disagreement'),
+      }, ['planItemCount', 'reviewedCount']),
+      reviewState: STATE,
+      derived: object({ actualWakeLocal: str(20), actualBedtimeLocal: str(20) }),
+      correction: object({ note: str(600), previousRevision: int(1, REVIEW_MAX_REVISION - 1), previousRevisionToken: str(60) }, ['note', 'previousRevision', 'previousRevisionToken']),
+      emptyLists: list(100, str(100), '$emptyList'),
+    }, ['schemaVersion', 'date', 'timezone', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'approval', 'coverage', 'reviewState']);
+    const COUNTS = ['completed', 'partial', 'missed', 'intentionally_deferred', 'canceled', 'unknown', 'unplanned', 'unreviewed'];
+    const summary = () => object({
+      date: fmt(REVIEW_DATE_FORMAT),
+      revision: int(1, REVIEW_MAX_REVISION),
+      revisionToken: fmt(`/^err1:([1-9]|1[0-9]|20):[A-Za-z0-9_-]{43}$/`),
+      reviewState: STATE,
+      counts: object(Object.fromEntries(COUNTS.map(key => [key, int(0, 1000)])), COUNTS),
+      mainPriorityStatus: WORD,
+      actualWakeAt: INSTANT,
+      actualBedtimeAt: INSTANT,
+      updatedAt: TIME_MS,
+    }, ['date', 'revision', 'revisionToken', 'reviewState', 'counts', 'updatedAt']);
+    const taskEntry = () => object({
+      revision: int(1, REVIEW_MAX_REVISION), targetId: ID, itemId: ID, title: str(300), status: WORD, rootCauses: causes('$rootCause'), userReason: str(600),
+      seriesKey: fmt(REVIEW_SERIES_KEY_FORMAT, 48),
+    }, ['revision', 'targetId', 'itemId', 'status']);
+    const seriesEntry = () => object({ revision: int(1, REVIEW_MAX_REVISION), itemId: ID, status: WORD }, ['revision', 'itemId', 'status']);
+
+    // The head for this rule's $date: as stored before the update (root) and in the merged new state (newData, `depth`
+    // levels below executionReviews).
+    const headBefore = "root.child($userNode).child('executionReviews').child('days').child($date)";
+    const headAfter = depth => `${N}${'.parent()'.repeat(depth)}.child('days').child($date)`;
+    const sameRevision = (node, other) => `${node}.child('revision').val() === ${other}.child('revision').val() && ${node}.child('revisionToken').val() === ${other}.child('revisionToken').val()`;
+    const headAdvances = depth => `${headAfter(depth)}.child('revision').val() !== ${headBefore}.child('revision').val()`;
+    const writer = AND([
+      'auth != null',
+      on('reviewOwnerWrite') ? "$userNode === ('uid_' + auth.uid)" : null,
+      on('reviewActionKind') ? "auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'execution_review'" : null,
+      on('reviewTargetBinding') ? '$date === auth.token.chronasenseActionTarget' : null,
+    ]);
+    const kept = guard => (on('reviewNoDelete') ? AND([`${N}.exists()`, guard || 'true']) : OR([`!${N}.exists()`, group(guard || 'true')]));
+    const dateKey = on('reviewDateKey') ? `$date.matches(${REVIEW_DATE_FORMAT}) && ${N}.child('date').val() === $date` : null;
+    const actionIdBinding = on('reviewActionIdBinding') ? `${N}.child('provenance').child('actionId').val() === auth.token.chronasenseActionId` : null;
+    const copyOf = `${N}.parent().parent().child('revisions').child($date).child('r' + ${N}.child('revision').val())`;
+    const daysWrite = AND([writer, kept(AND([
+      dateKey,
+      on('reviewRevisionNext') ? AND([
+        `${N}.child('revision').val() === (data.exists() ? data.child('revision').val() + 1 : 1)`,
+        `(data.exists() ? (${N}.child('createdAt').val() === data.child('createdAt').val() && ${N}.child('correction').child('previousRevision').val() === data.child('revision').val() && ${N}.child('correction').child('previousRevisionToken').val() === data.child('revisionToken').val()) : !${N}.child('correction').exists())`,
+      ]) : null,
+      on('reviewRevisionLinked') ? `${sameRevision(copyOf, N)} && ${copyOf}.child('contentHash').val() === ${N}.child('contentHash').val()` : null,
+      on('reviewSummaryLinked') ? sameRevision(`${N}.parent().parent().child('summaries').child($date)`, N) : null,
+      actionIdBinding,
+    ]))]);
+    const summariesWrite = AND([writer, kept(AND([
+      dateKey,
+      on('reviewSummaryBinding') ? AND([sameRevision(N, headAfter(2)), headAdvances(2)]) : null,
+    ]))]);
+    const revisionsWrite = AND([writer, kept(AND([
+      on('reviewRevisionCreateOnly') ? '!data.exists()' : null,
+      dateKey,
+      on('reviewRevisionBinding') ? AND([`$rev === ('r' + ${N}.child('revision').val())`, sameRevision(N, headAfter(3)),
+        `${N}.child('contentHash').val() === ${headAfter(3)}.child('contentHash').val()`]) : null,
+      actionIdBinding,
+    ]))]);
+    // Index entries are projections of the head: written (or nulled for a task/series a correction dropped) only in the
+    // update that advances the head, at its new revision.
+    const indexWrite = (predicate, depth) => AND([writer,
+      on(predicate) ? AND([headAdvances(depth), `(!${N}.exists() || ${N}.child('revision').val() === ${headAfter(depth)}.child('revision').val())`]) : null]);
+    return {
+      // No `.write` on executionReviews or any collection: a parent overwrite is never granted, so every path of the
+      // multi-path update is judged at its own record.
+      '.read': on('reviewOwnerRead') ? "auth != null && $userNode === ('uid_' + auth.uid)" : 'auth != null',
+      days: { $date: { '.write': daysWrite, ...head() } },
+      summaries: { $date: { '.write': summariesWrite, ...summary() } },
+      revisions: { $date: { $rev: { '.write': revisionsWrite, ...withKey(head(), `$rev.matches(${REVIEW_REVISION_KEY_FORMAT})`) } } },
+      taskIndex: { $taskKey: { $date: { '.write': indexWrite('reviewIndexLinked', 3), ...withKey(taskEntry(), `$taskKey.matches(${REVIEW_TASK_KEY_FORMAT})`) } } },
+      seriesIndex: { $seriesKey: { $date: { $taskKey: { '.write': indexWrite('reviewSeriesLinked', 4),
+        ...withKey(seriesEntry(), `$seriesKey.matches(${REVIEW_SERIES_KEY_FORMAT}) && $seriesKey.length >= 2 && $seriesKey.length <= 48 && $taskKey.matches(${REVIEW_TASK_KEY_FORMAT})`) } } } },
+    };
+  };
   return {
     rules: {
       '.read': false,
@@ -470,6 +659,7 @@ export function buildRules({ without = [] } = {}) {
           '.write': `auth != null && ${NORMAL_TOKEN} && $userNode !== ('uid_' + auth.uid) && root.child($userNode).child('partnerUid').val() === auth.uid`,
           $nudgeId: { '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid) && !newData.exists()` },
         },
+        executionReviews: executionReviewRules(),
       },
     },
   };
