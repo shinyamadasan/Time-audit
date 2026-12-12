@@ -6798,8 +6798,8 @@ risks:
   - tests/accounting-task073-followups.spec.js: 6 cases, mandatory; `T073_RUNTIME_REF=<sha>` for red baselines.
     tests/c1-scheduled-autolog-coverage.spec.js: +2 cases ("TASK-073 (F-069a)", log / don't log) and a no-row assert in
     the winner edit/delete and kill-switch covered cases (controls).
-- Docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 761 (753 + 8); DECISIONS #51 corrected (the settle is silent
+- 43eefe4 docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 761 (753 + 8); DECISIONS #51 corrected (the settle is silent
   by itself; what 7e86d4a last said; the archived original is not user-visible; N-2), #54 pointer, #55; CODEMAP (TASK-073
   bullet, `undoServerTimerMovedOn`); TASKS TASK-073 (status review).
-- Pins commit: release pins web 0743e654…, bundle fba55065…, rules 93f0a774… unchanged (was web 469c4dca…, bundle
+- cdb4ff4 pins commit: release pins web 0743e654…, bundle fba55065…, rules 93f0a774… unchanged (was web 469c4dca…, bundle
   3db2d08c… at cdac4f7; the same method reproduces both).

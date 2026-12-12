@@ -5193,3 +5193,33 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Release pins (a14a30c and head): web 469c4dca…, bundle 3db2d08c…, rules 93f0a774… unchanged; the same method
   (D:/t/pins.mjs) reproduces 056e4db's 5e7bf729… / 2e32daaf…; no ?v= change.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261212-task072/BUILD_EVIDENCE.md.
+
+## TASK-073 · 2026-12-12 · Review follow-ups: edit to equal times; take-back Undo; abandoned scheduled slot (runtime ab50a83)
+- New: tests/accounting-task073-followups.spec.js, 6 cases.
+  - Item 1 per role (phone and PC): a single entry 09:00-09:30 edited to 09:30-09:30 is refused ("Not saved: 09:30–09:30
+    is an empty time window…"), server entries unchanged, the form stays open, then 09:00-09:45 saves; a merged ×2 block
+    edited to 09:10-09:10 is refused, both entries unchanged.
+  - Item 1 control (PC): 22:00-23:00 edited the next morning to 23:00-01:00 splits 60 + 60 from its own day.
+  - Item 2 (two devices): phone cut 20-35 at 40, PC takeover 41, phone take back 42; the local cursor is back
+    (`undoCursorTarget` passes), Undo is refused with UNDO_SESSION_MOVED; server entries and timer unchanged; no Undo
+    command in queue or history; no review item. A cut at 44 after the take back undoes exactly (cursor 35); Stop 50 ->
+    [0,20] Meeting [20,35] [35,50], 50 min once.
+- tests/c1-scheduled-autolog-coverage.spec.js: +2 cases ("TASK-073 (F-069a)"): a block fenced on 7e86d4a whose write never
+  arrived, settled after the upgrade, is listed once (kept-server / scheduled-not-logged, slot 08:00-18:00 uncovered);
+  not logged by producer ticks, drains or a reload; "Log this time" (two taps) logs 08:00-18:00 once; "Don't log" logs
+  nothing; neither is listed again after a reload; the occurrence id itself is never written. Controls (assert no row):
+  winner edited / deleted its block, kill switch covered at send time.
+- Red: T073_RUNTIME_REF=cdac4f7: 5 FAIL / 1 pass (the overnight control); item 2 on cdac4f7 shows "Not applied: another
+  device changed this first. It is kept for review." C1_RUNTIME_REF=cdac4f7 (TASK-073 + controls): 2 FAIL / 5 pass.
+- After (ab50a83): new tests x10 (8 cases, 4 workers) 80/80. TASK-069 C-1 (41) + TASK-070 (28) + TASK-071 (37) + TASK-072
+  (25) specs x1: 131/131.
+- Mandatory (761 = 753 + 8, 18 specs, 3 workers): 761/761, judge=0. Truthful startup 7/7 (judge 0); judge self-test 17/17;
+  cross-device acceptance 18/18 met, 0 blocking, gaps=0; 4:05 phone fixture (stale-command:179) 20/20; npm test exit 0
+  (2,684 tests: 2,683 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK.
+- Rendered check (tier 1 UI copy): the review row at 360 px wraps inside the existing review dock with the existing
+  44 px buttons (review-row-360.png). UI quick checks: pass.
+- Release pins (ab50a83 and head): web 0743e654…, bundle fba55065…, rules 93f0a774… unchanged; the same method
+  (D:/t/pins.mjs) reproduces cdac4f7's 469c4dca… / 3db2d08c…; no ?v= change.
+- Hosted CI 48972843682 (workflow_dispatch, cdb4ff4): success, 16/16 jobs green, including MANDATORY_COUNT 761 and the
+  packaged release bytes against the new pins.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261212-task073/BUILD_EVIDENCE.md.
