@@ -27,7 +27,8 @@
 //
 // Errors: every refusal is an ExecutionReviewError whose `code` is an Action API error code (functions/src/errors.js
 // ERROR_CODES: INVALID_INPUT, DOMAIN_LIMIT, NOT_FOUND, CONFLICT, STALE_REVISION) and whose `reason` is a stable
-// kebab-case diagnostic; `details.field` names the offending input path. Its message never contains user text.
+// kebab-case diagnostic; `details.field` names the offending input path. Its message never contains user text, and a
+// field path never echoes more than LIMITS.echoedKey characters of a caller-supplied key.
 
 import { validPlanDate as planDateCheck, validPlanTimezone, localPlanDate, addCalendarDays } from './plan-tomorrow-model.js';
 import { physicalTargetKey, FENCE_STORES } from './plan-item-origin.js';
@@ -68,7 +69,14 @@ export const LIMITS = Object.freeze({
   title: 200,              // = functions/src/envelope.js PLAN_TITLE_MAX
   snapshotTitle: 300,      // app-created plan titles are not capped by the Action API
   otherLabel: 60,
-  itemId: 200,
+  itemId: 200,             // a plan item's ROOT id (after carry unwrapping), and any id that is not a carry id
+  // A legacy carry id nests one `carry:<date>:` (17 chars) per hop, because every carry path sets carriedFromId to the
+  // IMMEDIATE source id. 1024 keeps a task reviewable for (1024 - 200) / 17 = 48 hops even with a 200-char root id
+  // (~58 hops for the app's ~20-char ids); past that the occurrence is refused typed (INVALID_INPUT item-id), never
+  // split into a second identity. The byte caps below still bound the whole record.
+  chainedItemId: 1024,
+  unknownItems: 120,       // facts.unknownItemIds: remaining active plan items the user marks unknown in one list
+  echoedKey: 64,           // a caller-supplied key is echoed into details.field truncated to this many characters
   minutes: 1440,
   revisions: 20,
   rangeDays: 31,
@@ -169,11 +177,16 @@ async function sha256Base64Url(text) {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
-/** The user-approved content that identity, idempotency and revision tokens are computed over: facts (without the
- *  server-derived taskKey/snapshot), ai and approval. Accepts a normalized input or a head. */
+/** The user-approved content that identity, idempotency and revision tokens are computed over: the waking-day date and
+ *  the account zone it was validated in, facts (without the server-derived taskKey/snapshot), ai and approval. The date
+ *  binds a revision token to its day (identical content on two days never shares a token); the zone fixes what the
+ *  date and the derived local wake/bedtimes mean, so a resend under another zone is a different review (CONFLICT or a
+ *  correction), not a silent "unchanged". Accepts a normalized input or a head. */
 export function canonicalReviewContent(reviewOrHead) {
   const facts = reviewOrHead.facts;
   return {
+    date: reviewOrHead.date,
+    timezone: reviewOrHead.timezone,
     facts: { ...facts, tasks: facts.tasks.map(({ taskKey, snapshot, ...task }) => task) },
     ai: reviewOrHead.ai,
     approval: reviewOrHead.approval,
@@ -204,26 +217,33 @@ export function parseRevisionToken(token) {
 // ── task identity ────────────────────────────────────────────────────────────
 
 const OCARRY_PREFIX = 'ocarry1|';
-const LEGACY_CARRY_RE = /^carry:\d{4}-\d{2}-\d{2}:(.+)$/s;
+const LEGACY_CARRY_PREFIX_RE = /carry:\d{4}-\d{2}-\d{2}:/y;
 
-/** The id that stays stable for a task across move / edit / delete / carry-over: `carriedFromId || itemId`.
- *  A carry id without its `carriedFromId` field (older copies) is resolved from the id itself
- *  (`ocarry1|<sourceDayId>|<sourceItemId>`, legacy `carry:<date>:<id>`, which may nest). */
+/** The id that stays stable for a task across move / edit / delete / carry-over: `carriedFromId || itemId`, with every
+ *  carry wrapper removed. Every app carry path sets carriedFromId to the IMMEDIATE source id, so a legacy chain nests
+ *  (`carry:<d2>:carry:<d1>:p123`, carriedFromId `carry:<d1>:p123`); an `ocarry1|<sourceDayId>|<sourceItemId>` id may wrap
+ *  a legacy one. Unwrapping runs to a FIXED POINT — no depth cap, so a long chain never splits into a second identity.
+ *  It terminates because every step strictly shortens the string, and it is linear: consecutive legacy prefixes are
+ *  skipped with a sticky match and sliced once, and an ocarry step leaves no '|', so at most one follows. */
 export function rootItemIdOf({ itemId, carriedFromId } = {}) {
   let root = typeof carriedFromId === 'string' && carriedFromId ? carriedFromId : itemId;
   if (typeof root !== 'string' || !root) throw invalid('item-id', 'itemId');
-  for (let depth = 0; depth < 8; depth++) {
+  for (;;) {
     if (root.startsWith(OCARRY_PREFIX)) {
-      const source = root.slice(root.lastIndexOf('|') + 1);
-      if (!source || root.split('|').length < 3) break;
-      root = source;
+      const cut = root.lastIndexOf('|');
+      if (cut < OCARRY_PREFIX.length || cut === root.length - 1) return root;
+      root = root.slice(cut + 1);
       continue;
     }
-    const legacy = LEGACY_CARRY_RE.exec(root);
-    if (legacy) { root = legacy[1]; continue; }
-    break;
+    let offset = 0;
+    for (;;) {
+      LEGACY_CARRY_PREFIX_RE.lastIndex = offset;
+      if (!LEGACY_CARRY_PREFIX_RE.test(root) || LEGACY_CARRY_PREFIX_RE.lastIndex >= root.length) break;
+      offset = LEGACY_CARRY_PREFIX_RE.lastIndex;
+    }
+    if (offset === 0) return root;
+    root = root.slice(offset);
   }
-  return root;
 }
 
 /** Stable task key `tk1_<base64url sha256(rootItemId)>` — safe as an RTDB key. Moves keep the itemId and a carry-over
@@ -326,14 +346,23 @@ function isPlainObject(value) {
 /** Keys that only ever belong to the AI's interpretation, to the user's facts, or to the server. A key from the wrong
  *  side gets its own reason so a caller learns exactly which separation it broke. */
 const AI_ONLY_KEYS = new Set(['summary', 'interpretation', 'interpretations', 'taskInterpretations', 'suggestedRootCauses', 'recommendations', 'recommendation', 'confidence', 'analysis', 'aiNote']);
-const FACT_ONLY_KEYS = new Set(['status', 'userReason', 'rootCauses', 'otherLabel', 'reflection', 'obstacles', 'correctiveActions', 'correctiveAction', 'sleep', 'tasks', 'unplanned', 'mainPriority', 'completeness', 'wakeToPriority', 'actualMinutes', 'plannedMinutes', 'disposition', 'scheduledOutcome', 'occurrence', 'seriesKey']);
-const SERVER_KEYS = new Set(['taskKey', 'snapshot', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'coverage', 'reviewState', 'derived', 'correction', 'schemaVersion', 'emptyLists', 'unknownFields', 'timezone', 'date']);
+const FACT_ONLY_KEYS = new Set(['status', 'userReason', 'rootCauses', 'otherLabel', 'reflection', 'obstacles', 'correctiveActions', 'correctiveAction', 'sleep', 'tasks', 'unplanned', 'unknownItemIds', 'mainPriority', 'completeness', 'wakeToPriority', 'actualMinutes', 'plannedMinutes', 'disposition', 'scheduledOutcome', 'occurrence', 'seriesKey']);
+const SERVER_KEYS = new Set(['taskKey', 'snapshot', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'coverage', 'reviewState', 'derived', 'correction', 'schemaVersion', 'rootCauseVocabularyVersion', 'emptyLists', 'unknownFields', 'timezone', 'date']);
+
+/** A caller-supplied key as it may appear in details.field: at most LIMITS.echoedKey characters (never a split
+ *  surrogate pair) plus the full length, so an error never carries unbounded user text. */
+function echoKey(key) {
+  if (key.length <= LIMITS.echoedKey) return key;
+  let head = key.slice(0, LIMITS.echoedKey);
+  if (/[\uD800-\uDBFF]$/.test(head)) head = head.slice(0, -1);
+  return `${head}…(${key.length} chars)`;
+}
 
 function object(value, field, allowed, side) {
   if (!isPlainObject(value)) throw invalid('type', field);
   for (const key of Object.keys(value)) {
     if (allowed.includes(key)) continue;
-    const at = `${field}.${key}`;
+    const at = `${field}.${echoKey(key)}`;
     if (side === 'facts' && AI_ONLY_KEYS.has(key)) throw invalid('ai-field-in-facts', at);
     if (side === 'ai' && FACT_ONLY_KEYS.has(key)) throw invalid('fact-field-in-ai', at);
     if (SERVER_KEYS.has(key)) throw invalid('server-field-in-input', at);
@@ -395,8 +424,11 @@ function compareStrings(a, b) {
 
 // ── occurrence refs ──────────────────────────────────────────────────────────
 
+/** A plan item id: a carry id may be up to LIMITS.chainedItemId long, but its ROOT (rootItemIdOf) — and any id that is
+ *  not a carry id — stays within LIMITS.itemId. */
 function planItemId(value, field) {
-  if (typeof value !== 'string' || !value || value.length > LIMITS.itemId || LONE_SURROGATE.test(value) || DISALLOWED_CONTROL.test(value) || /[\t\n\r]/.test(value)) {
+  if (typeof value !== 'string' || !value || value.length > LIMITS.chainedItemId || LONE_SURROGATE.test(value) || DISALLOWED_CONTROL.test(value) || /[\t\n\r]/.test(value)
+      || rootItemIdOf({ itemId: value }).length > LIMITS.itemId) {
     throw invalid('item-id', field);
   }
   return value;
@@ -407,7 +439,9 @@ function planDateOfTarget(store, targetId) {
   if (!physicalTargetKey(store, targetId)) return null;
   if (store === 'calendar') return targetId.slice('cal1:'.length);
   if (store === 'legacy') return targetId;
-  return parseOperationalDayId(targetId)?.boundaryStartDate ?? null;
+  // personal-day-boundary-model's date check calls toISOString() on an Invalid Date and THROWS (RangeError) for an
+  // impossible month or day (2026-13-01, -00-10, -12-32) instead of answering null; that is a typed refusal here.
+  try { return parseOperationalDayId(targetId)?.boundaryStartDate ?? null; } catch { return null; }
 }
 
 function targetRef(value, field, keys) {
@@ -428,6 +462,8 @@ function occurrence(value, field, date) {
 }
 
 // ── facts ────────────────────────────────────────────────────────────────────
+
+const MAX_WAKE_TO_BED_MS = 24 * 60 * 60 * 1000;
 
 function sleepFacts(value, field, { date, timezone, nowMs }) {
   if (value === null || value === undefined) return null;
@@ -457,6 +493,9 @@ function sleepFacts(value, field, { date, timezone, nowMs }) {
     throw invalid('bedtime-outside-waking-day', `${field}.actualBedtimeAt`);
   }
   if (wake && bed && bed.ms <= wake.ms) throw invalid('bedtime-before-wake', `${field}.actualBedtimeAt`);
+  // With the wake known, the sleep that ends the day comes at most 24 h after it: a bedtime on the evening of D+1 is
+  // the NEXT waking day's bedtime, filed under the wrong day. (Without a wake only the window above applies.)
+  if (wake && bed && bed.ms - wake.ms > MAX_WAKE_TO_BED_MS) throw invalid('bedtime-too-long-after-wake', `${field}.actualBedtimeAt`, { maxHours: 24 });
   // An all-unknown sleep block is the same statement as no sleep block (and is what the pruned wire form reads back).
   if (!plannedBedtime && !wake && !bed) return null;
   return {
@@ -510,7 +549,7 @@ function unplannedFacts(value, field) {
   };
 }
 
-function mainPriority(value, field, tasks, date) {
+function mainPriority(value, field, tasks, unknownItemIds, date) {
   if (value === null || value === undefined) return null;
   object(value, field, ['ref', 'title', 'status', 'note'], 'facts');
   const ref = value.ref === null || value.ref === undefined ? null : targetRef(value.ref, `${field}.ref`, ['store', 'targetId', 'itemId']);
@@ -521,11 +560,27 @@ function mainPriority(value, field, tasks, date) {
   if (ref) {
     const task = tasks.find(t => t.occurrence.store === ref.store && t.occurrence.targetId === ref.targetId && t.occurrence.itemId === ref.itemId);
     if (task && task.status !== status) throw invalid('main-priority-status-mismatch', `${field}.status`);
+    if (!task && unknownItemIds?.includes(ref.itemId) && status !== 'unknown') throw invalid('main-priority-status-mismatch', `${field}.status`);
   }
   return { ref, title, status, note: text(value.note, `${field}.note`, LIMITS.shortText) };
 }
 
-const FACT_KEYS = ['sleep', 'wakeToPriority', 'mainPriority', 'reflection', 'obstacles', 'correctiveActions', 'completeness', 'tasks', 'unplanned'];
+const FACT_KEYS = ['sleep', 'wakeToPriority', 'mainPriority', 'reflection', 'obstacles', 'correctiveActions', 'completeness', 'tasks', 'unplanned', 'unknownItemIds'];
+
+/** facts.unknownItemIds: the remaining ACTIVE plan items of the day the user marks "unknown" in one compact list, so a
+ *  day with more items than LIMITS.tasks detailed tasks can still be reviewed in full. Each id counts as reviewed with
+ *  status unknown for coverage — never as missed. null = not given; [] = explicitly none. Whether each id is an active
+ *  item of the plan day is checked against the plan in buildReviewHead. */
+function unknownItemIdList(value, tasks) {
+  const field = 'review.facts.unknownItemIds';
+  const ids = list(value, field, LIMITS.unknownItems, planItemId);
+  if (ids === null) return null;
+  if (new Set(ids).size !== ids.length) throw invalid('duplicate-unknown-item-id', field);
+  const detailed = new Set(tasks.map(task => task.occurrence.itemId));
+  const overlap = ids.findIndex(id => detailed.has(id));
+  if (overlap !== -1) throw invalid('unknown-item-also-detailed', `${field}.${overlap}`);
+  return ids.sort(compareStrings);
+}
 
 function facts(value, ctx) {
   object(value, 'review.facts', FACT_KEYS, 'facts');
@@ -545,19 +600,21 @@ function facts(value, ctx) {
   const unplanned = list(value.unplanned, 'review.facts.unplanned', LIMITS.unplanned, unplannedFacts);
   if (new Set(unplanned.map(u => u.id)).size !== unplanned.length) throw invalid('duplicate-unplanned-id', 'review.facts.unplanned');
   unplanned.sort((a, b) => compareStrings(a.id, b.id));
+  const unknownItemIds = unknownItemIdList(value.unknownItemIds, tasks);
   const sleep = sleepFacts(value.sleep, 'review.facts.sleep', ctx);
   const shortList = key => list(value[key], `review.facts.${key}`, LIMITS.listItems, (item, at) => text(item, at, LIMITS.shortText, { required: true }));
   return {
     facts: {
       sleep: sleep?.facts ?? null,
       wakeToPriority: wakeToPriority(value.wakeToPriority, 'review.facts.wakeToPriority'),
-      mainPriority: mainPriority(value.mainPriority, 'review.facts.mainPriority', tasks, ctx.date),
+      mainPriority: mainPriority(value.mainPriority, 'review.facts.mainPriority', tasks, unknownItemIds, ctx.date),
       reflection: text(value.reflection, 'review.facts.reflection', LIMITS.reflection),
       obstacles: shortList('obstacles'),
       correctiveActions: shortList('correctiveActions'),
       completeness: oneOf(value.completeness, 'review.facts.completeness', COMPLETENESS_VALUES),
       tasks,
       unplanned,
+      unknownItemIds,
     },
     derived: sleep?.derived ?? { actualWakeLocal: null, actualBedtimeLocal: null },
   };
@@ -628,9 +685,9 @@ export function normalizeTaskSnapshot(raw, field = 'snapshot') {
   const title = raw.title ?? raw.task;
   if (typeof title !== 'string' || LONE_SURROGATE.test(title)) throw invalid('snapshot-title', `${field}.title`);
   if (title.length > LIMITS.snapshotTitle) throw limit('snapshot-title-too-long', `${field}.title`, { limit: LIMITS.snapshotTitle });
-  const optionalString = (value, at) => {
+  const optionalString = (value, at, max = LIMITS.itemId) => {
     if (value === null || value === undefined || value === '') return null;
-    if (typeof value !== 'string' || value.length > LIMITS.itemId || LONE_SURROGATE.test(value)) throw invalid('snapshot-field', at);
+    if (typeof value !== 'string' || value.length > max || LONE_SURROGATE.test(value)) throw invalid('snapshot-field', at);
     return value;
   };
   const durationMinutes = raw.durationMinutes ?? raw.plannedMinutes ?? null;
@@ -644,7 +701,7 @@ export function normalizeTaskSnapshot(raw, field = 'snapshot') {
     planState,
     planDone: raw.done === true,
     movedToDayId: optionalString(raw.movedToDayId, `${field}.movedToDayId`),
-    carriedFromId: optionalString(raw.carriedFromId, `${field}.carriedFromId`),
+    carriedFromId: optionalString(raw.carriedFromId, `${field}.carriedFromId`, LIMITS.chainedItemId),
     carriedFromDayId: optionalString(raw.carriedFromDayId, `${field}.carriedFromDayId`),
   };
 }
@@ -655,9 +712,10 @@ const DISAGREES_WITH_DONE = new Set(['missed', 'canceled', 'intentionally_deferr
  * Coverage of the day's ACTIVE plan items by the review. An item the review does not mention is listed in
  * unreviewedItemIds — it is never assumed missed (nor done). planDisagreements is informational: the plan's checkbox
  * says done but the review says it did not happen, or the plan is unchecked but the review says completed.
- * @param {{planItems: Array<{itemId:string, done?:boolean}>, tasks: object[]}} input
+ * Ids in unknownItemIds (facts.unknownItemIds) count as reviewed with status unknown, and never disagree with the plan.
+ * @param {{planItems: Array<{itemId:string, done?:boolean}>, tasks: object[], unknownItemIds?: string[]|null}} input
  */
-export function computeCoverage({ planItems, tasks } = {}) {
+export function computeCoverage({ planItems, tasks, unknownItemIds = null } = {}) {
   if (!Array.isArray(planItems) || !Array.isArray(tasks)) throw new TypeError('computeCoverage needs planItems and tasks arrays');
   const plan = new Map();
   for (const item of planItems) {
@@ -665,6 +723,7 @@ export function computeCoverage({ planItems, tasks } = {}) {
     plan.set(item.itemId, item.done === true);
   }
   const reviewed = new Map(tasks.map(task => [task.occurrence.itemId, task.status]));
+  for (const itemId of unknownItemIds || []) if (!reviewed.has(itemId)) reviewed.set(itemId, 'unknown');
   const unreviewedItemIds = [...plan.keys()].filter(id => !reviewed.has(id)).sort(compareStrings);
   const planDisagreements = [];
   for (const [itemId, done] of plan) {
@@ -730,9 +789,14 @@ export async function buildReviewHead({ review, snapshots, planItems, revision, 
     tasks.push({ ...task, taskKey, snapshot });
   }
   const contentHash = await canonicalReviewHash(review);
-  const coverage = computeCoverage({ planItems, tasks: review.facts.tasks });
+  const coverage = computeCoverage({ planItems, tasks: review.facts.tasks, unknownItemIds: review.facts.unknownItemIds });
+  const active = new Set(planItems.map(item => item.itemId));
+  for (const [index, itemId] of (review.facts.unknownItemIds || []).entries()) {
+    if (!active.has(itemId)) throw new ExecutionReviewError('NOT_FOUND', 'unknown-item-not-active', { field: `review.facts.unknownItemIds.${index}` });
+  }
   const head = {
     schemaVersion: EXECUTION_REVIEW_SCHEMA_VERSION,
+    rootCauseVocabularyVersion: ROOT_CAUSE_VOCABULARY_VERSION,
     date: review.date,
     timezone: review.timezone,
     revision,
@@ -761,6 +825,7 @@ export async function buildReviewHead({ review, snapshots, planItems, revision, 
 export function projectSummary(head) {
   const counts = Object.fromEntries(TASK_STATUSES.map(status => [status, 0]));
   for (const task of head.facts.tasks) if (Object.hasOwn(counts, task.status)) counts[task.status] += 1;
+  counts.unknown += head.facts.unknownItemIds?.length ?? 0; // bulk-marked unknown items are reviewed-unknown
   counts.unplanned = head.facts.unplanned.length;
   counts.unreviewed = head.coverage.unreviewedItemIds.length;
   return {
@@ -823,7 +888,7 @@ export function pruneForWire(value) {
 
 /** Optional lists whose [] (explicitly none) must survive pruning; everything else absent on the wire reads as null. */
 function optionalListPaths(head) {
-  const paths = [['facts.obstacles', head.facts.obstacles], ['facts.correctiveActions', head.facts.correctiveActions], ['ai.taskInterpretations', head.ai.taskInterpretations], ['ai.recommendations', head.ai.recommendations]];
+  const paths = [['facts.obstacles', head.facts.obstacles], ['facts.correctiveActions', head.facts.correctiveActions], ['facts.unknownItemIds', head.facts.unknownItemIds], ['ai.taskInterpretations', head.ai.taskInterpretations], ['ai.recommendations', head.ai.recommendations]];
   head.facts.tasks.forEach((task, index) => paths.push([`facts.tasks.${index}.rootCauses`, task.rootCauses]));
   (head.ai.taskInterpretations || []).forEach((entry, index) => paths.push([`ai.taskInterpretations.${index}.suggestedRootCauses`, entry.suggestedRootCauses]));
   return paths;
@@ -919,6 +984,7 @@ export function normalizeWire(wire) {
     const correction = wire.correction === undefined ? null : wireObject(wire.correction);
     const record = {
       schemaVersion: wire.schemaVersion,
+      rootCauseVocabularyVersion: wireNumber(wire.rootCauseVocabularyVersion),
       date: wireString(wire.date),
       timezone: wireString(wire.timezone),
       revision: wireNumber(wire.revision),
@@ -942,6 +1008,7 @@ export function normalizeWire(wire) {
         completeness: wireString(f.completeness),
         tasks,
         unplanned,
+        unknownItemIds: wireList(f.unknownItemIds, 'facts.unknownItemIds', emptyLists, wireString),
       },
       ai: {
         summary: wireString(ai.summary),
@@ -973,10 +1040,12 @@ export function normalizeWire(wire) {
   }
 }
 
-/** Every facts path that is null (not reported). Arrays that are [] are explicit answers and are not listed. */
+/** Every facts path that is null (not reported). Arrays that are [] are explicit answers and are not listed.
+ *  facts.unknownItemIds is a bulk answer about plan items, not a fact field, so its absence is not listed. */
 export function unknownFactFields(facts) {
   const unknown = [];
   const walk = (value, path) => {
+    if (path === 'facts.unknownItemIds') return;
     if (value === null) { unknown.push(path); return; }
     if (Array.isArray(value)) { value.forEach((item, index) => walk(item, `${path}.${index}`)); return; }
     if (typeof value === 'object') for (const [key, item] of Object.entries(value)) if (key !== 'snapshot' && key !== 'taskKey') walk(item, `${path}.${key}`);

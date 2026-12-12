@@ -1430,7 +1430,7 @@ TASK-074 fixes the data model in one pure, shared module (`execution-review-mode
   The node holds `days/<date>` (head), `summaries/<date>`, immutable `revisions/<date>/r<n>`, `taskIndex/<taskKey>/<date>` and `seriesIndex/<seriesKey>/<date>/<taskKey>`. One multi-path PATCH (`buildReviewPatch`) writes all of them, including null for a task or series that a correction dropped.
 - **Keyed by waking day.** The date is always explicit and is never defaulted to "today". It must not be in the future in the account zone, and at most 400 days old. Day D runs from the wake that starts it to the sleep that ends it:
   - wake on D;
-  - bedtime in [D 12:00, D+2 00:00), so 01:20 on D+1 belongs to D;
+  - bedtime in [D 12:00, D+2 00:00), so 01:20 on D+1 belongs to D, and, when the wake is known, after it and at most 24 h after it (Rework 1, orchestrator default; the owner may override). A bedtime on the evening of D+1 is the next waking day's, so it is refused with `bedtime-too-long-after-wake`. Without a wake, only the window applies;
   - instants are ISO-8601 with an offset, and are checked in any IANA zone.
 - **Facts apart from AI.** `facts` holds only what the user approved:
   - statuses;
@@ -1445,16 +1445,30 @@ TASK-074 fixes the data model in one pure, shared module (`execution-review-mode
   Writers validate against the version they know; readers tolerate future values.
 - **Never infer missed.**
   - An unreviewed plan item is listed only in `coverage.unreviewedItemIds`.
+  - **Bulk unknown (Rework 1, orchestrator default; the owner may override).** At most 30 tasks are detailed, but a day can hold more active plan items. The optional `facts.unknownItemIds` lets the user mark the remaining items "unknown" in one compact list:
+    - at most 120 ids, unique, none also detailed;
+    - each must be an active item of that plan day (`NOT_FOUND unknown-item-not-active` otherwise);
+    - each counts as reviewed with status unknown for coverage and in the summary's `counts.unknown`, so a day with more than 30 items can be `complete`. It is never counted as missed, and never disagrees with the plan's checkbox;
+    - the list is user content, so it is hashed and round-trips the wire ([] survives through `emptyLists`);
+    - a main priority marked unknown this way must say `unknown`.
+
+    Bulk-unknown items have no snapshot and no task key, so they make no task-history entry. The byte caps still bound the whole review.
   - `reviewState` is computed, never accepted from input: `complete` needs the user's `completeness:"complete"` **and** no unreviewed item; otherwise the state is `incomplete`. No record means `missing`.
   - A range read names missing days and never gives them zero counts.
 - **Explicit unknown.** Every unreported field is null, and [] means "explicitly none". RTDB prunes both, so the wire form stores `emptyLists` and `normalizeWire` restores the exact record. The content hash verifies after readback.
 - **Identity.**
-  - Task key: `tk1_<sha256(carriedFromId || itemId)>`. When `carriedFromId` is missing, `ocarry1|…|<id>` and nested legacy `carry:<date>:<id>` ids resolve themselves.
+  - Task key: `tk1_<sha256(root)>`, where root is `carriedFromId || itemId` with every carry wrapper removed. `ocarry1|…|<id>` and nested legacy `carry:<date>:<id>` ids resolve themselves.
+  - **Rework 1.** Every app carry path sets `carriedFromId` to the *immediate* source id, so a legacy chain nests one `carry:<date>:` (17 characters) per hop. Unwrapping therefore runs to a fixed point. There is no depth cap that could split one task into two keys. It terminates because each step strictly shortens the string, and it is linear.
+  - **Rework 1.** A carry id may be up to `LIMITS.chainedItemId` = 1024 characters. That is at least 48 hops with a 200-character root, and about 58 with the app's ids. Its root, and any non-carry id, stays at most `LIMITS.itemId` = 200. Past that, the occurrence is refused typed (`item-id`); it is never re-keyed.
   - Occurrence: plan store + target + itemId on its plan day, which must be the review date.
   - Optional user-approved `seriesKey` slug for a habit that is planned as a fresh item each day.
   - The plan item is copied into the review as a snapshot, so later edits, moves and deletes never change the review.
 - **Revisions and idempotency.**
   - Token: `err1:<n>:<sha256 of the canonical approved content>`, RFC 8785, the backend's canonicalizer.
+  - **Rework 1.** The hashed content includes the waking-day `date` and the account `timezone` alongside facts, ai and approval:
+    - the date binds a token to its day, so identical content on two days never shares a token;
+    - the zone fixes what the date and the derived local times mean, so a resend under another zone is a different review (CONFLICT, or a correction), not a silent `unchanged` that keeps the old zone.
+  - **Rework 1.** Each head stores `rootCauseVocabularyVersion` (server field), so a later reader knows which vocabulary a record was validated against.
   - Save: refused with CONFLICT `review-exists` when a different head exists; returns `unchanged` when the content is identical.
   - Correction: a whole-day replacement fenced by `expectedRevision`, with a required correction note.
   - Identical content returns `unchanged`, even when the token is stale (a retried correction that already applied).
@@ -1463,7 +1477,7 @@ TASK-074 fixes the data model in one pure, shared module (`execution-review-mode
   - submitted review ≤ 30 KiB canonical, so a 30-task batch fits the backend's 64 KiB body;
   - head ≤ 48 KiB;
   - 30 tasks, 20 unplanned items, 31-day ranges, 30 history entries.
-- **Errors.** `ExecutionReviewError` uses Action API codes (INVALID_INPUT, DOMAIN_LIMIT, NOT_FOUND, CONFLICT, STALE_REVISION), a kebab-case `reason` and `details.field`. The message never contains user text.
+- **Errors.** `ExecutionReviewError` uses Action API codes (INVALID_INPUT, DOMAIN_LIMIT, NOT_FOUND, CONFLICT, STALE_REVISION), a kebab-case `reason` and `details.field`. The message never contains user text. A caller-supplied unknown key is echoed into `details.field` as at most 64 characters plus its length (Rework 1), so an error never carries unbounded user text.
 
 **Alternatives rejected.**
 - Extending the app Day Review: it is last-writer-wins, inside the room (so it costs startup and completion traffic), and holds no task outcomes.
@@ -1476,6 +1490,7 @@ TASK-074 fixes the data model in one pure, shared module (`execution-review-mode
 1. A head can still be refused for size after the plan snapshots are added, at the extreme: 30 tasks, a near-cap review, and 300-character app titles.
 2. The task index keeps `rootCauses` [] and null alike, because it is a projection. The day head keeps them exact.
 3. The owner asked for a "scheduled outcome" per task, but plan items have no such field. It is a user-confirmed fact (`facts.tasks[].scheduledOutcome`), not part of the snapshot.
-4. `plan-tomorrow-model.js` `validPlanDate` throws for an impossible month (2026-13-01). The model guards it locally. The shared helper is unchanged, and this is reported.
+4. `plan-tomorrow-model.js` `validPlanDate` throws for an impossible month (2026-13-01). So does `personal-day-boundary-model.js` `parseOperationalDayId` for an impossible month or day (`odv1:…:2026-13-01`, `-00-10`, `-12-32`). The model guards both locally, so each is a typed `target-id` / `date` refusal. The shared helpers are unchanged, and this is reported.
+5. Without a known wake, a bedtime on the evening of D+1 still fits D's window. A planned bedtime with `dayOffset: 1` is not bounded against the wake either.
 
 **Rollback.** Code only. The module is unused until TASK-076, ships in no served file, and changes no rules or stored data.

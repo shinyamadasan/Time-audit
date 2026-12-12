@@ -513,7 +513,7 @@ test('absent optional fields are materialized as explicit null; [] stays an expl
   assert.deepEqual(n.facts, {
     sleep: null, wakeToPriority: null, mainPriority: null, reflection: null, obstacles: [], correctiveActions: null, completeness: null,
     tasks: [{ occurrence: occ('p1'), seriesKey: null, status: 'unknown', scheduledOutcome: null, plannedMinutes: null, actualMinutes: null, userReason: null, rootCauses: null, otherLabel: null, correctiveAction: null, disposition: null }],
-    unplanned: [],
+    unplanned: [], unknownItemIds: null,
   });
   assert.deepEqual(n.ai, { summary: null, taskInterpretations: null, recommendations: null });
 });
@@ -824,4 +824,177 @@ test('errors are typed, carry Action API codes and safe messages', () => {
 test('functions/shared carries a byte-identical copy (modulo CRLF)', () => {
   const lf = text => text.replace(/\r\n/g, '\n');
   assert.equal(lf(readFileSync(new URL('./functions/shared/execution-review-model.js', import.meta.url), 'utf8')), lf(readFileSync(new URL('./execution-review-model.js', import.meta.url), 'utf8')));
+});
+
+// ── Rework 1 (claude1 review of b7b969b: M1, S1–S4, N1, N2, N5) ─────────────────
+
+test('M1: an operational target id with an impossible month or day is a typed target-id refusal, never a RangeError', () => {
+  for (const day of ['2026-13-01', '2026-00-10', '2026-12-32']) {
+    const targetId = `odv1:rev:Asia/Manila:${day}`;
+    const task = baseReview();
+    task.facts.mainPriority = null;
+    task.facts.tasks = [{ occurrence: { store: 'operational', targetId, itemId: 'p', planDate: DATE }, status: 'missed' }];
+    task.ai = null;
+    refused(() => valid(task), 'INVALID_INPUT', 'target-id', 'review.facts.tasks.0.occurrence.targetId');
+    const priority = baseReview();
+    priority.facts.mainPriority = { ref: { store: 'operational', targetId, itemId: 'p' }, status: 'missed' };
+    refused(() => valid(priority), 'INVALID_INPUT', 'target-id', 'review.facts.mainPriority.ref.targetId');
+  }
+  // a real operational day still resolves to its plan date
+  const ok = baseReview();
+  ok.facts.mainPriority = null;
+  ok.facts.tasks = [{ occurrence: { store: 'operational', targetId: `odv1:rev:Asia/Manila:${DATE}`, itemId: 'p', planDate: DATE }, status: 'missed' }];
+  ok.ai = null;
+  assert.equal(valid(ok).facts.tasks[0].occurrence.planDate, DATE);
+});
+
+test('S1: a 15-hop legacy carry chain (carriedFromId = the IMMEDIATE source) keeps ONE task key and stays reviewable', async () => {
+  const root = await taskKeyFor({ itemId: 'p_1733900000000_k3x9' });
+  let previous = 'p_1733900000000_k3x9';
+  for (let hop = 1; hop <= 15; hop += 1) {
+    const itemId = `carry:2026-11-${String(10 + hop).padStart(2, '0')}:${previous}`;
+    assert.equal(await taskKeyFor({ itemId, carriedFromId: previous }), root, `hop ${hop} with carriedFromId`);
+    assert.equal(await taskKeyFor({ itemId }), root, `hop ${hop} from the id alone`);
+    previous = itemId;
+  }
+  // the 15th hop is reviewable end to end: validate, snapshot (carriedFromId as long as the 14th id), head, wire
+  const r = baseReview();
+  r.facts.mainPriority = null;
+  r.facts.tasks = [{ occurrence: occ(previous), status: 'missed' }];
+  r.ai = null;
+  const n = valid(r);
+  assert.ok(previous.length > 200 && previous.length <= LIMITS.chainedItemId, `id length ${previous.length}`);
+  const h = await head(n, { snapshotOverrides: { [previous]: { carriedFromId: previous.slice(previous.indexOf(':', 6) + 1) } } });
+  assert.equal(h.facts.tasks[0].taskKey, root);
+  const back = normalizeWire(clone(headToWire(h)));
+  assert.equal(back.ok, true);
+  assert.deepEqual(back.record, h);
+});
+
+test('S1: carry unwrapping runs to a fixed point, terminates on hostile nesting, and bounds the root and the raw id', () => {
+  assert.equal(rootItemIdOf({ itemId: `${'carry:2026-01-01:'.repeat(40)}p1` }), 'p1');
+  assert.equal(rootItemIdOf({ itemId: `carry:2026-01-02:ocarry1|odv1:rev:Asia/Manila:2026-01-01|carry:2026-01-01:p1` }), 'p1');
+  assert.equal(rootItemIdOf({ itemId: `ocarry1|odv1:rev:Asia/Manila:2026-01-01|${'carry:2026-01-01:'.repeat(30)}p1` }), 'p1');
+  assert.equal(rootItemIdOf({ itemId: 'carry:2026-01-01:carry:2026-01-02:' }), 'carry:2026-01-02:', 'a bare trailing prefix is not unwrapped to empty');
+  assert.equal(rootItemIdOf({ itemId: 'ocarry1||' }), 'ocarry1||');
+  const started = process.hrtime.bigint();
+  assert.equal(rootItemIdOf({ itemId: `${'carry:2026-01-01:'.repeat(50000)}x` }), 'x');
+  assert.ok(process.hrtime.bigint() - started < 2_000_000_000n, 'linear, not quadratic');
+  const withId = itemId => { const r = baseReview(); r.facts.mainPriority = null; r.ai = null; r.facts.tasks = [{ occurrence: occ(itemId), status: 'missed' }]; return r; };
+  refused(() => valid(withId(`carry:2026-12-11:${'x'.repeat(201)}`)), 'INVALID_INPUT', 'item-id', 'review.facts.tasks.0.occurrence.itemId');
+  refused(() => valid(withId(`${'carry:2026-12-11:'.repeat(61)}p1`)), 'INVALID_INPUT', 'item-id');
+  refused(() => valid(withId('x'.repeat(201))), 'INVALID_INPUT', 'item-id');
+  assert.equal(valid(withId('x'.repeat(200))).facts.tasks[0].occurrence.itemId.length, 200);
+});
+
+test('S2: with the wake known, the bedtime is at most 24 h after it — the next waking day\'s bedtime is refused', () => {
+  const later = Date.parse('2026-12-14T09:00:00+08:00');
+  const sleep = (wake, bed) => { const r = baseReview(); r.facts.sleep = { actualWakeAt: wake, actualBedtimeAt: bed }; return r; };
+  refused(() => valid(sleep('2026-12-12T07:00:00+08:00', '2026-12-13T23:30:00+08:00'), { nowMs: later }), 'INVALID_INPUT', 'bedtime-too-long-after-wake', 'review.facts.sleep.actualBedtimeAt');
+  assert.equal(valid(sleep('2026-12-12T07:00:00+08:00', '2026-12-13T01:30:00+08:00'), { nowMs: later }).derived.actualBedtimeLocal, '2026-12-13T01:30');
+  assert.ok(valid(sleep('2026-12-12T07:00:00+08:00', '2026-12-13T07:00:00+08:00'), { nowMs: later }), 'exactly 24 h is allowed');
+  refused(() => valid(sleep('2026-12-12T07:00:00+08:00', '2026-12-13T07:00:01+08:00'), { nowMs: later }), 'INVALID_INPUT', 'bedtime-too-long-after-wake');
+  refused(() => valid(sleep('2026-12-12T07:00:00+08:00', '2026-12-12T06:59:00+08:00'), { nowMs: later }), 'INVALID_INPUT', 'bedtime-outside-waking-day');
+  refused(() => valid(sleep('2026-12-12T13:00:00+08:00', '2026-12-12T12:30:00+08:00'), { nowMs: later }), 'INVALID_INPUT', 'bedtime-before-wake');
+});
+
+test('S3: facts.unknownItemIds marks the remaining active items unknown, so a 31+ item day can be complete — never missed', async () => {
+  const r = baseReview();
+  r.facts.mainPriority = null;
+  r.ai = null;
+  r.facts.completeness = 'complete';
+  r.facts.tasks = Array.from({ length: 30 }, (_, i) => ({ occurrence: occ(`p${String(i).padStart(2, '0')}`), status: 'completed' }));
+  const rest = Array.from({ length: 90 }, (_, i) => `r${String(i).padStart(3, '0')}`);
+  r.facts.unknownItemIds = [...rest].reverse();
+  const n = valid(r);
+  assert.deepEqual(n.facts.unknownItemIds, rest, 'canonical order');
+  const planItems = [...n.facts.tasks.map(t => ({ itemId: t.occurrence.itemId, done: true })), ...rest.map(itemId => ({ itemId, done: true }))];
+  const h = await head(n, { planItems });
+  assert.equal(h.coverage.planItemCount, 120);
+  assert.equal(h.coverage.reviewedCount, 120);
+  assert.deepEqual(h.coverage.unreviewedItemIds, []);
+  assert.deepEqual(h.coverage.planDisagreements, [], 'unknown never disagrees with a done checkbox');
+  assert.equal(h.reviewState, 'complete');
+  const summary = projectSummary(h);
+  assert.equal(summary.counts.unknown, 90);
+  assert.equal(summary.counts.missed, 0, 'never inferred missed');
+  assert.equal(Object.keys(projectTaskIndex(h)).length, 30, 'bulk-unknown items have no snapshot and no history entry');
+  // the unknown list is user content: it is hashed, and it round-trips the wire, including []
+  const without = clone(r); delete without.facts.unknownItemIds;
+  assert.notEqual(await canonicalReviewHash(n), await canonicalReviewHash(valid(without)));
+  assert.deepEqual(normalizeWire(clone(headToWire(h))).record, h);
+  const none = clone(r); none.facts.unknownItemIds = [];
+  const hNone = await head(valid(none), { planItems: planItemsFor(valid(none)) });
+  assert.ok(headToWire(hNone).emptyLists.includes('facts.unknownItemIds'));
+  assert.deepEqual(normalizeWire(clone(headToWire(hNone))).record.facts.unknownItemIds, []);
+  assert.ok(!normalizeWire(clone(headToWire(hNone))).unknownFields.includes('facts.unknownItemIds'));
+  // still a partial review when an active item is neither detailed nor marked unknown
+  const partial = await head(n, { planItems: [...planItems, { itemId: 'late_add' }] });
+  assert.deepEqual(partial.coverage.unreviewedItemIds, ['late_add']);
+  assert.equal(partial.reviewState, 'incomplete');
+});
+
+test('S3: unknownItemIds is bounded, unique, disjoint from detailed tasks, active in the plan, and a fact', async () => {
+  const withIds = ids => { const r = baseReview(); r.facts.unknownItemIds = ids; return r; };
+  refused(() => valid(withIds(Array.from({ length: LIMITS.unknownItems + 1 }, (_, i) => `q${i}`))), 'DOMAIN_LIMIT', 'too-many-items', 'review.facts.unknownItemIds');
+  refused(() => valid(withIds(['q1', 'q1'])), 'INVALID_INPUT', 'duplicate-unknown-item-id');
+  refused(() => valid(withIds(['q1', 'p_gym'])), 'INVALID_INPUT', 'unknown-item-also-detailed', 'review.facts.unknownItemIds.1');
+  refused(() => valid(withIds(['ok', ''])), 'INVALID_INPUT', 'item-id', 'review.facts.unknownItemIds.1');
+  refused(() => valid(withIds('q1')), 'INVALID_INPUT', 'type');
+  const ai = baseReview(); ai.ai.unknownItemIds = ['q1'];
+  refused(() => valid(ai), 'INVALID_INPUT', 'fact-field-in-ai', 'review.ai.unknownItemIds');
+  const n = valid(withIds(['q1', 'q_gone']));
+  await refusedAsync(head(n, { planItems: [...planItemsFor(n), { itemId: 'q1' }] }), 'NOT_FOUND', 'unknown-item-not-active');
+  // the main priority, when marked unknown in bulk, must say unknown
+  const prio = withIds(['q_main']);
+  prio.facts.mainPriority = { ref: { store: 'calendar', targetId: `cal1:${DATE}`, itemId: 'q_main' }, status: 'partial' };
+  refused(() => valid(prio), 'INVALID_INPUT', 'main-priority-status-mismatch');
+  prio.facts.mainPriority.status = 'unknown';
+  assert.equal(valid(prio).facts.mainPriority.status, 'unknown');
+  // size bounds still hold: 120 long chained ids blow the 30 KiB input cap and are refused whole
+  const big = withIds(Array.from({ length: LIMITS.unknownItems }, (_, i) => `${'carry:2026-12-11:'.repeat(30)}q${i}`));
+  refused(() => valid(big), 'DOMAIN_LIMIT', 'review-too-large');
+});
+
+test('S4: an unknown key is echoed into details.field truncated to 64 characters plus its length — never unbounded', () => {
+  const key = 'my private reflection '.repeat(2000);
+  const r = baseReview(); r.facts[key] = 1;
+  const error = refused(() => valid(r), 'INVALID_INPUT', 'unknown-field');
+  assert.equal(error.details.field, `review.facts.${key.slice(0, 64)}…(${key.length} chars)`);
+  assert.ok(error.details.field.length < 120);
+  assert.ok(!error.message.includes('private'));
+  const emoji = `${'a'.repeat(63)}😀tail`;
+  const r2 = baseReview(); r2.facts[emoji] = 1;
+  const field = refused(() => valid(r2), 'INVALID_INPUT', 'unknown-field').details.field;
+  assert.equal(field, `review.facts.${'a'.repeat(63)}…(${emoji.length} chars)`, 'a surrogate pair is never split');
+  const short = baseReview(); short.facts.bogus = 1;
+  refused(() => valid(short), 'INVALID_INPUT', 'unknown-field', 'review.facts.bogus');
+});
+
+test('N1/N2: the content hash binds the date and the zone — no shared token across days, no silent "unchanged" across zones', async () => {
+  const empty = { facts: { tasks: [], unplanned: [], completeness: 'complete' } };
+  const onDay = date => validateReviewInput({ date, timezone: TZ, nowMs: NOW, review: clone(empty), approval: APPROVAL });
+  const build = review => buildReviewHead({ review, snapshots: new Map(), planItems: [], revision: 1, provenance: PROVENANCE, nowMs: NOW });
+  const a = await build(onDay('2026-12-10'));
+  const b = await build(onDay('2026-12-11'));
+  assert.notEqual(a.revisionToken, b.revisionToken);
+  const other = validateReviewInput({ date: '2026-12-11', timezone: TZ, nowMs: NOW, review: { facts: { tasks: [], unplanned: [], completeness: 'partial' } }, approval: APPROVAL });
+  refused(() => decideCorrection({ existingHead: b, expectedRevision: a.revisionToken, contentHash: '' }), 'STALE_REVISION', 'stale-revision');
+  assert.equal(decideCorrection({ existingHead: b, expectedRevision: b.revisionToken, contentHash: await canonicalReviewHash(other) }).kind, 'correct');
+  const r = { facts: { tasks: [], unplanned: [], sleep: { actualWakeAt: '2026-12-12T07:00:00+08:00' } } };
+  const manila = validateReviewInput({ date: DATE, timezone: TZ, nowMs: NOW, review: clone(r), approval: APPROVAL });
+  const tokyo = validateReviewInput({ date: DATE, timezone: 'Asia/Tokyo', nowMs: NOW, review: clone(r), approval: APPROVAL });
+  const manilaHead = await build(manila);
+  assert.notEqual(await canonicalReviewHash(manila), await canonicalReviewHash(tokyo));
+  assert.equal(decideSave({ existingHead: manilaHead, contentHash: await canonicalReviewHash(manila) }).kind, 'unchanged');
+  const tokyoHash = await canonicalReviewHash(tokyo);
+  refused(() => decideSave({ existingHead: manilaHead, contentHash: tokyoHash }), 'CONFLICT', 'review-exists', 'date');
+});
+
+test('N5: every head records the root-cause vocabulary version it was validated against, and it survives the wire', async () => {
+  const h = await head();
+  assert.equal(h.rootCauseVocabularyVersion, model.ROOT_CAUSE_VOCABULARY_VERSION);
+  assert.equal(normalizeWire(clone(headToWire(h))).record.rootCauseVocabularyVersion, 1);
+  const forged = baseReview(); forged.rootCauseVocabularyVersion = 2;
+  refused(() => valid(forged), 'INVALID_INPUT', 'server-field-in-input', 'review.rootCauseVocabularyVersion');
 });
