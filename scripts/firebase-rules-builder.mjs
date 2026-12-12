@@ -71,10 +71,7 @@ const ACTION_ID_FORMAT = `/^act1_${ACTION_UUID}$/`;
 const REVIEW_DATE_FORMAT = '/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/';
 const REVIEW_TASK_KEY_FORMAT = '/^tk1_[A-Za-z0-9_-]{43}$/';
 const REVIEW_SERIES_KEY_FORMAT = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
-const REVIEW_HASH_FORMAT = '/^[A-Za-z0-9_-]{43}$/';
-const REVIEW_REVISION_KEY_FORMAT = '/^r([1-9]|1[0-9]|20)$/';
 const REVIEW_MAX_REVISION = 20;
-const UNPLANNED_ID_FORMAT = `/^u1_${ACTION_UUID}$/`;
 
 export function buildRules({ without = [] } = {}) {
   const off = new Set(without);
@@ -470,25 +467,39 @@ export function buildRules({ without = [] } = {}) {
     const N = 'newData';
     const sized = on('reviewSizeBound');
     const leaf = validate => ({ '.validate': validate });
-    const str = max => (sized ? `${N}.isString() && ${N}.val().length <= ${max}` : `${N}.isString()`);
-    const fmt = (format, max) => `${N}.isString() && ${N}.val().matches(${format})${max && sized ? ` && ${N}.val().length <= ${max}` : ''}`;
-    const int = (min, max) => `${N}.isNumber() && ${N}.val() % 1 === 0 && ${N}.val() >= ${min}${max === undefined ? '' : ` && ${N}.val() <= ${max}`}`;
+    const V = `${N}.val()`;
+    const str = max => (sized ? `${N}.isString() && ${V}.length <= ${max}` : `${N}.isString()`);
+    const int = (min, max) => `${N}.isNumber() && ${V} % 1 === 0 && ${V} >= ${min}${max === undefined ? '' : ` && ${V} <= ${max}`}`;
+    // Formats WITHOUT `.matches()`: the emulator compiles and keeps every regex per namespace (~260 KB each against
+    // ~3 KB for a plain predicate), and the browser suites create one namespace per test, so a regex per field made
+    // long shards exhaust the emulator heap (DECISIONS #57). Regexes stay only on the path keys that name records
+    // ($date of a head, the index keys); field formats are prefix + exact length, digit-only checks or bounded text.
+    // The model (execution-review-model.js) still validates every format exactly before it builds the update.
+    const digitsOnly = expr => `${expr}${Array.from({ length: 10 }, (_, digit) => `.replace('${digit}', '')`).join('')} === ''`;
+    const prefixed = (prefix, length) => `${N}.isString() && ${V}.beginsWith('${prefix}') && ${V}.length === ${length}`;
+    const DATE_TEXT = `${N}.isString() && ${V}.length === 10`;
+    const HASH = `${N}.isString() && ${V}.length === 43`;
+    const TASK_KEY = prefixed('tk1_', 47);
+    const SLUG = `${N}.isString() && ${V}.length >= 2 && ${V}.length <= 48 && ${V} === ${V}.toLowerCase() && !${V}.beginsWith('-') && !${V}.endsWith('-') && !${V}.contains('--') && !${V}.contains(' ')`;
+    const TOKEN_TEXT = `${N}.isString() && ${V}.beginsWith('err1:') && ${V}.length <= 60`;
     const closed = on('reviewClosedShape') ? { $other: { '.validate': false } } : {};
     const object = (fields, required = []) => ({
       '.validate': required.length ? `${N}.hasChildren([${required.map(key => `'${key}'`).join(', ')}])` : `${N}.hasChildren()`,
       ...Object.fromEntries(Object.entries(fields).map(([key, rule]) => [key, typeof rule === 'string' ? leaf(rule) : rule])),
       ...closed,
     });
-    // RTDB stores a JSON array as an object keyed "0".."n-1": the index regex bounds the item count and admits no other key.
-    const indexBelow = max => {
-      if (!sized) return '/^(0|[1-9][0-9]*)$/';
-      const digits = Math.log10(max);
-      if (Number.isInteger(digits)) return digits === 1 ? '/^[0-9]$/' : `/^(0|[1-9][0-9]{0,${digits - 1}})$/`;
-      return `/^(${Array.from({ length: max }, (_, index) => index).join('|')})$/`;
+    // RTDB stores a JSON array as an object keyed "0".."n-1": the key must be a canonical decimal index below `max`
+    // (digits only, no leading zero; a shorter key, or one of the same length that sorts below `max`), which bounds the
+    // item count and admits no other key.
+    const indexBelow = (key, max) => {
+      const numeric = `${digitsOnly(key)} && (${key}.length === 1 || !${key}.beginsWith('0'))`;
+      if (!sized) return numeric;
+      const width = String(max).length;
+      return `${numeric} && (${key}.length < ${width} || (${key}.length === ${width} && ${key} < '${max}'))`;
     };
     const list = (max, item, name) => {
       const rule = typeof item === 'string' ? leaf(item) : item;
-      return { '.validate': `${N}.hasChildren()`, [name]: { ...rule, '.validate': `${name}.matches(${indexBelow(max)}) && ${group(rule['.validate'])}` } };
+      return { '.validate': `${N}.hasChildren()`, [name]: { ...rule, '.validate': `${indexBelow(name, max)} && ${group(rule['.validate'])}` } };
     };
     const withKey = (node, keyCheck) => ({ ...node, '.validate': `${keyCheck} && ${group(node['.validate'])}` });
 
@@ -497,20 +508,22 @@ export function buildRules({ without = [] } = {}) {
     const causes = name => list(20, WORD, name);
     const head = () => object({
       schemaVersion: `${N}.val() === 1`,
-      date: fmt(REVIEW_DATE_FORMAT),
-      timezone: fmt('/^[A-Za-z][A-Za-z0-9_+.-]*(\\/[A-Za-z0-9_+.-]+)*$/', 64),
+      date: DATE_TEXT,
+      timezone: `${N}.isString() && ${V}.length >= 1 && !${V}.contains(' ')${sized ? ` && ${V}.length <= 64` : ''}`,
       revision: int(1, REVIEW_MAX_REVISION),
       // err1:<n>:<contentHash> — the token names exactly this record's revision and hash.
       revisionToken: `${N}.isString() && ${N}.val() === ('err1:' + ${N}.parent().child('revision').val() + ':' + ${N}.parent().child('contentHash').val())`,
-      contentHash: fmt(REVIEW_HASH_FORMAT),
+      contentHash: HASH,
       createdAt: TIME_MS,
       updatedAt: `${TIME_MS} && ${N}.val() >= ${N}.parent().child('createdAt').val()`,
-      provenance: object({ sourceKind: fmt('/^[a-z_]{1,40}$/'), actorRef: fmt('/^actor1:[A-Za-z0-9_-]{1,100}$/'), actionId: fmt(ACTION_ID_FORMAT), capturedAt: INSTANT },
+      provenance: object({
+        sourceKind: `${N}.isString() && ${V}.length >= 1 && ${V}.length <= 40 && ${V} === ${V}.toLowerCase() && !${V}.contains(' ')`,
+        actorRef: `${N}.isString() && ${V}.beginsWith('actor1:') && ${V}.length >= 8 && ${V}.length <= 107`, actionId: prefixed('act1_', 41), capturedAt: INSTANT },
         ['sourceKind', 'actorRef', 'actionId', 'capturedAt']),
       approval: object({ approvedByUser: `${N}.val() === true`, approvedVia: WORD }, ['approvedByUser', 'approvedVia']),
       facts: object({
         sleep: object({
-          plannedBedtime: object({ localTime: fmt('/^([01][0-9]|2[0-3]):[0-5][0-9]$/'), dayOffset: `${N}.val() === 0 || ${N}.val() === 1` }, ['localTime', 'dayOffset']),
+          plannedBedtime: object({ localTime: `${N}.isString() && ${V}.length === 5 && ${V} >= '00:00' && ${V} <= '23:59'`, dayOffset: `${N}.val() === 0 || ${N}.val() === 1` }, ['localTime', 'dayOffset']),
           actualBedtimeAt: INSTANT,
           actualWakeAt: INSTANT,
         }),
@@ -521,8 +534,8 @@ export function buildRules({ without = [] } = {}) {
         correctiveActions: list(10, SHORT, '$correctiveAction'),
         completeness: WORD,
         tasks: list(30, object({
-          occurrence: object({ store: WORD, targetId: ID, itemId: ID, planDate: fmt(REVIEW_DATE_FORMAT) }, ['store', 'targetId', 'itemId', 'planDate']),
-          seriesKey: fmt(REVIEW_SERIES_KEY_FORMAT, 48),
+          occurrence: object({ store: WORD, targetId: ID, itemId: ID, planDate: DATE_TEXT }, ['store', 'targetId', 'itemId', 'planDate']),
+          seriesKey: SLUG,
           status: WORD,
           scheduledOutcome: SHORT,
           plannedMinutes: MINUTES,
@@ -532,13 +545,13 @@ export function buildRules({ without = [] } = {}) {
           otherLabel: str(60),
           correctiveAction: SHORT,
           disposition: object({ kind: WORD, note: SHORT }, ['kind']),
-          taskKey: fmt(REVIEW_TASK_KEY_FORMAT),
+          taskKey: TASK_KEY,
           snapshot: object({
             title: str(300), kind: ID, when: ID, whenDayOffset: `${N}.isNumber() && ${N}.val() % 1 === 0`, whenTz: ID, plannedMinutes: int(0),
             planState: WORD, planDone: `${N}.isBoolean()`, movedToDayId: ID, carriedFromId: ID, carriedFromDayId: ID,
           }, ['title', 'planState']),
         }, ['occurrence', 'status', 'taskKey', 'snapshot']), '$task'),
-        unplanned: list(20, object({ id: fmt(UNPLANNED_ID_FORMAT), title: str(200), actualMinutes: MINUTES, note: SHORT }, ['id', 'title']), '$unplanned'),
+        unplanned: list(20, object({ id: prefixed('u1_', 39), title: str(200), actualMinutes: MINUTES, note: SHORT }, ['id', 'title']), '$unplanned'),
       }),
       ai: object({
         summary: str(2000),
@@ -555,11 +568,21 @@ export function buildRules({ without = [] } = {}) {
       correction: object({ note: str(600), previousRevision: int(1, REVIEW_MAX_REVISION - 1), previousRevisionToken: str(60) }, ['note', 'previousRevision', 'previousRevisionToken']),
       emptyLists: list(100, str(100), '$emptyList'),
     }, ['schemaVersion', 'date', 'timezone', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'approval', 'coverage', 'reviewState']);
+    // The immutable revision copy: the same top level and scalars as the head, its nested content only as objects. It is
+    // create-only and carries the same revision token and content hash as the fully validated head written in the SAME
+    // update, so repeating the deep shape here would only double the per-namespace rules cost (the emulator holds every
+    // compiled rule per namespace; a doubled deep shape made long browser shards exhaust its heap).
+    const copy = () => {
+      const full = head();
+      const nested = { '.validate': `${N}.hasChildren()` };
+      return { ...full, provenance: full.provenance, approval: full.approval, facts: nested, ai: nested, coverage: nested, derived: nested, correction: nested,
+        emptyLists: nested };
+    };
     const COUNTS = ['completed', 'partial', 'missed', 'intentionally_deferred', 'canceled', 'unknown', 'unplanned', 'unreviewed'];
     const summary = () => object({
-      date: fmt(REVIEW_DATE_FORMAT),
+      date: DATE_TEXT,
       revision: int(1, REVIEW_MAX_REVISION),
-      revisionToken: fmt(`/^err1:([1-9]|1[0-9]|20):[A-Za-z0-9_-]{43}$/`),
+      revisionToken: TOKEN_TEXT,
       reviewState: STATE,
       counts: object(Object.fromEntries(COUNTS.map(key => [key, int(0, 1000)])), COUNTS),
       mainPriorityStatus: WORD,
@@ -569,7 +592,7 @@ export function buildRules({ without = [] } = {}) {
     }, ['date', 'revision', 'revisionToken', 'reviewState', 'counts', 'updatedAt']);
     const taskEntry = () => object({
       revision: int(1, REVIEW_MAX_REVISION), targetId: ID, itemId: ID, title: str(300), status: WORD, rootCauses: causes('$rootCause'), userReason: str(600),
-      seriesKey: fmt(REVIEW_SERIES_KEY_FORMAT, 48),
+      seriesKey: SLUG,
     }, ['revision', 'targetId', 'itemId', 'status']);
     const seriesEntry = () => object({ revision: int(1, REVIEW_MAX_REVISION), itemId: ID, status: WORD }, ['revision', 'itemId', 'status']);
 
@@ -586,10 +609,13 @@ export function buildRules({ without = [] } = {}) {
       on('reviewTargetBinding') ? '$date === auth.token.chronasenseActionTarget' : null,
     ]);
     const kept = guard => (on('reviewNoDelete') ? AND([`${N}.exists()`, guard || 'true']) : OR([`!${N}.exists()`, group(guard || 'true')]));
-    const dateKey = on('reviewDateKey') ? `$date.matches(${REVIEW_DATE_FORMAT}) && ${N}.child('date').val() === $date` : null;
+    // The date format is checked on the head only: a summary, revision copy or index entry is accepted only beside a head
+    // for the same $date (the binding predicates), and a head exists only under a valid date.
+    const dateKey = on('reviewDateKey') ? `${N}.child('date').val() === $date` : null;
     const actionIdBinding = on('reviewActionIdBinding') ? `${N}.child('provenance').child('actionId').val() === auth.token.chronasenseActionId` : null;
     const copyOf = `${N}.parent().parent().child('revisions').child($date).child('r' + ${N}.child('revision').val())`;
     const daysWrite = AND([writer, kept(AND([
+      on('reviewDateKey') ? `$date.matches(${REVIEW_DATE_FORMAT})` : null,
       dateKey,
       on('reviewRevisionNext') ? AND([
         `${N}.child('revision').val() === (data.exists() ? data.child('revision').val() + 1 : 1)`,
@@ -620,10 +646,10 @@ export function buildRules({ without = [] } = {}) {
       '.read': on('reviewOwnerRead') ? "auth != null && $userNode === ('uid_' + auth.uid)" : 'auth != null',
       days: { $date: { '.write': daysWrite, ...head() } },
       summaries: { $date: { '.write': summariesWrite, ...summary() } },
-      revisions: { $date: { $rev: { '.write': revisionsWrite, ...withKey(head(), `$rev.matches(${REVIEW_REVISION_KEY_FORMAT})`) } } },
+      revisions: { $date: { $rev: { '.write': revisionsWrite, ...withKey(copy(), `$rev.beginsWith('r') && $rev.length >= 2 && $rev.length <= 3`) } } },
       taskIndex: { $taskKey: { $date: { '.write': indexWrite('reviewIndexLinked', 3), ...withKey(taskEntry(), `$taskKey.matches(${REVIEW_TASK_KEY_FORMAT})`) } } },
       seriesIndex: { $seriesKey: { $date: { $taskKey: { '.write': indexWrite('reviewSeriesLinked', 4),
-        ...withKey(seriesEntry(), `$seriesKey.matches(${REVIEW_SERIES_KEY_FORMAT}) && $seriesKey.length >= 2 && $seriesKey.length <= 48 && $taskKey.matches(${REVIEW_TASK_KEY_FORMAT})`) } } } },
+        ...withKey(seriesEntry(), `$seriesKey.matches(${REVIEW_SERIES_KEY_FORMAT}) && $seriesKey.length >= 2 && $seriesKey.length <= 48 && $taskKey.beginsWith('tk1_') && $taskKey.length === 47`) } } } },
     };
   };
   return {
