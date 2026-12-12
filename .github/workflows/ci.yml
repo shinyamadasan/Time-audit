@@ -48,6 +48,9 @@ env:
   # TASK-072: 25 cases (Undo of a cut or a Quick Save after a ping rewinds, after a same-minute Stop / Switch / Away,
   # a takeover or a reload it is refused or exact, per role for P1/P1b/P13; Log past block empty/future/crossing/16 h;
   # legacy no-owner timer; the cut entry's plan flag).
+  # TASK-073: +8. 6 cases in accounting-task073-followups (an edit to equal times is refused, single and merged, per role;
+  # overnight edit control; takeover, take back, Undo refused with nothing queued) and 2 in c1-scheduled-autolog-coverage
+  # (an abandoned scheduled block's uncovered slot is listed once with Log this time / Don't log).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -66,7 +69,8 @@ env:
     tests/accounting-away-same-as-last.spec.js
     tests/accounting-partial-log-anchor.spec.js
     tests/accounting-undo-cut-log-past.spec.js
-  MANDATORY_COUNT: 753
+    tests/accounting-task073-followups.spec.js
+  MANDATORY_COUNT: 761
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
