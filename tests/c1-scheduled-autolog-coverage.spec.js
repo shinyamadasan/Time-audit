@@ -544,6 +544,8 @@ test.describe('two devices due at once, race forced deterministically', () => {
       // The losing block's exact original is on this device, read back, before the server copy became the record.
       expect((await backupOf(page, kept.id))?.input?.observation?.facts?.entry?.id).toBe(AUTO_ID);
       await expectSettledToWinner(page, world, uid, seen, { resolution: 'keep-server', edited: winner });
+      // TASK-073 control: the occurrence is on the server (edited or deleted there), so no "Log this time" row.
+      expect(await scheduledReview(page)).toEqual([]);
     });
   }
 
@@ -637,6 +639,8 @@ test.describe('two devices due at once, race forced deterministically', () => {
     expect(await shiftHistory(page), JSON.stringify(order)).toEqual([['fenced-reconciled', 'keep-server']]);
     expect(await eveningLogged(page, world, uid)).toBe(1);
     expect((await serverShift(world, uid)).length).toBe(0);
+    // TASK-073 control: the slot is covered (C-1 rule), so the settled block is not offered as "Log this time".
+    expect(await scheduledReview(page)).toEqual([]);
   });
 });
 
@@ -738,6 +742,72 @@ test.describe('TASK-069 rework 2 (SF-A): a block fenced on an earlier build whos
       expect(await shiftHistory(page), JSON.stringify(rolledBack)).toEqual([['fenced-reconciled', 'keep-server']]);
       await notLogged(page, world, uid);
       expect((await liveEntries(world, uid)).filter(entry => String(entry.id) === EVENING_ID).length).toBe(1);
+    });
+  }
+});
+// ── TASK-073 (F-069a; re-review 069c SF-1/SF-2; owner decision M2 Q2) ─────────────────────────────────────────────
+// The block settled above (fenced on an earlier build, its write never arrived, its slot uncovered) used to disappear
+// without a word, although the earlier build had last told the user its captured time was retained. Its slot is now
+// listed once in the review list ("Scheduled block · … was not logged") with "Log this time" / "Don't log", while
+// some of it is covered by no session. It is never logged automatically. Expected on cdac4f7 (C1_RUNTIME_REF=cdac4f7):
+// both fail (no row). The controls above (occurrence on the server, slot covered) list nothing.
+const scheduledReview = page => page.evaluate(() => accountingReviewItems().filter(item => item.reason === 'scheduled-not-logged')
+  .map(item => ({ kind: item.kind, span: item.span, gaps: item.gaps, activity: item.activity, loggable: item.loggable })));
+const scheduledRow = page => page.locator('#accounting-review .accounting-review-item[data-review-kind="kept-server"]');
+test.describe('TASK-073 (F-069a): the abandoned block\'s uncovered slot is offered once, never logged automatically', () => {
+  test.setTimeout(150_000);
+
+  for (const choice of ['log', 'skip']) {
+    test(`fenced on 7e86d4a, settled after the upgrade: listed with Log this time / Don't log; ${choice === 'log'
+      ? 'Log this time logs the slot exactly once' : "Don't log keeps it unlogged"}`, async ({ page }) => {
+      const uid = choice === 'log' ? 'dave' : 'erin', world = await emulator.fresh(rules);
+      await fencedOnEarlierBuild(page, world, uid, '7e86d4a');
+      runtime = null;
+      await page.reload();
+      await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+      await page.evaluate(async () => { await accountingCoordinator().drain(); });
+      expect(await shiftHistory(page), JSON.stringify(await commands(page))).toEqual([['fenced-reconciled', 'keep-server']]);
+      await notLogged(page, world, uid);
+      const slot = [at('08:00'), at('18:00')];
+      expect(await scheduledReview(page)).toEqual([{ kind: 'kept-server', span: slot, gaps: [slot], activity: 'Scribe shift', loggable: true }]);
+      await page.evaluate(() => renderTimeAckStatus());
+      await expect(scheduledRow(page)).toHaveCount(1);
+      await expect(scheduledRow(page)).toContainText('Scheduled block · Scribe shift');
+      await expect(scheduledRow(page)).toContainText('was not logged: you kept the saved version');
+      await expect(scheduledRow(page)).toContainText('Not covered by any session');
+      // Never logged automatically: more producer ticks, drains and a reload change nothing.
+      for (let i = 0; i < 3; i++) await page.evaluate(async () => { autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+      await page.reload();
+      await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+      await settle(page);
+      await notLogged(page, world, uid);
+      expect((await liveEntries(world, uid)).filter(entry => entry.activity === 'Scribe shift')).toEqual([]);
+      expect((await scheduledReview(page)).length).toBe(1);
+      await page.evaluate(() => renderTimeAckStatus());
+      const button = name => scheduledRow(page).getByRole('button', { name, exact: true });
+      if (choice === 'log') {
+        await button('Log this time').click();
+        await button('Confirm log').click();
+        await expect.poll(async () => (await liveEntries(world, uid)).filter(entry => entry.activity === 'Scribe shift')
+          .map(entry => [entry.tsStart, entry.ts]), { timeout: 25_000 }).toEqual([slot]);
+        await settle(page);
+      } else {
+        await button("Don't log").click();
+        await button("Confirm don't log").click();
+      }
+      await expect(scheduledRow(page)).toHaveCount(0);
+      expect(await scheduledReview(page)).toEqual([]);
+      // Once: after a reload it is not listed again, and the slot is logged exactly once (or not at all).
+      await page.reload();
+      await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+      await settle(page);
+      for (let i = 0; i < 2; i++) await page.evaluate(async () => { autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+      expect(await scheduledReview(page)).toEqual([]);
+      const shift = (await liveEntries(world, uid)).filter(entry => entry.activity === 'Scribe shift').map(entry => [entry.tsStart, entry.ts]);
+      expect(shift).toEqual(choice === 'log' ? [slot] : []);
+      // The scheduled occurrence itself is still never written (the logged time is a plain entry of that slot).
+      expect((await serverShift(world, uid)).length).toBe(0);
+      expect(retained(await commands(page))).toEqual([]);
     });
   }
 });
