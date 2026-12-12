@@ -1469,6 +1469,16 @@ test('TASK-075: closed, bounded shapes — oversize text, too many items, unknow
     'an unknown facts child': h => { h.facts.summary = 'ai text in facts'; },
     'an unknown task child': h => { h.facts.tasks[0].interpretation = 'x'; },
     'a non-index list key': h => { h.facts.obstacles = { first: 'o' }; },
+    // List keys are checked without regexes (digits only, no leading zero, below the cap): DECISIONS #57.
+    'a leading-zero list index': h => { h.facts.obstacles = { 0: 'o', '01': 'o' }; },
+    'a digit-and-letter list index': h => { h.facts.tasks = { '1a': h.facts.tasks[0] }; },
+    'a signed list index': h => { h.facts.obstacles = { '-1': 'o' }; },
+    'a 1001st unreviewed id': h => { h.coverage.unreviewedItemIds = { 1000: 'p_x' }; },
+    'a 21st root cause': h => { h.facts.tasks[0].rootCauses = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [i, 'other'])); },
+    'a bedtime past 23:59': h => { h.facts.sleep = { plannedBedtime: { localTime: '24:00', dayOffset: 0 } }; },
+    'an actor reference without its prefix': h => { h.provenance.actorRef = 'user:me'; },
+    'a content hash of the wrong length': h => { h.contentHash = 'A'.repeat(42); h.revisionToken = `err1:1:${h.contentHash}`; },
+    'a malformed series key': h => { h.facts.tasks[0].seriesKey = 'Morning Workout'; },
     'approval not true': h => { h.approval.approvedByUser = false; },
     'a missing approval': h => { delete h.approval; },
     'a revision token that does not name the hash': h => { h.revisionToken = `err1:1:${'A'.repeat(43)}`; },
@@ -1486,6 +1496,10 @@ test('TASK-075: closed, bounded shapes — oversize text, too many items, unknow
   const wrongDay = await reviewWrite({ date: REVIEW_OTHER_DATE, review: sampleReview({ date: REVIEW_OTHER_DATE }) });
   const moved = Object.fromEntries(Object.entries(wrongDay.patch).map(([at, v]) => [at.replace(REVIEW_OTHER_DATE, REVIEW_DATE), v]));
   assert.equal(await db.patch(REVIEWS, moved, as), false, 'a review of another day stored under this date');
+  // A date key that is not a calendar date is refused even with a token minted for it.
+  const badDate = '2026-02-30';
+  const shifted = Object.fromEntries(Object.entries(r1.patch).map(([at, v]) => [at.replace(REVIEW_DATE, badDate), v && typeof v === 'object' && v.date ? { ...v, date: badDate } : v]));
+  assert.equal(await db.patch(REVIEWS, shifted, reviewToken({ date: badDate })), false, 'a non-calendar date key');
   assert.equal(await db.read(REVIEWS), null, 'every malformed variant wrote nothing');
   assert.equal(await db.patch(REVIEWS, r1.patch, as), true, 'the well-formed update still commits');
   // The revision cap (LIMITS.revisions = 20): r21 is never accepted.
