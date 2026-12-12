@@ -2475,12 +2475,13 @@ function tombstoneUndoRedemptions(redemptionIds, now, list = focusRedemptions) {
   return changed;
 }
 
-/** The owned cursor an Undo may rewind, or null. Same device/owner/session guard as always. */
+/** The owned cursor an Undo may rewind, or null. Same device/owner/session guard as always. TASK-071: a window logged
+ *  inside the running session moves the block start only forward to its end (a later ping stays), `blockThrough`. */
 function undoCursorTarget(cursor) {
   if (cursor && running && timerStateOwnedByCurrentAccount()
     && timerStateOwnerRoom() === cursor.ownerRoom && timerOwnerDeviceId === cursor.deviceId
     && (!timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId)
-    && taskStartTime === cursor.savedThrough && blockStartTime === cursor.savedThrough
+    && taskStartTime === cursor.savedThrough && blockStartTime === (cursor.blockThrough ?? cursor.savedThrough)
     && currentTask === cursor.task && (trackingStartedAt || taskStartTime) === cursor.trackingStart) {
     return { taskStart: cursor.taskStart, blockStart: cursor.blockStart };
   }
@@ -6305,15 +6306,18 @@ function learnWastePattern(activity, energy) {
   }
 }
 
-async function _doQuickSave(activity, energy) {
-  if (quickLogBusy) return;
+// TASK-071: `details` (the full log form, `saveEntry`): { fields } copied onto the entry (it never extends a previous
+// one, which would drop its note), { reduce(draft, at) } any extra state change in the same command.
+async function _doQuickSave(activity, energy, details = null) {
+  // `quickLogBusy` guards the ping overlay (reset when it opens); the log form has its own guard (`_logFormSaving`).
+  if (quickLogBusy && !details) return;
   if (typeof timeAckBlocks === 'function' && timeAckBlocks('Saving')) return;
   if (!running) { showToast('Start the timer first to log a block'); return false; }
   if (!timerStateOwnedByCurrentAccount() || (timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId)) {
     showToast('Take over this timer before logging on this device');
     return;
   }
-  quickLogBusy = true;
+  if (!details) quickLogBusy = true;
   if (!activity) activity = energy;
   activity = canonicalizeActivityInput(activity);
   const _now = Date.now();
@@ -6332,7 +6336,7 @@ async function _doQuickSave(activity, energy) {
   const accepted = await stageAccountingChange('quick-save', (draft) => {
   const prev = draft.entries.find(e => !e.missed && !e.deleted && e.activity && !e.away);
   const prevStart2 = prev ? (prev.tsStart || prev.ts) : 0;
-  const canExtend = prev &&
+  const canExtend = !details && prev &&
     prev.activity === activity &&
     prev.energy === energy &&
     tsStart >= prevStart2 - SEAM_TOLERANCE_MS &&
@@ -6358,12 +6362,14 @@ async function _doQuickSave(activity, energy) {
       onPlan: energy !== 'distraction' && energy !== 'waste',
       quickLogged: true
     };
+    if (details) { delete entry.quickLogged; Object.assign(entry, details.fields || {}); }
     entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
     validateEntry(entry);
     draft.entries.unshift(entry);
     createdEntry = entry;
     draft._lastLoggedEntryId = entry.id;
   }
+  if (details?.reduce) details.reduce(draft, _now);
 
   const timerCursor = running && timerStateOwnedByCurrentAccount() && (!timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId)
     ? { ownerRoom: timerStateOwnerRoom(), deviceId: timerOwnerDeviceId, task: currentTask, taskStart: taskStartTime,
@@ -7009,33 +7015,41 @@ async function saveRetroEntry() {
       }
     }
   } else {
+    // TASK-071: a new past block that reaches into the running session is cut out of it (or refused), like every
+    // explicit window. An edit of an existing entry changes confirmed time deliberately and is not cut (DECISIONS #53).
+    const now = Date.now();
+    const plan = planRunningSessionWindow(tsStart, tsEnd, now);
+    if (plan === false) return false;
+    let cut = null;
     if (spansMidnight) {
       const firstEntry = makeEntry(midnight - 1, midnight, tsStart, startDateKey);
       const secondEntry = makeEntry(tsEnd, tsEnd, midnight, endDateKey);
       const accepted = await stageAccountingChange('retro-log', (draft, at) => {
+        if (plan) cut = draftCarveRunningSession(draft, tsStart, tsEnd, at);
         draft.entries.push(firstEntry, secondEntry);
         draft.entries.sort((a,b) => b.ts - a.ts);
-        rememberCreatedUndo('retro log', [firstEntry, secondEntry], [], draft, at);
-      });
+        rememberWindowUndo('retro log', [firstEntry, secondEntry], cut, draft, at);
+      }, { timer: !!plan, at: now });
       if (!accepted) return false;
       getActivityColor(activity); learnWastePattern(activity, retroEnergy);
       closeModal('retro-overlay');
       const dur1 = Math.round((midnight - tsStart) / 60000);
       const dur2 = Math.round((tsEnd - midnight) / 60000);
-      showUndoToast(`Split at midnight · ${fmtDur(dur1)} + ${fmtDur(dur2)}`, retroEnergy);
+      showUndoToast(`Split at midnight · ${fmtDur(dur1)} + ${fmtDur(dur2)}${carvedToastText(cut)}`, retroEnergy);
       scheduleRenderToday();
       checkBudget(retroEnergy);
     } else {
       const entry = makeEntry(tsEnd, tsEnd, tsStart, startDateKey);
       const accepted = await stageAccountingChange('retro-log', (draft, at) => {
+        if (plan) cut = draftCarveRunningSession(draft, tsStart, tsEnd, at);
         draft.entries.push(entry);
         draft.entries.sort((a,b) => b.ts - a.ts);
-        rememberCreatedUndo('retro log', [entry], [], draft, at);
-      });
+        rememberWindowUndo('retro log', [entry], cut, draft, at);
+      }, { timer: !!plan, at: now });
       if (!accepted) return false;
       getActivityColor(activity); learnWastePattern(activity, retroEnergy);
       closeModal('retro-overlay');
-      showUndoToast(`Logged retroactively · ${fmtDur(dur)}`, retroEnergy);
+      showUndoToast(`Logged retroactively · ${fmtDur(dur)}${carvedToastText(cut)}`, retroEnergy);
       scheduleRenderToday();
       checkBudget(retroEnergy);
     }
@@ -7085,53 +7099,44 @@ function checkBudget(energy) {
   setTimeout(() => showToast(`⚠ ${label} limit reached — ${logged} logged today (cap ${cap})`), 1800);
 }
 
+let _logFormSaving = false;
 async function saveEntry() {
   if (typeof timeAckBlocks === 'function' && timeAckBlocks('Saving')) return;
   const activity = canonicalizeActivityInput(document.getElementById('f-activity').value.trim());
   if (!activity){showToast('Add an activity description');return;}
   if (!selectedEnergy){showToast('Pick an energy type');return;}
 
-  const entry = {
-    id:Date.now(), ts:Date.now(),
-    tsStart: blockStartTime || (Date.now() - totalSecs * 1000),
-    blockIntervalMin: settings.intervalMin,
-    date:toDateKey(new Date()),
-    activity,
-    energy:selectedEnergy,
-    onPlan:selectedOnPlan,
-    deap:document.getElementById('f-deap').value,
-    rate:parseFloat(document.getElementById('f-rate').value)||null,
-    note:document.getElementById('f-note').value.trim(),
-    project:document.getElementById('f-project').value.trim()||undefined,
-  };
-  entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
-
+  // TASK-071: the form logs the running block, so it is a Quick Save with the form's details: from the session's
+  // unlogged start (taskStartTime, not the last ping), and it moves that start to now in the same command. It used to
+  // log from blockStartTime and leave taskStartTime alone, so a later Stop, Away, Switch, Break or Focus logged the same
+  // span again (and a ping before it dropped [task start, ping]). Quick Save's guards apply: this device must own the
+  // timer, and a clock behind the session's recorded time is refused before anything is captured.
+  if (!running) {
+    showToast(breakActive ? 'Nothing logged: you are on a break. End the break first, or log a past block.' : 'Start the timer first to log a block');
+    return false;
+  }
+  const energy = selectedEnergy;
+  const project = document.getElementById('f-project').value.trim();
+  const fields = { onPlan: selectedOnPlan, deap: document.getElementById('f-deap').value,
+    rate: parseFloat(document.getElementById('f-rate').value) || null, note: document.getElementById('f-note').value.trim() };
+  if (project) fields.project = project;
   const wasSwitchingTask = switchingTask;
-  const accepted = await stageAccountingChange('save-entry', (draft, at) => {
-    if (entry.energy === 'waste') {
+  if (_logFormSaving) return false;
+  _logFormSaving = true;
+  let accepted;
+  try {
+    accepted = await _doQuickSave(activity, energy, { fields, reduce: energy === 'waste' ? (draft, at) => {
       if (draft.currentState) draft.blockSegments.push({ state: draft.currentState, duration: Math.round((at - draft.lastStateChange) / 1000) });
       draft.currentState = 'distraction'; draft.lastStateChange = at;
-    }
-    draft.entries.unshift(entry);
-    rememberCreatedUndo('log', [entry], [], draft, at);
-    if (wasSwitchingTask) { draft.blockStartTime = at; draft.timerStartedAt = at; draft.remaining = draft.totalSecs; }
-  }, { timer: wasSwitchingTask });
+    } : null });
+  } finally { _logFormSaving = false; }
   if (!accepted) return false;
   getActivityColor(activity);
-  learnWastePattern(activity, selectedEnergy);
-  stopAlertLoop();
   hidePingBanner();
-  clearTimeout(snoozeTimer);
-  document.getElementById('quicklog-overlay').classList.remove('open');
-  document.title = 'ChronaSense';
-  persist(); closeModal('log-overlay');
+  closeModal('log-overlay');
   scheduleRenderToday();
-  showUndoToast(`Logged · ${activity} · ${fmtDur(entry.blockIntervalMin)}`, selectedEnergy);
-  showLogFeedback(entry.energy);
-  checkReviewPrompt();
-  checkBudget(entry.energy);
 
-  // If mid-block switch: reset block start and open pre-commit for next task
+  // If mid-block switch: open pre-commit for the next task (`switchingTask` is never set today; kept as it was).
   if (wasSwitchingTask) {
     switchingTask = false;
     setTimeout(() => {
@@ -7147,6 +7152,7 @@ async function saveEntry() {
       if (!hasLast) setTimeout(() => document.getElementById('pc-task').focus(), 250);
     }, 300);
   }
+  return true;
 }
 
 
@@ -10148,6 +10154,80 @@ async function switchToTask(task, planItemId = null) {
 }
 
 
+// TASK-071: a window [tsStart, tsEnd] chosen explicitly (quick retro, Same as last, a common log, Log past block) while
+// this account's timer runs. The session's unlogged time is [taskStartTime, now], and a later Stop, Away, Switch, Break
+// or Focus logs from taskStartTime. A window that ends at or before that cursor is independent of the session: null,
+// logged as before. A window that reaches past it overlaps what the session will log, so it is either refused or
+// planned as a cut ({ carve: true }, see draftCarveRunningSession). It is refused when it ends after now, because the
+// session would log that time again later, and when another device runs the timer, because only the owner moves its
+// cursor (take over first, as for Quick Save). `startsTimer` (Same as last with nothing running) checks the timer it
+// starts now in the same way.
+function runningSessionWindow(tsStart, tsEnd, at, { startsTimer = false } = {}) {
+  const span = `${localTime(tsStart)}–${localTime(tsEnd)}`;
+  if (startsTimer) return tsEnd > at ? { refuse: `Nothing logged and no timer started: ${span} ends after now, and the timer would start now. Log time that has already passed.` } : null;
+  if (!running || awayActive || breakActive || !timerStateOwnedByCurrentAccount()) return null;
+  const cursor = taskStartTime || blockStartTime;
+  if (!Number.isFinite(cursor) || !(tsEnd > cursor)) return null;
+  if (timerOwnerDeviceId !== syncedDeviceId) return { refuse: `Nothing logged: ${span} is inside the timer running on another device. Take over the timer first, or log it there.` };
+  if (tsEnd > at) return { refuse: `Nothing logged: ${span} ends after now while your timer is running. Log time that has already passed, or stop the timer first.` };
+  return { carve: true };
+}
+// The press-time half: null (log as before), false (refused; the toast is shown) or the cut to apply in the command.
+// A cut moves the session, so a clock behind its recorded time is refused like a Quick Save.
+function planRunningSessionWindow(tsStart, tsEnd, at, options) {
+  const plan = runningSessionWindow(tsStart, tsEnd, at, options);
+  if (plan?.refuse) { showToast(plan.refuse); return false; }
+  if (plan?.carve && accountingClockBehindAt(at)) { showAccountingClockBehind('logged'); return false; }
+  return plan;
+}
+// The cut, inside the command: the session's task is logged for [cursor, tsStart] when the window starts after the
+// cursor (an exact interval, like Stop would have logged it), and the cursor moves to the window's end. The block start
+// moves only forward (a later ping stays); the ping schedule is unchanged. So the session's next log starts after the
+// window: nothing is logged twice and nothing is dropped. Undo removes both entries and rewinds the cursor.
+function draftCarveRunningSession(draft, tsStart, tsEnd, at) {
+  const cursor = draft.taskStartTime || draft.blockStartTime;
+  const timerCursor = { ownerRoom: draft._timerStateOwner, deviceId: draft.timerOwnerDeviceId, task: draft.currentTask,
+    taskStart: draft.taskStartTime, blockStart: draft.blockStartTime, trackingStart: draft.trackingStartedAt || draft.taskStartTime };
+  let carved = null;
+  if (tsStart > cursor) {
+    const activity = canonicalizeActivityInput(draft.currentTask || draft.lastTaskForRepeat || 'Work block');
+    const energy = draft.entries.find(e => !e.missed && !e.deleted && !e.break && e.energy)?.energy || 'deep';
+    carved = { id: newEntryId(draft.entries), ts: tsStart, tsStart: cursor, updatedAt: at,
+      blockIntervalMin: Math.max(1, Math.round((tsStart - cursor) / 60000)), date: toDateKey(new Date(tsStart)),
+      activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: false };
+    if (draft.currentTaskPlanItemId) carved.planItemId = draft.currentTaskPlanItemId;
+    carved.category = getBucket(carved); carved.originalLabel = energy;
+    validateEntry(carved);
+    draft.entries.push(carved);
+  }
+  draft.trackingStartedAt = timerCursor.trackingStart;
+  draft.taskStartTime = tsEnd;
+  draft.blockStartTime = Math.max(draft.blockStartTime || 0, tsEnd);
+  return { carved, timerCursor: { ...timerCursor, savedThrough: tsEnd, blockThrough: draft.blockStartTime } };
+}
+// One Undo for the window, the cut entry and the cursor.
+function rememberWindowUndo(label, created, cut, draft, at) {
+  rememberCreatedUndo(label, cut?.carved ? [...created, cut.carved] : created, [], draft, at);
+  if (cut && draft.lastUndoAction) draft.lastUndoAction.timerCursor = cut.timerCursor;
+}
+function carvedToastText(cut) {
+  return cut?.carved ? ` · ${cut.carved.activity} logged until ${localTime(cut.carved.ts)}` : '';
+}
+// TASK-070/071: why an empty bar window logs nothing (Same as last and the quick-retro Log button). The bar is also
+// empty when this device's clock is behind the last timer entry: that is the TASK-066 refusal, with its own message.
+function refuseEmptyRetroWindow(startVal, endVal, now, { startsTimer = false } = {}) {
+  const last = [...entries].filter(e => !e.missed && !e.deleted && e.activity).sort((a, b) => b.ts - a.ts)[0];
+  // A typed retro entry for later never counts toward the idle floor, so it gets the message below.
+  const idleFloor = running ? null : accountingIdleClockFloor([entries, accountingPendingEntries()], now);
+  if (accountingClockBehindAt(now)) { showAccountingClockBehind('logged'); return false; }
+  if (idleFloor != null) { showAccountingClockBehind(startsTimer ? 'started' : 'logged', { at: now, floor: idleFloor, idle: true }); return false; }
+  const nothing = startsTimer ? 'Nothing logged and no timer started' : 'Nothing logged';
+  showToast(last && last.ts > now
+    ? `${nothing}: your last entry ends at ${localTime(last.ts)}, so there is no time before now to log.`
+    : `${nothing}: ${startVal}–${endVal} is an empty time window. Set a start and end in the bar below.`);
+  return false;
+}
+
 async function quickRetroLog() {
   if (typeof timeAckBlocks === 'function' && timeAckBlocks('Logging')) return;
   const taskInput = document.getElementById('retro-task');
@@ -10159,20 +10239,26 @@ async function quickRetroLog() {
   const startVal = document.getElementById('retro-qstart').value; // "HH:MM"
   const endVal   = document.getElementById('retro-qend').value;   // "HH:MM"
 
+  const now = Date.now();
   let tsStart, tsEnd;
   if (startVal && endVal) {
-    tsStart = tzParseTime(todayKey, startVal);
-    tsEnd   = tzParseTime(todayKey, endVal);
-    if (tsEnd <= tsStart) tsEnd += 86400000; // midnight crossing
+    // TASK-071: the same window as Same as last. Equal times are an empty window (the bar reads "now–now" right after a
+    // Stop, or while the newest entry ends later than now): nothing is logged; this used to log 24 h ending tomorrow.
+    // End before start is a genuine midnight crossing, read so that it does not end later than now when it can.
+    const span = sameAsLastWindow(todayKey, startVal, endVal, now, settings.intervalMin || 30);
+    if (!span) return refuseEmptyRetroWindow(startVal, endVal, now);
+    ({ tsStart, tsEnd } = span);
   } else if (startVal) {
     tsStart = tzParseTime(todayKey, startVal);
-    tsEnd   = Math.min(Date.now(), tsStart + 30 * 60000);
+    tsEnd   = Math.min(now, tsStart + 30 * 60000);
     if (tsEnd <= tsStart) tsEnd = tsStart + 30 * 60000;
   } else {
-    tsEnd   = Date.now();
+    tsEnd   = now;
     tsStart = tsEnd - 30 * 60000;
   }
   const dur = Math.max(1, Math.round((tsEnd - tsStart) / 60000));
+  const plan = planRunningSessionWindow(tsStart, tsEnd, now);
+  if (plan === false) return false;
 
   // Ending exactly at midnight belongs to the start day; splitting it leaves an empty fragment.
   const startDateKey = toDateKey(new Date(tsStart));
@@ -10197,7 +10283,9 @@ async function quickRetroLog() {
   }
 
   const created = [];
+  let cut = null;
   const accepted = await stageAccountingChange('quick-retro-log', (draft, at) => {
+    if (plan) cut = draftCarveRunningSession(draft, tsStart, tsEnd, at);
     if (spansMidnight) {
       const first = makeQEntry(midnight, tsStart, startDateKey, draft.entries);
       draft.entries.push(first); created.push(first);
@@ -10208,16 +10296,16 @@ async function quickRetroLog() {
       draft.entries.push(entry); created.push(entry); draft._lastLoggedEntryId = entry.id;
     }
     draft.entries.sort((a, b) => b.ts - a.ts);
-    rememberCreatedUndo('retro log', created, [], draft, at);
-  });
+    rememberWindowUndo('retro log', created, cut, draft, at);
+  }, { timer: !!plan, at: now });
   if (!accepted) return false;
   getActivityColor(task); learnWastePattern(task, learnedEng);
   taskInput.value = ''; taskInput.dataset.lastValue = ''; resetRetroBar();
   if (spansMidnight) {
-    showUndoToast(`Split at midnight · ${fmtDur(created[0].blockIntervalMin)} + ${fmtDur(created[1].blockIntervalMin)}`, learnedEng);
+    showUndoToast(`Split at midnight · ${fmtDur(created[0].blockIntervalMin)} + ${fmtDur(created[1].blockIntervalMin)}${carvedToastText(cut)}`, learnedEng);
   } else {
     const wasteFlag = (learnedEng === 'waste' || learnedEng === 'distraction') ? ' ⚠ auto-flagged' : '';
-    showUndoToast(`Logged: ${task} · ${fmtDur(dur)}${wasteFlag}`, learnedEng);
+    showUndoToast(`Logged: ${task} · ${fmtDur(dur)}${wasteFlag}${carvedToastText(cut)}`, learnedEng);
   }
   checkBudget(learnedEng);
   return true;
@@ -10251,19 +10339,15 @@ async function quickLogSameAsLast() {
   const now = Date.now();
   const span = sameAsLastWindow(todayKey, startVal, endVal, now, settings.intervalMin || 30);
   // TASK-070 (P2): an empty window (the bar clamps a last entry that ends later than now to now, so start = end) logs
-  // nothing and starts nothing; it used to be read as a midnight crossing and logged 24 h.
-  if (!span) {
-    // The bar is also empty when this device's clock is behind the last timer entry: that is the TASK-066 refusal, with
-    // its own message (a typed retro entry for later never counts toward that floor, so P2 keeps the message below).
-    const idleFloor = running ? null : accountingIdleClockFloor([entries, accountingPendingEntries()], now);
-    if (accountingClockBehindAt(now)) { showAccountingClockBehind('logged'); return false; }
-    if (idleFloor != null) { showAccountingClockBehind('started', { at: now, floor: idleFloor, idle: true }); return false; }
-    showToast(last.ts > now
-      ? `Nothing logged and no timer started: your last entry ends at ${localTime(last.ts)}, so there is no time before now to log.`
-      : `Nothing logged and no timer started: ${startVal}–${endVal} is an empty time window. Set a start and end in the bar below.`);
-    return false;
-  }
+  // nothing and starts nothing; it used to be read as a midnight crossing and logged 24 h. TASK-071 (review N3): with a
+  // timer already running the message no longer says that no timer was started.
+  const startTimer = !running;
+  if (!span) return refuseEmptyRetroWindow(startVal, endVal, now, { startsTimer: startTimer });
   const { tsStart, tsEnd } = span;
+  // TASK-071: with a timer running, the window is cut out of the running session (or refused), as for every explicit
+  // window; with nothing running, the timer it starts now must not cover a window that ends later than now.
+  const plan = planRunningSessionWindow(tsStart, tsEnd, now, { startsTimer: startTimer });
+  if (plan === false) return false;
   const dur = Math.max(1, Math.round((tsEnd - tsStart) / 60000));
   const activity = activityDisplayLabel(last.activity);
   const energy = last.energy || 'shallow';
@@ -10272,17 +10356,18 @@ async function quickLogSameAsLast() {
     date: dateKey, activity, energy, onPlan: energy !== 'waste' && energy !== 'distraction',
     retro: true, updatedAt: Date.now() };
   entry.category = getBucket(entry); entry.originalLabel = energy;
-  const startTimer = !running;
   const intervalMin = parseInt(document.getElementById('interval-input').value)||30;
+  let cut = null;
   const accepted = await stageAccountingChange('same-as-last-log', (draft, at) => {
+    if (plan) cut = draftCarveRunningSession(draft, tsStart, tsEnd, at);
     draft.entries.push(entry); draft.entries.sort((a, b) => b.ts - a.ts);
-    rememberCreatedUndo('log', [entry], [], draft, at);
+    rememberWindowUndo('log', [entry], cut, draft, at);
     if (startTimer) draftStartedTimer(draft, activity, null, intervalMin, at);
-  }, { timer: startTimer });
+  }, { timer: startTimer || !!plan, at: now });
   if (!accepted) return false;
   getActivityColor(activity); learnWastePattern(activity, energy);
   if (startTimer && !await showStartedTimerRuntime(activity)) return false;
-  showUndoToast(`Logged · ${activity} · ${fmtDur(dur)} · timer started`, energy);
+  showUndoToast(`Logged · ${activity} · ${fmtDur(dur)}${startTimer ? ' · timer started' : carvedToastText(cut)}`, energy);
   resetRetroBar();
   return true;
 }
@@ -11317,16 +11402,22 @@ async function logCommonActivity(activity, energy, minutes, extra = null) {
   entry.category = getBucket(entry);
   entry.originalLabel = entry.energy || null;
   validateEntry(entry);
-  const accepted = await stageAccountingChange('common-log', draft => {
+  // TASK-071: the last N minutes, while a timer runs, are cut out of the running session (its task is logged up to the
+  // window, and the session continues from now), so a later Stop never logs them again.
+  const plan = planRunningSessionWindow(tsStart, tsEnd, tsEnd);
+  if (plan === false) return null;
+  let cut = null;
+  const accepted = await stageAccountingChange('common-log', (draft, at) => {
+    if (plan) cut = draftCarveRunningSession(draft, tsStart, tsEnd, at);
     draft.entries.unshift(entry);
     draft.entries.sort((a, b) => b.ts - a.ts);
     draft._lastLoggedEntryId = entry.id;
-    rememberCreatedUndo('common log', [entry], [], draft, tsEnd);
-  }, { at: tsEnd });
+    rememberWindowUndo('common log', [entry], cut, draft, tsEnd);
+  }, { timer: !!plan, at: tsEnd });
   if (!accepted) return null;
   getActivityColor(label);
   learnWastePattern(label, energy);
-  showUndoToast(`Logged · ${label} · ${fmtDur(durMin)}`, energy);
+  showUndoToast(`Logged · ${label} · ${fmtDur(durMin)}${carvedToastText(cut)}`, energy);
   checkBudget(energy);
   return entry;
 }
@@ -11432,9 +11523,10 @@ async function startAway(label) {
       const task = draft.currentTask || draft.lastTaskForRepeat || intention || 'Work';
       const energy = draft.entries.find(e => !e.missed && !e.break && !e.away)?.energy || 'deep';
       // TASK-070 (P1): from the unlogged start of the task, like Stop, Switch, Break and Quick Save. A ping moves only
-      // blockStartTime and logs nothing, so starting at blockStartTime dropped [taskStartTime, ping]. Every path that
-      // logs part of the session (Quick Save, Switch, Break, automatic log) advances taskStartTime, so nothing is
-      // counted twice.
+      // blockStartTime and logs nothing, so starting at blockStartTime dropped [taskStartTime, ping]. TASK-071: every
+      // path that logs part of the running session advances taskStartTime (Quick Save and the full log form, Switch,
+      // Break, the automatic log, and an explicit window that reaches past the cursor: quick retro, Same as last, a
+      // common log, Log past block), so nothing is counted twice. Not covered: an edit of an existing entry (#53).
       const tsStart = draft.taskStartTime || draft.blockStartTime || (at - draft.totalSecs * 1000);
       if (at > tsStart) {
         const entry = { id: at, ts: at, tsStart, blockIntervalMin: Math.max(1, Math.round((at - tsStart) / 60000)),

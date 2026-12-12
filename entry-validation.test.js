@@ -120,7 +120,10 @@ function harness() {
   // TASK-069: the producer's confirmed-hydration gate and confirmed-coverage check (exercised in the browser spec).
   context.scheduledAutoLogReady = () => context.autoLogReady !== false;
   context.scheduledSlotConfirmedCovered = () => context.autoLogCovered === true;
-  for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockEntryEnd', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog']) {
+  for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockEntryEnd', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog',
+    // TASK-071: the quick-retro window and the running-session cut it now shares with Same as last.
+    'sameAsLastWindow', 'refuseEmptyRetroWindow', 'runningSessionWindow', 'planRunningSessionWindow',
+    'draftCarveRunningSession', 'rememberWindowUndo', 'carvedToastText', 'accountingIdleClockFloor']) {
     vm.runInContext(fn(index, name), context);
   }
   return {
@@ -347,9 +350,15 @@ test('TASK-026/TASK-066 a clock-skewed break end is refused: no entry, the break
   assert.equal(h.warnings.length, 0);
 });
 
+// TASK-071: quick retro reads its window like Same as last (sameAsLastWindow): a crossing is read so that it does not
+// end later than now when it can. These TASK-026 cases are pressed just after midnight, as a real crossing is.
+const AFTER_MIDNIGHT = Date.parse('2026-10-25T00:30:00Z');
+function afterMidnight(h) { h.setNow(AFTER_MIDNIGHT); h.context.getViewingDateKey = () => '2026-10-25'; }
+
 test('TASK-026 quick retro ending exactly at midnight is one start-day record, not an empty fragment', async () => {
   const h = harness();
   h.bind('uid_A', []);
+  afterMidnight(h);
   h.context.document.getElementById('retro-task').value = 'Synthetic past work';
   h.context.document.getElementById('retro-qstart').value = '23:00';
   h.context.document.getElementById('retro-qend').value = '00:00';
@@ -366,6 +375,7 @@ test('TASK-026 quick retro ending exactly at midnight is one start-day record, n
 test('TASK-026 quick retro that genuinely crosses midnight still splits by date', async () => {
   const h = harness();
   h.bind('uid_A', []);
+  afterMidnight(h);
   h.context.document.getElementById('retro-task').value = 'Synthetic past work';
   h.context.document.getElementById('retro-qstart').value = '23:30';
   h.context.document.getElementById('retro-qend').value = '00:15';
@@ -374,6 +384,35 @@ test('TASK-026 quick retro that genuinely crosses midnight still splits by date'
   assert.deepEqual(rows.map(row => [row.date, row.blockIntervalMin]), [['2026-10-24', 30], ['2026-10-25', 15]]);
   assert.equal(rows[0].ts, rows[1].tsStart);
   assert.equal(h.warnings.length, 0);
+});
+
+test('TASK-071 quick retro with an empty window (the bar right after a Stop) logs nothing, never 24 h', async () => {
+  const h = harness();
+  const toasts = [];
+  h.context.showToast = text => toasts.push(text);
+  h.context.accountingPendingEntries = () => [];
+  h.bind('uid_A', []);
+  h.context.document.getElementById('retro-task').value = 'Synthetic past work';
+  h.context.document.getElementById('retro-qstart').value = '12:00';
+  h.context.document.getElementById('retro-qend').value = '12:00';
+  assert.equal(await h.context.quickRetroLog(), false);
+  assert.deepEqual(h.rows(), []);
+  assert.equal(h.writes.length, 0);
+  assert.match(toasts.join(' | '), /^Nothing logged: 12:00–12:00 is an empty time window\./);
+});
+
+test('TASK-071 quick retro reads a typed crossing pressed during the day into the past, not into tomorrow', async () => {
+  const h = harness();
+  h.bind('uid_A', []);
+  h.context.document.getElementById('retro-task').value = 'Synthetic past work';
+  h.context.document.getElementById('retro-qstart').value = '23:00';
+  h.context.document.getElementById('retro-qend').value = '01:00';
+  assert.equal(await h.context.quickRetroLog(), true);
+  const rows = h.rows().sort((a, b) => a.tsStart - b.tsStart);
+  assert.deepEqual(rows.map(row => [row.date, row.blockIntervalMin]), [['2026-10-23', 60], ['2026-10-24', 60]]);
+  assert.equal(rows[0].tsStart, Date.parse('2026-10-23T23:00:00Z'));
+  assert.equal(rows[1].ts, Date.parse('2026-10-24T01:00:00Z'));
+  assert.ok(rows.every(row => row.ts <= NOW));
 });
 
 test('TASK-026 a positive sub-minute midnight fragment is kept with exact timestamps and one minute', async () => {
