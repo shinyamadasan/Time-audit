@@ -7047,3 +7047,28 @@ tests: full Node 2726/0 fail/1 existing skip; mandatory 777/777 + strict judge; 
 blockers: combined hosted CI PENDING under no-push instruction; real/native device checks NOT RUN; fresh independent review pending. Existing wider and nine superseded rules/SDK failures remain reported, not passed.
 deviations: parent-authorized bounded fixture correction and test timezone portability fix; original failures/red comparisons/harness setup evidence retained and classified in D:/ChronaSenseQualificationEvidence/20261214-batch080-082/BUILD_EVIDENCE.md.
 → all three existing task statuses retained as `review`; no approval, push, merge or deployment.
+## TASK-074 · 2026-12-13 · Execution Review Log P0: the pure shared model (owner-direct)
+- 01e4b89 (no served file, rules, Functions source, Worker or storage change):
+  - `execution-review-model.js` (new, pure ES module) + generated `functions/shared/execution-review-model.js`
+    (`scripts/functions-shared.mjs` SHARED_FILES). Validation and normalization of an approved daily review: facts
+    vs ai separation (AI-only keys in facts, fact keys in ai and server keys in input each refused with their own
+    reason); verbatim user text (refused, never rewritten or truncated); statuses completed / partial / missed /
+    intentionally_deferred / canceled / unknown; root causes v1 (the owner's list + other_unknown with otherLabel),
+    multi-valued and optional; unplanned accomplishments; explicit null for every unreported field, [] = explicitly
+    none; canonical ordering so a reordered resend hashes identically.
+  - Waking-day rules for any IANA zone: an explicit date (never "today"), not future in the account zone, at most
+    400 days old; wake on D, bedtime in [D 12:00, D+2 00:00) so 01:20 on D+1 is D's; ISO-8601 instants with an offset;
+    no future instants.
+  - RFC 8785 hashing (same output as functions/src/canonical-json.js), `err1:<n>:<hash>` revision tokens, task key
+    `tk1_<sha256(carriedFromId || itemId)>` (moves; ocarry1 and nested legacy carry ids), occurrence key, series slug.
+  - `buildReviewHead` (plan snapshot copy, NOT_FOUND for a missing occurrence, duplicate task key refused, revision
+    chaining with a required correction note), `projectSummary` / `projectTaskIndex` / `projectSeriesIndex`,
+    `buildReviewPatch` (one multi-path write under executionReviews, nulls for dropped tasks/series),
+    `computeCoverage` + `deriveReviewState` (unreviewed items are listed, never missed), `decideSave` /
+    `decideCorrection`, `summarizeRange` (<= 31 days, missing days named), `taskHistoryPage`, `headToWire` /
+    `normalizeWire` (exact inverse; RTDB object-form arrays; future vocabulary tolerated), byte caps (review 30 KiB,
+    head 48 KiB), `ExecutionReviewError` with Action API codes.
+  - Tests: `execution-review-model.test.js` (52 cases) in npm test; `npm-test-wiring.test.js` TASK-074 case; lint list
+    + eslint module block.
+  - Docs: TASKS.md TASK-074 (review) and TASK-075..078 (codex), all `source: owner-direct` (owner message 2026-12-13);
+    DECISIONS #56; CODEMAP "TASK-074 Execution Review Log (P0) — shared model".
