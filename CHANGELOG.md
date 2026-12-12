@@ -7015,3 +7015,26 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
     + eslint module block.
   - Docs: TASKS.md TASK-074 (review) and TASK-075..078 (codex), all `source: owner-direct` (owner message 2026-12-13);
     DECISIONS #56; CODEMAP "TASK-074 Execution Review Log (P0) — shared model".
+
+## TASK-074 Rework 1 · 2026-12-13 · fixes from the claude1 review of b7b969b (implementer claude1; reviewer claude2)
+- Pure module only (`execution-review-model.js` + regenerated `functions/shared/` copy); no served file, rules,
+  Functions source, Worker or storage change.
+  - M1: `planDateOfTarget` catches the RangeError that `parseOperationalDayId` throws for an impossible month/day, so
+    `odv1:…:2026-13-01` / `-00-10` / `-12-32` is INVALID_INPUT `target-id` for both `facts.tasks[].occurrence` and
+    `facts.mainPriority.ref`.
+  - S1: `rootItemIdOf` unwraps `ocarry1|` and nested legacy `carry:<date>:` to a fixed point (linear; no depth cap).
+    New `LIMITS.chainedItemId` = 1024 for occurrence/ref/interpretation item ids and snapshot `carriedFromId`; the
+    unwrapped root (and any non-carry id) stays <= `LIMITS.itemId` = 200.
+  - S2: with a known wake, a bedtime more than 24 h after it is INVALID_INPUT `bedtime-too-long-after-wake`
+    (`review.facts.sleep.actualBedtimeAt`).
+  - S3: optional `facts.unknownItemIds` (`LIMITS.unknownItems` = 120; unique; not a detailed task; each an active
+    plan item, else NOT_FOUND `unknown-item-not-active`). It is counted as reviewed-unknown in coverage and in
+    `counts.unknown`, never missed, and has no task-index entry. It is hashed, and it round-trips the wire with `emptyLists`.
+    `computeCoverage` takes `unknownItemIds`. The detailed task cap stays 30.
+  - S4: `details.field` echoes a caller-supplied unknown key as at most 64 chars + `…(<n> chars)` (`LIMITS.echoedKey`).
+  - N1/N2: `canonicalReviewContent` includes `date` and `timezone`, so every content hash and revision token changes
+    versus b7b969b. Nothing is stored yet.
+  - N5: each head records `rootCauseVocabularyVersion` (server key; refused as input).
+  - Tests: 9 new cases in `execution-review-model.test.js` (61 total). They include the flipped review probes P16b (M1) and P11 (S1).
+  - Docs: DECISIONS #56 (bulk unknown, fixed-point identity, 24 h bedtime rule, hashed date/zone, vocabulary version,
+    echo bound, known limits 4-5); TASKS.md TASK-074 owner (N7) + Rework 1 acceptance.
