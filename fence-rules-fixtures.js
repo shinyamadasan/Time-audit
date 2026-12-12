@@ -98,3 +98,52 @@ export const movePatch = ({ source = {}, destination = {}, reloc = {}, from = AC
     ...(omitDestination ? {} : { [`${to}/${id}`]: actionItem({ relocationRevision: moved, updatedAt: T + 50, updatedBy: MOVE_ACTION, ...destination }) }),
   };
 };
+
+// ── Execution Review Log (TASK-075, DECISIONS #57) ──────────────────────────
+// Every review write here is produced by the REAL TASK-074 model (validateReviewInput -> buildReviewHead ->
+// buildReviewPatch), so the rules are proven against exactly the multi-path update the backend sends.
+export const REVIEW_DATE = '2026-12-12';
+export const REVIEW_OTHER_DATE = '2026-12-11';
+export const REVIEW_NOW = Date.parse('2026-12-13T09:00:00+08:00');
+export const REVIEW_ACTION = 'act1_3e1c4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f60';
+export const REVIEW_ACTION_B = 'act1_4f2d5a6b-7c8d-4e9f-8a0b-2c3d4e5f6071';
+export const reviewsAt = (uid = 'alice') => `uid_${uid}/executionReviews`;
+/** The backend's execution_review action token: exactly the claims the Function mints for one review write of one date. */
+export const reviewToken = ({ actionId = REVIEW_ACTION, date = REVIEW_DATE, kind = 'execution_review', uid = 'alice' } = {}) => token(uid,
+  { chronasenseActionId: actionId, ...(kind === null ? {} : { chronasenseActionKind: kind }), ...(date === null ? {} : { chronasenseActionTarget: date }) });
+const reviewOcc = (itemId, date) => ({ store: 'calendar', targetId: `cal1:${date}`, itemId, planDate: date });
+/** A complete user-approved review of one waking day (facts + ai); `note` makes two reviews' content differ. */
+export const sampleReview = ({ date = REVIEW_DATE, note = 'Slept late; the morning slipped.' } = {}) => ({
+  facts: {
+    sleep: { plannedBedtime: { localTime: '23:00', dayOffset: 0 }, actualWakeAt: `${date}T07:05:00+08:00` },
+    wakeToPriority: { minutes: 95, basis: 'user_reported' },
+    reflection: note,
+    obstacles: ['Late start after poor sleep'],
+    correctiveActions: [],
+    completeness: 'complete',
+    tasks: [
+      { occurrence: reviewOcc('p_draft', date), status: 'missed', actualMinutes: 0, userReason: 'I kept answering messages.', rootCauses: ['distraction', 'unclear_next_action'],
+        disposition: { kind: 'rescheduled', note: 'Moved to Monday' } },
+      { occurrence: reviewOcc('p_gym', date), status: 'completed', seriesKey: 'morning-workout' },
+    ],
+    unplanned: [{ id: 'u1_aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', title: "Fixed partner's laptop", actualMinutes: 40 }],
+  },
+  ai: { summary: 'Sleep debt delayed the priority.', recommendations: ['Protect a no-chat block after wake'] },
+});
+/**
+ * One revision exactly as the backend writes it: the head and the ONE multi-path update relative to
+ * uid_<uid>/executionReviews (head + summary + revision copy + task/series index changes, nulls included).
+ * @returns {Promise<{head:object, patch:Record<string, object|null>}>}
+ */
+export async function reviewWrite({ previous = null, review, date = REVIEW_DATE, actionId = REVIEW_ACTION, correctionNote = 'Wake time corrected', nowMs = REVIEW_NOW } = {}) {
+  const model = await import('./execution-review-model.js');
+  const normalized = model.validateReviewInput({ date, timezone: 'Asia/Manila', nowMs, review: review ?? sampleReview({ date }), approval: { approvedByUser: true, approvedVia: 'conversation' } });
+  const snapshots = new Map(normalized.facts.tasks.map(task => [model.occurrenceKey(task.occurrence),
+    { task: `Title of ${task.occurrence.itemId}`, kind: 'task', when: '09:00', whenDayOffset: 0, whenTz: 'Asia/Manila', durationMinutes: 90, done: false, planState: 'present' }]));
+  const head = await model.buildReviewHead({
+    review: normalized, snapshots, planItems: [...normalized.facts.tasks.map(task => ({ itemId: task.occurrence.itemId, done: false })), { itemId: 'p_unreviewed', done: false }],
+    revision: previous ? previous.revision + 1 : 1, previousHead: previous, correctionNote: previous ? correctionNote : null,
+    provenance: { sourceKind: 'chatgpt_plugin', actorRef: 'actor1:test', actionId, capturedAt: '2026-12-12T16:40:12.000Z' }, nowMs,
+  });
+  return { head, patch: model.buildReviewPatch(previous, head) };
+}

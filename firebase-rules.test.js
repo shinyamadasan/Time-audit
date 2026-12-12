@@ -433,3 +433,46 @@ test('TASK-036 legacy completion writes: owner record/fence updates allowed; ref
   assert.equal(canWrite(fence, owner, at(L.itemAt), undone), true, 'fence child undo');
   assert.equal(canWrite(fence, C, at(L.itemAt), undone), false, 'never another user');
 });
+
+// TASK-075 (DECISIONS #57): the Durable Execution Review Log node. The write matrix, the revision compare-and-set and the
+// mutation proof of every named predicate run on the real emulator (firebase-rules-emulator.test.js,
+// firebase-rules-mutation.test.js); these are the static guarantees.
+test('TASK-075 executionReviews: additive only — without the new node the rules are byte-identical to the released rules', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
+  const built = buildRules();
+  assert.ok(built.rules.$userNode.executionReviews, 'the node exists');
+  delete built.rules.$userNode.executionReviews;
+  // 93f0a774... = firebase.rules.json at b7b969b (= main, release-rc1, the installed Stage B rules).
+  assert.equal(createHash('sha256').update(serializeRules(built)).digest('hex'), '93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00');
+});
+
+test('TASK-075 executionReviews: owner-only read, no collection-level write, every write needs the execution_review token of the owner', () => {
+  const node = rules.rules.$userNode.executionReviews;
+  assert.equal(node['.read'], "auth != null && $userNode === ('uid_' + auth.uid)");
+  assert.equal(node['.write'], undefined, 'no grant on the node');
+  const rulesOf = (value, kind, at = '') => Object.entries(value).flatMap(([key, child]) => (key === kind ? [[at, child]]
+    : (child && typeof child === 'object' ? rulesOf(child, kind, `${at}/${key}`) : [])));
+  assert.deepEqual(rulesOf(node, '.read'), [['', node['.read']]], 'no further read grant below the node (no partner branch)');
+  const writes = rulesOf(node, '.write');
+  assert.deepEqual(writes.map(([at]) => at), ['/days/$date', '/summaries/$date', '/revisions/$date/$rev', '/taskIndex/$taskKey/$date', '/seriesIndex/$seriesKey/$date/$taskKey'],
+    'writes are granted only at the record level (a parent overwrite is never granted)');
+  for (const [at, write] of writes) {
+    assert.ok(write.startsWith("auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'execution_review' && $date === auth.token.chronasenseActionTarget"), at);
+    assert.ok(!write.includes('partnerUid'), `${at}: no partner path`);
+  }
+  for (const at of ['/days/$date', '/summaries/$date', '/revisions/$date/$rev']) assert.ok(writes.find(([path]) => path === at)[1].includes('newData.exists()'), `${at}: never deleted`);
+});
+
+test('TASK-075 executionReviews: the owner reads; partner, other users and the unauthenticated do not; the app token cannot write', () => {
+  const data = { ...LINKED, uid_alice_uid: { ...LINKED.uid_alice_uid, executionReviews: { summaries: { '2026-12-12': { date: '2026-12-12', revision: 1 } } } } };
+  for (const at of ['/uid_alice_uid/executionReviews', '/uid_alice_uid/executionReviews/summaries', '/uid_alice_uid/executionReviews/days/2026-12-12']) {
+    assert.equal(canRead(data, A, at), true, `owner reads ${at}`);
+    assert.equal(canRead(data, B, at), false, `reciprocal partner denied ${at}`);
+    assert.equal(canRead(data, C, at), false, `unrelated user denied ${at}`);
+    assert.equal(canRead(data, null, at), false, `unauthenticated denied ${at}`);
+  }
+  assert.equal(canRead(data, B, '/uid_alice_uid/shared'), true, 'the partner grant on /shared is unchanged');
+  assert.equal(canWrite(data, A, '/uid_alice_uid/executionReviews/summaries/2026-12-13', { date: '2026-12-13', revision: 1 }), false, 'the ordinary owner token never writes');
+  assert.equal(canWrite(data, A, '/uid_alice_uid/executionReviews', {}), false, 'no parent overwrite');
+});
