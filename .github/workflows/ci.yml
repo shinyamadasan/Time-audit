@@ -144,9 +144,14 @@ env:
   # (D:/t/pins.mjs reproduces both). Rules unchanged.
   # TASK-081 (8ffbd8b): focus-mode.js (Exit caps a work entry at the planned end) + ?v= 20261213-task081 on it, root and
   # www/; was web fc2ba97c..., bundle 26f3d6b4... at 4bdc9e7 (D:/t/pins.mjs reproduces both). Rules unchanged.
-  RELEASE_WEB_TREE: 2cfdaa5b12ca97685776dc7ab70f737cac91472d7bae6cc1b91eb28cdd79a3a5
-  RELEASE_BUNDLE_TREE: 56f70a4cd5e879a1f4f4c62c5725c50eb98bc4e0fb447e7ca00fb174a75a2313
-  RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
+  # TASK-075 (5b9cff2 rules + a72f7d6 pin): firebase.rules.json gains the additive executionReviews node (rules without it
+  # are byte-identical to 93f0a774...), and accounting-capability.js (root and www/) re-pairs its rulesSha256 to the new
+  # rules; that constant is the only served byte that changed (never compared at runtime; no ?v= change). Was web
+  # 759da265..., bundle d8b3b236..., rules 93f0a774... at b7b969b (D:/t/pins.mjs reproduces all three; 5b9cff2 alone
+  # keeps web/bundle and moves only rules).
+  RELEASE_WEB_TREE: 5eb23f00ac06f4e821ca9351deffa88a2996c9a42c44b686701e384254aad721
+  RELEASE_BUNDLE_TREE: c9add798bfc0a3136cd849559a12c86188f18c0308b5dcba48c5c1db1a8e3db9
+  RELEASE_RULES_SHA256: 2a4a03ba9f6d2649e95294245e77b2bd114aa6a2d16942d6ada432bda9be93cf
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
