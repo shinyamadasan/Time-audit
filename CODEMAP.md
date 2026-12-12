@@ -69,6 +69,21 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   `sampleReview`, `reviewsAt`. Tests: `firebase-rules-emulator.test.js` / `firebase-rules-mutation.test.js` /
   `firebase-rules.test.js` TASK-075 cases. The rules hash is also pinned in `accounting-capability.js` `CAPABILITY.rulesSha256`.
 
+### TASK-076 Execution Review Log — Functions commands and queries (DECISIONS #58; API in functions/README.md)
+- `functions/src/execution-review-action.js` (NEW): `executionReviewAction` (the `execution_review_save` /
+  `execution_review_correct` handler: validate → receipt claim/replay → hash-verified head → `decideSave` /
+  `decideCorrection` → `daySnapshots` via plan-read → one `patchExecutionReview` → readback proof), `replayResult`.
+- `functions/src/execution-review-query.js` (NEW): `getExecutionReview`, `getExecutionReviews`,
+  `getTaskReviewHistory`, `readHeadRecord`, `appDayReviewEcho`, `revisionList`, `seriesHistoryPage`,
+  `reviewApiError`, `malformedReview`, `REVIEW_RESPONSE_BUDGET`, `APP_REVIEW_TEXT_MAX`, `REVIEW_HISTORY_MAX`.
+- `functions/src/user-scoped-rtdb.js`: `readExecutionReviewHead`, `readExecutionReviewRevisions`,
+  `readExecutionReviewSummaries`, `readTaskReviewIndex`, `readSeriesReviewIndex`, `patchExecutionReview`
+  (path allowlist `reviewPatchPathOk`), `readAppDayReview`; `execution_review` token claims.
+  `functions/src/plan-read.js`: `dayTarget`, `itemsWithState`. `envelope.js`: `COMMAND_KINDS` / `QUERY_KINDS` entries,
+  `reviewParameters`, `REVIEW_REVISION`. `service-auth.js`: `chronasense:review.write`.
+- Tests: `functions/test/execution-review-{action,query}.test.js`, `execution-review-support.js`; root
+  `execution-review-emulator.test.js` (in `test:rules-emulator`; skips until the TASK-075 rules node exists).
+
 ## TASK-065 self-recovering timer commands (M2)
 
 Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill switch: localStorage
