@@ -146,9 +146,11 @@ env:
   # rules; that constant is the only served byte that changed (never compared at runtime; no ?v= change). Was web
   # 759da265..., bundle d8b3b236..., rules 93f0a774... at b7b969b (D:/t/pins.mjs reproduces all three; 5b9cff2 alone
   # keeps web/bundle and moves only rules).
-  RELEASE_WEB_TREE: 5eb23f00ac06f4e821ca9351deffa88a2996c9a42c44b686701e384254aad721
-  RELEASE_BUNDLE_TREE: c9add798bfc0a3136cd849559a12c86188f18c0308b5dcba48c5c1db1a8e3db9
-  RELEASE_RULES_SHA256: 2a4a03ba9f6d2649e95294245e77b2bd114aa6a2d16942d6ada432bda9be93cf
+  # TASK-075 slimming (a9c7b6c rules + 2fbae07 pin): the executionReviews shapes drop per-field regexes (emulator heap;
+  # DECISIONS #57) and the capability re-pairs again. Was web 5eb23f00..., bundle c9add798..., rules 2a4a03ba... at df7de3b.
+  RELEASE_WEB_TREE: 2094fc2ae932c9c6106a3f7dd076a06e0cf2d0215b66ba4a63c36715c3cc1861
+  RELEASE_BUNDLE_TREE: 5c4472269c84e636840be31a7a118344e4b7f5ac1a714afda968cdf286a00703
+  RELEASE_RULES_SHA256: 7d483e41dc14f0c95f5e160621bed94760cc8a08df118ab7b30401707c872ea2
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
