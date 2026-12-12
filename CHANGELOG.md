@@ -6935,3 +6935,31 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   bullet, `undoServerTimerMovedOn`); TASKS TASK-073 (status review).
 - cdb4ff4 pins commit: release pins web 0743e654…, bundle fba55065…, rules 93f0a774… unchanged (was web 469c4dca…, bundle
   3db2d08c… at cdac4f7; the same method reproduces both).
+
+## release-rc2 · 2026-12-13 · TASK-073 on production main 3428f52 + review follow-ups (SF-1, SF-2, rc1 SF-1)
+- Base: origin/main 3428f52 (release-rc1). Built by claude1 as integrator; independent review by another account before it
+  ships. Red zone (accounting review / "Log this time"; Undo of the timer cursor via TASK-073).
+- TASK-073 rebased (20261213-review-073: APPROVE WITH NITS, gate `approved`): ab50a83, 43eefe4, fd1642f cherry-picked
+  (1e260d2, d2276e7, b55e870); CHANGELOG / TEST_REPORT conflicts resolved by keeping both sides. cdb4ff4 (TASK-073's own
+  pins, computed on cdac4f7) dropped; the TASK-073 entry above still names it as built on its branch.
+- fe84a90 (fix + tests), index.html, root and www/:
+  - SF-1: `prepareKeptLog` counts an entry already on the server under the same id as coverage unless its `_csWrite`
+    names this command. Two devices pressing "Log this time" for the same slot build the same id (the gap's end); the
+    second now settles through the superseded protocol ("Another device already logged that time; nothing was logged
+    twice.") instead of staying `unknown / original-source-changed` with saving and editing waiting until Keep server
+    version. `recoverKeptLog` (routed from `recoverAccountingCommand`) does the same for a send refused because both
+    were sealed before either landed (own write provably never landed: N1/N2/N3; the server now covers its time).
+  - SF-2: the `scheduled-not-logged` row carries the block's energy; `logAccountingKept` uses it when no earlier entry
+    of the activity has one (was `deep`). An earlier entry's energy still wins.
+  - rc1 review SF-1 (test only): tests/time-ack-undo.spec.js `savedSession` polls the page's `taskStartTime` (20 s)
+    instead of reading it once after polling the server; the expected value is unchanged.
+  - tests/c1-scheduled-autolog-coverage.spec.js +5 mandatory cases: SF-1 ordered (each device as the winner; the loser's
+    authoritative read is held until the winner landed) and simultaneous (both PATCHes held until both are sealed);
+    SF-2 with and without an earlier entry. ci.yml MANDATORY_COUNT 761 -> 766.
+  - Docs: DECISIONS #55 limit 4 (20261213-review-073 N-2: the row can also appear later for a block settled because its
+    slot was covered, if the covering entry is deleted) and the rc2 amendment; CODEMAP (`recoverKeptLog`); TASKS TASK-073
+    owner `claude2`, source "orchestrator-planned follow-ups from independent reviews under the owner's continuous-
+    engineering directive" (N-4), status `approved`, rc2 record.
+- dfc0e75 pins commit: web 0657eb9d…, bundle 20112941…, rules 93f0a774… unchanged (was web 759da265…, bundle d8b3b236…
+  at 3428f52; D:/t/pins.mjs reproduces both). index.html is the only runtime file changed vs 3428f52 and carries no
+  token, so no ?v= change. sw.js, storage.js, timer-command.js, accounting-command.js, rules, functions untouched.

@@ -5363,3 +5363,29 @@ result:
 - Hosted CI 48972843682 (workflow_dispatch, cdb4ff4): success, 16/16 jobs green, including MANDATORY_COUNT 761 and the
   packaged release bytes against the new pins.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261212-task073/BUILD_EVIDENCE.md.
+
+## release-rc2 · 2026-12-13 · TASK-073 rebased on 3428f52 + SF-1 / SF-2 / rc1 SF-1
+- Red (C1_RUNTIME_REF=b55e870, TASK-073 rebased without the rc2 fix): SF-1 ordered x2 fail (loser toast "Not applied:
+  another device changed this first. It is kept for review."), simultaneous fails (loser queue `retro-log unknown /
+  original-source-changed`), SF-2 without an earlier entry fails (energy `deep`); the earlier-entry control passes.
+- New tests x10 (5 cases, 4 workers): 50/50.
+- rc1 SF-1, CPU throttled 20x (CDP) during the Quick Save in `savedSession`: the old one-shot read failed 12/28 runs inside
+  the helper with CI's signature (Received 1793203200000 = T0); with the poll, x20 (140 runs): 0 failures in the helper,
+  "offline: Undo is refused before anything changes" 20/20; the other 120 failures are the 6 baseline tests
+  (scripts/ci-known-failures.json 215-220) at the same assertions as on plain 3428f52.
+- Mandatory (766, 18 specs, 1 worker, includes the 069/070/071/072/073 specs x1): 766/766, judge "expected exactly 766
+  passing tests: PASS". (A 3-worker run was 762/766: 3 context-teardown timeouts and one staged-effects Quick Save under
+  load; those 4 passed 48/48 alone x3 at 1 worker.)
+- Truthful startup 7/7 (judge PASS); judge self-test 17/17; cross-device acceptance 18/18 met, 0 blocking, gaps=0;
+  4:05 phone fixture (stale-command:179) 20/20; household spec (Meal Prep emulators) 21/21.
+- Upgrade / rollback on one profile (rc1-review matrix approach, PROD=3428f52), phone and PC: U1 entries written by
+  3428f52 byte-identical on rc2, rc2 entries byte-identical after rollback, roll forward identical, no recovery modal;
+  U2 offline Quick Save captured by 3428f52 applies once on rc2; U3 offline Quick Save captured by rc2 applies once
+  after rollback: 6/6.
+- Wider (1112, 74 files, 3 workers): 883 pass, 229 fail = 225 baseline + 2 history-only + 2 outside the baseline. The 2
+  outside are the known port-51739 specs (my-day-daily-workflow "a whole day…", stabilization-nav-focus "Exit is
+  refused…"): they fail on this PC's HUD listener CORS refusal, and pass 6/6 with 127.0.0.1:51739 aborted in the test
+  context. 2 baseline tests now pass.
+- npm test exit 0 (2,723 tests: 2,722 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK (114 files).
+- Pins: web 0657eb9d…, bundle 20112941…, rules 93f0a774…; the same method reproduces 3428f52's 759da265… / d8b3b236….
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-release-rc2/BUILD_EVIDENCE.md.
