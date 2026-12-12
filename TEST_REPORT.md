@@ -5312,3 +5312,24 @@ result:
 - Release pins (a14a30c and head): web 469c4dca…, bundle 3db2d08c…, rules 93f0a774… unchanged; the same method
   (D:/t/pins.mjs) reproduces 056e4db's 5e7bf729… / 2e32daaf…; no ?v= change.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261212-task072/BUILD_EVIDENCE.md.
+
+## release-rc1 · 2026-12-12 · Household My Day spec isolation fix (test only, 40f996d)
+- Before (f9b3c15): household-my-day.spec.js 7 pass / 1 fail / 13 not run. Test 8 ("Start works for every own task")
+  is refused by the TASK-066 clock floor behind test 2's fast-forwarded entry.
+- Negative control (shift disabled, 3 tests): the original failure returns ("Bulk 12 … Not started"). With the shift: a
+  debug run showed later pages started after the entry end (13:56:02 against real 13:53:58).
+- "tracking strip" alone: 3ebb2be 2/10 fail; with the clock shift and before callApp 5/10 fail, both with "Execution context was
+  destroyed" (the protocol log shows CDP "Promise was collected"). Holding the promise in the page: 11/20 fail.
+  callApp: 20/20.
+- Full spec, serial, after both changes: 21/21 in 10 consecutive runs. (Before callApp: 4 green, then the run-5
+  "tracking strip" flake.) TASK-067 cases alone 2/2. The new spec on 3ebb2be's product code: 21/21 x2.
+- On 40f996d, run one at a time:
+  - npm test exit 0 (2723 tests: 2722 pass, 0 fail, 1 skipped). Lint 0 errors / 173 warnings.
+  - Mandatory accounting suite 753/753, judge `required 753` PASS (48.7 min, 1 worker).
+  - Truthful startup 7/7. Cross-device acceptance 18/18 met: 0 gaps, 0 blocking. Judge self-test passes.
+  - 4:05 phone fixture (stale-command:179) 25/25 (`--repeat-each=25 --workers=4`).
+  - Pins recomputed: unchanged.
+- A first mandatory attempt did not count: the spec-list extraction missed ci.yml's CRLF, so the whole browser suite ran
+  until the time limit. It was rerun with a 17-file guard.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261212-release-rc1/INTEGRATION_EVIDENCE.md ("Household spec
+  isolation fix") and logs/hhfix-*.

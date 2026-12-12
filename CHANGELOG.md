@@ -6895,3 +6895,18 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   Undo of a Quick Save whose session moved on (Focus + transfer; takeover + Stop on another device) is now refused
   (entries and the newer timer asserted unchanged; it used to delete the saved block); the retro-midnight writer's
   23:50-00:10 typed during the day is last night (timestamps one day earlier; staged-frame assertions unchanged).
+
+## release-rc1 · 2026-12-12 · Household My Day spec isolation fix (test only)
+- 40f996d (test only, tests/household-my-day.spec.js; no product, rules, functions or www/ file changed):
+  - `open()` reads the person's `rooms/uid_<uid>/entries` from the emulator. When the newest non-deleted entry ends at or
+    after real time (left by an earlier test that fast-forwarded its page clock 02:05), the page clock is installed at
+    that end + 1 s, never earlier than real time. The TASK-066 idle-Start clock floor (5deda26) is unchanged. A page is
+    never placed behind an entry, so no refusal is bypassed.
+  - The Meal Prep test installs its own paused clock only when `open()` has not (a second install would move the clock
+    back to real time).
+  - New `callApp(page, name, ...args)`: runs an async app function in the page, stores its outcome there and polls for
+    it. "tracking strip" uses it for startBreak, startAway, enterFocusMode and confirmExitFocus. The direct
+    `page.evaluate` intermittently failed with CDP "Promise was collected" (Playwright: "Execution context was
+    destroyed"), also at 3ebb2be (2/10 alone). A throw, a rejection or a wrong returned value still fails the test.
+- No assertion was removed or relaxed. No retry was added. Pins are unchanged (web 759da265…, bundle d8b3b236…,
+  rules 93f0a774…).
