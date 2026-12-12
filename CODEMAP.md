@@ -62,6 +62,12 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
     `LIMITS`, `SERIES_KEY_RE`, `TASK_KEY_RE`, `REVISION_TOKEN_RE`, `UNPLANNED_ID_RE`, `EXECUTION_REVIEW_ROOT`,
     `DEFAULT_REVIEW_TIMEZONE`.
 - Tests: `execution-review-model.test.js` (npm test); `npm-test-wiring.test.js` TASK-074 case.
+- **Rules (TASK-075, DECISIONS #57)**: `scripts/firebase-rules-builder.mjs` `executionReviewRules()` generates
+  `rules.$userNode.executionReviews` in `firebase.rules.json` (owner-only `.read`; record-level `.write` only for the
+  date-bound `execution_review` action token; revision CAS + linkage; closed, LIMITS-bounded shapes; regexes only on record keys, see #57 on emulator heap) from 17 `review*`
+  named predicates in `PREDICATES`. Fixtures: `fence-rules-fixtures.js` `reviewToken`, `reviewWrite` (real model patch),
+  `sampleReview`, `reviewsAt`. Tests: `firebase-rules-emulator.test.js` / `firebase-rules-mutation.test.js` /
+  `firebase-rules.test.js` TASK-075 cases. The rules hash is also pinned in `accounting-capability.js` `CAPABILITY.rulesSha256`.
 
 ## TASK-065 self-recovering timer commands (M2)
 

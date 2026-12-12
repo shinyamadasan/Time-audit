@@ -7038,3 +7038,29 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   - Tests: 9 new cases in `execution-review-model.test.js` (61 total). They include the flipped review probes P16b (M1) and P11 (S1).
   - Docs: DECISIONS #56 (bulk unknown, fixed-point identity, 24 h bedtime rule, hashed date/zone, vocabulary version,
     echo bound, known limits 4-5); TASKS.md TASK-074 owner (N7) + Rework 1 acceptance.
+
+## TASK-075 · 2026-12-13 · Execution Review Log P0: rules for uid_<uid>/executionReviews (owner-direct, red zone)
+- 5b9cff2 (rules + tests; no served file, Functions, Worker or storage change):
+  - `scripts/firebase-rules-builder.mjs` `executionReviewRules()` + 17 named predicates in `PREDICATES`; generated
+    `firebase.rules.json` gains `rules.$userNode.executionReviews` (days, summaries, revisions, taskIndex, seriesIndex).
+    Additive only: without the node the output is byte-identical to the released rules 93f0a774….
+  - Read: owner only, either token. Write: only the owner's `execution_review` action token for exactly that date
+    (`chronasenseActionTarget`), with `provenance.actionId` = the token's action id. Revision CAS: head = previous+1;
+    the head cannot advance without its create-only copy `r<n>` and its summary at the same token; summary and index
+    entries only in the update that advances the head; no delete of days/summaries/revisions; no parent overwrite.
+    Closed, bounded shapes = the model's LIMITS (revision cap 20).
+  - `fence-rules-fixtures.js`: `reviewToken`, `reviewWrite` (the real TASK-074 model's multi-path patch),
+    `sampleReview`, `reviewsAt`. Tests: 8 emulator cases, 17 mutation attacks, 3 static cases.
+- a72f7d6: `accounting-capability.js` (root and www/) `CAPABILITY.rulesSha256` 93f0a774… -> 2a4a03ba… (the
+  capability pins its paired rules; never compared at runtime). This is the only served byte that changed.
+- df7de3b: `.github/workflows/ci.yml` RELEASE_RULES_SHA256 2a4a03ba…, RELEASE_WEB_TREE 5eb23f00…, RELEASE_BUNDLE_TREE
+  c9add798… (D:/t/pins.mjs; reproduces the old pins at b7b969b). Counts unchanged.
+- a9c7b6c (fix after hosted run 49034159803 failed accounting shard 2/3 at test ~167, twice): the emulator keeps every
+  compiled rule per namespace (~260 KB per `.matches()` regex, ~3 KB per plain predicate) and the node had 39 regexes
+  (23.3 MB per namespace, 8.5 MB before; a ~264-test shard fills the ~4 GB heap). Field formats are now prefix + exact
+  length, digit-only list keys (replace()/string order) and bounded text; regexes remain only on the head's $date and
+  the taskIndex/seriesIndex keys; the revision copy keeps the head's top level and scalars, nested content as objects.
+  10.0 MB per namespace. +10 emulator shape cases for the regex-free checks and a non-calendar date key.
+- 2fbae07: `CAPABILITY.rulesSha256` -> 7d483e41…. 0fbeab8: CI pins RELEASE_RULES_SHA256 7d483e41…, RELEASE_WEB_TREE
+  2094fc2a…, RELEASE_BUNDLE_TREE 5c447226… (D:/t/pins.mjs).
+- Docs: TASKS.md TASK-075 (review), DECISIONS #57, CODEMAP (TASK-074 section, rules bullet). Stacked on TASK-074 b7b969b.
