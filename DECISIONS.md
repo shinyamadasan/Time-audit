@@ -1447,6 +1447,74 @@ If the archive copy cannot be verified, nothing changes and `verdictOf` is reset
 
 **Rollback.** Code only (index.html, root and www/). A rollback brings back the 24 h edit reading, the held Undo after a take back, and the silent settle. No data format, rules or schema change.
 
+## 56. Execution Review Log data model: one approved review per waking day, outside the room, facts apart from AI, history by stable task key (December 13, 2026, TASK-074)
+
+**Context.** The owner's 2026-12-13 objective ("Durable Execution and Continuous Improvement System") needs approved daily execution reviews that ChatGPT or Claude can save and read back across devices, AI accounts and conversations. The Phase 1 audit (D:/ChronaSenseResearch/EXECUTION_REVIEW_LOG_AUDIT_20261213.md) found no such store:
+- the app Day Review (`rooms/uid_<uid>/reviews/<date>`) is free text, last-writer-wins, downloaded whole at every app start, and not readable by MCP;
+- task identity survives a move (same itemId), but a carry-over makes a new id that points back with `carriedFromId`;
+- the server's "today" is already D+1 at 00:30 Manila.
+
+TASK-074 fixes the data model in one pure, shared module (`execution-review-model.js`, mirrored to `functions/shared/`). TASK-075 to TASK-078 build the rules, Functions, Worker and acceptance on top of it.
+
+**Decision.**
+- **Placement.** The data lives at top-level `uid_<uid>/executionReviews/`, never inside `rooms/uid_<uid>`. Three reasons:
+  - the completion Function reads and PUTs the whole room;
+  - the app attaches whole-collection room listeners at startup;
+  - so keeping the data outside the room keeps both costs at zero by construction.
+
+  The node holds `days/<date>` (head), `summaries/<date>`, immutable `revisions/<date>/r<n>`, `taskIndex/<taskKey>/<date>` and `seriesIndex/<seriesKey>/<date>/<taskKey>`. One multi-path PATCH (`buildReviewPatch`) writes all of them, including null for a task or series that a correction dropped.
+- **Keyed by waking day.** The date is always explicit and is never defaulted to "today". It must not be in the future in the account zone, and at most 400 days old. Day D runs from the wake that starts it to the sleep that ends it:
+  - wake on D;
+  - bedtime in [D 12:00, D+2 00:00), so 01:20 on D+1 belongs to D;
+  - instants are ISO-8601 with an offset, and are checked in any IANA zone.
+- **Facts apart from AI.** `facts` holds only what the user approved:
+  - statuses;
+  - verbatim reasons, which are refused rather than rewritten or truncated;
+  - user-confirmed root causes, actions and the reflection.
+
+  `ai` holds the summary, the per-task interpretations with suggested causes, and the recommendations. A key from the wrong side is refused with its own reason, as are server fields sent as input.
+- **Vocabularies.**
+  - Status: `completed | partial | missed | intentionally_deferred | canceled | unknown`.
+  - Root causes v1: the owner's list plus `other_unknown` with an optional label. Causes are multi-valued and optional.
+
+  Writers validate against the version they know; readers tolerate future values.
+- **Never infer missed.**
+  - An unreviewed plan item is listed only in `coverage.unreviewedItemIds`.
+  - `reviewState` is computed, never accepted from input: `complete` needs the user's `completeness:"complete"` **and** no unreviewed item; otherwise the state is `incomplete`. No record means `missing`.
+  - A range read names missing days and never gives them zero counts.
+- **Explicit unknown.** Every unreported field is null, and [] means "explicitly none". RTDB prunes both, so the wire form stores `emptyLists` and `normalizeWire` restores the exact record. The content hash verifies after readback.
+- **Identity.**
+  - Task key: `tk1_<sha256(carriedFromId || itemId)>`. When `carriedFromId` is missing, `ocarry1|…|<id>` and nested legacy `carry:<date>:<id>` ids resolve themselves.
+  - Occurrence: plan store + target + itemId on its plan day, which must be the review date.
+  - Optional user-approved `seriesKey` slug for a habit that is planned as a fresh item each day.
+  - The plan item is copied into the review as a snapshot, so later edits, moves and deletes never change the review.
+- **Revisions and idempotency.**
+  - Token: `err1:<n>:<sha256 of the canonical approved content>`, RFC 8785, the backend's canonicalizer.
+  - Save: refused with CONFLICT `review-exists` when a different head exists; returns `unchanged` when the content is identical.
+  - Correction: a whole-day replacement fenced by `expectedRevision`, with a required correction note.
+  - Identical content returns `unchanged`, even when the token is stale (a retried correction that already applied).
+  - At most 20 revisions a day. Only the head counts.
+- **Bounds.** Refused whole with DOMAIN_LIMIT, never truncated:
+  - submitted review ≤ 30 KiB canonical, so a 30-task batch fits the backend's 64 KiB body;
+  - head ≤ 48 KiB;
+  - 30 tasks, 20 unplanned items, 31-day ranges, 30 history entries.
+- **Errors.** `ExecutionReviewError` uses Action API codes (INVALID_INPUT, DOMAIN_LIMIT, NOT_FOUND, CONFLICT, STALE_REVISION), a kebab-case `reason` and `details.field`. The message never contains user text.
+
+**Alternatives rejected.**
+- Extending the app Day Review: it is last-writer-wins, inside the room (so it costs startup and completion traffic), and holds no task outcomes.
+- Storing reviews in Obsidian or Life Ledger: that duplicates raw records, against the owner's source-of-truth division.
+- Keying task history by itemId alone: a carry-over would split one task's history.
+- Inferring "missed" for unchecked items: the owner forbids it, and Intelligence V1 already treats elapsed time as unknown.
+- Truncating over-long text: it would silently change what the user approved.
+
+**Known limits.**
+1. A head can still be refused for size after the plan snapshots are added, at the extreme: 30 tasks, a near-cap review, and 300-character app titles.
+2. The task index keeps `rootCauses` [] and null alike, because it is a projection. The day head keeps them exact.
+3. The owner asked for a "scheduled outcome" per task, but plan items have no such field. It is a user-confirmed fact (`facts.tasks[].scheduledOutcome`), not part of the snapshot.
+4. `plan-tomorrow-model.js` `validPlanDate` throws for an impossible month (2026-13-01). The model guards it locally. The shared helper is unchanged, and this is reported.
+
+**Rollback.** Code only. The module is unused until TASK-076, ships in no served file, and changes no rules or stored data.
+
 ## 59. A "Log this time" command whose landing is unproven settles only when the server covers its whole span; a re-listed slot is logged under the nearest free id (December 13, 2026, TASK-079)
 
 **Context.** Follow-ups from the release-rc2 review (20261213-review-rc2 SF-A, N-1):
