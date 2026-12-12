@@ -2492,6 +2492,16 @@ function undoCursorTarget(cursor) {
   }
   return null;
 }
+/** TASK-073: the server timer this device last heard differs from the action's own committed timer by more than pings
+ *  since: the same check the coordinator's Undo receipt makes at send time (accountingUndoTimerPingedSince), run on this
+ *  device's copy first. A takeover by another device and a take-back here leave the local cursor as it was, but the
+ *  server timer then carries the takeovers, so the sent Undo could only be held ("kept for review"). */
+function undoServerTimerMovedOn(action) {
+  const receiptTimer = action?.accountingReceipt?.timer;
+  if (!receiptTimer) return false;
+  const rawTimer = _accountingRawTimer || null;
+  return !TimeAckCore.same(rawTimer, receiptTimer) && !accountingUndoTimerPingedSince(receiptTimer, rawTimer);
+}
 // TASK-072 (SF-1): why an Undo of a save or a cut window is refused once its session has moved on.
 const UNDO_SESSION_MOVED = 'Undo did not run: your timer has moved on since this was logged, so its time can no longer go back to the timer. Nothing was changed. Edit or delete the entry instead';
 
@@ -4967,6 +4977,10 @@ async function requestAcknowledgedUndo(action) {
   // TASK-072 (SF-1): a save or cut window whose session has moved on (a Stop, even one that logged nothing, a Switch,
   // Away, Break, Focus, a takeover, another session) keeps its entries: removing them would lose that time.
   if (action.timerCursor && !target) { showToast(UNDO_SESSION_MOVED); return false; }
+  // TASK-073: the same refusal when the local cursor is back but the server timer changed since the action by more than
+  // pings (another device took over and this one took it back). The coordinator would hold that Undo for review; it is
+  // refused here instead, before anything is queued or written.
+  if (target && undoServerTimerMovedOn(action)) { showToast(UNDO_SESSION_MOVED); return false; }
   _timeAckBusy = true;
   try {
     const accepted = await stageAccountingChange('undo', (draft, at) => {
@@ -5246,6 +5260,16 @@ function accountingReviewItems() {
         activity: accountingCommandActivity(original), at: operation.at, span, gaps, loggable: true });
       continue;
     }
+    // TASK-073 (F-069a, owner decision M2 Q2): a sent scheduled block the owner settled with "Keep server version" whose
+    // own write never reached the server (keepServerForScheduledLog, DECISIONS #51 limit 6). Its slot is listed while
+    // some of it is covered by no session, with "Log this time" / "Don't log"; it is never logged automatically.
+    const abandoned = accountingAbandonedScheduledBlock(operation);
+    if (abandoned) {
+      const span = [abandoned.tsStart, abandoned.ts], gaps = accountingGapsNow(span, accountingCoverFor(cover, operation));
+      if (gaps.length) items.push({ id: operation.id, kind: 'kept-server', reason: 'scheduled-not-logged', held: false,
+        label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation), at: operation.at, span, gaps, loggable: true });
+      continue;
+    }
     if (!evidence?.automatic || !['archive-unconfirmed-start', 'superseded-command'].includes(operation.resolution)) continue;
     const classification = evidence.classification || {}, span = classification.span || null;
     // Only a timer press observed time; a scheduled block's slot or an observation is a plan, not time to log.
@@ -5257,6 +5281,19 @@ function accountingReviewItems() {
       reason: classification.reason, span, gaps, loggable: gaps.length > 0, serverTimer: classification.serverTimer || null });
   }
   return items;
+}
+// TASK-073: the block of a scheduled-log command settled by "Keep server version" after its permanent fence, when the
+// server this device last heard holds no record of that occurrence (not even a deleted one): its write never arrived and
+// never will. Null otherwise (a block that landed, or that another device logged, edited or deleted, is the server's).
+// Read only: it changes no coordinator state (the record stays in history; the automatic archive never cuts a
+// fenced-reconciled record, accountingCompactionFlags).
+function accountingAbandonedScheduledBlock(operation) {
+  const entry = operation?.input?.name === 'scheduled-log' && operation.phase === 'fenced-reconciled' && operation.proposal
+    && operation.authority === 'permanent-operation-fence' && operation.resolution === 'keep-server' ? operation.input.observation?.facts?.entry : null;
+  if (!entry || !Number.isFinite(entry.tsStart) || !Number.isFinite(entry.ts) || entry.ts <= entry.tsStart) return null;
+  // A slot the scheduler itself counts as covered (C-1: tracked work covers it, or the ≥50% template rule) is not offered.
+  return EntryPhysicalKeys.resolve(_accountingRawEntries || {}, entry.id).status === 'absent'
+    && !scheduledSlotConfirmedCovered(entry) ? entry : null;
 }
 const accountingGapsText = gaps => gaps.map(accountingSpanText).join(', ');
 function renderAccountingReview() {
@@ -5285,6 +5322,7 @@ function renderAccountingReview() {
     const name = item.activity ? ` · ${item.activity}` : '';
     const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps)}.` : '';
     if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
+    else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
     else if (item.kind === 'audit') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was saved, but another device logged overlapping time at the same moment. Check these entries.`;
     else if (item.reason === 'scheduled-slot-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already covered by tracked work, so it was archived and not logged.`;
@@ -6906,6 +6944,12 @@ async function saveRetroEntry() {
     // TASK-072 (SF-2): a new block never reads equal times as 24 h. The plain Log past block form opens on the last
     // entry's end → now, so `l` + Save right after a Stop read "09:30–09:30" as 24 h ending tomorrow.
     return refuseEmptyRetroWindow(startVal, endVal, Date.now(), { modal: true });
+  }
+  if (editingEntryId !== null && tsEnd === tsStart) {
+    // TASK-073: an edit never reads equal times as 24 h either. A genuine overnight edit (end before start) still
+    // crosses midnight from its own day below (DECISIONS #54); nothing is changed and the form stays open.
+    showToast(`Not saved: ${startVal}–${endVal} is an empty time window. Set a start and an end time, or delete the entry instead.`);
+    return false;
   }
   if (editingEntryId === null && !editingEntryBase) {
     // TASK-072 (SF-2): the plain form (today, no anchored day) reads its window like the quick-retro bar and Same as
