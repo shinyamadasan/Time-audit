@@ -5416,3 +5416,38 @@ result:
 - Pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged; the same method reproduces 3d14ece's ci.yml pins.
 - Hosted CI 49059980842 (workflow_dispatch, 62b1307): success, 16/16 jobs.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task079/BUILD_EVIDENCE.md.
+## TASK-074 · 2026-12-13 · Execution Review Log P0: the pure shared model (01e4b89)
+- New unit suite `execution-review-model.test.js`: 52/52. It covers:
+  - purity (no clock, Firebase, DOM or network; only packaged imports) and that no served file references the store;
+  - RFC 8785 parity with functions/src/canonical-json.js;
+  - hash stability under reordering, and hash sensitivity;
+  - revision tokens;
+  - task keys across move, ocarry1, operational and nested legacy carry ids;
+  - occurrence keys and series slugs;
+  - two dates under one task key (AT6/AT7), and snapshots surviving edit, move, delete and carry (AT6);
+  - unreviewed never missed, and the review-state table (AT8);
+  - all six statuses distinct end to end;
+  - facts/ai/server separation (12 cases), verbatim Unicode reasons, and text refusals (AT10);
+  - approval, both vocabularies, occurrences in all three stores, duplicates, NOT_FOUND;
+  - unplanned accomplishments;
+  - explicit dates (incl. 2026-13-01), 00:30 on D+1, the 01:20 bedtime on D+1, window edges, offsets, and a New York DST day (AT12);
+  - explicit null vs [], the exact wire round-trip with the hash verified after readback, object-form arrays, future vocabulary, and malformed records (AT13);
+  - revision chaining, save and correction decisions (incl. a stale retry with identical content), and the correction patch (index nulls, r1 untouched, head-only counts) (AT5);
+  - the patch confined to executionReviews (AT9/AT14);
+  - the 7-day range with missing, incomplete, complete and unreadable days, 31-day bounds, and the range response size;
+  - history paging;
+  - a realistic 30-task batch under the 64 KiB body, and an oversized review refused whole (AT17);
+  - adversarial shapes (`__proto__`, inherited, non-plain, null items), typed errors, and mirror parity.
+- Base origin/main 3428f52. All runs one at a time, TMP/TEMP=D:/t:
+  - `npm test`: exit 0, 2776 tests (2775 pass, 0 fail, 1 skipped). That is RC1's 2723 + 52 + 1 wiring case. `functions/test`: 307/307.
+  - Lint: 0 errors / 173 warnings (unchanged; the new module has none).
+  - Parity: functions/shared, www mirror (114-file closure) and the rules builder all match.
+  - Release pins (D:/t/pins.mjs) at 01e4b89 = main 3428f52: web 759da265…, bundle d8b3b236…, rules 93f0a774…. No served file changed.
+  - Mandatory accounting suite: 753/753, judge `required 753` PASS (53.8 min, 1 worker). No app behaviour change.
+- Found and fixed while building: the real TASKS.md is parsed through PowerShell (scripts/task-gating.test.js). Its CP437 output turns `§` into the control byte 0x15, so `§` in a `source:` line breaks the JSON. The new entries use "sec." instead.
+- Found, not changed (shared helper; reported): `plan-tomorrow-model.js` `validPlanDate('2026-13-01')` throws a RangeError instead of returning false. The new model guards it locally.
+- Hosted CI run 49022074821 (workflow_dispatch, 01e4b89):
+  - Attempt 1 had one blocking failure, outside the baseline, in the wider browser suite shard 1/4: accounting-extension-mv3.spec.js "alice: actual MV3 stop and upgrade ... preserves one physical identity". TASK-074 changes nothing the extension or app loads.
+  - Locally the same test passed 10/10 (alice and bob, --repeat-each=5).
+  - Attempt 2 (failed jobs rerun): 16/16 jobs green.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task074/BUILD_EVIDENCE.md.
