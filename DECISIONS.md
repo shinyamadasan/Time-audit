@@ -1572,6 +1572,54 @@ TASK-074 fixes the data model in one pure, shared module (`execution-review-mode
 
 **Rollback.** Revert the TASK-075 commits and redeploy the previous rules (the node is inert without a writer); data under the node is retained.
 
+## 58. Execution Review Log API: two commands and three bounded queries on the existing Action API pipeline; the database is the compare-and-set; the app Day Review is echoed read-only (December 13, 2026, TASK-076)
+
+**Context.** TASK-074 (#56) fixed the review model and TASK-075 (#57) the rules for `uid_<uid>/executionReviews`. ChatGPT and Claude need to save, correct and read reviews through the Action API with the same guarantees as `plan_create`: one identity, user-scoped access under the rules, receipts, idempotency and a provable outcome after any failure.
+
+**Decision.**
+- **Kinds.** Commands `execution_review_save` and `execution_review_correct` on `/v1/command` under a new scope `chronasense:review.write`. Queries `get_execution_review`, `get_execution_reviews` and `get_task_review_history` on `/v1/query` under `chronasense:read`. The parameter keys are exact. Existing kinds are unchanged. The review commands do not refresh the partner plan snapshot (they change no plan).
+- **Order of a write.**
+  1. Validate everything the model can check (input, correction note, date in the account zone, content hash) **before** the receipt, so a refused input leaves no receipt.
+  2. Claim the receipt `serverActionReceipts/<uid>/<actionId>` with the canonical request hash (planned record `days/<date>`).
+  3. Read the head and let the model decide: create, unchanged, correct, or a typed refusal.
+  4. Snapshot every reviewed occurrence from the authoritative plan read model. The day's target is resolved from the date alone (calendar after activation, otherwise the legacy or operational day whose boundary starts on that date). Present, tombstoned and relocated items are accepted with their `planState`. An occurrence outside that day's stored plan is `NOT_FOUND`.
+  5. Send ONE multi-path PATCH relative to `uid_<uid>/executionReviews` with an ID token whose claims bind `chronasenseActionKind: execution_review`, the action ID and the date. Before sending, the transport checks every path against an allowlist for that date (`days`, `summaries`, `revisions/r1..r20`, `taskIndex`, `seriesIndex`) and checks that the head's provenance names this action.
+  6. Read back and verify with `headMatches`.
+- **The database is the compare-and-set.** REST PATCH has no ETag precondition. The rules (#57) admit a head only at exactly the previous revision + 1 and only from the action named in its provenance. Of two concurrent writes from the same revision, exactly one commits. The other is refused and reported from the readback: `STALE_REVISION` for a correction, `CONFLICT review-exists` for a save, or `changed: false` if the winner stored identical content.
+- **Outcome proof.** A lost response, a transport failure or an unreadable readback is `PENDING_UNKNOWN` (`review-outcome-unknown`). The same action ID retried with a new request ID proves the outcome. If the head is ours, the outcome is applied. If the head has moved on past our revision, the immutable copy `revisions/<date>/r<n>` proves our write. The retry never writes twice.
+- **Definitive vs unknown refusals.** A refusal is recorded as a terminal `rejected` receipt only when it is certain: the receipt was claimed in this attempt, or the error is one of NOT_FOUND / CONFLICT / STALE_REVISION / FORBIDDEN / DOMAIN_LIMIT / INVALID_INPUT from the model or the rules. Anything else stays `pending_unknown` so a retry can prove it.
+- **A stored head is verified.** A head (or revision copy) is served or built on only after it normalizes and hashes to its own `contentHash`. Anything else is `CONFLICT malformed-review-head` and is never overwritten.
+- **Bounded reads.** Every query is one or two requests:
+  - an exact child;
+  - or a REST key range (`orderBy="$key"`, `startAt`/`endAt`, `limitToLast` ≤ 32).
+
+  Nothing scans a collection, and nothing runs at app startup.
+  - Range reads are at most 31 days and name every date. A day without a review is `missing`, never failed.
+  - History pages are at most 30 entries, newest first, with a `nextBeforeDate` cursor. Series pages are cut at whole dates.
+  - History by `itemId` unwraps carry wrappers. With an exact `target`, it also uses the stored item's `carriedFromId`.
+- **Response rule (64 KiB).** The review and its revision list are never cut.
+  - If the whole `get_execution_review` body would not fit, the app Day Review echo is replaced by `{state:"omitted", reason:"response-size"}`.
+  - If the review plus the requested revision list would not fit, the read is refused whole (`DOMAIN_LIMIT review-response-too-large`) and is retried without the list.
+  - A head is capped at 48 KiB, so a review alone always fits. The measured worst case is a capped head with 317 unknown fields, which reads back at about 58.7 KiB.
+- **App Day Review (D5).** `rooms/uid_<uid>/reviews/<date>` is echoed read-only with its known fields.
+  - It is never merged into the review, never counted and never written.
+  - An echo field over 4,000 characters omits the echo rather than cutting it.
+  - A failed echo read reports `unavailable` and never fails the review read.
+- **Privacy.** Logs, receipts and error details carry codes, IDs, counts and tokens only, never review text.
+
+**Alternatives rejected.**
+- Admin-credential writes: they would bypass the rules that are the compare-and-set and the owner-only boundary.
+- A transaction (read-modify-write retry) instead of a rules CAS: the REST transport has no transaction, and a precondition on the head alone would not cover the index paths of the same update.
+- Truncating an over-size response: it would silently drop what the user approved.
+- Defaulting the date to the server's today: the server's today is already D+1 at 00:30 Manila.
+
+**Known limits.**
+1. A head refused for size after snapshots (#56, known limit 1) is `DOMAIN_LIMIT` at write time. The input still fits the request.
+2. The emulator e2e needs the TASK-075 rules node. Until 075 merges it skips with an explicit `PENDING TASK-075` reason. It was run locally against 075's generated rules at 0a26795.
+3. History by `itemId` without `target` cannot see a `carriedFromId` stored only on the plan item. Pass the target, or use the `taskKey` returned by the write.
+
+**Rollback.** Code only. Removing the five kinds restores the previous API. Stored reviews stay readable by the model and are guarded by the rules. Nothing is deployed by this task.
+
 ## 59. A "Log this time" command whose landing is unproven settles only when the server covers its whole span; a re-listed slot is logged under the nearest free id (December 13, 2026, TASK-079)
 
 **Context.** Follow-ups from the release-rc2 review (20261213-review-rc2 SF-A, N-1):
