@@ -10253,6 +10253,11 @@ async function quickLogSameAsLast() {
   // TASK-070 (P2): an empty window (the bar clamps a last entry that ends later than now to now, so start = end) logs
   // nothing and starts nothing; it used to be read as a midnight crossing and logged 24 h.
   if (!span) {
+    // The bar is also empty when this device's clock is behind the last timer entry: that is the TASK-066 refusal, with
+    // its own message (a typed retro entry for later never counts toward that floor, so P2 keeps the message below).
+    const idleFloor = running ? null : accountingIdleClockFloor([entries, accountingPendingEntries()], now);
+    if (accountingClockBehindAt(now)) { showAccountingClockBehind('logged'); return false; }
+    if (idleFloor != null) { showAccountingClockBehind('started', { at: now, floor: idleFloor, idle: true }); return false; }
     showToast(last.ts > now
       ? `Nothing logged and no timer started: your last entry ends at ${localTime(last.ts)}, so there is no time before now to log.`
       : `Nothing logged and no timer started: ${startVal}–${endVal} is an empty time window. Set a start and end in the bar below.`);

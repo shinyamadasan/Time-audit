@@ -429,7 +429,7 @@ for (const role of ROLES) test.describe(`TASK-070 P2 Same as last (${role.name})
     await setNow(page, clock('10:30'));
     expect(await act(page, 'stopAndLog()')).toBe(true);
     await settle(page);
-    // Behind: the bar's start is clamped to now, so the window is empty and the last entry ends later than now.
+    // Behind: the bar's start is clamped to now, so the window is empty; the refusal names the clock (TASK-066 wording).
     await setNow(page, clock('10:20'));
     await act(page, 'renderToday()');
     expect(await sameAsLast(page)).toBe(false);
@@ -439,8 +439,8 @@ for (const role of ROLES) test.describe(`TASK-070 P2 Same as last (${role.name})
     expect(await rows(world, uid, base)).toEqual([{ a: 'Writing', s: 600, e: 630 }]);
     expect((await timerOf(world, uid))?.running ?? false).toBe(false);
     const shown = await toasts(page);
-    expect(shown.some(text => text.startsWith('Nothing logged and no timer started: your last entry ends at')), JSON.stringify(shown)).toBe(true);
-    expect(shown.some(text => text.includes("clock is behind")), JSON.stringify(shown)).toBe(true);
+    expect(shown.some(text => text.startsWith("This device's clock is behind your last entry, so nothing was started")), JSON.stringify(shown)).toBe(true);
+    expect(shown.some(text => text.startsWith('Nothing logged')), JSON.stringify(shown)).toBe(false);
     // Forward jump: logs from the last end to the new now, like Stop does.
     await setNow(page, clock('14:00'));
     await act(page, 'renderToday()');
