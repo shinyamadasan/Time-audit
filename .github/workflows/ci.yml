@@ -117,8 +117,15 @@ env:
   # TASK-072 (a14a30c): index.html only (Undo never loses session time; Log past block window), root and www/; no ?v=
   # change (no versioned script changed); was web 5e7bf729..., bundle 2e32daaf... at 056e4db (same method reproduces
   # both). Rules unchanged.
-  RELEASE_WEB_TREE: 469c4dcac0ff839c39dd860e69028242625c011d49f1995aff508814fc66c9c2
-  RELEASE_BUNDLE_TREE: 3db2d08ce8ceb9b5cccdf3b6ae2cd62a169d4cb1d59ccad0bf95ef790586ca1c
+  # TASK-067 (218c92d): storage.js, household-my-day*.js, new partner-plan-update-model.js + governed ?v= -> 20261210-task067; was web 1cd261f0..., bundle 6682cbed... at 7e86d4a.
+  # TASK-067 rework (5acf473): household-my-day*.js, partner-plan-update-model.js (token 20261210-task067 unchanged, never shipped); was web 200369fd..., bundle fc12caa8... at 6bed1c1.
+  # release-rc1 (integration of TASK-065..072 cdac4f7 + TASK-068 5c6e4d6 + TASK-067 3ebb2be): runtime bytes are the union of
+  # the stack and TASK-067; the only runtime file both changed is household-my-day.js (+ ?v= 20261212-rc1, root and www/).
+  # TASK-067's governed-group/storage.js token 20261210-task067 and household-my-day-model.js token stay (only TASK-067
+  # changed those files); TASK-068 changed no runtime file. Was web 469c4dca..., bundle 3db2d08c... at cdac4f7 and web
+  # d2fd7e85..., bundle 6affcbca... at 3ebb2be (D:/t/pins.mjs reproduces both). Rules unchanged.
+  RELEASE_WEB_TREE: 759da265060cd59332614c5cb5011aea64d19474063686941453877c8b78bcbc
+  RELEASE_BUNDLE_TREE: d8b3b236eafca515c26a418576fcb37de46a61e4b9aa9d820f85631add14a6bd
   RELEASE_RULES_SHA256: 93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00
 
 jobs:
@@ -169,7 +176,7 @@ jobs:
       - name: Provision the RTDB emulator (checksum-verified)
         run: npm run provision:rtdb-emulator
       - name: Rules emulator suites and installed-rules verifier
-        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
+        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
       - name: Tombstone rules suite (4 superseded tests reported, not blocking)
         run: node scripts/ci-node-superseded.mjs entry-tombstone-rules-emulator.test.js
       - name: Real-SDK fence suites

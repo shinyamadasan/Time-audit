@@ -9,6 +9,8 @@
 // There is deliberately NO Admin path here: this module never receives an Admin database or access token, and
 // if the ID token cannot be obtained the operation FAILS. It never falls back to privileged access.
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import { ApiError, AuthorityBoundaryViolation } from './errors.js';
 import { ACTION_ID, captureIdForAction } from './command-identity.js';
 import { validFirebaseUid } from './identity.js';
@@ -127,8 +129,42 @@ export function createIdTokenProvider({ authAdmin, webApiKey, fetch: fetchImpl =
 /**
  * @param {{databaseUrl:string, namespace?:string, fetch?:typeof fetch, idTokens:{getIdToken(uid:string):Promise<string>}, timeoutMs?:number}} options
  */
-export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl = globalThis.fetch, idTokens, timeoutMs = 10_000 }) {
-  if (!idTokens || typeof idTokens.getIdToken !== 'function') throw new Error('user-scoped RTDB needs an ID-token provider');
+/** TASK-067 rework (review cost): one request's ordinary-owner tokens, per ID-token provider and UID. */
+const requestTokenScope = new AsyncLocalStorage();
+
+/**
+ * Runs `fn` as ONE request: inside it, every user-scoped domain mints the ordinary owner token (no action claim) once
+ * per UID and reuses it for every later ordinary-owner call, so a plan command and its partner refresh cost one mint,
+ * not one per read. Action-claim tokens are never cached: each is still minted for its own one write. A failed mint is
+ * not cached. The cache lives only as long as the request's async context. Because it is keyed in the async context,
+ * not on a domain object, a domain spread or decorated by a caller keeps every one of its own overrides.
+ */
+export function withRequestTokenScope(fn) {
+  return requestTokenScope.run(new Map(), fn);
+}
+
+function requestScopedTokens(provider) {
+  return Object.freeze({
+    getIdToken(...args) {
+      const [firebaseUid, actionId, plan] = args;
+      const scope = requestTokenScope.getStore();
+      if (!scope || actionId !== undefined || plan !== undefined) return provider.getIdToken(...args);
+      let owned = scope.get(provider);
+      if (!owned) scope.set(provider, owned = new Map());
+      let minted = owned.get(firebaseUid);
+      if (!minted) {
+        minted = Promise.resolve().then(() => provider.getIdToken(firebaseUid));
+        owned.set(firebaseUid, minted);
+        minted.catch(() => { if (owned.get(firebaseUid) === minted) owned.delete(firebaseUid); });
+      }
+      return minted;
+    },
+  });
+}
+
+export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl = globalThis.fetch, idTokens: provider, timeoutMs = 10_000 }) {
+  if (!provider || typeof provider.getIdToken !== 'function') throw new Error('user-scoped RTDB needs an ID-token provider');
+  const idTokens = requestScopedTokens(provider);
   function captureUrl(identity, captureId, idToken) {
     if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}`
       || typeof captureId !== 'string' || !/^bdc1_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(captureId)) {
@@ -215,6 +251,18 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
     url.searchParams.set('auth', idToken);
     return url;
   }
+  /** TASK-067: the caller's OWN top-level partner nodes — `uid_<uid>/partnerUid` (read only) and `uid_<uid>/shared`
+   *  (the partner-visible projection) — derived only from the bound UID; never another account's node, never another
+   *  child. The rules already let the ordinary owner token (no action claim) read/write exactly these. */
+  function ownPartnerNodeUrl(identity, node, idToken) {
+    if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}` || !['partnerUid', 'shared'].includes(node)) {
+      throw new AuthorityBoundaryViolation('partner node address is not derived from the bound UID');
+    }
+    const url = new URL(`${databaseUrl}/uid_${identity.firebaseUid}/${node}.json`);
+    if (namespace) url.searchParams.set('ns', namespace);
+    url.searchParams.set('auth', idToken);
+    return url;
+  }
   /** An ordinary-owner GET with its ETag (value null = authoritatively absent). */
   async function readWithEtag(url, label) {
     let response;
@@ -238,6 +286,40 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
     throw transport(`domain-${label}-write-${response.status}`);
   }
   return Object.freeze({
+    /** TASK-067: the caller's own partner link (a partner UID string), or null when none. Ordinary owner token. */
+    async readOwnPartnerLink(identity) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return (await readWithEtag(ownPartnerNodeUrl(identity, 'partnerUid', idToken), 'partner-link')).value;
+    },
+    /** TASK-067: the caller's own `/shared` node and its ETag (value null = never published). Ordinary owner token. */
+    async readOwnSharedWithEtag(identity) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readWithEtag(ownPartnerNodeUrl(identity, 'shared', idToken), 'shared');
+    },
+    /** TASK-067: ONE atomic compare-and-set of the caller's own `/shared`, conditional on the exact node read (a
+     *  concurrent app publish makes it 'changed', never overwritten). The only new key it may add is `planUpdate`;
+     *  partner-plan-update.js writes every other key back exactly as read. @returns {Promise<'written'|'changed'>} */
+    async putOwnSharedIfMatch(identity, shared, etag) {
+      if (typeof etag !== 'string' || !etag || !shared || typeof shared !== 'object' || Array.isArray(shared)
+        || !shared.planUpdate || typeof shared.planUpdate !== 'object') {
+        throw new AuthorityBoundaryViolation('shared write requires the node read, a planUpdate and the node ETag');
+      }
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return putIfMatch(ownPartnerNodeUrl(identity, 'shared', idToken), shared, etag, 'shared');
+    },
+    /** TASK-067 rework (review MF-1): REMOVE `planUpdate` from the caller's own `/shared` with ONE atomic
+     *  compare-and-set, conditional on the exact node read. It takes that node as read (it must hold a planUpdate)
+     *  and writes back every other key unchanged; a node that held only a planUpdate becomes absent (PUT null).
+     *  @returns {Promise<'written'|'changed'>} */
+    async removeOwnPlanUpdateIfMatch(identity, shared, etag) {
+      if (typeof etag !== 'string' || !etag || !shared || typeof shared !== 'object' || Array.isArray(shared)
+        || !Object.hasOwn(shared, 'planUpdate')) {
+        throw new AuthorityBoundaryViolation('planUpdate removal requires the node read, holding a planUpdate, and its ETag');
+      }
+      const { planUpdate: _removed, ...rest } = shared;
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return putIfMatch(ownPartnerNodeUrl(identity, 'shared', idToken), Object.keys(rest).length ? rest : null, etag, 'shared');
+    },
     /** TASK-036: the legacy plan record and its ETag, as the ordinary owner (no action claim). */
     async readLegacyPlanWithEtag(identity, dateKey) {
       const idToken = await idTokens.getIdToken(identity.firebaseUid);

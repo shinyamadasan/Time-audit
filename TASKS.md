@@ -3849,6 +3849,93 @@ rework 3 (2026-12-10, third re-review CHANGES REQUIRED on MF-B, D:/ChronaSenseQu
     end to now, then `quickLogSameAsLast` treats end <= start as a midnight crossing); same code on 7e86d4a.
   - Evidence: BUILD_EVIDENCE.md ("Rework 3"), D:/ChronaSenseQualificationEvidence/20261209-task066/rework3/.
 
+### TASK-067 - Partner view stays current when plans are written outside the app
+status: review
+owner: claude
+source: owner-direct (2026-12-07 owner: "why cant i see my partners task even if she did plan already"; 2026-12-09
+  owner directed continuous engineering of P1 sync issues). Recorded by the implementer sub-agent on 2026-12-10.
+priority: P1
+depends-on: none
+branch: task-067-partner-view-freshness (from origin/main 7e86d4a)
+review: 2026-12-10 independent review CHANGES REQUIRED (MF-1 stale planUpdate never cleared; MF-2 order-sensitive
+  dedupe) at 6bed1c1, D:/ChronaSenseQualificationEvidence/20261210-review-067/REVIEW_REPORT.md. Reworked on the same
+  branch (decisions 5-7 below); evidence: BUILD_EVIDENCE.md "Rework". Back to `review`.
+files: partner-plan-update-model.js (new; mirrored to functions/shared), functions/src/partner-plan-update.js (new),
+  functions/src/action-api.js, functions/src/user-scoped-rtdb.js, functions/src/plan-read.js, household-my-day-model.js,
+  household-my-day.js, storage.js, index.html (+ www/ mirror, release token), scripts/functions-shared.mjs, tests
+  (partner-plan-update-model.test.js, partner-plan-update-emulator.test.js, functions/test/partner-plan-update.test.js,
+  partner-view-freshness.test.js, tests/household-my-day.spec.js, personal-day-boundary-web-runtime.test.js,
+  npm-test-wiring.test.js), package.json, eslint.config.js, .github/workflows/ci.yml, CODEMAP.md, TASKS.md,
+  CHANGELOG.md, TEST_REPORT.md
+
+context:
+  On My Day the "<Partner>'s daily tasks" card said "<name> has no current-day shared update ... Last update 4 d ago"
+  although the partner had planned her day. The viewer can read only the publisher's own `uid_<uid>/shared`
+  projection. Its one writer was publishSharedAccountability() (storage.js), which runs only inside the publisher's
+  open, signed-in, partner-linked app. Action API / MCP plan writes touched `rooms/uid_<uid>/...` only.
+  Round 1 (bf2f445) confirmed the root cause and stopped for a product decision. Evidence and options:
+  D:/ChronaSenseQualificationEvidence/20261210-task067/BUILD_EVIDENCE.md.
+
+decisions (2026-12-10, recorded by the orchestrator under the owner's continuous-engineering mandate):
+  1. Option D. After an APPLIED Action API plan command (plan_create / plan_edit / plan_move / plan_delete /
+     plan_set_completion), the Function writes `uid_<uid>/shared/planUpdate` with ONLY plan data the publisher already
+     shares (Settings > Partner): the full current-day list, and ONLY when partnerShareDailyTasks is on (rework
+     decision 5 below; the first build also wrote a priorities-only update). It also carries the publisher timezone and
+     the current dateKey, computed as the client does. Last night's prepared plan is NOT shown as today's (out of scope).
+     Completion API: not wired. chronasenseCompletionApi only resolves unfinished items of ENDED days
+     (collectStaleUnfinished requires dayEnd <= now; NOT_UNFINISHED otherwise). It can never change the publisher's
+     current-day plan, so it has nothing to refresh. Wiring it would have added a write to the privileged completion
+     module for no visible change.
+  2. Viewer: household My Day partner card only. It uses planUpdate only when it is for the viewer-computed current
+     day in the publisher's timezone AND bound to the app publish beside it (`basedOn` == publisher.updatedAt; 0 when
+     there is no app publish). Rows say "Done" or "Planned", never "Not started" or a time/progress claim. The card adds
+     "Progress appears when <name> opens ChronaSense." The app's next full publish `.set()`s /shared and removes
+     planUpdate.
+  3. No Firebase rules change. Re-verified: `$userNode/shared` .write = owner, no action claim, no validation. Exercised
+     against the real emulator. The client publisher is unchanged. The Function writes only the caller's own
+     /shared, derived from the bound UID.
+  4. Old viewers ignore planUpdate (tested). Concurrency: the Function reads /shared WITH its ETag, then the plan, then
+     makes one conditional PUT. A concurrent app publish yields 412 and a retry, so it is never overwritten. When the
+     app view already shows the plan (compared as a set keyed by id, never by order), no planUpdate is kept: none is
+     written, and an existing one is REMOVED by the same conditional PUT, so the app's richer labels are never
+     shadowed and an undone/deleted task never stays on the partner's card (rework, review MF-1/MF-2).
+  5. (Rework, orchestrator 2026-12-10) Priorities-only publishers get NO planUpdate; any existing one is removed. The
+     card then keeps the app's own "not sharing" state, so it never flips between rows and that message, and no item id
+     leaves the account. The viewer ignores a planUpdate whose `dailyTasksShared` is not true.
+  6. (Rework) Cost: the command and its refresh run in one request token scope (one ordinary owner token per plan
+     command); plan reads run in one parallel stage after `/shared` and the consent setting; the whole refresh has one
+     2.5 s deadline (`timeout` is logged, the command is unaffected). The plan read still loads every day's plan
+     collections: relocation is canonical across days, so a single-day read could show an item the app hides.
+  7. (Rework) The viewer rejects a planUpdate whose `updatedAt` is non-finite, <= 0 or > now + 5 min (the card's guard
+     for `publisher.updatedAt`) and falls back to the app's own state.
+
+acceptance:
+  - [x] Root cause confirmed by a test (round 1); that test updated in the same commit as the fix.
+  - [x] MCP plan write -> viewer card shows Planned/Done rows (unit, real-emulator integration, Playwright household).
+  - [x] Sharing off -> no planUpdate (none written, an earlier one removed); no task or item id leaves the account.
+  - [x] Viewer on a different day -> stale; newer app publish -> app view; app publish supersedes planUpdate.
+  - [x] Old viewers ignore planUpdate; concurrent app publish never overwritten; no partial node.
+  - [x] (Rework MF-1) Plan returns to what the app published (done -> undone, add -> delete), either sharing mode ->
+        the existing planUpdate is removed (unit + real emulator + Playwright).
+  - [x] (Rework MF-2) A live app publish in its own id order, already showing the plan -> no planUpdate; the card keeps
+        "In progress" and no "Progress appears..." line (unit with foldFencedItems + real plan_create on the emulator).
+  - [x] (Rework) One owner token per plan command; plan reads in one parallel stage; 2.5 s deadline -> `timeout`,
+        command unaffected. Measured on the emulator (TEST_REPORT "TASK-067 rework").
+  - [x] (Rework) Far-future / non-finite planUpdate.updatedAt rejected by the viewer.
+  - [x] Account isolation: own node only, ordinary owner token only; unlinked -> no write.
+  - [x] No rules change, no client-publisher change, no accounting/timer file touched.
+  - Follow-up candidate (not this task): the pre-existing personal-day-boundary "today" issue, recorded in
+    planning/PROPOSALS.md for owner triage.
+  - [ ] Owner deploy (web first or either order, then `firebase deploy --only functions:chronasenseActionApi`).
+
+constraints:
+  No change to accounting-command.js, timer-command.js, time-ack.js, accounting-capability.js, firebase rules, the
+  client publisher's behavior, Timeline helpers. No deploy (web or Functions), no push to main, no production data.
+
+test steps:
+  npm test; node --test functions/test/*.test.js; node --test partner-plan-update-emulator.test.js (rules job);
+  npm run test:household (MEAL_PREP_TEST_HOSTING); npm run lint; npm run check:www-parity; check:functions-shared.
+
 ### TASK-068 - M4 safety-net repair: known failures
 status: review
 owner: claude

@@ -5017,6 +5017,108 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
 - Release pins (ac1fdec): web 7efd4e80…, bundle 58346c9c…, rules 93f0a774… unchanged; the same method reproduces
   5deda26's ef1898b2… / 0845aee4….
 
+## TASK-067 · 2026-12-10 · partner view freshness — root-cause characterization (base 7e86d4a)
+suite: `node --test partner-view-freshness.test.js` (new) and full `npm test`. Windows, TMP=D:/t, node_modules
+  junctioned from the shared worktree.
+result:
+  - partner-view-freshness.test.js: 5/5 pass. Pinned: no Action API / Worker source addresses `/shared`; every
+    user-scoped URL stays under `rooms/<room>/`; publishSharedAccountability() in storage.js is the only `/shared`
+    writer and is gated on a signed-in user + `ta3-partner-uid`; a four-day-old node and a node from last evening's
+    Plan Tomorrow both read as `stale`; a today-dated publish of the same plan reads `ready`.
+  - npm test: exit 0. node:test totals across runners: 2619 tests, 2618 pass, 0 fail, 1 skipped (pre-existing);
+    legacy runner 455/455.
+  - No runtime code changed, so no Playwright/emulator suite was required for this round.
+→ status `blocked` (owner decision; see BUILD_EVIDENCE.md).
+
+## TASK-067 implementation · 2026-12-10 · partner `/shared/planUpdate` (base bf2f445, code commit 218c92d)
+environment: Windows, Node 22, TMP=D:/t, node_modules junctioned from the shared worktree; RTDB emulator jar v4.11.2,
+  Java 21. Evidence logs: D:/ChronaSenseQualificationEvidence/20261210-task067/impl/.
+result:
+  - partner-plan-update-model.test.js (new): 9/9. Builder allowlist and hostile input; the 3-item belt when sharing is
+    off, also on read; validator; currency (viewer's day in the publisher's zone + `basedOn` binding); viewer card
+    Planned/Done rows; priorities-only; viewer on the next day stays stale; a newer app publish wins; never-published
+    partner; old viewers (shipped validators, card without `update`, no model loaded) behave exactly as before; dedupe.
+  - functions/test/partner-plan-update.test.js (new): 12/12. Full list vs priorities-only; no partner, no write; the
+    live app already showing the plan means no write; concurrent app publish → 412 → retry bound to the newer publish,
+    which survives byte for byte; a publish on every attempt → `contended`, nothing written; app `.set()` supersedes;
+    never-published; dateKey = the account-zone date; no timezone → refused, nothing written; transport pinned to
+    `uid_<bound uid>/partnerUid|shared` with the ordinary owner token and a conditional PUT only (other identities →
+    AuthorityBoundaryViolation; 412 → changed; 401 → FORBIDDEN); Action API end to end (APPLIED plan_create for today
+    → planUpdate, unchanged response, codes-only logs); refresh failure never changes a 200; refused command and reads
+    never refresh.
+  - partner-plan-update-emulator.test.js (new, REAL emulator + REAL unchanged firebase.rules.json): 5/5. MCP plan_create
+    through the real Action API pipeline → the viewer, reading with ITS OWN token, gets Planned rows where it got
+    "stale" before. App keys are untouched; the next day is stale. Sharing off → priorities only, and the MCP task never
+    leaves the account. The app's next publish removes planUpdate; the viewer shows the app view, and a later refresh
+    writes nothing. Concurrent app publish → real 412 → retry; the newer publish survives. Isolation: another account's
+    token → FORBIDDEN; the partner cannot write; an action-claim token is refused at /shared; unlinked → no write; the
+    viewer's own node is untouched.
+  - partner-view-freshness.test.js: 5/5. The first test is updated in the fix commit: exactly one server source
+    (user-scoped-rtdb.js) names the node, only via `uid_${identity.firebaseUid}/${node}` for partnerUid|shared, and its
+    only writer is partner-plan-update.js. The other four root-cause tests are unchanged and pass.
+  - tests/household-my-day.spec.js (Playwright, real RTDB + Meal Prep emulators; MEAL_PREP_TEST_HOSTING = a sha-verified
+    copy of task-046's meal-test-hosting, via `firebase emulators:exec --only auth,firestore`): 20/20, including the
+    new TASK-067 case. Her app is closed and the stale card shows. A plan item lands outside the app, then the real
+    refresh runs over the real transport. The card shows "Anytime · Planned", "17:00 · Planned", "Done", the progress
+    line and "Plan updated:", with no Not started/In progress/Logged and no controls. When she opens the app, its
+    publish removes planUpdate and the card returns to "Last shared update:".
+  - npm test: exit 0. node:test totals 2640 tests, 2639 pass, 0 fail, 1 skipped (pre-existing); legacy runner 455/455
+    (was 2619 at bf2f445: +9 model, +12 functions).
+  - Rules job set (firebase-rules-emulator, task-completion-emulator, nudge-rules-emulator, partner-plan-update-emulator,
+    time-ack, verify-installed-rules): 147/147. Functions package alone: 296/296.
+  - npm run lint: 0 errors (warnings only, none in the new/changed household or model files). check:www-parity OK,
+    check:functions-shared OK, personal-day-boundary-web-runtime.test.js OK with CURRENT_RELEASE 20261210-task067.
+  - Release pins (method reproduced the current pins exactly at 7e86d4a first): RELEASE_WEB_TREE 200369fd4e2e...,
+    RELEASE_BUNDLE_TREE fc12caa81614... (bundle = www export + Capacitor cordova files); rules SHA unchanged.
+→ status `review`.
+
+
+## TASK-067 rework · 2026-12-10 · review CHANGES REQUIRED fixed (base 6bed1c1; code 5acf473 + e96443f)
+environment: Windows, Node 22, TMP=D:/t, node_modules junctioned from the shared worktree; RTDB emulator jar, Java 21.
+  Logs: D:/t/rework067/ (npm-test.log, lint.log, parity.log, rules-emulator.log), copied to
+  D:/ChronaSenseQualificationEvidence/20261210-task067/rework/.
+result:
+  - partner-plan-update-model.test.js: 11/11 (was 9). New: sharing off → no planUpdate (builder null, forged
+    `dailyTasksShared:false` node ignored, the card keeps stale / not-shared and never flips); clock guard (5 min
+    allowance; +5 min +1 ms, +3 days, NaN rejected; card falls back to the app state); MF-2 with the real
+    `foldFencedItems` order (`api1_…` first) → already shown, card keeps "In progress"; per-field differences
+    (done/title/when) still count; empty list already shown.
+  - functions/test/partner-plan-update.test.js: 23/23 (was 12). MF-1 done→undone and add→delete, each with the app list
+    in record order and in the app's id order → `cleared`, node equals the app publish, then `unchanged`; priorities-only
+    publisher → `not-shared` with no plan read, an earlier planUpdate (also a lone one → node null) → `cleared`; sharing
+    turned off after a write → `cleared`; removal racing an app publish → 412 → re-read → `unchanged`, the newer publish
+    byte for byte; transport removal = one if-match PUT of the node minus planUpdate (`null` when nothing else), never
+    blind, other identities refused, 412 → changed; token scope: one mint for four ordinary-owner reads (also
+    concurrent, also through a decorated domain whose override still runs), claim tokens minted every time, nothing
+    cached outside a scope, a failed mint not cached; deadline → `timeout`, no write after it; Action API with a hung
+    refresh answers 200 at the deadline and logs `timeout`; a plan command runs in one token scope and a read query in
+    none. Functions package: 307/307.
+  - partner-plan-update-emulator.test.js (REAL emulator + REAL rules): 10/10 (was 5). MF-1 done→undone through real
+    plan_set_completion and add→delete through real plan_create/plan_delete over a CURRENT app publish → `written`,
+    then `cleared`; the viewer (own token) sees the app's "Not started", never a false Done or the deleted task;
+    priorities-only: `not-shared`, earlier planUpdate `cleared`, card stays `not-shared`; MF-2 with a real plan_create and
+    the app publishing first in its id order → `unchanged`, card keeps "In progress", a planUpdate written before is
+    `cleared`; real conditional PUT null for a node holding only planUpdate; cost measurement (below).
+  - partner-view-freshness.test.js: 5/5 (both writers, add and remove, are pinned to partner-plan-update.js).
+  - tests/household-my-day.spec.js (Playwright, real RTDB + Meal Prep emulators, MEAL_PREP_TEST_HOSTING =
+    20261210-task067/impl/meal-test-hosting): 21/21. New rework case: with her current app publish the refresh is
+    `unchanged`; an MCP task appears as "Anytime · Planned"; deleted again → `cleared`, the row disappears, the stamp is
+    "Last shared update:" and no "Progress appears when" line.
+  - Rules job set (CI "Required / Firebase rules" node suites): 152/152. A first run failed TASK-012 R1 (a decorated
+    domain lost its override under the first token-cache design); fixed by the AsyncLocalStorage token scope; re-run green.
+  - npm test (at e96443f): exit 0. node:test totals 2653 tests, 2652 pass, 0 fail, 1 skipped (pre-existing); legacy
+    runner 455/455 (was 2640 at 6bed1c1: +2 model, +11 functions). Lint: 0 errors (172 warnings, unchanged).
+    check:www-parity OK; check:functions-shared OK.
+  - Cost per MCP plan_create on the emulator [domain requests, ID-token mints]: command only [13, 13]; with the first
+    build's refresh [25, 25]; after [25, 2]; priorities-only publisher after [16, 2]. Each mint is 3 Google API calls
+    in production (getUser, createCustomToken/signBlob, signInWithCustomToken): 75 → 6 per plan command. Sequential
+    network stages in the refresh: 7 (partnerUid, /shared, settings, authority, history, 6 plan collections, PUT), each
+    with its own mint → 5 (partnerUid, /shared, settings, 8 parallel reads, PUT), no mints. Whole refresh bounded at 2.5 s.
+  - Release pins re-computed at 5acf473 (method re-verified: reproduces the 6bed1c1 pins exactly): RELEASE_WEB_TREE
+    d2fd7e85…927d, RELEASE_BUNDLE_TREE 6affcbca…542f (www export + Capacitor cordova files); rules SHA 93f0a774… unchanged.
+    Cache token `20261210-task067` unchanged (never shipped; already covers every changed runtime file).
+→ status `review`.
+
 ## TASK-068 — M4 safety-net repair (2026-12-10, branch task-068-safety-net-repair)
 - Named failures: storage-durability whole file --workers=3 --repeat-each=20: 140/140 pass after the fix (single test 20/20 before: not
   reproducible locally; hosted failure was the CDP "Promise was collected" artefact). planning-continuity "3 priorities fill the cap":

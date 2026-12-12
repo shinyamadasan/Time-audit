@@ -6632,6 +6632,94 @@ risks:
 - Docs/pins commit: MANDATORY_COUNT 624; release pins web 7efd4e80…, bundle 58346c9c…, rules 93f0a774… unchanged;
   CODEMAP, DECISIONS #50 "Rework 3", STATUS, TASKS (P1/P2 listed as candidates, not tasks).
 
+## TASK-067 — Partner view freshness: root cause confirmed, blocked on a product decision (branch: task-067-partner-view-freshness, 7e86d4a..)
+changed:
+  - partner-view-freshness.test.js (new, registered in npm test): characterization tests pinning the root cause. The
+    viewer reads only the publisher's `uid_<uid>/shared`; its one writer is publishSharedAccountability() in the
+    publisher's open, signed-in, partner-linked app; no Action API / Worker source addresses `/shared`; a node from
+    an earlier day (four days ago, or last evening's Plan Tomorrow) reads as `stale`; the same plan published with
+    today's dateKey is shown at once.
+  - TASKS.md: TASK-067 recorded (source: owner-direct), status `blocked`.
+  - No runtime, Functions, rules, www/ or CODEMAP change. Nothing deployed.
+blocker: a server recompute cannot be byte-compatible with the client projection (Timeline helpers, live timer,
+  entry matching, PlanAuthority.preparation). Any partial server projection needs an owner decision on what the
+  partner sees. Options and questions: D:/ChronaSenseQualificationEvidence/20261210-task067/BUILD_EVIDENCE.md
+  (recommended: a plan-only `/shared/planUpdate` sibling written by Functions; no rules change needed).
+tests: see TEST_REPORT.md "TASK-067".
+→ status `blocked` (owner decision needed).
+
+## TASK-067 — Partner sees a plan made outside the app: `/shared/planUpdate` (branch: task-067-partner-view-freshness, bf2f445..)
+changed:
+  - Decisions recorded in TASKS.md TASK-067 (option D, viewer rules, no rules change, concurrency). Status `review`.
+  - partner-plan-update-model.js (new ES module, mirrored to functions/shared/ via build:functions-shared): the allowlist
+    boundary for `uid_<uid>/shared/planUpdate`. Builder: `{schemaVersion, timezone, dateKey, updatedAt, basedOn,
+    dailyTasksShared, tasks[{id,title,done,when?}]}`. Full list (max 100) only with partnerShareDailyTasks, otherwise
+    priorities only (`kind !== 'task'`, max 3). Validator, `isPlanUpdateCurrent` (viewer-day in the publisher's zone +
+    `basedOn` equals the app publish's `publisher.updatedAt`), and server dedupe helpers.
+  - functions/src/partner-plan-update.js (new): `refreshPartnerPlanUpdate()`. Linked partner required; reads own
+    `/shared` with its ETag, then the current plan (Plan Authority's server read, record order), then one conditional PUT
+    that writes back every app key as read and adds planUpdate. 412 → retry (max 3) → `contended`. Skips when the app's
+    partnerView already shows the plan or an identical bound update exists.
+  - functions/src/action-api.js: step 7, after a plan command returns, a best-effort refresh. It is logged as
+    `partner-plan-update` / `partner-plan-update-failed` (codes only) and never changes the response.
+  - functions/src/user-scoped-rtdb.js: `readOwnPartnerLink`, `readOwnSharedWithEtag`, `putOwnSharedIfMatch`.
+    `ownPartnerNodeUrl` pins them to `uid_<bound uid>/partnerUid|shared`, with the ordinary owner token. The PUT requires
+    an ETag and a planUpdate.
+  - functions/src/plan-read.js: internal `read(target, {recordOrder})`. Every API read still sorts by itemId (unchanged).
+  - Viewer: storage.js validates `raw.planUpdate` into `partnerPlanUpdateShared` and clears it wherever partnerViewShared
+    is cleared. household-my-day-model.js `partner({update})` → `fromPlanUpdate()`. household-my-day.js card adds
+    "Plan updated:", Planned/Done rows, "Progress appears when <name> opens ChronaSense.", and a priorities-only note.
+    The publisher (publishSharedAccountability) is unchanged.
+  - index.html: loads partner-plan-update-model.js. The release token moves to `20261210-task067` (storage.js + governed
+    group, household-my-day*.js); '20261206-task064-m1' is retired in PREVIOUS_RELEASES. www/ re-mirrored.
+  - Completion API not wired: it resolves only ended days' items, so it never changes the current-day plan.
+  - Tests: partner-plan-update-model.test.js (new, npm test), functions/test/partner-plan-update.test.js (new),
+    partner-plan-update-emulator.test.js (new; test:rules-emulator + CI rules job + npm-test-wiring),
+    partner-view-freshness.test.js first test updated in this commit, and a household spec TASK-067 case.
+  - CODEMAP.md household section; functions/README.md partner refresh + authority row; eslint/lint lists.
+  - No rules, accounting/timer, Timeline-helper or client-publisher change. Nothing deployed.
+tests: see TEST_REPORT.md "TASK-067 implementation".
+→ status `review`.
+
+
+## TASK-067 rework — review CHANGES REQUIRED fixed: stale planUpdate removed, order-free dedupe, daily list only, cost (branch: task-067-partner-view-freshness, 6bed1c1..)
+changed:
+  - Review: D:/ChronaSenseQualificationEvidence/20261210-review-067/REVIEW_REPORT.md (MF-1, MF-2, should-fix 1-3, nits).
+  - MF-1 functions/src/partner-plan-update.js: when the app view already shows the plan (or the daily list is not
+    shared), the refresh no longer stops at "nothing to write". An existing planUpdate is REMOVED by the same
+    conditional PUT (`removeOwnPlanUpdateIfMatch`: the node as read minus planUpdate; null when nothing else is left).
+    Outcomes: `written` | `cleared` | `unchanged` | `not-shared` | `not-linked` | `contended` | `timeout`. Before this, a task
+    marked done then undone kept showing "Done", and a task added then deleted stayed visible to the partner.
+  - MF-2 partner-plan-update-model.js `partnerViewAlreadyShows`: compares the app's published list with the plan as a set
+    keyed by id (title, done and when per item), never by order. The app folds Claude/MCP items in sorted by id
+    (`foldFencedItems`), so a live app publish no longer gets shadowed by "Planned" rows.
+  - Should-fix 2 (orchestrator decision): planUpdate exists only while the publisher shares the full daily list. The
+    builder returns null otherwise, the validator rejects `dailyTasksShared !== true`, and the viewer ignores such a node.
+    The priorities-only copy is removed from household-my-day.js. No item id leaves a priorities-only account.
+  - Should-fix 3 `isPlanUpdateCurrent`: rejects a non-finite, <= 0 or > now + 5 min `updatedAt` (the card's guard for
+    `publisher.updatedAt`). The card then falls back to the app's own state.
+  - Should-fix 1 (cost): `user-scoped-rtdb.js` `withRequestTokenScope(fn)` runs one request in an AsyncLocalStorage
+    token scope: every user-scoped domain mints the ordinary owner token once per UID inside it (claim-bearing tokens and
+    failed mints are never cached; outside a scope nothing changes). Keyed in the async context, not on a domain object,
+    so a spread/decorated domain keeps its overrides (a first attempt returning a fresh domain broke the TASK-012 R1
+    rules-emulator test, which decorates the domain; fixed before push). `action-api.js` runs each plan command and its
+    refresh in one scope (`tokenScope` dep; read queries unchanged). The refresh reads consent first (a priorities-only publisher costs no plan read), then
+    starts every plan read at once. `refreshPartnerPlanUpdateWithin()` puts the whole refresh under `REFRESH_BUDGET_MS`
+    (2.5 s): past it, nothing more is written and `timeout` is logged. The command is unaffected
+    (`createActionApiHandler({refreshBudgetMs})` lets tests shorten it). The plan read still loads every day's
+    collections: relocation is canonical across days, so a single-day read would not be exact.
+  - Nits: TASKS/CHANGELOG wording corrected. The pre-existing day-boundary issue is recorded as a candidate in
+    planning/PROPOSALS.md (not fixed here). www/ and functions/shared re-mirrored. Release pins re-computed. The
+    `?v=20261210-task067` token is unchanged: it has never shipped, and it already covers every changed runtime file.
+  - Tests: partner-plan-update-model.test.js (MF-2 with `foldFencedItems`, clock guard, sharing-off),
+    functions/test/partner-plan-update.test.js (MF-1 both orders + priorities-only, removal race, transport removal,
+    token cache, deadline, Action API timeout/request scope), partner-plan-update-emulator.test.js (MF-1 done->undone and
+    add->delete through real plan_set_completion/plan_delete, priorities-only removal, MF-2 with a real plan_create, PUT
+    null, cost measurement), partner-view-freshness.test.js (removal writer pinned), household spec rework case.
+  - No rules, accounting/timer, Timeline-helper or client-publisher change. Nothing deployed.
+tests: see TEST_REPORT.md "TASK-067 rework".
+→ status `review`.
+
 ## TASK-068 — M4 safety-net repair: known failures (branch: task-068-safety-net-repair, base 7e86d4a)
 changes (tests and baseline only):
   - tests/accounting-storage-durability.spec.js: holdEvaluates(test) (existing helper): a page.evaluate on a long app promise could fail

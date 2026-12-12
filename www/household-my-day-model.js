@@ -20,11 +20,19 @@
    * Partner column. `readState` is the storage.js listener state for the CURRENT link
    * ('loading' | 'received' | 'denied'); `summary`/`view` are the validated
    * SharedAccountabilityModel / PartnerViewModel results from that same node.
+   * TASK-067: `update` is the validated PartnerPlanUpdateModel result from the same node's
+   * `planUpdate` (a plan-only refresh the Action API writes after a plan change made outside
+   * the app). It is used only when it describes the publisher's current day AND was computed
+   * after the app publish beside it, carries the full daily list (a priorities-only publisher has
+   * none), and its own stamp is sane (isPlanUpdateCurrent: finite, at most 5 min ahead). Its rows
+   * say "Done" or "Planned", never a time or progress.
    */
-  function partner({linked, readState, summary, view, nowMs}) {
+  function partner({linked, readState, summary, view, update, nowMs}) {
     if (!linked) return fail('not-linked');
     if (!readState || readState === 'loading') return fail('loading');
     if (readState === 'denied') return fail('unavailable');
+    const planned = fromPlanUpdate(update, summary, nowMs);
+    if (planned) return planned;
     if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) return fail('not-published');
     const tz = summary.publisher.timezone;
     let today;
@@ -41,6 +49,23 @@
     }
     return {state:'ready', name, updatedAt:summary.publisher.updatedAt,
       items:items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.statusLabel || (item.done ? 'Done' : 'Not started')}))};
+  }
+
+  function fromPlanUpdate(update, summary, nowMs) {
+    const PU = globalThis.PartnerPlanUpdateModel;
+    if (!object(update) || !PU || update.dailyTasksShared !== true) return null;
+    const summaryUpdatedAt = object(summary) && object(summary.publisher) && Number.isFinite(summary.publisher.updatedAt)
+      ? summary.publisher.updatedAt : null;
+    if (!PU.isPlanUpdateCurrent(update, {summaryUpdatedAt, nowMs})) return null;
+    const items = Array.isArray(update.tasks) ? update.tasks : [];
+    const ids = new Set();
+    for (const item of items) {
+      if (!object(item) || !text(item.id) || ids.has(item.id) || !text(item.title) || typeof item.done !== 'boolean') return null;
+      ids.add(item.id);
+    }
+    const name = summaryUpdatedAt !== null && text(summary.publisher.displayName, 80) ? summary.publisher.displayName : null;
+    return {state:'ready', source:'plan-update', name, updatedAt:update.updatedAt,
+      items:items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.done ? 'Done' : 'Planned'}))};
   }
 
   function quantityLabel(p) {

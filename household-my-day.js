@@ -1,6 +1,6 @@
 /* global PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
-  currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared,
+  currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
   timerRunsForPlanItem, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
 // Household execution home: one presentation over existing authorities:
@@ -371,7 +371,8 @@
     const live = !!(read && listener && read.ref === listener && read.uid === partnerUid);
     return model.partner({linked: !!(owner() && partnerUid), readState: live ? read.state : 'loading',
       summary: live && typeof partnerShared !== 'undefined' ? partnerShared : null,
-      view: live && typeof partnerViewShared !== 'undefined' ? partnerViewShared : null, nowMs: Date.now()});
+      view: live && typeof partnerViewShared !== 'undefined' ? partnerViewShared : null,
+      update: live && typeof partnerPlanUpdateShared !== 'undefined' ? partnerPlanUpdateShared : null, nowMs: Date.now()});
   }
   function partnerTasks() {
     const body = byId('household-partner-body');
@@ -389,9 +390,13 @@
       error:'The shared list could not be read safely. Nothing is shown rather than a partial list.'
     };
     if (view.state === 'ready') {
-      stamp(body,'Read only · Last shared update: ',view.updatedAt);
+      // TASK-067: a plan-only refresh written after a plan change made outside the app. It knows the plan, not
+      // the time: rows say Done or Planned, and the card says when progress will appear.
+      const fromPlan = view.source === 'plan-update';
+      stamp(body, fromPlan ? 'Read only · Plan updated: ' : 'Read only · Last shared update: ', view.updatedAt);
       const completed = view.items.filter(item => item.done).length;
       note(body, `${completed} of ${view.items.length} shared tasks completed.`);
+      if (fromPlan) note(body, `Progress appears when ${view.name || 'your partner'} opens ChronaSense.`);
       if (!view.items.length) note(body,'Nothing planned for their current day.');
       const list = node('ul',null,'household-list household-tasks'); body.append(list);
       const completedList = node('details',null,'household-completed'); completedList.append(node('summary',`Completed (${completed})`));

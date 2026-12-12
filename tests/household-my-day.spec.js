@@ -3,6 +3,8 @@
 import {test, expect} from '@playwright/test';
 import {startHouseholdEnv, mealPut, mealReadAs, FOOD, PEOPLE, MEAL} from './household-env.mjs';
 import {token} from '../rtdb-emulator-support.js';
+import {createUserScopedRtdb} from '../functions/src/user-scoped-rtdb.js';
+import {refreshPartnerPlanUpdate} from '../functions/src/partner-plan-update.js';
 
 test.describe.configure({mode: 'serial'});
 test.setTimeout(90000);
@@ -524,4 +526,88 @@ test('ready-food list is bounded even with more prepared meals and pantry is nev
     await expect(page.locator('#household-food')).not.toContainText('Eggs');
     await expect(page.locator('#household-food').getByRole('link',{name:'Open Meal Prep'})).toHaveAttribute('target','_blank');
   } finally {await mealPut(env.meal.me.uid,FOOD.me());await context.close();}
+});
+
+test('TASK-067: a plan Alyssa made outside the app reaches my card as Planned rows; her next app publish supersedes it', async ({browser}) => {
+  const uid = PEOPLE.alyssa.uid;
+  const sharedAt = `uid_${uid}/shared`;
+  const saved = await env.rtdb.read(sharedAt);
+  const savedPlans = await env.rtdb.read(`rooms/uid_${uid}/plans`);
+  const todayKey = saved.partnerView.today.dateKey;
+  const fourDaysAgo = new Date(Date.parse(`${todayKey}T12:00:00Z`) - 4 * 86400000).toISOString().slice(0, 10);
+  // Her app last published four days ago and has been closed since (the owner report).
+  const old = structuredClone(saved);
+  old.publisher.dateKey = old.today.dateKey = old.partnerView.today.dateKey = fourDaysAgo;
+  old.publisher.updatedAt = Date.now() - 4 * 86400000;
+  const {context, page} = await open(browser);
+  const card = partnerCard(page);
+  let her;
+  try {
+    await env.rtdb.seed(sharedAt, old);
+    await expect(card).toContainText('no current-day shared update');
+    // A plan made outside the app, exactly where an MCP plan write lands for this (legacy) account: her today plan.
+    const items = Object.values(savedPlans[todayKey].items);
+    await env.rtdb.seed(`rooms/uid_${uid}/plans/${todayKey}/items/${items.length}`,
+      {id: 'mcp-groceries', task: 'Groceries run (from Claude)', when: '', done: false, kind: 'task', updatedAt: Date.now(), updatedBy: 'mcp'});
+    // The Action API's post-command refresh, through the real user-scoped transport and the real rules (her own token).
+    const domain = createUserScopedRtdb({databaseUrl: `http://127.0.0.1:${env.emulatorPort}`, namespace: env.rtdb.name,
+      idTokens: {getIdToken: async who => token(who)}});
+    expect(await refreshPartnerPlanUpdate({firebaseUid: uid, roomId: `uid_${uid}`}, {domain})).toBe('written');
+    await expect(card.locator('li', {hasText: 'Groceries run (from Claude)'})).toContainText('Anytime · Planned', {timeout: 15000});
+    await expect(card.locator('li', {hasText: 'Pick up groceries'})).toContainText('17:00 · Planned');
+    await expect(card.locator('li', {hasText: 'Book the vet'})).toContainText('Done');
+    await expect(card.locator('li')).toHaveCount(items.length + 1);
+    await expect(card).toContainText('Progress appears when Alyssa (demo) opens ChronaSense.');
+    await expect(card.locator('.household-stamp')).toContainText('Plan updated:');
+    await expect(card).not.toContainText(/Not started|In progress|Logged/);
+    await expect(card.locator('button,input,select,textarea,a[href],[tabindex]')).toHaveCount(0);
+    // She opens ChronaSense: the app's full publish replaces /shared, so planUpdate is gone and her own view shows.
+    her = await open(browser, 'alyssa', {taskCount: items.length + 1});
+    await expect.poll(async () => (await env.rtdb.read(sharedAt))?.planUpdate === undefined
+      && (await env.rtdb.read(sharedAt))?.today?.dateKey === todayKey, {timeout: 15000}).toBe(true);
+    await expect(card.locator('.household-stamp')).toContainText('Last shared update:', {timeout: 15000});
+    await expect(card).not.toContainText('Progress appears when');
+    await expect(card.locator('li', {hasText: 'Groceries run (from Claude)'})).toContainText('Not started');
+  } finally {
+    await her?.context.close();
+    await env.rtdb.seed(`rooms/uid_${uid}/plans`, savedPlans);
+    await env.rtdb.seed(sharedAt, saved);
+    await context.close();
+  }
+});
+
+test('TASK-067 rework (review MF-1/MF-2): over her CURRENT app publish, an MCP task added then deleted leaves her app view, not a stale planUpdate', async ({browser}) => {
+  const uid = PEOPLE.alyssa.uid;
+  const sharedAt = `uid_${uid}/shared`;
+  const saved = await env.rtdb.read(sharedAt);
+  const savedPlans = await env.rtdb.read(`rooms/uid_${uid}/plans`);
+  const todayKey = saved.partnerView.today.dateKey;
+  const items = Object.values(savedPlans[todayKey].items);
+  const at = `rooms/uid_${uid}/plans/${todayKey}/items/${items.length}`;
+  const domain = createUserScopedRtdb({databaseUrl: `http://127.0.0.1:${env.emulatorPort}`, namespace: env.rtdb.name,
+    idTokens: {getIdToken: async who => token(who)}});
+  const me = {firebaseUid: uid, roomId: `uid_${uid}`};
+  const {context, page} = await open(browser);
+  const card = partnerCard(page);
+  try {
+    // Her app published today's list this morning (the summary the env's real app wrote): the card shows her view.
+    await expect(card.locator('.household-stamp')).toContainText('Last shared update:');
+    // MF-2: the plan is unchanged and her app already shows it (in its own order): the refresh writes nothing.
+    expect(await refreshPartnerPlanUpdate(me, {domain})).toBe('unchanged');
+    // Claude adds a task: the card shows it as Planned.
+    await env.rtdb.seed(at, {id: 'mcp-surprise', task: 'Surprise party plan', when: '', done: false, kind: 'task', updatedAt: Date.now(), updatedBy: 'mcp'});
+    expect(await refreshPartnerPlanUpdate(me, {domain})).toBe('written');
+    await expect(card.locator('li', {hasText: 'Surprise party plan'})).toContainText('Anytime · Planned', {timeout: 15000});
+    // Claude deletes it again: the plan equals her app publish, so the planUpdate is REMOVED, not left on my card.
+    await env.rtdb.seed(`${at}/deleted`, true);
+    expect(await refreshPartnerPlanUpdate(me, {domain})).toBe('cleared');
+    await expect(card.locator('li', {hasText: 'Surprise party plan'})).toHaveCount(0, {timeout: 15000});
+    await expect(card.locator('.household-stamp')).toContainText('Last shared update:');
+    await expect(card).not.toContainText('Progress appears when');
+    expect((await env.rtdb.read(sharedAt)).planUpdate).toBeUndefined();
+  } finally {
+    await env.rtdb.seed(`rooms/uid_${uid}/plans`, savedPlans);
+    await env.rtdb.seed(sharedAt, saved);
+    await context.close();
+  }
 });

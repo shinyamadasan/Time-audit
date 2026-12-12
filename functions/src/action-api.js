@@ -11,6 +11,8 @@
 //   5. replay nonce: atomic create-if-absent (duplicate fails closed)
 //   6. the typed query, one guarded create (Brain Dump capture, plan item) or one guarded plan item mutation,
 //      through user-scoped domain authority
+//   7. TASK-067: after a plan command returned its result, a best-effort refresh of the caller's own partner-visible
+//      plan (`uid_<uid>/shared/planUpdate`, partner-plan-update.js). It never changes the command's response.
 //
 // Responses never echo anything unauthenticated: requestId appears only once the HMAC has verified it.
 
@@ -18,6 +20,8 @@ import { getBrainDump } from './brain-dump-query.js';
 import { createBrainDumpAction } from './brain-dump-action.js';
 import { createPlanAction } from './plan-create-action.js';
 import { mutatePlanAction } from './plan-mutation-action.js';
+import { PLAN_REFRESH_KINDS, REFRESH_BUDGET_MS, refreshPartnerPlanUpdateWithin } from './partner-plan-update.js';
+import { withRequestTokenScope } from './user-scoped-rtdb.js';
 import { getToday, getPlan, getItem, getIntelligence } from './read-queries.js';
 import { ApiError, errorBody } from './errors.js';
 import { bindIdentity, requireScope } from './identity.js';
@@ -41,10 +45,14 @@ const COMMANDS = Object.freeze({ brain_dump_add: createBrainDumpAction, plan_cre
  *          receipts?:ReturnType<import('./receipts.js').createReceiptStore>,
  *          domain:{readRoomCollection(identity:object, collection:string):Promise<unknown>,
  *            createCaptureIfAbsent?:Function, readCapture?:Function, createPlanItemIfAbsent?:Function, readPlanItem?:Function},
- *          now?:()=>number, log?:(entry:object)=>void}} deps
+ *          now?:()=>number, log?:(entry:object)=>void, refreshBudgetMs?:number, tokenScope?:Function}} deps
+ *          TASK-067: `refreshBudgetMs` is the partner refresh's whole budget (default REFRESH_BUDGET_MS; tests shorten
+ *          it); `tokenScope` runs a plan command + refresh as one token scope (default withRequestTokenScope; the
+ *          cost measurement passes `fn => fn()` to see the unscoped count)
  * @returns {(request:{method:string, path:string, rawHeaders:string[], rawBody:Uint8Array}) => Promise<{status:number, body:object, payload:string, reason:string}>}  `payload` is the exact JSON text to send
  */
-export function createActionApiHandler({ keys, owner, nonces, receipts, domain, now = Date.now, log = () => {} }) {
+export function createActionApiHandler({ keys, owner, nonces, receipts, domain, now = Date.now, log = () => {},
+  refreshBudgetMs = REFRESH_BUDGET_MS, tokenScope = withRequestTokenScope }) {
   return async function handle(request) {
     let requestId = null;
     try {
@@ -59,9 +67,25 @@ export function createActionApiHandler({ keys, owner, nonces, receipts, domain, 
       await nonces.claim(SERVICE_IDENTITY, requestId, nowMs);
       // Bounded retention sweep; best-effort, it never decides the outcome of this request.
       nonces.sweepExpired(SERVICE_IDENTITY, nowMs).catch(() => log({ event: 'nonce-sweep-failed', requestId }));
-      const { result, authority } = isCommand
-        ? await COMMANDS[query.kind](identity, { command: query, domain, receipts, attemptId: requestId, nowMs })
-        : await QUERIES[query.kind](identity, { domain, nowMs, parameters: query.parameters });
+      // TASK-067: a plan command and its partner refresh run as ONE token scope (user-scoped-rtdb.js
+      // withRequestTokenScope), so the ordinary owner token is minted once for both, not once per read.
+      const refreshes = isCommand && PLAN_REFRESH_KINDS.includes(query.kind);
+      const execute = async () => {
+        const outcome = isCommand
+          ? await COMMANDS[query.kind](identity, { command: query, domain, receipts, attemptId: requestId, nowMs })
+          : await QUERIES[query.kind](identity, { domain, nowMs, parameters: query.parameters });
+        if (refreshes) {
+          try {
+            // One deadline for the whole refresh (REFRESH_BUDGET_MS): past it the command answers; 'timeout' is logged.
+            log({ event: 'partner-plan-update', outcome: await refreshPartnerPlanUpdateWithin(identity, { domain, now, budgetMs: refreshBudgetMs }), requestId });
+          } catch (error) {
+            // Codes only. The plan write already succeeded; the app's next publish carries the change regardless.
+            log({ event: 'partner-plan-update-failed', reason: error?.reason || error?.name || 'error', requestId });
+          }
+        }
+        return outcome;
+      };
+      const { result, authority } = refreshes ? await tokenScope(execute) : await execute();
       const body = { contractVersion: 1, requestId, kind: query.kind, result, authority };
       const payload = JSON.stringify(body);
       // §5: every API body is at most 64 KiB, measured in UTF-8 bytes of exactly what is sent. A complete result

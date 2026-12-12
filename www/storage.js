@@ -1268,6 +1268,7 @@ function initAutoSync() {
       // Partner View V1 — a signed-out session must never leave the previous
       // account's partner data visible.
       partnerViewShared = null;
+      partnerPlanUpdateShared = null;
       if (typeof closePartnerView === 'function') closePartnerView();
       fbRoomRef = null; roomCode = '';
       // No account owns local state now: drop the previous account's entries/settings/plans
@@ -1928,6 +1929,7 @@ function publishPublicStats() {
 
 let partnerShared = null; // Wife/Shared Accountability V1 — validated live projection from the partner's `/shared` node
 let partnerViewShared = null; // Partner View V1 — validated live projection from the partner's `/shared/partnerView` node
+let partnerPlanUpdateShared = null; // TASK-067 — validated plan-only refresh from the partner's `/shared/planUpdate` node
 let _lastSharedPayloadSignature = null; // write-dedupe: content-only signature of the last payload we actually wrote
 
 /**
@@ -2068,6 +2070,7 @@ function teardownRoomListeners() {
   if (_partnerListener) { _partnerListener.off(); _partnerListener = null; }
   if (_partnerSharedListener) { _partnerSharedListener.off(); _partnerSharedListener = null; }
   partnerShared = null;
+  partnerPlanUpdateShared = null;
   _lastSharedPayloadSignature = null;
   globalThis.resetTaskCompletionsForAccount?.();
 }
@@ -2102,6 +2105,10 @@ function initPartnerSharedListener(partnerUid) {
     // SAME raw node's `partnerView` sub-tree; never trusts it just because the
     // summary half validated (re-checked here, defense in depth).
     partnerViewShared = PV ? PV.validatePartnerViewProjection(raw && raw.partnerView) : null;
+    // TASK-067 — the Action API's plan-only refresh. Read ONLY by the household My Day partner card
+    // (HouseholdMyDayModel.partner), which also checks it is current and newer than the app publish.
+    const PU = globalThis.PartnerPlanUpdateModel;
+    partnerPlanUpdateShared = PU ? PU.validatePartnerPlanUpdate(raw && raw.planUpdate) : null;
     if (typeof renderPartnerCard === 'function') renderPartnerCard();
     if (typeof renderPartnerViewScreen === 'function') renderPartnerViewScreen();
     refresh();
@@ -2237,6 +2244,7 @@ function clearPartnerLink() {
   partnerData = null;
   partnerShared = null;
   partnerViewShared = null;
+  partnerPlanUpdateShared = null;
   _pendingPairClaim = null;
   _pairAwaitingAccept = false;
   if (_partnerListener) { _partnerListener.off(); _partnerListener = null; }
@@ -2253,6 +2261,7 @@ function teardownPartnerLink() {
   partnerData = null;
   partnerShared = null;
   partnerViewShared = null;
+  partnerPlanUpdateShared = null;
   _pendingPairClaim = null;
   _pairAwaitingAccept = false;
   if (typeof closePartnerView === 'function') closePartnerView();
