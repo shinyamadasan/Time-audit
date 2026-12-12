@@ -142,12 +142,13 @@ env:
   # copy keeps the old, still-correct-for-valid-dates helper). Was web 0657eb9d..., bundle 20112941... at 3d14ece
   # (D:/t/pins.mjs reproduces both). Rules unchanged.
   # TASK-075 (5b9cff2 rules + a72f7d6 pin): firebase.rules.json gains the additive executionReviews node (rules without it
+  # TASK-075 (99485fb rules + f00a41b pin): firebase.rules.json gains the additive executionReviews node (rules without it
   # are byte-identical to 93f0a774...), and accounting-capability.js (root and www/) re-pairs its rulesSha256 to the new
   # rules; that constant is the only served byte that changed (never compared at runtime; no ?v= change). Was web
-  # 759da265..., bundle d8b3b236..., rules 93f0a774... at b7b969b (D:/t/pins.mjs reproduces all three; 5b9cff2 alone
+  # 759da265..., bundle d8b3b236..., rules 93f0a774... at b7b969b (D:/t/pins.mjs reproduces all three; 99485fb alone
   # keeps web/bundle and moves only rules).
-  # TASK-075 slimming (a9c7b6c rules + 2fbae07 pin): the executionReviews shapes drop per-field regexes (emulator heap;
-  # DECISIONS #57) and the capability re-pairs again. Was web 5eb23f00..., bundle c9add798..., rules 2a4a03ba... at df7de3b.
+  # TASK-075 slimming (92a981d rules + 9b896f2 pin): the executionReviews shapes drop per-field regexes (emulator heap;
+  # DECISIONS #57) and the capability re-pairs again. Was web 5eb23f00..., bundle c9add798..., rules 2a4a03ba... at 9230f48.
   # TASK-075 rebased onto TASK-074 Rework 1 (73d29f2, pins = b7b969b): the head gains rootCauseVocabularyVersion and
   # facts.unknownItemIds, item ids bound at 1024; the capability re-pairs. Was web 2094fc2a..., bundle 5c447226...,
   # rules 7d483e41... before the rebase.
