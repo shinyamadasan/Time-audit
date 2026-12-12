@@ -6740,7 +6740,12 @@ risks:
   - tests/accounting-partial-log-anchor.spec.js: 37 cases, mandatory; `T071_RUNTIME_REF=<sha>` for red baselines.
     entry-validation.test.js: harness gains the new functions; two TASK-026 quick-retro crossing cases are pressed just
     after midnight (a crossing typed at noon is now read into the past); two new TASK-071 unit cases.
-- Docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 728 (691 + 37), release pins web 5e7bf729…, bundle
+- 12bcb2d (test only): fire a due ping before each press; end Breaks by hand before they end on their own.
+- e9dbe92 (test only): staged-effects "qualified writer manual-form" runs with a timer (the form logs nothing idle) and
+  asserts the moved cursor.
+- 0b774f9 (test only): the TASK-066 clock-behind Save case fires its due ping and waits for no pending operation before
+  its final Save (a race with the page's own ticker, also present on 01f9a02).
+- 02da540 docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 728 (691 + 37), release pins web 5e7bf729…, bundle
   2e32daaf…, rules 93f0a774… unchanged; DECISIONS #52 corrected (claim, limits 2 and 3) and #53; `startAway` comment;
   CODEMAP (TASK-071 bullet, Quick-Retro Bar functions); TASKS TASK-071 (status review); TEST_REPORT TASK-070 red
   numbers corrected.

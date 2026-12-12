@@ -5127,3 +5127,36 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   functions/shared, rules builder OK. Release pins (6e53d34): web c6cf43ca…, bundle db03184b…, rules 93f0a774…
   unchanged; the same method reproduces 9633129's 29ef6498… / 90b3fa76…. UI: tier 1 (two toast texts, existing toast
   component); quick checks pass. Evidence: D:/ChronaSenseQualificationEvidence/20261212-task070/BUILD_EVIDENCE.md.
+
+## TASK-071 · 2026-12-11 · Partial logs move the session cursor; quick-retro Log window (runtime fcb3ce4)
+- New: tests/accounting-partial-log-anchor.spec.js, 37 cases. 1a log form (PC): R1 save 20 / ping 30 / Away 50 ->
+  Notes [0,20] + Writing [20,50]; R2 save 20 / Stop 50 -> [0,20]+[20,50]; R3 ping 30 / save 40 / Away 50 -> [0,40]+[40,50];
+  R4; then Switch, Break, Focus, reload (timer restore, no recovery modal), Undo (cursor rewound), refused during a
+  Break, refused with the clock behind, Quick Save + two form saves in a row. 1b explicit windows per role (phone and
+  PC): common log, quick retro inside the session, Same as last while running (no "timer started"), its empty window
+  (N3 text); PC: Log past block, a window starting at the cursor, control (window before the session: cursor unchanged),
+  future-ending windows refused, reload after a cut, Undo of a cut, a later ping kept, clock behind refused; two devices
+  (non-owner refused inside the session, logs before it; owner save + takeover + Away). 2 quick-retro Log per role: R5
+  (09:30-09:30 after a Stop) and R6 (future-ending entry) refused, nothing written; typed crossing 23:30-00:15 at 00:15
+  -> 30 + 15 last night; 23:00-01:00 typed at 10:00 -> last night.
+- Red (final spec): T071_RUNTIME_REF=01f9a02 35 FAIL / 2 pass (controls: window before the session; Undo of a window);
+  T071_RUNTIME_REF=7e86d4a 34 FAIL / 2 pass on the 36-case spec (before the "two form saves" case was added).
+- TASK-070 final spec on 7e86d4a (T070_RUNTIME_REF): 24 fail / 2 pass / 2 skip (the 9633129 correction is in TASK-070).
+- After: new spec x10 at 4 workers: run 1 (fcb3ce4) 356/370 and run 2 352/370 failed in test setup only (a due ping
+  fired by the page's own ticker in the same instant as a press, refused while in flight; a Break ended by hand at its
+  scheduled end raced its own automatic end), fixed in 12bcb2d; run 3 370/370. TASK-070 spec x3: 84/84.
+- Mandatory (728 = 691 + 37, 3 workers): run 1 (02da540) 726/728: staged-effects "qualified writer manual-form" (alice,
+  bob) called saveEntry with no timer running, which now logs nothing (unreachable from the UI: an idle `l` opens Log
+  past block). The case now starts a timer and asserts the Quick Save outcome and the moved cursor (e9dbe92); qualified
+  writers x5 100/100. Run 2 (e9dbe92) 727/728: TASK-066 "a Save with the clock behind the last
+  Save is refused" lost a race with the page's own ticker (its final Save at T+50 met the 30-minute ping, due since
+  T+30, in flight: "Saving waits for your retained accounting operation"). Not a TASK-071 path (`_doQuickSave` with no
+  details is unchanged); a probe shows the ticker firing that ping at T+50 on 01f9a02 too (7/60). HEAD 2/60 lost it
+  before the fix, 01f9a02 0/80. The test now fires the due ping and waits for no pending operation before the final
+  Save (0b774f9): 60/60. Run 3 (0b774f9): 728/728, judge=0 (mandatory.log, mandatory.json, mandatory-judge.txt). Hosted CI 48928830505 (02da540) failed on exactly those two cases;
+  every other job, including the wider suite against its baseline, passed.
+- Cross-device acceptance 18/18, judge met, 0 blocking, gaps=0; truthful startup 7/7. 4:05 phone fixture
+  (stale-command:179) 20/20 at 4 workers. C-1 spec 39/39. npm test exit 0 (2,682 tests, 2,681 pass, 0 fail, 1 skipped;
+  +2 TASK-071 unit cases); lint 0 errors / 173 warnings; www parity OK. Release pins (fcb3ce4 and head): web 5e7bf729…,
+  bundle 2e32daaf…, rules 93f0a774… unchanged; the same method reproduces 01f9a02's c6cf43ca… / db03184b…; no ?v= change.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261212-task071/BUILD_EVIDENCE.md.
