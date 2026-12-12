@@ -643,7 +643,9 @@ for (const uid of ['alice', 'bob']) {
         for (const target of paths) expect(target.split('/').reduce((value, key) => value?.[key], raw)).toEqual(original.proposal.patch[target]);
         const rows = raw.entries;
         if (writer === 'retro-midnight') {
-          const start = Date.parse('2026-10-29T06:50:00Z'), midnight = Date.parse('2026-10-29T07:00:00Z'), end = midnight + 10 * MIN;
+          // TASK-072 (SF-2): typed during the day, 23:50–00:10 in the plain Log past block form is last night (it was read
+          // as tonight into tomorrow); the staged-frame assertions are unchanged.
+          const start = Date.parse('2026-10-28T06:50:00Z'), midnight = Date.parse('2026-10-28T07:00:00Z'), end = midnight + 10 * MIN;
           expect(Object.values(rows).filter(e => e.activity === 'Midnight original').sort((a, b) => a.ts - b.ts)
             .map(e => [e.id, e.tsStart, e.ts, e.blockIntervalMin])).toEqual([[midnight - 1, start, midnight, 10], [end, midnight, end, 10]]);
         }
@@ -1808,10 +1810,15 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => accountingCoordinator().snapshot().history.filter(op => op.input.name === 'focus-end-break').length)).toBe(history);
     expect((await remote(world, uid)).timer).toEqual(transferred);
     expect((await remote(world, uid)).entries).toEqual(before.entries);
-    expect(await acknowledgedUndo(page)).toBe(true);
+    // TASK-072 (DECISIONS #54): the prior Undo is kept, but its Save's session has moved on (Focus, then another device),
+    // so removing the saved block [0,10] would lose that time: the Undo is refused and nothing changes (it used to
+    // delete the Save entry here).
+    expect(await acknowledgedUndo(page)).toBe(false);
     const after = await remote(world, uid);
-    expect(after.entries.find(entry => entry.id === T0 + 10 * MIN).deleted).toBe(true);
+    expect(after.entries).toEqual(before.entries);
+    expect(after.entries.find(entry => entry.id === T0 + 10 * MIN).deleted).toBeUndefined();
     expect(after.entries.find(entry => entry.id === T0 + 15 * MIN).deleted).toBeUndefined();
+    expect(after.timer).toEqual(transferred);
     expect(after.timer).toMatchObject({ ownerDeviceId: 'peer-device', mode: 'focus', focusPhase: 'break' });
   });
   test(`${uid}: Focus integration keeps the original full-phase endpoint through delayed observation and Break`, async ({ page }) => {
@@ -1956,8 +1963,11 @@ for (const uid of ['alice', 'bob']) {
         .toEqual([[T0, T0 + 10 * MIN, 10], [T0 + 10 * MIN, T0 + 12 * MIN, 2]]);
       await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.length)).toBe(0);
       expect(await page.evaluate(() => localStorage.getItem(accountLocalKey('ta3-heartbeat-ts')))).toBeNull();
-      expect(await acknowledgedUndo(page)).toBe(true);
-      expect((await remote(world, uid)).timer).toEqual(stopped.timer);
+      // TASK-072 (DECISIONS #54): the Save's session was taken over and stopped on another device, so removing the saved
+      // block [0,10] would lose it: the Undo is refused and the newer generation stays exactly as it is (it used to
+      // delete the Save entry and leave the timer alone).
+      expect(await acknowledgedUndo(page)).toBe(false);
+      expect(await remote(world, uid)).toEqual(stopped);
     } finally {
       await info.attach('newer-generation-local-state', { contentType: 'application/json', body: JSON.stringify(await page.evaluate(() => {
         const state = accountingCoordinator().snapshot();
