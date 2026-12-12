@@ -4061,6 +4061,7 @@ files:
   `draftCarveRunningSession`, `refuseEmptyRetroWindow`, `RETRO_CROSSING_MAX_MS`, `refuseLongRetroCrossing`,
   `quickRetroLog`; Quick-Log `sameAsLastWindow`, `quickLogSameAsLast`; Retro Log modal `openRetroLog`,
   `saveRetroEntry`); www/index.html mirror; tests/accounting-undo-cut-log-past.spec.js; entry-validation.test.js;
+  tests/accounting-staged-effects.spec.js (3 cases expect the refused Undo / the past-reading crossing);
   .github/workflows/ci.yml (mandatory list, MANDATORY_COUNT, pins); CODEMAP.md, DECISIONS.md (#53 limit 5 + addendum,
   #54), CHANGELOG.md, TEST_REPORT.md. No change to storage.js, timer-command.js, accounting-command.js, rules, auth or
   entry schema.

@@ -6771,5 +6771,10 @@ risks:
   - tests/accounting-undo-cut-log-past.spec.js: 25 cases, mandatory; `T072_RUNTIME_REF=<sha>` for red baselines.
     entry-validation.test.js: harness gains `RETRO_CROSSING_MAX_MS` and `refuseLongRetroCrossing`; the TASK-026 retro modal
     crossing case is pressed just after midnight (typed at noon it is now read into last night); two new TASK-072 cases.
-- Docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 753 (728 + 25), release pins; DECISIONS #53 limit 5 marked
-  fixed + addendum, #54; CODEMAP (TASK-072 bullet, Quick-Retro Bar functions); TASKS TASK-072 (status review).
+- 5a40fcf docs/CI commit: ci.yml MANDATORY_SPECS + MANDATORY_COUNT 753 (728 + 25), release pins web 469c4dca…, bundle
+  3db2d08c…, rules 93f0a774… unchanged; DECISIONS #53 limit 5 marked fixed + addendum, #54; CODEMAP (TASK-072 bullet,
+  Quick-Retro Bar functions); TASKS TASK-072 (status review).
+- cddc8ac (test only): tests/accounting-staged-effects.spec.js, 3 cases per user (hosted CI 48945440513 shard 2/3): the
+  Undo of a Quick Save whose session moved on (Focus + transfer; takeover + Stop on another device) is now refused
+  (entries and the newer timer asserted unchanged; it used to delete the saved block); the retro-midnight writer's
+  23:50-00:10 typed during the day is last night (timestamps one day earlier; staged-frame assertions unchanged).

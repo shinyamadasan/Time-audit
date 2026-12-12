@@ -5160,3 +5160,36 @@ UI quick checks (ui-design tier 1: existing .time-ack-status, .btn sm ghost and 
   +2 TASK-071 unit cases); lint 0 errors / 173 warnings; www parity OK. Release pins (fcb3ce4 and head): web 5e7bf729…,
   bundle 2e32daaf…, rules 93f0a774… unchanged; the same method reproduces 01f9a02's c6cf43ca… / db03184b…; no ?v= change.
   Evidence: D:/ChronaSenseQualificationEvidence/20261212-task071/BUILD_EVIDENCE.md.
+## TASK-072 · 2026-12-12 · Undo never loses session time; Log past block window (runtime a14a30c)
+- New: tests/accounting-undo-cut-log-past.spec.js, 25 cases.
+  - SF-1 per role (phone and PC): P1 (cut 20-35 at 40, ping 60, Undo: cursor {0, block 60}, Stop 70 -> [0,70]); P1b
+    (Quick Save 20, ping 50, Undo, Stop 60 -> [0,60]); P13 (common log at 40 + Stop in the same minute: Undo refused,
+    [0,30] + Lunch [30,40] kept).
+  - SF-1 PC orders: Undo before the ping; Quick Save + same-minute Stop (refused, Draft kept); same-minute Switch
+    (refused; Stop 50 exact); same-minute Away (refused); reload then Undo (the slot survives and rewinds: Stop 55 ->
+    [0,55]); same-minute Stop then reload (still refused); Quick Save extension (restored, rewound to 20 past a ping).
+  - SF-1 two devices: phone cut, PC takeover, phone Undo refused; PC Stop 50 -> [0,20] Meeting [20,35] [35,50].
+  - SF-2: Log past block right after Stop 30 opens on 09:30-09:30 (PC key `l`, phone button) and is refused with the
+    form's wording, later 09:30-09:50 logs; P9 idle now-now refused; after a future-ending entry it opens on now-now and
+    gives the reason; a future window while running is refused; 23:30-00:15 at 00:15 -> 30 + 15 last night;
+    23:00-01:00 at 10:00 -> last night; N3 11:00-09:00 at 10:00 refused in the form, the bar and Same as last; control:
+    a template prefill 23:00 -> 07:00 stays anchored.
+  - SF-3: no-owner timer refused with "Save or stop the timer first", no "take over", nothing written. N1: the cut
+    entry with distraction energy is on plan, like Stop.
+- Red: T072_RUNTIME_REF=056e4db 21 FAIL / 4 pass (controls: Undo before the ping, reload then Undo, future window while
+  running, template anchor). T072_RUNTIME_REF=7e86d4a 22 FAIL / 3 pass (the same controls minus the future window).
+- After: new spec x10 (a14a30c) 250/250. TASK-070 + TASK-071 specs x1: 65/65. entry-validation 38/38 (+2).
+- Hosted CI 48945440513 (5a40fcf) failed 3 staged-effects cases per user (accounting shard 2/3):
+  - two expected an Undo of a Quick Save to succeed after its session moved on (Focus then a transfer to another device;
+    a takeover + Stop on another device); that Undo deleted the saved [0,10] (the SF-1 loss);
+  - one (retro-midnight writer) typed 23:50-00:10 in the plain form during the day, now read as last night.
+  - cddc8ac updates them: the refusal is expected, with entries and the newer timer unchanged; timestamps one day
+    earlier. Staged-frame assertions unchanged. 6/6 locally (staged-effects-3cases.log).
+- Mandatory (753 = 728 + 25, 3 workers, cddc8ac): 753/753, judge=0. An earlier local run was stopped while that spec was
+  being edited (mandatory-aborted-partial.log, not counted).
+- Truthful startup 7/7 (judge 0); cross-device acceptance 18/18 met, 0 blocking, gaps=0; 4:05 phone fixture
+  (stale-command:179) 20/20; C-1 spec 39/39; npm test exit 0 (2,684 tests: 2,683 pass, 0 fail, 1 skipped);
+  time-ack.test.js 30/30; lint 0 errors / 173 warnings; www parity OK.
+- Release pins (a14a30c and head): web 469c4dca…, bundle 3db2d08c…, rules 93f0a774… unchanged; the same method
+  (D:/t/pins.mjs) reproduces 056e4db's 5e7bf729… / 2e32daaf…; no ?v= change.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261212-task072/BUILD_EVIDENCE.md.
