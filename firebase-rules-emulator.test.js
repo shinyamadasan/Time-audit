@@ -1440,7 +1440,7 @@ test('TASK-075 AT5: two concurrent writers that both computed n+1 — exactly on
   assert.deepEqual(Object.keys(stored.revisions[REVIEW_DATE]).sort(), ['r1', 'r2']);
 });
 
-test('TASK-075 rework: one action token writes at most one revision, and the immutable copy has the closed, bounded head shape', async () => {
+test('TASK-075 rework: one action token cannot write two consecutive revisions, and the immutable copy has the closed, bounded head shape', async () => {
   const db = await freshDb();
   // MF-1: a correct model head beside a revision copy that carries forged history, unknown keys and oversize content.
   const first = await reviewWrite();
@@ -1541,7 +1541,7 @@ test('TASK-075: closed, bounded shapes — oversize text, too many items, unknow
   assert.equal(await db.read(REVIEWS), null, 'every malformed variant wrote nothing');
   assert.equal(await db.patch(REVIEWS, r1.patch, as), true, 'the well-formed update still commits');
   // The revision cap (LIMITS.revisions = 20): r21 is never accepted. Each revision is its own action with its own token
-  // (one token advances a head at most once: reviewOneRevisionPerAction).
+  // (a token cannot write two consecutive revisions: reviewOneRevisionPerAction).
   const actionOf = n => `act1_7c5a8d9e-0fa1-4b2c-9d3e-${String(n).padStart(12, '0')}`;
   let previous = r1.head;
   for (let n = 2; n <= REVIEW_LIMITS.revisions; n++) {

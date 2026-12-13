@@ -4446,7 +4446,8 @@ built: 99485fb (rules + tests), f00a41b (accounting-capability.js rulesSha256 re
   chronasenseActionTarget: <date> }, provenance.actionId = chronasenseActionId. Rules without the node = 93f0a774... (additive).
   ARCHITECT NOTE: the rules hash is pinned inside a served file (accounting-capability.js), so the rules change moves the web
   and bundle pins (36374911... / 31f25898...; rules 10c7f21f...). The audit assumed no served-file change (AT15); the only
-  served byte is that never-compared constant. Rules deploy needs owner approval and should ship with/after that web build.
+  served byte is that never-compared constant. Rules deploy needs owner approval; deploy the rules from the same commit as the
+  web build that carries the matching accounting-capability.js rules pin (DECISIONS #57; corrected in TASK-078, re-review NIT-2).
   Evidence: D:/ChronaSenseQualificationEvidence/20261213-task075/BUILD_EVIDENCE.md.
 rework 1 (review 2026-12-13 claude1, CHANGES REQUIRED; D:/ChronaSenseQualificationEvidence/20261213-review-075/):
   - [x] MF-1: the revision copy is validated with the full regex-free head shape (closed, LIMITS-bounded); copy-only
@@ -4524,19 +4525,40 @@ gate: `approved` (red zone: MCP/auth).
 
 ### TASK-078 - Execution Review Log P0: acceptance, docs and release runbook
 status: codex
-owner: codex
+owner: codex (implemented by claude2 2026-12-13 while Codex was unavailable; branch task-078-execution-review-acceptance)
 source: owner-direct (same owner message 2026-12-13; audit sec. 6, sec. 8, sec. 11 TASK-078)
 priority: P0
 depends-on: TASK-075, TASK-076, TASK-077 merged into main
+deviation (recorded 2026-12-13): merging to main is the production web release and awaits the owner's explicit
+  feature approval, so this task is built STACKED like 075-077: branch task-078-execution-review-acceptance from
+  origin/task-077-execution-review-worker 97c92b2 (chain 074 -> 075 a228091 -> 076 2432477 -> 077 97c92b2, each
+  independently approved and held). Merge order 074 -> 075 -> 076 -> 077 -> 078.
 objective:
   End-to-end proof (AT1-AT17 mapped to evidence) and operating docs: docs/CHRONASENSE_ACTION_API_V1.md review section,
   docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md, release runbook (rules -> Functions -> Worker, reconnect, read-only
   production check, rollback), DECISIONS/CODEMAP updates.
 acceptance:
-  - [ ] Every AT has passing evidence under D:/ChronaSenseQualificationEvidence/<date>-TASK-07x/; web pins unchanged
-        (AT15).
+  - [x] Every AT has passing evidence under D:/ChronaSenseQualificationEvidence/<date>-TASK-07x/; web pins unchanged
+        (AT15). scripts/execution-review-acceptance.mjs maps AT1-AT17 to named tests (model, Functions, rules static /
+        emulator / mutation, both e2e suites, Worker) + recomputed pins; evidence 20261213-TASK-078/AT_MAP.md.
+  - [x] New end-to-end conversational test execution-review-conversation-emulator.test.js: Worker MCP tool -> signed
+        Action API -> Functions -> RTDB emulator under the real rules -> readback (save, lost answer + same-id retry,
+        whole-day correction with note, get date / range / task history, overnight attribution, unplanned
+        accomplishment, unchecked != missed, 20 max-size revisions read whole by a retry under the 1 MiB cap).
+  - [x] Docs: docs/CHRONASENSE_ACTION_API_V1.md section 16; DECISIONS #57/#58 extended, #60 new (#59 left to
+        TASK-079); CODEMAP TASK-077 + TASK-078 sections; docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md; Worker README
+        (review tools, review.write step-up); release runbook docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md (+ copy in
+        D:/ChronaSenseResearch).
+  - [x] Reviewer nits folded in: 075 NIT-1 ("a token cannot write two consecutive revisions" + #57 known limit 6) and
+        NIT-2 (TASK-075 deploy line); 076 N5 implemented (a retry against a head whose revision list is
+        missing/empty/malformed/lacks the required r<n> copy answers PENDING_UNKNOWN; 3 tests, mutant-killed), N6 / N1
+        (measured: 650,396 B of 1 MiB) / N2 documented (#58 known limits 4-6); 077 nit 1 (CI count 50, addendum in
+        077 evidence + TEST_REPORT), nit 2 (README), nit 3 (strictObject output coupling, #60 / API doc / README),
+        nit 4 (timezone wording "the account timezone (the owner's is Asia/Manila)" in the review tool descriptions).
 constraints:
   - The production deploy is a separate owner action needing explicit approval (not covered by RC batch approval).
+  - Only served-file-neutral changes: the one Functions change (N5) and the Worker description wording ship with the
+    held chain; web, bundle and rules pins unchanged vs TASK-075.
 gate: `approved`.
 
 ### TASK-080 - CI attempt-1 wider-shard races: settle two racy specs, hold long evaluates, upload blocking-failure traces
