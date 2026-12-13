@@ -5744,3 +5744,5 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
     ci.yml = TASK-075 (AT15).
 - Correction to the TASK-077 entry above (review-077 nit 1): CI 49061468504 attempt 1 failed **50** specs (165
   passed) on wider shard 4/4, not "~21"; environmental cascade (page did not initialise), attempt 2 green.
+- Hosted CI run 49067138933 (workflow_dispatch, 9a6c89a): **success on attempt 1**, 16/16 jobs, including the Firebase
+  rules job (now with the conversational e2e and the Worker dependency install) and Conversational Read Worker.
