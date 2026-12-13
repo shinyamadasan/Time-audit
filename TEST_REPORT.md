@@ -5674,3 +5674,19 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
 - Hosted CI run 49051162117 (workflow_dispatch, 0f0c9d1): success on attempt 1, 16/16 jobs. The M1 e2e ran in the
   rules job. CI latency, median / max: save 82/113 ms, correct 73/94, get 13/27, range 15/29, history 12/17.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076-rework/BUILD_EVIDENCE.md
+
+## TASK-076 · 2026-12-13 · Rebase onto TASK-075 Rework 1 (a228091; implementer claude1)
+- Rebased origin 630a4ae (base 1782aee) onto origin/task-075-execution-review-rules a228091. Conflicts only in the
+  append-only CHANGELOG.md and TEST_REPORT.md (both sides kept); DECISIONS #57 (075) and #58 (076) both kept.
+  Rebased SHAs: f0b860f, fa28601, 30909df, 5645de5, 17b2c84, 5b6ce5e, e2fc71c, 84a122a, a917950, 65de0f0, 594d809,
+  bd14464 (= 95ce8ff … 630a4ae). New 37b9b1a (test-only): the fake domain's judge also refuses a revision copy with a
+  key the head lacks (MF-1 stand-in); it already refused a second revision by one action ID (MF-2). No source change.
+- All runs one at a time on 37b9b1a, TMP/TEMP=D:/t, against the in-tree reworked rules (no EXECUTION_REVIEW_RULES):
+  - `cd functions && npm test`: 354/354.
+  - `execution-review-emulator.test.js` twice: 14/14 and 14/14, no skip, including the M1 applied-then-superseded
+    retry e2e.
+  - `npm run test:rules-emulator`: 178/182; the 4 failures are the known entry-tombstone superseded cases only.
+  - Root `npm test`: exit 0; node:test 2835 (2834 pass, 0 fail, 1 skipped); custom runner 455/455.
+  - Lint 0 errors / 173 warnings (unchanged). Parity OK: functions/shared, www (114 files), rules builder.
+  - Pins (D:/t/pins.mjs) at 37b9b1a: web 4286eb7e…, bundle f0d9998e…, rules c06c20ce… = ci.yml (= TASK-075 rework).
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076-rework/BUILD_EVIDENCE.md (Rebase onto 075 rework).
