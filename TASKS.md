@@ -4271,6 +4271,64 @@ release-rc2 (integration on production main 3428f52, built by claude1; reviewed 
   - DECISIONS #55 limit 4 (N-2) and the rc2 amendment. Evidence: D:/ChronaSenseQualificationEvidence/20261213-release-rc2/
     BUILD_EVIDENCE.md.
 
+### TASK-079 - RC3 reliability follow-ups: an edited "Log this time" race settles; a re-offered slot logs; #55 limits; validPlanDate never throws
+status: codex
+owner: claude1 (built by a Claude sub-agent on account 1)
+source: orchestrator-planned follow-ups from independent reviews, under the owner's continuous-engineering directive
+  (2026-12-09/10, 2026-12-12); neither an approved BUILD_QUEUE item nor an owner-direct instruction (same sourcing as
+  TASK-073, 20261213-review-073 N-4). Findings: release-rc2 review (D:/ChronaSenseQualificationEvidence/
+  20261213-review-rc2/REVIEW_REPORT.md SF-A, SF-B, N-1); TASK-074 review (20261213-review-074) note that
+  plan-tomorrow-model.js `validPlanDate` throws on an impossible date.
+priority: P2 (saving waits on a pre-existing corner; a button that silently does nothing; docs overstate; a helper throws)
+depends-on: none (branch task-079-rc3-followups from origin/main 3d14ece, release-rc2 live).
+context:
+  Red zone (accounting coordinator recovery of a "Log this time" command; review-list logging): gate `approved`.
+  (1) SF-A: both devices press "Log this time" for the same slot; the loser's PATCH is refused and its immediate
+  re-read fails (or it was stuck on a pre-rc2 build); the winner then edits its entry (revision 2). The loser's
+  landing proof is `U`, so `recoverKeptLog` declines; Keep server version throws `captured-time-needs-resolution`.
+  The command stays `unknown`, saving and logging wait. The server holds the slot exactly once. (2) N-1: after "Log
+  this time" logged a slot (entry id = the gap's end), trimming that entry below half re-lists the row; "Log this time"
+  builds the same id, the local reducer refuses it, and nothing happens, with no toast. (3) SF-B: DECISIONS #55's
+  rc2 amendment says "saving never waits" and "a command already stuck that way on release-rc1 settles"; the
+  edited-since (SF-A), ordered pre-fix (N-2) and tombstone cases do not. (4) `validPlanDate('2026-13-01')` throws
+  RangeError instead of answering false (calendar-plan-model.js guards it locally).
+objective:
+  A "Log this time" command whose own write provably never landed OR whose landing is unproven (`U`) settles
+  automatically, archive-first, when the server now covers its whole span; anything less stays on today's path.
+  "Log this time" on a re-listed row logs exactly the uncovered gap, never overlapping existing time, never twice.
+  #55 states its real limits. `validPlanDate` answers false for impossible dates.
+files:
+  index.html (Accounting coordinator wiring `recoverKeptLog`; review list `logAccountingKept`); www/index.html mirror;
+  plan-tomorrow-model.js (+ www mirror, functions/shared copy if generated); calendar-plan-model.js comment;
+  tests/c1-scheduled-autolog-coverage.spec.js (+ cases); plan-tomorrow.test.js (+ cases); .github/workflows/ci.yml
+  (MANDATORY_COUNT, release pins); CODEMAP.md, DECISIONS.md (#55 limits, #56 if a non-obvious choice), CHANGELOG.md,
+  TEST_REPORT.md. No change to storage.js, timer-command.js, accounting-command.js, rules, auth or entry schema.
+acceptance:
+  - [ ] SF-A on this build (simultaneous press, the loser's re-read after its refused PATCH fails, the winner edits its
+        entry to revision 2, then the loser drains): the loser settles `fenced-reconciled / kept-span-covered`, nothing
+        retained, saving/logging not blocked, no Keep server version; server and each device hold the slot exactly
+        once with the winner's edited content; the original is archived byte-exact first; same after a reload.
+  - [ ] SF-A persisted on the pre-fix build b55e870, winner edited, upgrade to this build: same result.
+  - [ ] Controls stay on today's path: the winner trims its entry so the span is only partly covered, or deletes it
+        (tombstone): the loser is not settled automatically (retained), nothing is written by it.
+  - [ ] N-1: log the slot, trim the entry below half, the row is re-listed; "Log this time" logs exactly the re-opened
+        gap once (server and device), never overlapping the trimmed entry, with the "Logged ..." toast; the row then
+        goes away and stays away after a reload. An existing entry is never rewritten.
+  - [ ] Two devices pressing "Log this time" for the same slot still log it once (rc2 SF-1 tests unchanged, green).
+  - [ ] DECISIONS #55 amendment states the edited-since, ordered pre-fix (N-2) and tombstone limits and what TASK-079
+        changes; CODEMAP updated.
+  - [ ] `validPlanDate` returns false (never throws) for 2026-13-01, 2026-02-30, 2026-00-10; true for real dates.
+  - [ ] New tests red on 3d14ece (C1_RUNTIME_REF=3d14ece), green after.
+constraints:
+  - Hard Rules intact (doPing guard, heartbeat stops, crash IIFE, INIT order, rules, auth, entry schema untouched).
+  - Never lose, duplicate or resize time; never discard uncertain work: when not provably safe, today's path stays.
+  - Never push to main, deploy, change rules, or touch production / real accounts. Test data only.
+verification:
+  - New tests x5, mandatory suite + judge (MANDATORY_COUNT updated), npm test, lint, wider suite vs known-failure
+    baseline, cross-device acceptance (5 gates, 0 gaps), owner matrix for affected paths (3d14ece entries read back
+    identical), www parity, release pins; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261213-task079/
+    BUILD_EVIDENCE.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
