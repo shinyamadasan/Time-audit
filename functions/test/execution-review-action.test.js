@@ -439,3 +439,44 @@ test('a stored head altered outside the model is CONFLICT, never overwritten; a 
   refused(forbidden.response, 'FORBIDDEN');
   assert.equal(receiptOf(h3.infra, forbidden.actionId).state, 'rejected', 'nothing was written: a terminal answer');
 });
+
+test('N-a (TASK-074 re-review): the zone is the account record\'s, spelled canonically; a respelled stored zone is the same review', async () => {
+  const domain = reviewDomain({ rooms: { [OWNER_UID]: { settings: { timezone: 'asia/manila' } } } });
+  const h = reviewHarness({ domain });
+  const first = ok((await save(h)).response);
+  assert.equal(head(domain).timezone, 'Asia/Manila', 'stored and hashed canonically, never as the raw spelling');
+  domain.rooms[OWNER_UID].settings.timezone = 'Asia/Manila';
+  const again = ok((await save(h)).response);
+  assert.deepEqual([again.changed, again.revisionToken], [false, first.revisionToken], 'a retry is unchanged, never CONFLICT');
+  assert.equal(patches(domain).length, 1);
+  // No request field can name a zone: the parameter keys are exact.
+  const smuggled = await save(h, { parameters: { date: D, review: reviewInput(), approval: APPROVAL, timezone: 'America/New_York' } });
+  refused(smuggled.response, 'INVALID_INPUT');
+});
+
+test('N-c (TASK-074 re-review): a correction keeping a since-deleted or moved bulk-unknown id gets a clear NOT_FOUND at the caller\'s index', async () => {
+  const facts = unknownItemIds => withTasks(reviewInput().facts.tasks, { unknownItemIds });
+  for (const [change, planState, words] of [
+    [item => { item.deleted = true; }, 'tombstoned', /was deleted from that day's plan/],
+    [item => { item.deleted = true; item.movedToDayId = `cal1:${D_NEXT}`; }, 'tombstoned', /was moved to another day/],
+  ]) {
+    const h = reviewHarness();
+    const first = ok((await save(h, { review: facts(['p3']) })).response);
+    assert.equal(first.reviewState, 'complete');
+    change(h.domain.rooms[OWNER_UID].calendarPlans[PLAN].items.find(item => item.id === 'p3'));
+    const kept = await correct(h, { review: withTasks(reviewInput().facts.tasks, { unknownItemIds: ['p3'], reflection: 'Edited later.' }), correctionNote: 'later edit', expectedRevision: first.revisionToken });
+    const error = refused(kept.response, 'NOT_FOUND');
+    assert.match(error.message, words);
+    assert.match(error.message, /Remove it from unknownItemIds, or review it as a detailed task/);
+    assert.deepEqual([error.details.field, error.details.itemId, error.details.planState], ['review.facts.unknownItemIds.0', 'p3', planState]);
+    assert.equal(head(h.domain).revision, 1, 'nothing written');
+    // Dropping the id is the fix: the correction applies.
+    const fixed = ok((await correct(h, { review: facts([]), correctionNote: 'later edit', expectedRevision: first.revisionToken })).response);
+    assert.equal(fixed.revision, 2);
+  }
+  // The index is the caller's own (the model sorts the list): 'zz' is first as sent, second once sorted.
+  const h = reviewHarness();
+  const error = refused((await save(h, { review: facts(['zz', 'p3']) })).response, 'NOT_FOUND');
+  assert.deepEqual([error.details.field, error.details.itemId, error.details.planState], ['review.facts.unknownItemIds.0', 'zz', 'absent']);
+  assert.match(error.message, /is not in that day's plan/);
+});
