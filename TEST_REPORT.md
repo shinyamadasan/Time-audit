@@ -5444,4 +5444,4 @@ result:
     `check:firebase-rules` OK.
   - Rules CI set 160/160; tombstone and entry-reliability superseded runners exit 0; fence SDK 23/23.
   - Pins at 7473a7e: web 36374911…, bundle 31f25898…, rules 10c7f21f… (= ci.yml).
-- Hosted CI run CI_RUN (7473a7e+docs): CI_RESULT.
+- Hosted CI run 49042279106 (0a26795): success on attempt 2, all 16 jobs. Attempt 1 failed only daily-routines-ui.spec.js:337 (scheduled Focus linkage; ran at 23:58 UTC across the date boundary, card dated 2026-12-13); it passed in run 49040234827 and 3/3 locally on this head (daily-routines-337-local.log), and the rerun of the failed jobs passed.
