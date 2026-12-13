@@ -7118,3 +7118,7 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
 - Docs: functions/README.md "Execution Review Log" (inputs / outputs / errors); DECISIONS #58; TASKS.md TASK-076 → review.
   - Follow-ups in the same task: `partner-view-freshness.test.js` URL guard admits exactly the review builder;
     `npm-test-wiring.test.js` lists the e2e under `test:rules-emulator`.
+  - Stacked on TASK-075 1782aee (rebase; 075 itself was rebased onto 73d29f2). TASK-074 re-review nits at the
+    Functions boundary: N-a `canonicalAccountZone` (the account record's zone, spelled canonically, is what the model
+    stores and hashes); N-c `inactiveUnknownItem` (a kept deleted/moved bulk-unknown id is NOT_FOUND with a clear
+    message, details field at the caller's index + itemId + planState). +2 unit tests, +1 e2e case.
