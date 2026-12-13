@@ -111,7 +111,8 @@ One approved review per **waking day**, stored outside the room at `uid_<uid>/ex
 (`shared/execution-review-model.js`); DECISIONS #56 (model), #57 (rules), #58 (this API).
 
 **Dates.** Every command and query names its date explicitly; nothing defaults to "today". A review's date is a
-waking day in the account's timezone (`rooms/uid_<uid>/settings/timezone`), not after the local today and at most
+waking day in the account's timezone (`rooms/uid_<uid>/settings/timezone`, spelled canonically; never a request
+value), not after the local today and at most
 400 days old, so a review saved at 02:00 on D+1 for D is valid and a 01:20 bedtime is D's.
 
 ### Commands (`/v1/command`, scope `chronasense:review.write`)
@@ -144,6 +145,7 @@ reviewedCount, unreviewedItemIds, planDisagreements }, taskKeys: [{ itemId, task
 | Save when a different review exists | `CONFLICT` (`review-review-exists`, `details.revisionToken`) — use correct |
 | Correct with a token that is not current | `STALE_REVISION` (`review-stale-revision`, `details.revisionToken`) |
 | Correct with no review for the date | `NOT_FOUND` (`review-review-missing`) |
+| A kept `unknownItemIds` entry deleted or moved since (or never in that day's plan) | `NOT_FOUND`, message says what happened and to remove it or review it as a detailed task; `details: { field, itemId, planState }` (caller's index) |
 | 21st revision / over-size input or head / range > 31 days / history limit > 30 | `DOMAIN_LIMIT` (`review-revision-limit`, `review-text-too-long`, …) |
 | Invalid input (future date, unknown field, AI field in facts, bad occurrence, …) | `INVALID_INPUT` (`review-<reason>`, `details.field`) — before any receipt |
 | Write denied by the rules | `FORBIDDEN` (terminal) |
@@ -217,7 +219,7 @@ cd workers/chronasense-conversational-bridge && npm ci && npm test  # thin OAuth
 npm run test:rules-emulator               # real RTDB emulator: private paths, protected capture attribution,
                                           # conditional create, receipt ETags, user-scoped reads;
                                           # includes execution-review-emulator.test.js (TASK-076 end to end),
-                                          # which SKIPS with "PENDING TASK-075" until firebase.rules.json has the
+                                          # which SKIPS with "PENDING TASK-075" only if firebase.rules.json lacks the
                                           # uid_<uid>/executionReviews node. To integrate against an unmerged rules
                                           # build: EXECUTION_REVIEW_RULES=<path to its firebase.rules.json>
 ```
