@@ -36,7 +36,7 @@ async function seedReview(db) {
   for (const [at, value] of Object.entries(r1.patch)) if (value !== null) await db.seed(`${REVIEWS}/${at}`, value);
   return r1;
 }
-// The next revision is written by its own action (one token advances a head at most once: reviewOneRevisionPerAction).
+// The next revision is written by its own action (a token cannot write two consecutive revisions: reviewOneRevisionPerAction).
 const nextReview = (r1, actionId = REVIEW_ACTION_B) => reviewWrite({ previous: r1.head, actionId, review: sampleReview({ note: 'Corrected' }) });
 const nextToken = () => reviewToken({ actionId: REVIEW_ACTION_B });
 const omit = (patch, prefix) => Object.fromEntries(Object.entries(patch).filter(([at]) => !at.startsWith(prefix)));

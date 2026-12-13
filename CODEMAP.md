@@ -64,7 +64,7 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
 - Tests: `execution-review-model.test.js` (npm test); `npm-test-wiring.test.js` TASK-074 case.
 - **Rules (TASK-075, DECISIONS #57)**: `scripts/firebase-rules-builder.mjs` `executionReviewRules()` generates
   `rules.$userNode.executionReviews` in `firebase.rules.json` (owner-only `.read`; record-level `.write` only for the
-  date-bound `execution_review` action token; revision CAS + linkage; closed, LIMITS-bounded shapes on the head and its revision copy alike; one action token advances a head at most once; regexes only on record keys, see #57 on emulator heap) from 18 `review*`
+  date-bound `execution_review` action token; revision CAS + linkage; closed, LIMITS-bounded shapes on the head and its revision copy alike; a token cannot write two consecutive revisions (#57 known limit 6); regexes only on record keys, see #57 on emulator heap) from 18 `review*`
   named predicates in `PREDICATES`. Fixtures: `fence-rules-fixtures.js` `reviewToken`, `reviewWrite` (real model patch),
   `sampleReview`, `reviewsAt`. Tests: `firebase-rules-emulator.test.js` / `firebase-rules-mutation.test.js` /
   `firebase-rules.test.js` TASK-075 cases. The rules hash is also pinned in `accounting-capability.js` `CAPABILITY.rulesSha256`.
@@ -72,7 +72,8 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
 ### TASK-076 Execution Review Log — Functions commands and queries (DECISIONS #58; API in functions/README.md)
 - `functions/src/execution-review-action.js` (NEW): `executionReviewAction` (the `execution_review_save` /
   `execution_review_correct` handler: validate → receipt claim/replay → hash-verified head → `decideSave` /
-  `decideCorrection` → `daySnapshots` via plan-read → one `patchExecutionReview` → readback proof), `replayResult`.
+  `decideCorrection` → `daySnapshots` via plan-read → one `patchExecutionReview` → readback proof), `replayResult`,
+  `isRevisionList` (TASK-078 / re-review N5: a revision list is trusted only when it holds the required `r<n>` copy).
 - `functions/src/execution-review-query.js` (NEW): `getExecutionReview`, `getExecutionReviews`,
   `getTaskReviewHistory`, `readHeadRecord`, `appDayReviewEcho`, `revisionList`, `seriesHistoryPage`,
   `reviewApiError`, `malformedReview`, `REVIEW_RESPONSE_BUDGET`, `APP_REVIEW_TEXT_MAX`, `REVIEW_HISTORY_MAX`.
@@ -83,6 +84,29 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   `reviewParameters`, `REVIEW_REVISION`. `service-auth.js`: `chronasense:review.write`.
 - Tests: `functions/test/execution-review-{action,query}.test.js`, `execution-review-support.js`; root
   `execution-review-emulator.test.js` (in `test:rules-emulator`; skips until the TASK-075 rules node exists).
+
+### TASK-077 Execution Review Log — Worker MCP tools (workers/chronasense-conversational-bridge)
+- `src/mcp.js`: `REVIEW_READ_TOOLS` (`get_execution_review`, `get_execution_reviews`, `get_task_review_history`),
+  `REVIEW_WRITE_TOOLS` (`execution_review_save`, `execution_review_correct`), `REVIEW_WRITE_SCOPE`
+  (`chronasense:review.write`), description rule strings `REVIEW_DATE_RULES` / `REVIEW_FACT_RULES` /
+  `REVIEW_RETRY_RULES`, `REVIEW_MAX_REQUEST_BODY_BYTES` (60 KiB, review writes only; `MCP_MAX_REQUEST_BODY_BYTES`
+  8 KiB for every other tool). Input and success-output schemas are `strictObject` (output coupling: DECISIONS #60).
+- `src/action-client.js`: `COMMAND_SCOPES` / `KNOWN_SCOPES` entries for the review kinds. `src/index.js`:
+  `scopesSupported` + consent wording for review.write (not in the connect-time required scopes).
+- Tests: `test/execution-review.test.js` (Worker npm test).
+
+### TASK-078 Execution Review Log — acceptance, docs, release runbook (DECISIONS #60)
+- `scripts/execution-review-acceptance.mjs` (NEW): `AT_MAP` (AT1–AT17 → suite + test-title prefix), `SUITES`,
+  `parseTap`, `judge`, `TASK_075_PINS`; runs the suites sequentially, recomputes the release pins (AT15) and writes
+  `AT_MAP.md` / `at-map.json` (default `.acceptance/execution-review/`, gitignored). Unit test:
+  `scripts/execution-review-acceptance.test.js` (npm test).
+- `execution-review-conversation-emulator.test.js` (NEW, root, `test:rules-emulator`): Worker MCP handler → signed
+  Action API → Functions → RTDB emulator under the real rules → readback (save, lost answer + same-id retry,
+  whole-day correction, range, history, overnight, unplanned, unreviewed ≠ missed, 20 max-size revisions).
+  Needs the Worker's node_modules (CI rules job installs them).
+- Docs: `docs/CHRONASENSE_ACTION_API_V1.md` §16, `docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md`,
+  `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md` (copy: D:/ChronaSenseResearch/EXECUTION_REVIEW_RELEASE_RUNBOOK.md),
+  Worker README (review tools, review.write step-up).
 
 ## TASK-065 self-recovering timer commands (M2)
 
