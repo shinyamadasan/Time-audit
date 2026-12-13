@@ -51,7 +51,8 @@ export const PREDICATES = Object.freeze([
   'reviewOwnerRead', 'reviewOwnerWrite', 'reviewActionKind', 'reviewTargetBinding', 'reviewActionIdBinding', 'reviewDateKey',
   'reviewRevisionNext', 'reviewRevisionLinked', 'reviewRevisionBinding', 'reviewRevisionCreateOnly', 'reviewSummaryLinked',
   'reviewSummaryBinding', 'reviewIndexLinked', 'reviewSeriesLinked', 'reviewNoDelete', 'reviewClosedShape', 'reviewSizeBound',
-  // TASK-075 rework (MF-2): one action token advances a head at most once, so every stored revision names its own action.
+  // TASK-075 rework (MF-2): a token cannot write two consecutive revisions, so every stored revision names its own action
+  // (the backend never re-sends an action that is not the head; DECISIONS #57 known limit 6).
   'reviewOneRevisionPerAction',
 ]);
 

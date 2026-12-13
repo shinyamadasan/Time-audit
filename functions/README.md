@@ -152,7 +152,7 @@ before correcting again).
 | Invalid input (future date, unknown field, AI field in facts, bad occurrence, …) | `INVALID_INPUT` (`review-<reason>`, `details.field`) — before any receipt |
 | Write denied by the rules | `FORBIDDEN` (terminal) |
 | Outcome unknown (transport failure, unreadable readback) | `PENDING_UNKNOWN` (`review-outcome-unknown`): retry with the same `actionId` and parameters and a new `requestId`; the retry proves the outcome by readback (the head, or its immutable `r<n>` copy if it has moved on) and never writes twice |
-| Retry of an action that was applied, then superseded by another session's revision | applied (`idempotentReplay: true`), the result of **its** revision plus `supersededBy` — never `CONFLICT` / `STALE_REVISION`; if the revision list cannot be read, `PENDING_UNKNOWN` again |
+| Retry of an action that was applied, then superseded by another session's revision | applied (`idempotentReplay: true`), the result of **its** revision plus `supersededBy` — never `CONFLICT` / `STALE_REVISION`; if the revision list cannot be read, or is missing, empty, malformed or lacks the `r<n>` copy the rules require for the stored head (TASK-078, re-review N5), `PENDING_UNKNOWN` again |
 | A stored head that fails its own content hash | `CONFLICT` (`malformed-review-head`); never overwritten |
 
 Model refusals keep the model's code; their `reason` is `review-<model reason>` and `details.reason` the bare one.

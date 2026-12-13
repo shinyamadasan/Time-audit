@@ -151,7 +151,7 @@ No V1 calendar activation, Personal Day/boundary mutation, `actual_log`, arbitra
 
 ## 11. Scopes and authorization
 
-Scopes are `chronasense:read`, `chronasense:brain-dump.write`, and `chronasense:plan.write`. Initial Plugin authorization requests read only. Each write invocation requires OAuth scope step-up for the matching write scope; Worker verifies token scope and backend independently verifies signed normalized grants. ChatGPT interactive confirmation is UX only. Backend relies on verified scope, exact identity binding, typed validation, revisions and domain rules, never `confirmed: true`.
+Scopes are `chronasense:read`, `chronasense:brain-dump.write`, `chronasense:plan.write` and (Execution Review Log, §16) `chronasense:review.write`. Initial Plugin authorization requests read only. Each write invocation requires OAuth scope step-up for the matching write scope; Worker verifies token scope and backend independently verifies signed normalized grants. ChatGPT interactive confirmation is UX only. Backend relies on verified scope, exact identity binding, typed validation, revisions and domain rules, never `confirmed: true`.
 
 ## 12. Error contract
 
@@ -193,3 +193,65 @@ Each phase is separately reviewable and deployable; do not bundle into one imple
 ## 15. Stop conditions
 
 Stop implementation if principal→UID binding is ambiguous; a caller controls room/path; domain writes require Admin bypass without reviewed equivalent enforcement; replay cannot be proven for a command; revision cannot be established; time target is ambiguous; a tool needs raw repository/Firebase mutation; browser-only authority cannot be safely adapted; or the API starts becoming a competing truth store. Stop on any unknown authoritative outcome until operation-specific reconciliation proves applied/absent/conflict.
+
+## 16. Execution Review Log (TASK-074–078)
+
+Local candidate (red zone, `approved` gate, not deployed). One approved review per **waking day** per user: what was
+planned, what actually happened, the user's verbatim reasons, and an AI interpretation kept apart. Detailed parameter
+and outcome tables: `functions/README.md` "Execution Review Log". Conversation rules for assistants:
+`docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md`. Release: `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md`. Rationale:
+DECISIONS #56 (model), #57 (rules), #58 (API), #60 (the log as a whole).
+
+**Placement.** `uid_<uid>/executionReviews/` (`days/<d>` head, `summaries/<d>`, immutable `revisions/<d>/r<n>`,
+`taskIndex/<taskKey>/<d>`, `seriesIndex/<seriesKey>/<d>/<taskKey>`), a `$userNode` child **outside the room**: the
+completion API and the app's startup listeners read whole room children, so review history never rides on them. The
+app reads nothing from this node (no served file names it).
+
+**Kinds.**
+
+| Kind | Route / scope | Notes |
+|---|---|---|
+| `execution_review_save` | `/v1/command`, `chronasense:review.write` | `{ date, review: { facts, ai? }, approval }`, `expectedRevision: null`. First review of a day; identical content stored = `changed: false`; different content = `CONFLICT review-exists`. |
+| `execution_review_correct` | `/v1/command`, `chronasense:review.write` | the same + `correctionNote`; `expectedRevision` = current `err1:<n>:<hash>`. Whole-day replacement; earlier revisions immutable; ≤ 20 revisions. |
+| `get_execution_review` | `/v1/query`, `chronasense:read` | head with explicit nulls + `unknownFields`, optional revision list, app Day Review echoed read-only. |
+| `get_execution_reviews` | `/v1/query`, `chronasense:read` | ≤ 31 days, every date named, `missingDates` / `incompleteDates` / `completeDates`. |
+| `get_task_review_history` | `/v1/query`, `chronasense:read` | by `taskKey`, `itemId` (+ `target`) or `seriesKey`; ≤ 30 per page, newest first. |
+
+**Write gating.** Only an ID token minted for the action (`chronasenseActionKind: 'execution_review'`, the action id,
+the date as target) may write, and only on the owner's node; the app's ordinary token and partners cannot write (the
+owner reads with any token, partners never). Every history write is therefore on the receipt-backed Action API path.
+
+**Revision model (rules CAS).** One atomic multi-path PATCH writes head, summary, `r<n>` and index changes. REST PATCH
+has no If-Match, so the rules are the compare-and-set: the head is accepted only as exactly the previous revision + 1,
+linked to its `r<n>` copy, summary and index entries in the same update; nothing is deleted. Of two concurrent writes
+from the same revision exactly one commits; the other is read back and answered `STALE_REVISION` (correct),
+`CONFLICT` (save) or `changed: false` (identical content).
+
+**Outcome proof.** The answer is always built from a readback. A lost or failed answer is `PENDING_UNKNOWN`; the same
+action id (new request id) proves the outcome from the head or its immutable `r<n>` copy, and never writes twice. A
+retry trusts a revision list only when it holds the `r<n>` copy the rules require; anything else stays
+`PENDING_UNKNOWN`, never a definite refusal (TASK-076 re-review N5).
+
+**Facts vs AI.** `facts` = only what the user stated or confirmed (statuses, verbatim `userReason`, confirmed root
+causes, sleep, unplanned work, reflection); `ai` = interpretation and recommendations. The model refuses each in the
+other. `unknown` is a statement; an unmentioned plan item is **unreviewed** (`coverage.unreviewedItemIds`), never
+missed; `reviewState` is computed (`complete` only when declared complete and nothing is unreviewed).
+
+**Occurrence refs** are narrowed to the day's authoritative plan (the target the date resolves to through Plan
+Authority). Present, tombstoned and relocated items are snapshotted with their `planState`; anything not stored in
+that day's plan is `NOT_FOUND`.
+
+**Dates.** Explicit on every call; the account timezone (the owner's is Asia/Manila; never a request value); a waking
+day D owns its wake and the bedtime that ends it, so a 01:20 bedtime on D+1 is D's; not after the local today; at
+most 400 days back.
+
+**MCP tools (Worker).** The five kinds above as tools of the same names. Reads need `chronasense:read`; writes need
+`chronasense:read` + `chronasense:review.write` by step-up (an existing grant without it gets the standard
+`insufficient_scope` challenge; the owner reconnects the connector once). A review write may be up to the raised
+review body cap so one 30-task day is one call; the signed command stays under the backend's 64 KiB.
+Output-schema coupling: the `execution_review_*` success output schemas are `strictObject`, so an additive field in a
+future backend result turns a committed write into `PENDING_UNKNOWN` at the Worker (safe: the same-id retry replays,
+but noisy). Ship any backend result change together with the matching Worker schema change.
+
+**Privacy.** Logs, receipts and errors carry codes, ids and counts only. No delete via MCP (D4); no export to Life
+Ledger or Obsidian.
