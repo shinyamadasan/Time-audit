@@ -4335,6 +4335,62 @@ noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale
   (governed ?v= group; change with the next token move). The "Another device already logged that time" toast wording
   (rc2 review N-3) is unchanged.
 
+### TASK-080 - CI attempt-1 wider-shard races: settle two racy specs, hold long evaluates, upload blocking-failure traces
+status: review
+owner: claude1 (built by a Claude sub-agent on account 1); rebased onto 4bdc9e7 by claude2
+source: orchestrator-planned follow-up from independent reviews, under the owner's continuous-engineering directive
+  (2026-12-09/10, 2026-12-12); neither an approved BUILD_QUEUE item nor an owner-direct instruction (same sourcing as
+  TASK-073 and TASK-079, 20261213-review-073 N-4). Findings: TASK-077 review (D:/ChronaSenseQualificationEvidence/
+  20261213-review-077/REVIEW_REPORT.md §8, "track the recurring attempt-1 wider-shard cascade") and its diagnosis
+  (D:/ChronaSenseQualificationEvidence/20261213-ci-cascade/DIAGNOSIS.md).
+priority: P2 (hosted CI attempt 1 fails often enough that every release needs a rerun; no product impact)
+depends-on: none (built on branch ci-shard-cascade-fix from origin/main 3d14ece; rebased without conflicts as
+  task-080-ci-race-fixes onto origin/main 4bdc9e7, release-rc3 live).
+context:
+  Not red zone: tests and CI only, no served or browser-loaded file, no accounting logic: gate `done`.
+  The diagnosis found no cascade. The ~45-50 failures per failed wider shard are the recorded known-failure baseline
+  (scripts/ci-known-failures.json), present on green runs too. Each failed attempt 1 was blocked by exactly one test
+  outside the baseline, a different one each time, each an independent race in the test:
+  (1) task-completion.spec.js:245 opens "More actions" while the Undo is in flight (row `aria-busy`); the settlement
+  re-renders the row and discards the menu, so "Done earlier" never appears (reproduced 1/30 at 6 workers).
+  (2) daily-routines-ui.spec.js:337 neither awaits the staged Focus start nor the `takeOverSyncedFocusTimer()` result.
+  (3) accounting-extension-mv3.spec.js:155 and zz-overnight-integration.spec.js "storage full": "Execution context
+  was destroyed" on a long `page.evaluate`, the Chromium CDP "Promise was collected" artefact (trace: no navigation),
+  already handled elsewhere by `holdEvaluates(test)` (TASK-068). CI uploaded no trace for wider-suite failures.
+objective:
+  The four racy tests wait for what they assert on, so attempt 1 of the wider shards stops failing on them; any future
+  blocking wider failure arrives with its trace and error context.
+files:
+  tests/task-completion.spec.js, tests/daily-routines-ui.spec.js, tests/accounting-extension-mv3.spec.js,
+  tests/zz-overnight-integration.spec.js, scripts/ci-test-report.mjs (+ scripts/ci-test-report.test.js),
+  scripts/ci-run-wider.mjs, .github/workflows/ci.yml (evidence upload step only), .gitignore, TASKS.md, CHANGELOG.md,
+  TEST_REPORT.md. No served file, index.html, www/, storage.js, accounting, rules, auth or entry schema change.
+acceptance:
+  - [x] task-completion:245 waits until the row is no longer `aria-busy` and the completion is `unfinished` before
+        opening the row menu; assertions unchanged.
+  - [x] daily-routines-ui:337 waits for `focusStartTime`, asserts `takeOverSyncedFocusTimer()` resolves true and awaits
+        `confirmExitFocus()`, as every other spec does.
+  - [x] The MV3 and zz-overnight specs use the existing `holdEvaluates(test)` helper; assertions unchanged.
+  - [x] `ci-test-report.mjs legacy` with `CI_BLOCKING_EVIDENCE_DIR` copies the trace and error context of each failure
+        outside the baseline (deduplicated by path) into `<dir>/<n>-<test>/`, and creates nothing when there is none
+        (2 new tests, red before, green after); `ci-run-wider.mjs` sets it to `wider-<shard>-evidence`.
+  - [x] CI uploads `evidence-wider-<shard>-attempt-<n>` (14 days) only on failure; the name never matches the
+        regression-report job's `wider-*` download pattern.
+  - [x] Release pins equal main's (web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774...): no served file changed.
+  - [x] Hosted CI attempt 1 green on the rebased head (runs in BUILD_EVIDENCE).
+constraints:
+  - Test and CI changes only. No served file, no accounting logic, no assertion weakened, no baseline entry added.
+  - Never push to main, deploy, change rules, or touch production / real accounts.
+verification:
+  - npm test, lint, `node --test scripts/ci-test-report.test.js`, www parity, release pins (D:/t/pins.mjs); the four
+    touched tests with --repeat-each >= 10; one pass of the four whole specs against the baseline; hosted CI
+    (workflow_dispatch) twice. Evidence: D:/ChronaSenseQualificationEvidence/20261213-task080/BUILD_EVIDENCE.md.
+built: fcad0aa (two racy specs + blocking-failure evidence upload), 40a0f7c (holdEvaluates in MV3 and overnight specs);
+  originally 3cc18ba / c5f3282 on ci-shard-cascade-fix, rebased onto 4bdc9e7 with no conflict (range-diff identical).
+not done (recommendations in the diagnosis): `holdEvaluates` applied suite-wide (for example from a shared fixture);
+  shrinking the 227-test known-failure list, which masks real "app never initialises" failures; a single retry for
+  `playwright install --with-deps` / gradle downloads on runner-infrastructure failures.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

@@ -5416,3 +5416,19 @@ result:
 - Pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged; the same method reproduces 3d14ece's ci.yml pins.
 - Hosted CI 49059980842 (workflow_dispatch, 62b1307): success, 16/16 jobs.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task079/BUILD_EVIDENCE.md.
+
+## TASK-080 · 2026-12-13 · CI attempt-1 wider-shard races (built by claude1, rebased and verified by claude2)
+- Before (claude1, on 3d14ece): task-completion "real production UI ..." 1/30 failed at 6 workers (trace: Undo settles
+  during the menu click); MV3 "actual MV3 stop" 2/24 failed at 4 workers; CI traces show "Promise was collected".
+  After (claude1): task-completion 60/60 at 6 workers; daily-routines 30/30; MV3 24/24; storage-full 8/8; hosted CI
+  attempt 1 green on 49073380260, 49077509487, 49079784383 (pre-rebase heads).
+- Rebased head 40a0f7c (on 4bdc9e7), claude2, Windows, TMP=D:/t:
+  - npm test exit 0 (2,726 tests: 2,725 pass, 0 fail, 1 skipped); lint exit 0 (0 errors, 173 warnings, unchanged);
+    `node --test scripts/ci-test-report.test.js` 19/19; www parity OK (114 files).
+  - Touched tests, --workers=4: task-completion.spec.js:245 --repeat-each=15 15/15; daily-routines-ui.spec.js:337
+    --repeat-each=15 15/15; accounting-extension-mv3.spec.js:159 (alice + bob) --repeat-each=12 24/24;
+    zz-overnight-integration.spec.js:242 storage full --repeat-each=12 12/12.
+  - The four whole specs once, 2 workers: 34 passed, 5 failed, all 5 recorded in scripts/ci-known-failures.json (MV3
+    historical upgrade alice/bob; daily-routines-ui :237, :253, :366); 0 outside the baseline.
+  - Release pins: web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774..., equal to main's ci.yml.
+- Hosted CI: see D:/ChronaSenseQualificationEvidence/20261213-task080/BUILD_EVIDENCE.md.
