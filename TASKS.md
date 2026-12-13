@@ -4372,8 +4372,8 @@ verification:
 gate: `approved` (red zone: Functions/auth/data).
 
 ### TASK-077 - Execution Review Log P0: Worker MCP tools and scope
-status: codex
-owner: codex
+status: review
+owner: codex (implemented by claude2 2026-12-13 while Codex was unavailable; branch task-077-execution-review-worker on 076 2432477)
 source: owner-direct (same owner message 2026-12-13; audit sec. 4.6, sec. 11 TASK-077)
 priority: P0
 depends-on: TASK-074 merged into main (built against TASK-076's contract with fakes)

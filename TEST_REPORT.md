@@ -5550,3 +5550,31 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   - Lint 0 errors / 173 warnings (unchanged). Parity OK: functions/shared, www (114 files), rules builder.
   - Pins (D:/t/pins.mjs) at 37b9b1a: web 4286eb7e…, bundle f0d9998e…, rules c06c20ce… = ci.yml (= TASK-075 rework).
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076-rework/BUILD_EVIDENCE.md (Rebase onto 075 rework).
+
+## TASK-077 · 2026-12-13 · Worker MCP tools and scope (872f253; implementer claude2)
+- Base 2432477 (TASK-076 head). All runs one at a time, TMP/TEMP=D:/t:
+  - Worker `npm test`: 76/76 (62 existing + 14 new in `test/execution-review.test.js`):
+    - AT17: a 30-task review at exactly the model limit (canonical 30,720 B) is a 26,981 B MCP request (over 8 KiB,
+      under the 60 KiB review cap). It becomes a 27,203 B signed command (under 64 KiB) and is accepted by the real
+      backend in one PATCH. Just over the model limit, the backend answers DOMAIN_LIMIT review-too-large (definite).
+    - AT16 (Worker side): a sentinel review text never appears in console output or error texts, across success,
+      CONFLICT, unchanged, unknown, schema-refusal and 413 paths.
+    - Scope challenge: 6 grant shapes × 2 write tools give `insufficient_scope` naming `read review.write`. The output
+      is byte-identical to plan_create's challenge, apart from the scope name. An expired token gives invalid_token. A
+      review grant does not unlock plan writes. Reads need the read scope.
+    - Unknown write: the exact retry shape, naming the same actionId with no new id, plus a readback. The review is
+      never echoed. The same-action retry is answered with `idempotentReplay` and there is one PATCH.
+    - Body cap: exactly 61,440 B is accepted and 61,441 B gets a 413. Existing tools, tools/list, a review read, a
+      batched array and malformed JSON keep 8 KiB, and their 413 is byte-identical to an 8 KiB-only handler.
+    - The outbound 64 KiB guard refuses before any fetch.
+    - 28 schema-refusal cases make no backend call.
+    - tools/list: the 11 existing tools hash to the pre-change snapshot (a815781e…).
+    - Consent page for review scopes.
+  - Mutation checks: with the cap pinned at 8 KiB, 4 tests fail (AT17, body cap, outbound, schema). With the generic
+    unknown result in place of the review one, 2 tests fail (unknown-write, AT16).
+  - Worker `npm run check:bundle`: OK (dry run, bindings unchanged).
+  - Root `npm test`: exit 0. node:test 2835 (2834 pass, 0 fail, 1 skipped); custom runner 455/455.
+  - Lint: 0 errors / 173 warnings (unchanged). `check:www-parity`: OK (114 files).
+  - Pins (D:/t/pins.mjs), 2432477 vs 872f253, identical: web 4286eb7e…, bundle f0d9998e…, rules c06c20ce…. The bundle
+    pin is the `www/` tree only and does not cover the Worker, so nothing needed recomputing.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task077/BUILD_EVIDENCE.md

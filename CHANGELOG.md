@@ -7063,3 +7063,44 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   `failRevisionsRead` hook), +1 S1 unit test, +1 real-rules e2e (M1 save, including the unreadable-list case).
 - Docs: functions/README.md (result `supersededBy`, the retry row, the history page cap); DECISIONS #58 (outcome
   proof, history page cap).
+
+## TASK-077 · 2026-12-13 · Execution Review Log P0: Worker MCP tools and scope (implementer claude2; Codex unavailable)
+- Base: origin/task-076-execution-review-functions 2432477 (stacked 074 → 075 → 076, each approved and held).
+- `src/mcp.js`:
+  - `REVIEW_WRITE_SCOPE = chronasense:review.write`, added to `KNOWN_SCOPES`.
+  - Five tools mapped 1:1 to the TASK-076 kinds. Reads use `chronasense:read`: `get_execution_review`
+    (`date`, `includeRevisions`), `get_execution_reviews` (`fromDate`, `toDate`), `get_task_review_history` (exactly
+    one of `taskKey` / `itemId` (+`target`) / `seriesKey`, plus `limit` 1–30 and `beforeDate`). Writes use read +
+    review.write: `execution_review_save` (`date`, `review{facts, ai?}`, `approval{approvedByUser: true, approvedVia:
+    'conversation'}`) and `execution_review_correct` (the same plus `correctionNote` and an `err1:` `expectedRevision`).
+    Every write takes `actionId` and `capturedAt`.
+  - zod schemas mirror the TASK-074 model: strict objects, vocabularies, LIMITS field and count caps, real calendar
+    dates, offset instants, no blank or control-character text. There are no transforms, so text stays verbatim.
+  - The descriptions state:
+    - save only after explicit user approval of the prepared review, as ONE batch;
+    - the explicit Manila waking day, never "today"; day D owns its wake and the bedtime that ends it, and a 01:20
+      bedtime on D+1 belongs to D;
+    - never infer missed: use unknown or unknownItemIds;
+    - the user's verbatim userReason stays separate from AI interpretation (ai);
+    - on an unknown result, retry with the SAME actionId and verify by readback;
+    - corrections replace the whole day and carry a note; STALE_REVISION means re-read with a new actionId;
+    - there is no delete.
+  - Unknown write (PENDING_UNKNOWN / RETRYABLE_TRANSPORT) returns `{outcome, code, mayHaveCommitted, retry{actionId,
+    capturedAt, expectedRevision?, date, sameParameters: true, newActionIdAllowed: false}, verify{tool:
+    'get_execution_review', date}}`. It never echoes the review text. Definitive backend codes keep the existing
+    `CODE: message {details}` text.
+  - Body cap: every request keeps the 8 KiB cap with the SDK's own 413, except ONE JSON-RPC `tools/call` of a review
+    write tool, which gets 60 KiB (`requestBodyLimit`). Only an over-size review call's 413 names 60 KiB.
+  - The existing tools are registered first, in their original order, with the same handlers.
+- `src/action-client.js`: `COMMAND_SCOPES` and `KNOWN_SCOPES` gain review.write. A command whose body is over 64 KiB is
+  refused as `DOMAIN_LIMIT` before any fetch, so it can never become an unknown outcome.
+- `src/index.js`:
+  - `scopesSupported` now includes review.write. `requiredScopes` (the connect scopes) is unchanged, so review.write
+    is a step-up, like Brain Dump.
+  - The consent page has review headings and a review.write line covering what it can and cannot do. The read line
+    now mentions execution reviews. The invalid-scope message is updated.
+- Tests:
+  - New `test/execution-review.test.js` (14 tests).
+  - Existing expectations updated only for the added scope and tools: oauth.test.js scopesSupported,
+    task-040-release.test.js authorization-server catalogue, read.test.js tools/list names.
+  - deploy-bindings.test.js is unchanged.
