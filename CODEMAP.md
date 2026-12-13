@@ -229,6 +229,13 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
     refused because another device's entry now covers it. `accountingReviewItems` gives the `scheduled-not-logged` row
     the block's `energy`, which `logAccountingKept` uses when no earlier entry of the activity has one. Tests:
     c1-scheduled-autolog-coverage "release-rc2 (073 review SF-1)" (3 two-device cases) and "(… SF-2)" (2).
+  - TASK-079 (rc2 review SF-A, N-1; DECISIONS #56): `keptLogWhollyCovered(operation, raw)` (before
+    `recoverScheduledLog`): every record of a "Log this time" command is a create whose whole span R covers.
+    `recoverKeptLog` also settles a `U` landing when it holds; `reconcileAccountingServer` ("Keep server version")
+    returns the server frame for such a command instead of throwing. `logAccountingKept` uses the gap's end as the id,
+    or the nearest free id below it when that id is already held (local entries or `_accountingRawEntries`); a moved id
+    is appended to the event key (`kept:<id>:<gaps>@<ids>`). Tests: c1-scheduled-autolog-coverage "TASK-079 (rc2
+    review SF-A)" (3 settle cases, 2 controls) and "(… N-1)" (trim, delete).
 
 ## TASK-063 truthful startup + cross-device acceptance (M1)
 

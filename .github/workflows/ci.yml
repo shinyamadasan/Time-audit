@@ -54,6 +54,9 @@ env:
   # release-rc2: +5 in c1-scheduled-autolog-coverage (073 review SF-1: two devices press Log this time for the same slot,
   # each device as the winner and simultaneous: logged once, the other settles, nothing waits; SF-2: the block's own
   # energy with no earlier entry of the activity, and an earlier entry's energy when there is one).
+  # TASK-079: +7 in c1-scheduled-autolog-coverage (rc2 review SF-A: the winner edited its entry before the loser re-read,
+  # settled on this build, after an upgrade from b55e870 and by Keep server version; 2 controls (trimmed, deleted) stay
+  # retained; N-1: a re-listed slot after a trim or a delete is logged once by Log this time).
   MANDATORY_SPECS: >-
     tests/accounting-account-successors.spec.js
     tests/accounting-focus-authority-v1.spec.js
@@ -73,7 +76,7 @@ env:
     tests/accounting-partial-log-anchor.spec.js
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
-  MANDATORY_COUNT: 766
+  MANDATORY_COUNT: 773
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js

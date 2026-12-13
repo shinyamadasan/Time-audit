@@ -5,7 +5,7 @@ import {
   clearPlanItemRange, computeReadyNow, durationBetween, formatPlanItemSchedule, formatPlanItemTime,
   localPlanDate, mergeDatePlans, mergePreparations, normalizePreparation, planItemEndTime,
   planItemScheduleLabel, planningConsistency, planTomorrowTargetDate, reconciliationBucket,
-  summarizeActual, validPlanItemDuration, validPlanItemRange, validPlanItemTime
+  summarizeActual, validPlanDate, validPlanItemDuration, validPlanItemRange, validPlanItemTime
 } from './plan-tomorrow-model.js';
 
 const targetDate = '2026-09-09';
@@ -17,6 +17,15 @@ const prep = (overrides = {}) => ({
   lastPreparedMode: 'normal', updatedBy: 'device-a', intentionalBlank: false,
   routineInstanceIds: ['["routine-1","2026-09-09"]'], oneOffItemIds: ['one-1'],
   ...overrides
+});
+// TASK-079: an impossible date is answered false, never thrown on (it used to throw RangeError from toISOString).
+test('validPlanDate answers false for impossible dates and never throws', () => {
+  for (const value of ['2026-13-01', '2026-00-10', '2026-02-30', '2026-04-31', '2025-02-29', '2026-12-32', '2026-12-00', '0000-00-00', '9999-99-99']) {
+    assert.doesNotThrow(() => validPlanDate(value), value);
+    assert.equal(validPlanDate(value), false, value);
+  }
+  for (const value of [null, undefined, 20261201, '', '2026-1-01', '2026-12-01T00:00', ' 2026-12-01']) assert.equal(validPlanDate(value), false, String(value));
+  for (const value of ['2026-12-01', '2024-02-29', '2026-12-31', '2026-01-01']) assert.equal(validPlanDate(value), true, value);
 });
 const item = (overrides = {}) => ({ id: 'one-1', task: 'Write report', done: false, doneAt: null, updatedAt: preparedAt, ...overrides });
 

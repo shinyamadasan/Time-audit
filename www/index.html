@@ -3250,14 +3250,26 @@ function recoverAccountingCommand(operation, raw, ctx) {
 // write provably never landed (N1/N2/N3) and R now covers its time (prepareKeptLog, same rule as at send time), it is
 // archived through the superseded protocol (exact original read back before the fence), never a blocking
 // `original-source-changed`. Nothing is written by it; the winner's entry is the slot's only record.
+// TASK-079 (rc2 review SF-A): the landing may also be unproven (`U`): the winner edited its entry (revision 2) before
+// this device re-read. A "Log this time" command only creates entries, so whether or not its write once landed, the
+// server copy is the record; it is archived the same way, but only when R covers the WHOLE span of every record it
+// would create (nothing of it is left to log). A partly covered span, or a deleted (tombstoned) entry, is not settled
+// here: it stays on the previous path. The fence and its re-read still adopt a late landing of its own write as applied.
 function recoverKeptLog(operation, raw) {
   if (!operation.proposal || !globalThis.TimerCommand) return null;
   const land = TimerCommand.landing(operation, raw, TimeAckCore.same);
-  if (land.landed !== false) return null;
+  if (land.landed !== false && !(land.proof === 'U' && keptLogWhollyCovered(operation, raw))) return null;
   const covered = prepareKeptLog(operation, raw);
   if (covered?.status !== 'superseded') return null;
   return { v: TimerCommand.VERSION, outcome: 'superseded', reason: covered.reason, proof: land.proof, ...covered.verdict,
     serverTimer: raw.timer ? { running: !!raw.timer.running, lastTask: raw.timer.lastTask ?? null, taskStartTime: raw.timer.taskStartTime ?? null } : null };
+}
+// TASK-079: every record of a "Log this time" command is a create whose whole span R's confirmed coverage holds.
+function keptLogWhollyCovered(operation, raw) {
+  const records = operation.input?.keptLog?.v === 1 ? operation.input.records || [] : [];
+  return records.length > 0 && records.every(record => record.store === 'entries' && !record.before && record.after
+    && Number.isFinite(record.after.tsStart) && Number.isFinite(record.after.ts) && record.after.ts > record.after.tsStart
+    && !TimerCommand.uncoveredIntervals(record.after.tsStart, record.after.ts, accountingCoverageRaw(raw)).length);
 }
 // TASK-069 (C-1, two devices due at once): a scheduled block sealed against R whose write was overtaken — another
 // device's block for the same occurrence is on the server — is archived through the superseded protocol (exact
@@ -4072,6 +4084,13 @@ function reconcileAccountingServer(raw, operation) {
     return accountingConfirmedFrame(raw, { ...captureAccountingFrame(), entries: [], focusRedemptions: [] }, operation.owner, false);
   }
   if (scheduledLogOvertaken(raw, operation)) return keepServerForScheduledLog(raw, operation);
+  // TASK-079 (rc2 review SF-A): "Keep server version" for a "Log this time" command (creates only) whose whole span the
+  // server covers. Its permanent fence is confirmed before reconcile runs, so it can never land later; none of its time
+  // is left to log (if its own write once landed, it is part of that coverage). The server copy is the record, as the
+  // automatic settle (recoverKeptLog) would decide. A partly covered span still throws below, as before.
+  if (globalThis.TimerCommand && keptLogWhollyCovered(operation, raw)) {
+    return accountingConfirmedFrame(raw, { ...captureAccountingFrame(), entries: [], focusRedemptions: [] }, operation.owner, false);
+  }
   const same = TimeAckCore.same, source = operation.proposal?.local || operation.input;
   if (!source.before || !source.after) throw Error('captured-fact-needs-resolution');
   if (operation.input.observation && (!operation.proposal
@@ -5414,14 +5433,28 @@ async function logAccountingKept(item) {
   // scheduled block keeps its own (the template's) energy; `deep` only when neither is known.
   const ownEnergy = typeof item.energy === 'string' && item.energy.trim() ? item.energy : null;
   const energy = entries.find(entry => !entry.missed && !entry.deleted && !entry.break && entry.activity === activity && entry.energy)?.energy || ownEnergy || 'deep';
-  const logged = gaps.map(([tsStart, tsEnd]) => {
-    const entry = { id: tsEnd, ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
+  // TASK-079 (rc2 review N-1): the id is the gap's end, so two devices logging the same gap build the same id (one
+  // lands, the other settles as covered). When that id is already held, here or on the server this device last heard
+  // (the slot's earlier entry, since trimmed or deleted), the nearest free id just below it is used: the same on every
+  // device with the same view, and never an existing entry. Without one, nothing is logged and the toast says so.
+  const taken = new Set([...entries, ...Object.values(_accountingRawEntries || {})].filter(Boolean).map(entry => String(entry.id)));
+  const freeId = tsEnd => {
+    for (let id = tsEnd; id > tsEnd - 60000; id--) if (!taken.has(String(id))) { taken.add(String(id)); return id; }
+    return null;
+  };
+  const ids = gaps.map(([, tsEnd]) => freeId(tsEnd));
+  if (ids.some(id => id == null)) { showToast('Not logged: that time could not be given its own entry. Log it from the timeline instead.'); return false; }
+  const logged = gaps.map(([tsStart, tsEnd], index) => {
+    const entry = { id: ids[index], ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
       date: toDateKey(new Date(tsEnd)), activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: true, updatedAt: Date.now() };
     entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
     validateEntry(entry);
     return entry;
   });
-  const eventKey = `kept:${item.id}:${gaps.map(([from, to]) => `${from}-${to}`).join(',')}`;
+  // A moved id names its entries too: the same gap logged again after its first entry was deleted is a new press, not
+  // a double tap of the first one (the event key would otherwise be the same).
+  const moved = ids.some((id, index) => id !== gaps[index][1]) ? `@${ids.join(',')}` : '';
+  const eventKey = `kept:${item.id}:${gaps.map(([from, to]) => `${from}-${to}`).join(',')}${moved}`;
   const accepted = await stageAccountingChange('retro-log', (draft, at) => {
     if (logged.some(entry => draft.entries.some(existing => String(existing.id) === String(entry.id)))) return false;
     draft.entries.push(...logged);

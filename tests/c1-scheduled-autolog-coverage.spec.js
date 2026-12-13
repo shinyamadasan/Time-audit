@@ -982,3 +982,207 @@ test.describe('release-rc2 (073 review SF-2): Log this time keeps the scheduled 
     });
   }
 });
+
+// ── TASK-079 (release-rc2 review SF-A, N-1) ──────────────────────────────────────────────────────────────────────
+// SF-A: both devices press "Log this time" for the same slot at once. The loser's record CAS is refused, and its
+// immediate re-read fails (or it was stuck on the pre-rc2 build b55e870). Before it re-reads, the winner edits its
+// entry (revision 2). The loser's landing proof is then `U`, not N3, so rc2's recoverKeptLog declined and the command
+// stayed `unknown` with saving waiting ("Keep server version" threw captured-time-needs-resolution). Now it settles
+// automatically (archive-first, superseded) when the server covers its whole span; a partly covered span (the winner
+// trimmed its entry) or a deleted entry (tombstone) stays on today's path. Expected on 3d14ece (C1_RUNTIME_REF=3d14ece):
+// the two "settles" cases fail (retained, saving waits); the controls pass on both builds.
+// N-1: after "Log this time" logged the slot (entry id = the gap's end), trimming that entry below half re-lists the
+// row; "Log this time" built the same id, the reducer refused it, and nothing happened. Now the gap is logged once
+// under a free id next to the gap's end. Expected on 3d14ece: both N-1 cases fail (nothing logged).
+const savingBlocked = page => page.evaluate(() => [timeAckBlocks('Saving'), timeAckBlocks('Logging'), accountingKeepServerOffered()]);
+async function reloadOn(page, build) {
+  runtime = build;
+  await page.reload();
+  await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+  runtime = null;
+}
+async function twoListing(browser, world, uid) {
+  const contexts = await Promise.all([0, 1].map(() => browser.newContext({ serviceWorkers: 'block' })));
+  for (const context of contexts) await context.route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+  const [a, b] = await Promise.all(contexts.map(context => context.newPage()));
+  await fencedThenUpgraded(a, world, uid, 't079-a');
+  await fencedThenUpgraded(b, world, uid, 't079-b', { seed: false });
+  await upgradedToThisBuild(a);
+  await upgradedToThisBuild(b);
+  return { contexts, winner: a, loser: b };
+}
+// Both commands sealed against a server without the entry; the winner's PATCH lands first. `afterRefusal` runs while
+// the loser's re-read after its refused PATCH is failing (this build), so the loser stays `unknown`.
+async function simultaneousPress(world, uid, winner, loser, { failReread = false } = {}) {
+  const slot = [at('08:00'), at('18:00')];
+  const isLog = request => request.method() === 'PATCH'
+    && Object.values(JSON.parse(request.postData() || '{}')).some(value => value?.activity === 'Scribe shift');
+  const [gateW, gateL] = [await holdRequests(winner, uid, isLog), await holdRequests(loser, uid, isLog)];
+  const pressedW = pressLog(winner), pressedL = pressLog(loser);
+  await Promise.all([gateW.first, gateL.first]);
+  await gateW.release();
+  expect(await pressedW).toBe(true);
+  await expect.poll(() => shiftSpans(world, uid)).toEqual([slot]);
+  const where = target => target.pathname.startsWith(`/rooms/uid_${uid}`);
+  const isRead = request => request.method() === 'GET' && new URL(request.url()).pathname.endsWith(`/rooms/uid_${uid}.json`);
+  const failing = route => isRead(route.request()) ? route.abort('failed') : route.fallback();
+  if (failReread) await loser.route(where, failing);
+  await gateL.release();
+  await pressedL;
+  return { slot, restore: () => failReread ? loser.unroute(where, failing) : null };
+}
+// The winner's device changes its entry (a later edit there: revision 2, another operation id).
+async function peerChanges(world, uid, change) {
+  const all = await world.read(`rooms/uid_${uid}/entries`);
+  const [key, entry] = Object.entries(all).find(([, e]) => e?.activity === 'Scribe shift');
+  const next = change === 'energy' ? { ...entry, energy: 'shallow' }
+    : change === 'trim' ? { ...entry, ts: at('12:00'), blockIntervalMin: 240 }
+    : { ...entry, deleted: true };
+  await world.seed(`rooms/uid_${uid}/entries/${key}`, { ...next, updatedAt: entry.updatedAt + 1000,
+    _csWrite: { ...entry._csWrite, operationId: 'peerEditOp0079', baseExists: true, baseRevision: 1, revision: 2 } });
+  return next;
+}
+const drainTimes = async (page, n = 3) => { for (let i = 0; i < n; i++) await page.evaluate(async () => { await accountingCoordinator().drain(); }); };
+
+test.describe('TASK-079 (rc2 review SF-A): the winner edited its entry before the loser re-read', () => {
+  test.setTimeout(300_000);
+
+  const KEEP = 'this build: Keep server version pressed before the next drain';
+  for (const origin of ['this build: the re-read after the refused PATCH failed', `stuck on b55e870, then upgraded`, KEEP]) {
+    test(`${origin}: the loser settles, logged once with the edit, nothing waits`, async ({ browser }) => {
+      const uid = { [KEEP]: 't79k' }[origin] || (origin.startsWith('this') ? 't79a' : 't79b'), world = await emulator.fresh(rules);
+      const { contexts, winner, loser } = await twoListing(browser, world, uid);
+      try {
+        let pressed;
+        if (origin.startsWith('this')) {
+          pressed = await simultaneousPress(world, uid, winner, loser, { failReread: true });
+          // The loser could not re-read: its command is unknown and saving waits (the state SF-A starts from).
+          expect(await keptCommands(loser)).toEqual([['unknown', null]]);
+        } else {
+          await reloadOn(loser, 'b55e870');
+          expect(await loser.evaluate(() => typeof recoverKeptLog)).toBe('undefined');
+          pressed = await simultaneousPress(world, uid, winner, loser);
+          await drainTimes(loser);
+          expect(retained(await commands(loser)).length).toBe(1);
+        }
+        const { slot } = pressed;
+        await peerChanges(world, uid, 'energy');
+        if (origin === KEEP) {
+          // The owner presses Keep server version for the stuck command while its reads still fail (so no drain can
+          // settle it first); the fence's read-back then waits for the next drain.
+          const head = await loser.evaluate(() => accountingCoordinator().snapshot().queue.find(op => op.input?.keptLog)?.id);
+          expect(head).toBeTruthy();
+          await loser.evaluate(async id => { await timeAckUserAction('keep-server', id); }, head);
+          expect(await keptCommands(loser)).toEqual([['cancelling', null]]);
+        }
+        await pressed.restore();
+        if (!origin.startsWith('this')) await reloadOn(loser, null);
+        expect(await loser.evaluate(() => typeof recoverKeptLog)).toBe('function');
+        await drainTimes(loser);
+        await settle(loser);
+        const order = await commands(loser);
+        expect(retained(order), JSON.stringify(order)).toEqual([]);
+        expect(await savingBlocked(loser)).toEqual([false, false, false]);
+        if (origin === KEEP) {
+          expect(await keptCommands(loser), JSON.stringify(order)).toEqual([['fenced-reconciled', null]]);
+          expect(await loser.evaluate(() => accountingCoordinator().snapshot().history.find(op => op.input?.keptLog)?.resolution)).toBe('keep-server');
+        } else {
+          expect(await keptCommands(loser), JSON.stringify(order)).toEqual([['fenced-reconciled', 'kept-span-covered']]);
+          // The archive holds the command's exact original (archive-first).
+          const id = await loser.evaluate(() => accountingCoordinator().snapshot().history.find(op => op.input?.keptLog)?.id);
+          expect(await backupOf(loser, id)).not.toBeNull();
+        }
+        // Exactly once, with the winner's edit, on the server and on both devices; still so after a reload.
+        expect(await shiftOnServer(world, uid)).toEqual([[...slot, 'shallow']]);
+        expect((await serverShift(world, uid)).length).toBe(0);
+        for (const page of [loser, winner]) {
+          await page.reload();
+          await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+          await settle(page);
+          await drainTimes(page, 2);
+          expect(retained(await commands(page))).toEqual([]);
+          expect(await savingBlocked(page)).toEqual([false, false, false]);
+          await expect.poll(() => page.evaluate(() => entries.filter(e => !e.deleted && e.activity === 'Scribe shift')
+            .map(e => [e.tsStart, e.ts, e.energy]))).toEqual([[...slot, 'shallow']]);
+        }
+        expect(await shiftOnServer(world, uid)).toEqual([[...slot, 'shallow']]);
+      } finally { await Promise.all(contexts.map(context => context.close())); }
+    });
+  }
+
+  for (const change of ['trim', 'delete']) {
+    test(`control: the winner ${change === 'trim' ? 'trimmed its entry (span partly covered)' : 'deleted its entry (tombstone)'}: not settled automatically, nothing written by the loser`, async ({ browser }) => {
+      const uid = change === 'trim' ? 't79c' : 't79d', world = await emulator.fresh(rules);
+      const { contexts, winner, loser } = await twoListing(browser, world, uid);
+      try {
+        const pressed = await simultaneousPress(world, uid, winner, loser, { failReread: true });
+        const changed = await peerChanges(world, uid, change);
+        await pressed.restore();
+        await drainTimes(loser);
+        // Keep server version does not release it either (today's path, unchanged): nothing is discarded.
+        const head = await loser.evaluate(() => accountingCoordinator().snapshot().queue.find(op => op.input?.keptLog)?.id);
+        await loser.evaluate(async id => { try { await timeAckUserAction('keep-server', id); } catch {} }, head);
+        await drainTimes(loser);
+        const order = await commands(loser);
+        expect(retained(order).length, JSON.stringify(order)).toBe(1);
+        expect((await keptCommands(loser)).some(([, reason]) => reason === 'kept-span-covered')).toBe(false);
+        // The server holds only the winner's (changed) entry: the loser wrote nothing.
+        const shift = (await liveEntries(world, uid)).filter(entry => entry.activity === 'Scribe shift');
+        expect(shift.map(entry => [entry.tsStart, entry.ts])).toEqual(change === 'trim' ? [[changed.tsStart, changed.ts]] : []);
+        const all = Object.values(await world.read(`rooms/uid_${uid}/entries`)).filter(entry => entry?.activity === 'Scribe shift');
+        expect(all.length).toBe(1);
+        expect(all[0]._csWrite.operationId).toBe('peerEditOp0079');
+      } finally { await Promise.all(contexts.map(context => context.close())); }
+    });
+  }
+});
+
+test.describe('TASK-079 (rc2 review N-1): a re-listed slot is logged by "Log this time"', () => {
+  test.setTimeout(200_000);
+
+  for (const change of ['trim', 'delete']) {
+    test(`log the slot, ${change === 'trim' ? 'trim the entry below half' : 'delete the entry'}: Log this time logs the re-opened gap exactly once`, async ({ page }) => {
+      const uid = change === 'trim' ? 't79n' : 't79m', world = await emulator.fresh(rules);
+      await fencedThenUpgraded(page, world, uid, 't079-n');
+      await upgradedToThisBuild(page);
+      const slot = [at('08:00'), at('18:00')];
+      expect(await pressLog(page)).toBe(true);
+      await settle(page);
+      expect(await shiftSpans(world, uid)).toEqual([slot]);
+      const first = await page.evaluate(() => entries.find(e => !e.deleted && e.activity === 'Scribe shift'));
+      expect(first.id).toBe(slot[1]);
+      if (change === 'trim') {
+        expect(await page.evaluate(async id => { openEditEntry(id); document.getElementById('retro-start').value = '08:00';
+          document.getElementById('retro-end').value = '10:00'; return saveRetroEntry(); }, first.id)).not.toBe(false);
+      } else {
+        await page.evaluate(async id => { await deleteEntry(id); }, first.id);
+      }
+      await settle(page);
+      const gap = change === 'trim' ? [at('10:00'), at('18:00')] : slot;
+      await expect.poll(() => shiftSpans(world, uid)).toEqual(change === 'trim' ? [[at('08:00'), at('10:00')]] : []);
+      const keptBefore = Object.entries(await world.read(`rooms/uid_${uid}/entries`)).find(([, e]) => e?.id === first.id);
+      expect((await scheduledReview(page)).map(item => item.gaps)).toEqual([[gap]]);
+      // The press logs the gap: once, never over the kept (or deleted) entry, which is not rewritten.
+      expect(await pressLog(page), JSON.stringify(await page.evaluate(() => window.__toasts.slice(-3)))).toBe(true);
+      await settle(page);
+      await drainTimes(page, 2);
+      const expected = change === 'trim' ? [[at('08:00'), at('10:00')], gap] : [gap];
+      const sorted = rows => rows.sort((x, y) => x[0] - y[0]);
+      expect(sorted(await shiftSpans(world, uid))).toEqual(expected);
+      expect(Object.entries(await world.read(`rooms/uid_${uid}/entries`)).find(([key]) => key === keptBefore[0])[1]).toEqual(keptBefore[1]);
+      expect(sorted(await page.evaluate(() => entries.filter(e => !e.deleted && e.activity === 'Scribe shift').map(e => [e.tsStart, e.ts])))).toEqual(expected);
+      expect(await page.evaluate(() => window.__toasts.some(text => text.startsWith('Logged ')))).toBe(true);
+      expect(await page.evaluate(() => window.__toasts.includes('Another device already logged that time; nothing was logged twice.'))).toBe(false);
+      expect(await scheduledReview(page)).toEqual([]);
+      expect(retained(await commands(page))).toEqual([]);
+      // Not listed again after a reload; nothing changes.
+      await page.reload();
+      await page.waitForFunction(() => window._accountingSourcesSeen?.size === 4);
+      await settle(page);
+      for (let i = 0; i < 2; i++) await page.evaluate(async () => { autoLogHeartbeatTick(); await accountingCoordinator().drain(); });
+      expect(await scheduledReview(page)).toEqual([]);
+      expect(sorted(await shiftSpans(world, uid))).toEqual(expected);
+      expect((await serverShift(world, uid)).length).toBe(0);
+    });
+  }
+});
