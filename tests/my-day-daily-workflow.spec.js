@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { acknowledgingServer } from './time-ack-test-server.js';
 import { addLesson, addPhase, addStep, createLearningPlan } from '../learning-plan-model.js';
+import { HUD_BRIDGE_URL } from '../windows-hud-bridge.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(ROOT, '..');
@@ -89,6 +90,10 @@ async function boot(page) {
   await acknowledgingServer(page, { offlineKey: '__e2e-net' });
   await page.route('https://www.gstatic.com/firebasejs/**', r => r.fulfill({ status: 200, contentType: 'application/javascript', body: firebaseStub }));
   await page.route(/^https:\/\/(?!www\.gstatic\.com\/firebasejs)/, r => r.abort());
+  // The Windows HUD companion is optional and absent here. Refuse its loopback URL in the test so the
+  // outcome never depends on what this host has listening on that port (an HTTP.sys listener answers
+  // with a CORS refusal, a different console error than the closed port CI has).
+  await page.route(HUD_BRIDGE_URL, r => r.abort('connectionrefused'));
   await page.addInitScript(({ uid, night, learning }) => {
     // A clock that ticks in real time from a base kept in localStorage (so tests can move "now").
     const RealDate = Date; const realNow = RealDate.now.bind(RealDate);

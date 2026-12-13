@@ -5416,3 +5416,13 @@ result:
 - Pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged; the same method reproduces 3d14ece's ci.yml pins.
 - Hosted CI 49059980842 (workflow_dispatch, 62b1307): success, 16/16 jobs.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task079/BUILD_EVIDENCE.md.
+
+## TASK-082 · 2026-12-13 · port-51739 spec isolation (tests only)
+- Before (4bdc9e7, 51739 held by PID 4): my-day-daily-workflow "a whole day…" and stabilization-nav-focus "Exit is
+  refused…" fail at the console-error check (24 and 10 extra lines); the other 9 tests in the two files pass.
+- Route-block probe on the brief's specs: focus-reload-recovery "regression: active work-phase…" still fails
+  (phase `idle`) with 127.0.0.1:51739 aborted, so not port-related; both files 38 fail / 2 pass, all 38 listed in
+  scripts/ci-known-failures.json.
+- After, port still held: both files 11/11; x10 at 1 worker 110/110 (the two target tests 20/20).
+- npm test exit 0 (2,724 tests: 2,723 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK (114 files).
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task082/BUILD_EVIDENCE.md.

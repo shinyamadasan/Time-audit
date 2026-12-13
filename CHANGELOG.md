@@ -6990,3 +6990,12 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
 - 62b1307 pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged (was web 0657eb9d…, bundle 20112941… at
   3d14ece; D:/t/pins.mjs reproduces both). No ?v= change: index.html carries no token, plan-tomorrow-model.js is a bare
   import outside the governed map. storage.js, timer-command.js, accounting-command.js, sw.js, rules untouched.
+
+## TASK-082 · 2026-12-13 · Test-only: the port-51739 wider specs no longer depend on the host's loopback port
+- tests/my-day-daily-workflow.spec.js, tests/stabilization-nav-focus.spec.js: `boot()` routes `HUD_BRIDGE_URL`
+  (imported from windows-hud-bridge.js, so the port is not copied) to `abort('connectionrefused')`, which is what CI
+  gets with nothing listening. On a host where 127.0.0.1:51739 answers (this PC: HTTP.sys, PID 4) the CORS refusal was
+  a console error the specs' "no console errors" check does not filter. No assertion changed; no served file changed.
+- The brief's two named specs (focus-reload-recovery, normal-tracking-hud) are not port-dependent: they stub the HUD
+  fetch in-page and fail the same way with the port refused; all 38 failures are on scripts/ci-known-failures.json.
+  Left unchanged.

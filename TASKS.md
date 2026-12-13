@@ -4335,6 +4335,41 @@ noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale
   (governed ?v= group; change with the next token move). The "Another device already logged that time" toast wording
   (rc2 review N-3) is unchanged.
 
+### TASK-082 - Test-only: the two port-51739 wider specs no longer depend on the host's loopback port
+status: review
+owner: claude2 (built by a Claude sub-agent on account 2)
+source: orchestrator-planned follow-up under the owner's continuous-engineering directive (same sourcing as
+  TASK-073/079/080); neither an approved BUILD_QUEUE item nor an owner-direct instruction. Findings: release-rc2 build
+  and review, RC3 and TASK-079 TEST_REPORT entries ("the 2 outside are the known port-51739 specs").
+priority: P3 (local verification noise only; CI unaffected)
+depends-on: none (branch task-082-port-isolation from origin/main 4bdc9e7).
+context:
+  Tests only, no served file: gate `done`. On this PC 127.0.0.1:51739 (windows-hud-bridge.js HUD_BRIDGE_PORT) is held
+  by an HTTP.sys listener (PID 4). Its CORS refusal is logged as a console error that the specs' "no console errors"
+  check does not filter; on CI nothing listens, so the only message is "Failed to load resource", which is filtered.
+  The affected specs, per the cited reports, are tests/my-day-daily-workflow.spec.js "a whole day…" and
+  tests/stabilization-nav-focus.spec.js "Focus with unresolved accounting: Exit is refused…". The orchestrator brief
+  named tests/focus-reload-recovery.spec.js and tests/normal-tracking-hud.spec.js (the files that mention 51739); those
+  already stub the HUD fetch in-page, fail identically with the port refused in the test (startPomodoro is async and the
+  spec reads the phase without awaiting it, etc.), and all 38 failures are in scripts/ci-known-failures.json. They are
+  not changed here.
+objective:
+  Both specs give the same result whatever is (or is not) listening on 127.0.0.1:51739, the same result CI gets.
+files:
+  tests/my-day-daily-workflow.spec.js, tests/stabilization-nav-focus.spec.js (boot: route HUD_BRIDGE_URL, imported from
+  windows-hud-bridge.js, to abort('connectionrefused')); TASKS.md, CHANGELOG.md, TEST_REPORT.md. No served file.
+acceptance:
+  - [x] With 51739 still held, both specs pass x10 at 1 worker.
+  - [x] No assertion changed: the console-error filter and every behaviour check are as on main.
+  - [x] Served files unchanged: web and bundle pins equal main's.
+constraints:
+  - No change to windows-hud-bridge.js or any served file; never push to main or deploy.
+verification:
+  - Both spec files x10; npm test; lint; www parity; pins; hosted CI. Evidence:
+    D:/ChronaSenseQualificationEvidence/20261213-task082/BUILD_EVIDENCE.md.
+noticed, not built: the brief's two named specs (focus-reload-recovery, normal-tracking-hud) are stale against async
+  Focus/tracking starts and remain on the known-failure baseline.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
