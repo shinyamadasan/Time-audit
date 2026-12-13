@@ -5660,3 +5660,17 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   - In the rules job the 13 e2e cases RAN and passed (no "PENDING TASK-075" skip). CI emulator latency, median / max:
     save 91/150 ms, correct 107/153, get 14/38, range 11/21, history 15/27.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076/BUILD_EVIDENCE.md (Update 2).
+
+## TASK-076 rework (review M1 / S1) · 2026-12-12 (0f0c9d1; implementer claude1)
+- Base 7930287 (stacked on TASK-075 1782aee). All runs one at a time, TMP/TEMP=D:/t:
+  - `cd functions && npm test`: 354/354 (+5: M1 save, M1 save never-written, M1 correct found / not found /
+    unreadable, MF-2 double, S1 page cap). Against the pre-fix sources, all 4 M1/S1 unit tests and the M1 e2e fail.
+  - `execution-review-emulator.test.js`: 14/14 in run 1 and run 2 (+1: E2E M1 under the real rules). Run 2 latency,
+    median / max: save 136/156 ms, correct 140/170, get 31/33, range 26/35, history 25/32.
+  - `npm run test:rules-emulator`: 181 tests: 177 pass, plus the 4 known-superseded entry-tombstone cases (same as baseline).
+  - Root `npm test`: exit 0. node:test 2834 pass, 0 fail, 1 skipped.
+  - Lint: 0 errors / 173 warnings (unchanged). Parity OK: functions/shared, www (114 files), rules builder (no diff).
+    No served file changed, so the pins are unchanged.
+- Hosted CI run 49051162117 (workflow_dispatch, 0f0c9d1): success on attempt 1, 16/16 jobs. The M1 e2e ran in the
+  rules job. CI latency, median / max: save 82/113 ms, correct 73/94, get 13/27, range 15/29, history 12/17.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076-rework/BUILD_EVIDENCE.md
