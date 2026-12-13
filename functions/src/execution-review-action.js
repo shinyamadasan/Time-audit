@@ -75,6 +75,14 @@ async function modelCall(fn) {
 
 /** The result of an applied (or unchanged) review, from the record READ BACK. Ids, counts and tokens only: the receipt
  *  that keeps it never copies review text. */
+/** N5: a stored revision list is trusted only when it is a plain object that holds the r<n> copy the rules require for
+ *  the stored head's revision `n`. Anything else (null, empty, a string, an array, a list without that copy) means the
+ *  read cannot prove what was written. */
+export function isRevisionList(copies, revision) {
+  return Boolean(copies) && typeof copies === 'object' && !Array.isArray(copies)
+    && Object.prototype.hasOwnProperty.call(copies, `r${revision}`) && copies[`r${revision}`] != null;
+}
+
 function resultFor(record, { actionId, changed, previousRevision, supersededBy }) {
   return {
     actionId, date: record.date, revision: record.revision, revisionToken: record.revisionToken,
@@ -212,7 +220,11 @@ export async function executionReviewAction(identity, { command, domain, receipt
     let own = null;
     try {
       const copies = await domain.readExecutionReviewRevisions(identity, date);
-      for (const raw of Object.values(copies && typeof copies === 'object' ? copies : {})) {
+      // N5 (TASK-076 re-review): a head exists, so the rules guarantee its own immutable r<n> copy exists too. A list that
+      // is missing, not an object, or lacks that copy is not a trustworthy record of what was written: unknown, never a
+      // definite refusal.
+      if (!isRevisionList(copies, current.revision)) return unknown();
+      for (const raw of Object.values(copies)) {
         const record = (await readHeadRecord(raw))?.record ?? null;
         if (record && record.provenance.actionId === actionId && record.contentHash === contentHash) { own = record; break; }
       }
@@ -265,7 +277,9 @@ export async function executionReviewAction(identity, { command, domain, receipt
     // A later revision already replaced ours: the immutable copy of our revision proves what was written.
     try {
       const copies = await domain.readExecutionReviewRevisions(identity, date);
-      const copy = (await readHeadRecord(copies?.[`r${head.revision}`] ?? null))?.record ?? null;
+      // N5: a later head exists, so the r<n> copy of our revision number must exist; without it nothing is proven.
+      if (!isRevisionList(copies, head.revision)) return unknown();
+      const copy = (await readHeadRecord(copies[`r${head.revision}`]))?.record ?? null;
       if (copy && headMatches(copy, head)) mine = copy;
     } catch { return unknown(); }
   }

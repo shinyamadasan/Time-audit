@@ -35,6 +35,8 @@ const OWN_SCRIPT = new Map([
   ['partner-plan-update-emulator.test.js', 'test:rules-emulator'],
   // TASK-076 Execution Review Log end to end (skips "PENDING TASK-075" until the rules node exists).
   ['execution-review-emulator.test.js', 'test:rules-emulator'],
+  // TASK-078: the whole conversational path (Worker MCP -> signed Action API -> Functions -> emulator under the rules).
+  ['execution-review-conversation-emulator.test.js', 'test:rules-emulator'],
   // TASK-039 acknowledged Undo lifecycle against the same emulator (canonical + gated variant rules).
   ['time-ack.test.js', 'test:rules-emulator'],
   // TASK-039 cutover verifier: installed-rules read-back and the staged client/rules matrix.

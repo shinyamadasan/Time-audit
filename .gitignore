@@ -27,3 +27,5 @@ scripts/life-ledger-sync-worker.config.json
 
 # TASK-039 packaged verification artifacts (scripts/build-release-artifacts.mjs).
 .release-artifacts/
+# TASK-078 acceptance map output (scripts/execution-review-acceptance.mjs; evidence goes to D:/ChronaSenseQualificationEvidence).
+.acceptance/
