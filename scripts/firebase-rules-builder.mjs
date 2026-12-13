@@ -51,6 +51,8 @@ export const PREDICATES = Object.freeze([
   'reviewOwnerRead', 'reviewOwnerWrite', 'reviewActionKind', 'reviewTargetBinding', 'reviewActionIdBinding', 'reviewDateKey',
   'reviewRevisionNext', 'reviewRevisionLinked', 'reviewRevisionBinding', 'reviewRevisionCreateOnly', 'reviewSummaryLinked',
   'reviewSummaryBinding', 'reviewIndexLinked', 'reviewSeriesLinked', 'reviewNoDelete', 'reviewClosedShape', 'reviewSizeBound',
+  // TASK-075 rework (MF-2): one action token advances a head at most once, so every stored revision names its own action.
+  'reviewOneRevisionPerAction',
 ]);
 
 const ROOM_REF = "root.child('rooms').child($roomId)";
@@ -68,7 +70,8 @@ const ACTION_ITEM_ID_FORMAT = `/^api1_${ACTION_UUID}$/`;
 const ACTION_ID_FORMAT = `/^act1_${ACTION_UUID}$/`;
 
 // ── Execution Review Log formats (= execution-review-model.js TASK_KEY_RE / SERIES_KEY_RE / REVISION_TOKEN_RE / LIMITS) ──
-const REVIEW_DATE_FORMAT = '/^[0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))$/';
+// A real calendar date: 02-29 only in a Gregorian leap year (divisible by 4, centuries only when divisible by 400).
+const REVIEW_DATE_FORMAT = '/^([0-9]{4}-((01|03|05|07|08|10|12)-(0[1-9]|[12][0-9]|3[01])|(04|06|09|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29)$/';
 const REVIEW_TASK_KEY_FORMAT = '/^tk1_[A-Za-z0-9_-]{43}$/';
 const REVIEW_SERIES_KEY_FORMAT = '/^[a-z0-9]+(-[a-z0-9]+)*$/';
 const REVIEW_MAX_REVISION = 20;
@@ -461,8 +464,9 @@ export function buildRules({ without = [] } = {}) {
   //     in the update that advances the head, at the head's new revision;
   //   - nothing under days/summaries/revisions is ever deleted (no erasure in P0, D4).
   // Only the execution_review action token for exactly that date writes (owner-bound); any owner token reads (the app's
-  // ordinary token and the backend's). No partner, household or other user ever reads or writes. Shapes are closed and
-  // bounded with the model's LIMITS, so the server stores nothing the model would not have produced.
+  // ordinary token and the backend's). No partner, household or other user ever reads or writes. The head and its
+  // immutable revision copy have the SAME closed shape, bounded with the model's LIMITS, so neither stores a key or a size
+  // the model could not have produced (rules cannot prove the copy is byte-equal to the head: DECISIONS #57 known limit 1).
   const executionReviewRules = () => {
     const N = 'newData';
     const sized = on('reviewSizeBound');
@@ -572,16 +576,6 @@ export function buildRules({ without = [] } = {}) {
       correction: object({ note: str(600), previousRevision: int(1, REVIEW_MAX_REVISION - 1), previousRevisionToken: str(60) }, ['note', 'previousRevision', 'previousRevisionToken']),
       emptyLists: list(100, str(100), '$emptyList'),
     }, ['schemaVersion', 'rootCauseVocabularyVersion', 'date', 'timezone', 'revision', 'revisionToken', 'contentHash', 'createdAt', 'updatedAt', 'provenance', 'approval', 'coverage', 'reviewState']);
-    // The immutable revision copy: the same top level and scalars as the head, its nested content only as objects. It is
-    // create-only and carries the same revision token and content hash as the fully validated head written in the SAME
-    // update, so repeating the deep shape here would only double the per-namespace rules cost (the emulator holds every
-    // compiled rule per namespace; a doubled deep shape made long browser shards exhaust its heap).
-    const copy = () => {
-      const full = head();
-      const nested = { '.validate': `${N}.hasChildren()` };
-      return { ...full, provenance: full.provenance, approval: full.approval, facts: nested, ai: nested, coverage: nested, derived: nested, correction: nested,
-        emptyLists: nested };
-    };
     const COUNTS = ['completed', 'partial', 'missed', 'intentionally_deferred', 'canceled', 'unknown', 'unplanned', 'unreviewed'];
     const summary = () => object({
       date: DATE_TEXT,
@@ -628,6 +622,9 @@ export function buildRules({ without = [] } = {}) {
       on('reviewRevisionLinked') ? `${sameRevision(copyOf, N)} && ${copyOf}.child('contentHash').val() === ${N}.child('contentHash').val()` : null,
       on('reviewSummaryLinked') ? sameRevision(`${N}.parent().parent().child('summaries').child($date)`, N) : null,
       actionIdBinding,
+      // A token that already wrote the stored head cannot advance it again: a replayed or leaked token writes at most one
+      // revision (TASK-076 mints one token per actionId and retries an actionId only when its write was not applied).
+      on('reviewOneRevisionPerAction') ? `(!data.exists() || data.child('provenance').child('actionId').val() !== auth.token.chronasenseActionId)` : null,
     ]))]);
     const summariesWrite = AND([writer, kept(AND([
       dateKey,
@@ -650,7 +647,7 @@ export function buildRules({ without = [] } = {}) {
       '.read': on('reviewOwnerRead') ? "auth != null && $userNode === ('uid_' + auth.uid)" : 'auth != null',
       days: { $date: { '.write': daysWrite, ...head() } },
       summaries: { $date: { '.write': summariesWrite, ...summary() } },
-      revisions: { $date: { $rev: { '.write': revisionsWrite, ...withKey(copy(), `$rev.beginsWith('r') && $rev.length >= 2 && $rev.length <= 3`) } } },
+      revisions: { $date: { $rev: { '.write': revisionsWrite, ...withKey(head(), `$rev.beginsWith('r') && $rev.length >= 2 && $rev.length <= 3`) } } },
       taskIndex: { $taskKey: { $date: { '.write': indexWrite('reviewIndexLinked', 3), ...withKey(taskEntry(), `$taskKey.matches(${REVIEW_TASK_KEY_FORMAT})`) } } },
       seriesIndex: { $seriesKey: { $date: { $taskKey: { '.write': indexWrite('reviewSeriesLinked', 4),
         ...withKey(seriesEntry(), `$seriesKey.matches(${REVIEW_SERIES_KEY_FORMAT}) && $seriesKey.length >= 2 && $seriesKey.length <= 48 && $taskKey.beginsWith('tk1_') && $taskKey.length === 47`) } } } },
