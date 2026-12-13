@@ -8,6 +8,10 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
 import { computeClosure } from '../scripts/runtime-mirror.mjs';
+import { holdEvaluates } from './accounting-retained-action.js';
+// Long app promises (stopAndLog, undoLastAction) can lose their CDP reply ("Promise was collected", reported as a destroyed
+// context with no navigation); hosted CI runs 49022074821, 49046226987 and 49073361577 failed this way.
+holdEvaluates(test);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = fs.readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
 const ruleHash = createHash('sha256').update(rules).digest('hex');
