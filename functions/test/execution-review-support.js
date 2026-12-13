@@ -4,8 +4,8 @@
 //   - the room Plan Authority reads (settings, activation, calendar plans + fences, the app's Day Review);
 //   - the top-level `uid_<uid>/executionReviews` node, written ONLY by one atomic multi-path PATCH that is judged as the
 //     TASK-075 rules judge it: the action token's kind/target/actionId, the head advancing by exactly one revision, the
-//     revision copy create-only and linked, summary and index entries at the head's new revision, no deletes of
-//     days/summaries/revisions. All paths commit or none. Nulls are pruned exactly as RTDB prunes them;
+//     revision copy create-only, linked and within the head's shape, one revision per action ID (TASK-075 rework),
+//     summary and index entries at the head's new revision, no deletes of days/summaries/revisions. All paths commit or none. Nulls are pruned exactly as RTDB prunes them;
 //   - bounded key-range reads (startAt / endAt / limitToLast on `$key`) that record every call, so a suite can prove no
 //     read scans a whole collection.
 // Hooks inject concurrent writers, lost responses and transport failures at exact points.
@@ -69,6 +69,13 @@ function keyRange(collection, { startAt, endAt, limitToLast } = {}) {
   return keys.length ? Object.fromEntries(keys.map(key => [key, structuredClone(collection[key])])) : null;
 }
 
+/** True when every key of `value`, at every depth, also exists in `shape` (test-only stand-in for the closed head()). */
+function withinShape(value, shape) {
+  if (value === null || typeof value !== 'object') return true;
+  if (shape === null || typeof shape !== 'object') return false;
+  return Object.keys(value).every(key => Object.hasOwn(shape, key) && withinShape(value[key], shape[key]));
+}
+
 /** Judge one multi-path update as the TASK-075 rules do, against the merged new state. */
 function judge(before, after, patch, { actionId, date }) {
   const head = getAt(after, ['days', date]);
@@ -89,6 +96,8 @@ function judge(before, after, patch, { actionId, date }) {
   const copy = getAt(after, ['revisions', date, `r${head.revision}`]);
   if (getAt(before, ['revisions', date, `r${head.revision}`]) !== undefined) return false; // create-only
   if (!copy || copy.revisionToken !== head.revisionToken || copy.contentHash !== head.contentHash) return false;
+  // TASK-075 rework MF-1: the copy is validated with the head's closed shape; here, no key the head lacks, at any depth.
+  if (!withinShape(copy, head)) return false;
   const summary = getAt(after, ['summaries', date]);
   if (!summary || summary.revisionToken !== head.revisionToken) return false;
   for (const [path, value] of Object.entries(patch)) {
