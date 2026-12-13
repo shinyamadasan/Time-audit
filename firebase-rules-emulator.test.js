@@ -1440,6 +1440,37 @@ test('TASK-075 AT5: two concurrent writers that both computed n+1 — exactly on
   assert.deepEqual(Object.keys(stored.revisions[REVIEW_DATE]).sort(), ['r1', 'r2']);
 });
 
+test('TASK-075 rework: one action token writes at most one revision, and the immutable copy has the closed, bounded head shape', async () => {
+  const db = await freshDb();
+  // MF-1: a correct model head beside a revision copy that carries forged history, unknown keys and oversize content.
+  const first = await reviewWrite();
+  const forgedCopy = structuredClone(first.patch);
+  const copyAt = `revisions/${REVIEW_DATE}/r1`;
+  forgedCopy[copyAt].facts.reflection = 'FORGED history the head never said';
+  assert.equal(await db.patch(REVIEWS, forgedCopy, reviewToken()), true, 'a copy edit inside the shape still commits (rules cannot prove byte equality: known limit 1)');
+  const db2 = await freshDb();
+  for (const [what, edit] of Object.entries({
+    'an unknown nested key in the copy': copy => { copy.facts.junk = { deep: 'x' }; },
+    'oversize text in the copy': copy => { copy.facts.reflection = 'x'.repeat(2001); },
+    'a junk blob under the copy ai': copy => { copy.ai = { blob: 'j'.repeat(100_000) }; },
+    'an unknown coverage child in the copy': copy => { copy.coverage.extra = 1; },
+  })) {
+    const patch = structuredClone(first.patch);
+    edit(patch[copyAt]);
+    assert.equal(await db2.patch(REVIEWS, patch, reviewToken()), false, what);
+  }
+  assert.equal(await db2.read(REVIEWS), null, 'no tampered copy landed');
+  // MF-2: the r1 token cannot advance the head it wrote; r2's own action token can, once.
+  const r1 = await reviewR1(db2);
+  const replayed = await reviewWrite({ previous: r1, review: sampleReview({ note: 'Replayed token' }) });
+  assert.equal(await db2.patch(REVIEWS, replayed.patch, reviewToken()), false, 'the r1 token writing r2 is refused');
+  const r2 = await reviewWrite({ previous: r1, actionId: REVIEW_ACTION_B, review: sampleReview({ note: 'Own action' }) });
+  assert.equal(await db2.patch(REVIEWS, r2.patch, reviewToken({ actionId: REVIEW_ACTION_B })), true, 'r2 under its own action commits');
+  const r3 = await reviewWrite({ previous: r2.head, actionId: REVIEW_ACTION_B, review: sampleReview({ note: 'Same token again' }) });
+  assert.equal(await db2.patch(REVIEWS, r3.patch, reviewToken({ actionId: REVIEW_ACTION_B })), false, 'the r2 token writing r3 is refused');
+  assert.equal((await db2.read(reviewHead())).revision, 2);
+});
+
 test('TASK-075: nothing under days, summaries or revisions is ever deleted; no parent overwrite is granted', async () => {
   const db = await freshDb();
   const r1 = await reviewR1(db);
@@ -1503,21 +1534,28 @@ test('TASK-075: closed, bounded shapes — oversize text, too many items, unknow
   const badDate = '2026-02-30';
   const shifted = Object.fromEntries(Object.entries(r1.patch).map(([at, v]) => [at.replace(REVIEW_DATE, badDate), v && typeof v === 'object' && v.date ? { ...v, date: badDate } : v]));
   assert.equal(await db.patch(REVIEWS, shifted, reviewToken({ date: badDate })), false, 'a non-calendar date key');
+  // February 29 exists only in a leap year (2027 is not one).
+  const notLeap = '2027-02-29';
+  const notLeapPatch = Object.fromEntries(Object.entries(r1.patch).map(([at, v]) => [at.replace(REVIEW_DATE, notLeap), v && typeof v === 'object' && v.date ? { ...v, date: notLeap } : v]));
+  assert.equal(await db.patch(REVIEWS, notLeapPatch, reviewToken({ date: notLeap })), false, 'February 29 of a non-leap year');
   assert.equal(await db.read(REVIEWS), null, 'every malformed variant wrote nothing');
   assert.equal(await db.patch(REVIEWS, r1.patch, as), true, 'the well-formed update still commits');
-  // The revision cap (LIMITS.revisions = 20): r21 is never accepted.
+  // The revision cap (LIMITS.revisions = 20): r21 is never accepted. Each revision is its own action with its own token
+  // (one token advances a head at most once: reviewOneRevisionPerAction).
+  const actionOf = n => `act1_7c5a8d9e-0fa1-4b2c-9d3e-${String(n).padStart(12, '0')}`;
   let previous = r1.head;
   for (let n = 2; n <= REVIEW_LIMITS.revisions; n++) {
-    const next = await reviewWrite({ previous, review: sampleReview({ note: `Revision ${n}` }) });
-    assert.equal(await db.patch(REVIEWS, next.patch, as), true, `r${n}`);
+    const next = await reviewWrite({ previous, actionId: actionOf(n), review: sampleReview({ note: `Revision ${n}` }) });
+    assert.equal(await db.patch(REVIEWS, next.patch, reviewToken({ actionId: actionOf(n) })), true, `r${n}`);
     previous = next.head;
   }
   const r20 = await db.read(reviewHead());
   assert.equal(r20.revision, 20);
-  const forged = { ...r20, revision: 21, revisionToken: `err1:21:${r20.contentHash}`, correction: { note: 'One more', previousRevision: 20, previousRevisionToken: r20.revisionToken } };
+  const forged = { ...r20, revision: 21, revisionToken: `err1:21:${r20.contentHash}`, provenance: { ...r20.provenance, actionId: actionOf(21) },
+    correction: { note: 'One more', previousRevision: 20, previousRevisionToken: r20.revisionToken } };
   const summary = await db.read(`${REVIEWS}/summaries/${REVIEW_DATE}`);
   assert.equal(await db.patch(REVIEWS, { [`days/${REVIEW_DATE}`]: forged, [`revisions/${REVIEW_DATE}/r21`]: forged,
-    [`summaries/${REVIEW_DATE}`]: { ...summary, revision: 21, revisionToken: forged.revisionToken } }, as), false, 'r21 is refused');
+    [`summaries/${REVIEW_DATE}`]: { ...summary, revision: 21, revisionToken: forged.revisionToken } }, reviewToken({ actionId: actionOf(21) })), false, 'r21 is refused');
 });
 
 test('TASK-075: a maximal model review (every count and text cap reached, Unicode) commits through the real rules', async () => {
