@@ -4335,6 +4335,48 @@ noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale
   (governed ?v= group; change with the next token move). The "Another device already logged that time" toast wording
   (rc2 review N-3) is unchanged.
 
+### TASK-081 - F-066x: Focus Exit pressed right after the device wakes past the planned work end credits the sleep
+status: codex
+owner: claude2 (implementation sub-agent on account 2)
+source: orchestrator-planned follow-up from independent reviews, under the owner's continuous-engineering directive
+  (2026-12-09/10, 2026-12-12); neither an approved BUILD_QUEUE item nor an owner-direct instruction (same sourcing as
+  TASK-073/079/080). Finding: TASK-069 re-review (D:/ChronaSenseQualificationEvidence/20261211-rereview-069/
+  REVIEW_REPORT.md §5 "side observation") and 20261212-rereview-069c N-1, logged as F-066x ("X4 Exit race after resume").
+priority: P1 (time mis-sized: a 25-minute session logged as 40 minutes, a night's sleep logged as 10 hours of Focus work)
+depends-on: none (branch task-081-exit-race from origin/main 4bdc9e7, RC3 live).
+context:
+  Red zone (Focus timer accounting, entry duration): gate `approved`. The Focus producer counts its phase down one second
+  per `setInterval` tick (`tickFocusProducer`), and a suspended device (lid closed, phone asleep, throttled tab) does not
+  tick and is not re-synced to the clock on waking. `endWorkSession` and the reload restore always end a work session at
+  its planned end (`focusStartTime + pomodoroWorkMin`), but `confirmExitFocus` logged the work entry up to the press. So
+  Exit on waking past the planned end logged `[start, press]`: reproduced on 4bdc9e7, both roles, `[50,90]` for a
+  25-minute session started at 50 and Exit at 90; `[50,650]` (a 10-hour entry) for Exit at 650. A reload at the same
+  moment logs `[50,75]`, so the same history gave two different durations.
+objective:
+  Focus Exit during a work phase logs the work entry ending at the earlier of the press and the planned end, the same
+  entry `endWorkSession` writes. Exit before the planned end is unchanged.
+files:
+  focus-mode.js `confirmExitFocus` (+ www mirror); index.html `?v=` token for focus-mode.js (+ www mirror);
+  tests/accounting-stale-command.spec.js (+1 case x2 roles); .github/workflows/ci.yml (MANDATORY_COUNT, release pins);
+  CHANGELOG.md, TEST_REPORT.md. No change to storage.js, timer-command.js, accounting-command.js, rules, auth or entry
+  schema. No DECISIONS entry unless review asks (#61 is the next free number; #56-#58, #60 held by release-er1).
+acceptance:
+  - [ ] Exit pressed right after waking past the planned work end (25-minute session started at 50, Exit at 90) logs
+        exactly `[50,75]`, server and device, once; the timer stops; nothing blocks.
+  - [ ] Overnight: a session started at 100, Exit at 700, logs exactly `[100,125]`.
+  - [ ] Exit before the planned end still logs up to the press (`[710,720]`); heartbeat key cleared (Hard Rule 4).
+  - [ ] X4 exit/skip/start/enter unchanged and green, both roles.
+  - [ ] New test red on 4bdc9e7 (M2_RUNTIME_REF=4bdc9e7), green after.
+constraints:
+  - Hard Rules intact: `_stopHeartbeat` on every clean exit incl. `confirmExitFocus` (4), `doPing` device guard (7),
+    INIT restore order (8); entries written by 4bdc9e7 are read unchanged.
+  - Never lose, duplicate or resize logged time other than the defect; never discard uncertain work.
+  - Never push to main, deploy, change rules, or touch production / real accounts. Test data only.
+verification:
+  - npm test, lint, mandatory suite + judge (MANDATORY_COUNT 773 -> 775), cross-device acceptance (5 gates, 0 gaps),
+    truthful startup, wider suite vs baseline, owner matrix for affected paths, www parity, release pins; hosted CI.
+    Evidence: D:/ChronaSenseQualificationEvidence/20261213-task081/BUILD_EVIDENCE.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

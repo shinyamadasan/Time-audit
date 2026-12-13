@@ -1277,8 +1277,13 @@ async function confirmExitFocus() {
   if (!frame.focus) {
     stopFocusMusic(); focusModeOn = false; document.getElementById('focus-overlay').classList.remove('open'); return true;
   }
-  const at = Date.now(), entry = frame.focus.pomodoroPhase === 'work' && frame.focus.focusStartTime
-    ? focusEntry(frame.focus.focusStartTime, at, frame) : null;
+  // TASK-081 (F-066x): a work session ends at its planned end on every path (ticker, endWorkSession, reload restore).
+  // The producer counts down per tick, so a device that slept past that end has not ended it yet; Exit pressed on
+  // waking must not credit the sleep as Focus work. Capped, the entry is the one endWorkSession would write.
+  const at = Date.now(), focus = frame.focus;
+  const plannedEnd = focus.focusStartTime + focus.pomodoroWorkMin * 60000;
+  const entry = focus.pomodoroPhase === 'work' && focus.focusStartTime
+    ? focusEntry(focus.focusStartTime, Number.isFinite(plannedEnd) ? Math.min(at, plannedEnd) : at, frame) : null;
   const effects = focusCompletionEffects(frame.focus, entry, false);
   const accepted = await stageAccountingChange('focus-exit', draft => {
     draftFocusEntry(draft, entry); draft.focus = null; draftStoppedTimer(draft, draft.intervalMin);

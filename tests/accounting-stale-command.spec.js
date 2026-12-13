@@ -1950,6 +1950,44 @@ for (const role of [
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Peer work', s: 40, e: 55 }, { a: 'Writing', s: 45, e: 60 }]);
   });
 
+  // TASK-081 (F-066x, "Exit race after resume"; TASK-069 re-review side observation, 069c N-1). The Focus producer counts
+  // its phase down one second per interval tick, and a suspended device (lid closed, phone asleep, throttled tab) does not
+  // tick. Exit pressed right after the device wakes past the planned work end logged the work entry up to the press, so
+  // the sleep was credited as Focus work: [50,90] for a 25-minute session, a 10-hour entry after a night asleep. Every
+  // other path ends a work session at its planned end (the ticker, endWorkSession, the reload restore), so Exit now does
+  // too. The page clock here jumps while real time does not, exactly what a wake looks like to the producer.
+  test('F-066x: Exit pressed right after the device wakes past the planned work end logs the planned session, not the sleep', async ({ page }) => {
+    const uid = id('f066x'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    await at(page, 50);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.mode).toBe('focus');
+    await at(page, 90);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50, e: 75 }]);
+    await nothingBlocks(page, world, uid);
+    // Overnight: a session started at 100 and Exit pressed on waking 10 hours later.
+    await at(page, 100);
+    expect(await act(page, () => startPomodoro({ task: 'Deep work' }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('work');
+    await at(page, 700);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50, e: 75 }, { a: 'Deep work', s: 100, e: 125 }]);
+    await nothingBlocks(page, world, uid);
+    // Exit before the planned end still logs up to the press, and a later ordinary block logs normally.
+    await at(page, 710);
+    expect(await act(page, () => startPomodoro({ task: 'Deep work' }))).toBe(true);
+    await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('work');
+    await at(page, 720);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50, e: 75 }, { a: 'Deep work', s: 100, e: 125 },
+      { a: 'Deep work', s: 710, e: 720 }]);
+    expect(await act(page, () => localStorage.getItem(accountLocalKey('ta3-heartbeat-ts', roomCode)))).toBe(null);
+    noDupes(await clockRows(world, uid));
+  });
+
   // SF-B: the same shape for an ordinary staged idle start (Switch from idle) stays held and non-blocking, and says the
   // time changed on another device, not that this device's clock was behind.
   test('SF-B: an idle Switch pressed offline, refused at send time only because a peer entry landed, is held as changed on another device', async ({ page }) => {
