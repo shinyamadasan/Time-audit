@@ -148,7 +148,10 @@ async function historyTaskKey(identity, { domain, nowMs, parameters }) {
 }
 
 /** Newest-first page of one series: every task reviewed under it on each date. Whole dates only (a date's entries are
- *  never split across pages), stopping once `limit` entries are reached; a date holds at most LIMITS.tasks entries. */
+ *  never split across pages): a date that would take the page past `limit` starts the next page instead, so a page holds
+ *  at most `limit` entries. The one exception is the page's first non-empty date, which is always included whole so the
+ *  cursor always advances: when that date alone holds more than `limit` entries the page is that date only, and it is
+ *  still at most LIMITS.tasks (30) entries, because a date holds at most one entry per reviewed task. */
 export function seriesHistoryPage({ seriesKey, index, limit, beforeDate }) {
   const source = object(index) ? index : {};
   const dates = Object.keys(source).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && (!beforeDate || date < beforeDate)).sort().reverse();
@@ -156,14 +159,18 @@ export function seriesHistoryPage({ seriesKey, index, limit, beforeDate }) {
   let used = 0;
   for (const date of dates) {
     if (entries.length >= limit) break;
-    used++;
     const members = source[date];
-    if (!object(members)) continue;
-    for (const taskKey of Object.keys(members).sort()) {
-      const raw = members[taskKey];
-      if (!object(raw) || !Number.isSafeInteger(raw.revision) || typeof raw.status !== 'string') continue;
-      entries.push({ date, taskKey, revision: raw.revision, status: raw.status, itemId: typeof raw.itemId === 'string' ? raw.itemId : null });
+    const dated = [];
+    if (object(members)) {
+      for (const taskKey of Object.keys(members).sort()) {
+        const raw = members[taskKey];
+        if (!object(raw) || !Number.isSafeInteger(raw.revision) || typeof raw.status !== 'string') continue;
+        dated.push({ date, taskKey, revision: raw.revision, status: raw.status, itemId: typeof raw.itemId === 'string' ? raw.itemId : null });
+      }
     }
+    if (entries.length > 0 && entries.length + dated.length > limit) break; // S1: never past `limit` but for the first date
+    used++;
+    entries.push(...dated);
   }
   // The read asked for limit + 1 dates: more dates than were used, or a full read, means older dates may remain.
   return { seriesKey, entries, nextBeforeDate: used && (used < dates.length || dates.length > limit) ? dates[used - 1] : null };

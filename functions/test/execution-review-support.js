@@ -80,6 +80,8 @@ function judge(before, after, patch, { actionId, date }) {
   }
   if (!head || head.date !== date || head.provenance?.actionId !== actionId) return false;
   if (head.revision !== (old ? old.revision + 1 : 1)) return false; // reviewRevisionNext
+  // TASK-075 rework MF-2: one action ID writes at most ONE revision; a head it already wrote is never advanced by it.
+  if (old && old.provenance?.actionId === actionId) return false;
   if (old && (head.createdAt !== old.createdAt || head.correction?.previousRevision !== old.revision
     || head.correction?.previousRevisionToken !== old.revisionToken)) return false;
   if (!old && head.correction) return false;
@@ -99,7 +101,8 @@ function judge(before, after, patch, { actionId, date }) {
 /**
  * @param {{rooms?:object, reviews?:object, hooks?:object}} [options] rooms: { [uid]: room overrides }; reviews: { [uid]: node }
  * hooks: beforePatch(api, uid), afterPatch(api, uid) — throw to lose the response — failPatch (no write, transport),
- *        failHeadRead(n) — the n-th head read (1-based) throws a transport error.
+ *        failHeadRead(n) — the n-th head read (1-based) throws a transport error; failRevisionsRead — every
+ *        revision-list read throws a transport error.
  */
 export function reviewDomain({ rooms = {}, reviews = {}, hooks = {} } = {}) {
   const roomOf = uid => (rooms[uid] ??= {});
@@ -134,6 +137,7 @@ export function reviewDomain({ rooms = {}, reviews = {}, hooks = {} } = {}) {
     },
     async readExecutionReviewRevisions(identity, date) {
       calls.push(['revisions', date]);
+      if (hooks.failRevisionsRead) throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable', { reason: 'domain-review-revisions-read-network' });
       return clone(getAt(nodes[uidOf(identity)], ['revisions', date]));
     },
     async readExecutionReviewSummaries(identity, fromDate, toDate) {
