@@ -8,9 +8,11 @@ export const RESOURCE = `${ISSUER}/mcp`;
 export const READ_SCOPE = 'chronasense:read';
 export const WRITE_SCOPE = 'chronasense:brain-dump.write';
 export const PLAN_WRITE_SCOPE = 'chronasense:plan.write';
+/** TASK-077 (DECISIONS #58, audit D1): saving or correcting an approved Execution Review needs its own narrow scope. */
+export const REVIEW_WRITE_SCOPE = 'chronasense:review.write';
 export const OFFLINE_ACCESS_SCOPE = 'offline_access';
 /** Every scope this resource knows. A write tool requires read plus exactly its own write scope. */
-export const KNOWN_SCOPES = Object.freeze([READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, OFFLINE_ACCESS_SCOPE]);
+export const KNOWN_SCOPES = Object.freeze([READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, REVIEW_WRITE_SCOPE, OFFLINE_ACCESS_SCOPE]);
 const RESOURCE_METADATA = `${ISSUER}/.well-known/oauth-protected-resource/mcp`;
 const SCHEMES = [{ type: 'oauth2', scopes: [READ_SCOPE] }];
 const writeSchemes = scope => [{ type: 'oauth2', scopes: [READ_SCOPE, scope] }];
@@ -138,6 +140,139 @@ function unknownWriteResult(spec, parameters, code) {
     text: `${code}: The ${spec.noun} may already ${spec.revised ? 'be applied' : 'exist'}. Retry with the same actionId, capturedAt and ${fields}. Keep the actionId unchanged.` }], isError: true };
 }
 
+// ── TASK-077: Execution Review Log tools (backend contract: functions/README.md "Execution Review Log", DECISIONS #58) ──
+// The schemas mirror the TASK-074 model's shapes and caps (functions/shared/execution-review-model.js LIMITS) so a
+// malformed review is refused before it is signed; the backend model stays the authority and re-validates everything.
+// No transform anywhere: user text reaches the backend VERBATIM (never trimmed or rewritten).
+const REVIEW_LIMITS = Object.freeze({ tasks: 30, unplanned: 20, listItems: 10, reflection: 2000, aiSummary: 2000, userReason: 600,
+  interpretation: 600, correctionNote: 600, shortText: 300, title: 200, otherLabel: 60, chainedItemId: 1024, unknownItems: 120,
+  minutes: 1440, historyEntries: 30, rootCauses: 10 });
+const REVIEW_STATUSES = ['completed', 'partial', 'missed', 'intentionally_deferred', 'canceled', 'unknown'];
+const ROOT_CAUSES = ['sleep_recovery', 'distraction', 'competing_priorities', 'interruption', 'unrealistic_planning',
+  'unclear_next_action', 'missing_dependency', 'procrastination_avoidance', 'illness', 'other_unknown'];
+const REVIEW_REVISION = /^err1:[1-9]\d{0,2}:[A-Za-z0-9_-]{43}$/;
+const TASK_KEY = /^tk1_[A-Za-z0-9_-]{43}$/;
+const UNPLANNED_ID = /^u1_[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const OFFSET_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+// Not reported = null or omitted; whitespace-only text, control characters (other than tab/newline/CR) and lone
+// surrogates are refused, exactly as the model refuses them.
+const BAD_TEXT = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const reviewText = max => z.string().min(1).max(max).refine(value => /\S/.test(value) && !BAD_TEXT.test(value), 'Text must not be blank or contain control characters.');
+const optionalText = max => reviewText(max).nullable().optional();
+const isCalendarDate = value => {
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+const reviewDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(isCalendarDate, 'Must be a real calendar date (YYYY-MM-DD).');
+const minutesField = z.number().int().min(0).max(REVIEW_LIMITS.minutes).nullable().optional();
+const planItemId = z.string().min(1).max(REVIEW_LIMITS.chainedItemId).refine(value => !/[\u0000-\u001F\u007F]/.test(value) && !BAD_TEXT.test(value), 'Invalid plan item id.');
+const planStore = z.enum(['calendar', 'legacy', 'operational']);
+const rootCauses = z.array(z.enum(ROOT_CAUSES)).max(REVIEW_LIMITS.rootCauses).nullable().optional();
+const occurrence = z.strictObject({ store: planStore, targetId: z.string().min(1).max(500), itemId: planItemId, planDate: reviewDate });
+const reviewTask = z.strictObject({ occurrence, seriesKey: z.string().min(1).max(200).nullable().optional(), status: z.enum(REVIEW_STATUSES),
+  scheduledOutcome: optionalText(REVIEW_LIMITS.shortText), plannedMinutes: minutesField, actualMinutes: minutesField,
+  userReason: optionalText(REVIEW_LIMITS.userReason), rootCauses, otherLabel: optionalText(REVIEW_LIMITS.otherLabel),
+  correctiveAction: optionalText(REVIEW_LIMITS.shortText),
+  disposition: z.strictObject({ kind: z.enum(['rescheduled', 'carried_over', 'kept_open', 'dropped', 'delegated', 'none']),
+    note: optionalText(REVIEW_LIMITS.shortText) }).nullable().optional() });
+const shortList = z.array(reviewText(REVIEW_LIMITS.shortText)).max(REVIEW_LIMITS.listItems).nullable().optional();
+const reviewFacts = z.strictObject({
+  sleep: z.strictObject({
+    plannedBedtime: z.strictObject({ localTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), dayOffset: z.union([z.literal(0), z.literal(1)]) }).nullable().optional(),
+    actualBedtimeAt: z.string().max(40).regex(OFFSET_INSTANT).nullable().optional(),
+    actualWakeAt: z.string().max(40).regex(OFFSET_INSTANT).nullable().optional() }).nullable().optional(),
+  wakeToPriority: z.strictObject({ minutes: z.number().int().min(0).max(REVIEW_LIMITS.minutes), basis: z.enum(['user_reported', 'tracked']) }).nullable().optional(),
+  mainPriority: z.strictObject({ ref: z.strictObject({ store: planStore, targetId: z.string().min(1).max(500), itemId: planItemId }).nullable().optional(),
+    title: optionalText(REVIEW_LIMITS.title), status: z.enum(REVIEW_STATUSES), note: optionalText(REVIEW_LIMITS.shortText) }).nullable().optional(),
+  reflection: optionalText(REVIEW_LIMITS.reflection),
+  obstacles: shortList,
+  correctiveActions: shortList,
+  completeness: z.enum(['complete', 'partial']).nullable().optional(),
+  tasks: z.array(reviewTask).max(REVIEW_LIMITS.tasks),
+  unplanned: z.array(z.strictObject({ id: z.string().regex(UNPLANNED_ID), title: reviewText(REVIEW_LIMITS.title), actualMinutes: minutesField,
+    note: optionalText(REVIEW_LIMITS.shortText) })).max(REVIEW_LIMITS.unplanned),
+  unknownItemIds: z.array(planItemId).max(REVIEW_LIMITS.unknownItems).nullable().optional(),
+});
+const reviewAi = z.strictObject({ summary: optionalText(REVIEW_LIMITS.aiSummary),
+  taskInterpretations: z.array(z.strictObject({ itemId: planItemId, suggestedRootCauses: rootCauses,
+    interpretation: optionalText(REVIEW_LIMITS.interpretation) })).max(REVIEW_LIMITS.tasks).nullable().optional(),
+  recommendations: shortList });
+const reviewBody = z.strictObject({ facts: reviewFacts, ai: reviewAi.nullable().optional() });
+const approvalInput = z.strictObject({ approvedByUser: z.literal(true), approvedVia: z.literal('conversation') });
+const reviewSaveParameters = z.strictObject({ date: reviewDate, review: reviewBody, approval: approvalInput });
+const reviewCorrectParameters = reviewSaveParameters.extend({ correctionNote: reviewText(REVIEW_LIMITS.correctionNote) });
+
+const reviewCommandResult = kind => output(kind, z.strictObject({ actionId: z.string(), date: z.string(), revision: z.number().int(),
+  revisionToken: z.string(), reviewState: z.enum(['incomplete', 'complete']), changed: z.boolean(), previousRevision: z.number().int().nullable(),
+  supersededBy: z.strictObject({ revision: z.number().int(), revisionToken: z.string() }).optional(),
+  coverage: z.strictObject({ planItemCount: z.number().int(), reviewedCount: z.number().int(), unreviewedItemIds: z.array(z.string()),
+    planDisagreements: z.array(z.strictObject({ itemId: z.string(), plan: z.string(), review: z.string() })) }),
+  taskKeys: z.array(z.strictObject({ itemId: z.string(), taskKey: z.string() })), idempotentReplay: z.boolean() }));
+/** The unknown-outcome answer for a review write. It never echoes the review back (no review text in an error; the
+ *  caller still holds the exact parameters it sent) — it names the fields to keep unchanged and the readback to verify. */
+const reviewUnknownWrite = revised => z.strictObject({ outcome: z.literal('unknown'), code: z.enum(['PENDING_UNKNOWN', 'RETRYABLE_TRANSPORT']),
+  mayHaveCommitted: z.literal(true), retry: z.strictObject({ actionId: z.string(), capturedAt: z.string(),
+    ...(revised ? { expectedRevision: z.string() } : {}), date: z.string(), sameParameters: z.literal(true), newActionIdAllowed: z.literal(false) }),
+  verify: z.strictObject({ tool: z.literal('get_execution_review'), date: z.string() }) });
+
+const REVIEW_DATE_RULES = ' The date is the explicit waking day (YYYY-MM-DD) in the account timezone (Asia/Manila), never assumed to be "today": waking day D runs from the wake-up that starts D to the bedtime that ends it, even after midnight — D owns its wake and the bedtime that ends it, so a 01:20 bedtime on D+1 belongs to D, and if the user has not slept yet the waking day is still the previous calendar date. actualWakeAt and actualBedtimeAt are ISO-8601 instants with an explicit offset (e.g. 2026-12-12T07:05:00+08:00).';
+const REVIEW_FACT_RULES = ' Each reviewed task names its occurrence { store, targetId, itemId, planDate = date } exactly as get_plan returned that day\'s plan. Never infer that an unchecked or unmentioned task was missed: when the user did not say, use status unknown (or list it in facts.unknownItemIds); tasks not mentioned at all stay unreviewed. facts hold only what the user stated or confirmed: userReason is the user\'s own words verbatim (never paraphrased), rootCauses only causes the user confirmed. Your interpretation, suggested causes and recommendations go in ai, never in facts.';
+const REVIEW_RETRY_RULES = ' An unknown outcome (PENDING_UNKNOWN or RETRYABLE_TRANSPORT) may already be committed: retry with the SAME actionId, capturedAt%REV% and identical parameters — never resubmit it as a new actionId — then verify by reading get_execution_review for that date. There is no delete.';
+
+export const REVIEW_READ_TOOLS = Object.freeze({
+  get_execution_review: { title: 'Get Execution Review', description: 'Read the approved execution review of ONE explicit waking day (YYYY-MM-DD, account timezone; never assumed to be today). state is missing (no review saved), incomplete or complete (computed: a day declared complete with an unreviewed plan item is still incomplete). A field the user did not report is null and listed in unknownFields: treat it as unknown, never as missed. includeRevisions "list" adds the correction history (revision, token, time, note). appDayReview is the app\'s own Day Review for that date, read-only and never part of the execution review. Use the returned revisionToken as expectedRevision for execution_review_correct.',
+    inputSchema: z.strictObject({ date: reviewDate, includeRevisions: z.enum(['none', 'list']).optional() }),
+    outputSchema: output('get_execution_review', z.strictObject({ date: z.string(), state: z.enum(['missing', 'incomplete', 'complete']),
+      review: z.looseObject({ revision: z.number().int(), revisionToken: z.string() }).nullable(), unknownFields: z.array(z.string()),
+      revisions: z.array(z.looseObject({ revision: z.number().int(), revisionToken: z.string() })).optional(),
+      appDayReview: z.looseObject({ state: z.string() }) })) },
+  get_execution_reviews: { title: 'Get Execution Reviews', description: 'Read the review summaries of an explicit inclusive date range of at most 31 waking days (fromDate and toDate, YYYY-MM-DD). Every date is named: a day with no saved review is missing (not reviewed — never a failed or missed day), and missingDates, incompleteDates, completeDates and unreadableDates list them.',
+    inputSchema: z.strictObject({ fromDate: reviewDate, toDate: reviewDate }),
+    outputSchema: output('get_execution_reviews', z.looseObject({ fromDate: z.string(), toDate: z.string(),
+      days: z.array(z.looseObject({ date: z.string() })), missingDates: z.array(z.string()), incompleteDates: z.array(z.string()),
+      completeDates: z.array(z.string()), unreadableDates: z.array(z.string()) })) },
+  get_task_review_history: { title: 'Get Task Review History', description: 'Read how ONE task went across reviewed days, newest first; occurrences survive later edits, moves and deletions. Name exactly one of: taskKey (from a save result or a review), itemId (a plan item id, optionally with its exact plan target), or seriesKey (a user-approved recurring slug). limit is 1-30 (default 30); for older entries pass the returned nextBeforeDate as beforeDate.',
+    inputSchema: z.union([
+      z.strictObject({ taskKey: z.string().regex(TASK_KEY), limit: z.number().int().min(1).max(REVIEW_LIMITS.historyEntries).optional(), beforeDate: reviewDate.optional() }),
+      z.strictObject({ itemId: planItemId, target: targetInput.optional(), limit: z.number().int().min(1).max(REVIEW_LIMITS.historyEntries).optional(), beforeDate: reviewDate.optional() }),
+      z.strictObject({ seriesKey: z.string().min(1).max(200), limit: z.number().int().min(1).max(REVIEW_LIMITS.historyEntries).optional(), beforeDate: reviewDate.optional() }),
+    ]),
+    outputSchema: output('get_task_review_history', z.looseObject({ taskKey: z.string().optional(), seriesKey: z.string().optional(),
+      entries: z.array(z.looseObject({ date: z.string(), revision: z.number().int(), status: z.string() })), nextBeforeDate: z.string().nullable() })) },
+});
+
+export const REVIEW_WRITE_TOOLS = Object.freeze({
+  execution_review_save: { scope: REVIEW_WRITE_SCOPE, noun: 'execution review', title: 'Save an approved daily execution review',
+    description: 'Save the FIRST execution review of one waking day as ONE batch (sleep, main priority, every reviewed task, unplanned work, reflection — all in this one call). Save only after the user has explicitly approved this exact prepared review in the conversation: show it to them first; approval.approvedByUser true records that approval and must never be sent without it.'
+      + REVIEW_DATE_RULES + REVIEW_FACT_RULES
+      + ' If a review already exists for the date (CONFLICT), do not save again: read it with get_execution_review and use execution_review_correct.'
+      + REVIEW_RETRY_RULES.replace('%REV%', ''),
+    inputSchema: reviewSaveParameters.extend({ actionId: z.string().regex(ACTION_ID), capturedAt: z.string().regex(CAPTURED_AT) }),
+    parameters: ({ actionId: _actionId, capturedAt: _capturedAt, ...rest }) => rest,
+    outputSchema: z.union([reviewCommandResult('execution_review_save'), reviewUnknownWrite(false)]) },
+  execution_review_correct: { scope: REVIEW_WRITE_SCOPE, noun: 'execution review correction', title: 'Correct a saved execution review', revised: true,
+    description: 'Correct the saved execution review of one waking day. A correction replaces the WHOLE day review: send the complete corrected review (not only the changed part) plus a correctionNote saying what changed and why; it becomes the next revision and earlier revisions stay in the history. Show the user the change and get their explicit approval first. expectedRevision is the revisionToken from the latest get_execution_review (or from a save/correct result; if that result has supersededBy, read the day again first). STALE_REVISION means the review changed since that read: read it again, re-confirm with the user, then correct with a NEW actionId.'
+      + REVIEW_DATE_RULES + REVIEW_FACT_RULES + REVIEW_RETRY_RULES.replace('%REV%', ', expectedRevision'),
+    inputSchema: reviewCorrectParameters.extend({ actionId: z.string().regex(ACTION_ID), capturedAt: z.string().regex(CAPTURED_AT),
+      expectedRevision: z.string().regex(REVIEW_REVISION) }),
+    parameters: ({ actionId: _actionId, capturedAt: _capturedAt, expectedRevision: _expectedRevision, ...rest }) => rest,
+    outputSchema: z.union([reviewCommandResult('execution_review_correct'), reviewUnknownWrite(true)]) },
+});
+
+function reviewUnknownResult(spec, parameters, code) {
+  const result = { outcome: 'unknown', code, mayHaveCommitted: true,
+    retry: { actionId: parameters.actionId, capturedAt: parameters.capturedAt,
+      ...(spec.revised ? { expectedRevision: parameters.expectedRevision } : {}),
+      date: parameters.date, sameParameters: true, newActionIdAllowed: false },
+    verify: { tool: 'get_execution_review', date: parameters.date } };
+  return { structuredContent: result, content: [{ type: 'text',
+    text: `${code}: The ${spec.noun} for ${parameters.date} may already be saved. Retry with the same actionId, capturedAt${spec.revised ? ', expectedRevision' : ''} and the identical date, review, approval${spec.revised ? ' and correctionNote' : ''}; never a new actionId. Then verify with get_execution_review for ${parameters.date}.` }], isError: true };
+}
+
+const ALL_READ_TOOLS = Object.freeze({ ...READ_TOOLS, ...REVIEW_READ_TOOLS });
+const ALL_WRITE_TOOLS = Object.freeze({ ...WRITE_TOOLS, ...REVIEW_WRITE_TOOLS });
+
 const SUBJECT = /^[\x21-\x2b\x2d-\x7e]{1,256}$/;
 
 /** TASK-029: the explicit allowlist — the owner, plus CHRONASENSE_SECOND_SUBJECT when it is set. A malformed owner,
@@ -187,7 +322,7 @@ async function actorRef(subject, cryptoImpl = globalThis.crypto) {
 
 export function createReadServer(env = {}, deps = {}, ctx = {}) {
   const server = new McpServer({ name: 'chronasense-private-reads', version: '1.0.0' });
-  for (const [kind, spec] of Object.entries(READ_TOOLS)) {
+  const registerRead = (kind, spec) => {
     server.registerTool(kind, { ...spec, _meta: { securitySchemes: SCHEMES }, annotations: ANNOTATIONS }, async parameters => {
       let identity;
       try { identity = requireReadContext(env, ctx, deps.nowSeconds); }
@@ -200,8 +335,8 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         return { content: [{ type: 'text', text: error?.code ? `${error.code}: ${error.message}` : 'ChronaSense data could not be read.' }], isError: true };
       }
     });
-  }
-  for (const [kind, spec] of Object.entries(WRITE_TOOLS)) {
+  };
+  const registerWrite = (kind, spec) => {
     const { scope, noun: _noun, parameters: toParameters, destructive = false, revised = false, ...definition } = spec;
     server.registerTool(kind, { ...definition, _meta: { securitySchemes: writeSchemes(scope) },
       annotations: { readOnlyHint: false, destructiveHint: destructive, openWorldHint: false } }, async parameters => {
@@ -218,13 +353,18 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
         return { structuredContent: response, content: [{ type: 'text', text: JSON.stringify(response) }] };
       } catch (error) {
         if (!DEFINITIVE_WRITE_CODES.has(error?.code)) {
-          return unknownWriteResult(spec, parameters, error?.code === 'RETRYABLE_TRANSPORT' ? error.code : 'PENDING_UNKNOWN');
+          return (scope === REVIEW_WRITE_SCOPE ? reviewUnknownResult : unknownWriteResult)(spec, parameters, error?.code === 'RETRYABLE_TRANSPORT' ? error.code : 'PENDING_UNKNOWN');
         }
         const details = error?.details ? ` ${JSON.stringify(error.details)}` : '';
         return { content: [{ type: 'text', text: error?.code ? `${error.code}: ${error.message}${details}` : `ChronaSense ${spec.noun} could not be ${revised ? 'applied' : 'created'}.` }], isError: true };
       }
     });
-  }
+  };
+  // The existing tools first, in their existing order (tools/list is unchanged for them); the review tools follow.
+  for (const [kind, spec] of Object.entries(READ_TOOLS)) registerRead(kind, spec);
+  for (const [kind, spec] of Object.entries(WRITE_TOOLS)) registerWrite(kind, spec);
+  for (const [kind, spec] of Object.entries(REVIEW_READ_TOOLS)) registerRead(kind, spec);
+  for (const [kind, spec] of Object.entries(REVIEW_WRITE_TOOLS)) registerWrite(kind, spec);
   return server;
 }
 
@@ -233,10 +373,61 @@ export function validateMcpRequestOrigin(request) {
     || originValidationResponse(request, localhostAllowedOrigins().concat(HOST));
 }
 
+/** Every MCP request keeps the original 8 KiB body cap — byte-for-byte the same behaviour (and the same 413) for every
+ *  existing tool and method. Only ONE JSON-RPC tools/call of a review write tool gets the larger cap, so a one-batch
+ *  review (TASK-074 LIMITS.inputBytes = 30 KiB canonical, plus room for a client that escapes non-ASCII text) fits. The
+ *  Worker's re-serialized command adds at most ~1 KiB, so the backend's 64 KiB request body is never exceeded
+ *  (action-client.js also refuses an over-size command before sending it). */
+export const MCP_MAX_REQUEST_BODY_BYTES = 8192;
+export const REVIEW_MAX_REQUEST_BODY_BYTES = 60 * 1024;
+
+async function readBodyPrefix(request, limit) {
+  const reader = request.body?.getReader();
+  if (!reader) return { bytes: new Uint8Array(), overflow: false };
+  const bytes = new Uint8Array(limit);
+  let length = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return { bytes: bytes.subarray(0, length), overflow: false };
+    if (length + value.length > limit) {
+      bytes.set(value.subarray(0, limit - length), length);
+      void reader.cancel().catch(() => {});
+      return { bytes, overflow: true };
+    }
+    bytes.set(value, length);
+    length += value.length;
+  }
+}
+
+const REVIEW_CALL_PREFIX = /"method"\s*:\s*"tools\/call"/;
+const REVIEW_CALL_NAME = /"name"\s*:\s*"execution_review_(?:save|correct)"/;
+
+/** The body cap for this request: the review cap only for a single tools/call naming a review write tool. */
+export async function requestBodyLimit(request) {
+  if (request.method.toUpperCase() !== 'POST') return MCP_MAX_REQUEST_BODY_BYTES;
+  const declared = Number(request.headers.get('Content-Length'));
+  if (request.headers.has('Content-Length') && Number.isFinite(declared) && declared <= MCP_MAX_REQUEST_BODY_BYTES) return MCP_MAX_REQUEST_BODY_BYTES;
+  let read;
+  try { read = await readBodyPrefix(request.clone(), REVIEW_MAX_REQUEST_BODY_BYTES); }
+  catch { return MCP_MAX_REQUEST_BODY_BYTES; }
+  if (!read.overflow && read.bytes.length <= MCP_MAX_REQUEST_BODY_BYTES) return MCP_MAX_REQUEST_BODY_BYTES;
+  const text = new TextDecoder().decode(read.bytes);
+  if (read.overflow) {
+    // Too large for any tool. Only the wording of the 413 depends on this: name the review cap to a review call.
+    return REVIEW_CALL_PREFIX.test(text) && REVIEW_CALL_NAME.test(text) ? REVIEW_MAX_REQUEST_BODY_BYTES : MCP_MAX_REQUEST_BODY_BYTES;
+  }
+  let message;
+  try { message = JSON.parse(text); } catch { return MCP_MAX_REQUEST_BODY_BYTES; }
+  return message && typeof message === 'object' && !Array.isArray(message) && message.method === 'tools/call'
+    && typeof message.params?.name === 'string' && Object.hasOwn(REVIEW_WRITE_TOOLS, message.params.name)
+    ? REVIEW_MAX_REQUEST_BODY_BYTES : MCP_MAX_REQUEST_BODY_BYTES;
+}
+
 export async function handleMcpRequest(request, env = {}, deps = {}, ctx = {}) {
   const rejected = validateMcpRequestOrigin(request);
   if (rejected) return rejected;
-  const handler = createMcpHandler(() => createReadServer(env, deps, ctx), { legacy: 'stateless', maxRequestBodySize: 8192 });
+  const maxRequestBodySize = await requestBodyLimit(request);
+  const handler = createMcpHandler(() => createReadServer(env, deps, ctx), { legacy: 'stateless', maxRequestBodySize });
   return exposeToolScopes(await handler.fetch(request));
 }
 
@@ -246,8 +437,8 @@ async function exposeToolScopes(response) {
   const original = await response.clone().text();
   let changed = false;
   const decorate = message => {
-    for (const tool of message?.result?.tools || []) if (Object.hasOwn(READ_TOOLS, tool.name) || Object.hasOwn(WRITE_TOOLS, tool.name)) {
-      tool.securitySchemes = Object.hasOwn(READ_TOOLS, tool.name) ? SCHEMES : writeSchemes(WRITE_TOOLS[tool.name].scope);
+    for (const tool of message?.result?.tools || []) if (Object.hasOwn(ALL_READ_TOOLS, tool.name) || Object.hasOwn(ALL_WRITE_TOOLS, tool.name)) {
+      tool.securitySchemes = Object.hasOwn(ALL_READ_TOOLS, tool.name) ? SCHEMES : writeSchemes(ALL_WRITE_TOOLS[tool.name].scope);
       changed = true;
     }
     return message;
