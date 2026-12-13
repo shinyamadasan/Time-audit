@@ -4448,6 +4448,21 @@ built: 99485fb (rules + tests), f00a41b (accounting-capability.js rulesSha256 re
   and bundle pins (36374911... / 31f25898...; rules 10c7f21f...). The audit assumed no served-file change (AT15); the only
   served byte is that never-compared constant. Rules deploy needs owner approval and should ship with/after that web build.
   Evidence: D:/ChronaSenseQualificationEvidence/20261213-task075/BUILD_EVIDENCE.md.
+rework 1 (review 2026-12-13 claude1, CHANGES REQUIRED; D:/ChronaSenseQualificationEvidence/20261213-review-075/):
+  - [x] MF-1: the revision copy is validated with the full regex-free head shape (closed, LIMITS-bounded); copy-only
+        tamper mutants prove reviewClosedShape and reviewSizeBound on the copy; comment and DECISIONS #57 corrected.
+  - [x] MF-2: new predicate reviewOneRevisionPerAction (when a head exists, its provenance.actionId !== the token's
+        action id), killed by its own mutant; revision-cap emulator case uses one action id per revision. TASK-076
+        contract checked: it never needs one token to advance a head twice.
+  - [x] SF-2: DECISIONS #57 deploy wording = rules from the same commit as the web build carrying the matching
+        accounting-capability.js rules pin. N1: 02-29 only in leap years. N2 declined (model has no monotonic clock),
+        N3/N4 recorded as known limits.
+  - OWNER ACCEPTANCE ITEM (SF-1, before the held merge): merging changes the served accounting-capability.js
+    (rulesSha256 constant, root + www/; no runtime effect), which moves the web/bundle pins. Audit sec. 12 named any
+    served-file change a stop-and-escalate condition; the owner must accept it explicitly. Pins now: web 4286eb7e...,
+    bundle f0d9998e..., rules c06c20ce....
+  built (rework): 5b5d275 (rules, tests, capability pin, DECISIONS #57), 1abe45c (CI pins).
+  Evidence: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/BUILD_EVIDENCE.md.
 gate: `approved` (red zone: rules/security).
 
 ### TASK-076 - Execution Review Log P0: Functions commands and queries

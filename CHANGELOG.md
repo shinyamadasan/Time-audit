@@ -7127,3 +7127,20 @@ deviations: parent-authorized bounded fixture correction and test timezone porta
   the unknown ids; maximal review with 120 unknown ids and a 1024-character carry chain; 3 new refused shapes.
   11a3ecf: `rulesSha256` -> 10c7f21f…. 7473a7e: CI pins rules 10c7f21f…, web 36374911…, bundle 31f25898….
 - Docs: TASKS.md TASK-075 (review), DECISIONS #57, CODEMAP (TASK-074 section, rules bullet). Stacked on TASK-074 73d29f2 (rebased from b7b969b).
+
+## TASK-075 Rework 1 · 2026-12-13 · review CHANGES REQUIRED (claude1; D:/ChronaSenseQualificationEvidence/20261213-review-075/)
+- 5b5d275 (rules, tests, capability pin, docs; no Functions, Worker or storage change):
+  - MF-1: `revisions/<d>/r<n>` is validated with the full regex-free `head()` shape (closed, LIMITS-bounded) instead
+    of top-level-only nested objects; the false builder comment is corrected. New emulator case (a copy with unknown
+    nested keys, oversize text, a 100 KB blob or an unknown coverage child beside a correct head is refused) and two
+    copy-only mutation attacks (reviewClosedShape, reviewSizeBound proven on the copy).
+  - MF-2: new named predicate `reviewOneRevisionPerAction` (when a head exists, its `provenance.actionId` must differ
+    from `auth.token.chronasenseActionId`), killed by its own mutant. The revision-cap emulator case uses one action
+    id per revision; the reviewRevisionNext mutation attack uses a second action, so it still isolates its predicate.
+  - N1: the head `$date` regex accepts 02-29 only in Gregorian leap years (emulator case: 2027-02-29 refused).
+  - DECISIONS #57: 18 predicates, copy shape, SF-2 deploy wording (rules from the same commit as the web build carrying
+    the matching capability pin), TASK-076 one-token-per-revision consequence, known limits 1 (deep-path advance),
+    4 (whole-head cap) and 5 (updatedAt). CODEMAP rules bullet.
+  - `accounting-capability.js` (root and www/) `rulesSha256` 10c7f21f… -> c06c20ce…; ci.yml RELEASE_RULES_SHA256.
+- 1abe45c: ci.yml RELEASE_WEB_TREE 4286eb7e…, RELEASE_BUNDLE_TREE f0d9998e… (D:/t/pins.mjs; reproduced at 1abe45c).
+- SF-1 (owner acceptance before the held merge): the served `accounting-capability.js` constant changes again.
