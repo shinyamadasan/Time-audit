@@ -135,7 +135,9 @@ claims bind the action ID and the date → readback. The rules are the compare-a
 exactly the previous + 1, so of two concurrent writes from the same revision exactly one commits.
 
 Result: `{ actionId, date, revision, revisionToken, reviewState, changed, previousRevision, coverage: { planItemCount,
-reviewedCount, unreviewedItemIds, planDisagreements }, taskKeys: [{ itemId, taskKey }] }`.
+reviewedCount, unreviewedItemIds, planDisagreements }, taskKeys: [{ itemId, taskKey }] }`, plus `supersededBy: { revision,
+revisionToken }` only when this action's revision was applied and a later revision has since replaced it (read that one
+before correcting again).
 
 | Outcome | Response |
 |---|---|
@@ -150,6 +152,7 @@ reviewedCount, unreviewedItemIds, planDisagreements }, taskKeys: [{ itemId, task
 | Invalid input (future date, unknown field, AI field in facts, bad occurrence, …) | `INVALID_INPUT` (`review-<reason>`, `details.field`) — before any receipt |
 | Write denied by the rules | `FORBIDDEN` (terminal) |
 | Outcome unknown (transport failure, unreadable readback) | `PENDING_UNKNOWN` (`review-outcome-unknown`): retry with the same `actionId` and parameters and a new `requestId`; the retry proves the outcome by readback (the head, or its immutable `r<n>` copy if it has moved on) and never writes twice |
+| Retry of an action that was applied, then superseded by another session's revision | applied (`idempotentReplay: true`), the result of **its** revision plus `supersededBy` — never `CONFLICT` / `STALE_REVISION`; if the revision list cannot be read, `PENDING_UNKNOWN` again |
 | A stored head that fails its own content hash | `CONFLICT` (`malformed-review-head`); never overwritten |
 
 Model refusals keep the model's code; their `reason` is `review-<model reason>` and `details.reason` the bare one.
@@ -161,7 +164,7 @@ Logs, receipts and errors carry codes, IDs and counts only — never review text
 |---|---|---|---|
 | `get_execution_review` | `{ date, includeRevisions?: "none" \| "list" }` | `{ date, state, review, unknownFields, revisions?, appDayReview }`; `state` is `missing`, `incomplete` or `complete` (computed: a declared-complete day with an unreviewed plan item is `incomplete`) | head + app Day Review (+ revisions) |
 | `get_execution_reviews` | `{ fromDate, toDate }` (inclusive, ≤ 31 days) | `{ days[], missingDates, incompleteDates, completeDates, unreadableDates }` — every date named; a day without a review is `missing`, never failed | one `summaries` key-range read |
-| `get_task_review_history` | exactly one of `{ taskKey }`, `{ itemId, target? }` (carry wrappers unwrapped; with `target` the stored item's `carriedFromId` is used), `{ seriesKey }`; plus `limit?` (1–30, default 30), `beforeDate?` (exclusive cursor) | `{ taskKey \| seriesKey, entries[] newest first, nextBeforeDate }` — occurrences survive reschedules and deletions | one index key-range read (`limitToLast: limit + 1`) |
+| `get_task_review_history` | exactly one of `{ taskKey }`, `{ itemId, target? }` (carry wrappers unwrapped; with `target` the stored item's `carriedFromId` is used), `{ seriesKey }`; plus `limit?` (1–30, default 30), `beforeDate?` (exclusive cursor) | `{ taskKey \| seriesKey, entries[] newest first, nextBeforeDate }` — occurrences survive reschedules and deletions. A page holds at most `limit` entries; a series page holds whole dates only, so its one exception is a first date that alone holds more than `limit` (returned whole, still ≤ 30) | one index key-range read (`limitToLast: limit + 1`) |
 
 `appDayReview` is the app's own Day Review (`rooms/uid_<uid>/reviews/<date>`) echoed **read-only** (`state`
 `present` / `absent` / `unreadable` / `unavailable` / `omitted`); it is never merged into or counted as the execution

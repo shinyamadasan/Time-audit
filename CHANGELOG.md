@@ -7043,3 +7043,23 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
     Functions boundary: N-a `canonicalAccountZone` (the account record's zone, spelled canonically, is what the model
     stores and hashes); N-c `inactiveUnknownItem` (a kept deleted/moved bulk-unknown id is NOT_FOUND with a clear
     message, details field at the caller's index + itemId + planState). +2 unit tests, +1 e2e case.
+
+## TASK-076 rework · 2026-12-12 · review M1 / S1 / N3 / N4 (implementer claude1; review by claude2: CHANGES REQUIRED)
+- M1 `functions/src/execution-review-action.js` step 3: on a takeover (`!claim.claimed`) whose head is another
+  revision, read `revisions/<date>` (bounded, ≤ 20 copies). A copy carrying this action ID and content hash proves the
+  action applied and was then superseded. It is answered applied with that revision's result plus
+  `supersededBy: { revision, revisionToken }` naming the current head, with no write (one action ID writes at most one
+  revision, TASK-075 rework MF-2). A failed or malformed read is `PENDING_UNKNOWN`, never a definitive CONFLICT or
+  STALE_REVISION. A first attempt never pays the read.
+- S1 `functions/src/execution-review-query.js` `seriesHistoryPage`: a date that would push the page past `limit` starts
+  the next page. The documented exception is a page's first non-empty date that alone holds more than `limit`; it is
+  returned whole so the cursor advances, and it is still ≤ 30.
+- N3: a comment on PATCH errors that leave the receipt `started` until the lease expires (fails closed). N4:
+  `inactiveUnknownItem` takes `parameters.review.facts.unknownItemIds ?? null` (the caller's list, so the caller's index).
+- Readback check (orchestrator note): the readback already recomputes the stored content's hash (`readHeadRecord`)
+  before `headMatches`, and the `r<n>` copy is written with the same `headToWire(head)` as the head.
+- Tests: +3 M1 unit tests (save found / never-written / unreadable; correct found / not found / unreadable), +1 MF-2
+  case in the rules double (`execution-review-support.js` refuses an action advancing a head it wrote, plus a
+  `failRevisionsRead` hook), +1 S1 unit test, +1 real-rules e2e (M1 save, including the unreadable-list case).
+- Docs: functions/README.md (result `supersededBy`, the retry row, the history page cap); DECISIONS #58 (outcome
+  proof, history page cap).
