@@ -5416,3 +5416,22 @@ result:
 - Pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged; the same method reproduces 3d14ece's ci.yml pins.
 - Hosted CI 49059980842 (workflow_dispatch, 62b1307): success, 16/16 jobs.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task079/BUILD_EVIDENCE.md.
+
+## TASK-081 · 2026-12-13 · F-066x: Focus Exit right after waking past the planned work end
+- Red (M2_RUNTIME_REF=4bdc9e7): the new case fails on both roles: a 25-minute session started at 50, Exit at 90 logs
+  `[50,90]` (expected `[50,75]`). Probe: Exit at 650 logs `[50,650]` (a 10-hour entry).
+- After: new case x2 roles + X4 exit/skip/start/enter x2 roles: 10/10.
+- Mandatory (775 = 773 + 2, 18 specs, 3 workers): 775/775 in 18.2 min, judge "expected exactly 775 passing tests: PASS".
+- Truthful startup 7/7 (judge PASS); judge self-test pass; cross-device acceptance met, 0 blocking, gaps = 0.
+- Wider (75 files, 2 workers): 883 pass, 229 fail. Exactly the TASK-079 failure set (0 new, 0 fixed): 225 baseline + 2
+  history-only (MV3 fixture) + the 2 port-51739 specs (this PC's HUD listener).
+- Owner matrix vs 4bdc9e7 (TASK-079 matrix with PROD = 4bdc9e7, plus Focus probes), phone and PC: U1 entries written by
+  4bdc9e7 byte-identical on this build, after rollback and roll forward, no recovery modal; U2/U3 offline Quick Saves
+  applied exactly once across upgrade / rollback; M1 mixed devices; M2 clock +10 min; F1 Focus entries written by
+  4bdc9e7 (including its uncapped `[20,60]` Exit) byte-identical across upgrade and rollback, this build's Exit capped
+  `[70,95]`, heartbeat key cleared; F2 an offline Exit captured by this build applies once, capped `[0,25]`, after a
+  rollback to 4bdc9e7; F3 an offline Exit captured by 4bdc9e7 applies once as captured (`[0,40]`, never rewritten),
+  nothing blocks: 14/14.
+- npm test exit 0 (2,724 tests: 2,723 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK.
+- Pins: web 2cfdaa5b…, bundle 56f70a4c…, rules 93f0a774… unchanged; the same method reproduces 4bdc9e7's pins.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task081/BUILD_EVIDENCE.md.

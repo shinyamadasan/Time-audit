@@ -4336,7 +4336,7 @@ noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale
   (rc2 review N-3) is unchanged.
 
 ### TASK-081 - F-066x: Focus Exit pressed right after the device wakes past the planned work end credits the sleep
-status: codex
+status: review
 owner: claude2 (implementation sub-agent on account 2)
 source: orchestrator-planned follow-up from independent reviews, under the owner's continuous-engineering directive
   (2026-12-09/10, 2026-12-12); neither an approved BUILD_QUEUE item nor an owner-direct instruction (same sourcing as
@@ -4361,12 +4361,12 @@ files:
   CHANGELOG.md, TEST_REPORT.md. No change to storage.js, timer-command.js, accounting-command.js, rules, auth or entry
   schema. No DECISIONS entry unless review asks (#61 is the next free number; #56-#58, #60 held by release-er1).
 acceptance:
-  - [ ] Exit pressed right after waking past the planned work end (25-minute session started at 50, Exit at 90) logs
+  - [x] Exit pressed right after waking past the planned work end (25-minute session started at 50, Exit at 90) logs
         exactly `[50,75]`, server and device, once; the timer stops; nothing blocks.
-  - [ ] Overnight: a session started at 100, Exit at 700, logs exactly `[100,125]`.
-  - [ ] Exit before the planned end still logs up to the press (`[710,720]`); heartbeat key cleared (Hard Rule 4).
-  - [ ] X4 exit/skip/start/enter unchanged and green, both roles.
-  - [ ] New test red on 4bdc9e7 (M2_RUNTIME_REF=4bdc9e7), green after.
+  - [x] Overnight: a session started at 100, Exit at 700, logs exactly `[100,125]`.
+  - [x] Exit before the planned end still logs up to the press (`[710,720]`); heartbeat key cleared (Hard Rule 4).
+  - [x] X4 exit/skip/start/enter unchanged and green, both roles.
+  - [x] New test red on 4bdc9e7 (M2_RUNTIME_REF=4bdc9e7), green after.
 constraints:
   - Hard Rules intact: `_stopHeartbeat` on every clean exit incl. `confirmExitFocus` (4), `doPing` device guard (7),
     INIT restore order (8); entries written by 4bdc9e7 are read unchanged.
@@ -4376,6 +4376,13 @@ verification:
   - npm test, lint, mandatory suite + judge (MANDATORY_COUNT 773 -> 775), cross-device acceptance (5 gates, 0 gaps),
     truthful startup, wider suite vs baseline, owner matrix for affected paths, www parity, release pins; hosted CI.
     Evidence: D:/ChronaSenseQualificationEvidence/20261213-task081/BUILD_EVIDENCE.md.
+
+built: 8ffbd8b (fix + test), pins + docs commit after. No DECISIONS entry (the fix aligns Exit with the existing
+  planned-end rule; #61 stays free). Matrix 14/14, mandatory 775/775, wider = TASK-079 failure set.
+noticed, not built: the producer countdown (alert, automatic break) still runs late after a suspend or an intensively
+  throttled hidden tab; it is not re-synced to the clock on waking. Accounting is unaffected now that Exit is capped.
+  Product note for review: minutes worked past the planned end are no longer credited by a late Exit, matching every
+  other end path.
 
 <!-- Paste new tasks above this line. -->
 
