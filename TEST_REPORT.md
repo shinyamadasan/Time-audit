@@ -5527,3 +5527,20 @@ result:
   - Rules CI set 160/160; tombstone and entry-reliability superseded runners exit 0; fence SDK 23/23.
   - Pins at 7473a7e: web 36374911…, bundle 31f25898…, rules 10c7f21f… (= ci.yml).
 - Hosted CI run 49042279106 (0a26795): success on attempt 2, all 16 jobs. Attempt 1 failed only daily-routines-ui.spec.js:337 (scheduled Focus linkage; ran at 23:58 UTC across the date boundary, card dated 2026-12-13); it passed in run 49040234827 and 3/3 locally on this head (daily-routines-337-local.log), and the rerun of the failed jobs passed.
+
+## TASK-075 Rework 1 · 2026-12-13 (5b5d275 + 1abe45c; one emulator suite at a time, TMP/TEMP=D:/t)
+Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
+- `check:firebase-rules` OK; firebase-rules.test.js 29/29.
+- TASK-075 emulator cases 9/9 (8 + the rework case).
+- Rules CI set (firebase-rules-emulator, task-completion, nudge, partner-plan-update, time-ack, verify-installed-rules):
+  161/161. Tombstone superseded runner exit 0 (4 listed, same as base); entry-reliability superseded runner exit 0
+  (5 listed, same as base). Fence SDK (brain-dump, online-planner) 23/23.
+- Mutation 63/63: all 18 review predicates killed, plus the 2 copy-only attacks.
+- `npm test` exit 0, 2787 passes, 0 fail. Lint 0 errors / 173 warnings (unchanged). www parity (114 files) OK.
+- Reviewer probes (review-075-probes.test.mjs pointed at this worktree): 7/9. The 2 failures are I2 and I3, which
+  asserted the holes: the forged ~400 KB copy and the r1 token committing r2 are now refused (`false !== true` at the
+  write). C1, C2, I1, I4 (known limit), I5, I6 and M1 are unchanged.
+- Pins (D:/t/pins.mjs) at 1abe45c: web 4286eb7e…, bundle f0d9998e…, rules c06c20ce… (= ci.yml).
+- Emulator heap not re-measured; reviewer measured the full-copy variant at 10.40 MB per namespace (main 8.45). This
+  rework adds one plain predicate and a longer date regex, which should not change the per-namespace cost much; the
+  hosted accounting shards decide.
