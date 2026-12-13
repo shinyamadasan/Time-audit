@@ -43,6 +43,29 @@ const pending = () => new ApiError('PENDING_UNKNOWN', 'The execution review outc
   { reason: 'review-outcome-unknown' });
 const conflict = reason => new ApiError('CONFLICT', 'The action ID is occupied by an incompatible execution review action.', { reason });
 
+/** N-a (TASK-074 re-review): the zone is the ACCOUNT's (`rooms/uid_<uid>/settings/timezone`, read by plan-read), never
+ *  a request value, and is spelled canonically before the model stores and hashes it, so `asia/manila` and
+ *  `Asia/Manila` are the same review (a retry is `unchanged`, never CONFLICT). plan-read has already validated it. */
+export function canonicalAccountZone(timezone) {
+  try { return new Intl.DateTimeFormat('en-US', { timeZone: timezone }).resolvedOptions().timeZone; } catch { return timezone; }
+}
+
+/** N-c (TASK-074 re-review): a bulk-unknown id must be an ACTIVE item of the day's plan. An item deleted or moved after
+ *  the first review (a correction that keeps it) is refused with a message that says what happened and what to do,
+ *  at the caller's own index (not the model's sorted one). Ids and states only, never review text. */
+export function inactiveUnknownItem(unknownItemIds, planItems, states) {
+  const active = new Set(planItems.map(item => item.itemId));
+  const index = (Array.isArray(unknownItemIds) ? unknownItemIds : []).findIndex(itemId => !active.has(itemId));
+  if (index < 0) return null;
+  const itemId = unknownItemIds[index];
+  const { planState, moved } = states.get(itemId) ?? { planState: 'absent', moved: false };
+  const what = moved ? 'was moved to another day' : planState === 'tombstoned' ? "was deleted from that day's plan"
+    : "is not in that day's plan";
+  return new ApiError('NOT_FOUND', `An item in unknownItemIds ${what}, so it can no longer be marked unknown for this day. `
+    + 'Remove it from unknownItemIds, or review it as a detailed task (a detailed task keeps its plan snapshot).',
+  { reason: 'review-unknown-item-not-active', details: { field: `review.facts.unknownItemIds.${index}`, itemId, planState, reason: 'unknown-item-not-active' } });
+}
+
 async function modelCall(fn) {
   try { return await fn(); } catch (error) { throw reviewApiError(error); }
 }
@@ -80,13 +103,15 @@ async function settle(receipts, identity, actionId, snapshot, update) {
  *  day is still reviewable on the day it was planned; an occurrence naming any other plan has no snapshot (NOT_FOUND). */
 async function daySnapshots(reader, date) {
   const target = reader.dayTarget(date);
-  if (!target) return { snapshots: new Map(), planItems: [] };
+  if (!target) return { snapshots: new Map(), states: new Map(), planItems: [] };
   const plan = await reader.read(target);
   const snapshots = new Map();
+  const states = new Map();
   for (const { item, state } of await reader.itemsWithState(target)) {
     snapshots.set(occurrenceKey({ store: target.store, targetId: target.id, itemId: item.id, planDate: date }), { ...item, planState: state });
+    states.set(item.id, { planState: state, moved: state === 'relocated' || typeof item.movedToDayId === 'string' });
   }
-  return { snapshots, planItems: plan.items.map(item => ({ itemId: item.itemId, done: item.done })) };
+  return { snapshots, states, planItems: plan.items.map(item => ({ itemId: item.itemId, done: item.done })) };
 }
 
 export async function executionReviewAction(identity, { command, domain, receipts, attemptId, nowMs }) {
@@ -96,7 +121,7 @@ export async function executionReviewAction(identity, { command, domain, receipt
 
   // 1. Before any receipt: everything the payload and the account's zone decide.
   const reader = await createPlanRead(identity, { domain, nowMs });
-  const review = await modelCall(() => validateReviewInput({ date, timezone: reader.timezone, nowMs, review: parameters.review, approval: parameters.approval }));
+  const review = await modelCall(() => validateReviewInput({ date, timezone: canonicalAccountZone(reader.timezone), nowMs, review: parameters.review, approval: parameters.approval }));
   const correctionNote = correcting ? await modelCall(() => validateCorrectionNote(parameters.correctionNote)) : null;
   const contentHash = await canonicalReviewHash(review);
 
@@ -188,7 +213,9 @@ export async function executionReviewAction(identity, { command, domain, receipt
   // 5. Plan snapshots and the new head.
   let head;
   try {
-    const { snapshots, planItems } = await daySnapshots(reader, date);
+    const { snapshots, states, planItems } = await daySnapshots(reader, date);
+    const inactive = inactiveUnknownItem(review.facts.unknownItemIds && parameters.review.facts.unknownItemIds, planItems, states);
+    if (inactive) throw inactive;
     head = await buildReviewHead({ review, snapshots, planItems, revision: decision.revision, previousHead, correctionNote,
       provenance: { sourceKind: actionProvenance.sourceKind, actorRef: actionProvenance.actorRef, actionId, capturedAt: actionProvenance.capturedAt }, nowMs });
   } catch (error) {
