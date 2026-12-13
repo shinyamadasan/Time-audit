@@ -1571,6 +1571,8 @@ TASK-074 fixes the data model in one pure, shared module (`execution-review-mode
   - An echo field over 4,000 characters omits the echo rather than cutting it.
   - A failed echo read reports `unavailable` and never fails the review read.
 - **Privacy.** Logs, receipts and error details carry codes, IDs, counts and tokens only, never review text.
+- **Zone (TASK-074 re-review N-a).** The review's zone is the account record's (`rooms/uid_<uid>/settings/timezone`), never a request value, and is spelled canonically (`Intl.DateTimeFormat().resolvedOptions().timeZone`) before the model stores and hashes it. So `asia/manila` and `Asia/Manila` are the same review: a retry is `unchanged`, never CONFLICT. Aliases that ICU does not merge (`Asia/Calcutta` / `Asia/Kolkata`) stay distinct; sourcing the zone server-side keeps them stable.
+- **A kept inactive bulk-unknown id (N-c).** A bulk-unknown id must be an active item of the day's plan (#56). A save or correction that keeps one deleted or moved since is `NOT_FOUND` with a message that says what happened and what to do: remove it from `unknownItemIds`, or review it as a detailed task, which keeps its snapshot. `details` carry `field` at the caller's own index (not the model's sorted one), `itemId` and `planState`. A retry of identical content is still `unchanged`, since nothing would be written.
 
 **Alternatives rejected.**
 - Admin-credential writes: they would bypass the rules that are the compare-and-set and the owner-only boundary.
@@ -1580,7 +1582,7 @@ TASK-074 fixes the data model in one pure, shared module (`execution-review-mode
 
 **Known limits.**
 1. A head refused for size after snapshots (#56, known limit 1) is `DOMAIN_LIMIT` at write time. The input still fits the request.
-2. The emulator e2e needs the TASK-075 rules node. Until 075 merges it skips with an explicit `PENDING TASK-075` reason. It was run locally against 075's generated rules at 0a26795.
+2. The emulator e2e needs the TASK-075 rules node; TASK-076 is stacked on TASK-075, so it runs in this branch. On rules without the node it skips with an explicit `PENDING TASK-075` reason, never silently.
 3. History by `itemId` without `target` cannot see a `carriedFromId` stored only on the plan item. Pass the target, or use the `taskKey` returned by the write.
 
 **Rollback.** Code only. Removing the five kinds restores the previous API. Stored reviews stay readable by the model and are guarded by the rules. Nothing is deployed by this task.

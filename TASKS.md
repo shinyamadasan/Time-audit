@@ -4357,16 +4357,18 @@ files:
 acceptance:
   - [x] AT1-AT9, AT12-AT14, AT16 (Functions side), including the get_execution_review response arithmetic under 64 KiB
         (48 KiB head + unknownFields + revision list + app Day Review echo: bound or omit the echo when it does not fit).
-        Evidence: functions/test/execution-review-action.test.js (22), execution-review-query.test.js (12), +6 in
+        Evidence: functions/test/execution-review-action.test.js (24), execution-review-query.test.js (12), +6 in
         user-scoped-rtdb / authority-boundary / two-user-identity / response-limit; root execution-review-emulator.test.js
-        (12, owner ATs end to end + rules CAS + latency). Response rule: DECISIONS #58; API: functions/README.md.
+        (13, owner ATs end to end + rules CAS + re-review nits + latency). Response rule: DECISIONS #58; API: functions/README.md.
 constraints:
   - No plan writer imported; no rooms/ write; logs carry codes only; no change to existing kinds.
 verification:
   - cd functions && npm test; the emulator suite.
-  - The emulator suite SKIPS ("PENDING TASK-075") until firebase.rules.json carries uid_<uid>/executionReviews. Built
-    and run locally against origin/task-075-execution-review-rules 0a26795's generated rules via
-    EXECUTION_REVIEW_RULES (12/12, not merged into this branch). Re-run it after TASK-075 merges.
+  - Stacked on TASK-075 (origin/task-075-execution-review-rules 1782aee, rebased onto 73d29f2): the emulator suite
+    runs against this branch's own generated rules (13/13; it would skip "PENDING TASK-075" only on rules without the
+    uid_<uid>/executionReviews node). Merge order 074 -> 075 -> 076.
+  - TASK-074 re-review nits applied at the Functions boundary: N-a (canonical account zone, never a request value)
+    and N-c (clear NOT_FOUND for a kept bulk-unknown id that was deleted or moved, at the caller's index).
 gate: `approved` (red zone: Functions/auth/data).
 
 ### TASK-077 - Execution Review Log P0: Worker MCP tools and scope
