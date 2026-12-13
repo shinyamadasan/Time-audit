@@ -6963,3 +6963,30 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
 - dfc0e75 pins commit: web 0657eb9d…, bundle 20112941…, rules 93f0a774… unchanged (was web 759da265…, bundle d8b3b236…
   at 3428f52; D:/t/pins.mjs reproduces both). index.html is the only runtime file changed vs 3428f52 and carries no
   token, so no ?v= change. sw.js, storage.js, timer-command.js, accounting-command.js, rules, functions untouched.
+
+## TASK-079 · 2026-12-13 · RC3 reliability follow-ups (rc2 review SF-A, SF-B, N-1; validPlanDate)
+- Branch task-079-rc3-followups from origin/main 3d14ece (release-rc2 live). Built by claude1 (Claude sub-agent).
+  Red zone (accounting recovery of a "Log this time" command; review-list logging): gate `approved`.
+- 6d9e143: TASKS entry (source: orchestrator-planned follow-ups from independent reviews, same sourcing as TASK-073).
+- 19bdf44 (fix + tests), index.html root and www/:
+  - SF-A: `keptLogWhollyCovered(operation, raw)`: every record of a "Log this time" command is a create whose whole
+    span R's confirmed coverage holds. `recoverKeptLog` now also settles a `U` landing (the winner edited its entry
+    before this device re-read) when it holds, through the same archive-first superseded protocol; N1/N2/N3 unchanged.
+    `reconcileAccountingServer` ("Keep server version") returns the server frame for such a command instead of throwing
+    `captured-time-needs-resolution` (also releases a command left `cancelling / keep-server` by 3d14ece after the
+    upgrade). A partly covered or tombstoned span stays on today's path (retained, nothing discarded).
+  - N-1: `logAccountingKept` uses the gap's end as the entry id, or the nearest free id below it (at most 1 min) when that
+    id is already held in local entries or `_accountingRawEntries` (a trimmed or deleted earlier entry); a moved id is
+    appended to the event key (`@<ids>`) so it is a new press, not a repeat of the first. Never overlaps or rewrites an
+    existing entry; two devices with the same view still build the same id.
+  - plan-tomorrow-model.js (root, www/, functions/shared): `validPlanDate` answers false for an impossible date (was a
+    RangeError from `toISOString`). plan-tomorrow.test.js +1 test. calendar-plan-model.js untouched (governed ?v= group;
+    its guard comment is now stale but harmless, left for a future token move).
+  - tests/c1-scheduled-autolog-coverage.spec.js +7 mandatory cases ("TASK-079 (rc2 review SF-A)": settles on this
+    build, after an upgrade from b55e870, and by Keep server version; controls trimmed / deleted stay retained;
+    "(… N-1)": trim and delete, the re-opened gap logged once). ci.yml MANDATORY_COUNT 766 -> 773.
+  - Docs: DECISIONS #55 rc2 amendment corrected (SF-B: edited-since, ordered pre-fix N-2, tombstone, rc1 MF6-only
+    limits) and #59 (numbered #59 because #56-#58 are held by the TASK-074/075/076 branches); CODEMAP.
+- 62b1307 pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged (was web 0657eb9d…, bundle 20112941… at
+  3d14ece; D:/t/pins.mjs reproduces both). No ?v= change: index.html carries no token, plan-tomorrow-model.js is a bare
+  import outside the governed map. storage.js, timer-command.js, accounting-command.js, sw.js, rules untouched.

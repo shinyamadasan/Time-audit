@@ -5389,3 +5389,30 @@ result:
 - npm test exit 0 (2,723 tests: 2,722 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK (114 files).
 - Pins: web 0657eb9d…, bundle 20112941…, rules 93f0a774…; the same method reproduces 3428f52's 759da265… / d8b3b236….
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-release-rc2/BUILD_EVIDENCE.md.
+
+## TASK-079 · 2026-12-13 · RC3 reliability follow-ups (rc2 review SF-A, N-1; validPlanDate)
+- Red (C1_RUNTIME_REF=3d14ece): the 5 behaviour cases fail (SF-A on this build, after an upgrade from b55e870, and by Keep
+  server version: loser `retro-log unknown / original-source-changed`, saving waits; N-1 trim and delete: "Log this
+  time" returns false, nothing logged, no toast); the 2 controls (trimmed / deleted winner) pass on both builds.
+  `validPlanDate` on 3d14ece: '2026-13-01' and '2026-00-10' throw RangeError.
+- After: new tests x5 (7 cases, 1 worker) 35/35; whole C-1 spec 52/52; plan-tomorrow.test.js + calendar-plan-model.test.js
+  68/68.
+- Mandatory (773 = 766 + 7, 18 specs, 1 worker): 773/773 in 39.2 min, judge "expected exactly 773 passing tests: PASS".
+- Truthful startup 7/7 (judge PASS); judge self-test 17/17; cross-device acceptance 18/18 met, 0 blocking, gaps = 0.
+- Wider (1112, 75 files, 2 workers): 883 pass, 229 fail = 225 baseline + 2 history-only (MV3 fixture) + 2 outside the
+  baseline; 2 baseline tests now pass. Identical sets to release-rc2. The 2 outside are the port-51739 specs
+  (my-day-daily-workflow "a whole day…", stabilization-nav-focus "Exit is refused…"; this PC's HTTP.sys listener, PID 4):
+  6/6 with 127.0.0.1:51739 aborted (rc2 review copies).
+- Owner matrix vs 3d14ece (rc2-review matrix with PROD = 3d14ece, phone and PC): U1 entries written by 3d14ece
+  byte-identical on this build, entries byte-identical after rollback and roll forward, no recovery modal; U2/U3 offline
+  Quick Saves applied exactly once across upgrade / rollback; M1 mixed 3d14ece phone + this-build PC start, remote
+  stop, takeover; M2 clock +10 min never shortens or duplicates: 8/8.
+- Mixed-build probes (affected paths): P1 an N-1 entry logged under a moved id reads byte-identical on 3d14ece and
+  back on this build, nothing listed, re-sent or blocked; P2 a loser stuck on 3d14ece (SF-A, then Keep server version
+  pressed there: `cancelling / captured-time-needs-resolution`) settles `fenced-reconciled / keep-server` after the
+  upgrade, server unchanged, and a rollback afterwards re-sends nothing and blocks nothing: 2/2.
+- npm test exit 0 (2,724 tests: 2,723 pass, 0 fail, 1 skipped); lint 0 errors / 173 warnings; www parity OK;
+  functions/shared parity OK.
+- Pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged; the same method reproduces 3d14ece's ci.yml pins.
+- Hosted CI 49059980842 (workflow_dispatch, 62b1307): success, 16/16 jobs.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task079/BUILD_EVIDENCE.md.

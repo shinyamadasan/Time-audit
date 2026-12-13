@@ -4272,7 +4272,7 @@ release-rc2 (integration on production main 3428f52, built by claude1; reviewed 
     BUILD_EVIDENCE.md.
 
 ### TASK-079 - RC3 reliability follow-ups: an edited "Log this time" race settles; a re-offered slot logs; #55 limits; validPlanDate never throws
-status: codex
+status: review
 owner: claude1 (built by a Claude sub-agent on account 1)
 source: orchestrator-planned follow-ups from independent reviews, under the owner's continuous-engineering directive
   (2026-12-09/10, 2026-12-12); neither an approved BUILD_QUEUE item nor an owner-direct instruction (same sourcing as
@@ -4301,24 +4301,24 @@ files:
   index.html (Accounting coordinator wiring `recoverKeptLog`; review list `logAccountingKept`); www/index.html mirror;
   plan-tomorrow-model.js (+ www mirror, functions/shared copy if generated); calendar-plan-model.js comment;
   tests/c1-scheduled-autolog-coverage.spec.js (+ cases); plan-tomorrow.test.js (+ cases); .github/workflows/ci.yml
-  (MANDATORY_COUNT, release pins); CODEMAP.md, DECISIONS.md (#55 limits, #56 if a non-obvious choice), CHANGELOG.md,
+  (MANDATORY_COUNT, release pins); CODEMAP.md, DECISIONS.md (#55 limits, #59; #56-#58 are held by TASK-074/075/076), CHANGELOG.md,
   TEST_REPORT.md. No change to storage.js, timer-command.js, accounting-command.js, rules, auth or entry schema.
 acceptance:
-  - [ ] SF-A on this build (simultaneous press, the loser's re-read after its refused PATCH fails, the winner edits its
+  - [x] SF-A on this build (simultaneous press, the loser's re-read after its refused PATCH fails, the winner edits its
         entry to revision 2, then the loser drains): the loser settles `fenced-reconciled / kept-span-covered`, nothing
         retained, saving/logging not blocked, no Keep server version; server and each device hold the slot exactly
         once with the winner's edited content; the original is archived byte-exact first; same after a reload.
-  - [ ] SF-A persisted on the pre-fix build b55e870, winner edited, upgrade to this build: same result.
-  - [ ] Controls stay on today's path: the winner trims its entry so the span is only partly covered, or deletes it
+  - [x] SF-A persisted on the pre-fix build b55e870, winner edited, upgrade to this build: same result.
+  - [x] Controls stay on today's path: the winner trims its entry so the span is only partly covered, or deletes it
         (tombstone): the loser is not settled automatically (retained), nothing is written by it.
-  - [ ] N-1: log the slot, trim the entry below half, the row is re-listed; "Log this time" logs exactly the re-opened
+  - [x] N-1: log the slot, trim the entry below half, the row is re-listed; "Log this time" logs exactly the re-opened
         gap once (server and device), never overlapping the trimmed entry, with the "Logged ..." toast; the row then
         goes away and stays away after a reload. An existing entry is never rewritten.
-  - [ ] Two devices pressing "Log this time" for the same slot still log it once (rc2 SF-1 tests unchanged, green).
-  - [ ] DECISIONS #55 amendment states the edited-since, ordered pre-fix (N-2) and tombstone limits and what TASK-079
+  - [x] Two devices pressing "Log this time" for the same slot still log it once (rc2 SF-1 tests unchanged, green).
+  - [x] DECISIONS #55 amendment states the edited-since, ordered pre-fix (N-2) and tombstone limits and what TASK-079
         changes; CODEMAP updated.
-  - [ ] `validPlanDate` returns false (never throws) for 2026-13-01, 2026-02-30, 2026-00-10; true for real dates.
-  - [ ] New tests red on 3d14ece (C1_RUNTIME_REF=3d14ece), green after.
+  - [x] `validPlanDate` returns false (never throws) for 2026-13-01, 2026-02-30, 2026-00-10; true for real dates.
+  - [x] New tests red on 3d14ece (C1_RUNTIME_REF=3d14ece), green after.
 constraints:
   - Hard Rules intact (doPing guard, heartbeat stops, crash IIFE, INIT order, rules, auth, entry schema untouched).
   - Never lose, duplicate or resize time; never discard uncertain work: when not provably safe, today's path stays.
@@ -4328,6 +4328,12 @@ verification:
     baseline, cross-device acceptance (5 gates, 0 gaps), owner matrix for affected paths (3d14ece entries read back
     identical), www parity, release pins; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261213-task079/
     BUILD_EVIDENCE.md.
+built: 19bdf44 (fix + tests + docs), 62b1307 (pins), docs commit after; DECISIONS entry numbered #59 (#56-#58 held by the
+  TASK-074/075/076 branches). Also "Keep server version" releases a wholly covered "Log this time" (a press before the
+  next drain on this build, or a command left `cancelling` by 3d14ece). Hosted CI 49059980842 success 16/16.
+noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale comment saying the shared helper throws
+  (governed ?v= group; change with the next token move). The "Another device already logged that time" toast wording
+  (rc2 review N-3) is unchanged.
 
 <!-- Paste new tasks above this line. -->
 
