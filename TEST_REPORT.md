@@ -5659,4 +5659,8 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   - Lint: 0 errors / 173 warnings (unchanged). `check:www-parity`: OK (114 files).
   - Pins (D:/t/pins.mjs), 2432477 vs 872f253, identical: web 4286eb7e…, bundle f0d9998e…, rules c06c20ce…. The bundle
     pin is the `www/` tree only and does not cover the Worker, so nothing needed recomputing.
+- Hosted CI run 49061468504 (workflow_dispatch, ab4b2e0). Attempt 1: 15/16 jobs passed; wider browser shard 4/4
+  failed (daily-command-center and time-ack-unknown-hazards, ~21 specs, all app state `undefined` / timeouts). No served
+  file changed (pins identical), so this is environmental, not this change. Attempt 2 (rerun of failed jobs):
+  success, 16/16 jobs, including Conversational Read Worker and the release gate.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task077/BUILD_EVIDENCE.md
