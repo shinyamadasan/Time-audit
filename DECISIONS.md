@@ -1604,7 +1604,10 @@ cross-cutting choices in one place, so a later change to any layer can see what 
   and `public`, never under `rooms/uid_<uid>/`. The completion API GETs and If-Match-PUTs the whole room (16 MiB cap)
   and the app attaches whole-collection listeners on room children at startup; history kept in the room would grow
   every completion and every startup. Outside it, no served file names the node (asserted in
-  `execution-review-model.test.js`) and the app pays nothing (AT15: web pins unchanged since TASK-075).
+  `execution-review-model.test.js`) and the app pays nothing. AT15 invariant (survives a rebase onto a newer main):
+  against its base main, the merged head's only served change is the `rulesSha256` constant in
+  `accounting-capability.js` (root + `www/`), the rules pin equals that constant and `firebase.rules.json`'s hash, and
+  ci.yml carries the recomputed pins. The web and bundle pin VALUES are not fixed: they move with every rebase.
 - **Action-kind write gating.** Only an ID token minted by the backend for one action, with
   `chronasenseActionKind: 'execution_review'`, its action id and the date as target, may write, and only the owner's
   node (#57). The app's ordinary token reads but never writes; partners and other users neither read nor write. So
@@ -1629,6 +1632,9 @@ cross-cutting choices in one place, so a later change to any layer can see what 
   from that same commit (the served `accounting-capability.js` carries their pin; owner acceptance SF-1) → Functions
   (after the pending TASK-067 Functions deploy, so this deploy changes only P0) → Worker last, so tools appear only when
   everything behind them is live → one explicit ChatGPT reconnect for `chronasense:review.write` → read-only checks.
+  Before any of it (review-078 MF-1): main has moved past the chain's base, so the chain is rebased onto current main
+  in one step, ci.yml's release pins are recomputed and committed, hosted CI and the acceptance script (with the new
+  expected pins, `--require-rebased`) pass, and the rebased range is re-reviewed.
   Runbook: `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md` (copy in D:/ChronaSenseResearch). Production is a separate owner
   approval, not covered by any batch release approval.
 - **Worker output schemas are strict.** The review tools' success output schemas are `strictObject`: an additive
@@ -1647,6 +1653,15 @@ rules → readback).
 2. The acceptance map matches test titles; renaming a mapped test without updating the map fails the script (by
    design), it never passes silently.
 
-**Rollback.** Worker first (previous version: the tools disappear), then the Function from the prior commit; the rules
-may stay (the node is inert without a writer) or be reverted with the web pin pairing kept consistent. Stored reviews
-are retained. Details per layer in the runbook.
+**Rollback.** Worker first, then the Function from the prior commit; the rules may stay (the node is inert without a
+writer) or be reverted with the web pin pairing kept consistent. Stored reviews are retained. Details per layer in the
+runbook. The Worker rollback depends on the reconnect (review-078 MF-2):
+- *Before the ChatGPT reconnect,* rolling the Worker back to the previous version only removes the review tools.
+- *After it,* the grant holds `chronasense:review.write`, which the previous Worker does not know: its `requireContext`
+  refuses every call whose grant holds an unknown scope, and its `/authorize` refuses a request naming it. So a rollback
+  to the previous version takes **every** connector tool down until the owner reconnects without that scope (the
+  rolled-back metadata no longer advertises it, so a fresh authorization asks only for known scopes). The refresh token
+  keeps the old scope set; the stale grant stays in `OAUTH_KV` until deleted per the Worker README.
+- *Preferred for a review-only defect:* a forward-fix Worker that hides the review tools but keeps `review.write` in
+  its known scopes, so existing grants keep working with no reconnect. Not built in TASK-078; the runbook (sec. 9.1,
+  P9) has it prepared and tested before the deploy, or the owner accepts the reconnect cost (owner decision R1).

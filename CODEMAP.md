@@ -97,8 +97,11 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
 
 ### TASK-078 Execution Review Log — acceptance, docs, release runbook (DECISIONS #60)
 - `scripts/execution-review-acceptance.mjs` (NEW): `AT_MAP` (AT1–AT17 → suite + test-title prefix), `SUITES`,
-  `parseTap`, `judge`, `TASK_075_PINS`; runs the suites sequentially, recomputes the release pins (AT15) and writes
-  `AT_MAP.md` / `at-map.json` (default `.acceptance/execution-review/`, gitignored). Unit test:
+  `parseTap`, `judge`, `CAPABILITY_FILES`, `parseExpectPins`, `ciPinsFrom`, `judgePins`, `judgeServedDelta`; runs the
+  suites sequentially, then AT15 (rework 1, rebase-proof): recomputed pins = the commit's ci.yml (= `--expect-pins`),
+  rules pin = the capability constant, and against `--base` (default origin/main, from the merge-base;
+  `--require-rebased`) the only served change is the `rulesSha256` constant in `accounting-capability.js` (root +
+  `www/`); writes `AT_MAP.md` / `at-map.json` (default `.acceptance/execution-review/`, gitignored). Unit test:
   `scripts/execution-review-acceptance.test.js` (npm test).
 - `execution-review-conversation-emulator.test.js` (NEW, root, `test:rules-emulator`): Worker MCP handler → signed
   Action API → Functions → RTDB emulator under the real rules → readback (save, lost answer + same-id retry,

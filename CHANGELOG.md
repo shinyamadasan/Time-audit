@@ -7131,3 +7131,28 @@ explicit feature approval). Commits 094033f (tests + N5), 04aa267 (docs), and th
   CODEMAP TASK-077/078; functions/README N5 row; builder/test comments "a token cannot write two consecutive revisions"
   (no rules output change). TASKS: TASK-075 deploy line (NIT-2), TASK-078 entry.
 - No served file, rules output, storage, timer or index.html change. Pins unchanged vs TASK-075.
+
+## TASK-078 rework 1 · 2026-12-13 · review-078 REQUEST CHANGES (MF-1, MF-2, nits; implementer claude2)
+
+On 0d7ec21; the chain is NOT rebased here (the orchestrator rebases 074-078 onto the final main in one step after RC3).
+- MF-1 `scripts/execution-review-acceptance.mjs`: no hard-coded TASK-075 pins. AT15 now checks two rebase-proof
+  invariants: (pins) the recomputed web/bundle/rules pins equal the RELEASE_* pins in the commit's own ci.yml, and
+  `--expect-pins <web>,<bundle>,<rules>` when given; the rules pin equals the accounting-capability.js rulesSha256
+  constant; (served) against `--base <ref>` (default origin/main), taken from merge-base(base, commit), the only served
+  change (web closure + www/) is that constant in accounting-capability.js, root and www/ together. The report names
+  the base and the merge-base and says "NOT rebased" when they differ; `--require-rebased` makes that a failure. AT_MAP
+  gains an AT15 detail section and the startup-counts-by-construction note (N-5). New exports `CAPABILITY_FILES`,
+  `parseExpectPins`, `ciPinsFrom`, `judgePins`, `judgeServedDelta`; 2 new unit tests.
+- MF-1 runbook sec. 2: the rebase is required (main moved to 3d14ece; RC3 may land first): 2.1 rebase in one step,
+  2.2 local gates, 2.3 re-pin ci.yml, 2.4 hosted CI, 2.5 acceptance with new pins + `--require-rebased`, 2.6 range-diff
+  re-review, 2.7 only then merge (with check:www-parity first, N-3). P2/P4/P5/P6 cite the rebased pins/SHAs; no stale
+  pin values quoted. DECISIONS #60 AT15 wording and release order; TASKS TASK-078 acceptance/constraints.
+- MF-2 runbook sec. 7.3, sec. 9 (ChatGPT, Worker review-only, Worker full rows), new sec. 9.1 and P9; DECISIONS #60
+  rollback: a Worker rollback after the reconnect refuses every connector tool (the previous Worker rejects grants
+  with an unknown scope) until the owner reconnects without review.write; forward-fix Worker (review tools hidden,
+  scope still accepted) documented as the preferred option, to be prepared and tested before the deploy (not built).
+- Nits: N-1 `isRevisionList` moved above `resultFor`'s docblock (comment-only move, no logic change); N-2 the REST
+  rules read-back needs separate explicit owner credential authorization, console is the default; N-4 API sec. 16 says
+  `outcome: unknown` (`mayHaveCommitted: true`); review sec. 6 owner decisions (A1-A4, R1-R2, D1-D7, S3) folded into
+  runbook sec. 10. CODEMAP TASK-078 entry updated. Runbook copy in D:/ChronaSenseResearch refreshed.
+- No served file, rules output, storage, timer or index.html change.

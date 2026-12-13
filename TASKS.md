@@ -4409,8 +4409,9 @@ objective:
   docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md, release runbook (rules -> Functions -> Worker, reconnect, read-only
   production check, rollback), DECISIONS/CODEMAP updates.
 acceptance:
-  - [x] Every AT has passing evidence under D:/ChronaSenseQualificationEvidence/<date>-TASK-07x/; web pins unchanged
-        (AT15). scripts/execution-review-acceptance.mjs maps AT1-AT17 to named tests (model, Functions, rules static /
+  - [x] Every AT has passing evidence under D:/ChronaSenseQualificationEvidence/<date>-TASK-07x/; AT15 (rework 1,
+        rebase-proof): against the base main the only served change is the accounting-capability.js rulesSha256
+        constant (root + www/), recomputed pins = ci.yml (= --expect-pins). scripts/execution-review-acceptance.mjs maps AT1-AT17 to named tests (model, Functions, rules static /
         emulator / mutation, both e2e suites, Worker) + recomputed pins; evidence 20261213-TASK-078/AT_MAP.md.
   - [x] New end-to-end conversational test execution-review-conversation-emulator.test.js: Worker MCP tool -> signed
         Action API -> Functions -> RTDB emulator under the real rules -> readback (save, lost answer + same-id retry,
@@ -4429,7 +4430,18 @@ acceptance:
 constraints:
   - The production deploy is a separate owner action needing explicit approval (not covered by RC batch approval).
   - Only served-file-neutral changes: the one Functions change (N5) and the Worker description wording ship with the
-    held chain; web, bundle and rules pins unchanged vs TASK-075.
+    held chain; this task changes no served byte (the chain's only served change stays the capability constant).
+rework 1 (2026-12-13, claude2, review-078 REQUEST CHANGES):
+  - [x] MF-1: acceptance script pins parameterised (--expect-pins / ci.yml at the commit; no hard-coded TASK-075
+        values); AT15 restated as the served-delta invariant against --base (merge-base; --require-rebased); runbook
+        sec. 2 rebase -> re-pin -> hosted CI -> acceptance with new pins -> range-diff re-review -> production; P2/P4/P6
+        cite the rebased pins/SHAs; DECISIONS #60 AT15 wording. The chain rebase itself is the orchestrator's single
+        step after RC3 (not done here).
+  - [x] MF-2: runbook sec. 7/9/9.1 + P9 and DECISIONS #60: a Worker rollback after the reconnect refuses every tool
+        until an owner reconnect without review.write; forward-fix Worker documented as the preferred option (not built).
+  - [x] Nits N-1 (isRevisionList moved above resultFor's docblock), N-2 (REST rules read needs separate credential
+        authorization; console default), N-3 (check:www-parity before push), N-4 (`outcome: unknown` wording in API
+        sec. 16), N-5 (AT_MAP startup-counts note); review sec. 6 owner decisions folded into runbook sec. 10.
 gate: `approved`.
 
 <!-- Paste new tasks above this line. -->

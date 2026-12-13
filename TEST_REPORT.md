@@ -5606,3 +5606,21 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   passed) on wider shard 4/4, not "~21"; environmental cascade (page did not initialise), attempt 2 green.
 - Hosted CI run 49067138933 (workflow_dispatch, 9a6c89a): **success on attempt 1**, 16/16 jobs, including the Firebase
   rules job (now with the conversational e2e and the Worker dependency install) and Conversational Read Worker.
+
+## TASK-078 rework 1 · 2026-12-13 · review-078 MF-1/MF-2/nits (implementer claude2)
+
+- All runs one at a time, TMP/TEMP=D:/t, on 0d7ec21 + the rework working tree. Evidence:
+  D:/ChronaSenseQualificationEvidence/20261213-TASK-078/rework1/.
+  - Acceptance `--base 3d14ece`: **17/17 ATs**, exit 0; suites model 61/61, functions 76/76, rules static 3/3, rules
+    emulator 9/9, rules mutation 21/21, e2e 14/14, conversation 3/3, Worker 14/14. AT15: recomputed pins web
+    4286eb7e…, bundle f0d9998e…, rules c06c20ce… = ci.yml at the commit; rules pin = capability constant; served
+    delta = `accounting-capability.js`, `www/accounting-capability.js` (constant only), reported against base 3d14ece
+    with the chain's merge-base 3428f52 noted "NOT rebased".
+  - Negative: same with `--require-rebased --expect-pins <current>` -> 16/17, AT15 fails "not rebased: merge-base
+    3428f52 != base 3d14ece", exit 1 (as designed until the chain is rebased). `--expect-pins abc` -> refused before
+    any suite, exit 1.
+  - `scripts/execution-review-acceptance.test.js` 5/5 (2 new: pins judge + expect-pins parsing; served-delta judge).
+  - Functions `npm test` 357/357. Execution-review e2e + conversational e2e 17/17.
+  - Worker `npm test` 76/76; `check:bundle` OK.
+  - Root `npm test` exit 0 (0 fail, 1 known skip). Lint 0 errors / 173 warnings (unchanged).
+  - `check:www-parity`, `check:functions-shared` OK; `check:firebase-rules` matches the builder.
