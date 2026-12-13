@@ -7,6 +7,7 @@ resources/
 *.tmp
 .DS_Store
 test-results/
+wider-*-evidence/
 playwright-report/
 # Audio served from GitHub Pages — not bundled in APK
 www/Sounds/

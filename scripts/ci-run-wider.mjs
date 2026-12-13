@@ -21,5 +21,7 @@ const npx = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const run = spawnSync(npx, ['playwright', 'test', ...specs, '--forbid-only', `--shard=${shard}/${shards}`, '--reporter=list,json'],
   { stdio: 'inherit', env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: report }, shell: process.platform === 'win32' });
 console.log(`playwright exit ${run.status}; judging ${report} against the recorded known failures`);
-const judged = spawnSync(process.execPath, ['scripts/ci-test-report.mjs', 'legacy', 'any', report], { stdio: 'inherit' });
+// The trace and error context of each failure outside the baseline go to wider-<shard>-evidence/ for CI to upload.
+const judged = spawnSync(process.execPath, ['scripts/ci-test-report.mjs', 'legacy', 'any', report],
+  { stdio: 'inherit', env: { ...process.env, CI_BLOCKING_EVIDENCE_DIR: `wider-${shard}-evidence` } });
 process.exit(judged.status ?? 1);

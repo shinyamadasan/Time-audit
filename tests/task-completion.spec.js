@@ -248,6 +248,9 @@ test('real production UI: today, Undo, Done earlier and history remain distinct'
   await checkbox(page, 'a').click(); await expect(row(page, 'a')).toHaveCount(0); await expect(toast(page)).toContainText('Completion saved');
   expect(await raw(page, 'calendar')).toEqual(before);
   await toast(page).getByRole('button', { name: 'Undo', exact: true }).click(); await expect(row(page, 'a')).toBeVisible();
+  // The row reappears while the Undo is still in flight (aria-busy). Its settlement re-renders the row and
+  // discards a menu opened before it, so open the menu only once the Undo has settled.
+  await expect(row(page, 'a')).not.toHaveAttribute('aria-busy', 'true'); await completionReady(page);
   await more(page, 'a').click(); await page.getByRole('menuitem', { name: 'Done earlier' }).click();
   await page.getByLabel('Actual completion date').fill('2026-09-25'); await page.getByRole('button', { name: 'Save completion' }).click();
   await expect(row(page, 'a')).toHaveCount(0);

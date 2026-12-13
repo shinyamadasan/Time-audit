@@ -17,9 +17,12 @@
 //                                 flaky, a listed gap that now passes, a listed gap that did not run, a gap with no
 //                                 `failing` text, any unlisted failure and any skip fail the job.
 //                                 Self-test: scripts/ci-test-report.test.js.
+//   In legacy mode, CI_BLOCKING_EVIDENCE_DIR=<dir> copies the trace and error context of every failure outside the
+//   baseline into <dir>/<n>-<test>/, so CI can upload the evidence for exactly the failures that block the job.
 // A Markdown summary goes to stdout and, in GitHub Actions, to the job summary.
 
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 
 const [mode, ...rest] = process.argv.slice(2);
 const countArg = rest.shift();
@@ -33,6 +36,8 @@ const results = new Map();
 // Per test, per attempt: the first line of every error of that attempt (ANSI colours and the "Error: " prefix
 // removed); an empty list for an attempt without an error.
 const failures = new Map();
+// Per test: the on-disk attachments (trace, error context) of every attempt.
+const attachments = new Map();
 const firstErrorLine = error => String(error?.message ?? error?.value ?? '').replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0]
   .replace(/^Error: /, '').trim();
 const collect = suite => {
@@ -43,6 +48,7 @@ const collect = suite => {
     results.set(key, status);
     failures.set(key, (test.results || []).map(result =>
       (result.errors?.length ? result.errors : result.error ? [result.error] : []).map(firstErrorLine)));
+    attachments.set(key, (test.results || []).flatMap(result => (result.attachments || []).filter(item => item.path)));
   }
   for (const child of suite.suites || []) collect(child);
 };
@@ -80,6 +86,21 @@ if (mode === 'required') {
   section('Baseline tests now passing', nowPassing);
   section('History-only fixtures', unrunnable);
   section('Known baseline failures still failing', known);
+  const evidenceDir = process.env.CI_BLOCKING_EVIDENCE_DIR;
+  if (evidenceDir && outside.length) {
+    let copied = 0;
+    outside.forEach((key, index) => {
+      const folder = path.join(evidenceDir, `${index + 1}-${key.replace(/[^A-Za-z0-9.]+/g, '-').slice(0, 100)}`);
+      const items = [...new Set(attachments.get(key).map(item => item.path))].filter(file => existsSync(file));
+      if (!items.length) return;
+      mkdirSync(folder, { recursive: true }); copied++;
+      items.forEach((file, n) => {
+        const name = path.basename(file);
+        copyFileSync(file, path.join(folder, existsSync(path.join(folder, name)) ? `${n}-${name}` : name));
+      });
+    });
+    lines.push(`blocking failure evidence copied: ${copied} (${evidenceDir})`, '');
+  }
   const critical = known.filter(key => CRITICAL_CROSS_DEVICE.includes(key.split(' :: ')[0]));
   lines.push('### Critical cross-device known failures (unmet acceptance, not passing)', '',
     critical.length ? `${critical.length} recorded known failure(s) in ${CRITICAL_CROSS_DEVICE.join(', ')} still fail. Each is an unmet acceptance criterion:`

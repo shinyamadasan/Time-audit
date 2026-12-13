@@ -337,16 +337,18 @@ test('review Learning: out-of-order B before first bind cannot replace next unfi
 test('scheduled Focus linkage survives reload and existing same-device timer takeover',async({page})=>{
   await openApp(page);await addRoutine(page,{title:'Deep Work',source:'focus'});
   await card(page).getByRole('button',{name:'Start Focus',exact:true}).click();
+  // Start Focus and the takeover are staged accounting changes: wait for each to settle before the next step.
+  await expect.poll(()=>page.evaluate(()=>focusStartTime)).toEqual(expect.any(Number));
   const startedAt=await page.evaluate(()=>focusStartTime);
   await page.reload(); await page.evaluate(() => { openRoutineDayDialog(); document.getElementById('routine-details').open = true; });
-  await page.evaluate(startedAt=>{
+  expect(await page.evaluate(startedAt=>{
     // Synthetic restored timer uses the existing takeover mechanism, without Firebase.
     syncedFocusTimer={running:true,focusPhase:'work',intervalSecs:900,startedAt,task:'Deep Work',ownerDeviceId:syncedDeviceId};
     document.getElementById('focus-overlay').classList.add('open');
-    takeOverSyncedFocusTimer();
-  },startedAt);
+    return takeOverSyncedFocusTimer();
+  },startedAt)).toBe(true);
   await page.clock.setFixedTime(new Date(startedAt+15*60000));
-  await page.evaluate(()=>{endWorkSession();confirmExitFocus();});
+  await page.evaluate(async()=>{endWorkSession();await confirmExitFocus();});
   await expect(card(page)).toContainText('Target complete');
 });
 
