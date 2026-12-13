@@ -5636,3 +5636,27 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
 - Hosted CI run 49043926935 (workflow_dispatch, eebc141): 16/16 jobs green on the first attempt. The rules job reports
   the 12 e2e cases as SKIP "PENDING TASK-075". Re-run the e2e after TASK-075 merges.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076/BUILD_EVIDENCE.md.
+
+## TASK-076 stacked on TASK-075 + TASK-074 re-review nits · 2026-12-13 (a106574; implementer claude1)
+- Rebased onto origin/task-075-execution-review-rules 1782aee (075 itself on 73d29f2). Its rules are byte-identical to
+  the 0a26795 rules tested above (sha256 10c7f21f...). New: N-a canonical account zone, N-c clear NOT_FOUND for a kept
+  inactive bulk-unknown id (caller's index).
+- All runs one at a time, TMP/TEMP=D:/t:
+  - `cd functions && npm test`: 349/349 (+2: N-a, N-c).
+  - `execution-review-emulator.test.js` against this branch's own rules, with no override: 13/13 (+1: N-a / N-c under the
+    real rules). Emulator latency, median / max: save 156/173 ms, correct 156/171, get 22/35, range 31/32,
+    history 27/33.
+  - `npm run test:rules-emulator`: 180 tests: 176 pass, 0 skipped, plus the 4 known-superseded entry-tombstone cases
+    (required 3/3 in CI).
+  - Root `npm test`: exit 0 (183 s). node:test 2830 (2829 pass, 0 fail, 1 skipped). Custom runner 455/455.
+  - Lint: 0 errors / 173 warnings (unchanged). Parity (functions/shared, www, rules builder) OK. task-gating 28/28.
+  - Pins at a106574 equal TASK-075's: web 36374911..., bundle 31f25898..., rules 10c7f21f.... TASK-076 changes no
+    served byte.
+- Hosted CI run 49046226987 (workflow_dispatch, a106574):
+  - Attempt 1 had one blocking failure outside the baseline: accounting-extension-mv3.spec.js "alice: actual MV3 stop and
+    upgrade ... preserves one physical identity". It is the same browser-extension test that flaked in TASK-074's CI
+    attempt 1. Locally it passed 6/6 (alice and bob, --repeat-each=3).
+  - Attempt 2 (failed jobs rerun): 16/16 jobs green.
+  - In the rules job the 13 e2e cases RAN and passed (no "PENDING TASK-075" skip). CI emulator latency, median / max:
+    save 91/150 ms, correct 107/153, get 14/38, range 11/21, history 15/27.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076/BUILD_EVIDENCE.md (Update 2).
