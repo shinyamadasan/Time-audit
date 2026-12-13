@@ -5765,3 +5765,38 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   - Root `npm test` exit 0 (0 fail, 1 known skip). Lint 0 errors / 173 warnings (unchanged).
   - `check:www-parity`, `check:functions-shared` OK; `check:firebase-rules` matches the builder.
 - Hosted CI run 49070529110 (workflow_dispatch, be2f4ae): **success on attempt 1**, 16/16 jobs.
+
+## release-er1 · 2026-12-13 · Execution Review Log chain (TASK-074..078) rebased onto origin/main 4bdc9e7 (integrator claude2)
+
+- Rebase (runbook sec. 2.1): `3428f52..91abfcc` (43 commits) onto `origin/main` 4bdc9e7 (RC3 / TASK-079), commits,
+  messages and authors preserved; + `003d373` re-pin. Conflicts only in CHANGELOG / TEST_REPORT / TASKS (both kept),
+  DECISIONS (both kept, numeric order 55, 56, 57, 58, 59, 60) and the ci.yml `RELEASE_*` comment/pin block. No
+  conflict in accounting or runtime code: RC3 and the chain share no non-doc file. `git range-diff` (evidence): 34
+  commits `=`, 9 `!` with differences only in doc/ci.yml context; every commit's non-doc patch-id is identical to
+  the pre-rebase commit. MANDATORY_COUNT stays 773 (the chain adds no mandatory spec). No `?v=` move: RC3 moved no
+  token; `accounting-capability.js` keeps `?v=20261120-storage-recovery-v2` (the constant is never compared at
+  runtime, the chain's reviewed decision).
+- Pins (runbook sec. 2.3, D:/t/pins.mjs, which reproduces 4bdc9e7 and 91abfcc): web `3159a32f…`, bundle
+  `79870365…`, rules `c06c20ce…` (unchanged: main's rules and builder did not move since 3428f52).
+- Local, one at a time, TMP/TEMP=D:/t, on 003d373. Evidence:
+  D:/ChronaSenseQualificationEvidence/20261213-release-er1/.
+  - Root `npm test` 2844 tests, 0 fail, 1 known skip. Lint 0 errors / 173 warnings (unchanged).
+  - `check:firebase-rules` matches the builder; `check:www-parity`, `check:functions-shared` OK.
+  - Functions `npm test` 357/357 (includes RC3's `functions/shared/plan-tomorrow-model.js`). Worker `npm test`
+    76/76; `check:bundle` OK.
+  - Execution-review e2e + conversational e2e 17/17, twice. `test:rules-emulator` 185: 181 pass + the 4 known
+    superseded entry-tombstone failures.
+  - Mandatory 773/773 (judge PASS). Truthful startup 7/7 (judge PASS); judge self-test 17/17; cross-device
+    acceptance 18/18 met, gaps = 0.
+  - Wider (1112): 885 pass, 227 fail = 223 baseline + 2 history-only (MV3 fixture) + 2 outside the baseline; 4
+    baseline tests now pass. The 2 outside are the same port-51739 specs as RC3's run on this PC
+    (my-day-daily-workflow "a whole day…", stabilization-nav-focus "Exit is refused…").
+  - Acceptance `--base origin/main --require-rebased --expect-pins 3159a32f…,79870365…,c06c20ce…`: **17/17 ATs**,
+    exit 0 (model 61/61, functions 76/76, rules static 3/3, rules emulator 9/9, rules mutation 21/21, e2e 14/14,
+    conversation 3/3, Worker 14/14). AT15: recomputed = ci.yml = expected; rules pin = capability constant;
+    merge-base = 4bdc9e7 (rebased); served delta vs 4bdc9e7 = `accounting-capability.js`,
+    `www/accounting-capability.js`, the `rulesSha256` constant line only (93f0a774… -> c06c20ce…).
+- Hosted CI run 49077415387 (workflow_dispatch, 003d373): attempt 1 failed only in wider shard 1/4, one failure outside
+  the baseline, accounting-extension-mv3.spec.js "bob: actual MV3 stop and upgrade … preserves one physical identity"
+  (the known attempt-1 shard-1 MV3 flake, as in TASK-074/078 runs); failed jobs rerun once: **success on attempt 2**,
+  16/16 jobs. This TEST_REPORT commit changes only TEST_REPORT.md; CI is dispatched again on it.
