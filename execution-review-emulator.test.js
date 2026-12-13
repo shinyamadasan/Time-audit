@@ -299,6 +299,25 @@ test('E2E existing features unaffected: plans, the app Day Review and get_plan a
   assert.deepEqual(ok(await query(s, 'get_plan', { target: { store: 'calendar', id: `cal1:${D}` } })), planBefore);
 });
 
+test('E2E TASK-074 re-review N-a / N-c under the real rules: canonical account zone; a kept deleted bulk-unknown id is refused clearly', { skip: PENDING }, async () => {
+  const { db, session: open } = await setup();
+  await db.seed(`${ROOM}/settings`, { timezone: 'asia/manila' });
+  const s = open();
+  const withUnknown = (ids, facts = {}) => fullReview({ facts: { tasks: [{ occurrence: occ('p1'), status: 'completed' }], unknownItemIds: ids, ...facts } });
+  const first = ok((await command(s, { review: withUnknown(['p2', 'p3']) })).response);
+  assert.equal((await db.read(`uid_${OWNER}/executionReviews/days/${D}`)).timezone, 'Asia/Manila');
+  await db.seed(`${ROOM}/settings`, { timezone: 'Asia/Manila' });
+  assert.equal(ok((await command(s, { review: withUnknown(['p2', 'p3']) })).response).changed, false, 'respelled zone: same review');
+  const items = (await db.read(`${ROOM}/calendarPlans/cal1:${D}`)).items;
+  await db.seed(`${ROOM}/calendarPlans/cal1:${D}/items`, items.map(item => (item.id === 'p3' ? { ...item, deleted: true } : item)));
+  const kept = await command(s, { kind: 'execution_review_correct', review: withUnknown(['p2', 'p3'], { reflection: 'later' }), correctionNote: 'n', expectedRevision: first.revisionToken });
+  assert.equal(kept.response.body.error.code, 'NOT_FOUND');
+  assert.match(kept.response.body.error.message, /was deleted from that day's plan/);
+  assert.equal(kept.response.body.error.details.field, 'review.facts.unknownItemIds.1');
+  const fixed = ok((await command(s, { kind: 'execution_review_correct', review: withUnknown(['p2'], { reflection: 'later' }), correctionNote: 'n', expectedRevision: first.revisionToken })).response);
+  assert.equal(fixed.revision, 2);
+});
+
 test('E2E latency (emulator): save, get, range and history, measured end to end through the pipeline', { skip: PENDING }, async () => {
   const { session: open } = await setup();
   const s = open();
