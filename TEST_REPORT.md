@@ -5544,3 +5544,4 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
 - Emulator heap not re-measured; reviewer measured the full-copy variant at 10.40 MB per namespace (main 8.45). This
   rework adds one plain predicate and a longer date regex, which should not change the per-namespace cost much; the
   hosted accounting shards decide.
+- Hosted CI run 49051489369 (5bec7c1): success on attempt 1, all 16 jobs, including the three accounting shards (the emulator heap holds with the full-shape copy).
