@@ -4524,7 +4524,7 @@ verification:
 gate: `approved` (red zone: MCP/auth).
 
 ### TASK-078 - Execution Review Log P0: acceptance, docs and release runbook
-status: codex
+status: review
 owner: codex (implemented by claude2 2026-12-13 while Codex was unavailable; branch task-078-execution-review-acceptance)
 source: owner-direct (same owner message 2026-12-13; audit sec. 6, sec. 8, sec. 11 TASK-078)
 priority: P0

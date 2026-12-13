@@ -5722,3 +5722,25 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   file changed (pins identical), so this is environmental, not this change. Attempt 2 (rerun of failed jobs):
   success, 16/16 jobs, including Conversational Read Worker and the release gate.
 - Evidence: D:/ChronaSenseQualificationEvidence/20261213-task077/BUILD_EVIDENCE.md
+
+## TASK-078 · 2026-12-13 · Execution Review Log P0: acceptance, docs, runbook (094033f + 04aa267; implementer claude2)
+
+- All runs one at a time, TMP/TEMP=D:/t, on 04aa267 (stacked on 97c92b2). Evidence:
+  D:/ChronaSenseQualificationEvidence/20261213-TASK-078/.
+  - Functions `npm test`: 357/357 (354 + 3 new N5 tests).
+  - Root `npm test`: exit 0; node:test 2841 (2840 pass, 0 fail, 1 skipped); custom runner 455/455.
+  - `npm run test:rules-emulator`: 181/185; the 4 failures are exactly the known superseded tombstone tests
+    (entry-tombstone-rules-emulator.test.js). Includes the new conversational e2e (3/3).
+  - Execution-review e2e (execution-review-emulator + execution-review-conversation-emulator), run twice: 17/17 and
+    17/17. Latency medians run 1 / run 2: save 152/129 ms, correct 137/138, get 29/21, range 28/27, history 19/28.
+    N1 worst case: canonical review 30,720 B, r20 head 32,522 B, 20-copy revision list 650,396 B of 1,048,576 B.
+  - Worker `npm test` 76/76; `npm run check:bundle` OK (1570.97 KiB).
+  - Lint 0 errors / 173 warnings (unchanged); `check:www-parity` OK; functions/shared parity OK;
+    `check:firebase-rules` matches the builder.
+  - Acceptance map (`node scripts/execution-review-acceptance.mjs`): **17/17 ATs**; suites model 61/61, functions 76/76,
+    rules static 3/3, rules emulator (TASK-075) 9/9, rules mutation (review predicates) 21/21, e2e 14/14,
+    conversation 3/3, Worker 14/14. AT_MAP.md + at-map.json + per-suite TAP logs.
+  - Pins (D:/t/pins.mjs and the acceptance script) at 04aa267: web 4286eb7e…, bundle f0d9998e…, rules c06c20ce… =
+    ci.yml = TASK-075 (AT15).
+- Correction to the TASK-077 entry above (review-077 nit 1): CI 49061468504 attempt 1 failed **50** specs (165
+  passed) on wider shard 4/4, not "~21"; environmental cascade (page did not initialise), attempt 2 green.

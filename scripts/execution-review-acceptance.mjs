@@ -219,7 +219,8 @@ function pinsOf(commit) {
     { cwd: ROOT, encoding: 'utf8' }).replace(/^[^{]*/, ''));
   const tar = execFileSync('git', ['-c', 'core.autocrlf=false', 'archive', '--format=tar', commit, 'www'], { cwd: ROOT, maxBuffer: 1 << 30 });
   writeFileSync(path.join(work, 'www.tar'), tar);
-  execFileSync('tar', ['--force-local', '-xf', path.join(work, 'www.tar'), '-C', work]);
+  const posix = value => value.split(path.sep).join('/'); // Windows tar reads backslashes as escapes
+  execFileSync('tar', ['--force-local', '-xf', posix(path.join(work, 'www.tar')), '-C', posix(work)]);
   for (const file of ['cordova.js', 'cordova_plugins.js']) writeFileSync(path.join(work, 'www', file), '');
   return import(pathToFileURL(path.join(ROOT, 'scripts/build-release-artifacts.mjs')).href).then(({ treeManifest }) => ({
     web: built.webTree, bundle: treeManifest(path.join(work, 'www')).tree,
