@@ -7037,3 +7037,5 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   Root `execution-review-emulator.test.js` (12; real emulator + rules; skips "PENDING TASK-075" until the rules node
   exists; `EXECUTION_REVIEW_RULES` override) added to `test:rules-emulator` and the CI rules-emulator step.
 - Docs: functions/README.md "Execution Review Log" (inputs / outputs / errors); DECISIONS #58; TASKS.md TASK-076 → review.
+  - Follow-ups in the same task: `partner-view-freshness.test.js` URL guard admits exactly the review builder;
+    `npm-test-wiring.test.js` lists the e2e under `test:rules-emulator`.
