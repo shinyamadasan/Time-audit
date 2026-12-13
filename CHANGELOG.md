@@ -7183,3 +7183,30 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   - Existing expectations updated only for the added scope and tools: oauth.test.js scopesSupported,
     task-040-release.test.js authorization-server catalogue, read.test.js tools/list names.
   - deploy-bindings.test.js is unchanged.
+
+## TASK-078 · 2026-12-13 · Execution Review Log P0: acceptance, docs and release runbook (implementer claude2; Codex unavailable)
+
+Stacked on TASK-077 97c92b2 (chain 074 -> 075 a228091 -> 076 2432477 -> 077 97c92b2; merging to main awaits the owner's
+explicit feature approval). Commits 094033f (tests + N5), 04aa267 (docs), and the evidence commit.
+- `execution-review-conversation-emulator.test.js` (NEW, `test:rules-emulator`, CI rules job): the whole
+  conversational path on the real emulator and rules. The Worker MCP handler's signed fetch is routed in-process to the
+  real Action API handler. Covers save; a lost answer + same-id retry; verify by readback; whole-day correction with a
+  note; a stale correction; range; task history; overnight attribution (02:00 on D+1, 01:20 bedtime); unplanned
+  accomplishment (room byte-identical); unchecked/unmentioned = unreviewed, never missed; a future date; and the
+  worst case of 20 max-size revisions read whole by a same-action retry (650,396 B < 1 MiB). The CI rules job now runs
+  `npm ci --prefix workers/chronasense-conversational-bridge` first.
+- `scripts/execution-review-acceptance.mjs` (NEW) + unit test: AT1-AT17 -> named test titles across 8 suites, TAP
+  parsed, a skip is not a pass, a renamed test fails; AT15 recomputes web/bundle/rules pins and compares with ci.yml and
+  TASK-075's. `.acceptance/` gitignored.
+- `functions/src/execution-review-action.js`: `isRevisionList` (N5, TASK-076 re-review). A retry against an existing
+  head trusts the revision list only when it is a plain object holding the `r<n>` copy the rules require (the stored
+  head's, or this action's revision number when a later head exists); otherwise `PENDING_UNKNOWN`, never a definite
+  CONFLICT / STALE_REVISION. 3 new tests (table, takeover x5 list shapes + never-wrote, readback overtaken by two
+  revisions); with the guard removed both behavioural tests fail.
+- Worker `src/mcp.js`: review tool descriptions say "the account timezone (the owner's is Asia/Manila)" (077 nit 4);
+  test asserts it. Worker README: review tools, review.write step-up, 60 KiB review cap, strict output coupling.
+- Docs: Action API section 16; `docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md`; `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md`
+  (+ D:/ChronaSenseResearch copy); DECISIONS #57 (NIT-1 wording, known limit 6), #58 (N5, known limits 4-6), #60 (new);
+  CODEMAP TASK-077/078; functions/README N5 row; builder/test comments "a token cannot write two consecutive revisions"
+  (no rules output change). TASKS: TASK-075 deploy line (NIT-2), TASK-078 entry.
+- No served file, rules output, storage, timer or index.html change. Pins unchanged vs TASK-075.
