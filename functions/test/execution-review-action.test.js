@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { addCalendarDays } from '../shared/plan-tomorrow-model.js';
 import { canonicalReviewHash, taskKeyFor, validateReviewInput } from '../shared/execution-review-model.js';
 import { ApiError } from '../src/errors.js';
+import { isRevisionList } from '../src/execution-review-action.js';
 import { NOW_MS, OWNER } from './support.js';
 import { APPROVAL, CARRY_ID, D, D_NEXT, PLAN, SECOND, ZONE, dayPlan, occ, receiptOf, reviewCommand, reviewDomain,
   reviewHarness, reviewInput, reviewQuery } from './execution-review-support.js';
@@ -605,4 +606,75 @@ test('MF-2 (TASK-075 rework): an action ID never advances a head it already wrot
   refused(reuse.response, 'FORBIDDEN');
   assert.equal(head(domain).revisionToken, r1.revisionToken, 'the rules (double) kept r1');
   assert.deepEqual(Object.keys(domain.node().revisions[D]), ['r1']);
+});
+
+// ── N5 (TASK-076 re-review): a head exists but its revision list cannot prove what was written -> unknown ───────────
+
+test('N5: isRevisionList trusts only a plain object holding the r<n> copy the rules require', () => {
+  const copy = { revision: 1 };
+  assert.equal(isRevisionList({ r1: copy }, 1), true);
+  assert.equal(isRevisionList({ r1: copy, r2: copy }, 2), true);
+  for (const [value, n] of [[null, 1], [undefined, 1], ['r1', 1], [[copy, copy], 1], [{}, 1], [{ r2: copy }, 1], [{ r1: null }, 1], [42, 1]]) {
+    assert.equal(isRevisionList(value, n), false, JSON.stringify(value));
+  }
+});
+
+test('N5 takeover: a retry against an existing head with a null/empty/malformed/incomplete revision list is PENDING_UNKNOWN, never a refusal', async () => {
+  for (const [label, list] of [['null', () => null], ['string', () => 'x'], ['empty', () => ({})], ['array', copies => Object.values(copies)],
+    ['without the head copy', copies => { const { r2, ...rest } = copies; void r2; return rest; }]]) {
+    // A applied r1, lost the answer, B corrected to r2; A's retry reads a revision list that cannot prove anything.
+    const hooks = { failHeadRead: 2 };
+    const domain = reviewDomain({ hooks });
+    const h = reviewHarness({ domain });
+    const a = await save(h);
+    refused(a.response, 'PENDING_UNKNOWN');
+    ok((await correct(h, { review: PARTIAL, expectedRevision: head(domain).revisionToken })).response);
+    const real = domain.readExecutionReviewRevisions.bind(domain);
+    domain.readExecutionReviewRevisions = async (...args) => list(await real(...args));
+    const writes = patches(domain).length;
+    refused(await h.handle(reviewCommand({ actionId: a.actionId }).request), 'PENDING_UNKNOWN');
+    assert.equal(receiptOf(h.infra, a.actionId).state, 'pending_unknown', `${label}: never rejected`);
+    assert.equal(patches(domain).length, writes, `${label}: nothing written`);
+  }
+  // The never-wrote case keeps its definite CONFLICT only when the list is trustworthy; a null list is unknown.
+  let fail = true;
+  const domain = reviewDomain({ hooks: { beforePatch: () => { if (fail) { fail = false; throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable', { reason: 'x' }); } } } });
+  const h = reviewHarness({ domain });
+  const a = await save(h);
+  refused(a.response, 'PENDING_UNKNOWN');
+  ok((await save(h, { review: PARTIAL })).response);
+  domain.readExecutionReviewRevisions = async () => null;
+  refused(await h.handle(reviewCommand({ actionId: a.actionId }).request), 'PENDING_UNKNOWN');
+  assert.equal(receiptOf(h.infra, a.actionId).state, 'pending_unknown');
+});
+
+test('N5 readback: a refused write overtaken by two later revisions decides from its r<n> copy; a list without it is unknown', async () => {
+  for (const hideCopy of [false, true]) {
+    const domain = reviewDomain();
+    const other = reviewHarness({ domain });
+    let busy = false;
+    const patch = domain.patchExecutionReview.bind(domain);
+    domain.patchExecutionReview = async (...args) => {
+      if (!busy) {
+        busy = true; // another session commits r1 and r2 just before this action's r1 PATCH arrives
+        const t1 = ok((await save(other, { review: PARTIAL })).response).revisionToken;
+        ok((await correct(other, { review: MISSED, expectedRevision: t1, correctionNote: 'other session' })).response);
+      }
+      return patch(...args);
+    };
+    if (hideCopy) {
+      const real = domain.readExecutionReviewRevisions.bind(domain);
+      domain.readExecutionReviewRevisions = async (...args) => { const { r1, ...rest } = (await real(...args)) ?? {}; void r1; return rest; };
+    }
+    const h = reviewHarness({ domain });
+    const a = await save(h);
+    if (hideCopy) {
+      refused(a.response, 'PENDING_UNKNOWN');
+      assert.equal(receiptOf(h.infra, a.actionId).state, 'pending_unknown');
+    } else {
+      const error = refused(a.response, 'CONFLICT');
+      assert.equal(error.details.revisionToken, head(domain).revisionToken, 'r1 is provably another session\'s copy: definite');
+    }
+    assert.equal(head(domain).revision, 2);
+  }
 });

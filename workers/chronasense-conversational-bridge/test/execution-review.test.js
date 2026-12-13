@@ -106,6 +106,7 @@ test('tool descriptions carry the approval, overnight, never-infer-missed, facts
     assert.match(text, /never assumed to be "today"/, `${name}: explicit date`);
     assert.match(text, /D owns its wake and the bedtime that ends it/, `${name}: overnight attribution`);
     assert.match(text, /01:20 bedtime on D\+1 belongs to D/, `${name}: overnight example`);
+    if (name.startsWith('execution_review')) assert.match(text, /in the account timezone \(the owner's is Asia\/Manila\)/, `${name}: the account zone, the owner's named (review-077 nit 4)`);
     assert.match(text, /Never infer that an unchecked or unmentioned task was missed: when the user did not say, use status unknown/, `${name}: unknown, not missed`);
     assert.match(text, /userReason is the user's own words verbatim/, `${name}: verbatim reason`);
     assert.match(text, /interpretation, suggested causes and recommendations go in ai, never in facts/, `${name}: facts vs AI`);
