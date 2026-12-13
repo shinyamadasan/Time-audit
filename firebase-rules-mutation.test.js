@@ -36,7 +36,9 @@ async function seedReview(db) {
   for (const [at, value] of Object.entries(r1.patch)) if (value !== null) await db.seed(`${REVIEWS}/${at}`, value);
   return r1;
 }
-const nextReview = r1 => reviewWrite({ previous: r1.head, review: sampleReview({ note: 'Corrected' }) });
+// The next revision is written by its own action (one token advances a head at most once: reviewOneRevisionPerAction).
+const nextReview = (r1, actionId = REVIEW_ACTION_B) => reviewWrite({ previous: r1.head, actionId, review: sampleReview({ note: 'Corrected' }) });
+const nextToken = () => reviewToken({ actionId: REVIEW_ACTION_B });
 const omit = (patch, prefix) => Object.fromEntries(Object.entries(patch).filter(([at]) => !at.startsWith(prefix)));
 const tamper = (patch, head, edit) => {
   const copy = structuredClone(patch);
@@ -224,9 +226,11 @@ const ATTACKS = {
     const r1 = await seedReview(db);
     const head = structuredClone(r1.patch[`days/${REVIEW_DATE}`]);
     head.facts.reflection = 'Rewritten without a new revision';
-    return db.write(`${REVIEWS}/days/${REVIEW_DATE}`, head, reviewToken());
+    // By another action's token, so the in-place rewrite is not also a replay of the r1 token (reviewOneRevisionPerAction).
+    head.provenance.actionId = REVIEW_ACTION_B;
+    return db.write(`${REVIEWS}/days/${REVIEW_DATE}`, head, nextToken());
   },
-  async reviewRevisionLinked(db) { const r1 = await seedReview(db); return db.patch(REVIEWS, omit((await nextReview(r1)).patch, 'revisions/'), reviewToken()); }, // r2 with no r2 copy
+  async reviewRevisionLinked(db) { const r1 = await seedReview(db); return db.patch(REVIEWS, omit((await nextReview(r1)).patch, 'revisions/'), nextToken()); }, // r2 with no r2 copy
   async reviewRevisionBinding(db) {
     // A junk revision copy r5 injected next to a head that is at r1.
     const r1 = await seedReview(db);
@@ -239,7 +243,7 @@ const ATTACKS = {
     copy.facts.reflection = 'Rewritten r1';
     return db.write(`${REVIEWS}/revisions/${REVIEW_DATE}/r1`, copy, reviewToken());
   },
-  async reviewSummaryLinked(db) { const r1 = await seedReview(db); return db.patch(REVIEWS, omit((await nextReview(r1)).patch, 'summaries/'), reviewToken()); }, // r2 leaving a stale summary
+  async reviewSummaryLinked(db) { const r1 = await seedReview(db); return db.patch(REVIEWS, omit((await nextReview(r1)).patch, 'summaries/'), nextToken()); }, // r2 leaving a stale summary
   async reviewSummaryBinding(db) {
     const r1 = await seedReview(db);
     const summary = structuredClone(r1.patch[`summaries/${REVIEW_DATE}`]);
@@ -259,7 +263,31 @@ const ATTACKS = {
   async reviewNoDelete(db) { await seedReview(db); return db.write(`${REVIEWS}/revisions/${REVIEW_DATE}/r1`, null, reviewToken()); }, // history erased
   async reviewClosedShape(db) { const r1 = await reviewWrite(); return db.patch(REVIEWS, tamper(r1.patch, r1.head, head => { head.unexpected = 'x'; }), reviewToken()); },
   async reviewSizeBound(db) { const r1 = await reviewWrite(); return db.patch(REVIEWS, tamper(r1.patch, r1.head, head => { head.facts.tasks[0].userReason = 'r'.repeat(601); }), reviewToken()); },
+  async reviewOneRevisionPerAction(db) {
+    // The r1 token replayed: it advances the head it already wrote to a well-formed r2 that names the same action.
+    const r1 = await seedReview(db);
+    return db.patch(REVIEWS, (await nextReview(r1, REVIEW_ACTION)).patch, reviewToken());
+  },
 };
+
+// MF-1 (TASK-075 rework): the immutable revision copy has the head's closed, bounded shape. Each attack leaves the head a
+// correct model head and tampers ONLY with the copy written beside it, so the shape predicates are proven on the copy too.
+const COPY_ATTACKS = {
+  reviewClosedShape: copy => { copy.facts.forged = { history: 'FORGED' }; },
+  reviewSizeBound: copy => { copy.facts.reflection = 'F'.repeat(2001); },
+};
+for (const [predicate, edit] of Object.entries(COPY_ATTACKS)) {
+  test(`mutant: without "${predicate}" a tampered revision copy beside a correct head is ACCEPTED (and refused by the real rules)`, async () => {
+    const attack = async db => {
+      const r1 = await reviewWrite();
+      const patch = structuredClone(r1.patch);
+      edit(patch[`revisions/${REVIEW_DATE}/r1`]);
+      return db.patch(REVIEWS, patch, reviewToken());
+    };
+    assert.equal(await attack(await emulator.fresh(COMMITTED)), false, `the real rules must refuse a copy-only "${predicate}" attack`);
+    assert.equal(await attack(await emulator.fresh(serializeRules(buildRules({ without: [predicate] })))), true, `with "${predicate}" removed the copy-only attack must get through`);
+  });
+}
 
 test('every named predicate has an attack in this suite (a new predicate cannot ship unproven)', () => {
   assert.deepEqual(Object.keys(ATTACKS).sort(), [...PREDICATES].sort());
