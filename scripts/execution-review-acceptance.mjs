@@ -3,14 +3,20 @@
 // Maps the Execution Review Log owner acceptance tests AT1–AT17 (audit D:/ChronaSenseResearch/
 // EXECUTION_REVIEW_LOG_AUDIT_20261213.md sec. 8) to NAMED tests and proves each one passes, by running the suites that hold
 // them (sequentially; the emulator suites need Java + the cached emulator jar, the Worker suite its own node_modules) and
-// reading their TAP output. AT15 also recomputes the release pins of a commit and compares them with the pins pinned
-// in ci.yml and with TASK-075's (the last change to any served byte in the chain).
+// reading their TAP output. AT15 also checks two invariants that survive a rebase onto a newer main:
+//   pins    the release pins recomputed from the commit equal the RELEASE_* pins in that commit's ci.yml (and
+//           --expect-pins, when given), and the rules pin equals the accounting-capability.js rulesSha256 constant;
+//   served  against --base (default origin/main), the ONLY served-file change is that rulesSha256 constant in
+//           accounting-capability.js, root (web closure) and www/. The delta is taken from merge-base(base, commit), so
+//           a chain not yet rebased is still checked on its own changes; the report then says so, and
+//           --require-rebased makes that a failure (the release runbook uses it after the rebase).
 //
-//   node scripts/execution-review-acceptance.mjs [--out <dir>] [--commit <sha>] [--skip-pins]
+//   node scripts/execution-review-acceptance.mjs [--out <dir>] [--commit <sha>] [--base <ref>]
+//        [--expect-pins <web>,<bundle>,<rules>] [--require-rebased] [--skip-pins]
 //
 // Writes <out>/AT_MAP.md, <out>/at-map.json and one TAP log per suite. Exit 0 only when every AT has at least one
-// mapped test, every mapped test ran and passed (a skip is not a pass), and the pins match. A renamed or missing
-// mapped test FAILS the script; it never passes silently.
+// mapped test, every mapped test ran and passed (a skip is not a pass), and both AT15 invariants hold. A renamed or
+// missing mapped test FAILS the script; it never passes silently.
 import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,12 +28,9 @@ const arg = name => { const index = process.argv.indexOf(name); return index > 0
 const OUT = path.resolve(arg('--out') || path.join(ROOT, '.acceptance', 'execution-review'));
 const WORKER = 'workers/chronasense-conversational-bridge';
 
-// The pins TASK-075 set when it re-paired accounting-capability.js with the review rules (rework 5b5d275).
-export const TASK_075_PINS = {
-  web: '4286eb7ebe83ced226fe8b67b9b490bd23d52db99d309fd78350a39a91f2513b',
-  bundle: 'f0d9998e7ab7d4db6669b692772240c7b488020f2931a66bed9b5c64c67772c7',
-  rules: 'c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478',
-};
+// The one served file the chain may change, and the one constant in it (TASK-075 re-paired it with the review rules).
+export const CAPABILITY_FILES = ['accounting-capability.js', 'www/accounting-capability.js'];
+const RULES_CONSTANT = /rulesSha256: '([0-9a-f]{64})'/;
 
 /** Each suite: where it runs, which files, optional name filters (keeps the emulator suites to the review cases). */
 export const SUITES = {
@@ -209,34 +212,118 @@ function runSuite(id, suite) {
   return { id, exit: run.status, seconds: Math.round((Date.now() - started) / 1000), results: parseTap(run.stdout ?? '') };
 }
 
-/** The release pins of a commit, exactly as D:/t/pins.mjs computes them (web via the builder, bundle = www/ + cordova). */
-function pinsOf(commit) {
-  const work = path.join(process.env.TMP || tmpdir(), `er-acceptance-${commit.slice(0, 12)}`);
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(work, { recursive: true });
-  const out = path.join(work, 'rel');
+const git = (...args) => execFileSync('git', ['-c', 'core.autocrlf=false', ...args], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 30 });
+const showAt = (commit, file) => {
+  try { return execFileSync('git', ['-c', 'core.autocrlf=false', 'show', `${commit}:${file}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; }
+};
+
+/** `--expect-pins web,bundle,rules` -> { web, bundle, rules }; anything else is an error, never a silent pass. */
+export function parseExpectPins(value) {
+  if (value == null) return null;
+  const [web, bundle, rules, extra] = value.split(',').map(part => part.trim());
+  if (extra !== undefined || ![web, bundle, rules].every(pin => /^[0-9a-f]{64}$/.test(pin ?? ''))) {
+    throw Error('--expect-pins needs exactly three 64-hex sha256 values: <web>,<bundle>,<rules>');
+  }
+  return { web, bundle, rules };
+}
+
+/** The RELEASE_* pins pinned in a ci.yml text. */
+export function ciPinsFrom(text) {
+  const pin = name => new RegExp(`${name}: ([0-9a-f]{64})`).exec(text ?? '')?.[1] ?? null;
+  return { web: pin('RELEASE_WEB_TREE'), bundle: pin('RELEASE_BUNDLE_TREE'), rules: pin('RELEASE_RULES_SHA256') };
+}
+
+/** AT15 pins: recomputed = ci.yml (= --expect-pins when given), and the rules pin = the capability constant. */
+export function judgePins({ actual, ci, expected = null, capabilityRules }) {
+  const keys = ['web', 'bundle', 'rules'];
+  const problems = [];
+  for (const key of keys) {
+    if (!actual[key] || actual[key] !== ci[key]) problems.push(`${key}: recomputed ${actual[key]} != ci.yml ${ci[key]}`);
+    if (expected && actual[key] !== expected[key]) problems.push(`${key}: recomputed ${actual[key]} != expected ${expected[key]}`);
+  }
+  if (capabilityRules !== actual.rules) problems.push(`rules: accounting-capability.js rulesSha256 ${capabilityRules} != rules pin ${actual.rules}`);
+  return { ok: problems.length === 0, problems };
+}
+
+/**
+ * AT15 served delta. `changed` lists served files whose bytes differ between `from` and `to`; `fileAt(commit, file)`
+ * returns a file's text. Passes only when the changed set is exactly CAPABILITY_FILES and each differs only in the
+ * rulesSha256 constant (no change at all also passes: then nothing served moved).
+ */
+export function judgeServedDelta({ changed, from, to, fileAt }) {
+  const problems = [];
+  const outside = changed.filter(file => !CAPABILITY_FILES.includes(file));
+  if (outside.length) problems.push(`served files changed beyond the capability constant: ${outside.join(', ')}`);
+  for (const file of changed.filter(entry => CAPABILITY_FILES.includes(entry))) {
+    const before = fileAt(from, file), after = fileAt(to, file);
+    const blank = text => text?.replace(RULES_CONSTANT, "rulesSha256: '<rules>'");
+    if (before == null || after == null || !RULES_CONSTANT.test(before) || !RULES_CONSTANT.test(after)) problems.push(`${file}: added, removed or lost its rulesSha256 constant`);
+    else if (blank(before) !== blank(after)) problems.push(`${file}: changes beyond the rulesSha256 constant`);
+  }
+  if (changed.length && !CAPABILITY_FILES.every(file => changed.includes(file))) problems.push(`root and www/ capability files must change together: ${changed.join(', ')}`);
+  return { ok: problems.length === 0, problems };
+}
+
+/** Build a commit's web closure manifest with the release builder (the same bytes the RELEASE_WEB_TREE pin hashes). */
+function webManifestOf(commit, work) {
+  const out = path.join(work, `rel-${commit.slice(0, 12)}`);
   const built = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-release-artifacts.mjs'), '--commit', commit, '--skip-android', '--out', out],
     { cwd: ROOT, encoding: 'utf8' }).replace(/^[^{]*/, ''));
+  const manifest = JSON.parse(readFileSync(path.join(out, 'release-manifest.json'), 'utf8'));
+  return { tree: built.webTree, hashes: manifest.web.hashes, rules: manifest.rulesSha256 };
+}
+
+/** www/ blob ids at a commit (the Android bundle, before Capacitor adds its two files). */
+function wwwBlobsOf(commit) {
+  return Object.fromEntries(git('ls-tree', '-r', commit, '--', 'www').split('\n').filter(Boolean)
+    .map(line => { const [meta, file] = line.split('\t'); return [file, meta.split(' ')[2]]; }));
+}
+
+/** The release pins of a commit, exactly as D:/t/pins.mjs computes them (web via the builder, bundle = www/ + cordova). */
+async function pinsOf(commit, work) {
+  const web = webManifestOf(commit, work);
   const tar = execFileSync('git', ['-c', 'core.autocrlf=false', 'archive', '--format=tar', commit, 'www'], { cwd: ROOT, maxBuffer: 1 << 30 });
   writeFileSync(path.join(work, 'www.tar'), tar);
   const posix = value => value.split(path.sep).join('/'); // Windows tar reads backslashes as escapes
   execFileSync('tar', ['--force-local', '-xf', posix(path.join(work, 'www.tar')), '-C', posix(work)]);
   for (const file of ['cordova.js', 'cordova_plugins.js']) writeFileSync(path.join(work, 'www', file), '');
-  return import(pathToFileURL(path.join(ROOT, 'scripts/build-release-artifacts.mjs')).href).then(({ treeManifest }) => ({
-    web: built.webTree, bundle: treeManifest(path.join(work, 'www')).tree,
-    rules: JSON.parse(readFileSync(path.join(out, 'release-manifest.json'), 'utf8')).rulesSha256,
-  }));
+  const { treeManifest } = await import(pathToFileURL(path.join(ROOT, 'scripts/build-release-artifacts.mjs')).href);
+  return { pins: { web: web.tree, bundle: treeManifest(path.join(work, 'www')).tree, rules: web.rules }, webHashes: web.hashes };
 }
 
-function ciPins() {
-  const ci = readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
-  const pin = name => new RegExp(`${name}: ([0-9a-f]{64})`).exec(ci)?.[1] ?? null;
-  return { web: pin('RELEASE_WEB_TREE'), bundle: pin('RELEASE_BUNDLE_TREE'), rules: pin('RELEASE_RULES_SHA256') };
+/** Served files whose bytes differ between two commits: web closure files (root) and every www/ file. */
+function servedChanges(from, to, work, toWebHashes) {
+  const fromWeb = webManifestOf(from, work).hashes;
+  const diff = (a, b) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(file => a[file] !== b[file]);
+  const fromWww = wwwBlobsOf(from), toWww = wwwBlobsOf(to);
+  return [...diff(fromWeb, toWebHashes), ...diff(fromWww, toWww)].sort();
+}
+
+async function checkAt15(commit) {
+  const work = path.join(process.env.TMP || tmpdir(), `er-acceptance-${commit.slice(0, 12)}`);
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  const expected = parseExpectPins(arg('--expect-pins'));
+  const baseRef = arg('--base') || 'origin/main';
+  const base = git('rev-parse', `${baseRef}^{commit}`).trim();
+  const mergeBase = git('merge-base', base, commit).trim();
+  const rebased = mergeBase === base;
+  const { pins: actual, webHashes } = await pinsOf(commit, work);
+  const ci = ciPinsFrom(showAt(commit, '.github/workflows/ci.yml'));
+  const capabilityRules = RULES_CONSTANT.exec(showAt(commit, 'accounting-capability.js') ?? '')?.[1] ?? null;
+  const pins = { actual, ci, expected, capabilityRules, ...judgePins({ actual, ci, expected, capabilityRules }) };
+  const changed = servedChanges(mergeBase, commit, work, webHashes);
+  const servedVerdict = judgeServedDelta({ changed, from: mergeBase, to: commit, fileAt: showAt });
+  if (!rebased && process.argv.includes('--require-rebased')) servedVerdict.problems.push(`not rebased: merge-base ${mergeBase} != base ${base}`);
+  const served = { baseRef, base, mergeBase, rebased, changed, ok: servedVerdict.problems.length === 0, problems: servedVerdict.problems };
+  rmSync(work, { recursive: true, force: true });
+  return { commit, pins, served, ok: pins.ok && served.ok };
 }
 
 async function main() {
   mkdirSync(OUT, { recursive: true });
-  const commit = execFileSync('git', ['rev-parse', arg('--commit') || 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  const commit = git('rev-parse', `${arg('--commit') || 'HEAD'}^{commit}`).trim();
+  parseExpectPins(arg('--expect-pins')); // a malformed value stops the run before the suites, not after
   execFileSync(process.execPath, ['scripts/functions-shared.mjs'], { cwd: ROOT, stdio: 'ignore' });
   const runs = {};
   for (const [id, suite] of Object.entries(SUITES)) {
@@ -248,10 +335,7 @@ async function main() {
   const rows = judge(results);
   let pins = null;
   if (!process.argv.includes('--skip-pins')) {
-    const actual = await pinsOf(commit);
-    const ci = ciPins();
-    pins = { commit, actual, ci, task075: TASK_075_PINS,
-      ok: ['web', 'bundle', 'rules'].every(key => actual[key] === ci[key] && actual[key] === TASK_075_PINS[key]) };
+    pins = await checkAt15(commit);
     const at15 = rows.find(row => row.at === 'AT15');
     at15.pins = pins;
     at15.ok = at15.ok && pins.ok;
@@ -262,13 +346,38 @@ async function main() {
     `Commit \`${commit}\` · generated ${new Date().toISOString()} by scripts/execution-review-acceptance.mjs`, '',
     `**${passed}/17 ATs proven** · suites: ${Object.values(runs).map(run => `${run.id} exit ${run.exit} (${run.results.filter(entry => entry.ok).length}/${run.results.length})`).join(', ')}`, '',
     '| AT | Requirement | Evidence (suite: test title prefix — passed/matched) | Result |', '|---|---|---|---|',
-    ...rows.map(row => `| ${row.at} | ${row.title} | ${row.tests.map(test => `${test.suite}: ${test.prefix.replace(/\|/g, '\\|')} — ${test.passed}/${test.matched}${test.min > 1 ? ` (min ${test.min})` : ''}`).join('<br>')}${row.pins ? `<br>pins: web ${row.pins.actual.web.slice(0, 8)}… bundle ${row.pins.actual.bundle.slice(0, 8)}… rules ${row.pins.actual.rules.slice(0, 8)}… = ci.yml = TASK-075: ${row.pins.ok}` : ''} | ${row.ok ? 'PASS' : 'FAIL'} |`),
-    '', 'Logs: one `<suite>.tap.log` per suite next to this file.', ''].join('\n');
+    ...rows.map(row => `| ${row.at} | ${row.title} | ${row.tests.map(test => `${test.suite}: ${test.prefix.replace(/\|/g, '\\|')} — ${test.passed}/${test.matched}${test.min > 1 ? ` (min ${test.min})` : ''}`).join('<br>')}${row.pins ? `<br>${at15Summary(row.pins)}` : ''} | ${row.ok ? 'PASS' : 'FAIL'} |`),
+    '', ...(pins ? ['## AT15 detail', '', ...at15Detail(pins), ''] : []),
+    'Startup suite counts (audit AT15) hold by construction: the served delta is at most the rulesSha256 constant, which',
+    'no startup path compares (see the AT15 served check above), so rc1-startup is not rerun here.', '',
+    'Logs: one `<suite>.tap.log` per suite next to this file.', ''].join('\n');
   writeFileSync(path.join(OUT, 'AT_MAP.md'), md);
   writeFileSync(path.join(OUT, 'at-map.json'), JSON.stringify({ commit, passed, suites: Object.fromEntries(Object.entries(runs).map(([id, run]) => [id, { exit: run.exit, seconds: run.seconds, ok: run.results.filter(entry => entry.ok).length, total: run.results.length }])), rows, pins }, null, 2));
-  console.log(`AT coverage ${passed}/17${pins ? `; pins ${pins.ok ? 'unchanged' : 'CHANGED'}` : ''}; report ${path.join(OUT, 'AT_MAP.md')}`);
-  for (const row of rows.filter(entry => !entry.ok)) console.log(`FAIL ${row.at}: ${row.tests.filter(test => !test.ok).map(test => `${test.suite}: ${test.prefix} (${test.passed}/${test.matched})`).join('; ')}`);
+  console.log(`AT coverage ${passed}/17${pins ? `; ${at15Summary(pins)}` : ''}; report ${path.join(OUT, 'AT_MAP.md')}`);
+  if (pins) for (const problem of [...pins.pins.problems, ...pins.served.problems]) console.log(`AT15: ${problem}`);
+  for (const row of rows.filter(entry => !entry.ok)) {
+    const failed = row.tests.filter(test => !test.ok).map(test => `${test.suite}: ${test.prefix} (${test.passed}/${test.matched})`);
+    if (row.pins && !row.pins.ok) failed.push('AT15 pins/served invariant (see AT15 lines above)');
+    console.log(`FAIL ${row.at}: ${failed.join('; ')}`);
+  }
   process.exitCode = passed === 17 && suitesOk ? 0 : 1;
+}
+
+function at15Summary({ pins, served }) {
+  const short = value => (value ? `${value.slice(0, 8)}…` : 'none');
+  return `pins web ${short(pins.actual.web)} bundle ${short(pins.actual.bundle)} rules ${short(pins.actual.rules)} = ci.yml${pins.expected ? ' = expected' : ''}: ${pins.ok}`
+    + ` · served delta vs ${served.baseRef} (${served.base.slice(0, 7)}${served.rebased ? '' : `, chain merge-base ${served.mergeBase.slice(0, 7)}: NOT rebased`}): ${served.changed.join(', ') || 'none'}: ${served.ok}`;
+}
+
+function at15Detail({ commit, pins, served }) {
+  return [`- commit \`${commit}\``,
+    `- recomputed pins: web \`${pins.actual.web}\`, bundle \`${pins.actual.bundle}\`, rules \`${pins.actual.rules}\``,
+    `- ci.yml pins at the commit: web \`${pins.ci.web}\`, bundle \`${pins.ci.bundle}\`, rules \`${pins.ci.rules}\``,
+    `- expected pins (--expect-pins): ${pins.expected ? `web \`${pins.expected.web}\`, bundle \`${pins.expected.bundle}\`, rules \`${pins.expected.rules}\`` : 'not given (ci.yml is the expectation)'}`,
+    `- accounting-capability.js rulesSha256: \`${pins.capabilityRules}\``,
+    `- base ${served.baseRef} = \`${served.base}\`; merge-base = \`${served.mergeBase}\` (${served.rebased ? 'rebased onto base' : 'chain NOT rebased onto base: rebase, re-pin and rerun before release'})`,
+    `- served files changed since the merge-base: ${served.changed.length ? served.changed.map(file => `\`${file}\``).join(', ') : 'none'}`,
+    ...[...pins.problems, ...served.problems].map(problem => `- PROBLEM: ${problem}`)];
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) await main();

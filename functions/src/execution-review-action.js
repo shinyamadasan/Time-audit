@@ -73,8 +73,6 @@ async function modelCall(fn) {
   try { return await fn(); } catch (error) { throw reviewApiError(error); }
 }
 
-/** The result of an applied (or unchanged) review, from the record READ BACK. Ids, counts and tokens only: the receipt
- *  that keeps it never copies review text. */
 /** N5: a stored revision list is trusted only when it is a plain object that holds the r<n> copy the rules require for
  *  the stored head's revision `n`. Anything else (null, empty, a string, an array, a list without that copy) means the
  *  read cannot prove what was written. */
@@ -83,6 +81,8 @@ export function isRevisionList(copies, revision) {
     && Object.prototype.hasOwnProperty.call(copies, `r${revision}`) && copies[`r${revision}`] != null;
 }
 
+/** The result of an applied (or unchanged) review, from the record READ BACK. Ids, counts and tokens only: the receipt
+ *  that keeps it never copies review text. */
 function resultFor(record, { actionId, changed, previousRevision, supersededBy }) {
   return {
     actionId, date: record.date, revision: record.revision, revisionToken: record.revisionToken,

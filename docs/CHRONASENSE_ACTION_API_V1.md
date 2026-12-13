@@ -250,8 +250,8 @@ most 400 days back.
 `insufficient_scope` challenge; the owner reconnects the connector once). A review write may be up to the raised
 review body cap so one 30-task day is one call; the signed command stays under the backend's 64 KiB.
 Output-schema coupling: the `execution_review_*` success output schemas are `strictObject`, so an additive field in a
-future backend result turns a committed write into `PENDING_UNKNOWN` at the Worker (safe: the same-id retry replays,
-but noisy). Ship any backend result change together with the matching Worker schema change.
+future backend result turns a committed write into `outcome: unknown` (`mayHaveCommitted: true`) at the Worker (safe:
+the same-id retry replays, but noisy). Ship any backend result change together with the matching Worker schema change.
 
 **Privacy.** Logs, receipts and errors carry codes, ids and counts only. No delete via MCP (D4); no export to Life
 Ledger or Obsidian.
