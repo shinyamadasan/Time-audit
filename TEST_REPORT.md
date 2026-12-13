@@ -5603,3 +5603,36 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   rework adds one plain predicate and a longer date regex, which should not change the per-namespace cost much; the
   hosted accounting shards decide.
 - Hosted CI run 49051489369 (5bec7c1): success on attempt 1, all 16 jobs, including the three accounting shards (the emulator heap holds with the full-shape copy).
+
+## TASK-076 · 2026-12-13 · Execution Review Log P0: Functions commands and queries (eebc141; implementer claude1)
+- Base origin/task-074-execution-review-model 73d29f2. All runs one at a time, TMP/TEMP=D:/t:
+  - `cd functions && npm test`: 347/347 (307 + 40 new). execution-review-action 22, execution-review-query 12,
+    user-scoped-rtdb +3, authority-boundary +1, two-user-identity +1, response-limit +1.
+  - The cases cover error codes, replay / unchanged / IDEMPOTENCY_CONFLICT, STALE_REVISION, CONFLICT review-exists,
+    lost response / failed PATCH / failed readback -> PENDING_UNKNOWN, and a takeover retry that never writes twice.
+    They also cover the revision cap, validation before the receipt, Manila 00:30 / 02:00 attribution,
+    tombstoned / relocated snapshots, NOT_FOUND, the rooms/ byte-identical check, a second user / partner / unmapped
+    subject / wrong scope refused, and no review text in logs / receipts / errors.
+  - Size cases: the 64 KiB worst case (capped head + 317 unknown fields = ~58.7 KiB; echo omitted; a 20-revision list
+    refused whole), the 7-day range in one bounded read, 31/32-day limits, carry-unwrapped / series history paging,
+    and reads writing nothing.
+  - Root `npm test`: exit 0 (160 s). node:test 2825 tests (2824 pass, 0 fail, 1 skipped) = Rework 1's 2785 + 40.
+    Custom runner 455/455.
+  - `npm run test:rules-emulator` (current rules): 155 pass, 12 skipped (the new e2e, "PENDING TASK-075"), and the 4
+    entry-tombstone cases listed as superseded in ci-known-failures.json (required 3/3 PASS).
+  - E2E `execution-review-emulator.test.js` against origin/task-075-execution-review-rules 0a26795's generated rules
+    (sha256 10c7f21f..., via EXECUTION_REVIEW_RULES; not merged): 12/12. It covers the owner's acceptance tests: save +
+    retrieve, statuses, verbatim reasons, repeat write, correction without double counting, reschedule history,
+    overnight attribution, a 7-day range with missing days, cross-session, unauthorized denied, rules CAS (exactly one
+    of two concurrent corrections commits), and existing features unaffected.
+  - Emulator latency, median / max over n=9: save 154/158 ms, correct 139/154, get 31/34, range 30/33,
+    history 26/32.
+  - Lint: 0 errors / 173 warnings (unchanged). Parity: functions/shared, www mirror (114 files) and the rules builder
+    all match. task-gating 28/28.
+  - Pins (D:/t/pins.mjs) at a40149b and eebc141 equal main: web 759da265..., bundle d8b3b236..., rules 93f0a774....
+    No served file changed.
+- Found and fixed: partner-view-freshness.test.js (the URL guard names the review builder exactly) and
+  npm-test-wiring.test.js (the e2e listed under test:rules-emulator).
+- Hosted CI run 49043926935 (workflow_dispatch, eebc141): 16/16 jobs green on the first attempt. The rules job reports
+  the 12 e2e cases as SKIP "PENDING TASK-075". Re-run the e2e after TASK-075 merges.
+- Evidence: D:/ChronaSenseQualificationEvidence/20261213-task076/BUILD_EVIDENCE.md.
