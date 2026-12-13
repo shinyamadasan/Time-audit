@@ -318,6 +318,47 @@ test('E2E TASK-074 re-review N-a / N-c under the real rules: canonical account z
   assert.equal(fixed.revision, 2);
 });
 
+test('E2E M1 (TASK-076 review): an applied save whose answer was lost, superseded by another session, is applied on retry — never CONFLICT', { skip: PENDING }, async () => {
+  const { db, session: open } = await setup();
+  // Session A's transport loses its readback once (after its PATCH committed r1).
+  const a = open();
+  const domain = createUserScopedRtdb({ databaseUrl: emulator.base, namespace: db.name, idTokens: scopedTokens });
+  const control = { failNext: 0, revisionsDown: false };
+  const flaky = { ...domain,
+    readExecutionReviewHead: async (...args) => {
+      if (control.failNext > 0 && --control.failNext === 0) throw Object.assign(new Error('lost'), { code: 'RETRYABLE_TRANSPORT' });
+      return domain.readExecutionReviewHead(...args);
+    },
+    readExecutionReviewRevisions: async (...args) => {
+      if (control.revisionsDown) throw Object.assign(new Error('down'), { code: 'RETRYABLE_TRANSPORT' });
+      return domain.readExecutionReviewRevisions(...args);
+    } };
+  const infra = createInfraRtdb({ databaseUrl: emulator.base, namespace: db.name, getAccessToken: async () => 'owner' });
+  const w = { nowMs: a.nowMs, handle: createActionApiHandler({ keys: KEYS, owner: { ownerSubject: SUBJECT, ownerFirebaseUid: OWNER, secondSubject: SECOND_SUBJECT, secondFirebaseUid: SECOND },
+    nonces: createNonceStore({ infra }), receipts: createReceiptStore({ infra }), domain: flaky, now: () => a.nowMs, log: () => {} }) };
+  control.failNext = 2; // 1 = the head read before the write, 2 = the readback
+  const first = await command(w);
+  assert.equal(first.response.body.error?.code, 'PENDING_UNKNOWN');
+  const r1 = await db.read(`uid_${OWNER}/executionReviews/days/${D}`);
+  assert.equal(r1.provenance.actionId, first.actionId, 'A committed r1 under the real rules');
+  // Session B corrects r1 -> r2.
+  const b = ok((await command(open(), { kind: 'execution_review_correct', review: tasksOnly([{ occurrence: occ('p1'), status: 'partial' }]), correctionNote: 'b', expectedRevision: r1.revisionToken })).response);
+  assert.equal(b.revision, 2);
+  const receipt = () => db.read(`serverActionReceipts/${OWNER}/${first.actionId}/state`);
+  // The revision list unreadable: unknown, never a refusal.
+  control.revisionsDown = true;
+  assert.equal((await command(w, { actionId: first.actionId })).response.body.error?.code, 'PENDING_UNKNOWN');
+  assert.equal(await receipt(), 'pending_unknown');
+  control.revisionsDown = false;
+  // Readable: r1 is A's -> applied, superseded by r2; nothing more written (one action ID, one revision).
+  const retry = ok((await command(w, { actionId: first.actionId })).response);
+  assert.deepEqual([retry.revision, retry.revisionToken, retry.changed, retry.idempotentReplay], [1, r1.revisionToken, true, true]);
+  assert.deepEqual(retry.supersededBy, { revision: 2, revisionToken: b.revisionToken });
+  assert.equal(await receipt(), 'applied');
+  assert.deepEqual(Object.keys(await db.read(`uid_${OWNER}/executionReviews/revisions/${D}`)), ['r1', 'r2']);
+  assert.equal((await db.read(`uid_${OWNER}/executionReviews/days/${D}`)).revisionToken, b.revisionToken, 'r2 stays the head');
+});
+
 test('E2E latency (emulator): save, get, range and history, measured end to end through the pipeline', { skip: PENDING }, async () => {
   const { session: open } = await setup();
   const s = open();

@@ -245,6 +245,37 @@ test('series history: a recurring habit planned as a fresh item each day groups 
   assert.equal(seriesHistoryPage({ seriesKey: 's', index, limit: 1 }).nextBeforeDate, '2026-01-03');
 });
 
+test('S1 series history: a page never exceeds limit, except a first date that alone holds more (still <= 30)', () => {
+  const dayOf = n => `2026-01-${String(n).padStart(2, '0')}`;
+  const tasks = count => Object.fromEntries(Array.from({ length: count }, (_, k) => [`tk1_${String(k).padStart(43, '0')}`, { revision: 1, status: 'completed' }]));
+  // The reviewer's probe: 5 dates x 3 tasks, limit 4 -> one whole date (3), never 6; the cursor walks every date once.
+  const five = Object.fromEntries([1, 2, 3, 4, 5].map(n => [dayOf(n), tasks(3)]));
+  const seen = [];
+  let beforeDate;
+  for (let page = 0; page < 10; page++) {
+    const result = seriesHistoryPage({ seriesKey: 's', index: Object.fromEntries(Object.entries(five).filter(([d]) => !beforeDate || d < beforeDate)), limit: 4, beforeDate });
+    assert.ok(result.entries.length <= 4, `page ${page} has ${result.entries.length}`);
+    seen.push(...result.entries.map(entry => `${entry.date}/${entry.taskKey}`));
+    if (!result.nextBeforeDate) break;
+    beforeDate = result.nextBeforeDate;
+  }
+  assert.equal(seen.length, 15);
+  assert.equal(new Set(seen).size, 15);
+  // Dates that fit are packed whole: 2 + 2 = 4 fills the page exactly; the next date starts the next page.
+  const packed = { [dayOf(3)]: tasks(2), [dayOf(2)]: tasks(2), [dayOf(1)]: tasks(1) };
+  assert.deepEqual([seriesHistoryPage({ seriesKey: 's', index: packed, limit: 4 }).entries.length, seriesHistoryPage({ seriesKey: 's', index: packed, limit: 4 }).nextBeforeDate], [4, dayOf(2)]);
+  // Worst case was 29 + 30 = 59 at limit 30: now 29, and the 30-entry date is the next page on its own.
+  const worst = { [dayOf(2)]: tasks(29), [dayOf(1)]: tasks(30) };
+  const first = seriesHistoryPage({ seriesKey: 's', index: worst, limit: 30 });
+  assert.deepEqual([first.entries.length, first.nextBeforeDate], [29, dayOf(2)]);
+  const second = seriesHistoryPage({ seriesKey: 's', index: { [dayOf(1)]: tasks(30) }, limit: 30, beforeDate: dayOf(2) });
+  assert.deepEqual([second.entries.length, second.nextBeforeDate], [30, null]);
+  // The documented exception: a first date holding more than `limit` is returned whole (the cursor must advance), and
+  // an empty or unreadable newer date does not count as the first date.
+  const exception = seriesHistoryPage({ seriesKey: 's', index: { [dayOf(3)]: {}, [dayOf(2)]: tasks(30), [dayOf(1)]: tasks(1) }, limit: 4 });
+  assert.deepEqual([exception.entries.length, exception.entries[0].date, exception.nextBeforeDate], [30, dayOf(2), dayOf(2)]);
+});
+
 test('authorization: every read needs chronasense:read; an unmapped subject reads nothing; reads never write', async () => {
   const h = reviewHarness();
   await save(h);

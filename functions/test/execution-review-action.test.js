@@ -480,3 +480,129 @@ test('N-c (TASK-074 re-review): a correction keeping a since-deleted or moved bu
   assert.deepEqual([error.details.field, error.details.itemId, error.details.planState], ['review.facts.unknownItemIds.0', 'zz', 'absent']);
   assert.match(error.message, /is not in that day's plan/);
 });
+
+// ── M1 (TASK-076 review): an applied-but-unknown action, superseded before its retry ────────────────────────────────
+
+const revisionReads = domain => domain.calls.filter(call => call[0] === 'revisions').length;
+/** A domain whose n-th head read (counted from `failAt()` being set) fails with a transport error. */
+function flakyHeads(domain) {
+  const read = domain.readExecutionReviewHead;
+  const control = { failNext: 0 };
+  domain.readExecutionReviewHead = async (...args) => {
+    if (control.failNext > 0 && --control.failNext === 0) throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable', { reason: 'domain-review-head-read-network' });
+    return read(...args);
+  };
+  return control;
+}
+const MISSED = withTasks([{ occurrence: occ('p1'), status: 'missed' }]);
+const PARTIAL = withTasks([{ occurrence: occ('p1'), status: 'partial' }]);
+
+test('M1 save: applied, answer lost, superseded by another session, then retried -> applied with supersededBy, never a refusal', async () => {
+  const hooks = { failHeadRead: 2 }; // the first save's readback fails after its PATCH committed r1
+  const domain = reviewDomain({ hooks });
+  const h = reviewHarness({ domain });
+  const a = await save(h);
+  refused(a.response, 'PENDING_UNKNOWN');
+  const r1 = head(domain);
+  assert.equal(r1.provenance.actionId, a.actionId, 'A did commit r1');
+  const b = ok((await correct(h, { review: PARTIAL, expectedRevision: r1.revisionToken })).response);
+  assert.equal(b.revision, 2);
+  const writes = patches(domain).length;
+
+  // Read failure first: whether A applied cannot be proven, so the answer is unknown, never CONFLICT.
+  hooks.failRevisionsRead = true;
+  refused(await h.handle(reviewCommand({ actionId: a.actionId }).request), 'PENDING_UNKNOWN');
+  assert.equal(receiptOf(h.infra, a.actionId).state, 'pending_unknown', 'never rejected');
+  hooks.failRevisionsRead = false;
+
+  // Found: r1 carries A's action ID and content hash -> applied, superseded by r2. MF-2: no second write by A.
+  const retry = ok(await h.handle(reviewCommand({ actionId: a.actionId }).request));
+  assert.deepEqual([retry.revision, retry.revisionToken, retry.changed, retry.idempotentReplay, retry.previousRevision],
+    [1, r1.revisionToken, true, true, null]);
+  assert.deepEqual(retry.supersededBy, { revision: 2, revisionToken: b.revisionToken });
+  assert.equal(receiptOf(h.infra, a.actionId).state, 'applied');
+  assert.equal(patches(domain).length, writes, 'the retry never writes');
+  assert.equal(head(domain).revision, 2, 'the later revision stays the head');
+  // The receipt replays the same answer, superseded marker included.
+  const replay = ok(await h.handle(reviewCommand({ actionId: a.actionId }).request));
+  assert.deepEqual(replay.supersededBy, retry.supersededBy);
+  assert.equal(patches(domain).length, writes);
+});
+
+test('M1 save: a retried action that never wrote, with another session\'s review now there, is still CONFLICT review-exists', async () => {
+  let fail = true;
+  const domain = reviewDomain({ hooks: { beforePatch: () => { if (fail) { fail = false; throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable', { reason: 'x' }); } } } });
+  const h = reviewHarness({ domain });
+  const a = await save(h);
+  refused(a.response, 'PENDING_UNKNOWN');
+  assert.equal(head(domain), null, 'A wrote nothing');
+  const b = ok((await save(h, { review: PARTIAL })).response);
+  const error = refused(await h.handle(reviewCommand({ actionId: a.actionId }).request), 'CONFLICT');
+  assert.equal(error.details.revisionToken, b.revisionToken);
+  assert.equal(receiptOf(h.infra, a.actionId).state, 'rejected', 'no copy of A exists: a definitive answer');
+  assert.equal(revisionReads(domain), 1, 'only the takeover reads the revision list');
+  assert.equal(head(domain).provenance.actionId, b.actionId);
+});
+
+test('M1 correct: applied, answer lost, superseded, then retried -> applied with supersededBy; not written -> STALE_REVISION; unreadable -> unknown', async () => {
+  // Found.
+  const domain = reviewDomain();
+  const control = flakyHeads(domain);
+  const h = reviewHarness({ domain });
+  const t1 = ok((await save(h)).response).revisionToken;
+  assert.equal(revisionReads(domain), 0, 'a first attempt never reads the revision list');
+  control.failNext = 2; // A's readback (1 = A's head read before the write)
+  const a = await correct(h, { review: MISSED, expectedRevision: t1 });
+  refused(a.response, 'PENDING_UNKNOWN');
+  const r2 = head(domain);
+  assert.equal(r2.provenance.actionId, a.actionId, 'A did commit r2');
+  const b = ok((await correct(h, { review: PARTIAL, expectedRevision: r2.revisionToken, correctionNote: 'other session' })).response);
+  const writes = patches(domain).length;
+  const retryOf = () => h.handle(reviewCommand({ kind: 'execution_review_correct', correctionNote: 'Wake time was 07:05, not 06:05',
+    actionId: a.actionId, review: MISSED, expectedRevision: t1 }).request);
+  const retry = ok(await retryOf());
+  assert.deepEqual([retry.revision, retry.revisionToken, retry.changed, retry.previousRevision], [2, r2.revisionToken, true, 1]);
+  assert.deepEqual(retry.supersededBy, { revision: 3, revisionToken: b.revisionToken });
+  assert.equal(receiptOf(h.infra, a.actionId).state, 'applied');
+  assert.equal(patches(domain).length, writes, 'MF-2: A never writes a second revision');
+
+  // Not found: A's correction never landed, another session corrected meanwhile -> the definitive STALE_REVISION.
+  let fail = false;
+  const d2 = reviewDomain({ hooks: { beforePatch: () => { if (fail) { fail = false; throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable', { reason: 'x' }); } } } });
+  const h2 = reviewHarness({ domain: d2 });
+  const s1 = ok((await save(h2)).response).revisionToken;
+  fail = true;
+  const lost = await correct(h2, { review: MISSED, expectedRevision: s1 });
+  refused(lost.response, 'PENDING_UNKNOWN');
+  ok((await correct(h2, { review: PARTIAL, expectedRevision: s1, correctionNote: 'other session' })).response);
+  const stale = refused(await h2.handle(reviewCommand({ kind: 'execution_review_correct', correctionNote: 'Wake time was 07:05, not 06:05',
+    actionId: lost.actionId, review: MISSED, expectedRevision: s1 }).request), 'STALE_REVISION');
+  assert.equal(stale.details.revisionToken, head(d2).revisionToken);
+  assert.equal(receiptOf(h2.infra, lost.actionId).state, 'rejected');
+
+  // Read failure: the applied-then-superseded case with an unreadable revision list is unknown, never STALE_REVISION.
+  const d3 = reviewDomain();
+  const c3 = flakyHeads(d3);
+  const h3 = reviewHarness({ domain: d3 });
+  const u1 = ok((await save(h3)).response).revisionToken;
+  c3.failNext = 2;
+  const a3 = await correct(h3, { review: MISSED, expectedRevision: u1 });
+  refused(a3.response, 'PENDING_UNKNOWN');
+  ok((await correct(h3, { review: PARTIAL, expectedRevision: head(d3).revisionToken, correctionNote: 'other session' })).response);
+  d3.readExecutionReviewRevisions = async () => { throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable', { reason: 'x' }); };
+  refused(await h3.handle(reviewCommand({ kind: 'execution_review_correct', correctionNote: 'Wake time was 07:05, not 06:05',
+    actionId: a3.actionId, review: MISSED, expectedRevision: u1 }).request), 'PENDING_UNKNOWN');
+  assert.equal(receiptOf(h3.infra, a3.actionId).state, 'pending_unknown');
+});
+
+test('MF-2 (TASK-075 rework): an action ID never advances a head it already wrote, even with its receipt lost', async () => {
+  const domain = reviewDomain();
+  const r1 = ok((await save(reviewHarness({ domain }), { actionId: 'act1_00000000-0000-4000-8000-00000000a001' })).response);
+  // A second backend with no receipt for that action ID (receipts lost) sends a correction under the SAME action ID.
+  const other = reviewHarness({ domain });
+  const reuse = await correct(other, { actionId: 'act1_00000000-0000-4000-8000-00000000a001', review: MISSED, expectedRevision: r1.revisionToken });
+  assert.equal(patches(domain).length, 2, 'the write was attempted');
+  refused(reuse.response, 'FORBIDDEN');
+  assert.equal(head(domain).revisionToken, r1.revisionToken, 'the rules (double) kept r1');
+  assert.deepEqual(Object.keys(domain.node().revisions[D]), ['r1']);
+});

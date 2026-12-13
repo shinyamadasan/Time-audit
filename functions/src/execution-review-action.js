@@ -17,7 +17,10 @@
 //      review (explicit waking-day date — never "today" —, facts vs ai, vocabularies, verbatim text, caps), so an
 //      invalid review never consumes an action ID
 //   2. claim/replay the receipt (an applied or rejected action answers from it, never re-executes)
-//   3. read the current head: this action's own revision already there proves an earlier attempt applied it
+//   3. read the current head: this action's own revision already there proves an earlier attempt applied it; on a
+//      takeover whose head is another revision, this action's immutable r<n> copy proves an earlier attempt applied it
+//      and a later revision superseded it (applied, with `supersededBy`), and an unreadable revision list is unknown,
+//      never a refusal (spec §4.4: only "head == expected" proves "not applied")
 //   4. decide (model): save = create, or unchanged for identical content, or CONFLICT review-exists; correct = n+1, or
 //      unchanged for identical content (a retry of an applied correction), or STALE_REVISION / NOT_FOUND
 //   5. plan snapshots from Plan Authority's read of that day's plan (present, deleted/moved-away and relocated items are
@@ -72,10 +75,13 @@ async function modelCall(fn) {
 
 /** The result of an applied (or unchanged) review, from the record READ BACK. Ids, counts and tokens only: the receipt
  *  that keeps it never copies review text. */
-function resultFor(record, { actionId, changed, previousRevision }) {
+function resultFor(record, { actionId, changed, previousRevision, supersededBy }) {
   return {
     actionId, date: record.date, revision: record.revision, revisionToken: record.revisionToken,
     reviewState: deriveReviewState(record), changed, previousRevision,
+    // Only when this action's revision was applied and a later revision has since replaced it: the head the caller
+    // must read (and fence a correction with) is that later one, never this action's.
+    ...(supersededBy ? { supersededBy: { revision: supersededBy.revision, revisionToken: supersededBy.revisionToken } } : {}),
     coverage: { planItemCount: record.coverage.planItemCount, reviewedCount: record.coverage.reviewedCount,
       unreviewedItemIds: record.coverage.unreviewedItemIds, planDisagreements: record.coverage.planDisagreements },
     taskKeys: record.facts.tasks.map(task => ({ itemId: task.occurrence.itemId, taskKey: task.taskKey })),
@@ -183,8 +189,8 @@ export async function executionReviewAction(identity, { command, domain, receipt
       return unknown();
     }
   };
-  const applied = async (record, { changed, previousRevision }) => {
-    const result = resultFor(record, { actionId, changed, previousRevision });
+  const applied = async (record, { changed, previousRevision, supersededBy }) => {
+    const result = resultFor(record, { actionId, changed, previousRevision, supersededBy });
     const authority = { authority: 'execution_review_log', access: 'user_scoped', date, recordIds: [`days/${date}`], readAt: new Date(nowMs).toISOString() };
     const receipt = await settle(receipts, identity, actionId, snapshot, { state: 'applied', recordIds: [`days/${date}`],
       effectiveTarget: { store: 'executionReviews', id: date }, authority, result, resultingRevision: record.revisionToken,
@@ -196,6 +202,22 @@ export async function executionReviewAction(identity, { command, domain, receipt
   const current = await readHead();
   if (current && current.provenance.actionId === actionId && current.contentHash === contentHash) {
     return applied(current, { changed: true, previousRevision: current.correction?.previousRevision ?? null });
+  }
+  if (!claim.claimed && current) {
+    // M1 (TASK-076 review): an earlier attempt may have committed its revision, lost the answer (PENDING_UNKNOWN), and
+    // been superseded by another session's later revision before this retry. Its immutable r<n> copy proves it: the
+    // answer is applied (and superseded), never a CONFLICT / STALE_REVISION refusal that a receipt would replay forever.
+    // The revision list is bounded (LIMITS.revisions copies of one day). A first attempt (claim.claimed) has no earlier
+    // attempt, so it never pays this read.
+    let own = null;
+    try {
+      const copies = await domain.readExecutionReviewRevisions(identity, date);
+      for (const raw of Object.values(copies && typeof copies === 'object' ? copies : {})) {
+        const record = (await readHeadRecord(raw))?.record ?? null;
+        if (record && record.provenance.actionId === actionId && record.contentHash === contentHash) { own = record; break; }
+      }
+    } catch { return unknown(); } // unreadable or malformed: whether this action applied is not known, so never a refusal
+    if (own) return applied(own, { changed: true, previousRevision: own.correction?.previousRevision ?? null, supersededBy: current });
   }
 
   // 4. Decide against the head.
@@ -214,7 +236,9 @@ export async function executionReviewAction(identity, { command, domain, receipt
   let head;
   try {
     const { snapshots, states, planItems } = await daySnapshots(reader, date);
-    const inactive = inactiveUnknownItem(review.facts.unknownItemIds && parameters.review.facts.unknownItemIds, planItems, states);
+    // The CALLER's list (validation sorts it), so a refusal names the caller's own index; null exactly when the
+    // validated list is null.
+    const inactive = inactiveUnknownItem(parameters.review.facts.unknownItemIds ?? null, planItems, states);
     if (inactive) throw inactive;
     head = await buildReviewHead({ review, snapshots, planItems, revision: decision.revision, previousHead, correctionNote,
       provenance: { sourceKind: actionProvenance.sourceKind, actorRef: actionProvenance.actorRef, actionId, capturedAt: actionProvenance.capturedAt }, nowMs });
@@ -228,6 +252,9 @@ export async function executionReviewAction(identity, { command, domain, receipt
   let refused = null;
   try { await domain.patchExecutionReview(identity, { actionId, date, patch: buildReviewPatch(previousHead, head) }); }
   catch (error) {
+    // N3: any other error (an authority-boundary fault, a token-mint failure with another code) propagates with the
+    // receipt still `started`. That fails closed: the lease expires (LEASE_MS) and a same-action retry takes it over,
+    // and step 3 then decides from what is stored.
     if (error?.code === 'FORBIDDEN') refused = error;
     else if (error?.code !== 'RETRYABLE_TRANSPORT') throw error;
   }
