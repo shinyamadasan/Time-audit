@@ -33,7 +33,7 @@ test('OAuth configuration is CIMD-enabled, DCR-disabled, read by default with di
   assert.equal(options.apiRoute, '/mcp');
   assert.equal(options.authorizeEndpoint, '/authorize');
   assert.equal(options.tokenEndpoint, '/oauth/token');
-  assert.deepEqual(options.scopesSupported, [READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, OFFLINE_ACCESS_SCOPE]);
+  assert.deepEqual(options.scopesSupported, [READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, 'chronasense:review.write', OFFLINE_ACCESS_SCOPE]); // TASK-077
   assert.equal(options.accessTokenTTL, 15 * 60);
   assert.equal(options.refreshTokenTTL, 14 * 24 * 60 * 60);
   // TASK-040: the connect-time challenge names read + plan write so Claude requests both up front.

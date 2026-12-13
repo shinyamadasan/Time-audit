@@ -4,13 +4,17 @@ const SIGNING_VERSION = 'chronasense-worker-auth-v1';
 const PATH = '/v1/query';
 const COMMAND_PATH = '/v1/command';
 const MAX_RESPONSE_BYTES = 64 * 1024;
+/** The backend's request body cap (functions/src/service-auth.js MAX_BODY_BYTES). */
+export const MAX_REQUEST_BYTES = 64 * 1024;
 // The Function is capped at 120s. Leave 10s for its terminal response or network failure.
 export const COMMAND_TIMEOUT_MS = 130_000;
 const encoder = new TextEncoder();
 /** command kind -> the one write scope it is signed with (the backend re-checks the same table). */
 const COMMAND_SCOPES = Object.freeze({ brain_dump_add: 'chronasense:brain-dump.write', plan_create: 'chronasense:plan.write',
-  plan_set_completion: 'chronasense:plan.write', plan_edit: 'chronasense:plan.write', plan_move: 'chronasense:plan.write', plan_delete: 'chronasense:plan.write' });
-const KNOWN_SCOPES = ['chronasense:brain-dump.write', 'chronasense:plan.write', 'chronasense:read'];
+  plan_set_completion: 'chronasense:plan.write', plan_edit: 'chronasense:plan.write', plan_move: 'chronasense:plan.write', plan_delete: 'chronasense:plan.write',
+  // TASK-077: the Execution Review Log commands (functions/src/envelope.js COMMAND_KINDS).
+  execution_review_save: 'chronasense:review.write', execution_review_correct: 'chronasense:review.write' });
+const KNOWN_SCOPES = ['chronasense:brain-dump.write', 'chronasense:plan.write', 'chronasense:read', 'chronasense:review.write'];
 
 function unknownCommandOutcome() {
   const error = new Error('The write outcome is unknown; it may already be committed.');
@@ -60,7 +64,14 @@ async function sendActionApi(env, { subject, scopes, kind, parameters, command }
   const requestId = (deps.randomUUID || (() => cryptoImpl.randomUUID()))();
   const timestamp = Math.floor((deps.now || Date.now)() / 1000);
   const body = JSON.stringify(command ? { ...command, requestId } : { contractVersion: 1, requestId, kind, parameters });
-  const digest = hex(await cryptoImpl.subtle.digest('SHA-256', encoder.encode(body)));
+  const bodyBytes = encoder.encode(body);
+  if (command && bodyBytes.length > MAX_REQUEST_BYTES) {
+    // Never sent, so nothing can have been written: a definite refusal, never an unknown outcome.
+    const error = new Error('The command exceeds the 64 KiB request limit; nothing was sent.');
+    error.code = 'DOMAIN_LIMIT';
+    throw error;
+  }
+  const digest = hex(await cryptoImpl.subtle.digest('SHA-256', bodyBytes));
   const message = [SIGNING_VERSION, keyId, SERVICE, 'POST', path, String(timestamp), requestId,
     subject, scopes.join(','), digest].join('\n');
   const keyBytes = Uint8Array.from(secret.match(/../g), pair => parseInt(pair, 16));

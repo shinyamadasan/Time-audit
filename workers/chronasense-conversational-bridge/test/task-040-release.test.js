@@ -22,7 +22,8 @@ const READ = 'chronasense:read';
 const PLAN_WRITE = 'chronasense:plan.write';
 const BRAIN_DUMP_WRITE = 'chronasense:brain-dump.write';
 const CONNECT_SCOPES = [READ, PLAN_WRITE];
-const CHATGPT_SCOPES = [READ, BRAIN_DUMP_WRITE, PLAN_WRITE, 'offline_access'];
+// TASK-077 adds the review write scope to the authorization server catalogue (connect scopes are unchanged).
+const CHATGPT_SCOPES = [READ, BRAIN_DUMP_WRITE, PLAN_WRITE, 'chronasense:review.write', 'offline_access'];
 const OWNER = 'access-sub-owner-a';
 const SECOND = 'access-sub-second-b';
 const UNKNOWN = 'access-sub-unknown';
