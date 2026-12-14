@@ -9,7 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -189,4 +189,46 @@ test('the COMMITTED gap list: every entry is pinned; with no gaps, an all-passin
     all.set(MANDATORY[0], { status: 'unexpected', results: [failedAttempt('anything')] });
     assert.notEqual(run(all), 0);
   }
+});
+
+// CI cascade diagnosis (2026-12-13): the wider-suite job uploaded only its JSON report, so a blocking failure could not be
+// diagnosed from CI. With CI_BLOCKING_EVIDENCE_DIR set, legacy mode copies the trace and error context of each failure
+// OUTSIDE the recorded baseline into that directory (one folder per test). Baseline failures are not copied.
+test('legacy: CI_BLOCKING_EVIDENCE_DIR receives the trace and error context of blocking failures only', () => {
+  const known = JSON.parse(readFileSync(path.join(HERE, 'ci-known-failures.json'), 'utf8')).playwright[0];
+  const [knownFile, knownTitle] = known.split(' :: ');
+  const attach = name => {
+    const folder = path.join(dir, `results-${name}`); mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, 'trace.zip'), `trace of ${name}`); writeFileSync(path.join(folder, 'error-context.md'), `context of ${name}`);
+    return [{ name: 'trace', contentType: 'application/zip', path: path.join(folder, 'trace.zip') },
+      { name: 'error-context', contentType: 'text/markdown', path: path.join(folder, 'error-context.md') },
+      { name: 'error-context', contentType: 'text/markdown', path: path.join(folder, 'error-context.md') },
+      { name: 'inline', contentType: 'application/json', body: Buffer.from('{}').toString('base64') }];
+  };
+  const failedWith = name => ({ status: 'unexpected', results: [{ ...failedAttempt('boom'), attachments: attach(name) }] });
+  const report = path.join(dir, 'legacy-evidence.json'), out = path.join(dir, 'blocking-evidence');
+  writeFileSync(report, JSON.stringify({ suites: [
+    { title: knownFile, file: knownFile, suites: [], specs: [{ title: knownTitle, file: knownFile, tests: [failedWith('known')] }] },
+    { title: 'new.spec.js', file: 'new.spec.js', suites: [], specs: [
+      { title: 'a new flaky failure', file: 'new.spec.js', tests: [failedWith('blocking')] },
+      { title: 'a passing test', file: 'new.spec.js', tests: [passing()] }] }] }));
+  const env = { ...process.env, CI_BLOCKING_EVIDENCE_DIR: out }; delete env.GITHUB_STEP_SUMMARY;
+  const run = spawnSync(process.execPath, [JUDGE, 'legacy', 'any', report], { encoding: 'utf8', env });
+  assert.equal(run.status, 1, run.stdout + run.stderr);
+  const folders = readdirSync(out);
+  assert.equal(folders.length, 1, folders.join(', '));
+  assert.match(folders[0], /new\.spec\.js.*a-new-flaky-failure/);
+  assert.deepEqual(readdirSync(path.join(out, folders[0])).sort(), ['error-context.md', 'trace.zip']);
+  assert.equal(readFileSync(path.join(out, folders[0], 'trace.zip'), 'utf8'), 'trace of blocking');
+  assert.match(run.stdout, /blocking failure evidence copied: 1/);
+});
+
+test('legacy: without blocking failures, CI_BLOCKING_EVIDENCE_DIR stays absent', () => {
+  const report = path.join(dir, 'legacy-clean.json'), out = path.join(dir, 'no-evidence');
+  writeFileSync(report, JSON.stringify({ suites: [{ title: 'new.spec.js', file: 'new.spec.js', suites: [], specs: [
+    { title: 'a passing test', file: 'new.spec.js', tests: [passing()] }] }] }));
+  const env = { ...process.env, CI_BLOCKING_EVIDENCE_DIR: out }; delete env.GITHUB_STEP_SUMMARY;
+  const run = spawnSync(process.execPath, [JUDGE, 'legacy', 'any', report], { encoding: 'utf8', env });
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+  assert.equal(existsSync(out), false);
 });

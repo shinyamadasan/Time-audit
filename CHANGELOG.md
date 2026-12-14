@@ -6990,3 +6990,21 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
 - 62b1307 pins: web fc2ba97c…, bundle 26f3d6b4…, rules 93f0a774… unchanged (was web 0657eb9d…, bundle 20112941… at
   3d14ece; D:/t/pins.mjs reproduces both). No ?v= change: index.html carries no token, plan-tomorrow-model.js is a bare
   import outside the governed map. storage.js, timer-command.js, accounting-command.js, sw.js, rules untouched.
+
+## TASK-080 · 2026-12-13 · CI attempt-1 wider-shard races (TASK-077 review §8)
+- Built by claude1 (Claude sub-agent) on branch ci-shard-cascade-fix from origin/main 3d14ece (3cc18ba, c5f3282);
+  rebased by claude2 onto origin/main 4bdc9e7 (release-rc3 live) as task-080-ci-race-fixes with no conflict
+  (`git range-diff`: both commits identical). Tests and CI only: gate `done`.
+- Diagnosis (D:/ChronaSenseQualificationEvidence/20261213-ci-cascade/DIAGNOSIS.md): no cascade. The ~45-50 failures per
+  failed wider shard are the recorded known-failure baseline; each failed attempt 1 was blocked by one test race.
+- fcad0aa: tests/task-completion.spec.js "real production UI ..." waits for the Undo to settle (row not `aria-busy`,
+  completion `unfinished`) before opening the row menu. tests/daily-routines-ui.spec.js "scheduled Focus linkage ..."
+  waits for `focusStartTime`, asserts `takeOverSyncedFocusTimer()` resolves true and awaits `confirmExitFocus()`.
+  scripts/ci-test-report.mjs: `CI_BLOCKING_EVIDENCE_DIR` copies the trace and error context of each failure outside
+  the baseline into `<dir>/<n>-<test>/` (+2 tests in scripts/ci-test-report.test.js); scripts/ci-run-wider.mjs sets
+  it to `wider-<shard>-evidence`; .github/workflows/ci.yml uploads `evidence-wider-<shard>-attempt-<n>` on failure
+  (14 days; the name avoids the regression-report job's `wider-*` pattern); .gitignore `wider-*-evidence/`.
+- 40a0f7c: tests/accounting-extension-mv3.spec.js and tests/zz-overnight-integration.spec.js use the existing
+  `holdEvaluates(test)` (TASK-068) against the CDP "Promise was collected" artefact; assertions unchanged.
+- No served file changed: release pins unchanged from main (web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774...;
+  D:/t/pins.mjs on the rebased head reproduces them).
