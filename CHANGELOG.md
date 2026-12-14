@@ -6991,20 +6991,22 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   3d14ece; D:/t/pins.mjs reproduces both). No ?v= change: index.html carries no token, plan-tomorrow-model.js is a bare
   import outside the governed map. storage.js, timer-command.js, accounting-command.js, sw.js, rules untouched.
 
-## TASK-080 · 2026-12-13 · CI attempt-1 wider-shard races (TASK-077 review §8)
-- Built by claude1 (Claude sub-agent) on branch ci-shard-cascade-fix from origin/main 3d14ece (3cc18ba, c5f3282);
-  rebased by claude2 onto origin/main 4bdc9e7 (release-rc3 live) as task-080-ci-race-fixes with no conflict
-  (`git range-diff`: both commits identical). Tests and CI only: gate `done`.
-- Diagnosis (D:/ChronaSenseQualificationEvidence/20261213-ci-cascade/DIAGNOSIS.md): no cascade. The ~45-50 failures per
-  failed wider shard are the recorded known-failure baseline; each failed attempt 1 was blocked by one test race.
-- fcad0aa: tests/task-completion.spec.js "real production UI ..." waits for the Undo to settle (row not `aria-busy`,
-  completion `unfinished`) before opening the row menu. tests/daily-routines-ui.spec.js "scheduled Focus linkage ..."
-  waits for `focusStartTime`, asserts `takeOverSyncedFocusTimer()` resolves true and awaits `confirmExitFocus()`.
-  scripts/ci-test-report.mjs: `CI_BLOCKING_EVIDENCE_DIR` copies the trace and error context of each failure outside
-  the baseline into `<dir>/<n>-<test>/` (+2 tests in scripts/ci-test-report.test.js); scripts/ci-run-wider.mjs sets
-  it to `wider-<shard>-evidence`; .github/workflows/ci.yml uploads `evidence-wider-<shard>-attempt-<n>` on failure
-  (14 days; the name avoids the regression-report job's `wider-*` pattern); .gitignore `wider-*-evidence/`.
-- 40a0f7c: tests/accounting-extension-mv3.spec.js and tests/zz-overnight-integration.spec.js use the existing
-  `holdEvaluates(test)` (TASK-068) against the CDP "Promise was collected" artefact; assertions unchanged.
-- No served file changed: release pins unchanged from main (web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774...;
-  D:/t/pins.mjs on the rebased head reproduces them).
+
+## TASK-081 · 2026-12-13 · F-066x: Focus Exit right after waking past the planned work end no longer credits the sleep
+- Branch task-081-exit-race from origin/main 4bdc9e7 (RC3 live). Built by claude2 (implementation sub-agent).
+  Red zone (Focus timer accounting, entry duration): gate `approved`.
+- Root cause: the Focus producer counts its phase down one second per interval tick (`tickFocusProducer`) and is not
+  re-synced to the clock on waking, so a device that slept past the planned work end has not ended the session yet.
+  `confirmExitFocus` logged the work entry up to the press, while every other path (ticker, `endWorkSession`, the
+  reload restore) ends it at `focusStartTime + pomodoroWorkMin`. Reproduced on 4bdc9e7, both roles: a 25-minute
+  session started at 50 and exited at 90 logged `[50,90]`; exited at 650, `[50,650]` (a 10-hour entry).
+- 8ffbd8b (fix + test), focus-mode.js root and www/: `confirmExitFocus` ends a work-phase entry at the earlier of the
+  press and the planned end, which is the entry `endWorkSession` writes (same id and content, so a ticker end racing
+  the Exit cannot write a second, overlapping row). Exit before the planned end is unchanged; `_stopHeartbeat` still
+  runs on the clean exit (Hard Rule 4). index.html `focus-mode.js?v=20261213-task081` (root and www/).
+  tests/accounting-stale-command.spec.js +1 mandatory case x2 roles ("F-066x: Exit pressed right after the device
+  wakes past the planned work end ..."); ci.yml MANDATORY_COUNT 773 -> 775.
+- Pins commit: web 2cfdaa5b…, bundle 56f70a4c…, rules 93f0a774… unchanged (was web fc2ba97c…, bundle 26f3d6b4… at
+  4bdc9e7; D:/t/pins.mjs reproduces both). storage.js, timer-command.js, accounting-command.js, sw.js, rules untouched.
+- Noticed, not built: the producer's countdown (and so the alert and the automatic break) still runs late by the time a
+  device was suspended or a hidden tab was intensively throttled; only Exit's entry was affected in accounting.
