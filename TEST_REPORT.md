@@ -5429,7 +5429,9 @@ result:
     --repeat-each=15 15/15; accounting-extension-mv3.spec.js (holdEvaluates) (alice + bob) --repeat-each=12 24/24;
     zz-overnight-integration.spec.js (storage full) storage full --repeat-each=12 12/12.
   - The four whole specs once, 2 workers: 34 passed, 5 failed, all 5 recorded in scripts/ci-known-failures.json (MV3
-    historical upgrade alice/bob; daily-routines-ui :237, :253, :366); 0 outside the baseline.
+    historical upgrade alice/bob; daily-routines-ui tests "Focus start and abandoned partial session do not complete; full session and reload do",
+    "Learning uses real next step; existing completion flows mark today done without a second scheduler action", and
+    "failed launch persistence reports the actual error and does not start the timer"); 0 outside the baseline.
   - Release pins: web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774..., equal to main's ci.yml.
 - Hosted CI: see D:/ChronaSenseQualificationEvidence/20261213-task080/BUILD_EVIDENCE.md.
 
