@@ -7036,3 +7036,14 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
 - The brief's two named specs (focus-reload-recovery, normal-tracking-hud) are not port-dependent: they stub the HUD
   fetch in-page and fail the same way with the port refused; all 38 failures are on scripts/ci-known-failures.json.
   Left unchanged.
+
+
+## TASK-080–082 — combined local qualification (branch: release-080-082-ratified)
+changed:
+  - tests/accounting-stale-command.spec.js: two-role additional-actual-work regression through the existing manual form after capped late Focus Exit; exact server/device rows, adjoining intervals, 40-minute total and reload/exactly-once checks. Reuses tzHHMM for account-zone form values.
+  - MF2 one-minute-seam assertion targets the captured Stop's stable review key. All gap/history/fence assertions remain; due ping is retained. Exact retained-state replay proves one credit in either action order and byte-identical archives.
+  - .github/workflows/ci.yml: discovered mandatory count 775 -> 777; wider 1112 and reproduced release pins unchanged. Qualification adds no runtime, rules, baseline or policy change; candidate runtime equals frozen TASK-081.
+tests: full Node 2726/0 fail/1 existing skip; mandatory 777/777 + strict judge; startup 7/7; acceptance 18/18, 0 gaps; actual extracted APK/web packaged 62/62; matrix 14/14; functions 307/307; reporter 19/19; lint/parity/rules/shared checks pass. TASK-080 repetitions 66/66; TASK-082 110/110; Focus/X4/extra-work 36/36; MF2 15/15; retained ping/Stop 12/12; final extra-work UTC 6/6. Wider 886 pass, 224 known + 2 history-only failures, 0 outsiders/skips; unchanged strict judge PASS.
+blockers: combined hosted CI PENDING under no-push instruction; real/native device checks NOT RUN; fresh independent review pending. Existing wider and nine superseded rules/SDK failures remain reported, not passed.
+deviations: parent-authorized bounded fixture correction and test timezone portability fix; original failures/red comparisons/harness setup evidence retained and classified in D:/ChronaSenseQualificationEvidence/20261214-batch080-082/BUILD_EVIDENCE.md.
+→ all three existing task statuses retained as `review`; no approval, push, merge or deployment.

@@ -76,7 +76,8 @@ env:
     tests/accounting-partial-log-anchor.spec.js
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
-  MANDATORY_COUNT: 775
+  # Combined qualification: two TASK-081 separate-extra-work regressions (phone/PC).
+  MANDATORY_COUNT: 777
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js

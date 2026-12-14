@@ -756,7 +756,10 @@ test('MF2: a Stop whose peer entry ends one minute earlier (inside the old two-m
   expect(held.hold).toMatchObject({ reason: 'session-ended-elsewhere', gaps: [[t0 + 34 * MIN, t0 + 35 * MIN]] });
   await page.evaluate(() => renderTimeAckStatus());
   await expect(page.locator('#accounting-review')).toContainText('Not covered by any session: 4:09 AM → 4:10 AM (1m).');
-  await expect(page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })).toBeVisible();
+  // A due automatic ping can retain the same gap; assert the captured Stop's own action.
+  const stopLog = page.locator('#accounting-review').getByRole('button', { name: 'Log this time' })
+    .and(page.locator(`[data-review-key="log:${stop.id}"]`));
+  await expect(stopLog).toBeVisible();
   expect(await fenceOf(world, uid, stop.id)).toBeNull();
 });
 
@@ -1986,6 +1989,41 @@ for (const role of [
       { a: 'Deep work', s: 710, e: 720 }]);
     expect(await act(page, () => localStorage.getItem(accountLocalKey('ta3-heartbeat-ts', roomCode)))).toBe(null);
     noDupes(await clockRows(world, uid));
+  });
+
+  test('TASK-081: additional actual work after a capped late Focus Exit is logged separately exactly once through reload', async ({ page }) => {
+    const uid = id('f081extra'), world = await emulator.fresh(rules);
+    await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
+    await at(page, 50 - (T_TAP % MIN) / MIN);
+    expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 }))).toBe(true);
+    await at(page, 90);
+    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50 - (T_TAP % MIN) / MIN, e: 75 - (T_TAP % MIN) / MIN }]);
+    // The person explicitly records the additional work using the existing manual form.
+    await act(page, ({ start, end }) => {
+      openRetroLog();
+      document.getElementById('retro-activity').value = 'Additional actual work';
+      document.getElementById('retro-start').value = tzHHMM(start);
+      document.getElementById('retro-end').value = tzHHMM(end);
+      setRetroEnergy('deep'); return saveRetroEntry();
+    }, { start: T_TAP + 75 * MIN, end: T_TAP + 90 * MIN });
+    // Form precision is minutes; the synthetic origin includes 35.422 seconds.
+    const offset = (T_TAP % MIN) / MIN;
+    const expected = [{ a: 'Deep work', s: 50 - (T_TAP % MIN) / MIN, e: 75 - (T_TAP % MIN) / MIN },
+      { a: 'Additional actual work', s: 75 - offset, e: 90 - offset }];
+    await expect.poll(() => clockRows(world, uid)).toEqual(expected);
+    const deviceRows = () => act(page, origin => entries.filter(row => !row.deleted)
+      .map(row => ({ a: row.activity, s: (row.tsStart - origin) / 60000, e: (row.ts - origin) / 60000 }))
+      .sort((a, b) => a.s - b.s || a.e - b.e), T_TAP);
+    await expect.poll(deviceRows).toEqual(expected);
+    await nothingBlocks(page, world, uid);
+    await page.reload(); await pinned(page);
+    await expect.poll(() => clockRows(world, uid)).toEqual(expected);
+    await expect.poll(deviceRows).toEqual(expected);
+    const rows = await clockRows(world, uid);
+    noDupes(rows);
+    expect(rows.reduce((sum, row) => sum + row.e - row.s, 0)).toBe(40);
+    expect(rows[0].e).toBe(rows[1].s);
   });
 
   // SF-B: the same shape for an ordinary staged idle start (Switch from idle) stays held and non-blocking, and says the
