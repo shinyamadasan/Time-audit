@@ -6992,21 +6992,11 @@ deviations: none. Merge note: TASK-066 also adds holdEvaluates to tests/accounti
   import outside the governed map. storage.js, timer-command.js, accounting-command.js, sw.js, rules untouched.
 
 
-## TASK-081 · 2026-12-13 · F-066x: Focus Exit right after waking past the planned work end no longer credits the sleep
-- Branch task-081-exit-race from origin/main 4bdc9e7 (RC3 live). Built by claude2 (implementation sub-agent).
-  Red zone (Focus timer accounting, entry duration): gate `approved`.
-- Root cause: the Focus producer counts its phase down one second per interval tick (`tickFocusProducer`) and is not
-  re-synced to the clock on waking, so a device that slept past the planned work end has not ended the session yet.
-  `confirmExitFocus` logged the work entry up to the press, while every other path (ticker, `endWorkSession`, the
-  reload restore) ends it at `focusStartTime + pomodoroWorkMin`. Reproduced on 4bdc9e7, both roles: a 25-minute
-  session started at 50 and exited at 90 logged `[50,90]`; exited at 650, `[50,650]` (a 10-hour entry).
-- 8ffbd8b (fix + test), focus-mode.js root and www/: `confirmExitFocus` ends a work-phase entry at the earlier of the
-  press and the planned end, which is the entry `endWorkSession` writes (same id and content, so a ticker end racing
-  the Exit cannot write a second, overlapping row). Exit before the planned end is unchanged; `_stopHeartbeat` still
-  runs on the clean exit (Hard Rule 4). index.html `focus-mode.js?v=20261213-task081` (root and www/).
-  tests/accounting-stale-command.spec.js +1 mandatory case x2 roles ("F-066x: Exit pressed right after the device
-  wakes past the planned work end ..."); ci.yml MANDATORY_COUNT 773 -> 775.
-- Pins commit: web 2cfdaa5b…, bundle 56f70a4c…, rules 93f0a774… unchanged (was web fc2ba97c…, bundle 26f3d6b4… at
-  4bdc9e7; D:/t/pins.mjs reproduces both). storage.js, timer-command.js, accounting-command.js, sw.js, rules untouched.
-- Noticed, not built: the producer's countdown (and so the alert and the automatic break) still runs late by the time a
-  device was suspended or a hidden tab was intensively throttled; only Exit's entry was affected in accounting.
+## TASK-082 · 2026-12-13 · Test-only: the port-51739 wider specs no longer depend on the host's loopback port
+- tests/my-day-daily-workflow.spec.js, tests/stabilization-nav-focus.spec.js: `boot()` routes `HUD_BRIDGE_URL`
+  (imported from windows-hud-bridge.js, so the port is not copied) to `abort('connectionrefused')`, which is what CI
+  gets with nothing listening. On a host where 127.0.0.1:51739 answers (this PC: HTTP.sys, PID 4) the CORS refusal was
+  a console error the specs' "no console errors" check does not filter. No assertion changed; no served file changed.
+- The brief's two named specs (focus-reload-recovery, normal-tracking-hud) are not port-dependent: they stub the HUD
+  fetch in-page and fail the same way with the port refused; all 38 failures are on scripts/ci-known-failures.json.
+  Left unchanged.

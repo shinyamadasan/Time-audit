@@ -4336,51 +4336,49 @@ noticed, not built: calendar-plan-model.js keeps its local guard and a now-stale
   (rc2 review N-3) is unchanged.
 
 
-### TASK-081 - F-066x: Focus Exit pressed right after the device wakes past the planned work end credits the sleep
+### TASK-082 - Test-only: the two port-51739 wider specs no longer depend on the host's loopback port
 status: review
-owner: claude2 (implementation sub-agent on account 2)
-source: orchestrator-planned follow-up from independent reviews, under the owner's continuous-engineering directive
-  (2026-12-09/10, 2026-12-12); neither an approved BUILD_QUEUE item nor an owner-direct instruction (same sourcing as
-  TASK-073/079/080). Finding: TASK-069 re-review (D:/ChronaSenseQualificationEvidence/20261211-rereview-069/
-  REVIEW_REPORT.md §5 "side observation") and 20261212-rereview-069c N-1, logged as F-066x ("X4 Exit race after resume").
-priority: P1 (time mis-sized: a 25-minute session logged as 40 minutes, a night's sleep logged as 10 hours of Focus work)
-depends-on: none (branch task-081-exit-race from origin/main 4bdc9e7, RC3 live).
+owner: claude2 (built by a Claude sub-agent on account 2)
+source: orchestrator-planned follow-up under the owner's continuous-engineering directive (same sourcing as
+  TASK-073/079/080); neither an approved BUILD_QUEUE item nor an owner-direct instruction. Findings: release-rc2 build
+  and review, RC3 and TASK-079 TEST_REPORT entries ("the 2 outside are the known port-51739 specs").
+priority: P3 (local verification noise only; CI unaffected)
+depends-on: none (branch task-082-port-isolation from origin/main 4bdc9e7).
 context:
-  Red zone (Focus timer accounting, entry duration): gate `approved`. The Focus producer counts its phase down one second
-  per `setInterval` tick (`tickFocusProducer`), and a suspended device (lid closed, phone asleep, throttled tab) does not
-  tick and is not re-synced to the clock on waking. `endWorkSession` and the reload restore always end a work session at
-  its planned end (`focusStartTime + pomodoroWorkMin`), but `confirmExitFocus` logged the work entry up to the press. So
-  Exit on waking past the planned end logged `[start, press]`: reproduced on 4bdc9e7, both roles, `[50,90]` for a
-  25-minute session started at 50 and Exit at 90; `[50,650]` (a 10-hour entry) for Exit at 650. A reload at the same
-  moment logs `[50,75]`, so the same history gave two different durations.
+  Tests only, no served file: gate `done`. On this PC 127.0.0.1:51739 (windows-hud-bridge.js HUD_BRIDGE_PORT) is held
+  by an HTTP.sys listener (PID 4). Its CORS refusal is logged as a console error that the specs' "no console errors"
+  check does not filter; on CI nothing listens, so the only message is "Failed to load resource", which is filtered.
+  The affected specs, per the cited reports, are tests/my-day-daily-workflow.spec.js "a whole day…" and
+  tests/stabilization-nav-focus.spec.js "Focus with unresolved accounting: Exit is refused…". The orchestrator brief
+  named tests/focus-reload-recovery.spec.js and tests/normal-tracking-hud.spec.js (the files that mention 51739); those
+  already stub the HUD fetch in-page, fail identically with the port refused in the test (startPomodoro is async and the
+  spec reads the phase without awaiting it, etc.), and all 38 failures are in scripts/ci-known-failures.json. They are
+  not changed here.
 objective:
-  Focus Exit during a work phase logs the work entry ending at the earlier of the press and the planned end, the same
-  entry `endWorkSession` writes. Exit before the planned end is unchanged.
+  Both specs give the same result whatever is (or is not) listening on 127.0.0.1:51739, the same result CI gets.
 files:
-  focus-mode.js `confirmExitFocus` (+ www mirror); index.html `?v=` token for focus-mode.js (+ www mirror);
-  tests/accounting-stale-command.spec.js (+1 case x2 roles); .github/workflows/ci.yml (MANDATORY_COUNT, release pins);
-  CHANGELOG.md, TEST_REPORT.md. No change to storage.js, timer-command.js, accounting-command.js, rules, auth or entry
-  schema. No DECISIONS entry unless review asks (#61 is the next free number; #56-#58, #60 held by release-er1).
+  tests/my-day-daily-workflow.spec.js, tests/stabilization-nav-focus.spec.js (boot: route HUD_BRIDGE_URL, imported from
+  windows-hud-bridge.js, to abort('connectionrefused')); TASKS.md, CHANGELOG.md, TEST_REPORT.md. No served file.
 acceptance:
-  - [x] Exit pressed right after waking past the planned work end (25-minute session started at 50, Exit at 90) logs
-        exactly `[50,75]`, server and device, once; the timer stops; nothing blocks.
-  - [x] Overnight: a session started at 100, Exit at 700, logs exactly `[100,125]`.
-  - [x] Exit before the planned end still logs up to the press (`[710,720]`); heartbeat key cleared (Hard Rule 4).
-  - [x] X4 exit/skip/start/enter unchanged and green, both roles.
-  - [x] New test red on 4bdc9e7 (M2_RUNTIME_REF=4bdc9e7), green after.
+  - [x] With 51739 still held, both specs pass x10 at 1 worker.
+  - [x] No assertion changed: the console-error filter and every behaviour check are as on main.
+  - [x] Served files unchanged: web and bundle pins equal main's.
 constraints:
-  - Hard Rules intact: `_stopHeartbeat` on every clean exit incl. `confirmExitFocus` (4), `doPing` device guard (7),
-    INIT restore order (8); entries written by 4bdc9e7 are read unchanged.
-  - Never lose, duplicate or resize logged time other than the defect; never discard uncertain work.
-  - Never push to main, deploy, change rules, or touch production / real accounts. Test data only.
+  - No change to windows-hud-bridge.js or any served file; never push to main or deploy.
 verification:
-  - npm test, lint, mandatory suite + judge (MANDATORY_COUNT 773 -> 775), cross-device acceptance (5 gates, 0 gaps),
-    truthful startup, wider suite vs baseline, owner matrix for affected paths, www parity, release pins; hosted CI.
-    Evidence: D:/ChronaSenseQualificationEvidence/20261213-task081/BUILD_EVIDENCE.md.
+  - Both spec files x10; npm test; lint; www parity; pins; hosted CI. Evidence:
+    D:/ChronaSenseQualificationEvidence/20261213-task082/BUILD_EVIDENCE.md.
+noticed, not built: the brief's two named specs (focus-reload-recovery, normal-tracking-hud) are stale against async
+  Focus/tracking starts and remain on the known-failure baseline.
 
-built: 8ffbd8b (fix + test), pins + docs commit after. No DECISIONS entry (the fix aligns Exit with the existing
-  planned-end rule; #61 stays free). Matrix 14/14, mandatory 775/775, wider = TASK-079 failure set.
-noticed, not built: the producer countdown (alert, automatic break) still runs late after a suspend or an intensively
-  throttled hidden tab; it is not re-synced to the clock on waking. Accounting is unaffected now that Exit is capped.
-  Product note for review: minutes worked past the planned end are no longer credited by a late Exit, matching every
-  other end path.
+<!-- Paste new tasks above this line. -->
+
+<!-- TASK TEMPLATE -- copy and fill:
+
+### TASK-001 - <short title>
+status: codex
+owner: codex
+source: BQ-<id>   (or `owner-direct` for an explicit owner instruction; see CLAUDE.md)
+priority: P2
+depends-on: none
+files: index.html (CODEMAP section: <name>), storage.js
