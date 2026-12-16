@@ -5800,3 +5800,8 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
   the baseline, accounting-extension-mv3.spec.js "bob: actual MV3 stop and upgrade … preserves one physical identity"
   (the known attempt-1 shard-1 MV3 flake, as in TASK-074/078 runs); failed jobs rerun once: **success on attempt 2**,
   16/16 jobs. This TEST_REPORT commit changes only TEST_REPORT.md; CI is dispatched again on it.
+
+## TASK-078 · 2026-12-15 · current-main preparation
+suite: npm test; Functions/Worker suites; full rules/mutation/SDK; mandatory/startup/cross-device/wider browser; execution-review acceptance; generated/mirror/lint; web builder.
+result: root2846 total2845 pass0 fail1 existing skip; Functions357/357; Worker76/76+bundle; mutation63/63; capability+model76/76. Mandatory777/777 strict PASS; startup7/7; cross-device18/18 zero gaps; AT17/17. Wider1112 executed887 pass225 actual failures(223 baseline+2 history-only),zero outsiders/skips; unchanged classifier PASS. Four historical tombstone and five legacy SDK failures remain. Lint0 errors173 warnings;114 mirrors.
+untested: exact-final-head hosted CI, fresh independent review, Android APK/native/device and production. No push/main merge/deploy/credential access. Failed npm install, Windows tar and aggregate wildcard commands retained with corrected successful commands; no assertion/baseline/gate weakened. Evidence and exact identity: D:/ChronaSenseQualificationEvidence/20261215-execution-review-preparation/.

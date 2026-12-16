@@ -7292,3 +7292,11 @@ On 0d7ec21; the chain is NOT rebased here (the orchestrator rebases 074-078 onto
   `outcome: unknown` (`mayHaveCommitted: true`); review sec. 6 owner decisions (A1-A4, R1-R2, D1-D7, S3) folded into
   runbook sec. 10. CODEMAP TASK-078 entry updated. Runbook copy in D:/ChronaSenseResearch refreshed.
 - No served file, rules output, storage, timer or index.html change.
+
+## TASK-078 — current-main release preparation (2026-12-15, release-er1-current-main)
+changed:
+  - Existing TASK074–078 range rebased from 4bdc9e7..40a0b97 onto 82a3574; original refs preserved. CI release pins recomputed; mandatory777 and TASK080–082 retained. Only served delta against new main is accounting-capability.js rulesSha256 (root + www).
+tests: mandatory777/777; startup7/7; acceptance18/18 zero gaps; feature AT17/17; root/Functions/Worker/mutation pass. Wider1112:887 pass,225 real known/history failures,zero outsiders; historical4 tombstone and5 SDK failures retained.
+blockers: final-head hosted CI and fresh independent review pending; production approval/config/rollback prerequisites separate.
+deviations: no push/merge/deploy/credential access; skip-android builder path only. Full evidence D:/ChronaSenseQualificationEvidence/20261215-execution-review-preparation/BUILD_EVIDENCE.md.
+→ existing review status retained; no approval or done status authored.
