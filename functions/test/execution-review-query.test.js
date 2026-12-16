@@ -90,7 +90,7 @@ test('get_execution_review: the revision list after a correction (numbers, token
 
 test('D5 app Day Review: echoed read-only for the same date, never merged; unavailable or oversize is marked, never fatal', async () => {
   const appReview = { win: 'Shipped it', waste: 'Doomscrolling', avoid: null, tomorrow: 'Start at 8', unloggedOk: true, focusRating: 4,
-    reconciliation: { decided: true }, _savedAt: NOW_MS - 1000 };
+    reconciliation: 'reviewed_ok', _savedAt: NOW_MS - 1000 };
   const domain = reviewDomain({ rooms: { [OWNER_UID]: { reviews: { [D]: appReview } } } });
   const h = reviewHarness({ domain });
   const echo = ok(await query(h, 'get_execution_review', { date: D })).appDayReview;
@@ -301,3 +301,17 @@ test('cross-session: two independent handlers (two sessions) read the same recor
   assert.equal(again.revisionToken, saved.revisionToken);
   void newActionId;
 });
+
+for (const [label, reconciliation, expected] of [
+  ['reviewed_ok', 'reviewed_ok', true], ['left_unknown', 'left_unknown', true],
+  ['null', null, false], ['absent', undefined, false], ['unsupported object', { decided: true }, false]
+]) {
+  test(`D5 app-shaped reconciliation acknowledgment: ${label}`, async () => {
+    const appReview = { win: 'Recorded', _savedAt: NOW_MS, ...(reconciliation === undefined ? {} : { reconciliation }) };
+    const domain = reviewDomain({ rooms: { [OWNER_UID]: { reviews: { [D]: appReview } } } });
+    const h = reviewHarness({ domain });
+    const echo = ok(await query(h, 'get_execution_review', { date: D })).appDayReview;
+    assert.equal(echo.readOnly, true);
+    assert.equal(echo.hasReconciliation, expected);
+  });
+}

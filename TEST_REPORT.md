@@ -5805,3 +5805,8 @@ Logs: D:/ChronaSenseQualificationEvidence/20261213-task075-rework/.
 suite: npm test; Functions/Worker suites; full rules/mutation/SDK; mandatory/startup/cross-device/wider browser; execution-review acceptance; generated/mirror/lint; web builder.
 result: root2846 total2845 pass0 fail1 existing skip; Functions357/357; Worker76/76+bundle; mutation63/63; capability+model76/76. Mandatory777/777 strict PASS; startup7/7; cross-device18/18 zero gaps; AT17/17. Wider1112 executed887 pass225 actual failures(223 baseline+2 history-only),zero outsiders/skips; unchanged classifier PASS. Four historical tombstone and five legacy SDK failures remain. Lint0 errors173 warnings;114 mirrors.
 untested: exact-final-head hosted CI, fresh independent review, Android APK/native/device and production. No push/main merge/deploy/credential access. Failed npm install, Windows tar and aggregate wildcard commands retained with corrected successful commands; no assertion/baseline/gate weakened. Evidence and exact identity: D:/ChronaSenseQualificationEvidence/20261215-execution-review-preparation/.
+
+## Execution Review D5 rework — 2026-12-15
+- App-shaped query regressions reproduce defect before correction; query suite18/18 after.
+- Full npm rerun initially failed in unchanged Obsidian-sync temporary-vault tests; original log preserved. Short-temp diagnostic rerun in progress, no assertion waiver.
+- Logs: D:/ChronaSenseQualificationEvidence/20261215-execution-review-rework/. New head requires fresh independent review; no push/deploy.

@@ -73,7 +73,7 @@ export function appDayReviewEcho(raw) {
   }
   echo.unloggedOk = typeof raw.unloggedOk === 'boolean' ? raw.unloggedOk : null;
   echo.focusRating = Number.isFinite(raw.focusRating) ? raw.focusRating : null;
-  echo.hasReconciliation = object(raw.reconciliation);
+  echo.hasReconciliation = raw.reconciliation === 'reviewed_ok' || raw.reconciliation === 'left_unknown';
   echo.savedAt = Number.isFinite(raw._savedAt) ? raw._savedAt : null;
   return echo;
 }

@@ -7300,3 +7300,8 @@ tests: mandatory777/777; startup7/7; acceptance18/18 zero gaps; feature AT17/17;
 blockers: final-head hosted CI and fresh independent review pending; production approval/config/rollback prerequisites separate.
 deviations: no push/merge/deploy/credential access; skip-android builder path only. Full evidence D:/ChronaSenseQualificationEvidence/20261215-execution-review-preparation/BUILD_EVIDENCE.md.
 → existing review status retained; no approval or done status authored.
+
+## Execution Review rework — D5 app reconciliation echo
+- Recognize the app's saved reviewed_ok and left_unknown acknowledgments in appDayReviewEcho; no writes/schema change.
+- Replace object-shaped D5 fixture with actual app data; add both acknowledgments/null/absent/unsupported-object pipeline cases.
+- Independent review P2 addressed locally; fresh review/hosted CI pending. No production change.
