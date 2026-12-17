@@ -332,6 +332,8 @@ jobs:
       - run: npm test --prefix workers/chronasense-conversational-bridge
       - name: Bundle without deploying
         run: npm run check:bundle --prefix workers/chronasense-conversational-bridge
+      - name: Bundle the forward-fix Worker without deploying (runbook 9.1)
+        run: npm run check:bundle:forward-fix --prefix workers/chronasense-conversational-bridge
 
   release-gate:
     name: Required / release gate

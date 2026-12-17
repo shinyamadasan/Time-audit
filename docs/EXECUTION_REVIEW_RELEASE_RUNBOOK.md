@@ -159,6 +159,27 @@ with a grant holding `[read, plan.write, review.write]`; no review tool is liste
 `review.write` still renders consent. Deploy it with the same `npm run deploy -- --confirm` path. Existing grants keep
 working, so no reconnect is needed, and the review tools return later by redeploying the full Worker.
 
+**Built (owner decision R1, 2026-12-17), branch `er-worker-forward-fix` from `d1a8788`.** The variant is a second
+Worker entry point, `workers/chronasense-conversational-bridge/src/forward-fix.js`, selected at deploy time only by the
+`--forward-fix` flag of the same deploy script. It needs no new var, secret or dashboard change; the default
+`npm run deploy` and `wrangler.jsonc` remain the full Worker. Tests: `test/forward-fix.test.js` (real OAuth provider):
+the required three, plus the full Worker's `tools/list` pinned byte for byte to the release head, identical answers of
+every existing tool on both variants, and the 8 KiB body cap for every request on the forward-fix. `brain_dump_add`
+needs its own scope on either variant: with `[read, plan.write, review.write]` it gets the usual step-up challenge, and
+with `brain-dump.write` added it succeeds. CI bundles both variants (`check:bundle`, `check:bundle:forward-fix`).
+
+Commands, from `workers/chronasense-conversational-bridge` at the forward-fix branch (or a main that contains it), with
+the same `.deploy-vars.json` as every Worker deploy:
+
+1. Plan (redacted, runs nothing): `npm run deploy -- --forward-fix`. The plan line must start
+   `wrangler deploy src/forward-fix.js` and print `Variant: FORWARD-FIX Worker`.
+2. **Deploy (owner-authorized production action):** `npm run deploy -- --forward-fix --confirm`. The new version carries
+   the message `forward-fix: execution review tools hidden (runbook 9.1)`.
+3. Verify (read-only): the plaintext bindings on the new version, `/authorize` renders, `tools/list` holds the 11
+   existing tools and no review tool, and one existing read (for example `get_today`) succeeds without a reconnect.
+4. **Return to the full Worker** once the review defect is fixed: `npm run deploy -- --confirm` (no flag) from the
+   fixed head; verify the five review tools are listed again. No reconnect either way.
+
 Automatic stop triggers at any step: a served file differs from the merged head; a 5xx from the Function smoke; a
 Worker binding missing after deploy; any report of lost, duplicated or wrongly sized time (would be unexpected: no
 timer, entry or sync code changes in this release).

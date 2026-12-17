@@ -17,6 +17,10 @@
 //   node scripts/deploy.mjs [--vars <file>]              # validate + print the redacted plan
 //   node scripts/deploy.mjs [--vars <file>] --dry-run    # also `wrangler deploy --dry-run` (compile only)
 //   node scripts/deploy.mjs [--vars <file>] --confirm    # deploy (owner-authorized production action)
+// Add --forward-fix to any of these to build/deploy the runbook sec. 9.1 forward-fix Worker instead (entry point
+// src/forward-fix.js: review tools hidden, chronasense:review.write still accepted). Same vars, same gate, same
+// --confirm. Without --forward-fix the argv is exactly the full Worker's (src/index.js, wrangler.jsonc `main`), which
+// is also how to return to the full Worker.
 // After a real deploy, verify the bindings in the new version (dashboard or `wrangler versions view`) and /authorize.
 
 import { spawnSync } from 'node:child_process';
@@ -64,12 +68,19 @@ export function bindingProblems(vars) {
   return problems;
 }
 
-/** The exact wrangler argv: every required (and each present optional) binding passed explicitly; never --keep-vars. */
-export function wranglerArgs(vars, { dryRun = false } = {}) {
+/** Runbook sec. 9.1: the forward-fix entry point and the version message that names it in `wrangler versions list`. */
+export const FORWARD_FIX_ENTRY = 'src/forward-fix.js';
+export const FORWARD_FIX_MESSAGE = 'forward-fix: execution review tools hidden (runbook 9.1)';
+
+/** The exact wrangler argv: every required (and each present optional) binding passed explicitly; never --keep-vars.
+ *  forwardFix only adds the forward-fix entry point (overriding wrangler.jsonc `main`) and its version message. */
+export function wranglerArgs(vars, { dryRun = false, forwardFix = false } = {}) {
   const problems = bindingProblems(vars);
   if (problems.length) throw new Error(`Refusing to deploy: ${problems.join('; ')}`);
   const names = [...REQUIRED_PLAINTEXT_BINDINGS, ...OPTIONAL_PLAINTEXT_BINDINGS.filter(name => Object.hasOwn(vars, name))];
-  return ['deploy', ...names.flatMap(name => ['--var', `${name}:${vars[name]}`]), ...(dryRun ? ['--dry-run', '--outdir', '.wrangler-dist'] : [])];
+  return ['deploy', ...(forwardFix ? [FORWARD_FIX_ENTRY] : []), ...names.flatMap(name => ['--var', `${name}:${vars[name]}`]),
+    ...(forwardFix ? ['--message', FORWARD_FIX_MESSAGE] : []),
+    ...(dryRun ? ['--dry-run', '--outdir', forwardFix ? '.wrangler-dist-forward-fix' : '.wrangler-dist'] : [])];
 }
 
 /** The plan as printed: names kept, every value redacted. */
@@ -83,14 +94,16 @@ function main(argv) {
   try { vars = JSON.parse(readFileSync(varsAt, 'utf8')); }
   catch { console.error(`Refusing to deploy: cannot read the vars file (${path.basename(varsAt)}). See README "Deployment".`); return 2; }
   let args;
-  try { args = wranglerArgs(vars, { dryRun: !flag('--confirm') && flag('--dry-run') }); }
+  try { args = wranglerArgs(vars, { dryRun: !flag('--confirm') && flag('--dry-run'), forwardFix: flag('--forward-fix') }); }
   catch (error) { console.error(error.message); return 2; }
   console.log(`wrangler ${redacted(args).join(' ')}`);
+  console.log(flag('--forward-fix') ? 'Variant: FORWARD-FIX Worker (review tools hidden; runbook 9.1).' : 'Variant: full Worker.');
   if (!flag('--confirm') && !flag('--dry-run')) { console.log('Plan only. Add --dry-run to compile, or --confirm to deploy.'); return 0; }
   // Wrangler's own entry point under this Node, never through a shell: a value is one argv element, never re-parsed.
   const wrangler = path.join(here, '..', 'node_modules', 'wrangler', 'bin', 'wrangler.js');
   const result = spawnSync(process.execPath, [wrangler, ...args], { cwd: path.join(here, '..'), stdio: 'inherit' });
-  if (result.status === 0 && flag('--confirm')) console.log(`Deployed. Now verify all ${args.filter(arg => arg === '--var').length} plaintext bindings on the new version and that /authorize renders.`);
+  if (result.status === 0 && flag('--confirm')) console.log(`Deployed. Now verify all ${args.filter(arg => arg === '--var').length} plaintext bindings on the new version and that /authorize renders.`
+    + (flag('--forward-fix') ? ' Also verify tools/list has no execution_review_* or get_*review* tool.' : ''));
   return result.status ?? 1;
 }
 

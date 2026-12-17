@@ -95,6 +95,14 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   `scopesSupported` + consent wording for review.write (not in the connect-time required scopes).
 - Tests: `test/execution-review.test.js` (Worker npm test).
 
+### Execution Review forward-fix Worker (runbook sec. 9.1, owner decision R1; workers/chronasense-conversational-bridge)
+- `src/mcp.js`: variants `FULL_WORKER` (default) / `REVIEW_TOOLS_HIDDEN`, the optional last argument of
+  `createReadServer`, `requestBodyLimit` and `handleMcpRequest` (hidden: no review tool registered, 8 KiB cap always).
+  Scopes are not part of the variant. `src/index.js`: `createWorker(variant)` (default export = `createWorker()`),
+  `createOAuthWorker(OAuthProvider, variant)`. `src/forward-fix.js` (NEW): entry = `createWorker(REVIEW_TOOLS_HIDDEN)`.
+- `scripts/deploy.mjs`: `--forward-fix` → `FORWARD_FIX_ENTRY` + `FORWARD_FIX_MESSAGE` in `wranglerArgs`;
+  `npm run check:bundle:forward-fix`. Tests: `test/forward-fix.test.js`.
+
 ### TASK-078 Execution Review Log — acceptance, docs, release runbook (DECISIONS #60)
 - `scripts/execution-review-acceptance.mjs` (NEW): `AT_MAP` (AT1–AT17 → suite + test-title prefix), `SUITES`,
   `parseTap`, `judge`, `CAPABILITY_FILES`, `parseExpectPins`, `ciPinsFrom`, `judgePins`, `judgeServedDelta`; runs the

@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { allowedSubjects, handleMcpRequest, ISSUER, KNOWN_SCOPES, OFFLINE_ACCESS_SCOPE, PLAN_WRITE_SCOPE, RESOURCE, READ_SCOPE, REVIEW_WRITE_SCOPE, WRITE_SCOPE, validateMcpRequestOrigin } from './mcp.js';
+import { allowedSubjects, FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, OFFLINE_ACCESS_SCOPE, PLAN_WRITE_SCOPE, RESOURCE, READ_SCOPE, REVIEW_WRITE_SCOPE, WRITE_SCOPE, validateMcpRequestOrigin } from './mcp.js';
 
 const ACCESS_ASSERTION_HEADER = 'Cf-Access-Jwt-Assertion';
 const ACCESS_ALGORITHM = 'RS256';
@@ -9,7 +9,6 @@ const MAX_TOKEN_FORM_BYTES = 8192;
 /** Live (code-exchanged) grants one subject may hold for one client + redirect + resource, the new one included. */
 export const MAX_GRANTS_PER_CLIENT = 5;
 
-let oauthWorkerPromise = null;
 let remoteJwksUrl = null;
 let remoteJwks = null;
 
@@ -24,30 +23,37 @@ export const OAUTH_PROVIDER_CONFIG = Object.freeze({
   allowTokenExchangeGrant: false
 });
 
-export default {
-  async fetch(request, env, ctx) {
-    const invalidResource = await rejectInvalidTokenResource(request);
-    if (invalidResource) return invalidResource;
-    if (new URL(request.url).pathname === '/mcp') {
-      const rejected = validateMcpRequestOrigin(request);
-      if (rejected) return rejected;
+/** The Worker for one variant (mcp.js FULL_WORKER or REVIEW_TOOLS_HIDDEN). The variant only selects the MCP tool set;
+ *  OAuth (scopesSupported, /authorize, tokens) is identical in both. This module's default export is the full Worker;
+ *  src/forward-fix.js is the separate entry for the runbook sec. 9.1 forward-fix. */
+export function createWorker(variant = FULL_WORKER) {
+  let oauthWorkerPromise = null;
+  const getOAuthWorker = () => {
+    if (!oauthWorkerPromise) {
+      oauthWorkerPromise = import('@cloudflare/workers-oauth-provider').then(({ default: OAuthProvider }) =>
+        createOAuthWorker(OAuthProvider, variant));
     }
-    const oauthWorker = await getOAuthWorker();
-    return oauthWorker.fetch(request, env, ctx);
-  }
-};
-
-function getOAuthWorker() {
-  if (!oauthWorkerPromise) {
-    oauthWorkerPromise = import('@cloudflare/workers-oauth-provider').then(({ default: OAuthProvider }) =>
-      createOAuthWorker(OAuthProvider));
-  }
-  return oauthWorkerPromise;
+    return oauthWorkerPromise;
+  };
+  return {
+    async fetch(request, env, ctx) {
+      const invalidResource = await rejectInvalidTokenResource(request);
+      if (invalidResource) return invalidResource;
+      if (new URL(request.url).pathname === '/mcp') {
+        const rejected = validateMcpRequestOrigin(request);
+        if (rejected) return rejected;
+      }
+      const oauthWorker = await getOAuthWorker();
+      return oauthWorker.fetch(request, env, ctx);
+    }
+  };
 }
 
-export function createOAuthWorker(OAuthProvider) {
+export default createWorker();
+
+export function createOAuthWorker(OAuthProvider, variant = FULL_WORKER) {
   return new OAuthProvider({ ...OAUTH_PROVIDER_CONFIG,
-    apiHandler: { fetch: (request, env, ctx) => handleMcpRequest(request, env, {}, ctx) },
+    apiHandler: { fetch: (request, env, ctx) => handleMcpRequest(request, env, {}, ctx, variant) },
     defaultHandler: { fetch: handleDefaultRequest } });
 }
 

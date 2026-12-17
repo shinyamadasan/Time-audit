@@ -18,6 +18,21 @@ This Worker preserves TASK-009's five read tools, TASK-010's Brain Dump create a
 
 Deploy only with `npm run deploy` (`scripts/deploy.mjs`), never a plain `wrangler deploy`: during the TASK-011 rollout a plain deploy deleted the five plaintext bindings below and `--keep-vars` did not restore them. The script reads them from an untracked `.deploy-vars.json` (gitignored; shape in `deploy-vars.example.json`, placeholders only), refuses a missing, malformed, unexpected or secret entry, passes all five explicitly as `--var`, and prints the plan with every value redacted. Without flags it only validates and prints; `--dry-run` compiles (`wrangler deploy --dry-run`, nothing uploaded); `--confirm` deploys and is an owner-authorized production action. After a real deploy, verify the five bindings on the new version and that `/authorize` renders. `CHRONASENSE_WORKER_HMAC_KEY_HEX` stays a Cloudflare secret (`wrangler secret put`), never in the vars file.
 
+### Forward-fix Worker (review tools hidden; release runbook sec. 9.1)
+
+The no-outage rollback for a review-only defect after the Execution Review release (owner decision R1). It is the same Worker built from a second entry point, `src/forward-fix.js`, which passes `REVIEW_TOOLS_HIDDEN` to `createWorker`. The five review tools (`execution_review_save`, `execution_review_correct`, `get_execution_review`, `get_execution_reviews`, `get_task_review_history`) are not registered, so `tools/list` omits them and `tools/call` answers them exactly like any unknown tool; no request gets the 60 KiB review body cap. OAuth is unchanged: `chronasense:review.write` stays in `KNOWN_SCOPES` and `scopesSupported`, `/authorize` still accepts and renders it, and a grant holding it keeps working for every other tool, so nobody reconnects. Stored reviews are untouched.
+
+The variant is chosen only at deploy time, by the entry point wrangler bundles. It reads no var or secret of its own: same `.deploy-vars.json`, same gate, same five (or six) bindings. `wrangler.jsonc` and the default `npm run deploy` stay the full Worker.
+
+| Action | Command (from this directory) |
+| --- | --- |
+| Check the plan (redacted, runs nothing) | `npm run deploy -- --forward-fix` |
+| Compile only | `npm run deploy -- --forward-fix --dry-run` (or `npm run check:bundle:forward-fix`) |
+| **Deploy the forward-fix** (owner-authorized production action) | `npm run deploy -- --forward-fix --confirm` |
+| **Return to the full Worker** | `npm run deploy -- --confirm` (from the release head or later) |
+
+`--forward-fix` adds the entry point `src/forward-fix.js` (overriding `main`) and the version message `forward-fix: execution review tools hidden (runbook 9.1)`, so `wrangler versions list` shows which variant is live. After a forward-fix deploy verify, as after any deploy, the bindings on the new version and that `/authorize` renders, and also that `tools/list` has no review tool. After returning to the full Worker, verify the five review tools are listed again. Tests: `test/forward-fix.test.js`.
+
 ## Deployment configuration
 
 The `OAUTH_KV` binding uses the dedicated `chronasense-conversational-bridge-oauth` namespace ID already supplied in `wrangler.jsonc`. Configure these values in Cloudflare at deployment time; no production value is stored here:

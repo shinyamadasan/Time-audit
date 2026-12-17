@@ -320,7 +320,15 @@ async function actorRef(subject, cryptoImpl = globalThis.crypto) {
   return `actor1:${btoa(String.fromCharCode(...digest)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 }
 
-export function createReadServer(env = {}, deps = {}, ctx = {}) {
+/** Worker variants (docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md sec. 9.1). The default is the full Worker. The forward-fix
+ *  entry (src/forward-fix.js) passes `{ reviewTools: false }`: the five Execution Review Log tools are then never
+ *  registered, so tools/list omits them and tools/call answers them exactly as any other unknown tool, and no request
+ *  gets the review body cap. Scopes are NOT part of the variant: chronasense:review.write stays in KNOWN_SCOPES, so a
+ *  grant that holds it keeps working for every other tool. */
+export const FULL_WORKER = Object.freeze({ reviewTools: true });
+export const REVIEW_TOOLS_HIDDEN = Object.freeze({ reviewTools: false });
+
+export function createReadServer(env = {}, deps = {}, ctx = {}, variant = FULL_WORKER) {
   const server = new McpServer({ name: 'chronasense-private-reads', version: '1.0.0' });
   const registerRead = (kind, spec) => {
     server.registerTool(kind, { ...spec, _meta: { securitySchemes: SCHEMES }, annotations: ANNOTATIONS }, async parameters => {
@@ -363,6 +371,7 @@ export function createReadServer(env = {}, deps = {}, ctx = {}) {
   // The existing tools first, in their existing order (tools/list is unchanged for them); the review tools follow.
   for (const [kind, spec] of Object.entries(READ_TOOLS)) registerRead(kind, spec);
   for (const [kind, spec] of Object.entries(WRITE_TOOLS)) registerWrite(kind, spec);
+  if (variant.reviewTools === false) return server;
   for (const [kind, spec] of Object.entries(REVIEW_READ_TOOLS)) registerRead(kind, spec);
   for (const [kind, spec] of Object.entries(REVIEW_WRITE_TOOLS)) registerWrite(kind, spec);
   return server;
@@ -403,8 +412,8 @@ const REVIEW_CALL_PREFIX = /"method"\s*:\s*"tools\/call"/;
 const REVIEW_CALL_NAME = /"name"\s*:\s*"execution_review_(?:save|correct)"/;
 
 /** The body cap for this request: the review cap only for a single tools/call naming a review write tool. */
-export async function requestBodyLimit(request) {
-  if (request.method.toUpperCase() !== 'POST') return MCP_MAX_REQUEST_BODY_BYTES;
+export async function requestBodyLimit(request, variant = FULL_WORKER) {
+  if (variant.reviewTools === false || request.method.toUpperCase() !== 'POST') return MCP_MAX_REQUEST_BODY_BYTES;
   const declared = Number(request.headers.get('Content-Length'));
   if (request.headers.has('Content-Length') && Number.isFinite(declared) && declared <= MCP_MAX_REQUEST_BODY_BYTES) return MCP_MAX_REQUEST_BODY_BYTES;
   let read;
@@ -423,11 +432,11 @@ export async function requestBodyLimit(request) {
     ? REVIEW_MAX_REQUEST_BODY_BYTES : MCP_MAX_REQUEST_BODY_BYTES;
 }
 
-export async function handleMcpRequest(request, env = {}, deps = {}, ctx = {}) {
+export async function handleMcpRequest(request, env = {}, deps = {}, ctx = {}, variant = FULL_WORKER) {
   const rejected = validateMcpRequestOrigin(request);
   if (rejected) return rejected;
-  const maxRequestBodySize = await requestBodyLimit(request);
-  const handler = createMcpHandler(() => createReadServer(env, deps, ctx), { legacy: 'stateless', maxRequestBodySize });
+  const maxRequestBodySize = await requestBodyLimit(request, variant);
+  const handler = createMcpHandler(() => createReadServer(env, deps, ctx, variant), { legacy: 'stateless', maxRequestBodySize });
   return exposeToolScopes(await handler.fetch(request));
 }
 
