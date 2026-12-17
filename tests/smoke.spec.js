@@ -657,7 +657,8 @@ test('today sleep basic logs overnight sleep as recovery', async ({ page }) => {
 
   await page.locator('#daily-basics').getByRole('button', { name: /Sleep/ }).click();
 
-  const saved = await page.evaluate(() => {
+  // The sleep quick log is an accounting command: the entry appears once it is applied, not synchronously with the click.
+  await expect.poll(() => page.evaluate(() => {
     const entry = entries.find(e => e.activity === 'Sleep');
     return entry && {
       activity: entry.activity,
@@ -666,8 +667,7 @@ test('today sleep basic logs overnight sleep as recovery', async ({ page }) => {
       start: new Date(entry.tsStart).toISOString(),
       end: new Date(entry.ts).toISOString()
     };
-  });
-  expect(saved).toEqual({
+  })).toEqual({
     activity: 'Sleep',
     energy: 'recovery',
     minutes: 480,
