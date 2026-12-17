@@ -151,13 +151,17 @@ The existing connector grant lacks the new scope. Reads keep working; the first 
 
 ### 9.1 Forward-fix Worker (the no-outage rollback option, prepared before step 6)
 
-Not built in TASK-078. If the owner chooses it (R1, sec. 10), it is a small Worker change on its own branch, reviewed
-and tested **before** the production deploy: build from the release head with the two review write tools and the three
-review read tools left out of `tools/list` / `tools/call` (unknown tool), while `chronasense:review.write` stays in
-`KNOWN_SCOPES` and `scopesSupported` and `/authorize` still accepts it. Required tests: every existing tool succeeds
-with a grant holding `[read, plan.write, review.write]`; no review tool is listed or callable; `/authorize` with
-`review.write` still renders consent. Deploy it with the same `npm run deploy -- --confirm` path. Existing grants keep
-working, so no reconnect is needed, and the review tools return later by redeploying the full Worker.
+Not part of TASK-078; built afterwards on its own branch (see "Built" below). It is a small Worker change, reviewed
+and tested **before** the production deploy: the release head with the two review write tools and the three review read
+tools left out of `tools/list` / `tools/call` (unknown tool), while `chronasense:review.write` stays in `KNOWN_SCOPES` and
+`scopesSupported` and `/authorize` still accepts it. Required tests: every existing tool succeeds with a grant holding
+`[read, plan.write, review.write]`; no review tool is listed or callable; `/authorize` with `review.write` still renders
+consent. **The forward-fix deploy command is `npm run deploy -- --forward-fix --confirm`** (the same deploy script plus
+`--forward-fix`, after the `--`). `npm run deploy -- --confirm` without `--forward-fix` deploys the **full** Worker and
+is only the return path (step 4). Always run the plan step first (`npm run deploy -- --forward-fix`), check it prints
+`Variant: FORWARD-FIX Worker`, then copy the confirm command exactly from step 2. The script refuses any other argument,
+and refuses flags npm swallowed when the `--` is left out, before it reads the vars file or runs wrangler. Existing
+grants keep working, so no reconnect is needed, and the review tools return later by redeploying the full Worker.
 
 **Built (owner decision R1, 2026-12-17), branch `er-worker-forward-fix` from `d1a8788`.** The variant is a second
 Worker entry point, `workers/chronasense-conversational-bridge/src/forward-fix.js`, selected at deploy time only by the
@@ -171,9 +175,11 @@ with `brain-dump.write` added it succeeds. CI bundles both variants (`check:bund
 Commands, from `workers/chronasense-conversational-bridge` at the forward-fix branch (or a main that contains it), with
 the same `.deploy-vars.json` as every Worker deploy:
 
-1. Plan (redacted, runs nothing): `npm run deploy -- --forward-fix`. The plan line must start
-   `wrangler deploy src/forward-fix.js` and print `Variant: FORWARD-FIX Worker`.
-2. **Deploy (owner-authorized production action):** `npm run deploy -- --forward-fix --confirm`. The new version carries
+1. Plan (redacted, runs nothing) — always first: `npm run deploy -- --forward-fix`. The plan line must start
+   `wrangler deploy src/forward-fix.js` and print `Variant: FORWARD-FIX Worker`. If it prints `Variant: full Worker`
+   or `Refusing to deploy`, stop and fix the command; do not go on to step 2.
+2. **Deploy (owner-authorized production action):** `npm run deploy -- --forward-fix --confirm`, copied exactly (the
+   `--` and both flags). The new version carries
    the message `forward-fix: execution review tools hidden (runbook 9.1)`.
 3. Verify (read-only): the plaintext bindings on the new version, `/authorize` renders, `tools/list` holds the 11
    existing tools and no review tool, and one existing read (for example `get_today`) succeeds without a reconnect.

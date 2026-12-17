@@ -17,6 +17,8 @@
 //   node scripts/deploy.mjs [--vars <file>]              # validate + print the redacted plan
 //   node scripts/deploy.mjs [--vars <file>] --dry-run    # also `wrangler deploy --dry-run` (compile only)
 //   node scripts/deploy.mjs [--vars <file>] --confirm    # deploy (owner-authorized production action)
+// Any other argument is refused (exit 2) before anything is read or run. Through npm, put `--` first:
+// `npm run deploy -- --forward-fix`; without it npm swallows the flags, and the script refuses that too.
 // Add --forward-fix to any of these to build/deploy the runbook sec. 9.1 forward-fix Worker instead (entry point
 // src/forward-fix.js: review tools hidden, chronasense:review.write still accepted). Same vars, same gate, same
 // --confirm. Without --forward-fix the argv is exactly the full Worker's (src/index.js, wrangler.jsonc `main`), which
@@ -86,7 +88,37 @@ export function wranglerArgs(vars, { dryRun = false, forwardFix = false } = {}) 
 /** The plan as printed: names kept, every value redacted. */
 export const redacted = args => args.map(arg => (/^[A-Z_]+:/.test(arg) ? `${arg.slice(0, arg.indexOf(':'))}:<redacted>` : arg));
 
-function main(argv) {
+/** Review N1: the only flags this script accepts. Anything else is refused BEFORE the vars file is read or wrangler
+ *  runs, so a typo (`--forwardfix --confirm`, `--forward-fix=1 --confirm`) can never deploy the full Worker. */
+export const ACCEPTED_FLAGS = Object.freeze(['--vars <file>', '--dry-run', '--confirm', '--forward-fix']);
+const BOOLEAN_FLAGS = Object.freeze(['--dry-run', '--confirm', '--forward-fix']);
+/** npm turns `npm run deploy --forward-fix --confirm` (no `--`) into npm_config_* env vars and drops the flags. */
+export const NPM_SWALLOWED_ENV = Object.freeze(['npm_config_vars', 'npm_config_dry_run', 'npm_config_forward_fix', 'npm_config_confirm']);
+
+/** @returns {string|null} why the command line is refused, or null when every argument is accepted. */
+export function argvProblem(argv, env = {}) {
+  const swallowed = NPM_SWALLOWED_ENV.filter(name => env[name] !== undefined && env[name] !== '' && env[name] !== 'false');
+  if (swallowed.length) {
+    const flags = swallowed.map(name => `--${name.slice('npm_config_'.length).replaceAll('_', '-')}`).join(' ');
+    return `Refusing to deploy: npm consumed ${flags} (no \`--\` before the flags). Use \`npm run deploy -- ${flags}\`.`;
+  }
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (BOOLEAN_FLAGS.includes(arg)) continue;
+    if (arg === '--vars') {
+      const file = argv[index + 1];
+      if (file === undefined || file.startsWith('-')) return 'Refusing to deploy: --vars needs a file path.';
+      index += 1;
+      continue;
+    }
+    return `Refusing to deploy: unknown argument ${JSON.stringify(arg)}. Accepted: ${ACCEPTED_FLAGS.join(', ')}.`;
+  }
+  return null;
+}
+
+export function main(argv, env = process.env) {
+  const refused = argvProblem(argv, env);
+  if (refused) { console.error(refused); return 2; }
   const here = path.dirname(fileURLToPath(import.meta.url));
   const flag = name => argv.includes(name);
   const varsAt = argv.includes('--vars') ? argv[argv.indexOf('--vars') + 1] : path.join(here, '..', '.deploy-vars.json');

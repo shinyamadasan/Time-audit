@@ -26,10 +26,12 @@ The variant is chosen only at deploy time, by the entry point wrangler bundles. 
 
 | Action | Command (from this directory) |
 | --- | --- |
-| Check the plan (redacted, runs nothing) | `npm run deploy -- --forward-fix` |
+| **1. Always first:** check the plan (redacted, runs nothing) | `npm run deploy -- --forward-fix` (must print `Variant: FORWARD-FIX Worker`) |
 | Compile only | `npm run deploy -- --forward-fix --dry-run` (or `npm run check:bundle:forward-fix`) |
-| **Deploy the forward-fix** (owner-authorized production action) | `npm run deploy -- --forward-fix --confirm` |
+| **2. Deploy the forward-fix** (owner-authorized production action) | `npm run deploy -- --forward-fix --confirm`, copied exactly |
 | **Return to the full Worker** | `npm run deploy -- --confirm` (from the release head or later) |
+
+The forward-fix command is `npm run deploy -- --forward-fix --confirm`; `npm run deploy -- --confirm` alone deploys the **full** Worker (the return path). Run the plan step first and copy the confirm command exactly: the `--` matters, because without it npm swallows the flags. The script accepts only `--vars <file>`, `--dry-run`, `--confirm` and `--forward-fix`; any other argument (a typo such as `--forwardfix` or `--forward-fix=1`) and any flag npm swallowed is refused with exit 2 before the vars file is read or wrangler runs (`test/deploy-argv.test.js`).
 
 `--forward-fix` adds the entry point `src/forward-fix.js` (overriding `main`) and the version message `forward-fix: execution review tools hidden (runbook 9.1)`, so `wrangler versions list` shows which variant is live. After a forward-fix deploy verify, as after any deploy, the bindings on the new version and that `/authorize` renders, and also that `tools/list` has no review tool. After returning to the full Worker, verify the five review tools are listed again. Tests: `test/forward-fix.test.js`.
 

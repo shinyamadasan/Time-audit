@@ -101,7 +101,9 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   Scopes are not part of the variant. `src/index.js`: `createWorker(variant)` (default export = `createWorker()`),
   `createOAuthWorker(OAuthProvider, variant)`. `src/forward-fix.js` (NEW): entry = `createWorker(REVIEW_TOOLS_HIDDEN)`.
 - `scripts/deploy.mjs`: `--forward-fix` → `FORWARD_FIX_ENTRY` + `FORWARD_FIX_MESSAGE` in `wranglerArgs`;
-  `npm run check:bundle:forward-fix`. Tests: `test/forward-fix.test.js`.
+  `npm run check:bundle:forward-fix`. `argvProblem` (review N1): only `ACCEPTED_FLAGS`; unknown args and npm-swallowed
+  flags (`NPM_SWALLOWED_ENV`) exit 2 before vars/wrangler; `main` exported. Tests: `test/forward-fix.test.js`,
+  `test/deploy-argv.test.js`.
 
 ### TASK-078 Execution Review Log — acceptance, docs, release runbook (DECISIONS #60)
 - `scripts/execution-review-acceptance.mjs` (NEW): `AT_MAP` (AT1–AT17 → suite + test-title prefix), `SUITES`,
