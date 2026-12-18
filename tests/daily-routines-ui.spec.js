@@ -335,6 +335,9 @@ test('review Learning: out-of-order B before first bind cannot replace next unfi
 });
 
 test('scheduled Focus linkage survives reload and existing same-device timer takeover',async({page})=>{
+  // Pin a midday start: the 15-minute session must end on the same calendar day it started, or the card
+  // correctly rolls to the next day's fresh instance (CI run 50184658795 started at 23:46 UTC).
+  await page.clock.setFixedTime(new Date('2026-09-08T12:00:00Z'));
   await openApp(page);await addRoutine(page,{title:'Deep Work',source:'focus'});
   await card(page).getByRole('button',{name:'Start Focus',exact:true}).click();
   // Start Focus and the takeover are staged accounting changes: wait for each to settle before the next step.
