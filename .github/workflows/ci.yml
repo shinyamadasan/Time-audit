@@ -165,8 +165,8 @@ env:
   # Rules = the chain's c06c20ce... (main's rules and builder unchanged since 3428f52).
   # Preparation onto live main 82a3574: new pins from builder + www/ with empty Capacitor files.
   # TASK-083 updates Focus and Break runtime bytes (20261222-task083), root and www. Rules unchanged.
-  RELEASE_WEB_TREE: d9b4679e07250f3dac5a48e864a0108e4dc1cc7d1fb47c36d5affd1d4d689e51
-  RELEASE_BUNDLE_TREE: 967be7c1e8e9419a2416c358b4cd04ad805169116e8245ea0034858f2e5e01c7
+  RELEASE_WEB_TREE: 0cdd6cf4cf313619343c4d399aba0e605ad2b4de8298b454ca3d2ee5cc284594
+  RELEASE_BUNDLE_TREE: c0013bb53a98b6f07d8b31abdf2362512e1bab865801b6bf2edcbedcae8bb9f2
   RELEASE_RULES_SHA256: c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478
 
 jobs:

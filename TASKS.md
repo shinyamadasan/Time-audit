@@ -4736,7 +4736,7 @@ Safety/stop conditions: preserve history, safety gates and accounting invariants
     fresh independent review pending. No approval, merge, push, deploy or governance change.
 
 ### TASK-083 - Absolute-time Focus and Break timers: overslept Break capped, no late countdown, no unattended round
-status: codex
+status: review
 owner: codex (implementer); independent review by Claude (a session that did not build it)
 source: owner-direct
 context:

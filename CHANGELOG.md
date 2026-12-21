@@ -7314,3 +7314,11 @@ changed:
 tests: 26 new phone/PC timer cases in tests/accounting-stale-command.spec.js and four revised TASK-039 scenarios in tests/accounting-staged-effects.spec.js. See TEST_REPORT.md for qualification.
 blockers: qualification pending
 deviations: preserved the existing Skip and wake-Exit assertions by scheduling the test actions at their intended phase boundaries. No historical rewrite or production change.
+
+## TASK-083 — implementation complete (branch task-083-timer-absolute-time)
+changed:
+  - .github/workflows/ci.yml pins the committed web and Android bundle bytes verified against the hosted builder.
+tests: mandatory 803/803, startup 7/7, cross-device 18/18, owner matrix 20/20, wider 0 outside baseline. See TEST_REPORT.md and the external build evidence for CI.
+blockers: none for independent review
+deviations: corrected the local Windows pin calculation using exported Git bytes.
+→ status set to `review` in TASKS.md. Red-zone review and owner approval remain required before release.
