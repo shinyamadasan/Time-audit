@@ -4735,6 +4735,71 @@ Safety/stop conditions: preserve history, safety gates and accounting invariants
     Hosted CI on combined SHA PENDING by no-push instruction; native/real devices NOT RUN;
     fresh independent review pending. No approval, merge, push, deploy or governance change.
 
+### TASK-083 - Absolute-time Focus and Break timers: overslept Break capped, no late countdown, no unattended round
+status: codex
+owner: codex (implementer); independent review by Claude (a session that did not build it)
+source: owner-direct
+context:
+  Owner message 2026-12-22 (this session), answering the three decisions in
+  D:/ChronaSenseQualificationEvidence/20261222-late-timers-after-sleep/DIAGNOSIS.md: "Yes, yes, later. Approved to
+  build and test, but not deploy." plus the owner's requirement list (recorded verbatim in substance below).
+  Diagnosis at d2e498b: `endBreak()` (index.html ~6116-6130) ends the Break entry at wake time, so a 5-min Break
+  slept through for 8 h logs 481 min (P0, existing behaviour). The Focus producer (focus-mode.js ~358/370/372/548/939)
+  counts down one per tick, so after a suspend the countdown, planned-end alert and automatic break run late by
+  the sleep length. Focus work entries are already capped (TASK-081). Prototype (not code to merge):
+  20261222-late-timers-after-sleep/prototype.diff. Red zone (timer state, entry duration): gate `approved`.
+priority: P0 (incorrect logged durations)
+depends-on: none (branch task-083-timer-absolute-time from origin/main d2e498b).
+objective:
+  Focus and Break timers use absolute timestamps as the source of truth. An automatically completed Break is logged
+  at most its scheduled duration; unattended time after that stays untracked; no unattended Focus round starts after
+  a long absence.
+owner decisions (2026-12-22):
+  D1 yes: time between a Break's scheduled end and the user's return stays UNTRACKED (a visible gap), never
+     auto-classified as sleep or any other activity.
+  D2 yes: after a long absence no Focus round auto-starts unattended.
+  D3 later: background/push notifications are a separate future feature, NOT in this task.
+files:
+  focus-mode.js (+ www mirror); index.html Break start/end/restore/ticker sections via CODEMAP (+ www mirror, `?v=`
+  tokens); tests (new spec(s) + adjust the four TASK-039 one-second-per-tick expectations, e.g.
+  tests/accounting-staged-effects.spec.js, only where the new rule replaces them); .github/workflows/ci.yml
+  (MANDATORY_COUNT, release pins); DECISIONS.md (next free number); CODEMAP.md if functions move; CHANGELOG.md,
+  TEST_REPORT.md. No change to rules, Functions, Worker, auth or the entry schema shape.
+acceptance:
+  - [ ] Absolute time: Focus phase end, countdown display, planned-end alert, automatic break start/end and Break
+        end are derived from stored absolute timestamps (start + duration), never from counted ticks.
+  - [ ] Break auto-completion: a Break whose scheduled end passed while the device slept / tab was hidden / app was
+        closed is logged exactly [breakStart, breakScheduledEnd], once, on server and device.
+  - [ ] Manual end: a Break ended by the user before its scheduled end keeps its actual duration [start, press].
+        (Define and test the case "user presses End after the scheduled end": logged up to the scheduled end, per D1.)
+  - [ ] Unattended time after the scheduled end is untracked: no entry, no auto-classification; it appears as an
+        ordinary gap (computeGaps unchanged, Hard Rule 3).
+  - [ ] Long-absence threshold: defined as a named constant, documented in DECISIONS.md with its rationale (must
+        exceed browser background-timer throttling, ~1 min; recommended 2 min after the phase's scheduled end). If the
+        app observes a phase end later than the threshold, no Focus round auto-starts; the user sees the normal idle/
+        resume choice. Within the threshold the existing auto-start behaviour is unchanged.
+  - [ ] Focus after sleep: on wake, countdown shows the true remaining time; if the work phase ended during the sleep,
+        the planned-end alert plays at most once and the break is placed at its true time (not restarted full-length).
+  - [ ] Consistent across: device sleep (suspended timers), hidden/background tab, page refresh, app close + reopen
+        (restore path), and two devices (owner device ends the Break; the other device never writes a second entry).
+  - [ ] No duplicate entries, no duplicate alerts, no overlapping entries in any of the above (assert on server+device).
+  - [ ] Manual timer behaviour unchanged (Start/Stop/Switch/Quick Save/Away/manual Break end before scheduled end);
+        clock-change protections unchanged (accountingClockBehindAt refusal paths still fire, both roles).
+  - [ ] New tests red on d2e498b, green after.
+constraints:
+  - Hard Rules intact: _stopHeartbeat on every clean exit (4), heartbeat IIFE (6), doPing device guard (7), INIT
+    restore order (8), never lose logged time (9). Entries already stored are read unchanged; NO migration or
+    rewrite of historical entries.
+  - Never push to main, deploy, change rules, or touch production / real accounts. Test data only.
+  - No background notifications (D3). Keep separate from the pending Execution Review Functions/Worker deploy.
+  - Stop and report (do not guess) on any product/safety question not settled above.
+verification:
+  npm test; lint; mandatory suite + judge (MANDATORY_COUNT updated); cross-device acceptance (0 gaps); truthful
+  startup; wider suite vs recorded baseline (0 outside baseline); owner matrix for affected paths; www parity; release
+  pins; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261222-task083/BUILD_EVIDENCE.md.
+  Then independent review (non-builder Claude session) → REVIEW.md; owner sees test results + historical Break audit
+  before any production deploy approval is requested.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
