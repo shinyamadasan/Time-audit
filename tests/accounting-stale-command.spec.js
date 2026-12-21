@@ -1917,10 +1917,11 @@ for (const role of [
     await offlineWithPeerEntry(page, world, uid, 'skipBreak()', { reconnectAt: 52.5 });
     await expect.poll(async () => { const t = await world.read(`rooms/uid_${uid}/timer`); return [t?.focusPhase, (t?.startedAt - T_TAP) / MIN]; }).toEqual(['work', 52]);
     await nothingBlocks(page, world, uid);
-    await at(page, 70);
+    // TASK-083: inspect the 53–58 break while it still exists, after the peer clock floor of 55.
+    await at(page, 56);
     await act(page, () => endWorkSession());
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('break');
-    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    expect(await exitOnWake(page, 70)).toBe(true);
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Peer work', s: 40, e: 55 }, { a: 'Deep work', s: 50, e: 51 }, { a: 'Deep work', s: 52, e: 53 }]);
     await nothingBlocks(page, world, uid);
@@ -1953,9 +1954,145 @@ for (const role of [
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Peer work', s: 40, e: 55 }, { a: 'Writing', s: 45, e: 60 }]);
   });
 
-  // TASK-081 (F-066x, "Exit race after resume"; TASK-069 re-review side observation, 069c N-1). The Focus producer counts
-  // its phase down one second per interval tick, and a suspended device (lid closed, phone asleep, throttled tab) does not
-  // tick. Exit pressed right after the device wakes past the planned work end logged the work entry up to the press, so
+  test.describe('TASK-083 absolute time', () => {
+    const base = T_TAP + 300 * MIN; // mid-morning, inside the work day
+    const work = [{ a: 'Deep work', s: 300, e: 325 }];
+    const writing = { a: 'Writing', s: 300, e: 310 };
+    const pause = end => [writing, { a: 'Break', s: 310, e: 300 + end }];
+    const jump = (page, minutes) => act(page, ts => window.__setNow(ts), base + minutes * MIN);
+    const tick = (page, minutes) => act(page, ts => {
+      window.__setNow(ts); tickPomodoro(); document.dispatchEvent(new Event('visibilitychange')); tickPomodoro();
+    }, base + minutes * MIN);
+    async function setup(page, focus, auto = false) {
+      const uid = id('absolute'), world = await emulator.fresh(rules);
+      await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => {
+        window.__alerts = [];
+        window.playAlertSound = window.playAlert = () => window.__alerts.push(Date.now());
+      }));
+      await open(page, world, uid, { at: base, device: role.device }); await pinned(page);
+      if (focus) {
+        if (auto) await act(page, () => togglePomodoroAutoStart());
+        expect(await act(page, () => enterFocusMode({ task: 'Deep work', workMinutes: 25, autoStart: true }))).toBe(true);
+      } else {
+        expect(await act(page, () => _startTimer('Writing'))).toBe(true);
+        await jump(page, 10);
+        expect(await act(page, () => startBreak(5))).toBe(true);
+      }
+      return { world, uid, timer: () => world.read(`rooms/uid_${uid}/timer`) };
+    }
+    async function check(page, { world, uid }, expected) {
+      await expect.poll(() => clockRows(world, uid)).toEqual(expected);
+      await expect.poll(() => act(page, origin => entries.filter(e => !e.deleted)
+        .map(e => ({ a: e.activity, s: (e.tsStart - origin) / 60000, e: (e.ts - origin) / 60000 }))
+        .sort((a, b) => a.s - b.s), T_TAP)).toEqual(expected);
+      noDupes(await clockRows(world, uid));
+    }
+    test('sleep inside work, reload and wake during the scheduled break', async ({ page }) => {
+      const session = await setup(page, true);
+      await tick(page, 20);
+      await expect(page.locator('#focus-countdown')).toHaveText('05:00');
+      await page.reload(); await pinned(page);
+      await expect(page.locator('#focus-countdown')).toHaveText('05:00');
+      await tick(page, 27);
+      await expect(page.locator('#focus-countdown')).toHaveText('03:00');
+      expect(await session.timer()).toMatchObject({ focusPhase: 'break', startedAt: base + 25 * MIN });
+      await check(page, session, work);
+      await tick(page, 30);
+      await expect.poll(() => act(page, () => pomodoroPhase)).toBe('idle');
+      expect(await act(page, () => window.__alerts)).toEqual([base + 27 * MIN, base + 30 * MIN]);
+      await check(page, session, work);
+    });
+    test('hidden minute callbacks, backward correction and on-time automatic next round', async ({ page }) => {
+      const session = await setup(page, true, true);
+      await tick(page, -60);
+      await expect(page.locator('#focus-countdown')).toHaveText('25:00');
+      await act(page, () => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      for (let m = 1; m <= 25; m++) await act(page, ts => { window.__setNow(ts); tickPomodoro(); }, base + m * MIN);
+      await expect.poll(() => act(page, () => pomodoroPhase)).toBe('break');
+      await tick(page, 30);
+      await expect.poll(() => session.timer()).toMatchObject({ focusPhase: 'work', startedAt: base + 30 * MIN });
+      await expect(page.locator('#focus-countdown')).toHaveText('25:00');
+      await check(page, session, work);
+    });
+    for (const [minutes, reopen] of [[32, false], [32.001, false], [490, false], [490, true]]) {
+      test(`auto-start at +${minutes} minutes, reopen=${reopen}`, async ({ page }) => {
+        const session = await setup(page, true, true);
+        if (reopen) {
+          await act(page, ts => { window.__setNow(ts); clearInterval(_focusProducerTicker); }, base + minutes * MIN);
+          await page.goto('about:blank'); await page.goto(url); await pinned(page);
+        } else await tick(page, minutes);
+        await check(page, session, work);
+        if (minutes === 32) {
+          await expect.poll(session.timer).toMatchObject({ focusPhase: 'work', startedAt: base + 32 * MIN });
+          await expect(page.locator('#focus-countdown')).toHaveText('25:00');
+        } else {
+          await expect.poll(session.timer).toMatchObject({ running: false });
+          await expect.poll(() => act(page, () => pomodoroPhase)).toBe('idle');
+          await expect(page.locator('#focus-start-btn')).toBeVisible();
+          expect(await act(page, () => window.__alerts)).toHaveLength(1);
+        }
+        await tick(page, minutes + 1);
+        await check(page, session, work);
+      });
+    }
+    for (const method of ['ticker', 'reopen', 'early', 'late', 'switch', 'away']) {
+      test(`ordinary Break ends once via ${method}`, async ({ page }) => {
+        const session = await setup(page, false);
+        const returned = method === 'early' ? 12 : 490;
+        await act(page, ({ ts, method }) => {
+          if (method !== 'ticker') clearInterval(breakTicker);
+          window.__setNow(ts);
+          if (method === 'early' || method === 'late') return Promise.all([endBreak(), endBreak()]);
+          if (method === 'switch') return switchToTask('Reading');
+          if (method === 'away') return startAway('Lunch');
+        }, { ts: base + returned * MIN, method });
+        if (method === 'reopen') { await page.goto('about:blank'); await page.goto(url); await pinned(page); }
+        await expect.poll(() => act(page, () => breakActive)).toBe(false);
+        const expected = pause(Math.min(returned, 15));
+        await check(page, session, expected);
+        if (method !== 'away') {
+          expect(await session.timer()).toMatchObject({ running: true, taskStartTime: base + returned * MIN });
+          expect(await act(page, () => taskStartTime)).toBe(base + returned * MIN);
+        }
+        if (['early', 'late', 'ticker'].includes(method)) {
+          await expect.poll(() => act(page, () => window.__alerts.length)).toBe(1);
+        }
+        if (method === 'ticker') {
+          await jump(page, 500);
+          expect(await act(page, () => stopAndLog())).toBe(true);
+          await check(page, session, [...expected, { a: 'Writing', s: 790, e: 800 }]);
+          expect(await act(page, () => computeGaps(entries))).toContainEqual(expect.objectContaining({
+            tsStart: base + 15 * MIN, ts: base + 490 * MIN, gapMin: 475 }));
+        }
+      });
+    }
+    test('only the owner completes the Break after both devices sleep', async ({ page, browser }) => {
+      const session = await setup(page, false);
+      const peer = await browser.newPage({ serviceWorkers: 'block' });
+      try {
+        await peer.context().route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+        await open(peer, session.world, session.uid, { at: base + 11 * MIN, device: 'peer' }); await pinned(peer);
+        await expect.poll(() => act(peer, () => breakActive)).toBe(true);
+        await jump(peer, 490);
+        await peer.waitForTimeout(1200);
+        await check(peer, session, [writing]);
+        await jump(page, 490);
+        await check(page, session, pause(15));
+        await check(peer, session, pause(15));
+        expect(await session.timer()).toMatchObject({ ownerDeviceId: role.device, taskStartTime: base + 490 * MIN });
+        expect(await act(peer, () => accountingCoordinator().snapshot().history.filter(o => o.input.name === 'break-end'))).toEqual([]);
+      } finally { await peer.close(); }
+    });
+  });
+
+  // Advance time and press Exit in the same turn. The normal at() helper waits for ticker delivery,
+  // which would finish both phases before the test could exercise the TASK-081 race.
+  const exitOnWake = (page, minute) => act(page, ts => { window.__setNow(ts); return confirmExitFocus(); }, T_TAP + minute * MIN);
+
+  // TASK-081: Exit pressed before the first callback after suspension used to credit all elapsed time, so
   // the sleep was credited as Focus work: [50,90] for a 25-minute session, a 10-hour entry after a night asleep. Every
   // other path ends a work session at its planned end (the ticker, endWorkSession, the reload restore), so Exit now does
   // too. The page clock here jumps while real time does not, exactly what a wake looks like to the producer.
@@ -1965,8 +2102,7 @@ for (const role of [
     await at(page, 50);
     expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 }))).toBe(true);
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.mode).toBe('focus');
-    await at(page, 90);
-    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    expect(await exitOnWake(page, 90)).toBe(true);
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50, e: 75 }]);
     await nothingBlocks(page, world, uid);
@@ -1974,8 +2110,7 @@ for (const role of [
     await at(page, 100);
     expect(await act(page, () => startPomodoro({ task: 'Deep work' }))).toBe(true);
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.focusPhase).toBe('work');
-    await at(page, 700);
-    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    expect(await exitOnWake(page, 700)).toBe(true);
     await expect.poll(async () => (await world.read(`rooms/uid_${uid}/timer`))?.running).toBe(false);
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50, e: 75 }, { a: 'Deep work', s: 100, e: 125 }]);
     await nothingBlocks(page, world, uid);
@@ -1996,8 +2131,7 @@ for (const role of [
     await open(page, world, uid, { at: T_TAP, device: role.device }); await pinned(page);
     await at(page, 50 - (T_TAP % MIN) / MIN);
     expect(await act(page, () => enterFocusMode({ autoStart: true, task: 'Deep work', workMinutes: 25 }))).toBe(true);
-    await at(page, 90);
-    expect(await act(page, () => confirmExitFocus())).toBe(true);
+    expect(await exitOnWake(page, 90)).toBe(true);
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Deep work', s: 50 - (T_TAP % MIN) / MIN, e: 75 - (T_TAP % MIN) / MIN }]);
     // The person explicitly records the additional work using the existing manual form.
     await act(page, ({ start, end }) => {

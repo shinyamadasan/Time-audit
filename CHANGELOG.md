@@ -7305,3 +7305,12 @@ deviations: no push/merge/deploy/credential access; skip-android builder path on
 - Recognize the app's saved reviewed_ok and left_unknown acknowledgments in appDayReviewEcho; no writes/schema change.
 - Replace object-shaped D5 fixture with actual app data; add both acknowledgments/null/absent/unsupported-object pipeline cases.
 - Independent review P2 addressed locally; fresh review/hosted CI pending. No production change.
+
+## TASK-083 — build (branch task-083-timer-absolute-time)
+changed:
+  - focus-mode.js and www mirror. Live, restored and Learning-delayed phases use absolute deadlines. The two-minute automatic start grace ends at the scheduled break end plus 120 seconds.
+  - index.html and www mirror. End, Switch and Away cap a completed Break, resume at the observation, and leave the gap untracked. Concurrent End calls give completion feedback once.
+  - CODEMAP.md, DECISIONS.md §61 and .github/workflows/ci.yml. Updated runtime map, decision, mandatory count and release pins.
+tests: 26 new phone/PC timer cases in tests/accounting-stale-command.spec.js and four revised TASK-039 scenarios in tests/accounting-staged-effects.spec.js. See TEST_REPORT.md for qualification.
+blockers: qualification pending
+deviations: preserved the existing Skip and wake-Exit assertions by scheduling the test actions at their intended phase boundaries. No historical rewrite or production change.

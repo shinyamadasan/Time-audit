@@ -1724,3 +1724,18 @@ runbook. The Worker rollback depends on the reconnect (review-078 MF-2):
 - *Preferred for a review-only defect:* a forward-fix Worker that hides the review tools but keeps `review.write` in
   its known scopes, so existing grants keep working with no reconnect. Not built in TASK-078; the runbook (sec. 9.1,
   P9) has it prepared and tested before the deploy, or the owner accepts the reconnect cost (owner decision R1).
+
+## 61. Focus and Break use scheduled ends across suspension (TASK-083, December 22, 2026)
+
+The owner chose to leave unattended time untracked and prevent automatic rounds after long absences. Background notifications are deferred. No historical entry, pending fact, schema or rule changes.
+
+- Focus work and its following break use the stored phase start plus duration. A delayed callback observes the elapsed phases once, with the same observation time for both. A wake during the break shows only its remaining time. After both deadlines the obsolete work alert is skipped. The TASK-081 Exit cap still applies if Exit wins the race on wake.
+- An automatic next round starts at the observation time only through **two minutes inclusive after the scheduled Focus break end** (`FOCUS_AUTO_START_GRACE_MS`). This allows for roughly one-minute background callback intervals. Beyond that grace the normal next-session choice remains available. This is a lateness rule, not a presence detector. A backwards clock cannot display more than a full phase, and the existing accounting clock floor still guards writes and automatic starts.
+- An ordinary Break ends at the earlier of the press and the scheduled end, including when Switch or Away beats the ticker. Its entry date and duration follow that end. Work resumes at the observation or press. The intervening time remains available to ordinary gap detection and manual logging. The existing event key protects the entry, and one pending caller handles completion feedback.
+
+**TASK-039 test changes.** The callback-counting assumption is superseded. The durable capture and acknowledgment rules remain in force.
+
+1. One live callback after ten minutes of a 25-minute session leaves 15 minutes.
+2. A Start acknowledged at minute 35 shows 20 minutes remaining on the round captured at minute 30. Its start and predecessor are unchanged.
+3. Learning still holds the continuation until a durable outcome. A release at minute 12 observes the expired minute 5–10 break immediately.
+4. Quota and readback faults are injected for the single observation at the break deadline. The old loop kept calling through a failed readback. Retry still proves the original time, configuration and identity.

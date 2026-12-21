@@ -76,8 +76,8 @@ env:
     tests/accounting-partial-log-anchor.spec.js
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
-  # Combined qualification: two TASK-081 separate-extra-work regressions (phone/PC).
-  MANDATORY_COUNT: 777
+  # TASK-083 adds 13 absolute-time scenarios per device role.
+  MANDATORY_COUNT: 803
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -164,9 +164,9 @@ env:
   # pre-rebase 91abfcc and web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774... at 4bdc9e7 (D:/t/pins.mjs reproduces all).
   # Rules = the chain's c06c20ce... (main's rules and builder unchanged since 3428f52).
   # Preparation onto live main 82a3574: new pins from builder + www/ with empty Capacitor files.
-  # Mandatory discovery remains 777; TASK080-082 test corrections retained. Hosted CI pending authorized push.
-  RELEASE_WEB_TREE: cbbbcd0ad6102458ae8f9728404bc8cf087eb44b812593b1195b549e34b306f5
-  RELEASE_BUNDLE_TREE: 316871246240f7fc47bbde18322882d9a7e64dc7adcf84a1c3039b0c1e7f20fa
+  # TASK-083 updates Focus and Break runtime bytes (20261222-task083), root and www. Rules unchanged.
+  RELEASE_WEB_TREE: d9b4679e07250f3dac5a48e864a0108e4dc1cc7d1fb47c36d5affd1d4d689e51
+  RELEASE_BUNDLE_TREE: 967be7c1e8e9419a2416c358b4cd04ad805169116e8245ea0034858f2e5e01c7
   RELEASE_RULES_SHA256: c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478
 
 jobs:

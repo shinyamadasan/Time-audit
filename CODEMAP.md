@@ -471,7 +471,8 @@ These newer facts supersede the corresponding earlier checkpoint counts/packagin
   full writer qualification and packaging remain outstanding. Native request/result
   capture, account/device continuation and ACK-gated watermark are now bounded reviewed integration.
 - focus-mode.js now uses detached phase/entry reducers and the same coordinator. A private producer
-  continuation retains original callback-counted facts behind pending ACKs; restore captures overdue
+  continuation retains phase facts behind pending ACKs. TASK-083: `focusPhaseEnd` and `focusSecondsLeft`
+  derive live and restored countdowns from the same timestamp. `tickFocusProducer` captures overdue
   facts at the original invocation. Failed capture freezes its event/configuration per owner/device;
   terminal queued decisions fence restore. Routine/Learning callbacks have durable versioned effects
   and receipts, with conditional callers awaiting acceptance. This bounded source is independently

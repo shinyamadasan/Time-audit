@@ -5810,3 +5810,10 @@ untested: exact-final-head hosted CI, fresh independent review, Android APK/nati
 - App-shaped query regressions reproduce defect before correction; query suite18/18 after.
 - Full npm rerun initially failed in unchanged Obsidian-sync temporary-vault tests; original log preserved. Short-temp diagnostic rerun in progress, no assertion waiver.
 - Logs: D:/ChronaSenseQualificationEvidence/20261215-execution-review-rework/. New head requires fresh independent review; no push/deploy.
+
+## TASK-083 · 2026-12-22 · absolute-time Focus and Break build
+- Against M2_RUNTIME_REF=d2e498b the new phone tests reproduced the late countdown (24:53 instead of 05:00), missing transitions, unattended restart on reopen, inflated ordinary Break [310,790] instead of [310,315], and duplicate concurrent completion feedback. The initial parallel attempts exhausted Windows commit capacity. The first isolated phone run passed 13/13 on the working tree.
+- npm test exited 0 with one existing skip after using TMP/TEMP=D:/t for the Windows canonical-path fixtures. Lint 0 errors, 173 warnings. Runtime parity 114 files. Judge self-tests passed.
+- TASK-039 in accounting-staged-effects.spec.js, both accounts passed. One callback after ten minutes leaves 15:00 because elapsed time determines the countdown. A Start acknowledged at 35 shows 20:00 because the round began at 30. A Learning receipt at 12 releases the already elapsed 5–10 break. A deadline triggers the quota/readback injection on one callback, avoiding hundreds of extra reads while storage is broken. Retry preserves original identity, configuration and time.
+- The first focused run found X4 Skip expected a break at 70 after its scheduled end at 58. Inspect the break at 56, after the peer floor, then press Exit at 70. F-066x and TASK-081 jump and press Exit in the same browser turn to preserve the race. All entry and clock-guard expectations retained.
+- Pending full qualification, owner matrix and independent review. Evidence in D:/ChronaSenseQualificationEvidence/20261222-task083/. Real sleep, native devices and production data were not used.

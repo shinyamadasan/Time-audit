@@ -1475,8 +1475,7 @@ for (const uid of ['alice', 'bob']) {
         const key = Object.keys(localStorage).find(key => key.startsWith(`${AccountingCommand.INTAKE}:`) && JSON.parse(read.call(localStorage, key)).input.name === 'focus-end-break');
         return key ? JSON.parse(read.call(localStorage, key)).id : null;
       };
-      const callbacks = _focusProducer.remaining;
-      for (let i = 0; i < callbacks; i++) tickPomodoro();
+      tickPomodoro(); // First observation at the deadline attempts the capture, even with no prior ticks.
     }, { at: T0 + 6 * MIN, captureFault });
     try {
       const originalId = await page.evaluate(() => window.__originalFocusCaptureId());
@@ -1614,9 +1613,11 @@ for (const uid of ['alice', 'bob']) {
           // Automatic recovery may finish first once storage returns, removing the button, so invoke its action.
           await page.evaluate(() => { window.__restoreLearningReceiptStorage(); return timeAckUserAction('check'); });
           await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().effects.length)).toBe(0);
-          expect(await page.evaluate(() => _focusProducer.waitingLearning)).toBe(false);
-          const remaining = await page.evaluate(() => { const before = _focusProducer.remaining; tickPomodoro(); return { before, after: _focusProducer.remaining }; });
-          expect(remaining.after).toBe(remaining.before - 1);
+          // The durable receipt releases a break scheduled for minutes 5–10. It is already over.
+          await expect.poll(() => page.evaluate(() => pomodoroPhase)).toBe('idle');
+          expect((await remote(world, uid)).timer.running).toBe(false);
+          expect(await page.evaluate(() => accountingCoordinator().snapshot().history
+            .filter(op => op.input.name === 'focus-end-break').map(op => op.at))).toEqual([T0 + 12 * MIN]);
         }
         expect((await remote(world, uid)).entries).toEqual([expect.objectContaining({
           tsStart: T0, ts: T0 + 5 * MIN, blockIntervalMin: 5,
@@ -1625,7 +1626,7 @@ for (const uid of ['alice', 'bob']) {
       } finally { if (!handled) await page.evaluate(() => window.__restoreLearningReceiptStorage()); }
     });
   }
-  test(`${uid}: Focus timing retains callback-driven phase facts behind a held Start ACK`, async ({ page }) => {
+  test(`${uid}: Focus timing retains absolute phase facts behind a held Start ACK`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     await page.evaluate(() => { _pomodoroAutoStart = true; localStorage.setItem('ta3-pomo-auto', '1'); });
     let release, submitted = false; const held = new Promise(resolve => { release = resolve; });
@@ -1639,11 +1640,9 @@ for (const uid of ['alice', 'bob']) {
       await expect.poll(() => submitted).toBe(true);
       await page.evaluate(({ work, next }) => {
         window.__setNow(work);
-        const workCallbacks = _focusProducer.remaining;
-        for (let i = 0; i < workCallbacks; i++) tickPomodoro();
+        tickPomodoro();
         window.__setNow(next);
-        const breakCallbacks = _focusProducer.remaining;
-        for (let i = 0; i < breakCallbacks; i++) tickPomodoro();
+        tickPomodoro();
       }, { work: T0 + 25 * MIN, next: T0 + 30 * MIN });
       const captured = await page.evaluate(() => accountingCoordinator().captures(roomCode).map(item => item.captured));
       const work = captured.find(op => op.input.name === 'focus-end-work'), next = captured.find(op => op.input.name === 'focus-end-break');
@@ -1657,10 +1656,10 @@ for (const uid of ['alice', 'bob']) {
       const after = await remote(world, uid);
       expect(after.entries).toEqual([expect.objectContaining({ tsStart: T0, ts: T0 + 25 * MIN, blockIntervalMin: 25 })]);
       expect(after.timer).toMatchObject({ mode: 'focus', focusPhase: 'work', startedAt: T0 + 30 * MIN });
-      expect(await page.evaluate(() => pomodoroRemaining)).toBeGreaterThan(1490);
+      expect(await page.evaluate(() => pomodoroRemaining)).toBe(20 * 60);
     } finally { release(); await start.catch(() => {}); }
   });
-  test(`${uid}: Focus timing preserves one decrement per delivered live callback`, async ({ page }) => {
+  test(`${uid}: Focus timing uses elapsed time even with only one live callback`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => enterFocusMode({ task: 'Callback counted Focus', workMinutes: 25, autoStart: true }))).toBe(true);
     const before = await remote(world, uid);
@@ -1670,7 +1669,8 @@ for (const uid of ['alice', 'bob']) {
       window.__setNow(at); tickPomodoro();
       return { previous, remaining: pomodoroRemaining, phase: pomodoroPhase };
     }, T0 + 10 * MIN);
-    expect(result.remaining).toBe(result.previous - 1);
+    expect(result.previous).toBe(25 * 60);
+    expect(result.remaining).toBe(15 * 60);
     expect(result.phase).toBe('work'); expect(await remote(world, uid)).toEqual(before);
   });
   test(`${uid}: Focus timing freezes overdue restore AutoStart before a delayed next tick and ACK`, async ({ page }) => {
