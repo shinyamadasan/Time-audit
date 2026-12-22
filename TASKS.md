@@ -4956,7 +4956,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md
 
 ### TASK-088 - L2a: Action API learning commands and queries (Functions + rules)
-status: review
+status: codex
 owner: claudeAgent (implementer, Claude account 1 — allocated by availability: Codex is on TASK-086 rework and
   near its usage limit); independent review by a different account/session (Codex or claudeAccount2 fresh)
 source: approved learning-workflow plan — owner "approve learning plan" 2026-12-11 (D:/ChronaSenseResearch/

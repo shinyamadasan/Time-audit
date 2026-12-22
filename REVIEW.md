@@ -2140,3 +2140,37 @@ This entry, and TASK-063 `status: review` → `approved`. **Gate: `approved` (he
 - the governed module cache generation.
 
 `main` is not merged. The owner reviews the branch and merges it by hand.
+
+## TASK-088 review — CHANGES REQUIRED (2026-12-22, head 251a1f0)
+
+Reviewers: a Codex session (independent; terminated by its provider's content filter part-way — partial report
+REVIEW_REPORT.md) and a fresh claudeAccount2 session that verified its leads and finished the review
+(D:/ChronaSenseQualificationEvidence/20261222-review-088/REVIEW_REPORT_FINAL.md; prototype
+final/prototype-ack-fix.diff). Neither built the change. Merge logic, rules, account isolation, readiness and attach
+are sound; no probe lost, duplicated or revived data. npm test 2942/0, functions 391/391, worker 91/91, rules
+emulator 191/191, mutation 87/87, CI 16/16 on 6d64e7d.
+
+### Must-fix
+
+- **M2 — an acknowledged write can answer `PENDING_UNKNOWN` (503) forever.** When the app deletes the record or a
+  later edit replaces everything the action wrote, session updates and outcomes (and plan appends on deletion) retry
+  into permanent PENDING_UNKNOWN; an action that never wrote can get stuck the same way. Contradicts DECISIONS #66
+  and the Execution Review precedent. **Required:** (1) once the database acknowledged the write, always answer
+  `applied` (marked `deleted`/superseded where true); (2) persist that acknowledgement on the receipt so a retry after
+  a failed later step still answers `applied`; (3) never write again or revive deleted data (keep under test);
+  (4) lost reply with no remaining proof: claim neither — a final "cannot be proven, read again" answer, or at minimum
+  correct #66/README and return a detail that the record changed; (5) tests for append, update and outcome × deleted
+  and superseded × acknowledged / acknowledged-then-failed-re-read / lost.
+
+### Owner judgement (not blocking)
+- M1 (partial report): learning action tokens inherit broad owner reads (room, executionReviews, pairCode, partner
+  shared). Not new — plan_create and execution_review tokens already have them under base rules. Recommended: a
+  separate low-priority hardening task for all action kinds.
+- Reachability check age: a year-old check still counts as ready → set a maximum age in TASK-089.
+
+### Open questions (reviewer recommendations, adopted)
+Outcome final / differing second → CONFLICT: accept. No detach command: accept for L2; L3 must add an unlink control.
+Prepare on a completed step: accept. `reachable` trusted only from the signed Worker: accept; TASK-089 sets it from
+its own probe and never as a tool parameter.
+
+Gate after recheck: `approved` (red zone: rules, auth, sync, Functions) — held for the owner.
