@@ -2140,3 +2140,32 @@ This entry, and TASK-063 `status: review` → `approved`. **Gate: `approved` (he
 - the governed module cache generation.
 
 `main` is not merged. The owner reviews the branch and merges it by hand.
+
+## TASK-086 review — CHANGES REQUIRED (2026-12-22, head e9261c6)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Full report:
+D:/ChronaSenseQualificationEvidence/20261222-review-086/REVIEW_REPORT.md; M1 repro tests:
+D:/ChronaSenseQualificationEvidence/20261222-review-086/zz-review086.spec.js. Final CI 51084921632 success 16/16
+(MANDATORY_COUNT 812/812). A13 red on ce7deb3 → green; 8/9 new cases red on base; G4-CV1 not weakened.
+
+### Must-fix
+
+- **M1 — the false conflict moves to the starting device.** Phone starts a Break and is offline/asleep at its
+  scheduled end; PC presses End early, then does anything else (routine ping, switch, stop, new Break, Focus). The
+  phone returns after the deadline with a retained `break-end` conflict and refuses to log, even after reload
+  (4/4 when offline at the deadline; a race on wake/reopen). Regression vs ce7deb3 for the ping case. Reverse
+  direction (PC ended offline, phone then pings/switches) also blocks the PC. No time lost or doubled.
+  Cause: `timer-command.js:225-232` retires the losing End only while the server timer is exactly one revision
+  past the captured one. **Required:** once the server proves this Break was already ended and logged (the inactive
+  Break record and its Break entry carrying the winning operation — stable under pings), retire a losing Break end
+  regardless of later timer writes; an automatic expiry (no user intent) is retired whenever its Break is closed and
+  logged. Keep `concurrent End: switch` behaviour. Update DECISIONS #65 accordingly. **Tests to add:** phone returns
+  after the deadline following a PC ping, switch, stop, new Break and Focus; reverse direction with ping and switch
+  (use the reviewer's zz-review086.spec.js cases as the red tests).
+
+### Owner judgement (reviewer recommends accepting O1–O3; O4 is a release note)
+O1 genuine conflict (switch/Away/reset before End) still needs "Keep server version"; O2 the ending device owns the
+timer afterwards; O3 a Break whose starter never returns stays open until someone presses End, then logs once,
+capped; O4 refresh both devices soon after release (old-build phone can still be blocked).
+
+Gate after recheck: `approved` (red zone: timer/accounting) — held for the owner.
