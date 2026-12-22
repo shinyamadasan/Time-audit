@@ -1795,6 +1795,8 @@ claim arbitration, plan destinations, Firebase rules and logged time are unchang
 
 ## 65. End early from a second device (TASK-086, December 22, 2026)
 
+The distinction is intent. The End early controls call `endBreak()` with no argument, including when a press arrives after the deadline. The automatic ticker supplies its captured room to `endBreak(ownerRoom)`. Only the starting device can expire a Break automatically. A follower's expiry returns before capturing an accounting operation.
+
 The paused timer belongs to the starting device until the End commits. For a Break end, `prepareAccountingObservation` checks that captured owner against the server. The account, session, timer and active Break checks still apply. The device that ends the Break takes ownership of the resumed timer. Other observations still require the observing device to own the timer.
 
 When two Ends compete, the first committed End sets the interval under #61. The losing End can be archived and fenced only if it provably never landed and the next revisions of the captured timer and Break share a single winning operation. That operation must resume the same task, close this Break at the resume time and own the matching live Break entry from its start to the earlier of resume and deadline (no entry for zero elapsed time). The loser follows the confirmed result without writing another entry. A Switch can also log a Break, so a matching interval alone is insufficient. A different task, later revision or missing proof leaves the conflict intact.

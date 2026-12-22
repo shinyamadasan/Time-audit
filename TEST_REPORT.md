@@ -5867,3 +5867,8 @@ untested: physical phone, native APK behaviour, production rules or data.
 - UI quick checks passed on the resumed timer at 360×800 and 1280×720. The phone shows remote work and the PC shows the resumed task with confirmation. The old-build peer is checked for state and accounting only.
 - Hosted CI runs the full mandatory, acceptance, startup, wider and package checks on the pushed head. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for the run and verdict.
 untested: physical devices and native sleep. Test accounts and emulator only. No merge or deployment.
+
+## TASK-086 · 2026-12-22 · automatic expiry follow-up
+- CI 51079913176 on 9566a74 ran 812 mandatory cases. The two G4-CV1 foreign expiry cases failed because the test invoked the no-argument user press. The local stale-command spec passed 130/130, including both real ticker cases.
+- Reproduced both failures with the actual ticker signature before adding the owner check to endBreak. The test now confirms the mirror has the Break and supplies its room, keeps all refusal and exact server assertions, and requires no retained End. Both accounts passed. No baseline changes.
+- Local account successors 12/12, TASK-086 plus TASK-083 ordinary Break and sleep cases 23/23, entry validation 38/38. Lint 0 errors and 173 warnings, parity 116 files. Final npm and hosted verdicts in D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md.

@@ -7359,3 +7359,7 @@ tests: timer-command.test.js and tests/accounting-stale-command.spec.js add one 
 blockers: none
 deviations: isolated local build branch because the planning checkout holds the task branch. Pushed to the named task ref only.
 → status set to `review` in TASKS.md. Red zone requires independent Claude review and owner approval.
+
+## TASK-086 — distinguish expiry from a press
+- The ticker passes a captured room. A foreign expiry now returns before capture, while the no-argument End early controls keep working after the deadline. Updated both index copies and pins.
+- G4-CV1 exercises the ticker's room argument and checks the follower's queue as well as server state. The isolated entry validation fixture supplies its starting device. See DECISIONS #65 and TEST_REPORT.md.

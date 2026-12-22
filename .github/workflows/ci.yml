@@ -173,8 +173,8 @@ env:
   # accounting-capability.js re-pairs its rulesSha256 (as TASK-075 did). Was web cbbbcd0a..., bundle 31687124..., rules
   # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
   # TASK-086 changes index.html and timer-command.js (root and www/). Rules unchanged.
-  RELEASE_WEB_TREE: 6dcfe2df2e9b95ec301b98ecbbf6e483f10eb27a3f3db1c08f904f98db262d2b
-  RELEASE_BUNDLE_TREE: f90c3efdf163e402a66c3d2567fedbe110073f78676700d3f0f1256c3f4ba79d
+  RELEASE_WEB_TREE: d52c58e2b16babb4d828bdd7f948c48da3f5187c15649ef4487c5fd34a9cb324
+  RELEASE_BUNDLE_TREE: 8a50d881c0631ef015dfce3bbd6408768b2151eb04b99f0dd378c61a9322303b
   RELEASE_RULES_SHA256: 35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250
 
 jobs:

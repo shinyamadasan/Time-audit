@@ -186,8 +186,12 @@ for(const uid of ['alice','bob']){
   expect(await page.evaluate(()=>_startTimer('Owner task'))).toBe(true);expect(await page.evaluate(()=>startBreak(5))).toBe(true);
   const mirrorContext=await browser.newContext({serviceWorkers:'block'});await mirrorContext.route('**/*',route=>proofEndpoint(route.request().url())?route.continue():route.abort());
   try{const mirror=await mirrorContext.newPage();await open(mirror,world,uid,'mirror-device');await pinned(mirror,world);
+   await mirror.waitForFunction(()=>breakActive && breakStateOwnedByCurrentAccount());
    const before=await world.read(`rooms/uid_${uid}/breakState`);await mirror.evaluate(at=>window.__setNow(at),T0+6*MIN);
-   expect(await retainedAccountingResult(mirror, 'end-break')).toBe(false);expect(await world.read(`rooms/uid_${uid}/breakState`)).toEqual(before);expect((await remote(world,uid)).entries).toEqual([]);
+   // Exercise the actual expiry call from startBreakRuntimeTicker, which supplies its captured room.
+   // The zero-argument call is the user's End early button (TASK-086), even after the deadline.
+   expect(await mirror.evaluate(()=>endBreak(breakStateOwnerRoom()))).toBe(false);expect(await world.read(`rooms/uid_${uid}/breakState`)).toEqual(before);expect((await remote(world,uid)).entries).toEqual([]);
+   expect(await mirror.evaluate(()=>accountingCoordinator().snapshot().queue.filter(op=>op.input.name==='break-end'))).toEqual([]);
    await page.evaluate(at => window.__setNow(at), T0+5*MIN); expect(await retainedAccountingResult(page, 'end-break')).toBe(true);
    await mirror.evaluate(()=>requestAccountingRefresh());await expect.poll(()=>mirror.evaluate(()=>breakActive)).toBe(false);
    expect((await remote(world,uid)).entries).toEqual([expect.objectContaining({activity:'Break',tsStart:T0,ts:T0+5*MIN,blockIntervalMin:5})]);

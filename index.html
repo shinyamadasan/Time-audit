@@ -6122,7 +6122,12 @@ function _updateBreakDisplay() {
   document.getElementById('break-countdown-text').textContent = fmt(Math.floor(left / 1000));
 }
 
-async function endBreak(ownerRoom = breakStateOwnerRoom()) {
+async function endBreak(expiryRoom) {
+  // startBreakRuntimeTicker supplies its captured room. Only the starter may expire a Break.
+  // The End early controls pass no argument, even when the press beats a delayed ticker.
+  const automatic = expiryRoom !== undefined;
+  if (automatic && _breakStartedBy !== syncedDeviceId) return false;
+  const ownerRoom = automatic ? expiryRoom : breakStateOwnerRoom();
   if (!breakActive || !breakStateOwnedByCurrentAccount() || ownerRoom !== breakStateOwnerRoom()
     || ownerRoom !== timerStateOwnerRoom() || accountingPendingStop()) return false;
   const tsEnd = Date.now();
