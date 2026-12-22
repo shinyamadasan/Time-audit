@@ -5021,6 +5021,52 @@ verification:
   wider suite vs baseline (0 outside); www parity; release pins (document rules hash change); hosted CI.
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
 
+### TASK-091 - Action-kind tokens read only what their own commands need (all kinds)
+status: codex
+owner: implementer allocated at dispatch; independent security review by a different account/session (Claude
+  preferred; Codex reviews of security work have hit its content filter)
+source: BQ-091 (owner approved 2026-12-22, "yes, queue the token read hardening task too"). Queued, low priority;
+  start when a builder is free and no other branch is changing the rules (TASK-089/090 do not touch rules).
+priority: P3 (defence in depth: today a backend-minted action token is also an owner identity for reads)
+depends-on: TASK-088 (merged, rules 3969b946 live). Branch task-091-action-token-read-hardening from origin/main
+  083613c; merge main again before review if it moved.
+context:
+  TASK-088 review M1 (final/emu-probes.log in D:/ChronaSenseQualificationEvidence/20261222-review-088/): on the
+  base rules, plan_create, execution_review and learning action tokens all get 200 reads on the owner's room,
+  executionReviews, pairCode and the linked partner's shared node. Recorded decisions behind this: the Brain Dump
+  action-token boundary (before DECISIONS #37: the token "remains an owner identity for reads") and #57 (review read
+  for "either token type"). #66 found that a conditional (ETag) write needs read access to its own path, so a
+  blanket read exclusion breaks live commands. Tokens are minted in Functions, used in one pinned RTDB request, never
+  returned or logged. Rules are GENERATED (scripts/firebase-rules-builder.mjs); hash pinned in ci.yml and
+  accounting-capability.js CAPABILITY.rulesSha256.
+files:
+  scripts/firebase-rules-builder.mjs + generated firebase.rules.json; rules tests (unit, emulator, mutation);
+  accounting-capability.js rulesSha256; ci.yml pins/counts; DECISIONS.md new entry (amending the read-boundary
+  decisions); CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only). functions/ ONLY if a command's
+  read must move to the ordinary owner token to keep working (state why).
+  NOT: app files, Worker, timer/entries/accounting behaviour.
+objective:
+  Each action-kind token can read exactly the paths its own commands read or conditionally write, and nothing else
+  of the owner's or the partner's data; the ordinary owner token and every app path are unchanged.
+acceptance:
+  - [ ] An inventory table (in BUILD_EVIDENCE.md and the DECISIONS entry): for each action kind (brain dump,
+        plan_create / plan mutations, execution_review, learning, any other), the paths its commands read or
+        ETag-write, from the code, and the paths the current rules let it read.
+  - [ ] Rules narrowed to that inventory. Emulator matrix: every action kind × every owner/partner top-level path →
+        expected allow/deny; cross-account and partner tokens still refused.
+  - [ ] Every existing command/query still works end to end on the emulator (functions + emulator suites green),
+        including conditional writes and retries/receipts.
+  - [ ] Ordinary-token app behaviour unchanged (rules mutation suite, mandatory suite, cross-device).
+  - [ ] Rules hash change documented and pinned; release note states rules-only deploy and the rollback (previous
+        live rules file).
+constraints:
+  - Never lose or block a live command: if narrowing a path would break one, keep it readable and record why.
+  - No merge to main, no rules/Functions deploy, no production access. Emulator only.
+  - Do not weaken tests.
+verification:
+  npm test; functions tests; rules builder check + emulator + mutation suites; mandatory suite + judge;
+  cross-device; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task091/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
