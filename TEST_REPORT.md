@@ -5830,8 +5830,8 @@ result:
 acceptance coverage:
   - isolation: firebase-rules.test.js, learning-sync-emulator.test.js (another account and an Action API token refused).
   - import on two devices, ids kept, no duplicates: model, bridge, emulator and browser.
-  - edit, complete, delete both ways, offline then reconnect, same title on both devices: browser and below. Reorder: model and
-    bridge only (the app has no reorder control).
+  - edit, complete, delete both ways, offline then reconnect, same title on both devices: browser and below. Reorder: model
+    and two-client emulator tests (the app has no reorder control).
   - Focus Done / Continue: exactly one set of ledger events on the device that ran it, none on the other (browser). The browser
     case hands the finished session to the Learning Plan UI through focus-mode.js's own call; it does not run a 25-minute timer.
 note for the reviewer: the older Focus Done / Continue cases in tests/learning-plan-ui.spec.js are in the recorded baseline (they
