@@ -62,6 +62,12 @@ export const PREDICATES = Object.freeze([
   'learningActionKind', 'learningActionTarget', 'learningActionAttributed', 'learningActionOnce',
   // ... and may read that ONE collection: the server refuses an `if-match` write by a token that cannot read the path.
   'learningActionReadKind', 'learningActionReadTarget',
+  // TASK-091 (DECISIONS #68): reads. A broad read grant is for the ordinary token only, one predicate per grant ...
+  'roomReadNormalToken', 'pairsReadNormalToken', 'publicReadNormalToken', 'sharedReadNormalToken', 'partnerUidReadNormalToken',
+  'pairCodeReadNormalToken', 'nudgesReadNormalToken', 'reviewReadNormalToken',
+  // ... and an action token reads only the ONE child its own `if-match` write names.
+  'actionReadOwner', 'actionCaptureReadKind', 'actionCaptureReadId', 'actionItemReadKind', 'actionItemReadTarget', 'actionItemReadId',
+  'actionMoveReadKind', 'actionMoveReadSource', 'actionMoveReadItem',
 ]);
 
 const ROOM_REF = "root.child('rooms').child($roomId)";
@@ -89,6 +95,35 @@ export function buildRules({ without = [] } = {}) {
   const off = new Set(without);
   for (const name of off) if (!PREDICATES.includes(name)) throw new Error(`unknown predicate ${name}`);
   const on = name => !off.has(name);
+
+  // ── reads (TASK-091, DECISIONS #68) ────────────────────────────────────────
+  // Every backend read uses the ordinary owner token. An action token is minted for one write, so it needs no read grant,
+  // with one exception: the server refuses an `if-match` write by a token that cannot read the path (a refused condition
+  // returns the stored value). `ordinaryRead` closes a broad grant to action tokens; `actionRead` opens exactly the child
+  // that token conditionally writes. A multi-path PATCH has no condition and needs no read (execution_review, the move's
+  // relocation), so the execution_review token reads nothing. A `.read` cascades down, hence the room grant had to close.
+  const ordinaryRead = (predicate, grant) => AND([grant, on(predicate) ? NORMAL_TOKEN : null]);
+  const actionRead = binding => AND([on('actionReadOwner') ? ROOM_OWNER : 'auth != null', ACTION_TOKEN, binding]);
+  const idFromAction = prefix => `('${prefix}' + auth.token.chronasenseActionId.replace('act1_', ''))`;
+  // brain_dump_add creates rooms/<room>/brainDump/bdc1_<its action's uuid>.
+  const captureRead = actionRead(AND([
+    on('actionCaptureReadKind') ? "(auth.token.chronasenseActionKind == null || auth.token.chronasenseActionKind === 'brain_dump_add')" : null,
+    on('actionCaptureReadId') ? `$captureId === ${idFromAction('bdc1_')}` : null,
+  ]));
+  // plan_create creates <its plan>/api1_<its action's uuid>; plan_move locks the named item in its SOURCE plan (the
+  // destination is written only by the unconditional relocation PATCH).
+  const actionItemRead = actionRead(OR([
+    group(AND([
+      on('actionItemReadKind') ? "auth.token.chronasenseActionKind === 'plan_create'" : null,
+      on('actionItemReadTarget') ? '$targetKey === auth.token.chronasenseActionTarget' : null,
+      on('actionItemReadId') ? `$itemId === ${idFromAction('api1_')}` : null,
+    ])),
+    group(AND([
+      on('actionMoveReadKind') ? "auth.token.chronasenseActionKind === 'plan_move'" : null,
+      on('actionMoveReadSource') ? '$targetKey === auth.token.chronasenseActionSource' : null,
+      on('actionMoveReadItem') ? '$itemId === auth.token.chronasenseActionItem' : null,
+    ])),
+  ]));
 
   // ── capture state machine (rooms/<room>/brainDump/$captureId) ──────────────
   const d = "data";
@@ -336,6 +371,7 @@ export function buildRules({ without = [] } = {}) {
         ...(on('parentOverwriteClosed') ? {} : { '.write': AND([OWNER]) }),
         $targetKey: {
           $itemId: {
+            ...(action ? { '.read': actionItemRead } : {}),
             '.write': action ? OR([group(write), group(action.write)]) : write,
             '.validate': action ? OR([group(validate), group(action.validate)]) : validate,
             brainDumpOrigin: {
@@ -436,7 +472,7 @@ export function buildRules({ without = [] } = {}) {
     dayBoundaryRevisions: ownerWrite, commitments: ownerWrite,
     // No `.write` on brainDump itself: a whole-collection write is never granted, so no parent
     // overwrite can skip a capture's own transition rule (and none can delete one).
-    brainDump: { $captureId: { '.write': captureWrite } },
+    brainDump: { $captureId: { '.read': captureRead, '.write': captureWrite } },
     planByDeadlineRevisions: ownerWrite,
     intentionalOffDays: ownerWrite,
     calendarPlans: { '.write': OWNER, $planId: arrayItems },
@@ -472,8 +508,8 @@ export function buildRules({ without = [] } = {}) {
   //   - a revision copy is create-only and must be the new head's own revision; a summary or index entry is written only
   //     in the update that advances the head, at the head's new revision;
   //   - nothing under days/summaries/revisions is ever deleted (no erasure in P0, D4).
-  // Only the execution_review action token for exactly that date writes (owner-bound); any owner token reads (the app's
-  // ordinary token and the backend's). No partner, household or other user ever reads or writes. The head and its
+  // Only the execution_review action token for exactly that date writes (owner-bound); only the owner's ordinary token
+  // reads (the app's, and the backend's for every review read: TASK-091). No partner, household or other user ever reads or writes. The head and its
   // immutable revision copy have the SAME closed shape, bounded with the model's LIMITS, so neither stores a key or a size
   // the model could not have produced (rules cannot prove the copy is byte-equal to the head: DECISIONS #57 known limit 1).
   const executionReviewRules = () => {
@@ -653,7 +689,7 @@ export function buildRules({ without = [] } = {}) {
     return {
       // No `.write` on executionReviews or any collection: a parent overwrite is never granted, so every path of the
       // multi-path update is judged at its own record.
-      '.read': on('reviewOwnerRead') ? "auth != null && $userNode === ('uid_' + auth.uid)" : 'auth != null',
+      '.read': ordinaryRead('reviewReadNormalToken', on('reviewOwnerRead') ? "auth != null && $userNode === ('uid_' + auth.uid)" : 'auth != null'),
       days: { $date: { '.write': daysWrite, ...head() } },
       summaries: { $date: { '.write': summariesWrite, ...summary() } },
       revisions: { $date: { $rev: { '.write': revisionsWrite, ...withKey(head(), `$rev.beginsWith('r') && $rev.length >= 2 && $rev.length <= 3`) } } },
@@ -694,7 +730,7 @@ export function buildRules({ without = [] } = {}) {
     rules: {
       '.read': false,
       '.write': false,
-      rooms: { $roomId: { '.read': "auth != null && $roomId === ('uid_' + auth.uid)", ...roomChildren } },
+      rooms: { $roomId: { '.read': ordinaryRead('roomReadNormalToken', ROOM_OWNER), ...roomChildren } },
       // Action API server-private infrastructure (docs/CHRONASENSE_ACTION_API_V1.md §6): only the backend's Admin
       // credential (which bypasses rules) may touch these. Explicit nodes so the top-level $userNode wildcard can
       // never match them, and no rule anywhere below grants a read or write.
@@ -702,23 +738,23 @@ export function buildRules({ without = [] } = {}) {
       serverActionReceipts: { '.read': false, '.write': false },
       pairs: {
         $pairId: {
-          '.read': "auth != null && (data.child('creator').val() === auth.uid || data.child('partner').val() === auth.uid)",
+          '.read': ordinaryRead('pairsReadNormalToken', "auth != null && (data.child('creator').val() === auth.uid || data.child('partner').val() === auth.uid)"),
           '.write': `auth != null && ${NORMAL_TOKEN} && ((!data.exists() && newData.child('creator').val() === auth.uid && !newData.child('partner').exists()) || (data.child('creator').val() === auth.uid) || (data.child('creator').exists() && data.child('creator').val() !== auth.uid && newData.child('creator').val() === data.child('creator').val() && newData.child('accepted').val() === data.child('accepted').val() && newData.child('createdAt').val() === data.child('createdAt').val() && ((!data.child('partner').exists() && newData.child('partner').val() === auth.uid) || (data.child('partner').val() === auth.uid && !newData.child('partner').exists()))))`,
         },
       },
       $userNode: {
         public: {
-          '.read': "auth != null && ($userNode === ('uid_' + auth.uid) || (root.child($userNode).child('partnerUid').val() === auth.uid && root.child('uid_' + auth.uid).child('partnerUid').val() === $userNode.replace('uid_', '')))",
+          '.read': ordinaryRead('publicReadNormalToken', "auth != null && ($userNode === ('uid_' + auth.uid) || (root.child($userNode).child('partnerUid').val() === auth.uid && root.child('uid_' + auth.uid).child('partnerUid').val() === $userNode.replace('uid_', '')))"),
           '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid)`,
         },
         shared: {
-          '.read': "auth != null && ($userNode === ('uid_' + auth.uid) || (root.child($userNode).child('partnerUid').val() === auth.uid && root.child('uid_' + auth.uid).child('partnerUid').val() === $userNode.replace('uid_', '')))",
+          '.read': ordinaryRead('sharedReadNormalToken', "auth != null && ($userNode === ('uid_' + auth.uid) || (root.child($userNode).child('partnerUid').val() === auth.uid && root.child('uid_' + auth.uid).child('partnerUid').val() === $userNode.replace('uid_', '')))"),
           '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid)`,
         },
-        partnerUid: { '.read': "auth != null && $userNode === ('uid_' + auth.uid)", '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid)` },
-        pairCode: { '.read': "auth != null && $userNode === ('uid_' + auth.uid)", '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid)` },
+        partnerUid: { '.read': ordinaryRead('partnerUidReadNormalToken', "auth != null && $userNode === ('uid_' + auth.uid)"), '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid)` },
+        pairCode: { '.read': ordinaryRead('pairCodeReadNormalToken', "auth != null && $userNode === ('uid_' + auth.uid)"), '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid)` },
         nudges: {
-          '.read': "auth != null && $userNode === ('uid_' + auth.uid)",
+          '.read': ordinaryRead('nudgesReadNormalToken', "auth != null && $userNode === ('uid_' + auth.uid)"),
           // Keep the existing partner grant; a self-link must not grant the recipient creation/edit authority.
           '.write': `auth != null && ${NORMAL_TOKEN} && $userNode !== ('uid_' + auth.uid) && root.child($userNode).child('partnerUid').val() === auth.uid`,
           $nudgeId: { '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid) && !newData.exists()` },

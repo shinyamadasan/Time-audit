@@ -13,6 +13,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -1306,7 +1307,7 @@ const editHeadAndCopy = (patch, head, edit) => {
   return copy;
 };
 
-test('TASK-075 AT11: owner reads (either token); partner, household, other users and the unauthenticated never read', async () => {
+test('TASK-075 AT11: the owner\'s ordinary token reads (no action token: TASK-091); partner, household, other users and the unauthenticated never read', async () => {
   const db = await freshDb();
   await db.seed('uid_alice/partnerUid', 'bob');
   await db.seed('uid_bob/partnerUid', 'alice');
@@ -1315,7 +1316,7 @@ test('TASK-075 AT11: owner reads (either token); partner, household, other users
   const BOB = token('bob');
   for (const at of [REVIEWS, `${REVIEWS}/days`, reviewHead(), `${REVIEWS}/summaries/${REVIEW_DATE}`, `${REVIEWS}/revisions/${REVIEW_DATE}/r1`, `${REVIEWS}/taskIndex`, `${REVIEWS}/seriesIndex`]) {
     assert.equal(await readable(db, at, ALICE), true, `owner (app token) reads ${at}`);
-    assert.equal(await readable(db, at, reviewToken()), true, `owner (backend review token) reads ${at}`);
+    assert.equal(await readable(db, at, reviewToken()), false, `the review token writes but never reads ${at} (TASK-091)`);
     assert.equal(await readable(db, at, BOB), false, `reciprocal partner never reads ${at}`);
     assert.equal(await readable(db, at, MALLORY), false, `another user never reads ${at}`);
     assert.equal(await readable(db, at, reviewToken({ uid: 'mallory' })), false, `another user's review token never reads ${at}`);
@@ -1586,4 +1587,116 @@ test('TASK-075: a maximal model review (every count and text cap reached, Unicod
   assert.equal(Object.keys(stored.facts.unknownItemIds).length, REVIEW_LIMITS.unknownItems);
   assert.equal(stored.rootCauseVocabularyVersion, built.head.rootCauseVocabularyVersion);
   assert.ok(Object.values(stored.facts.tasks).some(task => task.occurrence.itemId === carryChain), 'a 1024-character carry id is stored');
+});
+
+// ── TASK-091 (DECISIONS #68): what an action token may READ ─────────────────
+// Every action kind × every top-level path of the owner and of the linked partner. The paths come from the rules document
+// itself, so a node added later is in the matrix without anyone remembering to list it.
+const OWN_CAPTURE = captureAt(`bdc1_${ACTION_A.slice(5)}`);
+const LEARNING_AT = kind => `uid_alice/learning/${kind}`;
+const learningToken = (target, uid = 'alice') => planActionToken(ACTION_A, { kind: 'learning', target, uid });
+/** kind -> [its token for a uid, the ONLY paths it reads: the child each of its `if-match` writes names]. */
+const ACTION_READS = {
+  brain_dump_add: [uid => planActionToken(ACTION_A, { kind: null, target: null, uid }), [OWN_CAPTURE]],
+  plan_create: [uid => planActionToken(ACTION_A, { uid }), [actionItemAt()]],
+  plan_move: [uid => moveToken({ uid }), [actionItemAt()]], // the lock on the source; the relocation PATCH reads nothing
+  execution_review: [uid => reviewToken({ uid }), []], // one PATCH, no condition
+  'learning plans': [uid => learningToken('plans', uid), [LEARNING_AT('plans')]],
+  'learning sessions': [uid => learningToken('sessions', uid), [LEARNING_AT('sessions')]],
+  'a kind the rules do not know': [uid => planActionToken(ACTION_A, { kind: 'future_kind', uid }), []],
+};
+const PREVIOUS_RULES = () => execFileSync('git', ['show', '083613c:firebase.rules.json'], { cwd: HERE, encoding: 'utf8' }); // live before TASK-091
+function readMatrixPaths() {
+  const { rooms, $userNode, ...top } = JSON.parse(RULES).rules;
+  const children = node => Object.keys(node).filter(key => !key.startsWith('.') && !key.startsWith('$'));
+  const of = uid => [`rooms/uid_${uid}`, ...children(rooms.$roomId).map(key => `rooms/uid_${uid}/${key}`), `rooms/uid_${uid}/reviews`, `uid_${uid}`,
+    ...children($userNode).map(key => `uid_${uid}/${key}`), ...children($userNode.learning).map(key => `uid_${uid}/learning/${key}`)];
+  return [...new Set([...of('alice'), ...of('bob'), 'rooms', ...children(top), 'pairs/p1',
+    // Around each child a token may read: its siblings and parents, the move's destination end, one review day.
+    OWN_CAPTURE, captureAt(), captureAt(`bdc1_${ACTION_B.slice(5)}`), `${FENCES_AT}/${ACTION_PLAN}`, actionItemAt(), actionItemAt(ACTION_B), actionItemAt(ACTION_A, ACTION_OTHER_PLAN),
+    `${ROOM}/calendarPlans/${ACTION_PLAN}`, `uid_alice/executionReviews/days/${REVIEW_DATE}`, `uid_alice/executionReviews/days`])];
+}
+async function matrixDb(rules) {
+  const db = await emulator.fresh(rules);
+  for (const uid of ['alice', 'bob']) {
+    await db.seed(`rooms/uid_${uid}`, { settings: { x: 1 }, entries: { e_1: { id: 1 } }, brainDump: { [CAPTURE]: { id: CAPTURE } } });
+    await db.seed(`uid_${uid}`, { partnerUid: uid === 'alice' ? 'bob' : 'alice', pairCode: 'p1', shared: { v: 1 }, public: { v: 1 }, nudges: { n: 1 }, executionReviews: { days: { [REVIEW_DATE]: { x: 1 } } } });
+  }
+  await db.seed('pairs/p1', { creator: 'alice', partner: 'bob' });
+  return db;
+}
+const statuses = async (db, paths, auth) => Object.fromEntries(await Promise.all(paths.map(async at =>
+  [at, (await fetch(`${emulator.base}/${at}.json?ns=${db.name}${auth ? `&auth=${auth}` : ''}`)).status])));
+
+test('TASK-091 matrix: every action kind reads exactly the child it conditionally writes, and nothing else of the owner or the linked partner', async () => {
+  const db = await matrixDb(RULES);
+  const paths = readMatrixPaths();
+  assert.ok(paths.length > 80, `the matrix covers the whole tree (${paths.length} paths)`);
+  for (const [kind, [mint, allowed]] of Object.entries(ACTION_READS)) {
+    const own = await statuses(db, paths, mint('alice'));
+    assert.deepEqual(paths.filter(at => own[at] === 200).sort(), [...allowed].sort(), `${kind}: the owner's token`);
+    for (const at of paths) assert.ok(own[at] === 200 || own[at] === 401, `${kind} ${at}: ${own[at]}`);
+    // The same claims in another account's token: the linked partner's, and a stranger's.
+    const partner = await statuses(db, paths, mint('bob'));
+    assert.deepEqual(paths.filter(at => partner[at] === 200), allowed.map(at => at.replace('uid_alice', 'uid_bob')).filter(at => paths.includes(at)), `${kind}: the partner's token reads only the partner's own child`);
+    const stranger = await statuses(db, paths, mint('mallory'));
+    assert.deepEqual(paths.filter(at => stranger[at] === 200), [], `${kind}: a stranger's token`);
+  }
+});
+
+test('TASK-091: every other credential reads exactly what it read before, path by path; the previous rules were open to action tokens', async () => {
+  const paths = readMatrixPaths();
+  const [before, after] = [await matrixDb(PREVIOUS_RULES()), await matrixDb(RULES)];
+  for (const [who, auth] of Object.entries({ owner: ALICE, 'linked partner': token('bob'), stranger: MALLORY, 'signed out': undefined })) {
+    assert.deepEqual(await statuses(after, paths, auth), await statuses(before, paths, auth), who);
+  }
+  assert.equal((await statuses(after, [ROOM], ALICE))[ROOM], 200, 'the app still reads its room');
+  const was = await statuses(before, paths, reviewToken());
+  for (const at of [ROOM, 'uid_alice/pairCode', 'uid_alice/executionReviews', 'uid_bob/shared', 'pairs/p1']) assert.equal(was[at], 200, `closed by TASK-091: ${at}`);
+});
+
+test('TASK-091: each kept read is needed: the real conditional write works with it, answers a retry, and is refused without it', async () => {
+  const identity = { firebaseUid: 'alice', roomId: 'uid_alice' };
+  const idTokens = { getIdToken: async (uid, actionId, plan) => token(uid, !actionId ? {} : !plan ? { chronasenseActionId: actionId } : { chronasenseActionId: actionId,
+    chronasenseActionKind: plan.kind ?? 'plan_create', chronasenseActionTarget: plan.target, ...(plan.source ? { chronasenseActionSource: plan.source, chronasenseActionItem: plan.item } : {}) }) };
+  const domainOf = db => createUserScopedRtdb({ databaseUrl: emulator.base, namespace: db.name, idTokens });
+  const etagOf = async (db, at) => (await fetch(`${emulator.base}/${at}.json?ns=${db.name}`, { headers: { Authorization: 'Bearer owner', 'X-Firebase-ETag': 'true' } })).headers.get('etag');
+  const captureId = `bdc1_${ACTION_A.slice(5)}`;
+  const doc = kind => JSON.stringify({ v: 1, c: kind, s: { k: { p: { f: { title: ['x', 0, ACTION_A] } } } } });
+  const lock = (domain, etag) => domain.lockActionPlanItemForMove(identity, { actionId: MOVE_ACTION, sourcePlanId: ACTION_PLAN, destinationPlanId: ACTION_OTHER_PLAN,
+    itemId: actionItemId(ACTION_A), record: actionItem({ moveLock: { actionId: MOVE_ACTION, destination: ACTION_OTHER_PLAN, at: SERVER_TIME } }), etag });
+  const learn = kind => ({ drop: r => { delete r.$userNode.learning[kind]['.read']; }, first: domain => domain.putLearningIfMatch(identity, kind, { actionId: ACTION_A, document: doc(kind), etag: 'null_etag' }), wrote: 'written', again: 'changed' });
+  const WRITES = {
+    brain_dump_add: { drop: r => { delete r.rooms.$roomId.brainDump.$captureId['.read']; },
+      first: domain => domain.createCaptureIfAbsent(identity, captureId, ACTION_A, capture({ id: captureId, creationActionId: ACTION_A })), wrote: 'created', again: 'exists' },
+    plan_create: { drop: r => { delete r.rooms.$roomId.calendarPlanFences.$targetKey.$itemId['.read']; },
+      first: domain => domain.createPlanItemIfAbsent(identity, ACTION_PLAN, actionItemId(ACTION_A), ACTION_A, actionItem()), wrote: 'created', again: 'exists' },
+    plan_move: { drop: r => { delete r.rooms.$roomId.calendarPlanFences.$targetKey.$itemId['.read']; },
+      prepare: async db => { await db.seed(actionItemAt(), actionItem()); return etagOf(db, actionItemAt()); }, first: lock, wrote: 'written', again: 'changed' },
+    'learning plans': learn('plans'),
+    'learning sessions': learn('sessions'),
+  };
+  for (const [kind, { drop, prepare, first, wrote, again }] of Object.entries(WRITES)) {
+    const run = async rules => {
+      const db = await emulator.fresh(rules);
+      await seedCalendarAuthority(db);
+      const etag = await prepare?.(db);
+      return [db, () => first(domainOf(db), etag)];
+    };
+    const [, write] = await run(RULES);
+    assert.equal(await write(), wrote, kind);
+    assert.equal(await write(), again, `${kind}: the same conditional write again is a refused condition, not a refused token`);
+    const without = JSON.parse(RULES);
+    drop(without.rules);
+    const [, refused] = await run(JSON.stringify(without));
+    await assert.rejects(refused(), { code: 'FORBIDDEN' }, `${kind}: without the read the database refuses the command`);
+  }
+  // The two multi-path updates carry no condition: they commit although their tokens cannot read what they write.
+  const db = await freshDb();
+  await seedCalendarAuthority(db);
+  await db.seed(actionItemAt(), lockedItem());
+  assert.equal(await domainOf(db).relocateActionPlanItem(identity, { actionId: MOVE_ACTION, sourcePlanId: ACTION_PLAN, destinationPlanId: ACTION_OTHER_PLAN, itemId: actionItemId(ACTION_A),
+    tombstone: movePatch()[`${ACTION_PLAN}/${actionItemId(ACTION_A)}`], moved: movePatch()[`${ACTION_OTHER_PLAN}/${actionItemId(ACTION_A)}`] }), 'written');
+  const { patch } = await reviewWrite();
+  assert.equal(await domainOf(db).patchExecutionReview(identity, { actionId: REVIEW_ACTION, date: REVIEW_DATE, patch }), 'written');
 });
