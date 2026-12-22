@@ -4735,6 +4735,37 @@ Safety/stop conditions: preserve history, safety gates and accounting invariants
     Hosted CI on combined SHA PENDING by no-push instruction; native/real devices NOT RUN;
     fresh independent review pending. No approval, merge, push, deploy or governance change.
 
+### TASK-085 - Brain Dump actions survive a device clock that is behind (P1 backlog: clock skew silently drops actions)
+status: codex
+owner: codex (implementer); independent review by a Claude session that did not build it
+source: planning/ROADMAP.md Approved Backlog P1 "Brain Dump cross-device clock skew silently drops actions"
+  (owner-directed backlog item 2026-10-24). Scheduled by the owner's 2026-12-22 instruction to continue the existing
+  roadmap autonomously (build + test only; no merge/deploy without approval).
+priority: P1 (captures are the input to Plan; a false "ok"/"already-claimed" silently loses triage or plan adds)
+depends-on: none (branch task-085-brain-dump-clock-skew from origin/main d2e498b)
+context:
+  `normalizeCapture()` (brain-dump-model.js ~626) rejects `updatedAt < createdAt`; every Brain Dump action stamps
+  raw Date.now(). A device whose clock is even 1 ms behind the creating device (1) triages: ok:true is reported but
+  the record is invalid and the next merge reverts it to untriaged; (2) adds to a plan: the claim commits as a no-op
+  and the user sees a false "already-claimed". Red zone (sync/record semantics): gate `approved`.
+objective:
+  A Brain Dump action taken on a device whose clock is behind the record's timestamps is applied and stays applied
+  on every device; the user is never told an action succeeded when it did not.
+acceptance:
+  - [ ] Root-cause tests red on d2e498b: triage and add-to-plan from a device 1 ms, 1 min and 1 h behind.
+  - [ ] Fix stamps each action time monotonically (e.g. max(now, createdAt, updatedAt[, +1]) or the RTDB server
+        offset — choose, record in DECISIONS.md #63 with reason); records written by older builds read unchanged.
+  - [ ] Triage persists across merge/reload on both devices; add-to-plan claims exactly once, no false
+        "already-claimed", no duplicate plan item; Action API (`brain_dump_add`) records unaffected.
+  - [ ] Generated rules unchanged unless strictly required (if required, rules tests + pins updated and explained).
+constraints:
+  - Hard Rules intact; no change to timer/entries/accounting.
+  - Never push to main, deploy, or touch production / real accounts. Test data only.
+verification:
+  npm test; lint; brain-dump suites incl. fence/emulator where relevant; mandatory suite + judge; wider vs baseline
+  (0 outside); www parity; release pins; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261222-task085/
+  BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
