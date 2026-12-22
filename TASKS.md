@@ -4736,9 +4736,7 @@ Safety/stop conditions: preserve history, safety gates and accounting invariants
     fresh independent review pending. No approval, merge, push, deploy or governance change.
 
 ### TASK-085 - Brain Dump actions survive a device clock that is behind (P1 backlog: clock skew silently drops actions)
-status: blocked
-blocker: Missing required files: list (AGENTS.md, Definition of Ready). Claude must specify the allowed source,
-  tests, generated mirrors, version/pin files and decision #63 scope, then return this task to codex.
+status: codex
 owner: codex (implementer); independent review by a Claude session that did not build it
 source: planning/ROADMAP.md Approved Backlog P1 "Brain Dump cross-device clock skew silently drops actions"
   (owner-directed backlog item 2026-10-24). Scheduled by the owner's 2026-12-22 instruction to continue the existing
@@ -4750,6 +4748,14 @@ context:
   raw Date.now(). A device whose clock is even 1 ms behind the creating device (1) triages: ok:true is reported but
   the record is invalid and the next merge reverts it to untriaged; (2) adds to a plan: the claim commits as a no-op
   and the user sees a false "already-claimed". Red zone (sync/record semantics): gate `approved`.
+files:
+  brain-dump-model.js (action time stamping / normalizeCapture) and, only if the stamp is applied there, the Brain Dump
+  action call sites in brain-dump-ui.js; generated/mirrored copies of these (www/ mirrors, functions/shared copies kept
+  in parity by the existing parity check) and their import-map / ?v= cache tokens; tests: new brain-dump clock-skew
+  spec/test files plus existing Brain Dump tests only where needed; .github/workflows/ci.yml (MANDATORY_COUNT, release
+  pins) and any pinned generation constant the parity/pin checks require; DECISIONS.md #63; CHANGELOG.md,
+  TEST_REPORT.md, TASKS.md (this entry status only). NOT: firebase.rules.json / rules builder (unless strictly
+  required — then stop and report first), timer/entries/accounting, Functions action handlers, Worker.
 objective:
   A Brain Dump action taken on a device whose clock is behind the record's timestamps is applied and stays applied
   on every device; the user is never told an action succeeded when it did not.
