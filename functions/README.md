@@ -330,10 +330,10 @@ previousRevision, idempotentReplay }`. `deleted: true`: the change was saved and
 | Too long, too many, too large | `DOMAIN_LIMIT`, `details` with the limit |
 | Saved, then deleted or changed by the owner, on the first call or any retry | applied, with `deleted` or `superseded` |
 | Reply lost, and nothing left that proves the write | final `CONFLICT`, `details: { outcome: 'unproven', record: present \| deleted \| absent \| unreadable, currentRevision? }`: neither saved nor not saved is claimed. Read again; if the change is still wanted, use a new `actionId` |
-| Outcome not known yet | `PENDING_UNKNOWN`: retry with the same `actionId` and parameters and a new `requestId` |
+| Outcome not known yet, also because a read was refused (401, 403 or a token refusal) after a write may have landed | `PENDING_UNKNOWN`: retry with the same `actionId` and parameters and a new `requestId` |
 
 Receipt states: `started` → `applied`, `rejected` (nothing was written), `conflict` (unproven), or `pending_unknown`, which a retry
-settles. `intent: { at, revision }` is stored before the write; `landed: { at }` right after the database acknowledged it or the
+settles. `intent: { at, revision }` is stored before the action's first write, to the learning data or the plan item; `landed: { at }` right after the database acknowledged it or the
 document proved it. A receipt with `landed` can only end as `applied`.
 
 ### Queries (`/v1/query`, scope `chronasense:read`; no receipt, no write)
