@@ -4955,6 +4955,72 @@ verification:
   wider suite vs baseline (0 outside); www parity; release pins (rules hash change documented); hosted CI.
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md
 
+### TASK-088 - L2a: Action API learning commands and queries (Functions + rules)
+status: codex
+owner: claudeAgent (implementer, Claude account 1 — allocated by availability: Codex is on TASK-086 rework and
+  near its usage limit); independent review by a different account/session (Codex or claudeAccount2 fresh)
+source: approved learning-workflow plan — owner "approve learning plan" 2026-12-11 (D:/ChronaSenseResearch/
+  LEARNING_WORKFLOW_AUDIT_20261210.md §3 + §4 L2). Dependency L1 (TASK-087) live at ded5f80 (owner approved
+  2026-12-22). Owner 2026-12-22 "l2 with defaults": readiness stays as TASK-087 (offline/login material alone =
+  blocked; DECISIONS #64), no session archiving in L2. L2 is split: L2a (this, Functions + rules) then L2b
+  (TASK-089, Worker MCP tools + URL reachability). Build + test only; no merge, deploy, live-rules or Functions
+  deploy without owner approval.
+priority: P1 (Plan → Do → Teach: lets ChatGPT/Claude read learning progress and prepare tomorrow's session without
+  manual entry)
+depends-on: TASK-087 (merged). Branch task-088-learning-action-api from origin/main ded5f80.
+context:
+  Precedent: Execution Review Log (TASK-074..078, DECISIONS #56-#60): action-kind custom tokens, rules as the
+  write gate, receipts + idempotency + revision checks in functions/src (action-api.js, execution-review-action.js,
+  execution-review-query.js, receipts.js, user-scoped-rtdb.js). Learning data lives at
+  uid_<uid>/learning/{plans,sops,sessions} as versioned mergeable register strings written by the app in a
+  transaction (learning-sync.js / learning-sync-model.js, DECISIONS #62/#64); today only the owner's ordinary token
+  may write there. Red zone (auth, rules, sync, Functions): gate `approved`. Rules are GENERATED
+  (scripts/firebase-rules-builder.mjs); rules hash pinned in ci.yml and accounting-capability.js.
+files:
+  functions/src: new learning-action.js + learning-query.js (or the closest precedent names), wiring in
+  action-api.js / read-queries.js, receipts/identity only where the new kinds must be registered; functions/shared
+  generated mirrors of learning-sync-model.js / learning-session-model.js / learning-plan-model.js as the existing
+  generator requires; functions/test + functions tests; scripts/firebase-rules-builder.mjs + generated
+  firebase.rules.json + rules tests (unit, emulator, mutation) ONLY for a learning action-token write path;
+  accounting-capability.js rulesSha256; ci.yml (counts, pins); DECISIONS.md #66; CODEMAP.md; CHANGELOG.md;
+  TEST_REPORT.md; TASKS.md (this entry status only); docs for the command contract if the precedent has one.
+  NOT: Worker / MCP (TASK-089), any app UI (L3), timer/entries/accounting, Execution Review behaviour, Life Ledger
+  events (L4), Capability data.
+objective:
+  Server-side commands and queries let an authorised assistant read learning progress, extend a plan, prepare and
+  attach a session to a plan item, read its readiness, and record a session outcome — with the same receipts,
+  idempotency, revision and owner-isolation guarantees as the existing Action API, and with readiness always
+  computed by the server, never accepted from the caller.
+acceptance:
+  - [ ] Queries: `get_learning` (active plans, next unfinished step per plan via the shared next-step logic, recent
+        session outcomes incl. carried-over `gaps[]`) and `get_learning_session` (session + server-computed readiness
+        + linked plan item if any). Owner-scoped; bounded output size.
+  - [ ] Commands: `learning_plan_upsert` (create a plan or append phases/lessons/steps; never deletes or renumbers
+        existing steps or ids), `learning_session_prepare` (create/update a session for a plan step and optionally
+        attach it to a plan item by setting `activity: 'learn'` + `learningSessionId`; stores caller materials but
+        `prep.status` is the server's `computeLearningSessionReadiness` result), `learning_session_record_outcome`
+        (stores outcome incl. `gaps[]`; does NOT complete the plan step and writes NO Life Ledger event — that is L4).
+  - [ ] Server writes merge into the existing register format exactly as the app does (no lost concurrent app edit,
+        app's tombstones respected); a two-writer test (app transaction vs command) converges with nothing lost.
+  - [ ] Receipts, idempotent replay (same action id → same result, no second write), stale-revision refusal, input
+        validation with stable error codes, size bounds — matching the Execution Review precedent.
+  - [ ] Rules: a learning action-kind token may write only its owner's learning node, only the paths its command
+        needs; partner and other-account tokens refused; ordinary-token app behaviour unchanged; cross-account
+        isolation test. If server writes are better done another way than an action-kind token, record why in #66.
+  - [ ] Calling the attach path on a plan item preserves all other plan-item fields and fence/claim semantics.
+  - [ ] Emulator end-to-end: prepare → get_learning_session shows `ready` only when the readiness rules hold, else
+        `blocked` with reasons; record_outcome → next get_learning returns the gaps and the next step.
+constraints:
+  - Never lose or renumber learning data or plan items; additive only.
+  - Hard Rules intact; no change to timer, entries, accounting or Execution Review behaviour.
+  - Never push to main, deploy (Functions, rules, Worker), or touch production / real accounts. Emulator only.
+  - Stop and report on any product question not settled here; if the scope is too large for one reviewable change,
+    propose a split before building.
+verification:
+  npm test; functions tests; lint; rules builder check + emulator/mutation suites; mandatory suite + judge;
+  wider suite vs baseline (0 outside); www parity; release pins (document rules hash change); hosted CI.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
