@@ -7364,3 +7364,24 @@ tests: see TEST_REPORT.md "TASK-084".
 - Added model, repository, plan transfer, two-device and rules coverage. See TEST_REPORT.md and decision 64.
 
 Review gate remains approved. No deployment or live rule change.
+
+## TASK-088 · 2026-12-22 · Action API learning commands and queries (task-088-learning-action-api; built by Claude, Codex unavailable)
+changed:
+  - functions/src/learning-action.js (new): `learning_plan_upsert`, `learning_session_prepare`,
+    `learning_session_record_outcome`. functions/src/learning-query.js (new): `get_learning`, `get_learning_session`.
+  - Merge: read the collection with its ETag, change the shown value, stamp the changed registers with the app's own
+    learning-sync-model.js (writer = action id), then PUT if-match. A lost race re-reads and rebuilds. Tombstones stay deleted.
+  - Wiring only: action-api.js, envelope.js (kinds, parameters, bounds), service-auth.js (scope `chronasense:learning.write`),
+    user-scoped-rtdb.js (learning read and conditional write), plan-read.js (items linked to a session),
+    plan-mutation-action.js (three existing helpers exported, no behaviour change).
+  - functions/shared: five generated learning models, packaged by scripts/functions-shared.mjs.
+  - scripts/firebase-rules-builder.mjs, firebase.rules.json: a one-use learning action token may read and write only its one
+    named collection, `plans` or `sessions`. Rules hash dd1408ef… → 3969b946…; accounting-capability.js rulesSha256 re-paired
+    (root and www/).
+  - Tests: functions/test learning-action, learning-query and support; learning-action-emulator.test.js; rules, mutation,
+    URL-builder and authority-boundary additions. partner-view-freshness.test.js: its pinned address list gains the learning node.
+  - ci.yml (new emulator suite, web, bundle and rules pins), DECISIONS #66, CODEMAP, functions/README.md,
+    docs/CHRONASENSE_ACTION_API_V1.md §11 and §17.
+release order: rules, then Functions, then the Worker (TASK-089). The app's own code is unchanged.
+tests: see TEST_REPORT.md "TASK-088". No merge, deployment, live rule change, production or real account.
+→ status `review`; red zone, gate `approved`.

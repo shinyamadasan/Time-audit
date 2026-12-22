@@ -5876,3 +5876,28 @@ untested: physical phone, native APK behaviour, production rules or data.
   Final browser judges, hosted CI run and bundle verification are recorded outside the candidate commit
   in D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md.
 - No physical device, production data, live rules or deployment tested. Coverage percentage unavailable.
+
+## TASK-088 · 2026-12-22 · Action API learning commands and queries
+tested code: 6d64e7d (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51139659561 (workflow_dispatch) on 6d64e7d: success, 16/16 jobs.
+- Unit job 2,936 passed, 0 failed, 6 skipped. Worker 91/91. Rules, fence and verifier job 305 passed plus the 9 recorded
+  superseded cases (4 tombstone, 5 entry SDK).
+- Mandatory 803/803. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,119: 892 passed, 227 failed, 0 outside the recorded baseline.
+local:
+- `npm test` commands run in a pool on ec3b45f: 2,943 tests, 2,941 passed, 1 skipped, 1 failed (partner-view-freshness: its pinned
+  address list lacked the new node). List extended in 6d64e7d; that file then passed 5/5. The hosted unit job ran the whole chain.
+- New emulator suite 7/7; CI's rules command 191/191; rules mutation 87/87 (was 75); fence SDK 23/23; both superseded judges
+  pass; Worker 91/91; lint 0 errors; rules builder, functions-shared and www/ parity match.
+- Startup 7/7. Cross-device acceptance 18/18. Wider 1,119 run, 0 outside the baseline (two baseline cases passed).
+- **Mandatory, local: 800/803, strict judge FAIL.** Three misses, each a manual phase or break end returning false right after the test clock
+  jumps to the exact end: G4-CV1 foreign-device Break expiry (alice), Focus SDK takeover ... phase endpoint (bob), Focus
+  integration ... full-phase endpoint (bob). These three cases x15 for both accounts, base and head side by side: ded5f80
+  failed 14/90, this head failed 8/90, at the same assertions. So the intermittent failure predates this task. Likely cause, not
+  proven: the page's own ticker ends the phase before the test's call. Not fixed here (accounting tests are out of scope).
+acceptance coverage:
+  - merge with the app as second writer, offline edits, deletion, lost reply and replay: learning-action.test.js and
+    learning-action-emulator.test.js (real SDK against the emulator).
+  - stale refusal, validation, bounds, attach keeping other item fields and the fence: learning-action.test.js and emulator.
+  - token isolation (other account, other collection, sops, reuse): rules, mutation and emulator suites.
+untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
