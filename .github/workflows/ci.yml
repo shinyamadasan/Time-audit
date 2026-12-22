@@ -174,9 +174,12 @@ env:
   # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
   # TASK-087 adds learning/sessions only. Rules 35cd2b25... -> dd1408ef..., paired with accounting-capability.js.
   # Browser generation 20261222-task087. Bundle is www/ with Capacitor's two empty Cordova files.
-  RELEASE_WEB_TREE: c2eeee511526f38b59b6ff91d56d52175b99322fb3e0308c6fa6263295f14840
-  RELEASE_BUNDLE_TREE: d98cfd4d3eb933a283c64279d35952e26081ea376672b4cafee63015fe72a0d6
-  RELEASE_RULES_SHA256: dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90
+  # TASK-088: the learning action token (one write and one read clause on learning/plans and learning/sessions). Rules
+  # dd1408ef... -> 3969b946...; the only served bytes that change are the paired constant in accounting-capability.js
+  # (root and www/). Was web c2eeee51..., bundle d98cfd4d... at ded5f80. No ?v= change: the constant is not compared at runtime.
+  RELEASE_WEB_TREE: 580f181604ccda78f4ad3b5092b6fce6de5366af3f8ccf7dba5aec462638da4d
+  RELEASE_BUNDLE_TREE: acb625543f3131f6a0c795cfa6f37071161ed1a21c2cce2e41063fcc89b37828
+  RELEASE_RULES_SHA256: 3969b94649ef299a1fe5734679eeb1c39e404f39b6322f81256fd0c23d086193
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------

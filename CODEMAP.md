@@ -69,6 +69,19 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   `sampleReview`, `reviewsAt`. Tests: `firebase-rules-emulator.test.js` / `firebase-rules-mutation.test.js` /
   `firebase-rules.test.js` TASK-075 cases. The rules hash is also pinned in `accounting-capability.js` `CAPABILITY.rulesSha256`.
 
+### TASK-088 Learning commands and queries — Functions (DECISIONS #66; API in functions/README.md)
+- `functions/src/learning-action.js` (NEW): `learningAction` (`learning_plan_upsert`, `learning_session_prepare`,
+  `learning_session_record_outcome`): receipt, then observe → `stampLocal` → conditional PUT; `attachItem` links the plan item;
+  `learningPlanIdFor`, `learningSessionIdFor`, `replayLearningResult`, `SESSION_MAX_BYTES`, `OUTCOME_MAX_BYTES`.
+- `functions/src/learning-query.js` (NEW): `getLearning`, `getLearningSession`, and the shared `readLearning`, `openLearning`,
+  `learningRevision` (`lrn1:`), `readinessOf`, `stepOf`, `findStep`, `pickLinkedItem`.
+- `functions/src/user-scoped-rtdb.js`: `readLearningWithEtag`, `putLearningIfMatch`, `learning` token claims,
+  `MAX_LEARNING_BODY_BYTES`. `plan-read.js`: `itemsLinkedToSession`. `plan-mutation-action.js`: `readPhysical`, `writePhysical`,
+  `withoutLock` are now exported. `envelope.js`: `learningParameters`, `LEARNING_LIMITS`. `service-auth.js`: the new scope.
+- Rules: `scripts/firebase-rules-builder.mjs` `learningRules()` `actionWrite` / `actionRead` (six `learningAction*` predicates).
+- Tests: `functions/test/learning-{action,query}.test.js`, `learning-support.js`; root `learning-action-emulator.test.js`
+  (real rules, REST and SDK; the app's sync bridge is the second writer).
+
 ### TASK-076 Execution Review Log — Functions commands and queries (DECISIONS #58; API in functions/README.md)
 - `functions/src/execution-review-action.js` (NEW): `executionReviewAction` (the `execution_review_save` /
   `execution_review_correct` handler: validate → receipt claim/replay → hash-verified head → `decideSave` /

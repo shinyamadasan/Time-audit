@@ -1814,3 +1814,37 @@ all missing requirements are reported together. At least one objective, exercise
 and named reachable open material are required, and positive total minutes must fit the supplied duration.
 A reachable login page or offline resource still requires a reachable alternative (workflow audit §3).
 L1 consumes checked facts only. It makes no network probe and emits no Focus or Life Ledger event.
+
+## 66. Learning commands on the Action API write the app's own sync document: read, stamp with the app's code, conditional PUT, under a token bound to one collection (TASK-088, December 22, 2026)
+
+**Context.** ChatGPT and Claude should read learning progress and prepare a session without manual entry (workflow audit §3, L2). Plans and sessions are one string per collection (#62, #64), which the app changes in an SDK transaction. The backend writes over REST.
+
+**Decision.**
+- **The server merges the way a device does.** GET the string with its ETag, decode it, change the value the app would show, and let the app's own `stampLocal` record exactly that difference as registers whose writer is the action id. Then PUT with `if-match`. An SDK transaction is also a compare-and-set, so whichever commits second is refused, re-reads and merges. A device that was offline merges later as it does with any other device. On the same field with equal edit counts, #62's rule applies: the greater writer id wins, and a `device_…` id is greater than `act1_…`. Deletes stay permanent.
+- **Proof of an earlier attempt is in the document.** New plans, nodes and sessions have ids derived from the action id (`lp1_<uuid>`, `lp1_<uuid>_<n>`, `ls1_<uuid>`), and their tombstones count too. A change leaves registers written by the action id. A retry therefore answers "applied" after a lost response, also when the owner has edited or deleted the result since, and never writes twice.
+- **Revision `lrn1:`** is a hash of the stored registers, edit counts included. A change back to an earlier value still gives a new token. Creating takes `expectedRevision: null`; changing takes the token that was read.
+- **Rules.** `learning/plans` and `learning/sessions` accept, beside the ordinary owner token, a token with `chronasenseActionKind: 'learning'` and the collection as its target. Only the owner's node, only that collection, never a delete. The new document must contain the action id and the old one must not, so one action writes a collection at most once. `sops` has no action path. Six new predicates, each with its own mutant.
+- **That token may also read its one collection.** The database refuses a conditional write by a token that cannot read the path, because a refused condition returns the current value. The emulator showed this; the in-memory double could not. All other learning reads use the ordinary owner token.
+- **Readiness is the server's verdict.** `prep.status` is what `computeLearningSessionReadiness` returned for the stored content and the linked item's length. No parameter can claim it. Queries compute it again and never return the stored status as readiness.
+- **An outcome is a record, not a completion.** It stores `gaps[]` and leaves the plan step open. No Life Ledger event is written.
+- **Prepare and attach are two writes, session first.** They live in different trees, and an item must never name a session that does not exist. The item is checked before the session is written. If it changes in between, the session stays and the result says `attachment.state: 'not_attached'` with the reason. The item write is the existing conditional plan writer (#38), changes only `activity`, `learningSessionId` and the edit stamp, and needs `chronasense:plan.write` as well.
+- **Scope.** Commands need the new `chronasense:learning.write`; queries use `chronasense:read`.
+- **Bounds.** A caller's text is stored whole or refused, because the model shortens silently. A session (40 KiB) with its outcome (14 KiB) always fits the 64 KiB response. Query output that does not fit is counted in an `…Omitted` field.
+
+**Consequences.**
+- Rules hash dd1408ef… → 3969b946…, re-paired in `accounting-capability.js` (root and `www/`) as in #57. Without the new clauses the rules are byte-identical to the released ones.
+- **Release order: rules, then Functions, then the Worker (TASK-089).** With the old rules a command is refused and writes nothing (tested). The app needs no new build.
+- `functions/shared` now carries the learning and SOP models, because the sync model imports them.
+
+**Alternatives rejected.**
+- The ordinary owner token with unchanged rules: it works, but such a token may also write the rest of the room. The bound token limits one command to one write of one collection.
+- A separate server-written node that the app merges: a second source of truth, and it needs an app release.
+- Creating the session and linking the item in one multi-path update: REST has no ETag for it, so a concurrent edit of either could be overwritten.
+
+**Open for the owner or TASK-089.**
+1. `reachable: true` is accepted from the signed Worker with a url and a check time. The Worker must set it from its own probe and not offer it to the model as a parameter.
+2. A recorded outcome is final: a different second outcome, or a change to that session, is `CONFLICT`. A correction command would be new scope.
+3. There is no detach command. The owner can change the item in the app.
+4. A session may be prepared for a step that is already completed (repetition).
+
+**Rollback.** Revert Functions first, then the rules with the capability pin. Plans and sessions already written are ordinary app data and stay valid.
