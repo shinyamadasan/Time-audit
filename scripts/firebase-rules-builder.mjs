@@ -671,7 +671,8 @@ export function buildRules({ without = [] } = {}) {
     const access = predicate => AND([owner(predicate), on('learningNormalToken') ? NORMAL_TOKEN : null]);
     // TASK-088: one learning command's write. The backend conditions it on the ETag it merged from, exactly as the app's
     // transaction conditions on its own read, so neither overwrites the other. The rules cannot parse the document: what
-    // they add is which token, which collection, and that one token lands at most one write (its id is not there yet).
+    // they add is which token, which collection, and that a token cannot
+    // write again while its action id is in the document (known limit: once every register of that action was replaced, it could).
     const actionWrite = kind => AND([ACTION_TOKEN,
       on('learningActionKind') ? "auth.token.chronasenseActionKind === 'learning'" : null,
       on('learningActionTarget') ? `auth.token.chronasenseActionTarget === '${kind}'` : null,

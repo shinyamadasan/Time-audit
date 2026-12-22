@@ -307,10 +307,12 @@ merges with the app, and why, is DECISIONS #66.
 Limits: titles 300 characters, other text 2,048, lists 64 (outcome lists 20), 300 new nodes per upsert, 720 minutes, 40 KiB per
 session, 14 KiB per outcome.
 
-Results (ids, counts and tokens only, never learning text), all with `{ actionId, changed, deleted, revision, previousRevision,
-idempotentReplay }`:
+Results (ids, counts and tokens only, never learning text), all with `{ actionId, changed, deleted, superseded, revision,
+previousRevision, idempotentReplay }`. `deleted: true`: the change was saved and the record was deleted since (`revision: null`).
+`superseded: true`: the change was saved and the record changed again since, so read it before building on `revision`
+(`null` if the stored data can no longer be read here).
 - upsert: `planId`, `created`, `added: { phases, lessons, steps }`, `nextStepId`.
-- prepare: `sessionId`, `created`, `readiness: { status, reasons }`, `attachment` (`null`, or `{ state: attached \| not_attached,
+- prepare: `sessionId`, `created`, `readiness: { status, reasons }` (`null` if the session or a linked plan cannot be read any more), `attachment` (`null`, or `{ state: attached \| not_attached,
   target, itemId, itemRevision, code, reason }`).
 - outcome: `sessionId`, `gapCount`.
 
@@ -322,11 +324,17 @@ idempotentReplay }`:
 | Changed since it was read | `STALE_REVISION`, `details.currentRevision` |
 | Session already has an outcome | `CONFLICT` (`learning-session-finished`, `learning-outcome-exists`); the identical outcome is `changed: false` |
 | Item linked to another session or SOP, or the session to another item | `CONFLICT` (`plan-item-linked`, `learning-session-attached`), nothing written |
-| Item changed after the session was stored | applied, `attachment.state: 'not_attached'` with `code` and `reason` |
+| Item changed after the session was stored | applied, `attachment.state: 'not_attached'` with `code` and `reason`. The session keeps a `planItemRef` that reads ignore |
 | Item's day has ended | `PAST_TARGET_IMMUTABLE` |
 | Stored data malformed or from a newer version | `CONFLICT`; never overwritten |
 | Too long, too many, too large | `DOMAIN_LIMIT`, `details` with the limit |
-| Outcome unknown | `PENDING_UNKNOWN`: retry with the same `actionId` and parameters and a new `requestId` |
+| Saved, then deleted or changed by the owner, on the first call or any retry | applied, with `deleted` or `superseded` |
+| Reply lost, and nothing left that proves the write | final `CONFLICT`, `details: { outcome: 'unproven', record: present \| deleted \| absent \| unreadable, currentRevision? }`: neither saved nor not saved is claimed. Read again; if the change is still wanted, use a new `actionId` |
+| Outcome not known yet | `PENDING_UNKNOWN`: retry with the same `actionId` and parameters and a new `requestId` |
+
+Receipt states: `started` → `applied`, `rejected` (nothing was written), `conflict` (unproven), or `pending_unknown`, which a retry
+settles. `intent: { at, revision }` is stored before the write; `landed: { at }` right after the database acknowledged it or the
+document proved it. A receipt with `landed` can only end as `applied`.
 
 ### Queries (`/v1/query`, scope `chronasense:read`; no receipt, no write)
 

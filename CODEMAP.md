@@ -71,7 +71,7 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
 
 ### TASK-088 Learning commands and queries — Functions (DECISIONS #66; API in functions/README.md)
 - `functions/src/learning-action.js` (NEW): `learningAction` (`learning_plan_upsert`, `learning_session_prepare`,
-  `learning_session_record_outcome`): receipt, then observe → `stampLocal` → conditional PUT; `attachItem` links the plan item;
+  `learning_session_record_outcome`): receipt (`intent` before, `landed` after the write), observe → `stampLocal` → conditional PUT; `attachItem` links the plan item;
   `learningPlanIdFor`, `learningSessionIdFor`, `replayLearningResult`, `SESSION_MAX_BYTES`, `OUTCOME_MAX_BYTES`.
 - `functions/src/learning-query.js` (NEW): `getLearning`, `getLearningSession`, and the shared `readLearning`, `openLearning`,
   `learningRevision` (`lrn1:`), `readinessOf`, `stepOf`, `findStep`, `pickLinkedItem`.

@@ -266,5 +266,7 @@ Candidate, not a production claim. Commands `learning_plan_upsert`, `learning_se
 - The backend changes the app's own sync document at `uid_<uid>/learning/{plans,sessions}` with a conditional PUT, using the app's
   merge code. Nothing existing is renamed, reordered, completed or deleted by a command.
 - Readiness is computed by the server on every write and read. A caller cannot set it.
+- An acknowledged write is recorded on the receipt and always answers applied, marked `deleted` or `superseded` if the record
+  changed since. A lost reply that can no longer be proven is a final `CONFLICT` with `details.outcome: 'unproven'`.
 - Recording an outcome completes no step and writes no Life Ledger event.
 - Release order: rules, then Functions, then Worker.
