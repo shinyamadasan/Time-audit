@@ -47,6 +47,9 @@ const tamper = (patch, head, edit) => {
   return copy;
 };
 
+const LEARNING_PLANS = 'uid_alice/learning/plans';
+const LEARNING_DOC = '{"v":1,"c":"plans","s":{}}';
+
 let emulator;
 test.before(async () => { emulator = await startEmulator(); });
 test.after(() => emulator?.stop());
@@ -268,6 +271,16 @@ const ATTACKS = {
     const r1 = await seedReview(db);
     return db.patch(REVIEWS, (await nextReview(r1, REVIEW_ACTION)).patch, reviewToken());
   },
+  // TASK-084 Learning Plans and SOPs (DECISIONS #62).
+  async learningOwnerRead(db) {
+    await db.seed(LEARNING_PLANS, LEARNING_DOC);
+    return (await fetch(`${emulator.base}/${LEARNING_PLANS}.json?ns=${db.name}&auth=${MALLORY}`)).status === 200;
+  },
+  async learningOwnerWrite(db) { return db.write(LEARNING_PLANS, LEARNING_DOC, MALLORY); },
+  async learningNormalToken(db) { return db.write(LEARNING_PLANS, LEARNING_DOC, planActionToken()); },
+  async learningNoDelete(db) { await db.seed(LEARNING_PLANS, LEARNING_DOC); return db.write(LEARNING_PLANS, null); },
+  async learningShape(db) { return db.write(LEARNING_PLANS, LEARNING_DOC.replace('"v":1', '"v":2')); },
+  async learningSizeBound(db) { return db.write(LEARNING_PLANS, LEARNING_DOC.padEnd(2_000_001, ' ')); },
 };
 
 // MF-1 (TASK-075 rework): the immutable revision copy has the head's closed, bounded shape. Each attack leaves the head a

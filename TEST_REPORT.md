@@ -5833,3 +5833,29 @@ untested: exact-final-head hosted CI, fresh independent review, Android APK/nati
 - The unchanged expired-claim test against the exported d2e498b web build failed on the same toast with the identical accounting message.
 - Hosted [CI 50970556081](https://github.com/shinyamadasan/Time-audit/actions/runs/50970556081) on aecf29c passed 16/16 jobs on attempt one. Mandatory 777/777, startup 7/7, cross-device 18/18 and packaged release 62/62. Web, Android bundle and rules pins matched. Wider ran 1,112 with 885 passing, 225 recorded failures, two history-only failures, zero skipped and zero outside baseline. The existing four superseded tombstone cases and five superseded entry SDK cases remain reported.
 - Evidence in D:/ChronaSenseQualificationEvidence/20261222-task085/BUILD_EVIDENCE.md. No physical device, production or real account testing. Coverage percentage unmeasured.
+## TASK-084 · 2026-12-21 · Learning Plans and SOPs across devices (built and tested by Claude; independent review pending)
+red first: model and bridge tests failed with the modules missing; two rules tests and four emulator tests failed on the old rules
+  (path refused); then the change was made.
+result:
+- `npm test`: 2883 pass, 0 fail. Lint: 0 errors, 173 warnings. www parity, rules builder and functions-shared checks: match.
+- Emulator (Java): CI's rules-job command 183/183 (includes learning-sync-emulator 5/5); fence SDK 23/23; tombstone and entry
+  reliability judges pass (their recorded superseded cases only); rules mutation 69/69 (six new mutants, one per new predicate).
+- Mandatory accounting, local: 776/777. The miss, accounting-qualification-closure "bob: G2 missing writer bulk-category …",
+  was "Tearing down context exceeded the test timeout" with the CPU at 100% (five shards at once); no assertion failed. Repeated
+  alone: 10/10 (alice and bob, five times each). Hosted: 777/777, strict judge PASS.
+- Truthful startup 7/7. Cross-device acceptance 18/18.
+- Wider: ran 1118, 891 pass, 227 fail = 225 baseline + 2 history-only; **0 outside the baseline**. Local and hosted agree.
+  Local shards 2 and 3 first crashed while loading unchanged modules, before any test ran; the rerun loaded and ran every test.
+- Hosted CI run 50946266082 (0322465, workflow_dispatch): 16/16 jobs on attempt 1, including the packaged web + APK bytes
+  against the new pins and the 62 packaged cases.
+- Pins: D:/t/pins.mjs reproduces the old three at 7bb4fb4; new web 24701598…, bundle 2d5916e5…, rules 35cd2b25… at d6acd89.
+acceptance coverage:
+  - isolation: firebase-rules.test.js, learning-sync-emulator.test.js (another account and an Action API token refused).
+  - import on two devices, ids kept, no duplicates: model, bridge, emulator and browser.
+  - edit, complete, delete both ways, offline then reconnect, same title on both devices: browser and below. Reorder: model
+    and two-client emulator tests (the app has no reorder control).
+  - Focus Done / Continue: exactly one set of ledger events on the device that ran it, none on the other (browser). The browser
+    case hands the finished session to the Learning Plan UI through focus-mode.js's own call; it does not run a 25-minute timer.
+note for the reviewer: the older Focus Done / Continue cases in tests/learning-plan-ui.spec.js are in the recorded baseline (they
+  failed before this task), so they cannot catch a regression here.
+untested: physical phone, native APK behaviour, production rules or data.

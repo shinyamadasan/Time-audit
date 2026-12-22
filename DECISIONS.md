@@ -1754,3 +1754,41 @@ This works offline without a server offset and orders successive edits to the sa
 device can leave logical times ahead of wall time until clocks catch up. Concurrent devices editing the same
 version still use the existing conflict rules. Creation, validation of old records, Action API attribution,
 claim arbitration, plan destinations, Firebase rules and logged time are unchanged.
+## 62. Learning Plans and SOPs sync per account as mergeable field registers at `uid_<uid>/learning/{plans,sops}`; local storage stays the app's source (December 21, 2026, TASK-084)
+
+(#61 is reserved for TASK-083 and #63 for TASK-085, on their own branches.)
+
+**Context.** Learning Plans (`ta3-learning-plans-v1:<room>`) and SOPs (`ta3-sops-v1:<room>`) lived only on the device that made them, so the phone and the PC showed different data. They must now follow the account, keep every existing id, lose nothing made offline, and write no extra Life Ledger event when a completion comes back from the server.
+
+**Decision.**
+- **Path.** Two strings under top-level `uid_<uid>/learning/`: `plans` and `sops`. Outside `rooms/uid_<uid>` for the reasons in #56 and #57: nothing that writes, clears or reads the whole room (partner reads included) can touch or see it.
+- **Access.** Generated rules, six named predicates each killed by its own mutant: only the owner reads and writes (`learningOwnerRead`, `learningOwnerWrite`), only with an ordinary sign-in token, not an Action API token (`learningNormalToken`), never a delete (`learningNoDelete`), only a version-1 document of the right collection (`learningShape`), at most 2,000,000 characters (`learningSizeBound`). There is no partner grant.
+- **Form.** Each document is `{"v":1,"c":"plans|sops","s":…}`: a tree of entities keyed by their existing ids, whose fields are registers `[value, edits, writer]`. A string, because RTDB drops empty containers and nulls and forbids some characters in keys, and because one string is replaced by one transaction.
+- **Same field changed on both devices:** the change with the higher edit count wins; on a tie the greater device id, then the greater JSON value. Every device reaches the same answer in any order. Clocks are never compared, so a wrong clock cannot win. Changes to *different* fields, steps, lessons or plans always both survive. A step's completion and its time are one field.
+- **Deletes** are permanent tombstones and always win, so an old device or a late import cannot bring a plan back. A change made to something another device deleted is lost with it.
+- **Order.** New items carry the position they were added at; only a real reorder writes an order. So adding on one device never undoes a reorder on the other.
+- **Import** has no code path of its own. A device with no checkpoint records what it has at edit count 0 and merges. The same plan on two devices has the same ids, so it merges instead of duplicating, and any later edit beats an imported value. An imported completion counts as one edit, so a step finished on one copy stays finished.
+- **Local first.** The repositories keep their format and remain what the app reads. Beside them, `ta3-learning-sync-v1:<room>:<kind>` holds the state this device last showed, plus its own changes not yet uploaded. An edit is recorded there before upload; an incoming merge is written to the repository first and the checkpoint second. Being interrupted between the two repeats a harmless write; it can never look like a delete. A *missing* local collection is restored from the account, never taken as "delete everything".
+- **Refusals.** Remote data that is malformed, from a newer version, or that the app's own validators would refuse is neither applied nor overwritten.
+- **Life Ledger.** `learning-sync.js` never completes a step, never calls the Focus outcome code and never writes the ledger. A completion made elsewhere arrives as data. Only the device where the user pressed Done, Continue or the checkbox records history.
+
+**Consequences.**
+- Rules hash c06c20ce… → 35cd2b25…, re-paired in `accounting-capability.js` (root and `www/`) as in #57. The rules are additive: without the `learning` node they equal the previous ones.
+- **Release order: rules before (or with) the web build.** With the old rules live, the listener and the upload are refused, the app stays exactly as local as before, and it retries on the next connection. Tested on the emulator with the old rules.
+- Offline work converges because a transaction re-reads this device's current state each time it runs, and `.info/connected` starts one again.
+
+**Alternatives rejected.**
+- Last save wins per plan or per collection: two offline devices would silently lose each other's work.
+- `updatedAt` as the tie-break: device clocks differ, and one wrong clock would win every conflict.
+- A keyed RTDB tree with one node per field: legal ids are arbitrary strings, empty lists disappear, and a reorder or delete would span several paths.
+- Storing it in the room: partner-readable, and in reach of whole-room writes.
+
+**Known limits.**
+1. Every change uploads the whole collection. Fine at the size of hand-written plans.
+2. The checkpoint roughly doubles these two stores on the device. Tombstones are kept for ever.
+3. Above the size cap the collection stays local and is only reported in the console.
+4. If both devices complete the same step while both are offline, each records its own local ledger event, under the same logical key.
+5. SOP links name plan item ids, so an SOP run shows on another device once that plan item is there.
+6. Daily Routines and Capability/Career stay local-only.
+
+**Rollback.** Revert the web build: earlier builds read the same, unchanged local stores and ignore the checkpoint. After a later upgrade, plan and SOP changes made on the earlier build upload as ordinary local edits. The rules may stay (the node is inert without a writer) or be reverted with the capability pin. Server data is retained either way.

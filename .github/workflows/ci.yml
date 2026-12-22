@@ -89,7 +89,8 @@ env:
   # TASK-068 rework: 1111 -> 1112 (one added smoke case, the server-only variant of the C-1 test, marked test.fail()).
   # release-rc1: still 1112 (playwright --list). TASK-069 fixed C-1, so the integration removed TASK-068's test.fail() from the
   # C-1 smoke pair; both are now plain required passes. The TASK-065..072 specs are all in MANDATORY_SPECS, not here.
-  WIDER_COUNT: 1112
+  # TASK-084: 1112 -> 1118 (the six two-device cases of the new tests/learning-sync.spec.js; no other spec changed).
+  WIDER_COUNT: 1118
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -164,10 +165,15 @@ env:
   # pre-rebase 91abfcc and web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774... at 4bdc9e7 (D:/t/pins.mjs reproduces all).
   # Rules = the chain's c06c20ce... (main's rules and builder unchanged since 3428f52).
   # Preparation onto live main 82a3574: new pins from builder + www/ with empty Capacitor files.
-  # TASK-083 (Focus/Break runtime) + TASK-085 (Brain Dump model + cache generation) merged on main. Rules unchanged.
-  RELEASE_WEB_TREE: 1dbb4b5a897b659fe9345ef6a70a215438ab05e41e522f22f4288f9f412ba564
-  RELEASE_BUNDLE_TREE: cbd40ffaf2b25654e2830cadaf85fd91ed48490281645e17e7ec39e262608326
-  RELEASE_RULES_SHA256: c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478
+  # TASK-083 + TASK-085 merged on main first; TASK-084 merged on top, pins recomputed for the combined tree.
+  # TASK-084 (d6acd89): new learning-sync.js + learning-sync-model.js; learning-plan-repository.js, learning-plan-ui.js,
+  # sop-repository.js, sop-ui.js, storage.js (three hooks) and index.html (import map, one module tag, governed ?v= and
+  # storage.js / sop-ui.js -> 20261222-task084), root and www/. firebase.rules.json gains the additive learning node, so
+  # accounting-capability.js re-pairs its rulesSha256 (as TASK-075 did). Was web cbbbcd0a..., bundle 31687124..., rules
+  # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
+  RELEASE_WEB_TREE: 6e73bd1951bdcec1230cded1af1c50c6e2ecec5cc52a67293ae957d9fba146de
+  RELEASE_BUNDLE_TREE: 4adcd7ed8d942c9def3ee4f2abfc175b9f4fcea8c28d95552e102f6c255b8ce7
+  RELEASE_RULES_SHA256: 35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
@@ -219,7 +225,7 @@ jobs:
       - name: Worker dependencies (the conversational execution-review e2e drives the real Worker MCP handler)
         run: npm ci --prefix workers/chronasense-conversational-bridge
       - name: Rules emulator suites and installed-rules verifier
-        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js execution-review-emulator.test.js execution-review-conversation-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
+        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js execution-review-emulator.test.js execution-review-conversation-emulator.test.js learning-sync-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
       - name: Tombstone rules suite (4 superseded tests reported, not blocking)
         run: node scripts/ci-node-superseded.mjs entry-tombstone-rules-emulator.test.js
       - name: Real-SDK fence suites

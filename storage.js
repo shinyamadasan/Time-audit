@@ -1369,6 +1369,8 @@ function startSync() {
   // for the same reason as commitments: the capture set is small and not bounded to
   // "near today", so no per-record listener needs a date horizon to decide what to attach.
   if (globalThis.BrainDumpSync) globalThis.BrainDumpSync.attach();
+  // TASK-084 — Learning Plans and SOPs at uid_<uid>/learning (outside the room; learning-sync.js).
+  if (globalThis.LearningSync) globalThis.LearningSync.attach();
 
   fbDb.ref('.info/connected').on('value', snap => {
     if (!isCurrentSync()) return;
@@ -1405,6 +1407,7 @@ function startSync() {
       // Brain Dump + Eisenhower V1 — retry any capture/triage/disposition write made
       // while offline. Keyed on the record set, never a date range. A no-op once converged.
       if (globalThis.BrainDumpSync) globalThis.BrainDumpSync.pushAllLocal();
+      if (globalThis.LearningSync) globalThis.LearningSync.pushAllLocal();
     } else {
       stopSyncReconcileTicker();
       const pill = document.getElementById('sync-pill');
@@ -2064,6 +2067,7 @@ function teardownRoomListeners() {
   if (globalThis.PlanByDeadlineSync) globalThis.PlanByDeadlineSync.detachAll();
   if (globalThis.CommitmentsSync) globalThis.CommitmentsSync.detach();
   if (globalThis.BrainDumpSync) globalThis.BrainDumpSync.detach();
+  if (globalThis.LearningSync) globalThis.LearningSync.detach();
   if (_nudgesRef)     { _nudgesRef.off();     _nudgesRef     = null; }
   if (_partnerUidRef) { _partnerUidRef.off(); _partnerUidRef = null; }
   if (_pairCodeRef)   { _pairCodeRef.off();   _pairCodeRef   = null; }

@@ -7329,3 +7329,23 @@ deviations: corrected the local Windows pin calculation using exported Git bytes
 - Seven new regressions in `brain-dump-sync.test.js` and `brain-dump-model.test.js` passed. Updated the exact millisecond expectations for same-clock claim and recovery tests. Local checks found no new browser failures.
 - Hosted [CI 50970556081](https://github.com/shinyamadasan/Time-audit/actions/runs/50970556081) passed all 16 jobs on aecf29c, including 777/777 mandatory tests and zero wider failures outside the baseline.
 - TASK-085 is ready for independent Claude review. No merge or deployment.
+## TASK-084 · 2026-12-21 · Learning Plans and SOPs follow the account across devices (built by Claude, Codex unavailable)
+changed:
+  - learning-sync-model.js (new, pure): mergeable form of plans and SOPs (field registers, permanent delete markers).
+  - learning-sync.js (new): keeps `uid_<uid>/learning/{plans,sops}` and the local repositories the same; per-account
+    checkpoint `ta3-learning-sync-v1:<room>:<kind>`. Never touches Focus or the Life Ledger.
+  - learning-plan-repository.js, sop-repository.js: announce a saved change; `readStored()` / `replaceStored()` for sync.
+    Storage format unchanged.
+  - learning-plan-ui.js, sop-ui.js: redraw after another device's change, keeping a title or SOP being typed.
+  - storage.js: three hooks (attach in startSync, upload when the connection returns, detach on teardown).
+  - scripts/firebase-rules-builder.mjs, firebase.rules.json: additive owner-only `learning` node, six predicates.
+    Rules hash c06c20ce… -> 35cd2b25…; accounting-capability.js rulesSha256 re-paired.
+  - index.html: import map, one module tag, governed `?v=` -> 20261222-task084. www/ mirrored.
+  - ci.yml: learning-sync-emulator.test.js in the rules job; WIDER_COUNT 1112 -> 1118; web, bundle and rules pins.
+  - eslint.config.js (not in the task's file list): the two new modules registered as ES modules, or lint cannot parse them.
+  - Tests: learning-sync-model.test.js, learning-sync.test.js, learning-sync-emulator.test.js,
+    tests/learning-sync.spec.js (two devices in the app), rules static + mutation cases.
+  - DECISIONS #62; CODEMAP.
+release note: deploy the rules before, or together with, the web build. Until then the new build stays local-only.
+tests: see TEST_REPORT.md "TASK-084".
+→ status `review`; red zone, gate `approved`.

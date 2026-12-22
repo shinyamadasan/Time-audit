@@ -3,7 +3,8 @@
 // A My Day plan item linked to an SOP shows its run (progress + next step) and opens a checklist.
 // Unlinked plan items render exactly as before: every hook here returns '' for them.
 // Never writes plan items: completing the task stays the row's existing done/doneAt checkbox.
-// No timer, Focus, accounting, sync or Firebase involvement. Device-local, room-scoped storage only.
+// No timer, Focus or accounting involvement. Reads and writes the room-scoped repository only; learning-sync.js shares it
+// with the account's other devices and calls refreshFromSync() when one of them changed something.
 import { createSop, upsertSop, deleteSop, linkSop, unlinkSop, setStepChecked, sopRunView } from './sop-model.js';
 import { createSopRepository } from './sop-repository.js';
 
@@ -142,6 +143,17 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       render();
     },
     open(itemId) { openItemId = itemId; render(); },
+    /** TASK-084 — another device changed the SOPs: show it, keeping a half-typed new SOP. */
+    refreshFromSync() {
+      const form = () => root()?.querySelector('.sop-create-form');
+      const typed = form() && { open: form().parentElement.open, title: form().elements['sop-title'].value, steps: form().elements.steps.value, focus: form().contains(document.activeElement) && document.activeElement.name };
+      refreshMyDay(); render();
+      if (!typed || !form()) return;
+      form().parentElement.open = typed.open;
+      form().elements['sop-title'].value = typed.title;
+      form().elements.steps.value = typed.steps;
+      if (typed.focus) form().elements[typed.focus]?.focus({ preventScroll: true });
+    },
     /** Today's work > Show: open the (closed by default) panel, keeping any open run, and bring it into view. */
     reveal() { panelOpen = true; render(); root()?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); },
     attach(doc = document) {
