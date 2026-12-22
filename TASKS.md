@@ -4889,6 +4889,56 @@ verification:
   cross-device acceptance; truthful startup; wider suite vs baseline (0 outside); www parity; release pins (rules
   hash change documented); hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261222-task084/BUILD_EVIDENCE.md
 
+### TASK-086 - "End early" on the device that did not start the Break must not block logging there
+status: codex
+owner: codex (implementer); independent review by a Claude session that did not build it
+source: owner approval 2026-12-22 ("yes, build TASK-086 too") of the bug found in the TASK-083 independent review
+  (D:/ChronaSenseQualificationEvidence/20261222-review-083/REVIEW_REPORT.md "Found, but not caused by this task";
+  repro A13 in zz-review083.spec.js there). Recorded in planning/BUILD_QUEUE.md BQ-086. Build + test only; no merge or
+  deploy without owner approval.
+priority: P1 (audit reliability: a device silently stops logging until the user notices and recovers it)
+depends-on: TASK-083 (merged, live). Branch task-086-end-early-other-device from origin/main ce7deb3.
+context:
+  Device A (phone) starts a Break; device B (pc) follows it. Pressing End early on B leaves a `break-end` accounting
+  conflict (`observation-timer-source-changed`) retained on B. B then refuses every further log/timer action with
+  "waits for your retained accounting operation". Entries on the server stay correct; live production and the
+  pre-083 build behave the same (not a regression). Red zone (timer state, accounting): gate `approved`.
+files:
+  index.html (Break end / End early path and the accounting-operation retain/clear path only — navigate via
+  CODEMAP.md; DECISIONS #61 for the Break cap), the accounting module(s) that own retained operations and the
+  `observation-timer-source-changed` outcome (locate via CODEMAP.md), focus-mode.js only if End early routes through
+  it; www/ mirrors, ?v= / import-map tokens and release pins as the existing tooling requires; new/updated tests
+  (unit + Playwright two-device, built from repro A13); .github/workflows/ci.yml (counts, pins); DECISIONS.md #65 only
+  if a non-obvious choice is made; CODEMAP.md if structure moves; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry
+  status only).
+  NOT: rules, Functions, Worker, entry schema, learning code (TASK-087 is building in parallel), Hard Rules 1-8 code.
+objective:
+  Ending a Break early from either device ends it once, logs it once with its real length, and leaves both devices
+  able to log and start timers normally afterwards, with no retained-operation block and no recovery step.
+acceptance:
+  - [ ] Red first: a Playwright two-device test reproducing A13 (Break started on A, End early on B) fails on
+        ce7deb3 for the reason above, then passes.
+  - [ ] After End early on B: exactly one Break entry on the server, [start, end-early time] (capped per #61 if past
+        the scheduled end); A shows the Break ended without logging a second entry; no retained accounting operation
+        on either device; both A and B can then log manually and start Focus/Break.
+  - [ ] Symmetric paths stay correct (test each): End early on the starting device; End early on B while A is
+        offline/asleep then A wakes; both devices press End within the same second; B ends after the scheduled end
+        (cap); page refresh on B right after End early; an old-build peer (if the existing mixed-build harness covers
+        it).
+  - [ ] A genuine conflict (the timer really changed source, e.g. A switched task before B's End arrived) is still
+        detected and still never double-logs or loses time; only the false conflict from B's own End is removed.
+        Document the distinguishing rule.
+  - [ ] Hard Rules intact (#4 heartbeat stop on every clean exit, #7 doPing device guard, #8 restore order).
+constraints:
+  - Never lose or duplicate logged time; never weaken an existing accounting/stale-command test.
+  - No change to rules, Functions, Worker, entry schema or learning files.
+  - Never push to main, deploy, or touch production / real accounts. Test data only.
+  - Stop and report on any product question not settled here.
+verification:
+  npm test; lint; full stale-command spec; mandatory suite + judge (counts updated); cross-device acceptance;
+  truthful startup; wider suite vs baseline (0 outside); www parity; release pins; hosted CI.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
