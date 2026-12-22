@@ -2169,3 +2169,33 @@ timer afterwards; O3 a Break whose starter never returns stays open until someon
 capped; O4 refresh both devices soon after release (old-build phone can still be blocked).
 
 Gate after recheck: `approved` (red zone: timer/accounting) — held for the owner.
+
+## TASK-086 re-review — CHANGES REQUIRED (2026-12-22, head f7ec977)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report:
+D:/ChronaSenseQualificationEvidence/20261222-rereview-086/REVIEW_REPORT.md; repro
+D:/ChronaSenseQualificationEvidence/20261222-rereview-086/zz-window086.spec.js (check the folder for the exact path).
+CI 51140157376 success 16/16 (mandatory 819/819) but does not cover the must-fix. Offline M1 cases fixed; builder's 7
+new cases red on e9261c6 → green; nothing loosened; forged/altered Break cases never retire wrongly.
+
+### Must-fix
+
+- **M1 (remaining) — wake/reopen race.** The timer listener stores the new server timer at once
+  (`_accountingRawTimer`) but `breakActive` clears only after the REST refresh. A Break tick or press in between
+  captures an End whose source is already the new state (timer running, Break closed); `breakEndConfirmed`
+  (`timer-command.js:213-221`) cannot match it and the conflict stays (`observation-session-changed` /
+  `break-source-changed`). Blocked 5/18 on wake/reopen, 4/4 with the REST refresh held, survives reload. Also
+  both-online near-simultaneous End. **Required:** an End pressed or fired after this device already received the
+  peer's End must not leave a retained conflict — either do not capture it when the received timer/Break is already
+  past the Break on screen, or retire it from the Break's start plus its logged entry. `break-source-changed` is not
+  in `STALE_REASONS`. Cover the case where only the timer listener has arrived. Clear operations retained by an
+  earlier build too, if cheap. Genuine-conflict detection, no double log, no lost time unchanged.
+  **Tests to add:** the four zz-window086 cases with the REST refresh held (wake past deadline; same after PC ping;
+  phone End just after PC End; PC End just after phone End), plus the timer-only-arrived case.
+
+### Owner judgement
+O1–O4 as before; O5 (new): if the Break entry is renamed/extended/deleted/re-logged/undone before the phone returns,
+the phone still blocks (recoverable via "Keep server version") — reviewer recommends accept.
+
+Integration: the branch conflicts with main ded5f80 in 7 files; the rework merges origin/main so the recheck covers
+the code that ships. Gate after recheck: `approved` (red zone) — held for the owner.
