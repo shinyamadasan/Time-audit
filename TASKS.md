@@ -4736,7 +4736,7 @@ Safety/stop conditions: preserve history, safety gates and accounting invariants
     fresh independent review pending. No approval, merge, push, deploy or governance change.
 
 ### TASK-084 - L0: Learning Plans and SOPs sync across devices (RTDB), keeping IDs
-status: codex
+status: review
 owner: codex (implementer); independent review by a Claude session that did not build it
 source: approved learning-workflow plan — owner "approve learning plan" 2026-12-11 (D:/ChronaSenseResearch/
   LEARNING_WORKFLOW_AUDIT_20261210.md §4 L0, with the owner-accepted answers: SOPs sync with Learning Plans in L0,
