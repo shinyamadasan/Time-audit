@@ -164,9 +164,9 @@ env:
   # pre-rebase 91abfcc and web fc2ba97c..., bundle 26f3d6b4..., rules 93f0a774... at 4bdc9e7 (D:/t/pins.mjs reproduces all).
   # Rules = the chain's c06c20ce... (main's rules and builder unchanged since 3428f52).
   # Preparation onto live main 82a3574: new pins from builder + www/ with empty Capacitor files.
-  # TASK-083 updates Focus and Break runtime bytes (20261222-task083), root and www. Rules unchanged.
-  RELEASE_WEB_TREE: 0cdd6cf4cf313619343c4d399aba0e605ad2b4de8298b454ca3d2ee5cc284594
-  RELEASE_BUNDLE_TREE: c0013bb53a98b6f07d8b31abdf2362512e1bab865801b6bf2edcbedcae8bb9f2
+  # TASK-083 (Focus/Break runtime) + TASK-085 (Brain Dump model + cache generation) merged on main. Rules unchanged.
+  RELEASE_WEB_TREE: 1dbb4b5a897b659fe9345ef6a70a215438ab05e41e522f22f4288f9f412ba564
+  RELEASE_BUNDLE_TREE: cbd40ffaf2b25654e2830cadaf85fd91ed48490281645e17e7ec39e262608326
   RELEASE_RULES_SHA256: c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478
 
 jobs:

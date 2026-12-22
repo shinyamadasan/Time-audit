@@ -1739,3 +1739,18 @@ The owner chose to leave unattended time untracked and prevent automatic rounds 
 2. A Start acknowledged at minute 35 shows 20 minutes remaining on the round captured at minute 30. Its start and predecessor are unchanged.
 3. Learning still holds the continuation until a durable outcome. A release at minute 12 observes the expired minute 5–10 break immediately.
 4. Quota and readback faults are injected for the single observation at the break deadline. The old loop kept calling through a failed readback. Retry still proves the original time, configuration and identity.
+## 63. Brain Dump action times advance per capture (TASK-085, December 22, 2026)
+
+When a second device is behind, a valid action can produce an invalid capture with `updatedAt < createdAt`.
+The next read then discards the triage or a claim transaction keeps the original record. Even copying the
+previous timestamp can lose a second classification to the deterministic tie-break.
+
+**Decision.** Validate the supplied clock as before. For mutations of a normalized capture, use the later of
+the device clock and one millisecond after the previous update. Normalization already guarantees that update
+is at least the creation time. A revoke records its own time on the claim, so include it in the lower bound
+for the following action. Leave claim identity and the original writer intact on revocation.
+
+This works offline without a server offset and orders successive edits to the same observed record. A fast
+device can leave logical times ahead of wall time until clocks catch up. Concurrent devices editing the same
+version still use the existing conflict rules. Creation, validation of old records, Action API attribution,
+claim arbitration, plan destinations, Firebase rules and logged time are unchanged.

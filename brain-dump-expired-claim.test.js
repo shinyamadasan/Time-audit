@@ -214,7 +214,7 @@ test('B + M + N. the real cf43080 stuck shape (pruned wire, unmarked claim, ende
   assert.equal(local.expiredClaim.when, '14:30');
   assert.equal(local.expiredClaim.durationMinutes, 30);
   assert.equal(local.expiredClaim.claimedBy, 'old-phone');
-  assert.equal(local.expiredClaim.expiredAt, NOW);
+  assert.equal(local.expiredClaim.expiredAt, NOW + 1); // recovery follows the revoke at NOW
   assert.deepEqual(device.recovered(), [id]);
   assert.equal(itemsFor(planAuthority, PAST, id).length, 0, 'no past-day item through any bypass');
   const remote = normalizeCapture(room.raw()[id]);

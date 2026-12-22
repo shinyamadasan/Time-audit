@@ -16,7 +16,7 @@ import { wireCopy } from './brain-dump-test-support.js';
 import { createBrainDumpRepository } from './brain-dump-repository.js';
 import { createBrainDumpSyncBridge, BRAIN_DUMP_REMOTE_PATH } from './brain-dump-sync.js';
 import { normalizeCapture, buildCapture, triageCapture, claimPromotion, brainDumpPlanItemId } from './brain-dump-model.js';
-import { settleOutstandingClaim } from './brain-dump-promotion.js';
+import { promoteCaptureToPlan, settleOutstandingClaim } from './brain-dump-promotion.js';
 
 const T0 = Date.parse('2026-10-01T08:00:00Z');
 const memory = () => {
@@ -121,7 +121,74 @@ function makeHarness({ owner = 'uid_a', roomRef = null, deviceId = 'device-1', c
     claimTimeoutMs,
     onRemoteChange: (id, record) => remoteChanges.push({ id, record }),
   });
-  return { repository, bridge, remoteChanges, setRoomRef(ref) { roomRef = ref; } };
+  return { repository, bridge, remoteChanges, setRoomRef(ref) { roomRef = ref; },
+    reload: () => createBrainDumpRepository({ storage, getOwner: () => owner }) };
+}
+
+for (const behind of [1, 60_000, 3_600_000]) {
+  test(`TASK-085: triage survives sync and reload on both devices ${behind} ms behind`, async () => {
+    const room = makeRoom();
+    const creator = makeHarness({ roomRef: room.ref });
+    const slow = makeHarness({ roomRef: room.ref, now: T0 - behind, deviceId: 'slow' });
+    creator.bridge.attach();
+    slow.bridge.attach();
+    const { record } = creator.repository.create({ text: 'Call the vet' });
+    await creator.bridge.syncCapture(record.id);
+    let previous = record;
+    for (const important of [true, false]) {
+      const result = slow.repository.triage(record.id, { important, urgent: false });
+      assert.equal(result.ok, true);
+      await slow.bridge.syncCapture(record.id);
+      for (const device of [creator, slow]) {
+        const saved = device.reload().read(record.id);
+        assert.equal(saved.status, 'triaged');
+        assert.equal(saved.important, important);
+        assert.equal(saved.urgent, false);
+        assert.equal(saved.createdAt, T0);
+        assert.ok(saved.triagedAt > previous.updatedAt);
+        assert.equal(saved.updatedAt, saved.triagedAt);
+      }
+      previous = result.record;
+    }
+  });
+
+  test(`TASK-085: add to plan claims once and retries without duplication ${behind} ms behind`, async () => {
+    const room = makeRoom();
+    const creator = makeHarness({ roomRef: room.ref });
+    const slow = makeHarness({ roomRef: room.ref, now: T0 - behind, deviceId: 'slow' });
+    creator.bridge.attach();
+    slow.bridge.attach();
+    const creationActionId = 'act1_11111111-1111-4111-8111-111111111111';
+    const id = 'bdc1_11111111-1111-4111-8111-111111111111';
+    creator.repository.create({ id, creationActionId, text: 'Book appointment' });
+    creator.repository.triage(id, { important: true, urgent: false });
+    await creator.bridge.syncCapture(id);
+    const items = [];
+    const planAuthority = {
+      current: () => ({ store: 'calendar', id: 'cal1:2026-10-01' }),
+      rawItems: () => items,
+      addItem: ({ item }) => items.push(item),
+    };
+    let claims = 0;
+    const promote = device => promoteCaptureToPlan({ repository: device.repository, planAuthority, id,
+      type: 'do-today', now: T0 - behind, deviceId: 'slow',
+      claimPromotionRemote: (...args) => { claims++; return device.bridge.claimPromotionRemote(...args); } });
+    const result = await promote(slow);
+    assert.equal(result.ok, true, result.reason);
+    const claim = room.raw()[id].promotionClaim;
+    assert.ok(claim.claimedAt > T0);
+    await slow.bridge.syncCapture(id);
+    assert.equal((await promote(creator)).alreadyDisposed, true);
+    assert.equal(claims, 1);
+    assert.deepEqual(items.map(item => item.id), [brainDumpPlanItemId(id)]);
+    for (const device of [creator, slow]) {
+      const saved = device.reload().read(id);
+      assert.equal(saved.status, 'promoted');
+      assert.ok(saved.promotion.promotedAt > claim.claimedAt);
+      assert.equal(saved.promotion.planItemId, items[0].id);
+      assert.equal(saved.creationActionId, creationActionId);
+    }
+  });
 }
 
 test('TASK-016 C3/C5: hydration notification occurs once per binding, after the complete snapshot, including empty rooms', () => {
@@ -262,8 +329,8 @@ test('claimPromotionRemote establishes the claim via a real transaction and merg
   const result = await bridge.claimPromotionRemote('bcapture1', PROMO_DO_TODAY);
   assert.ok(result.ok);
   // Compared semantically: the wire omits the null durationMinutes (RTDB prunes nulls).
-  assert.deepEqual(normalizeCapture(room.raw().bcapture1).promotionClaim, { ...PROMO_DO_TODAY, when: '', durationMinutes: null, claimedAt: T0, claimedBy: 'device-1', revokedAt: null });
-  assert.deepEqual(repository.read('bcapture1').promotionClaim, { ...PROMO_DO_TODAY, when: '', durationMinutes: null, claimedAt: T0, claimedBy: 'device-1', revokedAt: null });
+  assert.deepEqual(normalizeCapture(room.raw().bcapture1).promotionClaim, { ...PROMO_DO_TODAY, when: '', durationMinutes: null, claimedAt: T0 + 1, claimedBy: 'device-1', revokedAt: null });
+  assert.deepEqual(repository.read('bcapture1').promotionClaim, { ...PROMO_DO_TODAY, when: '', durationMinutes: null, claimedAt: T0 + 1, claimedBy: 'device-1', revokedAt: null });
 });
 
 test('claimPromotionRemote is REFUSED — reason "already-disposed" — when the AUTHORITATIVE remote is already archived, even though this device\'s local cache still says triaged', async () => {

@@ -201,6 +201,15 @@ function timestamp(value) {
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
+// A normalized capture already has updatedAt >= createdAt. Advance past it even
+// on a slow clock: an equal stamp can lose an ordinary edit on the merge tie-break.
+// Revocation stamps the claim separately, without changing the record's writer.
+function actionTime(base, now) {
+  if (!timestamp(now)) return null;
+  const previous = Math.max(base.updatedAt, base.promotionClaim?.revokedAt ?? 0);
+  return Math.max(now, previous + 1);
+}
+
 function writer(value) {
   return typeof value === 'string' && value.trim() && value.length <= 200 ? value : null;
 }
@@ -264,7 +273,7 @@ export function triageCapture(current, patch = {}) {
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
   if (typeof patch.important !== 'boolean') return { ok: false, reason: 'invalid-input', field: 'important' };
   if (typeof patch.urgent !== 'boolean') return { ok: false, reason: 'invalid-input', field: 'urgent' };
-  const now = timestamp(patch.now);
+  const now = actionTime(base, patch.now);
   if (!now) return { ok: false, reason: 'invalid-input', field: 'now' };
   const by = writer(patch.updatedBy);
   if (!by) return { ok: false, reason: 'invalid-input', field: 'updatedBy' };
@@ -317,7 +326,7 @@ function captureAuthorityRank(record) {
 function disposeCapture(current, status, extra, patch) {
   const base = normalizeCapture(current);
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
-  const now = timestamp(patch.now);
+  const now = actionTime(base, patch.now);
   if (!now) return { ok: false, reason: 'invalid-input', field: 'now' };
   const by = writer(patch.updatedBy);
   if (!by) return { ok: false, reason: 'invalid-input', field: 'updatedBy' };
@@ -344,7 +353,7 @@ export function claimPromotion(current, { promotion, now, updatedBy } = {}) {
   const base = normalizeCapture(current);
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
   if (!validPromotion(promotion)) return { ok: false, reason: 'invalid-input', field: 'promotion' };
-  const at = timestamp(now);
+  const at = actionTime(base, now);
   if (!at) return { ok: false, reason: 'invalid-input', field: 'now' };
   const by = writer(updatedBy);
   if (!by) return { ok: false, reason: 'invalid-input', field: 'updatedBy' };
@@ -392,7 +401,7 @@ export function sameClaimIdentity(a, b) {
 export function revokeExpiredClaim(current, claim, { now } = {}) {
   const base = normalizeCapture(current);
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
-  const at = timestamp(now);
+  const at = actionTime(base, now);
   if (!at) return { ok: false, reason: 'invalid-input', field: 'now' };
   if (TERMINAL_STATUSES.has(base.status)) return { ok: false, reason: 'already-disposed', record: base };
   if (!base.promotionClaim || !sameClaimIdentity(base.promotionClaim, claim || {})) return { ok: false, reason: 'claim-changed', record: base };
@@ -411,7 +420,7 @@ export function revokeExpiredClaim(current, claim, { now } = {}) {
 export function recoverExpiredClaim(current, claim, { now, updatedBy } = {}) {
   const base = normalizeCapture(current);
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
-  const at = timestamp(now);
+  const at = actionTime(base, now);
   if (!at) return { ok: false, reason: 'invalid-input', field: 'now' };
   const by = writer(updatedBy);
   if (!by) return { ok: false, reason: 'invalid-input', field: 'updatedBy' };
@@ -442,7 +451,7 @@ export function recoverExpiredClaim(current, claim, { now, updatedBy } = {}) {
 export function finalizePromotion(current, { now, updatedBy } = {}) {
   const base = normalizeCapture(current);
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
-  const at = timestamp(now);
+  const at = actionTime(base, now);
   if (!at) return { ok: false, reason: 'invalid-input', field: 'now' };
   const by = writer(updatedBy);
   if (!by) return { ok: false, reason: 'invalid-input', field: 'updatedBy' };
@@ -538,7 +547,7 @@ const HANDLED_EDITABLE = new Set(['archived', 'delegated']);
 export function editHandledCapture(current, patch = {}) {
   const base = normalizeCapture(current);
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
-  const now = timestamp(patch.now);
+  const now = actionTime(base, patch.now);
   if (!now) return { ok: false, reason: 'invalid-input', field: 'now' };
   const by = writer(patch.updatedBy);
   if (!by) return { ok: false, reason: 'invalid-input', field: 'updatedBy' };
@@ -566,7 +575,7 @@ export function editHandledCapture(current, patch = {}) {
 export function reopenCapture(current, patch = {}) {
   const base = normalizeCapture(current);
   if (!base) return { ok: false, reason: 'invalid-input', field: 'record' };
-  const now = timestamp(patch.now);
+  const now = actionTime(base, patch.now);
   if (!now) return { ok: false, reason: 'invalid-input', field: 'now' };
   const by = writer(patch.updatedBy);
   if (!by) return { ok: false, reason: 'invalid-input', field: 'updatedBy' };
