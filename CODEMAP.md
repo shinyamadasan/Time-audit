@@ -109,9 +109,16 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   `scopesSupported` + consent wording for review.write (not in the connect-time required scopes).
 - Tests: `test/execution-review.test.js` (Worker npm test).
 
+### TASK-089 Learning — Worker MCP tools (workers/chronasense-conversational-bridge; DECISIONS #67)
+- `src/reachability.js` (NEW): `checkMaterials`, `PROBE_LIMITS`, `PROBE_USER_AGENT`; `refusal` is the one address rule, applied to every hop.
+- `src/mcp.js`: `LEARNING_READ_TOOLS`, `LEARNING_WRITE_TOOLS`, `LEARNING_WRITE_SCOPE`, `registerLearningWrite`, `learningAnswer` (success
+  text), `learningFailure` (unknown / unproven / earlier_attempt), `retryUnknown`, `ownHosts`. `commandFor` is shared with `registerWrite`.
+- `src/action-client.js`: the three kinds in `COMMAND_SCOPES`, the scope in `KNOWN_SCOPES`. `src/index.js`: consent wording.
+- Tests: `test/learning.test.js` (over the TASK-088 store double), `test/reachability.test.js`.
+
 ### Execution Review forward-fix Worker (runbook sec. 9.1, owner decision R1; workers/chronasense-conversational-bridge)
 - `src/mcp.js`: variants `FULL_WORKER` (default) / `REVIEW_TOOLS_HIDDEN`, the optional last argument of
-  `createReadServer`, `requestBodyLimit` and `handleMcpRequest` (hidden: no review tool registered, 8 KiB cap always).
+  `createReadServer`, `requestBodyLimit` and `handleMcpRequest` (hidden: no review or learning tool registered, 8 KiB cap always).
   Scopes are not part of the variant. `src/index.js`: `createWorker(variant)` (default export = `createWorker()`),
   `createOAuthWorker(OAuthProvider, variant)`. `src/forward-fix.js` (NEW): entry = `createWorker(REVIEW_TOOLS_HIDDEN)`.
 - `scripts/deploy.mjs`: `--forward-fix` → `FORWARD_FIX_ENTRY` + `FORWARD_FIX_MESSAGE` in `wranglerArgs`;

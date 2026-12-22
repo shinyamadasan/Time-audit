@@ -261,7 +261,7 @@ Ledger or Obsidian.
 Candidate, not a production claim. Commands `learning_plan_upsert`, `learning_session_prepare` and
 `learning_session_record_outcome` need `chronasense:learning.write` (an `attach` also needs `chronasense:plan.write`); queries
 `get_learning` and `get_learning_session` need `chronasense:read`. Parameters, results and errors: `functions/README.md`
-"Learning Plans and sessions". Rationale and write model: DECISIONS #66. MCP tools are TASK-089.
+"Learning Plans and sessions". Rationale and write model: DECISIONS #66.
 
 - The backend changes the app's own sync document at `uid_<uid>/learning/{plans,sessions}` with a conditional PUT, using the app's
   merge code. Nothing existing is renamed, reordered, completed or deleted by a command.
@@ -270,3 +270,38 @@ Candidate, not a production claim. Commands `learning_plan_upsert`, `learning_se
   changed since. A lost reply that can no longer be proven is a final `CONFLICT` with `details.outcome: 'unproven'`.
 - Recording an outcome completes no step and writes no Life Ledger event.
 - Release order: rules, then Functions, then Worker.
+
+### MCP tools (TASK-089, DECISIONS #67)
+
+The Worker offers the two queries and three commands as tools of the same names. Input is strict, and nothing in it can state
+`reachable`, `checkedAt` or readiness: such a call is refused before any request leaves the Worker.
+
+**Link check.** `learning_session_prepare` requests the links in `materials` on every call and sends the result with the command.
+
+| Rule | Value |
+| --- | --- |
+| Links checked per call | the first 5 that may be requested; the others are sent as not reachable (`link_limit`) |
+| Address | https on port 443, a public name; no user info, IP address, single-label, local, private or metadata name, and not this Worker or the Action API |
+| Redirects | 3, each checked against the same rules |
+| Time | 5 s per link, 8 s for all |
+| Method | `HEAD`; on 403, 405 or 501 a `GET` with `Range: bytes=0-1023`. The body is dropped unread |
+| Sent | a fixed generic `User-Agent`, no-cache headers. No cookie, token or user data |
+| Reachable | a final 2xx or 3xx |
+
+Reasons in `linkChecks`: `no_url`, `invalid_url`, `not_https`, `credentials_in_url`, `port_not_allowed`, `ip_address`,
+`private_host`, `link_limit`, `redirect_refused`, `too_many_redirects`, `timeout`, `network_error`, `http_<status>`.
+`login` and `offline` materials are checked the same way.
+
+**Answers.** A write answers with a `message` that is safe to repeat, and with the result it is based on.
+
+| Backend result | What the tool says |
+| --- | --- |
+| applied | Saved. Attachment, readiness and link checks are stated separately |
+| applied, `superseded` | Saved, but changed since: read it again. `revision` is null, because that version was not read |
+| applied, `deleted` | Saved, but deleted since. Do not recreate it unasked |
+| `attachment.state: not_attached` | NOT attached, with code and reason. Read the plan item before another attach; a deleted session does not free it |
+| `readiness: null` | Readiness is unknown, which is not "not ready" |
+| `PENDING_UNKNOWN`, transport failure, unreadable answer | `outcome: unknown`. The Worker has already retried up to twice with a new request id. Retry the same action at most twice more, then "not known yet, try later" |
+| `CONFLICT` with `outcome: unproven` | `outcome: unproven`. Neither saved nor not saved. Read and look for the change, the item link included, before any new action |
+| `IDEMPOTENCY_CONFLICT` on a prepare | `outcome: earlier_attempt`. A fresh link check changed the command. Wait two minutes, then read the session |
+| `STALE_REVISION` and other refusals | The error. The current revision is not passed on: read it |

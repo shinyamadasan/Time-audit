@@ -12,7 +12,7 @@ import { exportJWK, SignJWT } from 'jose';
 
 import fullWorker, { createOAuthWorker, OAUTH_PROVIDER_CONFIG } from '../src/index.js';
 import forwardFixWorker from '../src/forward-fix.js';
-import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, MCP_MAX_REQUEST_BODY_BYTES, READ_TOOLS, RESOURCE, REVIEW_MAX_REQUEST_BODY_BYTES,
+import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_READ_TOOLS, LEARNING_WRITE_TOOLS, MCP_MAX_REQUEST_BODY_BYTES, READ_TOOLS, RESOURCE, REVIEW_MAX_REQUEST_BODY_BYTES,
   REVIEW_READ_TOOLS, REVIEW_TOOLS_HIDDEN, REVIEW_WRITE_SCOPE, REVIEW_WRITE_TOOLS, WRITE_TOOLS, requestBodyLimit } from '../src/mcp.js';
 import { FORWARD_FIX_ENTRY, FORWARD_FIX_MESSAGE, redacted, wranglerArgs } from '../scripts/deploy.mjs';
 
@@ -45,6 +45,8 @@ let sequence = 0;
 const actionId = () => `act1_${(++sequence).toString(16).padStart(8, '0')}-3d4a-4b5c-8d6e-7f8091a2b3c4`;
 
 const REVIEW_TOOL_NAMES = [...Object.keys(REVIEW_READ_TOOLS), ...Object.keys(REVIEW_WRITE_TOOLS)];
+/** TASK-089: on the full Worker only; the forward-fix stays the 11 tools it was reviewed with. */
+const LEARNING_TOOL_NAMES = [...Object.keys(LEARNING_READ_TOOLS), ...Object.keys(LEARNING_WRITE_TOOLS)];
 const EXISTING_TOOL_NAMES = [...Object.keys(READ_TOOLS), ...Object.keys(WRITE_TOOLS)];
 // SHA-256 of JSON.stringify(tools/list result.tools). EXISTING: the 11 pre-review tools, pinned on the TASK-076 base
 // (execution-review.test.js). FULL: all 16 tools of the release head d1a8788, captured from d1a8788's own src before
@@ -254,13 +256,13 @@ test('forward-fix tools/list is exactly the 11 existing tools, byte for byte, wi
   assert.ok(!tools.some(tool => /review/.test(tool.name)));
 });
 
-test('the full (default) Worker is unchanged: tools/list is the release head\'s 16 tools, byte for byte, review tools included', async t => {
+test('the full (default) Worker is unchanged: tools/list starts with the release head\'s 16 tools, byte for byte, review tools included; the learning tools follow', async t => {
   const b = bridge(t, fullWorker);
   const { tokens } = await b.connect(STEP7_SCOPES);
   const tools = await b.list(tokens.access_token);
-  assert.deepEqual(tools.map(tool => tool.name), [...EXISTING_TOOL_NAMES, ...REVIEW_TOOL_NAMES]);
+  assert.deepEqual(tools.map(tool => tool.name), [...EXISTING_TOOL_NAMES, ...REVIEW_TOOL_NAMES, ...LEARNING_TOOL_NAMES]);
   assert.equal(sha256(tools.slice(0, EXISTING_TOOL_NAMES.length)), EXISTING_TOOLS_SHA256);
-  assert.equal(sha256(tools), FULL_TOOLS_SHA256, 'the full Worker tool surface changed');
+  assert.equal(sha256(tools.slice(0, 16)), FULL_TOOLS_SHA256, 'the full Worker tool surface changed');
   // The direct handler defaults to the full Worker too (what every other test in this suite exercises).
   assert.equal(FULL_WORKER.reviewTools, true);
 });
@@ -318,7 +320,7 @@ test('no review tool is callable on the forward-fix Worker: each answers exactly
   const normalize = (answer, name) => JSON.parse(JSON.stringify(answer).replaceAll(name, '<tool>'));
   const unknown = normalize(await b.call(tokens.access_token, 'no_such_tool', {}), 'no_such_tool');
   const args = { date: DATE, actionId: actionId(), capturedAt: CAPTURED };
-  for (const name of REVIEW_TOOL_NAMES) {
+  for (const name of [...REVIEW_TOOL_NAMES, ...LEARNING_TOOL_NAMES]) {
     const answer = await b.call(tokens.access_token, name, args);
     assert.deepEqual(normalize(answer, name), unknown, name);
   }

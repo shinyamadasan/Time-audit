@@ -22,7 +22,8 @@ const READ = 'chronasense:read';
 const PLAN_WRITE = 'chronasense:plan.write';
 const BRAIN_DUMP_WRITE = 'chronasense:brain-dump.write';
 const CONNECT_SCOPES = [READ, PLAN_WRITE];
-// TASK-077 adds the review write scope to the authorization server catalogue (connect scopes are unchanged).
+// TASK-077 adds the review write scope to the authorization server catalogue, TASK-089 the learning write scope (connect
+// scopes are unchanged). A grant from before TASK-089 holds these five.
 const CHATGPT_SCOPES = [READ, BRAIN_DUMP_WRITE, PLAN_WRITE, 'chronasense:review.write', 'offline_access'];
 const OWNER = 'access-sub-owner-a';
 const SECOND = 'access-sub-second-b';
@@ -243,7 +244,7 @@ test('TASK-040 advertises read and plan write in the challenge and protected-res
     challengeScope: /\bscope="([^"]*)"/.exec(denied.headers.get('WWW-Authenticate') ?? '')?.[1],
     resourceScopes: (await resource.json()).scopes_supported,
     serverScopes: (await server.json()).scopes_supported?.sort()
-  }, { challengeScope: CONNECT_SCOPES.join(' '), resourceScopes: CONNECT_SCOPES, serverScopes: [...CHATGPT_SCOPES].sort() });
+  }, { challengeScope: CONNECT_SCOPES.join(' '), resourceScopes: CONNECT_SCOPES, serverScopes: [...CHATGPT_SCOPES, 'chronasense:learning.write'].sort() });
 });
 
 test('the release keeps pre-release read-only grants readable and refreshable without gaining write access', async t => {
