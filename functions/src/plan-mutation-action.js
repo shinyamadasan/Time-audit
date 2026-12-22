@@ -73,7 +73,7 @@ const dateOf = planId => parseCalendarPlanId(planId) ?? planId;
 /** get_plan's own item revision (a transient TASK-012 move lock is not item content). */
 const itemRevision = (planId, item) => readRevision(storeOf(planId), planId, item);
 /** The item without a move lock: what every planned post-state is built from. */
-const withoutLock = item => { if (!item || !Object.hasOwn(item, 'moveLock')) return item; const { moveLock: _lock, ...content } = item; return content; };
+export const withoutLock = item => { if (!item || !Object.hasOwn(item, 'moveLock')) return item; const { moveLock: _lock, ...content } = item; return content; };
 const SERVER_TIME = Object.freeze({ '.sv': 'timestamp' });
 /** Exactly what Realtime Database stores and reads back: a null (or undefined) value is no key at all. The planned
  *  post-state is compared against an authoritative re-read, so it is computed in this form. */
@@ -99,7 +99,7 @@ const pastTarget = () => new ApiError('PAST_TARGET_IMMUTABLE', 'That plan day ha
 const fenceCandidate = itemId => isActionPlanItemId(itemId) || captureIdOfPlanItem(itemId) !== null;
 
 /** The item's ONE authoritative physical copy, with the ETag every write to it is conditional on. */
-async function readPhysical(identity, domain, planId, itemId) {
+export async function readPhysical(identity, domain, planId, itemId) {
   // A legacy plan holds no Action API item (plan_create is calendar-only): only a bdp1| id can name a legacy fence child.
   const legacy = storeOf(planId) === 'legacy';
   if (legacy ? captureIdOfPlanItem(itemId) !== null : fenceCandidate(itemId)) {
@@ -125,7 +125,7 @@ async function readRecord(identity, domain, planId, itemId) {
 /** One conditional write of `next` to the copy `physical` was read from. A record write is the client's own push:
  *  mergeCalendarPlanRecords (per-item relocation order, then updatedAt), with the plan origin frozen if absent.
  *  @returns {Promise<'written'|'changed'>} */
-async function writePhysical(identity, domain, planId, physical, next, { stampMs, writer, homeZone }) {
+export async function writePhysical(identity, domain, planId, physical, next, { stampMs, writer, homeZone }) {
   if (storeOf(planId) === 'legacy') {
     return physical.where === 'fence' ? domain.putLegacyPlanFenceItemIfMatch(identity, planId, next.id, next, physical.etag)
       : domain.putLegacyPlanIfMatch(identity, planId, inPlaceRecord(physical.record, next, { stampMs, writer }), physical.etag);

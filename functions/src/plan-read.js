@@ -8,7 +8,7 @@ import { activeBoundaryRevision, legacyBoundaryRevision, normalizeBoundaryRevisi
   operationalDayContaining, operationalDayId, operationalDayInterval, parseOperationalDayId } from '../shared/personal-day-boundary-model.js';
 import { decodeWireMap } from '../shared/personal-day-boundary-wire.js';
 import { mergeOperationalPlanRecords, resolvePlanAuthority, validateOperationalPlanItemRange } from '../shared/operational-plan-model.js';
-import { localPlanDate, mergeDatePlans, validPlanDate, validPlanTimezone } from '../shared/plan-tomorrow-model.js';
+import { localPlanDate, mergeDatePlans, planItemActivityFields, validPlanDate, validPlanTimezone } from '../shared/plan-tomorrow-model.js';
 import { captureIdOfPlanItem, isActionPlanItem, isFencedItem, mergeFencedItem, physicalTargetKey } from '../shared/plan-item-origin.js';
 import { canonicalPlanItemRelocations, normalizePlanItemRelocation, planItemIsActiveInDay } from '../shared/plan-item-relocation.js';
 import { collectRecoveryConflicts, collectStaleUnfinished } from '../shared/stale-plan-recovery-model.js';
@@ -309,6 +309,22 @@ export async function createPlanRead(identity, { domain, nowMs }) {
       state: item.deleted === true ? 'tombstoned' : planItemIsActiveInDay(item, target.id, canonical) ? 'present' : 'relocated' }));
   }
 
+  /** TASK-088: every ACTIVE plan item linked to one learning session (`activity: 'learn'` + `learningSessionId`), wherever it is
+   *  now: a moved or carried item keeps its link, so the link is followed by content, not by a stored location. Read-only. */
+  async function itemsLinkedToSession(sessionId) {
+    const { dayRecords, canonical } = await loadDayRecords();
+    const linked = [];
+    for (const [id, record] of Object.entries(dayRecords)) {
+      const store = parseCalendarPlanId(id) ? 'calendar' : parseOperationalDayId(id) ? 'operational' : 'legacy';
+      const date = parseCalendarPlanId(id) || parseOperationalDayId(id)?.boundaryStartDate || id;
+      for (const item of record.items) {
+        if (planItemActivityFields(item).learningSessionId !== sessionId || !planItemIsActiveInDay(item, id, canonical)) continue;
+        linked.push({ target: { store, id, date }, item, revision: itemRevision(store, physicalTargetKey(store, id), item) });
+      }
+    }
+    return linked.sort((a, b) => compare(b.target.date, a.target.date) || compare(a.item.id, b.item.id));
+  }
+
   // TASK-036: once any activation fact exists every legacy day is ended (DECISIONS #29); a legacy write is then refused.
-  return { today, timezone, calendarActivated: activation !== null, legacyDay, read, stale, inactiveItem, dayTarget, itemsWithState };
+  return { today, timezone, calendarActivated: activation !== null, legacyDay, read, stale, inactiveItem, dayTarget, itemsWithState, itemsLinkedToSession };
 }

@@ -18,8 +18,8 @@ export const SERVICE_IDENTITY = 'chronasense-plugin-worker-v1';
 export const FRESHNESS_SECONDS = 300;
 export const MAX_BODY_BYTES = 64 * 1024;
 // TASK-076: `chronasense:review.write` is the Execution Review Log's own write scope (owner default D1); reads reuse
-// `chronasense:read` (D2).
-export const KNOWN_SCOPES = Object.freeze(['chronasense:brain-dump.write', 'chronasense:plan.write', 'chronasense:read', 'chronasense:review.write']);
+// `chronasense:read` (D2). TASK-088: `chronasense:learning.write` is the learning commands' own write scope.
+export const KNOWN_SCOPES = Object.freeze(['chronasense:brain-dump.write', 'chronasense:learning.write', 'chronasense:plan.write', 'chronasense:read', 'chronasense:review.write']);
 
 export const HEADERS = Object.freeze({
   service: 'x-chronasense-service',

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { AuthorityBoundaryViolation } from '../src/errors.js';
-import { createIdTokenProvider, createUserScopedRtdb, MAX_SOURCE_BODY_BYTES } from '../src/user-scoped-rtdb.js';
+import { createIdTokenProvider, createUserScopedRtdb, MAX_LEARNING_BODY_BYTES, MAX_SOURCE_BODY_BYTES } from '../src/user-scoped-rtdb.js';
 
 const UID = 'ownerUid123';
 const IDENTITY = Object.freeze({ firebaseUid: UID, roomId: `uid_${UID}` });
@@ -91,6 +91,45 @@ test('plan create token (TASK-011) binds action, kind AND target; an exchanged t
   const bd = authAdmin();
   await createIdTokenProvider({ authAdmin: bd, webApiKey: 'k', fetch: recordingFetch(() => json(200, { idToken: jwt({ user_id: UID, chronasenseActionId: actionId }) })) }).getIdToken(UID, actionId);
   assert.deepEqual(bd.calls[1], ['createCustomToken', UID, { chronasenseActionId: actionId }]);
+});
+
+test('TASK-088 learning: the token names one collection; reads and conditional writes are pinned to uid_<uid>/learning/{plans,sessions}', async () => {
+  const actionId = 'act1_0b8f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4';
+  const claims = { chronasenseActionId: actionId, chronasenseActionKind: 'learning', chronasenseActionTarget: 'plans' };
+  const admin = authAdmin();
+  const provider = createIdTokenProvider({ authAdmin: admin, webApiKey: 'k', fetch: recordingFetch(() => json(200, { idToken: jwt({ user_id: UID, ...claims }) })) });
+  await provider.getIdToken(UID, actionId, { kind: 'learning', target: 'plans' });
+  assert.deepEqual(admin.calls[1], ['createCustomToken', UID, claims]);
+  for (const [badAction, badPlan] of [[actionId, { kind: 'learning', target: 'sops' }], [actionId, { kind: 'learning', target: 'cal1:2026-10-13' }], [actionId, { kind: 'learning', target: 'plans', source: 'x' }],
+    [undefined, { kind: 'learning', target: 'plans' }], [actionId, { target: 'plans' }]]) await assert.rejects(provider.getIdToken(UID, badAction, badPlan), error => error.code === 'FORBIDDEN');
+
+  const document = `{"v":1,"c":"plans","s":{"k":{"p":{"f":{"title":["é",0,"${actionId}"]}}}}}`;
+  const tokenCalls = [];
+  let status = 200, stored = document;
+  const fetch = recordingFetch((_url, init) => new Response(JSON.stringify(init.method === 'GET' ? stored : null), { status, headers: { ETag: 'e1' } }));
+  const rtdb = createUserScopedRtdb({ databaseUrl: 'https://x.firebaseio.com', fetch, idTokens: { getIdToken: async (...args) => { tokenCalls.push(args); return 't'; } } });
+  assert.deepEqual(await rtdb.readLearningWithEtag(IDENTITY, 'plans'), { value: document, etag: 'e1' });
+  assert.equal(await rtdb.putLearningIfMatch(IDENTITY, 'plans', { actionId, document, etag: 'e1' }), 'written');
+  assert.deepEqual(fetch.calls.map(call => [new URL(call.url).pathname, call.init.method]), [['GET'], ['PUT']].map(([method]) => [`/uid_${UID}/learning/plans.json`, method]));
+  assert.deepEqual([fetch.calls[1].init.headers['if-match'], JSON.parse(fetch.calls[1].init.body)], ['e1', document]);
+  assert.deepEqual(tokenCalls, [[UID], [UID, actionId, { kind: 'learning', target: 'plans' }]], 'the read is the ordinary owner');
+  // A legal document (at most 2,000,000 characters, 3 bytes each) is larger than any room collection may be, and stays readable.
+  stored = '文'.repeat(2_000_000);
+  assert.equal((await rtdb.readLearningWithEtag(IDENTITY, 'plans')).value.length, 2_000_000);
+  stored = 'x'.repeat(MAX_LEARNING_BODY_BYTES);
+  await assert.rejects(rtdb.readLearningWithEtag(IDENTITY, 'plans'), error => error.code === 'DOMAIN_LIMIT' && error.details.limitBytes === MAX_LEARNING_BODY_BYTES);
+  for (const [answer, expected] of [[412, 'changed'], [401, 'FORBIDDEN'], [500, 'RETRYABLE_TRANSPORT']]) {
+    status = answer;
+    const outcome = await rtdb.putLearningIfMatch(IDENTITY, 'plans', { actionId, document, etag: 'e1' }).catch(error => error.code);
+    assert.equal(outcome, expected);
+  }
+  const count = fetch.calls.length;
+  for (const [identity, kind, write] of [[IDENTITY, 'sops', {}], [IDENTITY, 'plans/../../x', {}], [{ firebaseUid: UID, roomId: 'uid_other' }, 'plans', {}], [IDENTITY, 'sessions', {}],
+    [IDENTITY, 'plans', { document: document.replace(actionId, 'phone') }], [IDENTITY, 'plans', { document: { v: 1 } }], [IDENTITY, 'plans', { etag: '' }], [IDENTITY, 'plans', { actionId: 'act1_bad' }]]) {
+    await assert.rejects(rtdb.putLearningIfMatch(identity, kind, { actionId, document, etag: 'e1', ...write }), AuthorityBoundaryViolation, `${kind} ${JSON.stringify(write)}`);
+  }
+  await assert.rejects(rtdb.readLearningWithEtag(IDENTITY, 'sops'), AuthorityBoundaryViolation);
+  assert.equal(fetch.calls.length, count, 'refused before any request');
 });
 
 test('plan item create/read are pinned to rooms/uid_<uid>/calendarPlanFences/<cal1 plan>/<api1 item> and nothing else', async () => {
