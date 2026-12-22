@@ -13,6 +13,7 @@ import { startEmulator, token } from './rtdb-emulator-support.js';
 import { connectSdk } from './rtdb-sdk-support.js';
 import { COMMAND_PATH, createActionApiHandler } from './functions/src/action-api.js';
 import { actionActorRef } from './functions/src/envelope.js';
+import { ApiError } from './functions/src/errors.js';
 import { createInfraRtdb } from './functions/src/infra-rtdb.js';
 import { createNonceStore } from './functions/src/nonce-store.js';
 import { itemRevision } from './functions/src/plan-read.js';
@@ -57,7 +58,8 @@ async function setup({ items = [], fences, legacy, capture } = {}) {
   const infra = createInfraRtdb({ databaseUrl: emulator.base, namespace: db.name, getAccessToken: async () => 'owner' });
   const domain = createUserScopedRtdb({ databaseUrl: emulator.base, namespace: db.name, idTokens: scopedTokens });
   const hooks = {};
-  const hooked = { ...domain, async putLearningIfMatch(...args) { await hooks.beforePut?.(); const outcome = await domain.putLearningIfMatch(...args); await hooks.afterPut?.(outcome); return outcome; } };
+  const hooked = { ...domain, async readLearningWithEtag(...args) { await hooks.beforeRead?.(); return domain.readLearningWithEtag(...args); },
+    async putLearningIfMatch(...args) { await hooks.beforePut?.(); const outcome = await domain.putLearningIfMatch(...args); await hooks.afterPut?.(outcome); return outcome; } };
   const handle = createActionApiHandler({ keys: KEYS, owner: { ownerSubject: SUBJECT, ownerFirebaseUid: OWNER, secondSubject: SECOND_SUBJECT, secondFirebaseUid: SECOND },
     nonces: createNonceStore({ infra }), receipts: createReceiptStore({ infra }), domain: hooked, now: () => NOW_MS });
   async function command(kind, parameters, { actionId = `act1_${randomUUID()}`, expectedRevision = null, subject = SUBJECT } = {}) {
@@ -173,6 +175,46 @@ test('a deleted plan stays deleted, on the server and on a device that was offli
   ok(await s.command('learning_plan_upsert', { title: 'Another' }));
   await until(() => phone.plans.listPlans().length === 1, 'only the new one');
   assert.equal(phone.plans.getPlan(planId), null);
+});
+
+test('a landed write answers applied after the app deleted or replaced its record; a lost reply without proof is final and claims neither', async t => {
+  for (const mode of ['acknowledged', 'read-back failed', 'lost reply']) for (const since of ['deleted', 'replaced']) {
+    const label = `${mode}, ${since}`, s = await setup();
+    const phone = device(t, s.db, 'device_a');
+    const { planId, nextStepId } = ok(await s.command('learning_plan_upsert', newPlan));
+    const { sessionId, revision } = ok(await s.command('learning_session_prepare', { planId, stepId: nextStepId, ...READY }));
+    await until(() => phone.sessions.getSession(sessionId), 'arrived');
+    const stored = () => s.db.read(`${LEARNING}/sessions`);
+    const change = async () => {
+      const before = await stored();
+      await until(() => phone.sessions.getSession(sessionId)?.verification[0] === 'To a friend', 'the phone has the update');
+      if (since === 'deleted') phone.sessions.removeSession(sessionId);
+      else phone.sessions.saveSession({ ...phone.sessions.getSession(sessionId), verification: ['Mine'], prep: { status: 'ready', reason: 'mine', preparedBy: 'owner', preparedAt: 7 } });
+      await until(async () => await stored() !== before, 'the app committed');
+    };
+    let puts = 0, dead = false;
+    s.hooks.afterPut = async () => {
+      puts++;
+      if (mode === 'read-back failed') dead = true; else await change();
+      if (mode === 'lost reply') throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable');
+    };
+    s.hooks.beforeRead = () => { if (dead) throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable'); };
+    const actionId = `act1_${randomUUID()}`, run = () => s.command('learning_session_prepare', { sessionId, verification: ['To a friend'] }, { actionId, expectedRevision: revision });
+    let response = await run();
+    if (mode === 'read-back failed') { refused(response, 'PENDING_UNKNOWN'); dead = false; await change(); response = await run(); }
+    const settled = await stored();
+    for (let retry = 0; retry < 2; retry++, response = await run()) {
+      if (mode === 'lost reply') {
+        refused(response, 'CONFLICT');
+        assert.deepEqual([response.body.error.details.outcome, response.body.error.details.record], ['unproven', since === 'deleted' ? 'deleted' : 'present'], label);
+      } else {
+        const result = ok(response);
+        assert.deepEqual([result.changed, result.deleted, result.superseded, result.revision === null], [true, since === 'deleted', since === 'replaced', since === 'deleted'], label);
+      }
+    }
+    assert.deepEqual([puts, await stored()], [1, settled], `${label}: never written again, never revived`);
+    phone.bridge.detach();
+  }
 });
 
 test('attach: a calendar item, an Action API item, a fenced Brain Dump item and a legacy item each keep every other field', async () => {

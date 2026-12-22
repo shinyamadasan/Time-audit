@@ -8,6 +8,7 @@ import { completeStep, renameStep } from '../shared/learning-plan-model.js';
 import { stampLocal, encodeState } from '../shared/learning-sync-model.js';
 import { OUTCOME_MAX_BYTES, SESSION_MAX_BYTES } from '../src/learning-action.js';
 import { READY, TOMORROW, YESTERDAY, api, item, lost, ok, once, plan, record, refused, revisionOf } from './learning-support.js';
+import { NOW_MS } from './support.js';
 
 const UPSERT = 'learning_plan_upsert', PREPARE = 'learning_session_prepare', OUTCOME = 'learning_session_record_outcome';
 const planRevision = async (a, planId = 'p1') => ok(await a.query('get_learning', { planId })).plan.revision;
@@ -140,6 +141,173 @@ test('an append or update that landed and was then edited over is still proven b
   const again = ok((await a.command(UPSERT, parameters, { actionId, expectedRevision: revision, later: 60_000 })).response);
   assert.equal(again.changed, true);
   assert.equal(a.domain.shown('plans')[0].phases.length, 1, 'the owner removed the addition and it stays removed');
+});
+
+// ── a landed write always answers applied; a lost one whose proof is gone claims neither (TASK-088 review, M2) ─────────
+
+const CHANGED_SINCE = {
+  // Every register the update wrote is replaced: no trace of this action is left in the document.
+  session: sessions => sessions.map(value => ({ ...value, verification: ['Mine'], prep: { ...value.prep, reason: 'mine', preparedAt: 7 } })),
+  outcome: sessions => sessions.map(value => ({ ...value, outcome: { gaps: ['Mine'], recordedAt: 7, recordedBy: 'phone' } })),
+  plan: plans => plans.map(value => ({ ...value, title: 'Mine', updatedAt: '2026-09-04T00:00:00.000Z' })),
+};
+/** One of the commands that change an existing record, ready to run, and what an app device does to that record afterwards. */
+async function changing(name) {
+  const hooks = {}, a = api({ plans: [plan()] }, hooks), collection = name === 'append' ? 'plans' : 'sessions';
+  const call = name === 'append' ? { kind: UPSERT, id: 'p1', parameters: { planId: 'p1', phases: [{ title: 'Added' }] }, expectedRevision: await planRevision(a) } : await (async () => {
+    const { sessionId, revision } = ok((await a.command(PREPARE, { ...base, ...READY })).response);
+    return { id: sessionId, expectedRevision: revision, ...(name === 'update' ? { kind: PREPARE, parameters: { sessionId, verification: ['Explain it to a friend'] } }
+      : { kind: OUTCOME, parameters: { sessionId, outcome: { gaps: ['Scope'] } } }) };
+  })();
+  a.domain.learningWrites.length = 0;
+  const change = since => {
+    const phone = a.domain.device('device_a'); phone.pull(collection);
+    phone.edit(collection, since === 'deleted' ? values => values.filter(value => value.id !== call.id) : CHANGED_SINCE[name === 'append' ? 'plan' : name === 'update' ? 'session' : 'outcome']);
+    phone.push(collection);
+  };
+  const run = options => a.command(call.kind, call.parameters, { expectedRevision: call.expectedRevision, ...options });
+  const current = async () => (name === 'append' ? planRevision(a) : sessionRevision(a, call.id));
+  return { a, hooks, collection, change, run, current };
+}
+const CASES = ['append', 'update', 'outcome'].flatMap(name => ['deleted', 'superseded'].map(since => [name, since]));
+
+/** Applied, marked, stable on every retry, and the owner's later state is exactly as the owner left it. */
+async function assertApplied({ a, collection, run, current }, since, actionId, response, label) {
+  const result = ok(response), stored = a.domain.docs[collection];
+  assert.deepEqual([result.changed, result.deleted, result.superseded, result.revision], [true, since === 'deleted', since === 'superseded', since === 'deleted' ? null : await current()], label);
+  for (const later of [60_000, 120_000]) {
+    const { idempotentReplay, ...again } = ok((await run({ actionId, later })).response), { idempotentReplay: _first, ...first } = result;
+    assert.deepEqual([again, idempotentReplay], [first, true], label);
+  }
+  assert.deepEqual([a.domain.docs[collection], a.domain.learningWrites], [stored, [collection]], `${label}: never written again, never revived`);
+}
+
+test('an acknowledged write answers applied, although the record was deleted or replaced before it was read back', async () => {
+  for (const [name, since] of CASES) {
+    const s = await changing(name);
+    s.hooks.afterLearningPut = once(() => s.change(since));
+    const { actionId, response } = await s.run();
+    await assertApplied(s, since, actionId, response, `${name} ${since}`);
+  }
+});
+
+test('an acknowledged write whose read-back failed is kept on the receipt: the retry answers applied', async () => {
+  for (const [name, since] of CASES) {
+    const s = await changing(name);
+    let dead = false;
+    s.hooks.afterLearningPut = () => { dead = true; }; s.hooks.beforeLearningRead = () => { if (dead) lost(); };
+    const { actionId, response } = await s.run();
+    refused(response, 'PENDING_UNKNOWN', 'observe-unavailable');
+    assert.ok(s.a.receipt(actionId).landed, 'the acknowledgement is stored');
+    s.hooks.afterLearningPut = s.hooks.beforeLearningRead = null;
+    s.change(since);
+    await assertApplied(s, since, actionId, (await s.run({ actionId, later: 60_000 })).response, `${name} ${since}`);
+  }
+});
+
+test('a lost reply: applied while anything of the action is left, else a final answer that claims neither', async () => {
+  for (const [name, since] of CASES) for (const crash of [false, true]) {
+    const s = await changing(name), label = `${name} ${since} ${crash ? 'crash' : 'lost reply'}`;
+    s.hooks.afterLearningPut = once(() => { s.change(since); if (crash) throw new Error('process died'); lost(); });
+    let { actionId, response } = await s.run();
+    if (crash) { assert.equal(response.status, 500); ({ response } = await s.run({ actionId, later: 60_000 })); }
+    if (name === 'append' && since === 'superseded') { await assertApplied(s, since, actionId, response, label); continue; } // the added phase proves it
+    const stored = s.a.domain.docs[s.collection];
+    const details = since === 'deleted' ? { outcome: 'unproven', record: 'deleted' } : { outcome: 'unproven', record: 'present', currentRevision: await s.current() };
+    for (const later of [null, 120_000, 180_000]) {
+      if (later) ({ response } = await s.run({ actionId, later }));
+      const error = refused(response, 'CONFLICT', 'learning-outcome-unproven');
+      assert.deepEqual([error.details, error.retryability], [details, 'not_retryable'], label);
+    }
+    assert.deepEqual([s.a.domain.docs[s.collection], s.a.domain.learningWrites], [stored, [s.collection]], `${label}: never written again, never revived`);
+    assert.equal(s.a.receipt(actionId).state, 'conflict');
+  }
+});
+
+test('an action whose every write was refused is never in doubt: the retry gets the exact refusal', async () => {
+  for (const [name, since] of CASES) {
+    const s = await changing(name);
+    let dead = false;
+    s.hooks.beforeLearningPut = once(() => { s.change(since); dead = true; }); s.hooks.beforeLearningRead = () => { if (dead) lost(); };
+    const { actionId, response } = await s.run();
+    refused(response, 'PENDING_UNKNOWN', 'observe-unavailable');
+    s.hooks.beforeLearningRead = null;
+    refused((await s.run({ actionId, later: 60_000 })).response, since === 'deleted' ? 'NOT_FOUND' : name === 'outcome' ? 'CONFLICT' : 'STALE_REVISION', undefined);
+    assert.deepEqual([s.a.receipt(actionId).state, s.a.domain.learningWrites], ['rejected', []], `${name} ${since}`);
+  }
+});
+
+test('a lost write that may still arrive stays unknown for that attempt; the next one settles it', async () => {
+  const hooks = {}, a = api({ plans: [plan()] }, hooks);
+  hooks.beforeLearningPut = once(() => { const phone = a.domain.device('device_a'); phone.pull('plans'); phone.edit('plans', () => []); phone.push('plans'); lost(); });
+  const parameters = { ...base, ...READY };
+  const { actionId, response } = await a.command(PREPARE, parameters);
+  refused(response, 'PENDING_UNKNOWN', 'refused-after-lost-reply');
+  assert.deepEqual(refused((await a.command(PREPARE, parameters, { actionId, later: 60_000 })).response, 'CONFLICT', 'learning-outcome-unproven').details, { outcome: 'unproven', record: 'absent' });
+  assert.deepEqual(a.domain.learningWrites, []);
+  // Nothing in the way: the retry simply finishes the write.
+  const b = api({ plans: [plan()] }, { beforeLearningPut: lost });
+  const first = await b.command(UPSERT, { title: 'x' });
+  refused(first.response, 'PENDING_UNKNOWN', 'rounds-exhausted');
+  b.domain.hooks.beforeLearningPut = null;
+  assert.equal(ok((await b.command(UPSERT, { title: 'x' }, { actionId: first.actionId, later: 60_000 })).response).superseded, false);
+});
+
+test('a receipt store that fails only while the acknowledgement is recorded changes nothing about the answer', async () => {
+  const s = await changing('update');
+  const put = s.a.infra.putIfMatch;
+  s.a.infra.putIfMatch = async (path, value, etag) => (value.landed && value.state === 'started' ? lost() : put(path, value, etag));
+  s.hooks.afterLearningPut = once(() => s.change('superseded'));
+  const { actionId, response } = await s.run();
+  s.a.infra.putIfMatch = put;
+  await assertApplied(s, 'superseded', actionId, response, 'acknowledgement not stored');
+  assert.ok(s.a.receipt(actionId).landed);
+});
+
+test('a landed session stays applied when the attachment fails first and the session is then deleted or replaced', async () => {
+  for (const since of ['deleted', 'superseded']) {
+    const one = item('one'), a = api({ plans: [plan()], room: { calendarPlans: { [TOMORROW]: record([one]) } } });
+    const first = ok((await a.command(PREPARE, { ...base, ...READY })).response);
+    const parameters = { sessionId: first.sessionId, verification: ['Other'], attach: attachTo(one) }, options = { expectedRevision: first.revision };
+    const put = a.domain.putCalendarPlanIfMatch;
+    a.domain.putCalendarPlanIfMatch = async () => lost();
+    const { actionId, response } = await a.command(PREPARE, parameters, options);
+    refused(response, 'PENDING_UNKNOWN', 'learning-attach-unknown');
+    a.domain.putCalendarPlanIfMatch = put;
+    const phone = a.domain.device('device_a'); phone.pull('sessions');
+    phone.edit('sessions', since === 'deleted' ? () => [] : values => CHANGED_SINCE.session(values).map(value => ({ ...value, planItemRef: null }))); phone.push('sessions');
+    const result = ok((await a.command(PREPARE, parameters, { ...options, actionId, later: 60_000 })).response);
+    assert.deepEqual([result.changed, result.deleted, result.superseded, result.readiness === null], [true, since === 'deleted', since === 'superseded', since === 'deleted']);
+    assert.deepEqual([result.attachment.state, result.attachment.reason], since === 'deleted' ? ['not_attached', 'learning-session-deleted'] : ['attached', null]);
+    assert.equal(a.domain.learningWrites.length, 2, 'the first session and one change');
+  }
+});
+
+test('after a landed write, data that cannot be read no longer keeps the action open', async () => {
+  // The collection itself, replaced by a newer version of the app.
+  const s = await changing('update');
+  s.hooks.afterLearningPut = once(() => { s.a.domain.docs.sessions = '{"v":2,"c":"sessions","s":{}}'; });
+  const { response } = await s.run();
+  const result = ok(response);
+  assert.deepEqual([result.changed, result.deleted, result.superseded, result.revision, result.readiness], [true, false, true, null, null]);
+  // The plans the readiness is bounded by.
+  const p = await changing('update');
+  p.hooks.afterLearningPut = once(() => { p.a.domain.room.settings = { timezone: 'Not/AZone' }; });
+  const other = ok((await p.run()).response);
+  assert.deepEqual([other.changed, other.superseded, other.readiness], [true, false, null]);
+  // A retry of a created session looks for it before it looks at the plans it was created from.
+  const hooks = { afterLearningPut: once(() => { throw new Error('process died'); }) }, c = api({ plans: [plan()] }, hooks);
+  const first = await c.command(PREPARE, { ...base, ...READY });
+  c.domain.docs.plans = '{"v":2,"c":"plans","s":{}}';
+  assert.equal(ok((await c.command(PREPARE, { ...base, ...READY }, { actionId: first.actionId, later: 60_000 })).response).created, true);
+});
+
+test('a reachability check dated in the future is refused before a receipt exists; clock skew is allowed', async () => {
+  const a = api({ plans: [plan()] });
+  const checked = ms => ({ ...base, ...READY, materials: [{ ...READY.materials[0], checkedAt: new Date(NOW_MS + ms).toISOString() }] });
+  const { actionId, response } = await a.command(PREPARE, checked(10 * 60_000));
+  refused(response, 'INVALID_INPUT', 'learning-material-checked-at'); assert.equal(a.receipt(actionId), undefined);
+  assert.equal(ok((await a.command(PREPARE, checked(60_000))).response).readiness.status, 'ready');
 });
 
 test('prepare stores the content; the status is the server\'s own verdict', async () => {

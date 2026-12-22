@@ -17,10 +17,13 @@
 // Order is load-bearing:
 //   1. an attach also needs the plan scope: decided before any receipt
 //   2. claim/replay the receipt (an applied or rejected action answers from it, never re-executes)
-//   3. rounds of observe -> decide -> one conditional write. Proof that this action already landed is in the document: a
-//      created plan/session has an id derived from the actionId (its tombstone counts too), a change leaves registers
-//      written by the actionId. The rules let one action token write a collection only while its actionId is not in it.
-//   4. the receipt records the intent BEFORE the first write; REJECTED only when no write of this action can have landed
+//   3. rounds of observe -> decide -> one conditional write. The receipt records the intent (and the revision it writes)
+//      BEFORE the write and `landed` right AFTER it. Proof that the write landed is that mark, or the document: a created
+//      plan/session has an id derived from the actionId (its tombstone counts too), a change leaves registers written by
+//      the actionId. The rules let one action token write a collection only while its actionId is not in it.
+//   4. once landed, the answer is `applied`, whatever happened to the record since (`deleted`, `superseded`), and nothing is
+//      written again. REJECTED only when no write of this action can have landed. A lost reply whose proof is gone claims
+//      neither: a final CONFLICT, `details.outcome: 'unproven'`
 //   5. prepare + attach are two writes, session first: an item never names a session that does not exist. The item is
 //      checked before the session is written; if it changes in between, the session stays and the result says
 //      `attachment.state: 'not_attached'` with the reason.
@@ -43,6 +46,7 @@ import { planItemActivityFields } from '../shared/plan-tomorrow-model.js';
 const LEASE_MS = 30_000;
 const ROUNDS = 6;
 const MOVE_LOCK_MS = 60_000;
+const CLOCK_SKEW_MS = 5 * 60_000;
 /** A stored session must always fit get_learning_session's 64 KiB response, next to its outcome and its context. */
 export const SESSION_MAX_BYTES = 40 * 1024;
 export const OUTCOME_MAX_BYTES = 14 * 1024;
@@ -53,6 +57,7 @@ const definitive = error => error instanceof ApiError && DEFINITIVE_REFUSALS.has
 const pending = (reason = 'learning-outcome-unknown') => new ApiError('PENDING_UNKNOWN',
   'The learning action outcome is being reconciled. Retry with the same action ID and parameters and a new request ID.', { reason });
 const conflict = (message, reason, details) => new ApiError('CONFLICT', message, { reason, details });
+const UNPROVEN = 'It cannot be proven whether this change was saved. Read the learning data again before deciding what to do; this action ID is finished.';
 const notFound = (message, reason) => new ApiError('NOT_FOUND', message, { reason });
 const stale = (what, reason, currentRevision) => new ApiError('STALE_REVISION', `That ${what} changed since it was read. Read it again before changing it.`,
   { reason, ...(currentRevision ? { details: { currentRevision } } : {}) });
@@ -157,14 +162,13 @@ function outcomeChange({ parameters, at, sourceKind, sessions, expectedRevision 
   return { local: sessions.items.map(value => (value === before ? next : value)) };
 }
 
-/** The document that records `local`, checked the way every device will read it. */
-function documentFor(kind, state, local, actionId) {
+/** The document that records `local`, checked the way every device will read it, and the revision it gives `recordId`. */
+function documentFor(kind, state, local, actionId, recordId) {
   const document = encodeState(kind, stampLocal(kind, state, local, actionId));
   if (document.length > LEARNING_SYNC_MAX_CHARS) {
     throw new ApiError('DOMAIN_LIMIT', 'The learning data has reached its size limit.', { reason: 'learning-store-full', details: { limit: LEARNING_SYNC_MAX_CHARS } });
   }
-  openLearning(kind, document);
-  return document;
+  return { document, revision: learningRevision(kind, openLearning(kind, document).state, recordId) };
 }
 
 // ── the plan item a session is attached to ───────────────────────────────────────────────────────────────────────
@@ -234,7 +238,7 @@ async function attachItem(identity, { domain, nowMs, attach, sessionId, actionId
 
 /** A stored result as RTDB returns it (nulls and empty lists pruned), re-materialized to the exact result shape. */
 export function replayLearningResult(kind, stored) {
-  const base = { ...stored, changed: stored?.changed === true, deleted: stored?.deleted === true, revision: stored?.revision ?? null, previousRevision: stored?.previousRevision ?? null };
+  const base = { ...stored, changed: stored?.changed === true, deleted: stored?.deleted === true, superseded: stored?.superseded === true, revision: stored?.revision ?? null, previousRevision: stored?.previousRevision ?? null };
   if (kind === 'learning_plan_upsert') return { ...base, nextStepId: stored?.nextStepId ?? null };
   if (kind === 'learning_session_record_outcome') return base;
   const attachment = stored?.attachment;
@@ -261,6 +265,11 @@ export async function learningAction(identity, { command, domain, receipts, atte
   // 1. Attaching writes a plan item, so it needs the scope every other plan item write needs.
   if (attach) requireScope(identity, 'chronasense:plan.write');
 
+  // "Reachable" was checked at some time in the past; a time still to come is no evidence (allowing for clock skew).
+  if (preparing && parameters.materials?.some(({ checkedAt }) => checkedAt && Date.parse(checkedAt) > nowMs + CLOCK_SKEW_MS)) {
+    throw new ApiError('INVALID_INPUT', 'A material checkedAt cannot be in the future.', { reason: 'learning-material-checked-at' });
+  }
+
   // 2. The receipt.
   const requestHash = canonicalRequestHash(command);
   const claim = await receipts.claim({ firebaseUid: identity.firebaseUid, actionId, requestHash, kind, attemptId, nowMs, leaseMs: LEASE_MS,
@@ -285,6 +294,7 @@ export async function learningAction(identity, { command, domain, receipts, atte
     }
     throw new ApiError(existing.resultCode, existing.resultMessage, { reason: 'terminal-rejection', details: existing.resultDetails });
   }
+  if (existing.state === 'conflict' && existing.resultDetails?.outcome === 'unproven') throw conflict(UNPROVEN, 'learning-outcome-unproven', existing.resultDetails);
   if (['conflict', 'needs_user_decision'].includes(existing.state)) throw conflict('The action receipt is terminal.', 'terminal-receipt');
   if (!['started', 'pending_unknown'].includes(existing.state)) throw conflict('The action receipt is malformed.', 'malformed-receipt-state');
   if (!claim.claimed) {
@@ -299,19 +309,34 @@ export async function learningAction(identity, { command, domain, receipts, atte
   const at = snapshot.value.createdAt;
   // Recorded by an EARLIER attempt: that attempt may have written. None: nothing earlier ever did.
   const earlierIntent = snapshot.value.intent !== undefined;
-  let intent = earlierIntent, ownWrite = false, forbidden = null;
+  // `landed`: the database acknowledged this action's write, or the document proved it. Never taken back.
+  // `lostReply`: a write of THIS attempt had no answer. `seen`: the collection as this round read it, null = unreadable.
+  let landed = snapshot.value.landed !== undefined, lostReply = false, forbidden = null, seen = null;
 
   const settle = async update => {
-    const receipt = { ...snapshot.value, ...update, updatedAt: nowMs };
+    const receipt = { ...snapshot.value, ...(landed ? { landed: snapshot.value.landed ?? { at: nowMs } } : {}), ...update, updatedAt: nowMs };
     if ((await receipts.compareAndSet(identity.firebaseUid, actionId, receipt, snapshot.etag)) !== 'written') throw pending('receipt-contended');
     return receipt;
   };
   const unknown = async reason => {
+    if (!earlierIntent && !lostReply && !landed) {
+      // Every write of this action was definitely refused, so a retry starts as if none had been tried.
+      const { intent: _intent, ...value } = snapshot.value;
+      snapshot = { ...snapshot, value };
+    }
     await settle({ state: 'pending_unknown', leaseExpiresAt: nowMs });
     throw pending(reason);
   };
   const refuse = async error => {
-    if (earlierIntent || ownWrite) return unknown('refused-after-intent');
+    if (earlierIntent || lostReply) {
+      const node = seen?.state?.k?.[recordId], currentRevision = learningRevision(collection, seen?.state, recordId);
+      // A write that was just sent can still arrive while the record is as this action expected it: the next attempt looks again.
+      if (lostReply && seen && (creating ? !node : currentRevision === expectedRevision)) return unknown('refused-after-lost-reply');
+      // Otherwise none can: it was conditioned on a document that cannot come back (edit counts only grow). Neither claim is true.
+      const details = { outcome: 'unproven', record: !seen ? 'unreadable' : currentRevision ? 'present' : node ? 'deleted' : 'absent', ...(currentRevision ? { currentRevision } : {}) };
+      await settle({ state: 'conflict', resultCode: 'CONFLICT', resultMessage: UNPROVEN, resultDetails: details, retryability: 'not_retryable' });
+      throw conflict(UNPROVEN, 'learning-outcome-unproven', details);
+    }
     await settle({ state: 'rejected', resultCode: error.code, resultMessage: error.message,
       ...(error.details ? { resultDetails: error.details } : {}), retryability: 'not_retryable' });
     throw error;
@@ -322,11 +347,19 @@ export async function learningAction(identity, { command, domain, receipts, atte
     if (error instanceof ApiError) return unknown(reason);
     throw error;
   };
-  const recordIntent = async () => {
-    if ((await receipts.compareAndSet(identity.firebaseUid, actionId, { ...snapshot.value, intent: { at: nowMs }, updatedAt: nowMs }, snapshot.etag)) !== 'written') throw pending('lease-contended');
+  const recordIntent = async revision => {
+    if ((await receipts.compareAndSet(identity.firebaseUid, actionId, { ...snapshot.value, intent: { at: nowMs, revision }, updatedAt: nowMs }, snapshot.etag)) !== 'written') throw pending('lease-contended');
     snapshot = await receipts.readWithEtag(identity.firebaseUid, actionId);
-    if (snapshot.value?.attemptId !== attemptId || snapshot.value.intent === undefined) throw pending('lease-contended');
-    intent = true;
+    if (snapshot.value?.attemptId !== attemptId || snapshot.value.intent?.revision !== revision) throw pending('lease-contended');
+  };
+  /** Puts `landed` on the receipt before anything else can fail. If only this fails, the attempt still knows, and settles with it. */
+  const recordLanded = async () => {
+    landed = true;
+    try {
+      await receipts.compareAndSet(identity.firebaseUid, actionId, { ...snapshot.value, landed: { at: nowMs }, updatedAt: nowMs }, snapshot.etag);
+    } catch (error) { if (!(error instanceof ApiError)) throw error; }
+    snapshot = await receipts.readWithEtag(identity.firebaseUid, actionId);
+    if (snapshot.value?.attemptId !== attemptId) throw pending('lease-contended');
   };
   /** The plan item whose length bounds the session: the one being attached, else the one already linked. */
   const boundingItem = async session => {
@@ -338,30 +371,39 @@ export async function learningAction(identity, { command, domain, receipts, atte
   // 3. The learning write.
   let stored = null, changed = false;
   for (let round = 0; round < ROUNDS && !stored; round++) {
-    let plans = null, sessions = null;
-    try {
-      if (upserting || (preparing && creating)) plans = await readLearning(identity, domain, 'plans');
-      if (!upserting) sessions = await readLearning(identity, domain, 'sessions');
-    } catch (error) { return failed(error, 'observe-unavailable'); }
-    const current = upserting ? plans : sessions;
+    let current;
+    seen = null;
+    try { current = await readLearning(identity, domain, collection); }
+    catch (error) {
+      // Landed, and since then replaced by data this version cannot read: still applied, with nothing to show for it.
+      if (landed && definitive(error)) { stored = { state: null, items: [], unreadable: true }; changed = true; break; }
+      return failed(error, 'observe-unavailable');
+    }
+    seen = current;
     const node = current.state?.k?.[recordId];
-    // Proof first: whatever else changed since, this action's record or registers are there.
-    if (node && (creating || writtenBy(node, actionId) || (upserting && holdsNodeOf(node, learningPlanIdFor(actionId))))) { stored = current; changed = true; break; }
-    let document;
+    // Proof first: once landed, nothing is decided or written again, whatever else changed since.
+    if (landed || (node && (creating || writtenBy(node, actionId) || (upserting && holdsNodeOf(node, learningPlanIdFor(actionId)))))) {
+      if (!landed) await recordLanded();
+      stored = current; changed = true; break;
+    }
+    let document, revision;
     try {
+      const plans = upserting ? current : preparing && creating ? await readLearning(identity, domain, 'plans') : null;
+      const sessions = upserting ? null : current;
       const facts = { parameters, actionId, at, sourceKind: actionProvenance.sourceKind, plans, sessions, expectedRevision };
       const change = upserting ? planChange(facts)
         : preparing ? sessionChange({ ...facts, item: await boundingItem(sessions.items.find(session => session.id === recordId)) }) : outcomeChange(facts);
       if (change.noop) { stored = current; break; }
-      document = documentFor(collection, current.state, change.local, actionId);
+      ({ document, revision } = documentFor(collection, current.state, change.local, actionId, recordId));
     } catch (error) { return failed(error, 'observe-unavailable'); }
     if (forbidden) return refuse(forbidden); // refused, and a second look found nothing of ours
-    if (!intent) await recordIntent();
+    if (snapshot.value.intent?.revision !== revision) await recordIntent(revision);
     try {
-      // 'changed' wrote nothing. Either way the next round decides from what is stored.
-      if (await domain.putLearningIfMatch(identity, collection, { actionId, document, etag: current.etag }) === 'written') ownWrite = true;
+      // 'changed' wrote nothing. Either way the next round answers from what is stored.
+      if (await domain.putLearningIfMatch(identity, collection, { actionId, document, etag: current.etag }) === 'written') await recordLanded();
     } catch (error) {
-      if (error instanceof ApiError && error.code === 'RETRYABLE_TRANSPORT') { ownWrite = true; continue; }
+      if (landed) throw error; // the receipt store, not the write
+      if (error instanceof ApiError && error.code === 'RETRYABLE_TRANSPORT') { lostReply = true; continue; }
       if (error instanceof ApiError && error.code === 'FORBIDDEN') { forbidden = error; continue; }
       throw error;
     }
@@ -369,8 +411,11 @@ export async function learningAction(identity, { command, domain, receipts, atte
   if (!stored) return unknown('rounds-exhausted');
 
   // 4. The attachment, then the answer from what is stored.
-  const deleted = isDeleted(stored.state, recordId);
-  let result = { actionId, changed, deleted, revision: learningRevision(collection, stored.state, recordId), previousRevision: expectedRevision };
+  const revision = learningRevision(collection, stored.state, recordId);
+  const deleted = !stored.unreadable && revision === null;
+  // Changed again since this action wrote it: `revision` is then a state the caller has not read.
+  const superseded = changed && !deleted && revision !== snapshot.value.intent?.revision;
+  let result = { actionId, changed, deleted, superseded, revision, previousRevision: expectedRevision };
   if (upserting) {
     result = { ...result, planId: recordId, created: creating, added: planAdded(parameters), nextStepId: stepOf(stored.items.find(plan => plan.id === recordId))?.stepId ?? null };
   } else if (!preparing) {
@@ -380,7 +425,8 @@ export async function learningAction(identity, { command, domain, receipts, atte
     let attachment = null, readiness = null;
     try {
       if (attach) {
-        attachment = deleted ? { state: 'not_attached', target: attach.target, itemId: attach.itemId, itemRevision: null, code: 'NOT_FOUND', reason: 'learning-session-deleted' }
+        attachment = !session ? { state: 'not_attached', target: attach.target, itemId: attach.itemId, itemRevision: null,
+          ...(deleted ? { code: 'NOT_FOUND', reason: 'learning-session-deleted' } : { code: 'CONFLICT', reason: 'malformed-learning-sessions' }) }
           : await attachItem(identity, { domain, nowMs, attach, sessionId: recordId, actionId, createdAt: at });
       }
       if (session) {
@@ -389,8 +435,8 @@ export async function learningAction(identity, { command, domain, receipts, atte
         readiness = readinessOf(session, pickLinkedItem(linked, session)?.item);
       }
     } catch (error) {
-      if (error instanceof ApiError) return unknown(error.reason);
-      throw error;
+      // A plan that cannot be read, now or ever, leaves the readiness out; the session write itself is not in question.
+      if (!definitive(error)) { if (error instanceof ApiError) return unknown(error.reason); throw error; }
     }
     result = { ...result, sessionId: recordId, created: creating, readiness, attachment };
   }
