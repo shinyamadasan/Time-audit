@@ -5901,3 +5901,26 @@ acceptance coverage:
   - stale refusal, validation, bounds, attach keeping other item fields and the fence: learning-action.test.js and emulator.
   - token isolation (other account, other collection, sops, reuse): rules, mutation and emulator suites.
 untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-088 rework · 2026-12-22 · Landed, superseded, deleted and lost learning writes
+tested code: 1889679 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51158806621 (workflow_dispatch) on 1889679: success, 16/16 jobs.
+- Unit job 2,945 passed, 0 failed, 6 skipped. Worker 91/91. Rules, fence and verifier job 306 passed plus the 9 recorded superseded cases.
+- Mandatory 803/803. Startup 7/7. Acceptance 18/18. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,119: 892 passed, 227 failed, 0 outside the recorded baseline.
+the fix:
+- Matrix: append, update and outcome x deleted and superseded x acknowledged, acknowledged with a failed read-back, lost reply and
+  crash. Each answer is repeated on later retries, with the stored document and the number of writes checked. Never written twice,
+  never revived.
+- The nine new command tests all fail on the reviewed code (251a1f0). Nine single breakages of the fix are each caught.
+- Real rules, REST and the app's SDK as the second writer: learning-action-emulator.test.js 8/8.
+- The reviewer's own probes on the fix: no repeated PENDING_UNKNOWN left; 400 random interleavings, 0 bad, 0 unknown (was 7).
+local:
+- `npm test` commands in a pool: 2,952 tests, 2,951 passed, 1 skipped, 0 failed. Rules command 192/192, mutation 87/87, fence SDK 23/23,
+  both superseded judges pass, Worker 91/91, lint 0 errors, rules builder, functions-shared and www/ parity match.
+- Wider ran 1,119, 0 outside the baseline. Acceptance 18/18.
+- **Mandatory, local: 799/803, strict judge FAIL. Startup, local: 6/7.** All five cases also fail on base ded5f80 at the same
+  assertions. They were compared x12 side by side: base failed 14/96, this head 17/96. They are Focus SDK
+  takeover (base failures in the first round's comparison), Focus capture failure quota, pending-span reversed automatic clock, MF6
+  "Keep server version" and "restore longer than 15 s". The app files are byte-identical to round 1. Not fixed here (out of scope).
+untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.

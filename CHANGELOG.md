@@ -7385,3 +7385,19 @@ changed:
 release order: rules, then Functions, then the Worker (TASK-089). The app's own code is unchanged.
 tests: see TEST_REPORT.md "TASK-088". No merge, deployment, live rule change, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-088 rework · 2026-12-22 · A landed learning write always answers applied (review M2; built by Claude)
+changed:
+  - functions/src/learning-action.js: the receipt gets `landed` right after the database acknowledges the write (or the document
+    proves it), and its intent holds the revision being written. From then on every answer is applied, marked `deleted` or
+    `superseded` (new result field). A lost reply with no proof left is a final `CONFLICT`, `details.outcome: 'unproven'`. An
+    action whose every write was refused is no longer in doubt: a retry gets the exact refusal.
+  - Also fixed, same cause: a plan or collection that became unreadable after the write kept the action open; a retried session
+    create read the plans before it looked for its own session.
+  - Nit N2: a material `checkedAt` in the future is refused. N1, N3 and N4 are text corrections. No detach command, and the reads
+    of action tokens are unchanged, as instructed.
+  - Tests: nine in functions/test/learning-action.test.js, one in learning-action-emulator.test.js.
+  - DECISIONS #66, functions/README.md (receipt states), docs/CHRONASENSE_ACTION_API_V1.md §17, CODEMAP.
+unchanged: rules bytes (3969b946…, only a comment in the builder), app files, release pins, envelope, queries.
+tests: see TEST_REPORT.md "TASK-088 rework". No merge, deployment, live rule change, production or real account.
+→ status `review`; red zone, gate `approved`.
