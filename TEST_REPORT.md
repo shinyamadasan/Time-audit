@@ -5946,3 +5946,24 @@ local:
 - Browser suites were not run locally this round: no app file changed since round 2, and they ran hosted. The five intermittent local cases
   recorded in the rework entry above are unchanged.
 untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-089 · 2026-12-22 · Worker MCP learning tools and link check
+tested code: 74941fd (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51195812430 (workflow_dispatch) on 74941fd: success, 16/16 jobs, first attempt.
+- Worker 124/124. Unit job 2,959 passed, 0 failed, 6 skipped. Rules, fence and verifier job 307 passed plus the 9 recorded superseded cases.
+- Mandatory 803/803. Startup 7/7. Acceptance 18/18. Packaged release 62/62. The wider suite's job found no failure outside the baseline.
+the tools:
+- Worker tests 91 → 124: 21 in learning.test.js, 11 in reachability.test.js, 1 in grant-coexistence.test.js. Most learning tests run the
+  tools against the real Action API code over the TASK-088 store double; links are answered by a stubbed fetch.
+- The new tests found one defect before the commit: `tools/list` advertised a null scope for the learning writes. Fixed.
+- Ten single breakages (redirect not re-judged, http allowed, no redirect limit, double trailing dot, unmarked links over the limit, no GET
+  fallback, own hosts, attach without plan.write, wrong advertised scope, fewer retries) are each caught.
+- reachability.js in the real workerd runtime with a mock network: redirects, refused redirect target, loop, HEAD refused, unread 5 MB body and
+  timeout behave as in the tests. The only headers that arrive are the User-Agent, no-cache and, on a GET, Range.
+- Both Worker bundles build (dry run).
+local:
+- `npm test`, all 114 commands in a pool: 2,966 tests, 2,965 passed, 1 skipped, 0 failed. Functions 414/414. Rules command 193/193, mutation
+  87/87, fence SDK 23/23, both superseded judges pass, lint 0 errors, rules builder, functions-shared and www/ parity match.
+- Browser suites were not run locally: no app file changed, and they ran hosted.
+untested: production, a deployed Worker, a check of a real public site, a real ChatGPT or Claude client, Cloudflare's own added headers
+(from its documentation and forum). Coverage not measured.
