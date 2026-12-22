@@ -5901,3 +5901,73 @@ untested: physical devices and native sleep. Test accounts and emulator only. No
 - On f7ec977 all five held-refresh cases retained a conflict. Four reported observation-session-changed and the PC press reported break-source-changed. The five passed on the merged runtime, along with the three concurrent End controls.
 - The upgrade probe reproduced all four original conflicts on f7ec977 and cleared all four on reload with the fix, including the ping. Server entries stayed unchanged. Timer and coordinator 63/63. Runtime parity 118 files. Lint 0 errors, 173 warnings.
 - Playwright inventory 824 mandatory cases across 18 files. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for npm test, full accounting, repeated races, wider baseline, release pins and hosted checks. Real device suspension and production accounts were outside this test run.
+
+## TASK-088 · 2026-12-22 · Action API learning commands and queries
+tested code: 6d64e7d (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51139659561 (workflow_dispatch) on 6d64e7d: success, 16/16 jobs.
+- Unit job 2,936 passed, 0 failed, 6 skipped. Worker 91/91. Rules, fence and verifier job 305 passed plus the 9 recorded
+  superseded cases (4 tombstone, 5 entry SDK).
+- Mandatory 803/803. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,119: 892 passed, 227 failed, 0 outside the recorded baseline.
+local:
+- `npm test` commands run in a pool on ec3b45f: 2,943 tests, 2,941 passed, 1 skipped, 1 failed (partner-view-freshness: its pinned
+  address list lacked the new node). List extended in 6d64e7d; that file then passed 5/5. The hosted unit job ran the whole chain.
+- New emulator suite 7/7; CI's rules command 191/191; rules mutation 87/87 (was 75); fence SDK 23/23; both superseded judges
+  pass; Worker 91/91; lint 0 errors; rules builder, functions-shared and www/ parity match.
+- Startup 7/7. Cross-device acceptance 18/18. Wider 1,119 run, 0 outside the baseline (two baseline cases passed).
+- **Mandatory, local: 800/803, strict judge FAIL.** Three misses, each a manual phase or break end returning false right after the test clock
+  jumps to the exact end: G4-CV1 foreign-device Break expiry (alice), Focus SDK takeover ... phase endpoint (bob), Focus
+  integration ... full-phase endpoint (bob). These three cases x15 for both accounts, base and head side by side: ded5f80
+  failed 14/90, this head failed 8/90, at the same assertions. So the intermittent failure predates this task. Likely cause, not
+  proven: the page's own ticker ends the phase before the test's call. Not fixed here (accounting tests are out of scope).
+acceptance coverage:
+  - merge with the app as second writer, offline edits, deletion, lost reply and replay: learning-action.test.js and
+    learning-action-emulator.test.js (real SDK against the emulator).
+  - stale refusal, validation, bounds, attach keeping other item fields and the fence: learning-action.test.js and emulator.
+  - token isolation (other account, other collection, sops, reuse): rules, mutation and emulator suites.
+untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-088 rework · 2026-12-22 · Landed, superseded, deleted and lost learning writes
+tested code: 1889679 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51158806621 (workflow_dispatch) on 1889679: success, 16/16 jobs.
+- Unit job 2,945 passed, 0 failed, 6 skipped. Worker 91/91. Rules, fence and verifier job 306 passed plus the 9 recorded superseded cases.
+- Mandatory 803/803. Startup 7/7. Acceptance 18/18. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,119: 892 passed, 227 failed, 0 outside the recorded baseline.
+the fix:
+- Matrix: append, update and outcome x deleted and superseded x acknowledged, acknowledged with a failed read-back, lost reply and
+  crash. Each answer is repeated on later retries, with the stored document and the number of writes checked. Never written twice,
+  never revived.
+- The nine new command tests all fail on the reviewed code (251a1f0). Nine single breakages of the fix are each caught.
+- Real rules, REST and the app's SDK as the second writer: learning-action-emulator.test.js 8/8.
+- The reviewer's own probes on the fix: no repeated PENDING_UNKNOWN left; 400 random interleavings, 0 bad, 0 unknown (was 7).
+local:
+- `npm test` commands in a pool: 2,952 tests, 2,951 passed, 1 skipped, 0 failed. Rules command 192/192, mutation 87/87, fence SDK 23/23,
+  both superseded judges pass, Worker 91/91, lint 0 errors, rules builder, functions-shared and www/ parity match.
+- Wider ran 1,119, 0 outside the baseline. Acceptance 18/18.
+- **Mandatory, local: 799/803, strict judge FAIL. Startup, local: 6/7.** All five cases also fail on base ded5f80 at the same
+  assertions. They were compared x12 side by side: base failed 14/96, this head 17/96. They are Focus SDK
+  takeover (base failures in the first round's comparison), Focus capture failure quota, pending-span reversed automatic clock, MF6
+  "Keep server version" and "restore longer than 15 s". The app files are byte-identical to round 1. Not fixed here (out of scope).
+untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-088 round 3 · 2026-12-22 · Refused reads after a learning write
+tested code: 15e57a8 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51182074450 (workflow_dispatch) on 15e57a8: success, 16/16 jobs, first attempt.
+- Unit job 2,959 passed, 0 failed, 6 skipped. Worker 91/91. Rules, fence and verifier job 307 passed plus the 9 recorded superseded cases.
+- Mandatory 803/803. Startup 7/7. Acceptance 18/18. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,119: 892 passed, 227 failed, 0 outside the recorded baseline.
+the fix:
+- On 1889679, 11 of the 44 command tests fail: the 8 cases of (a), (b), (c) and the sweep. The other three new ones pass there: they guard
+  kept behaviour and nits N1 and N2. With the reviewer's two-line prototype, (c) and the sweep still fail.
+- 19 single breakages of the current code, N1 and N2 included, are each caught.
+- The sweep refuses each read in turn, for 7 command shapes and 5 faults, on the first attempt or the retry. The final answer always matches
+  what is stored, including the item link.
+- The reviewer's fault model with a refused-read fault added: 60,990 single-fault scenarios, one flag, the probe's own measuring error
+  already traced in the recheck; 25,366 random multi-fault runs and the overlap probe, 0 violations.
+- Real rules, REST and a refused token on the retry: learning-action-emulator.test.js 9/9.
+local:
+- `npm test` commands in a pool: 2,966 tests, 2,965 passed, 1 skipped, 0 failed. Functions 414/414. Rules command 193/193, mutation 87/87,
+  fence SDK 23/23, both superseded judges pass, Worker 91/91, lint 0 errors, rules builder, functions-shared and www/ parity match.
+- Browser suites were not run locally this round: no app file changed since round 2, and they ran hosted. The five intermittent local cases
+  recorded in the rework entry above are unchanged.
+untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.

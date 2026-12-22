@@ -280,3 +280,66 @@ UTF-8 bytes of the exact JSON payload `index.js` sends. A complete result that d
   the API (`DOMAIN_LIMIT`); pagination/filtering would be a separate contract change.
 - **Command route on the deployed URL:** `/v1/command` is tested locally and signed by the Worker. Verify the
   deployed Function URL forwards that exact path before enabling the write tool in production.
+
+## Learning Plans and sessions (TASK-088)
+
+> Local candidate only (red zone, `approved` gate). Nothing here deploys the Function, the Worker tools (TASK-089), the
+> OAuth scope or the rules. Without the TASK-088 rules every learning command is refused by the database.
+
+The data are the app's own sync documents, `uid_<uid>/learning/{plans,sessions}` (DECISIONS #62, #64). How a server write
+merges with the app, and why, is DECISIONS #66.
+
+### Commands (`/v1/command`, scope `chronasense:learning.write`)
+
+| Kind | Parameters | `expectedRevision` |
+|---|---|---|
+| `learning_plan_upsert` | new: `{ title, description?, phases?: [{ title, lessons?: [{ title, steps?: [{ title }] }] }] }` | `null` |
+| | append: `{ planId, phases: [{ phaseId \| title, lessons: [{ lessonId \| title, steps: [{ title }] }] }] }`. An existing phase or lesson is named by its id alone and must receive something new | the plan's `lrn1:` |
+| `learning_session_prepare` | new: `{ planId, stepId, …content, attach? }` | `null` |
+| | change: `{ sessionId, …content, attach? }`; an absent field is unchanged | the session's `lrn1:` |
+| `learning_session_record_outcome` | `{ sessionId, outcome: { gaps, summary?, difficulties?, evidence? } }`; `gaps` is required and may be `[]` | the session's `lrn1:` |
+
+`content`: `objectives`, `prerequisites`, `tools`, `exercises`, `verification`, `recall` (lists of text),
+`materials` (`{ title, url?, kind?, access?: open \| login \| offline, checkedAt?, reachable? }`; `reachable: true` needs `url` and
+`checkedAt`), `timebox` (`{ learn?, do?, verify?, teach? }` minutes), `expectedOutcome`.
+`attach`: `{ target: { store: calendar \| legacy, id }, itemId, itemRevision }`; it also needs `chronasense:plan.write`.
+
+Limits: titles 300 characters, other text 2,048, lists 64 (outcome lists 20), 300 new nodes per upsert, 720 minutes, 40 KiB per
+session, 14 KiB per outcome.
+
+Results (ids, counts and tokens only, never learning text), all with `{ actionId, changed, deleted, superseded, revision,
+previousRevision, idempotentReplay }`. `deleted: true`: the change was saved and the record was deleted since (`revision: null`).
+`superseded: true`: the change was saved and the record changed again since, so read it before building on `revision`
+(`null` if the stored data can no longer be read here).
+- upsert: `planId`, `created`, `added: { phases, lessons, steps }`, `nextStepId`.
+- prepare: `sessionId`, `created`, `readiness: { status, reasons }` (`null` if the session or a linked plan cannot be read any more), `attachment` (`null`, or `{ state: attached \| not_attached,
+  target, itemId, itemRevision, code, reason }`).
+- outcome: `sessionId`, `gapCount`.
+
+| Outcome | Response |
+|---|---|
+| Same `actionId` + same command, applied | the stored result, `idempotentReplay: true` |
+| Same `actionId`, different command | `IDEMPOTENCY_CONFLICT` |
+| Plan, phase, lesson, step, session or item missing or deleted | `NOT_FOUND` (`learning-<what>-absent` / `-deleted`, `plan-item-absent`) |
+| Changed since it was read | `STALE_REVISION`, `details.currentRevision` |
+| Session already has an outcome | `CONFLICT` (`learning-session-finished`, `learning-outcome-exists`); the identical outcome is `changed: false` |
+| Item linked to another session or SOP, or the session to another item | `CONFLICT` (`plan-item-linked`, `learning-session-attached`), nothing written |
+| Item changed after the session was stored | applied, `attachment.state: 'not_attached'` with `code` and `reason`. The session keeps a `planItemRef` that reads ignore |
+| Item's day has ended | `PAST_TARGET_IMMUTABLE` |
+| Stored data malformed or from a newer version | `CONFLICT`; never overwritten |
+| Too long, too many, too large | `DOMAIN_LIMIT`, `details` with the limit |
+| Saved, then deleted or changed by the owner, on the first call or any retry | applied, with `deleted` or `superseded` |
+| Reply lost, and nothing left that proves the write | final `CONFLICT`, `details: { outcome: 'unproven', record: present \| deleted \| absent \| unreadable, currentRevision? }`: neither saved nor not saved is claimed. Read again; if the change is still wanted, use a new `actionId` |
+| Outcome not known yet, also because a read was refused (401, 403 or a token refusal) after a write may have landed | `PENDING_UNKNOWN`: retry with the same `actionId` and parameters and a new `requestId` |
+
+Receipt states: `started` → `applied`, `rejected` (nothing was written), `conflict` (unproven), or `pending_unknown`, which a retry
+settles. `intent: { at, revision }` is stored before the action's first write, to the learning data or the plan item; `landed: { at }` right after the database acknowledged it or the
+document proved it. A receipt with `landed` can only end as `applied`.
+
+### Queries (`/v1/query`, scope `chronasense:read`; no receipt, no write)
+
+| Kind | Parameters | Result |
+|---|---|---|
+| `get_learning` | none | `plans[]` not yet finished (`revision`, step counts, `nextStep`, `nextStepSessionId`, `carriedGaps` of the plan's latest outcome), `recentOutcomes[]` (10 newest), `finishedPlans[]`, and an `…Omitted` count for each |
+| | `{ planId, phaseId? }` | `plan` with every phase, lesson and step id; `sessions[]` (20 newest). A phase that does not fit has `lessonsOmitted`: ask for it by `phaseId` |
+| `get_learning_session` | `{ sessionId }` | `session`, `revision`, `readiness` computed now, `step`, `planItem` (found by its link, so a moved or carried item resolves) |

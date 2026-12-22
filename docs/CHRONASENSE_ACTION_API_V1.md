@@ -151,7 +151,7 @@ No V1 calendar activation, Personal Day/boundary mutation, `actual_log`, arbitra
 
 ## 11. Scopes and authorization
 
-Scopes are `chronasense:read`, `chronasense:brain-dump.write`, `chronasense:plan.write` and (Execution Review Log, §16) `chronasense:review.write`. Initial Plugin authorization requests read only. Each write invocation requires OAuth scope step-up for the matching write scope; Worker verifies token scope and backend independently verifies signed normalized grants. ChatGPT interactive confirmation is UX only. Backend relies on verified scope, exact identity binding, typed validation, revisions and domain rules, never `confirmed: true`.
+Scopes are `chronasense:read`, `chronasense:brain-dump.write`, `chronasense:plan.write`, (Execution Review Log, §16) `chronasense:review.write` and (Learning, §17) `chronasense:learning.write`. Initial Plugin authorization requests read only. Each write invocation requires OAuth scope step-up for the matching write scope; Worker verifies token scope and backend independently verifies signed normalized grants. ChatGPT interactive confirmation is UX only. Backend relies on verified scope, exact identity binding, typed validation, revisions and domain rules, never `confirmed: true`.
 
 ## 12. Error contract
 
@@ -255,3 +255,18 @@ the same-id retry replays, but noisy). Ship any backend result change together w
 
 **Privacy.** Logs, receipts and errors carry codes, ids and counts only. No delete via MCP (D4); no export to Life
 Ledger or Obsidian.
+
+## 17. Learning Plans and sessions (TASK-088)
+
+Candidate, not a production claim. Commands `learning_plan_upsert`, `learning_session_prepare` and
+`learning_session_record_outcome` need `chronasense:learning.write` (an `attach` also needs `chronasense:plan.write`); queries
+`get_learning` and `get_learning_session` need `chronasense:read`. Parameters, results and errors: `functions/README.md`
+"Learning Plans and sessions". Rationale and write model: DECISIONS #66. MCP tools are TASK-089.
+
+- The backend changes the app's own sync document at `uid_<uid>/learning/{plans,sessions}` with a conditional PUT, using the app's
+  merge code. Nothing existing is renamed, reordered, completed or deleted by a command.
+- Readiness is computed by the server on every write and read. A caller cannot set it.
+- An acknowledged write is recorded on the receipt and always answers applied, marked `deleted` or `superseded` if the record
+  changed since. A lost reply that can no longer be proven is a final `CONFLICT` with `details.outcome: 'unproven'`.
+- Recording an outcome completes no step and writes no Life Ledger event.
+- Release order: rules, then Functions, then Worker.

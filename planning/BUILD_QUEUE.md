@@ -17,3 +17,7 @@
 ### BQ-086 — "End early" from the non-starting device blocks further logging there
 - source: TASK-083 independent review finding (2026-12-22) · priority: P1 · approved: 2026-12-22 (owner, "yes, build TASK-086 too")
 - build: fix the false `break-end` accounting conflict so ending a Break early from either device logs once and leaves both devices able to log. → TASK-086.
+
+### BQ-088 — Learning L2: Action API + MCP learning actions (from the approved learning plan)
+- source: learning plan L2 (approved 2026-12-11) · priority: P1 · approved: 2026-12-22 (owner, "l2 with defaults": readiness unchanged from TASK-087; no session archiving yet)
+- build: L2a server commands/queries + rules (→ TASK-088), then L2b Worker MCP tools + URL reachability check (→ TASK-089, after 088). Functions/Worker deploys need owner approval.

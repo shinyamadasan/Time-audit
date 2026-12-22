@@ -27,6 +27,8 @@ export const SHARED_FILES = Object.freeze([
   'calendar-plan-model.js', 'commitments-model.js', 'coarse-life-evidence-model.js',
   'intelligence-read-model.js', 'stale-plan-recovery-model.js', 'evidence-interpretation.js',
   'task-completion-model.js', 'partner-plan-update-model.js', 'execution-review-model.js',
+  // TASK-088: the learning collections' merge form and models (learning-sync-model.js needs sop-model.js).
+  'learning-sync-model.js', 'learning-session-model.js', 'learning-plan-model.js', 'learning-plan-next-action.js', 'sop-model.js',
 ]);
 
 const toLf = text => text.replace(/\r\n/g, '\n');

@@ -2228,3 +2228,103 @@ version" recovered 5/5 — recommend accept).
 
 Gate after recheck: `approved` (red zone) — held for the owner.
 
+
+## TASK-088 review — CHANGES REQUIRED (2026-12-22, head 251a1f0)
+
+Reviewers: a Codex session (independent; terminated by its provider's content filter part-way — partial report
+REVIEW_REPORT.md) and a fresh claudeAccount2 session that verified its leads and finished the review
+(D:/ChronaSenseQualificationEvidence/20261222-review-088/REVIEW_REPORT_FINAL.md; prototype
+final/prototype-ack-fix.diff). Neither built the change. Merge logic, rules, account isolation, readiness and attach
+are sound; no probe lost, duplicated or revived data. npm test 2942/0, functions 391/391, worker 91/91, rules
+emulator 191/191, mutation 87/87, CI 16/16 on 6d64e7d.
+
+### Must-fix
+
+- **M2 — an acknowledged write can answer `PENDING_UNKNOWN` (503) forever.** When the app deletes the record or a
+  later edit replaces everything the action wrote, session updates and outcomes (and plan appends on deletion) retry
+  into permanent PENDING_UNKNOWN; an action that never wrote can get stuck the same way. Contradicts DECISIONS #66
+  and the Execution Review precedent. **Required:** (1) once the database acknowledged the write, always answer
+  `applied` (marked `deleted`/superseded where true); (2) persist that acknowledgement on the receipt so a retry after
+  a failed later step still answers `applied`; (3) never write again or revive deleted data (keep under test);
+  (4) lost reply with no remaining proof: claim neither — a final "cannot be proven, read again" answer, or at minimum
+  correct #66/README and return a detail that the record changed; (5) tests for append, update and outcome × deleted
+  and superseded × acknowledged / acknowledged-then-failed-re-read / lost.
+
+### Owner judgement (not blocking)
+- M1 (partial report): learning action tokens inherit broad owner reads (room, executionReviews, pairCode, partner
+  shared). Not new — plan_create and execution_review tokens already have them under base rules. Recommended: a
+  separate low-priority hardening task for all action kinds.
+- Reachability check age: a year-old check still counts as ready → set a maximum age in TASK-089.
+
+### Open questions (reviewer recommendations, adopted)
+Outcome final / differing second → CONFLICT: accept. No detach command: accept for L2; L3 must add an unlink control.
+Prepare on a completed step: accept. `reachable` trusted only from the signed Worker: accept; TASK-089 sets it from
+its own probe and never as a tool parameter.
+
+Gate after recheck: `approved` (red zone: rules, auth, sync, Functions) — held for the owner.
+
+## TASK-088 recheck — CHANGES REQUIRED (2026-12-22, head 05163e2 / code 1889679)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report and probes:
+D:/ChronaSenseQualificationEvidence/20261222-recheck-088/REVIEW_REPORT.md. CI 51158806621 16/16 on 1889679. Original
+M2 fixed: 36,902 fault-injection scenarios, 0 stuck / written twice / revived / falsely `applied`. npm 2951/0 (+1 skip);
+functions 400/400; Worker 91/91; emulator 192/192; mutation 87/87; rules hash 3969b946 matches ci.yml and capability
+files; the 9 new tests fail on 251a1f0; nothing weakened. Local 799/803 flakes confirmed pre-existing on base.
+The landed-before-`landed`-stored gap is **accepted** (record ids, stale-revision checks and final outcome prevent
+duplicates).
+
+### Must-fix
+
+- **M3 (Medium) — a refused read (`FORBIDDEN`) is treated as a fact about the data.** `functions/src/learning-action.js`
+  :54 (`DEFINITIVE_REFUSALS`), :346 (`failed`), :379 (`landed && definitive(error)`), :212 (`attachItem`); the transport
+  maps any 401/403 and any token-exchange 4xx incl. 429 to `FORBIDDEN` (`functions/src/user-scoped-rtdb.js:147`).
+  (a) New in this rework: write lands, reply lost, one read refused → final `CONFLICT {outcome:'unproven'}` 8/8
+  (create plan, append, create session, outcome); a redo under a new id stores the phase twice. (b) One 403 on the
+  read-back after acknowledged prepare+attach → `applied` with false `superseded: true`, `revision: null`, item never
+  attached, wrong reason. (c) Pre-existing: `attachItem` answers final `not_attached` for an attached item after one
+  refused plan read. **Required:** once a write of this action may have landed (earlier intent, lost reply or landed),
+  a `FORBIDDEN` from a read answers `PENDING_UNKNOWN` and the retry decides; same for reads in `attachItem`. Keep: a
+  refused first read with no intent is `rejected`; malformed/newer-version data stays terminal; a refused PUT keeps its
+  second look. Reviewer prototype for (a)+(b): probes/prototype-access-refusal.diff (does not fix (c)).
+  **Tests:** the 8 cases of (a), plus (b) and (c).
+
+### Nits (fix if cheap)
+N1 test that the stored `landed` mark survives a crash (record replaced → retry `applied`); N2 assert `superseded:
+false` on a retry when nothing changed; N3 `currentRevision` on unrelated refusal after intent (optional).
+
+### Owner judgement
+Nothing new (action-token read hardening as a separate task; reachability max age in TASK-089).
+
+Gate after recheck: `approved` (red zone) — held for the owner.
+
+## TASK-088 recheck 2 — APPROVED WITH NITS (2026-12-22, head 1872b31 / code 15e57a8)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report:
+D:/ChronaSenseQualificationEvidence/20261222-recheck2-088/REVIEW_REPORT.md. CI 51182074450 16/16 on 15e57a8
+(1872b31 is records only). M3 fixed: (a) 8/8, (b) and (c) answer `PENDING_UNKNOWN` then `applied`/`attached` on
+retry; no duplicate on same-`actionId` retry; after 20 refused retries the first readable retry answers `applied`;
+genuine refusals (no intent, malformed/newer data, stale revision, refused PUT) unchanged; link-only intent consistent
+with DECISIONS #56–#60, #62, #64, #66. Fault model 150,294 single-fault (no defect from this change), 40,023 random
+multi-fault and 580 overlap runs, 0 violations. npm 2965/0 (+1 skip); functions 414/414; Worker 91/91; emulator
+193/193; mutation 87/87; 11/14 new command tests and the new emulator test fail on 1889679; 19/19 breakages caught;
+rules hash 3969b946 and pins match; no existing assertion changed.
+
+### Nits (not blocking; carry into TASK-089 tool texts)
+- N4 `functions/src/learning-action.js:347` — a link-only action can end `unproven` while the item still carries its
+  link (process dies after linking, owner then edits/deletes the session). A redo writes nothing twice.
+- N5 `functions/src/learning-action.js:447` (pre-existing) — session deleted after linking answers `not_attached` but the
+  item still names the deleted session, so a new attach is refused.
+- N3 (optional, open) — unrelated refusal after an earlier intent can answer `unproven`.
+
+### Owner judgement
+Nothing new. Open: read hardening for all action-kind tokens (separate task, owner to decide); reachability max age
+(TASK-089).
+
+### TASK-089 inputs
+Notes 1–6 in D:/ChronaSenseQualificationEvidence/20261222-recheck-088/REVIEW_REPORT.md and 7–9 in the recheck2
+report: show `superseded`/`deleted`; distinct `unproven` text, read before any new `actionId`, never auto-redo;
+`PENDING_UNKNOWN` retries keep `actionId`, bounded; `applied` ≠ attached; `reachable`/`checkedAt` only from the Worker's
+own probe; `readiness: null` = unknown; `not_attached`+`deleted` ≠ item free (read first).
+
+**Gate: `approved` (red zone — Functions, RTDB rules, auth-scoped writes).** Held for the owner: merge, then deploy
+rules → Functions → Worker, each with owner approval.

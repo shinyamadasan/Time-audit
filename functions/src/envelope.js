@@ -25,7 +25,14 @@ export const COMMAND_KINDS = Object.freeze({
   // expectedRevision null); a correction replaces it whole, fenced by the head's revision token.
   execution_review_save: Object.freeze({ scope: 'chronasense:review.write', review: true }),
   execution_review_correct: Object.freeze({ scope: 'chronasense:review.write', review: true, correction: true }),
+  // TASK-088: Learning Plans and learning sessions (DECISIONS #66). Creating has no prior state (expectedRevision null);
+  // changing an existing plan or session names the `lrn1:` revision its caller read.
+  learning_plan_upsert: Object.freeze({ scope: 'chronasense:learning.write', learning: true }),
+  learning_session_prepare: Object.freeze({ scope: 'chronasense:learning.write', learning: true }),
+  learning_session_record_outcome: Object.freeze({ scope: 'chronasense:learning.write', learning: true }),
 });
+/** A learning plan or session revision exactly as the learning reads return it (learning-query.js learningRevision). */
+const LEARNING_REVISION = /^lrn1:[A-Za-z0-9_-]{43}$/;
 /** An execution review revision token exactly as the review reads return it (execution-review-model.js REVISION_TOKEN_RE). */
 const REVIEW_REVISION = /^err1:[1-9]\d{0,2}:[A-Za-z0-9_-]{43}$/;
 /** An item revision exactly as get_plan/get_item return it (`rev1:` + base64url SHA-256). */
@@ -47,6 +54,9 @@ export const QUERY_KINDS = Object.freeze({
   get_execution_reviews: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze(['fromDate', 'toDate']) }),
   get_task_review_history: Object.freeze({ scope: 'chronasense:read',
     parameters: Object.freeze(['beforeDate', 'itemId', 'limit', 'seriesKey', 'target', 'taskKey']) }),
+  // TASK-088: Learning Plans and learning sessions (the existing read scope).
+  get_learning: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze(['phaseId', 'planId']) }),
+  get_learning_session: Object.freeze({ scope: 'chronasense:read', parameters: Object.freeze(['sessionId']) }),
 });
 const ENVELOPE_KEYS = ['contractVersion', 'kind', 'parameters', 'requestId'];
 
@@ -83,6 +93,11 @@ export function parseQueryEnvelope(rawBody, { requestId }) {
     throw invalid('Explicit fromDate and toDate (YYYY-MM-DD) are required.', 'review-date');
   }
   if (body.kind === 'get_task_review_history') taskHistoryParameters(parameters);
+  if (body.kind === 'get_learning') {
+    for (const key of ['planId', 'phaseId']) if (Object.hasOwn(parameters, key)) learningId(parameters[key], key);
+    if (Object.hasOwn(parameters, 'phaseId') && !Object.hasOwn(parameters, 'planId')) throw invalid('A phaseId is only valid with a planId.', 'learning-phase-id');
+  }
+  if (body.kind === 'get_learning_session') learningId(parameters.sessionId, 'sessionId');
   return { kind: body.kind, parameters, scope: spec.scope };
 }
 
@@ -135,11 +150,14 @@ export function parseCreateEnvelope(rawBody, { requestId, subject }) {
     || (COMMAND_KINDS[body.kind].mutation ? typeof body.expectedRevision !== 'string' || !ITEM_REVISION.test(body.expectedRevision)
       // TASK-076: a review correction names the head revision token its caller read; a save has no prior state.
       : COMMAND_KINDS[body.kind].correction ? typeof body.expectedRevision !== 'string' || !REVIEW_REVISION.test(body.expectedRevision)
-        : body.expectedRevision !== null)) {
+        // TASK-088: whether a learning command creates or changes is in its parameters; learningParameters decides.
+        : COMMAND_KINDS[body.kind].learning ? body.expectedRevision !== null && (typeof body.expectedRevision !== 'string' || !LEARNING_REVISION.test(body.expectedRevision))
+          : body.expectedRevision !== null)) {
     throw invalid('Unsupported or malformed command.', 'command-envelope');
   }
   const parameters = COMMAND_KINDS[body.kind].mutation ? planMutationParameters(body.kind, body.parameters)
     : COMMAND_KINDS[body.kind].review ? reviewParameters(body.kind, body.parameters)
+      : COMMAND_KINDS[body.kind].learning ? learningParameters(body.kind, body.parameters, body.expectedRevision)
       : body.kind === 'plan_create' ? planCreateParameters(body.parameters) : brainDumpParameters(body.parameters);
   return { contractVersion: 1, actionId: body.actionId, kind: body.kind,
     parameters, expectedRevision: body.expectedRevision, actionProvenance: actionProvenance(body, subject) };
@@ -276,6 +294,153 @@ function reviewParameters(kind, parameters) {
     if (!parameters[key] || typeof parameters[key] !== 'object' || Array.isArray(parameters[key])) throw invalid(`${key} must be an object.`, `review-${key}`);
   }
   return parameters;
+}
+
+// ── TASK-088: the learning commands ──────────────────────────────────────────────────────────────────────────────
+// Bounds sit at or inside the models' own (learning-session-model.js: 64 entries, 2048 characters, ids of 256), because the
+// model silently shortens what exceeds them: a caller's text is stored whole or refused, never cut.
+export const LEARNING_LIMITS = Object.freeze({ title: 300, text: 2048, id: 256, list: 64, outcomeList: 20, newNodes: 300, minutes: 720 });
+const LEARNING_LISTS = ['objectives', 'prerequisites', 'tools', 'exercises', 'verification', 'recall'];
+const LEARNING_PHASES = ['learn', 'do', 'verify', 'teach'];
+const SESSION_CONTENT = [...LEARNING_LISTS, 'materials', 'timebox', 'expectedOutcome'];
+const plainObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
+const learningLimit = (message, reason, limit) => new ApiError('DOMAIN_LIMIT', message, { reason, details: { limit } });
+
+/** An object with only these keys. */
+function exactObject(value, keys, what) {
+  if (!plainObject(value) || Object.keys(value).some(key => !keys.includes(key))) throw invalid(`${what} has unsupported or missing fields.`, 'learning-parameters');
+  return value;
+}
+/** Learning ids are the app's own: any non-empty string (imported plans keep theirs), never a path. */
+function learningId(value, what) {
+  if (typeof value !== 'string' || !value.trim() || value.length > LEARNING_LIMITS.id) throw invalid(`A valid ${what} is required.`, 'learning-id');
+  return value;
+}
+function learningText(value, what, limit = LEARNING_LIMITS.text) {
+  if (typeof value !== 'string' || !value.trim()) throw invalid(`${what} must be non-empty text.`, 'learning-text');
+  const text = value.trim();
+  if (text.length > limit) throw learningLimit(`${what} is limited to ${limit} characters.`, 'learning-text-limit', limit);
+  return text;
+}
+function learningList(value, what, entry, limit = LEARNING_LIMITS.list) {
+  if (!Array.isArray(value)) throw invalid(`${what} must be a list.`, 'learning-list');
+  if (value.length > limit) throw learningLimit(`${what} is limited to ${limit} entries.`, 'learning-list-limit', limit);
+  return value.map((item, index) => entry(item, `${what}[${index}]`));
+}
+
+/** @returns the normalized parameters; a change of an existing plan or session must carry a revision, a creation none. */
+function learningParameters(kind, parameters, expectedRevision) {
+  if (!plainObject(parameters)) throw invalid('Unsupported learning parameters.', 'learning-parameters');
+  const normalized = kind === 'learning_plan_upsert' ? planUpsertParameters(parameters)
+    : kind === 'learning_session_prepare' ? sessionPrepareParameters(parameters) : sessionOutcomeParameters(parameters);
+  const existing = kind === 'learning_plan_upsert' ? Object.hasOwn(normalized, 'planId') : Object.hasOwn(normalized, 'sessionId');
+  if (existing !== (expectedRevision !== null)) {
+    throw invalid(existing ? 'Changing an existing plan or session requires the revision it was read at.' : 'A new plan or session has no expectedRevision.', 'learning-expected-revision');
+  }
+  return normalized;
+}
+
+/** A new plan ({ title, description?, phases? }), or additions to an existing one ({ planId, phases }). An existing phase or
+ *  lesson is named by its id alone and only receives children, so nothing existing can be renamed, reordered or removed. */
+function planUpsertParameters(parameters) {
+  const appending = Object.hasOwn(parameters, 'planId');
+  exactObject(parameters, appending ? ['phases', 'planId'] : ['description', 'phases', 'title'], 'The learning plan');
+  const seen = new Set();
+  let created = 0;
+  const node = (value, what, idKey, childKey, child, parentExists) => {
+    const existing = !!idKey && plainObject(value) && Object.hasOwn(value, idKey);
+    exactObject(value, [existing ? idKey : 'title', ...(childKey ? [childKey] : [])], what);
+    if (existing && !parentExists) throw invalid(`${what} is inside a new entry, so it cannot name an existing ${idKey}.`, 'learning-node-id');
+    const out = existing ? { [idKey]: learningId(value[idKey], idKey) } : { title: learningText(value.title, `${what} title`, LEARNING_LIMITS.title) };
+    if (existing) {
+      const key = `${idKey}:${out[idKey]}`;
+      if (seen.has(key)) throw invalid(`${what} names the same ${idKey} twice.`, 'learning-node-id');
+      seen.add(key);
+    } else if (++created > LEARNING_LIMITS.newNodes) {
+      throw learningLimit(`One command adds at most ${LEARNING_LIMITS.newNodes} phases, lessons and steps.`, 'learning-node-limit', LEARNING_LIMITS.newNodes);
+    }
+    if (childKey) {
+      if (existing && !(Array.isArray(value[childKey]) && value[childKey].length)) throw invalid(`${what} exists already, so it needs ${childKey} to add.`, 'learning-nothing-to-add');
+      out[childKey] = learningList(value[childKey] ?? [], `${what} ${childKey}`, (item, at) => child(item, at, existing), LEARNING_LIMITS.newNodes);
+    }
+    return out;
+  };
+  const step = (value, what) => node(value, what);
+  const lesson = (value, what, parentExists) => node(value, what, 'lessonId', 'steps', step, parentExists);
+  const phase = (value, what) => node(value, what, 'phaseId', 'lessons', lesson, appending);
+  const phases = learningList(parameters.phases ?? [], 'phases', phase, LEARNING_LIMITS.newNodes);
+  if (appending) {
+    if (!phases.length) throw invalid('Name at least one phase, lesson or step to add.', 'learning-nothing-to-add');
+    return { planId: learningId(parameters.planId, 'planId'), phases };
+  }
+  return { title: learningText(parameters.title, 'title', LEARNING_LIMITS.title),
+    ...(Object.hasOwn(parameters, 'description') ? { description: learningText(parameters.description, 'description') } : {}), phases };
+}
+
+function sessionMaterial(value, what) {
+  exactObject(value, ['access', 'checkedAt', 'kind', 'reachable', 'title', 'url'], what);
+  const out = { title: learningText(value.title, `${what} title`), access: value.access ?? 'open' };
+  if (!['open', 'login', 'offline'].includes(out.access)) throw invalid(`${what} access must be open, login or offline.`, 'learning-material-access');
+  if (Object.hasOwn(value, 'kind')) out.kind = learningText(value.kind, `${what} kind`);
+  if (Object.hasOwn(value, 'url')) {
+    out.url = learningText(value.url, `${what} url`);
+    let protocol = null;
+    try { ({ protocol } = new URL(out.url)); } catch { /* not a URL */ }
+    if (protocol !== 'https:' && protocol !== 'http:') throw invalid(`${what} url must be an http(s) address.`, 'learning-material-url');
+  }
+  if (Object.hasOwn(value, 'checkedAt')) {
+    const ms = typeof value.checkedAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value.checkedAt) ? Date.parse(value.checkedAt) : NaN;
+    if (Number.isNaN(ms)) throw invalid(`${what} checkedAt must be a UTC instant.`, 'learning-material-checked-at');
+    out.checkedAt = new Date(ms).toISOString();
+  }
+  if (Object.hasOwn(value, 'reachable')) {
+    if (typeof value.reachable !== 'boolean') throw invalid(`${what} reachable must be true or false.`, 'learning-material-reachable');
+    // "Reachable" is a claim about one address at one time; without both it is not evidence of anything.
+    if (value.reachable && (!out.url || !out.checkedAt)) throw invalid(`${what} can only be reachable with its url and the time it was checked.`, 'learning-material-reachable');
+    out.reachable = value.reachable;
+  }
+  return out;
+}
+
+/** A session's prepared content. A field that is absent is unchanged on an update and empty on a new session; whether the
+ *  result is ready is never a parameter: the server computes it (computeLearningSessionReadiness). */
+function sessionPrepareParameters(parameters) {
+  const updating = Object.hasOwn(parameters, 'sessionId');
+  exactObject(parameters, [...SESSION_CONTENT, 'attach', ...(updating ? ['sessionId'] : ['planId', 'stepId'])], 'The learning session');
+  const out = updating ? { sessionId: learningId(parameters.sessionId, 'sessionId') }
+    : { planId: learningId(parameters.planId, 'planId'), stepId: learningId(parameters.stepId, 'stepId') };
+  for (const key of LEARNING_LISTS) if (Object.hasOwn(parameters, key)) out[key] = learningList(parameters[key], key, (item, what) => learningText(item, what));
+  if (Object.hasOwn(parameters, 'materials')) out.materials = learningList(parameters.materials, 'materials', sessionMaterial);
+  if (Object.hasOwn(parameters, 'timebox')) {
+    exactObject(parameters.timebox, LEARNING_PHASES, 'timebox');
+    out.timebox = Object.fromEntries(LEARNING_PHASES.map(phase => [phase, parameters.timebox[phase] ?? 0]));
+    if (Object.values(out.timebox).some(minutes => !Number.isSafeInteger(minutes) || minutes < 0)) throw invalid('timebox minutes must be whole numbers.', 'learning-timebox');
+    if (Object.values(out.timebox).reduce((sum, minutes) => sum + minutes, 0) > LEARNING_LIMITS.minutes) {
+      throw learningLimit(`A session is limited to ${LEARNING_LIMITS.minutes} minutes.`, 'learning-timebox-limit', LEARNING_LIMITS.minutes);
+    }
+  }
+  if (Object.hasOwn(parameters, 'expectedOutcome')) out.expectedOutcome = learningText(parameters.expectedOutcome, 'expectedOutcome');
+  if (Object.hasOwn(parameters, 'attach')) {
+    const { target, itemId, itemRevision } = exactObject(parameters.attach, ['itemId', 'itemRevision', 'target'], 'attach');
+    if (typeof itemId !== 'string' || !PLAN_ITEM_ID.test(itemId)) throw invalid('A stable plan item ID is required.', 'plan-item-id');
+    if (typeof itemRevision !== 'string' || !ITEM_REVISION.test(itemRevision)) throw invalid('The plan item revision it was read at is required.', 'plan-item-revision');
+    if (target?.store === 'legacy' && !validReviewDate(target.id)) throw invalid('Invalid legacy plan identity.', 'plan-target');
+    out.attach = { target: completionTarget(target), itemId, itemRevision };
+  }
+  if (updating && Object.keys(out).length === 1) throw invalid('Name at least one change.', 'learning-nothing-to-change');
+  return out;
+}
+
+/** What happened in one session. `gaps` is required, also when there are none: "nothing left open" is a statement. */
+function sessionOutcomeParameters(parameters) {
+  exactObject(parameters, ['outcome', 'sessionId'], 'The session outcome');
+  const outcome = exactObject(parameters.outcome, ['difficulties', 'evidence', 'gaps', 'summary'], 'outcome');
+  const out = {};
+  for (const key of ['gaps', 'difficulties', 'evidence']) {
+    if (key === 'gaps' || Object.hasOwn(outcome, key)) out[key] = learningList(outcome[key], `outcome.${key}`, (item, what) => learningText(item, what), LEARNING_LIMITS.outcomeList);
+  }
+  if (Object.hasOwn(outcome, 'summary')) out.summary = learningText(outcome.summary, 'outcome.summary');
+  return { sessionId: learningId(parameters.sessionId, 'sessionId'), outcome: out };
 }
 
 function brainDumpParameters(parameters) {

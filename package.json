@@ -12,7 +12,7 @@
     "test:household": "playwright test tests/household-my-day.spec.js --workers=1",
     "test:time-truth": "node --test time-truth-timezone.test.js && node --test time-truth-pc-time.test.js && node --test browser-extension/time-truth-idle.test.js",
     "test:firebase-rules": "node --test firebase-rules.test.js",
-    "test:rules-emulator": "node --test firebase-rules-emulator.test.js entry-tombstone-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js execution-review-emulator.test.js execution-review-conversation-emulator.test.js learning-sync-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js",
+    "test:rules-emulator": "node --test firebase-rules-emulator.test.js entry-tombstone-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js execution-review-emulator.test.js execution-review-conversation-emulator.test.js learning-sync-emulator.test.js learning-action-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js",
     "test:fence-sdk": "node --test brain-dump-fence-sdk.test.js entry-reliability-sdk.test.js online-planner-sdk.test.js",
     "test:rules-mutation": "node --test firebase-rules-mutation.test.js",
     "provision:rtdb-emulator": "node scripts/provision-rtdb-emulator.mjs",

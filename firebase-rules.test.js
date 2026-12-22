@@ -514,11 +514,59 @@ test('TASK-084 learning: never deleted, never another shape, collection or child
   }
 });
 
+// TASK-088 (DECISIONS #66): the backend's learning commands. `withoutLearningActions` takes exactly their clauses out.
+const LEARNING_ACTION = kind => "(auth.token.chronasenseActionId == null || (auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'learning'"
+  + ` && auth.token.chronasenseActionTarget === '${kind}' && newData.val().contains(auth.token.chronasenseActionId)`
+  + ' && (!data.exists() || !data.val().contains(auth.token.chronasenseActionId))))';
+function withoutLearningActions(built) {
+  for (const kind of ['plans', 'sessions']) {
+    const node = built.rules.$userNode.learning[kind];
+    assert.ok(node['.write'].includes(LEARNING_ACTION(kind)), kind);
+    node['.write'] = node['.write'].replace(LEARNING_ACTION(kind), 'auth.token.chronasenseActionId == null');
+    assert.equal(node['.read'], "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null"
+      + ` && auth.token.chronasenseActionKind === 'learning' && auth.token.chronasenseActionTarget === '${kind}'`);
+    delete node['.read'];
+  }
+  return built;
+}
+test('TASK-088 learning actions: one write and one read clause per collection; without them the rules are byte-identical to the released rules', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
+  // dd1408ef... = firebase.rules.json at ded5f80 (origin/main, the base of TASK-088).
+  assert.equal(createHash('sha256').update(serializeRules(withoutLearningActions(buildRules()))).digest('hex'), 'dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90');
+});
+
+test('TASK-088 learning actions: one action token writes its own collection of its own account, once, attributed, and reads only that one', () => {
+  const ACT = 'act1_0b8f1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4';
+  const doc = (kind, writer) => `{"v":1,"c":"${kind}","s":{"k":{"p":{"f":{"title":["x",0,"${writer}"]}}}}}`;
+  const as = (target, { uid = 'alice_uid', kind = 'learning' } = {}) => ({ uid, token: { chronasenseActionId: ACT, chronasenseActionKind: kind, chronasenseActionTarget: target } });
+  const data = { ...LINKED, uid_alice_uid: { ...LINKED.uid_alice_uid, learning: { plans: doc('plans', 'phone') } } };
+  const at = kind => `/uid_alice_uid/learning/${kind}`;
+  assert.equal(canWrite(data, as('plans'), at('plans'), doc('plans', ACT)), true, 'over an existing document');
+  assert.equal(canWrite(data, as('sessions'), at('sessions'), doc('sessions', ACT)), true, 'the first document of a collection');
+  for (const [who, kind, value, why] of [
+    [as('sessions'), 'plans', doc('plans', ACT), 'another collection'], [as('sops'), 'sops', doc('sops', ACT), 'SOPs have no action path'],
+    [as('plans', { uid: 'bob_uid' }), 'plans', doc('plans', ACT), 'the linked partner'], [as('plans', { uid: 'carol_uid' }), 'plans', doc('plans', ACT), 'another account'],
+    [as('plans', { kind: 'execution_review' }), 'plans', doc('plans', ACT), 'another action kind'], [as('plans'), 'plans', doc('plans', 'phone'), 'unattributed'],
+    [as('plans'), 'plans', null, 'a delete'], [as('plans'), 'plans', doc('sessions', ACT), 'another shape']]) {
+    assert.equal(canWrite(data, who, at(kind), value), false, why);
+  }
+  const landed = { uid_alice_uid: { learning: { plans: doc('plans', ACT) } } };
+  assert.equal(canWrite(landed, as('plans'), at('plans'), doc('plans', ACT)), false, 'a second write by the same action');
+  assert.equal(canWrite(landed, A, at('plans'), doc('plans', 'phone')), true, 'the app is not limited by it');
+  // A conditional write needs read access to its path (RTDB REST), and only to that.
+  assert.equal(canRead(data, as('plans'), at('plans')), true);
+  for (const [who, path] of [[as('plans'), at('sessions')], [as('plans'), at('sops')], [as('sops'), at('sops')], [as('plans'), '/uid_alice_uid/learning'], [as('plans', { uid: 'bob_uid' }), at('plans')],
+    [as('plans', { kind: 'plan_create' }), at('plans')]]) assert.equal(canRead(data, who, path), false, `${who.uid} ${path}`);
+  // Nothing outside its own collection, in the room or beside it.
+  for (const path of ['/uid_alice_uid/learning', '/uid_alice_uid/shared', '/rooms/uid_alice_uid/calendarPlans', '/rooms/uid_alice_uid/entries/e_1']) assert.equal(canWrite(data, as('plans'), path, doc('plans', ACT)), false, path);
+});
+
 test('TASK-087 sessions are the only rules addition and inherit all L0 bounds', async () => {
   const { createHash } = await import('node:crypto');
   const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
   const built = buildRules();
-  const learning = built.rules.$userNode.learning;
+  const learning = withoutLearningActions(built).rules.$userNode.learning;
   assert.deepEqual(learning.sessions, JSON.parse(JSON.stringify(learning.plans).replaceAll('plans', 'sessions')));
   delete learning.sessions;
   assert.equal(createHash('sha256').update(serializeRules(built)).digest('hex'), '35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250');

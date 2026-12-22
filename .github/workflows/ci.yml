@@ -175,10 +175,13 @@ env:
   # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
   # TASK-087 adds learning/sessions only. Rules 35cd2b25... -> dd1408ef..., paired with accounting-capability.js.
   # Browser generation 20261222-task087. Bundle is www/ with Capacitor's two empty Cordova files.
+  # TASK-088: the learning action token (one write and one read clause on learning/plans and learning/sessions). Rules
+  # dd1408ef... -> 3969b946...; the only served bytes that change are the paired constant in accounting-capability.js
+  # (root and www/). Was web c2eeee51..., bundle d98cfd4d... at ded5f80. No ?v= change: the constant is not compared at runtime.
   # TASK-086 combines the above with the End early changes in index.html and timer-command.js.
-  RELEASE_WEB_TREE: 7c857a5b9385d89af6f0cf1384cd417a615facb055b82a958e601211ccb62b13
-  RELEASE_BUNDLE_TREE: 9b81d9ab531e1c95bbf44eb1a498a0fd316eb3c6ca37595929d3d78268b04257
-  RELEASE_RULES_SHA256: dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90
+  RELEASE_WEB_TREE: cd3e8f6df3fef594af0f30731e7b51e1ae5686ee967217d1b98e5ff98e20a6c7
+  RELEASE_BUNDLE_TREE: 18639cfc7e9da8d1c647a5aed98ff4551492519a899c41d5aae7c975d25dfb60
+  RELEASE_RULES_SHA256: 3969b94649ef299a1fe5734679eeb1c39e404f39b6322f81256fd0c23d086193
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
@@ -230,7 +233,7 @@ jobs:
       - name: Worker dependencies (the conversational execution-review e2e drives the real Worker MCP handler)
         run: npm ci --prefix workers/chronasense-conversational-bridge
       - name: Rules emulator suites and installed-rules verifier
-        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js execution-review-emulator.test.js execution-review-conversation-emulator.test.js learning-sync-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
+        run: node --test firebase-rules-emulator.test.js task-completion-emulator.test.js nudge-rules-emulator.test.js partner-plan-update-emulator.test.js execution-review-emulator.test.js execution-review-conversation-emulator.test.js learning-sync-emulator.test.js learning-action-emulator.test.js time-ack.test.js scripts/verify-installed-rules.test.js
       - name: Tombstone rules suite (4 superseded tests reported, not blocking)
         run: node scripts/ci-node-superseded.mjs entry-tombstone-rules-emulator.test.js
       - name: Real-SDK fence suites

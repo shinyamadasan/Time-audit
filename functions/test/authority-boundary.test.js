@@ -246,3 +246,12 @@ test('TASK-076 AT14: review code imports no plan writer and calls only review re
   assert.match(patchBody, /executionReviewUrl\(identity, \[\], idToken\)/);
   assert.doesNotMatch(patchBody, /rooms\//);
 });
+
+test('TASK-088: learning code reads and writes only the learning documents and the one plan item it attaches; no Life Ledger, no timer', () => {
+  const calls = file => [...new Set([...source(file).matchAll(/\bdomain\.([A-Za-z]+)\(/g)].map(match => match[1]))].sort();
+  assert.deepEqual(calls('learning-query.js'), ['readLearningWithEtag'], 'a read never writes');
+  assert.deepEqual(calls('learning-action.js'), ['putLearningIfMatch', 'readCalendarPlanWithEtag']);
+  // The item write goes through the same conditional writer as every other plan command.
+  assert.deepEqual([...source('learning-action.js').matchAll(/import \{([^}]*)\} from '\.\/plan-mutation-action\.js'/g)].map(match => match[1].trim()), ['readPhysical, wireForm, withoutLock, writePhysical']);
+  for (const file of ['learning-query.js', 'learning-action.js']) assert.doesNotMatch(source(file).replace(/\/\/.*$/gm, ''), /life-?ledger|completeStep|timer|accounting/i, file);
+});

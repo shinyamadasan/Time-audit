@@ -30,21 +30,24 @@ export const MAX_SOURCE_BODY_BYTES = 1024 * 1024;
 
 const transport = reason => new ApiError('RETRYABLE_TRANSPORT', 'ChronaSense data is temporarily unavailable.', { reason });
 const denied = reason => new ApiError('FORBIDDEN', 'ChronaSense account access was refused.', { reason });
-const sourceTooLarge = () => new ApiError('DOMAIN_LIMIT', 'The complete source collection exceeds the 1 MiB read limit; no partial result is returned.',
-  { reason: 'source-too-large', details: { limitBytes: MAX_SOURCE_BODY_BYTES } });
+/** TASK-088: a learning document is one string of at most 2,000,000 characters (the rules' own bound), at most 3 UTF-8 bytes
+ *  each: a document the app may legally store must stay readable, so this ONE node has its own cap. */
+export const MAX_LEARNING_BODY_BYTES = 8 * 1024 * 1024;
+const sourceTooLarge = limitBytes => new ApiError('DOMAIN_LIMIT', `The complete source collection exceeds the ${limitBytes / 1024 / 1024} MiB read limit; no partial result is returned.`,
+  { reason: 'source-too-large', details: { limitBytes } });
 
-async function boundedSourceJson(response) {
+async function boundedSourceJson(response, limitBytes = MAX_SOURCE_BODY_BYTES) {
   const reader = response.body?.getReader();
   if (!reader) throw transport('domain-read-body');
-  const bytes = new Uint8Array(MAX_SOURCE_BODY_BYTES);
+  const bytes = new Uint8Array(limitBytes);
   let length = 0;
   try {
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
-      if (length + value.length > MAX_SOURCE_BODY_BYTES) {
+      if (length + value.length > limitBytes) {
         void reader.cancel().catch(() => {});
-        throw sourceTooLarge();
+        throw sourceTooLarge(limitBytes);
       }
       bytes.set(value, length);
       length += value.length;
@@ -99,8 +102,13 @@ function actionClaims(actionId, plan) {
   // TASK-076: the ONE atomic multi-path write of one execution review revision. The rules let this token write only
   // uid_<uid>/executionReviews/** for exactly this waking-day date (DECISIONS #57/#58).
   if (plan.kind === 'execution_review') return { chronasenseActionId: actionId, chronasenseActionKind: 'execution_review', chronasenseActionTarget: plan.target };
+  // TASK-088: the ONE write of one learning command to ONE learning collection (DECISIONS #66).
+  if (plan.kind === 'learning') return { chronasenseActionId: actionId, chronasenseActionKind: 'learning', chronasenseActionTarget: plan.target };
   return { chronasenseActionId: actionId, chronasenseActionKind: 'plan_create', chronasenseActionTarget: plan.target };
 }
+/** TASK-088: the learning collections the Action API may name. SOPs are not one of them. */
+const learningKind = value => value === 'plans' || value === 'sessions';
+const validLearningPlan = plan => plan.kind === 'learning' && learningKind(plan.target) && Object.keys(plan).sort().join(',') === 'kind,target';
 const validMovePlan = plan => plan.kind === 'plan_move' && calendarPlanKey(plan.source) && plan.source !== plan.target
   && isActionPlanItemId(plan.item) && Object.keys(plan).sort().join(',') === 'item,kind,source,target';
 const validReviewPlan = plan => plan.kind === 'execution_review' && reviewDateKey(plan.target) && Object.keys(plan).sort().join(',') === 'kind,target';
@@ -115,7 +123,7 @@ export function createIdTokenProvider({ authAdmin, webApiKey, fetch: fetchImpl =
     async getIdToken(firebaseUid, actionId, plan) {
       if (!validFirebaseUid(firebaseUid)) throw denied('invalid-uid');
       if (actionId !== undefined && (typeof actionId !== 'string' || !ACTION_ID.test(actionId))) throw denied('invalid-action-id');
-      if (plan !== undefined && (actionId === undefined || !plan || (plan.kind === 'execution_review' ? !validReviewPlan(plan)
+      if (plan !== undefined && (actionId === undefined || !plan || (plan.kind === 'execution_review' ? !validReviewPlan(plan) : plan.kind === 'learning' ? !validLearningPlan(plan)
         : !calendarPlanKey(plan.target) || (plan.kind !== undefined && !validMovePlan(plan))))) throw denied('invalid-action-target');
       const claimsWanted = actionId ? actionClaims(actionId, plan) : undefined;
       let user;
@@ -303,6 +311,17 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
     url.searchParams.set('auth', idToken);
     return url;
   }
+  /** TASK-088: ONE of the caller's own learning documents, `uid_<uid>/learning/{plans,sessions}`, derived only from the bound
+   *  UID. Never the parent node, never `sops`, never another account's node. */
+  function learningUrl(identity, kind, idToken) {
+    if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}` || !learningKind(kind)) {
+      throw new AuthorityBoundaryViolation('learning address is not derived from the bound UID and a learning collection');
+    }
+    const url = new URL(`${databaseUrl}/uid_${identity.firebaseUid}/learning/${kind}.json`);
+    if (namespace) url.searchParams.set('ns', namespace);
+    url.searchParams.set('auth', idToken);
+    return url;
+  }
   /** TASK-076: the app's own Day Review for one date (`rooms/uid_<uid>/reviews/<date>`), read-only, exact child only. */
   function appDayReviewUrl(identity, date, idToken) {
     if (!validFirebaseUid(identity?.firebaseUid) || identity.roomId !== `uid_${identity.firebaseUid}` || !reviewDateKey(date)) {
@@ -329,7 +348,7 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
   const validRange = range => [range?.startAt, range?.endAt].every(value => value === undefined || reviewDateKey(value))
     && (range?.limitToLast === undefined || (Number.isSafeInteger(range.limitToLast) && range.limitToLast >= 1 && range.limitToLast <= 32));
   /** An ordinary-owner GET with its ETag (value null = authoritatively absent). */
-  async function readWithEtag(url, label) {
+  async function readWithEtag(url, label, limitBytes) {
     let response;
     try { response = await fetchImpl(url, { method: 'GET', headers: { 'X-Firebase-ETag': 'true' }, signal: AbortSignal.timeout(timeoutMs) }); }
     catch { throw transport(`domain-${label}-read-network`); }
@@ -337,7 +356,7 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
     if (response.status !== 200) throw transport(`domain-${label}-read-${response.status}`);
     const etag = response.headers.get('ETag');
     if (!etag) throw transport(`domain-${label}-etag-missing`);
-    return { value: await boundedSourceJson(response), etag };
+    return { value: await boundedSourceJson(response, limitBytes), etag };
   }
   /** An ordinary-owner PUT conditional on `etag`, through the unchanged rules. @returns {Promise<'written'|'changed'>} */
   async function putIfMatch(url, record, etag, label) {
@@ -659,6 +678,24 @@ export function createUserScopedRtdb({ databaseUrl, namespace, fetch: fetchImpl 
       if (response.status === 200) return 'written';
       if (response.status === 401 || response.status === 403) throw denied(`domain-review-write-${response.status}`);
       throw transport(`domain-review-write-${response.status}`);
+    },
+    /** TASK-088: one learning document (the app's own sync string, value null = nothing stored) and its ETag, as the
+     *  ordinary owner (no action claim). */
+    async readLearningWithEtag(identity, kind) {
+      const idToken = await idTokens.getIdToken(identity.firebaseUid);
+      return readWithEtag(learningUrl(identity, kind, idToken), 'learning', MAX_LEARNING_BODY_BYTES);
+    },
+    /** TASK-088: ONE compare-and-set of one learning document, conditional on the exact string it was merged from ('null_etag'
+     *  = nothing stored yet), with a token whose claims name this action, the learning kind and this ONE collection. The app's
+     *  own transaction is conditional in the same way, so whichever commits second re-reads and merges.
+     *  @returns {Promise<'written'|'changed'>} */
+    async putLearningIfMatch(identity, kind, { actionId, document, etag }) {
+      if (typeof actionId !== 'string' || !ACTION_ID.test(actionId) || !learningKind(kind) || typeof etag !== 'string' || !etag
+        || typeof document !== 'string' || !document.startsWith(`{"v":1,"c":"${kind}",`) || !document.includes(actionId)) {
+        throw new AuthorityBoundaryViolation('a learning write is one versioned learning document, attributed to its action, and the ETag it was merged from');
+      }
+      const idToken = await idTokens.getIdToken(identity.firebaseUid, actionId, { kind: 'learning', target: kind });
+      return putIfMatch(learningUrl(identity, kind, idToken), document, etag, 'learning');
     },
     /** TASK-076 (D5): the app's own Day Review for one date, read-only (null = none). Never written by the Action API. */
     async readAppDayReview(identity, date) {

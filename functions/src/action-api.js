@@ -22,6 +22,8 @@ import { createPlanAction } from './plan-create-action.js';
 import { mutatePlanAction } from './plan-mutation-action.js';
 import { executionReviewAction } from './execution-review-action.js';
 import { getExecutionReview, getExecutionReviews, getTaskReviewHistory } from './execution-review-query.js';
+import { learningAction } from './learning-action.js';
+import { getLearning, getLearningSession } from './learning-query.js';
 import { PLAN_REFRESH_KINDS, REFRESH_BUDGET_MS, refreshPartnerPlanUpdateWithin } from './partner-plan-update.js';
 import { withRequestTokenScope } from './user-scoped-rtdb.js';
 import { getToday, getPlan, getItem, getIntelligence } from './read-queries.js';
@@ -38,12 +40,19 @@ export const MAX_RESPONSE_BYTES = MAX_BODY_BYTES;
 const QUERIES = Object.freeze({ get_brain_dump: getBrainDump, get_today: getToday, get_plan: getPlan,
   get_item: getItem, get_intelligence: getIntelligence,
   // TASK-076: the Execution Review Log reads (execution-review-query.js).
-  get_execution_review: getExecutionReview, get_execution_reviews: getExecutionReviews, get_task_review_history: getTaskReviewHistory });
+  get_execution_review: getExecutionReview, get_execution_reviews: getExecutionReviews, get_task_review_history: getTaskReviewHistory,
+  // TASK-088: Learning Plans and learning sessions (learning-query.js).
+  get_learning: getLearning, get_learning_session: getLearningSession });
 /** Each command kind has its own write scope (COMMAND_KINDS) and its own guarded create or item mutation. */
 const COMMANDS = Object.freeze({ brain_dump_add: createBrainDumpAction, plan_create: createPlanAction,
   plan_set_completion: mutatePlanAction, plan_edit: mutatePlanAction, plan_move: mutatePlanAction, plan_delete: mutatePlanAction,
   // TASK-076: the Execution Review Log writes (execution-review-action.js). Not plan commands: no partner refresh.
-  execution_review_save: executionReviewAction, execution_review_correct: executionReviewAction });
+  execution_review_save: executionReviewAction, execution_review_correct: executionReviewAction,
+  // TASK-088: Learning Plans and learning sessions (learning-action.js). A session attached to a plan item changes nothing a
+  // partner sees (title, time, completion), so there is no partner refresh.
+  learning_plan_upsert: learningAction, learning_session_prepare: learningAction, learning_session_record_outcome: learningAction });
+
+const LEARNING_KINDS = Object.freeze([...Object.keys(QUERIES), ...Object.keys(COMMANDS)].filter(kind => kind.includes('learning')));
 
 /**
  * @param {{keys:Map<string,Uint8Array>, owner:{ownerSubject:string, ownerFirebaseUid:string, secondSubject?:string, secondFirebaseUid?:string},
@@ -76,6 +85,8 @@ export function createActionApiHandler({ keys, owner, nonces, receipts, domain, 
       // TASK-067: a plan command and its partner refresh run as ONE token scope (user-scoped-rtdb.js
       // withRequestTokenScope), so the ordinary owner token is minted once for both, not once per read.
       const refreshes = isCommand && PLAN_REFRESH_KINDS.includes(query.kind);
+      // TASK-088: a learning request makes several ordinary-owner reads, so it is one token scope as well.
+      const oneTokenScope = refreshes || LEARNING_KINDS.includes(query.kind);
       const execute = async () => {
         const outcome = isCommand
           ? await COMMANDS[query.kind](identity, { command: query, domain, receipts, attemptId: requestId, nowMs })
@@ -91,7 +102,7 @@ export function createActionApiHandler({ keys, owner, nonces, receipts, domain, 
         }
         return outcome;
       };
-      const { result, authority } = refreshes ? await tokenScope(execute) : await execute();
+      const { result, authority } = oneTokenScope ? await tokenScope(execute) : await execute();
       const body = { contractVersion: 1, requestId, kind: query.kind, result, authority };
       const payload = JSON.stringify(body);
       // §5: every API body is at most 64 KiB, measured in UTF-8 bytes of exactly what is sent. A complete result

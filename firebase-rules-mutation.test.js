@@ -49,6 +49,13 @@ const tamper = (patch, head, edit) => {
 
 const learningPath = kind => 'uid_alice/learning/' + kind;
 const learningDoc = kind => JSON.stringify({ v: 1, c: kind, s: {} });
+/** A document holding one register written by `writer` (a learning command writes its action id there). */
+const learningDocBy = (kind, writer = ACTION_A, title = 'x') => JSON.stringify({ v: 1, c: kind, s: { k: { p: { f: { title: [title, 0, writer] } } } } });
+async function readsLearning(db, kind, auth) {
+  await db.seed(learningPath(kind), learningDoc(kind));
+  return (await fetch(`${emulator.base}/${learningPath(kind)}.json?ns=${db.name}&auth=${auth}`)).status === 200;
+}
+const learningActionToken = (target, { kind = 'learning', uid = 'alice' } = {}) => planActionToken(ACTION_A, { target, kind, uid });
 
 let emulator;
 test.before(async () => { emulator = await startEmulator(); });
@@ -273,14 +280,27 @@ const ATTACKS = {
   },
   // TASK-084 Learning Plans and SOPs (DECISIONS #62).
   async learningOwnerRead(db, kind) {
-    await db.seed(learningPath(kind), learningDoc(kind));
-    return (await fetch(`${emulator.base}/${learningPath(kind)}.json?ns=${db.name}&auth=${MALLORY}`)).status === 200;
+    // Another account's ordinary token, and (TASK-088) another account's learning action token.
+    const reads = await Promise.all([MALLORY, learningActionToken(kind, { uid: 'mallory' })].map(auth => readsLearning(db, kind, auth)));
+    assert.equal(reads[0], reads[1]);
+    return reads[0];
   },
-  async learningOwnerWrite(db, kind) { return db.write(learningPath(kind), learningDoc(kind), MALLORY); },
+  async learningOwnerWrite(db, kind) {
+    const writes = [await db.write(learningPath(kind), learningDoc(kind), MALLORY), await db.write(learningPath(kind), learningDocBy(kind), learningActionToken(kind, { uid: 'mallory' }))];
+    assert.equal(writes[0], writes[1]);
+    return writes[0];
+  },
   async learningNormalToken(db, kind) { return db.write(learningPath(kind), learningDoc(kind), planActionToken()); },
   async learningNoDelete(db, kind) { await db.seed(learningPath(kind), learningDoc(kind)); return db.write(learningPath(kind), null); },
   async learningShape(db, kind) { return db.write(learningPath(kind), learningDoc(kind).replace('"v":1', '"v":2')); },
   async learningSizeBound(db, kind) { return db.write(learningPath(kind), learningDoc(kind).padEnd(2_000_001, ' ')); },
+  // TASK-088 the backend's learning commands (DECISIONS #66). Each attack is otherwise the exact write a command makes.
+  async learningActionKind(db, kind) { return db.write(learningPath(kind), learningDocBy(kind), learningActionToken(kind, { kind: 'plan_create' })); },
+  async learningActionTarget(db, kind) { return db.write(learningPath(kind), learningDocBy(kind), learningActionToken(kind === 'plans' ? 'sessions' : 'plans')); },
+  async learningActionAttributed(db, kind) { return db.write(learningPath(kind), learningDocBy(kind, ACTION_B), learningActionToken(kind)); },
+  async learningActionReadKind(db, kind) { return readsLearning(db, kind, learningActionToken(kind, { kind: 'plan_create' })); },
+  async learningActionReadTarget(db, kind) { return readsLearning(db, kind, learningActionToken(kind === 'plans' ? 'sessions' : 'plans')); },
+  async learningActionOnce(db, kind) { await db.seed(learningPath(kind), learningDocBy(kind)); return db.write(learningPath(kind), learningDocBy(kind, ACTION_A, 'again'), learningActionToken(kind)); },
 };
 
 // MF-1 (TASK-075 rework): the immutable revision copy has the head's closed, bounded shape. Each attack leaves the head a
