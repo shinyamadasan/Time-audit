@@ -2174,3 +2174,37 @@ Prepare on a completed step: accept. `reachable` trusted only from the signed Wo
 its own probe and never as a tool parameter.
 
 Gate after recheck: `approved` (red zone: rules, auth, sync, Functions) — held for the owner.
+
+## TASK-088 recheck — CHANGES REQUIRED (2026-12-22, head 05163e2 / code 1889679)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report and probes:
+D:/ChronaSenseQualificationEvidence/20261222-recheck-088/REVIEW_REPORT.md. CI 51158806621 16/16 on 1889679. Original
+M2 fixed: 36,902 fault-injection scenarios, 0 stuck / written twice / revived / falsely `applied`. npm 2951/0 (+1 skip);
+functions 400/400; Worker 91/91; emulator 192/192; mutation 87/87; rules hash 3969b946 matches ci.yml and capability
+files; the 9 new tests fail on 251a1f0; nothing weakened. Local 799/803 flakes confirmed pre-existing on base.
+The landed-before-`landed`-stored gap is **accepted** (record ids, stale-revision checks and final outcome prevent
+duplicates).
+
+### Must-fix
+
+- **M3 (Medium) — a refused read (`FORBIDDEN`) is treated as a fact about the data.** `functions/src/learning-action.js`
+  :54 (`DEFINITIVE_REFUSALS`), :346 (`failed`), :379 (`landed && definitive(error)`), :212 (`attachItem`); the transport
+  maps any 401/403 and any token-exchange 4xx incl. 429 to `FORBIDDEN` (`functions/src/user-scoped-rtdb.js:147`).
+  (a) New in this rework: write lands, reply lost, one read refused → final `CONFLICT {outcome:'unproven'}` 8/8
+  (create plan, append, create session, outcome); a redo under a new id stores the phase twice. (b) One 403 on the
+  read-back after acknowledged prepare+attach → `applied` with false `superseded: true`, `revision: null`, item never
+  attached, wrong reason. (c) Pre-existing: `attachItem` answers final `not_attached` for an attached item after one
+  refused plan read. **Required:** once a write of this action may have landed (earlier intent, lost reply or landed),
+  a `FORBIDDEN` from a read answers `PENDING_UNKNOWN` and the retry decides; same for reads in `attachItem`. Keep: a
+  refused first read with no intent is `rejected`; malformed/newer-version data stays terminal; a refused PUT keeps its
+  second look. Reviewer prototype for (a)+(b): probes/prototype-access-refusal.diff (does not fix (c)).
+  **Tests:** the 8 cases of (a), plus (b) and (c).
+
+### Nits (fix if cheap)
+N1 test that the stored `landed` mark survives a crash (record replaced → retry `applied`); N2 assert `superseded:
+false` on a retry when nothing changed; N3 `currentRevision` on unrelated refusal after intent (optional).
+
+### Owner judgement
+Nothing new (action-token read hardening as a separate task; reachability max age in TASK-089).
+
+Gate after recheck: `approved` (red zone) — held for the owner.
