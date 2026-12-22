@@ -47,8 +47,8 @@ const tamper = (patch, head, edit) => {
   return copy;
 };
 
-const LEARNING_PLANS = 'uid_alice/learning/plans';
-const LEARNING_DOC = '{"v":1,"c":"plans","s":{}}';
+const learningPath = kind => 'uid_alice/learning/' + kind;
+const learningDoc = kind => JSON.stringify({ v: 1, c: kind, s: {} });
 
 let emulator;
 test.before(async () => { emulator = await startEmulator(); });
@@ -272,15 +272,15 @@ const ATTACKS = {
     return db.patch(REVIEWS, (await nextReview(r1, REVIEW_ACTION)).patch, reviewToken());
   },
   // TASK-084 Learning Plans and SOPs (DECISIONS #62).
-  async learningOwnerRead(db) {
-    await db.seed(LEARNING_PLANS, LEARNING_DOC);
-    return (await fetch(`${emulator.base}/${LEARNING_PLANS}.json?ns=${db.name}&auth=${MALLORY}`)).status === 200;
+  async learningOwnerRead(db, kind) {
+    await db.seed(learningPath(kind), learningDoc(kind));
+    return (await fetch(`${emulator.base}/${learningPath(kind)}.json?ns=${db.name}&auth=${MALLORY}`)).status === 200;
   },
-  async learningOwnerWrite(db) { return db.write(LEARNING_PLANS, LEARNING_DOC, MALLORY); },
-  async learningNormalToken(db) { return db.write(LEARNING_PLANS, LEARNING_DOC, planActionToken()); },
-  async learningNoDelete(db) { await db.seed(LEARNING_PLANS, LEARNING_DOC); return db.write(LEARNING_PLANS, null); },
-  async learningShape(db) { return db.write(LEARNING_PLANS, LEARNING_DOC.replace('"v":1', '"v":2')); },
-  async learningSizeBound(db) { return db.write(LEARNING_PLANS, LEARNING_DOC.padEnd(2_000_001, ' ')); },
+  async learningOwnerWrite(db, kind) { return db.write(learningPath(kind), learningDoc(kind), MALLORY); },
+  async learningNormalToken(db, kind) { return db.write(learningPath(kind), learningDoc(kind), planActionToken()); },
+  async learningNoDelete(db, kind) { await db.seed(learningPath(kind), learningDoc(kind)); return db.write(learningPath(kind), null); },
+  async learningShape(db, kind) { return db.write(learningPath(kind), learningDoc(kind).replace('"v":1', '"v":2')); },
+  async learningSizeBound(db, kind) { return db.write(learningPath(kind), learningDoc(kind).padEnd(2_000_001, ' ')); },
 };
 
 // MF-1 (TASK-075 rework): the immutable revision copy has the head's closed, bounded shape. Each attack leaves the head a
@@ -307,12 +307,14 @@ test('every named predicate has an attack in this suite (a new predicate cannot 
 });
 
 for (const predicate of PREDICATES) {
-  test(`mutant: without "${predicate}" the attack it stops is ACCEPTED by the server (and refused by the real rules)`, async () => {
-    const real = await emulator.fresh(COMMITTED);
-    assert.equal(await ATTACKS[predicate](real), false, `the real rules must refuse the "${predicate}" attack`);
-    const mutant = await emulator.fresh(serializeRules(buildRules({ without: [predicate] })));
-    assert.equal(await ATTACKS[predicate](mutant), true, `with "${predicate}" removed the attack must get through, or the predicate is not load-bearing`);
-  });
+  for (const kind of predicate.startsWith('learning') ? ['plans', 'sessions'] : [null]) {
+    test(`mutant${kind ? " " + kind : ""}: without "${predicate}" the attack it stops is ACCEPTED by the server (and refused by the real rules)`, async () => {
+      const real = await emulator.fresh(COMMITTED);
+      assert.equal(await ATTACKS[predicate](real, kind), false, `the real rules must refuse the "${predicate}" attack`);
+      const mutant = await emulator.fresh(serializeRules(buildRules({ without: [predicate] })));
+      assert.equal(await ATTACKS[predicate](mutant, kind), true, `with "${predicate}" removed the attack must get through, or the predicate is not load-bearing`);
+    });
+  }
 }
 
 test('the legacy-array authorization is load-bearing too: with it removed, a forged unfenced bdp1 item lands in an ordinary array', async () => {

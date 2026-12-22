@@ -39,7 +39,7 @@
 // There is deliberately NO lookback limit on DISCOVERY: a task from six weeks ago
 // is still discoverable. Only what a surface RENDERS is bounded, by the caller.
 
-import { planItemKind } from './plan-tomorrow-model.js';
+import { planItemKind, planItemActivityFields } from './plan-tomorrow-model.js';
 import { comparePlanItemRelocations, normalizePlanItemRelocation } from './plan-item-relocation.js';
 
 /** Additive, optional field written on the ORIGINAL item when the owner says
@@ -259,6 +259,7 @@ export function buildMovedItem({ carryId, sourceItem, sourceDayId, stamp }) {
     done: false,
     doneAt: null,
     carriedFromId: sourceItem.id,
+    ...planItemActivityFields(sourceItem),
     [CARRIED_FROM_DAY_FIELD]: sourceDayId,
     ...(typeof sourceItem.description === 'string' ? { description: sourceItem.description } : {}),
   };

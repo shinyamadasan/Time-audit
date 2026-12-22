@@ -260,3 +260,32 @@ test('an SOP saved on one device appears on the other and keeps a half-typed SOP
     await eventually(async () => (await slot(pc, SOPS)).sops, 'the delete reached the PC').toEqual([]);
   });
 });
+
+test('TASK-087: linked item and session sync, reload, then deleting the item leaves the session readable', async ({ browser }) => {
+  await withPair(browser, {}, async ({ phone, pc }) => {
+    const id = await phone.page.evaluate(async () => {
+      const { createLearningSessionRepository } = await import('./learning-session-repository.js');
+      const item = { ...createPlanItem('Practice'), activity: 'learn', learningSessionId: 'lesson' };
+      createLearningSessionRepository().saveSession({ id: 'lesson', planItemRef: item.id, objectives: ['Explain'] });
+      PlanAuthority.addItem({ destination: PlanAuthority.current(), item });
+      return item.id;
+    });
+    const read = () => pc.page.evaluate(async itemId => {
+      const { createLearningSessionRepository } = await import('./learning-session-repository.js');
+      const item = PlanAuthority.items(PlanAuthority.current()).find(row => row.id === itemId);
+      const session = createLearningSessionRepository().getSession('lesson');
+      return [item?.activity ?? null, item?.learningSessionId ?? null, session?.planItemRef, session?.objectives];
+    }, id);
+    const linked = ['learn', 'lesson', id, ['Explain']];
+    await eventually(read, 'both stores synced').toEqual(linked);
+    await pc.page.reload();
+    await ready(pc);
+    await eventually(read, 'reload').toEqual(linked);
+    await phone.page.evaluate(itemId => {
+      const target = PlanAuthority.current();
+      PlanAuthority.saveItems(target, PlanAuthority.rawItems(target).map(row =>
+        row.id === itemId ? stampPlanItemMutation({ ...row, deleted: true }) : row));
+    }, id);
+    await eventually(read, 'session outlives the plan item').toEqual([null, null, id, ['Explain']]);
+  });
+});

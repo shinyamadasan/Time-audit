@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import { startEmulator, token } from './rtdb-emulator-support.js';
 import { connectSdk } from './rtdb-sdk-support.js';
 import { addLesson, addPhase, addStep, completeStep, createLearningPlan, renameStep, reorderSteps } from './learning-plan-model.js';
+import { createLearningSessionRepository } from './learning-session-repository.js';
 import { createLearningPlanRepository } from './learning-plan-repository.js';
 import { createSopRepository } from './sop-repository.js';
 import { createSop, linkSop, setStepChecked, sopRunView, upsertSop } from './sop-model.js';
@@ -28,11 +29,12 @@ function device(t, db, name, uid = 'alice') {
   const connection = connectSdk(emulator, db, { uid }), map = new Map(), room = `uid_${uid}`;
   const storage = { getItem: k => map.get(k) ?? null, setItem: (k, v) => { map.set(k, String(v)); } }, getOwner = () => room;
   const plans = createLearningPlanRepository({ storage, getOwner, onWrite: () => bridge.notifyLocalChange('plans') });
+  const sessions = createLearningSessionRepository({ storage, getOwner, onWrite: () => bridge.notifyLocalChange('sessions') });
   const sops = createSopRepository(storage, { getOwner, onWrite: () => bridge.notifyLocalChange('sops') });
   const warnings = [];
-  const bridge = createLearningSyncBridge({ storage, writerId: () => name, getRoomId: getOwner, getRoomRef: () => connection.roomRef(), plans, sops, warn: (...args) => warnings.push(args.join(' ')) });
+  const bridge = createLearningSyncBridge({ storage, writerId: () => name, getRoomId: getOwner, getRoomRef: () => connection.roomRef(), plans, sops, sessions, warn: (...args) => warnings.push(args.join(' ')) });
   t.after(() => { bridge.detach(); return connection.close(); });
-  return { ...connection, bridge, plans, sops, warnings, steps: id => plans.getPlan(id)?.phases[0].lessons[0].steps || [], edit: (id, fn) => plans.savePlan(fn(plans.getPlan(id))) };
+  return { ...connection, bridge, plans, sops, sessions, warnings, steps: id => plans.getPlan(id)?.phases[0].lessons[0].steps || [], edit: (id, fn) => plans.savePlan(fn(plans.getPlan(id))) };
 }
 async function until(check, label) {
   const deadline = Date.now() + 10000;
@@ -42,7 +44,7 @@ async function until(check, label) {
     await new Promise(resolve => setTimeout(resolve, 20));
   }
 }
-const view = d => JSON.stringify([d.plans.listPlans(), d.sops.read()]);
+const view = d => JSON.stringify([d.plans.listPlans(), d.sops.read(), d.sessions.listSessions()]);
 const converge = async (a, b, check, label) => { await until(() => check(a) && check(b) && view(a) === view(b), label); };
 
 test('account B can neither read nor write account A, by REST or by the app\'s own bridge', async t => {
@@ -51,8 +53,8 @@ test('account B can neither read nor write account A, by REST or by the app\'s o
   let stored; for (let i = 0; i < 200 && !stored; i++) { stored = await db.read('uid_alice/learning/plans'); await new Promise(r => setTimeout(r, 25)); }
   assert.ok(stored.includes('p1-s1'));
   const as = (method, path, body) => fetch(`${emulator.base}/${path}.json?ns=${db.name}&auth=${token('bob')}`, { method, body });
-  for (const path of ['uid_alice/learning', 'uid_alice/learning/plans', 'uid_alice/learning/sops']) assert.equal((await as('GET', path)).status, 401, path);
-  for (const kind of ['plans', 'sops']) {
+  for (const path of ['uid_alice/learning', 'uid_alice/learning/plans', 'uid_alice/learning/sops', 'uid_alice/learning/sessions']) assert.equal((await as('GET', path)).status, 401, path);
+  for (const kind of ['plans', 'sops', 'sessions']) {
     const doc = JSON.stringify(`{"v":1,"c":"${kind}","s":{}}`);
     assert.equal((await as('PUT', `uid_alice/learning/${kind}`, doc)).status, 401);
     assert.equal((await as('DELETE', `uid_alice/learning/${kind}`)).status, 401);
@@ -114,4 +116,20 @@ test('before the new rules are live (released rules), local use is untouched and
   a.plans.savePlan(plan('p1')); a.edit('p1', p => completeStep(p, 'p1-s1', at(1)));
   await until(() => a.warnings.length, 'the refusal is noticed');
   assert.equal(a.steps('p1')[0].completed, true); assert.equal(await db.read('uid_alice/learning'), null);
+});
+
+test('session from A reaches B; concurrent offline edits converge and an explicit session delete propagates', async t => {
+  const db = await emulator.fresh(RULES), a = device(t, db, 'a'), b = device(t, db, 'b');
+  a.bridge.attach(); b.bridge.attach();
+  const get = d => d.sessions.getSession('s');
+  a.sessions.saveSession({ id: 's', planItemRef: 'item', objectives: ['read'] });
+  await converge(a, b, d => get(d)?.objectives[0] === 'read', 'create session');
+  a.offline(); b.offline();
+  a.sessions.saveSession({ ...get(a), exercises: ['build'] });
+  b.sessions.saveSession({ ...get(b), progress: { phase: 'do', resumeAt: 3 } });
+  for (const d of [a, b]) { d.online(); d.bridge.pushAllLocal(); }
+  await converge(a, b, d => get(d)?.exercises[0] === 'build' && get(d).progress.resumeAt === 3, 'session edits');
+  b.sessions.removeSession('s');
+  await converge(a, b, d => !get(d), 'session tombstone');
+  assert.deepEqual([a.warnings, b.warnings], [[], []]);
 });

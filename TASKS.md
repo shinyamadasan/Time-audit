@@ -4890,7 +4890,7 @@ verification:
   hash change documented); hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261222-task084/BUILD_EVIDENCE.md
 
 ### TASK-087 - L1: Learning Session model, plan-item activity type, and readiness check
-status: codex
+status: review
 owner: codex (implementer); independent review by a Claude session that did not build it
 source: approved learning-workflow plan — owner "approve learning plan" 2026-12-11 (D:/ChronaSenseResearch/
   LEARNING_WORKFLOW_AUDIT_20261210.md §3 design + §4 L1). Dependency L0 (TASK-084) merged and live at ce7deb3

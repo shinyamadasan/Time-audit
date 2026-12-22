@@ -149,6 +149,21 @@ export function planItemKind(item) {
   return item && item.kind === 'task' ? 'task' : 'priority';
 }
 
+// Activity is independent of priority. Never migrate old items or infer a link from the task text.
+export function planItemActivity(item) {
+  const activity = item?.activity;
+  if (activity !== 'learn' && activity !== 'sop') return 'task';
+  const id = activity === 'learn' ? item.learningSessionId : item.sopId;
+  return typeof id === 'string' && id.trim() ? activity : 'task';
+}
+
+export function planItemActivityFields(item) {
+  const activity = planItemActivity(item);
+  if (activity === 'learn') return { activity, learningSessionId: item.learningSessionId };
+  if (activity === 'sop') return { activity, sopId: item.sopId };
+  return item?.activity === undefined ? {} : { activity };
+}
+
 export function isPriorityPlanItem(item) {
   return planItemKind(item) === 'priority';
 }
@@ -524,7 +539,7 @@ export function carriedItemId(sourceDate, sourceItemId) {
   return `carry:${sourceDate}:${sourceItemId}`;
 }
 
-const api = { validPlanDate, validPlanTimezone, PLAN_ITEM_KINDS, planItemKind, isPriorityPlanItem, isSecondaryPlanItem, priorityPlanItems, secondaryPlanItems, activePriorityPlanItems, withPlanItemKind, validPlanItemTime, formatPlanItemTime, validPlanItemDuration, planItemEndTime, durationBetween, validPlanItemRange, formatPlanItemSchedule, planItemScheduleLabel, clearPlanItemRange, localPlanDate, addCalendarDays, planTomorrowTargetDate, normalizePreparation, buildPreparation, mergePreparations, mergeDatePlans, planningConsistency, planningStreak, computeReadyNow, classifyOneOffActual, classifyRoutineActual, summarizeActual, reconciliationBucket, carriedItemId };
+const api = { validPlanDate, validPlanTimezone, PLAN_ITEM_KINDS, planItemKind, planItemActivity, planItemActivityFields, isPriorityPlanItem, isSecondaryPlanItem, priorityPlanItems, secondaryPlanItems, activePriorityPlanItems, withPlanItemKind, validPlanItemTime, formatPlanItemTime, validPlanItemDuration, planItemEndTime, durationBetween, validPlanItemRange, formatPlanItemSchedule, planItemScheduleLabel, clearPlanItemRange, localPlanDate, addCalendarDays, planTomorrowTargetDate, normalizePreparation, buildPreparation, mergePreparations, mergeDatePlans, planningConsistency, planningStreak, computeReadyNow, classifyOneOffActual, classifyRoutineActual, summarizeActual, reconciliationBucket, carriedItemId };
 globalThis.PlanTomorrowModel = api;
 // Today's plan strip renders once, synchronously, before this module (deferred by type="module")
 // finishes loading — its preparation/streak/schedule-label fields all read PlanTomorrowModel, so

@@ -1,6 +1,6 @@
 // learning-sync.js — TASK-084 (DECISIONS #62). Keeps one account's Learning Plans and SOPs the same on every device.
 //
-// Remote: uid_<uid>/learning/plans and uid_<uid>/learning/sops, each ONE versioned string (learning-sync-model.js),
+// Remote: uid_<uid>/learning/{plans,sops,sessions}, each ONE versioned string (learning-sync-model.js),
 //         outside rooms/uid_<uid> (#56). Only the signed-in owner's ordinary token may read or write it.
 // Local:  the repositories stay the app's source of truth, unchanged in format. A checkpoint per account and collection
 //         (`ta3-learning-sync-v1:<room>:<kind>`) holds the sync state this device last showed. Comparing the two tells a
@@ -15,18 +15,19 @@
 // This module never completes a step, never calls the Focus outcome code and never writes the Life Ledger: a step
 // completed elsewhere arrives as data only.
 import { LEARNING_SYNC_MAX_CHARS, LearningSyncStateError, decodeState, encodeState, isEmptyState, materialize, mergeStates, stampLocal, validateLocal } from './learning-sync-model.js';
+import { createLearningSessionRepository } from './learning-session-repository.js';
 import { createLearningPlanRepository } from './learning-plan-repository.js';
 import { createSopRepository } from './sop-repository.js';
 import { appRoomOwner } from './personal-day-boundary-repository.js';
 
 export const LEARNING_SYNC_KEY = 'ta3-learning-sync-v1';
-export const LEARNING_SYNC_KINDS = Object.freeze(['plans', 'sops']);
+export const LEARNING_SYNC_KINDS = Object.freeze(['plans', 'sops', 'sessions']);
 export const learningSyncKeyForRoom = (roomId, kind) => `${LEARNING_SYNC_KEY}:${roomId}:${kind}`;
 
-/** @param deps { storage, writerId, getRoomId, getRoomRef, plans, sops, onRemoteChange(kind), warn } */
+/** @param deps { storage, writerId, getRoomId, getRoomRef, plans, sops, sessions, onRemoteChange(kind), warn } */
 export function createLearningSyncBridge(deps) {
   const { storage, writerId, getRoomId, getRoomRef } = deps;
-  const repositories = { plans: deps.plans, sops: deps.sops };
+  const repositories = { plans: deps.plans, sops: deps.sops, sessions: deps.sessions };
   const onRemoteChange = deps.onRemoteChange || (() => {});
   const warned = new Set();
   let session = null; // the joined account's binding: { room, refs: {kind: {ref, cb}}, busy: {}, again: {} }
@@ -180,6 +181,7 @@ if (typeof window !== 'undefined') {
     sops: () => globalThis.SopUI?.refreshFromSync?.(),
   };
   const announce = kind => {
+    if (kind === 'sessions') return; // No session UI in L1.
     refresh[kind]();
     if (document.getElementById('view-life')?.classList.contains('active')) globalThis.renderLifeView?.();
   };
@@ -188,6 +190,7 @@ if (typeof window !== 'undefined') {
     writerId: () => globalThis.localStorage.getItem('ta3-device-id') || 'device',
     getRoomId: appRoomOwner,
     getRoomRef: () => globalThis.getChronaSenseRoomRef?.() ?? null,
+    sessions: createLearningSessionRepository(),
     plans: createLearningPlanRepository(),
     sops: createSopRepository(),
     onRemoteChange: announce,

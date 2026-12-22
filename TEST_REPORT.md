@@ -5859,3 +5859,20 @@ acceptance coverage:
 note for the reviewer: the older Focus Done / Continue cases in tests/learning-plan-ui.spec.js are in the recorded baseline (they
   failed before this task), so they cannot catch a regression here.
 untested: physical phone, native APK behaviour, production rules or data.
+
+## TASK-087 · 2026-12-22
+
+- npm test passed. Node test summaries total 2,911 passed, zero failed and one opt-in cross-repo
+  control skipped. The standalone test.js harness passed 455/455. Lint reported zero errors and
+  173 warnings. Rules builder, generated Functions copies and www/ parity (118 files) matched.
+- The new model and bridge checks failed before implementation. All 48 learning unit cases passed.
+  Real SDK learning emulator tests passed 6/6. The three affected browser cases passed 3/3, including
+  cross-device reload and plan deletion, Plan Tomorrow carry, and My Day carry.
+- Java emulator suites reported 187 passed and four superseded failures. SDK suites reported 24 passed
+  and five superseded failures. Both ci-node-superseded judges passed. Mutation tests passed 75/75.
+  Removing only learning/sessions reproduced the prior 35cd2b25… rules hash. Candidate dd1408ef….
+- Full browser gates use 803 mandatory cases and 1,119 wider cases. The local extension fixture needed
+  test-results/ alongside the custom output path. Its full rerun had only two history-only failures.
+  Final browser judges, hosted CI run and bundle verification are recorded outside the candidate commit
+  in D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md.
+- No physical device, production data, live rules or deployment tested. Coverage percentage unavailable.

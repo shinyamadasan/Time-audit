@@ -493,9 +493,9 @@ test('TASK-084 learning: additive only — without the new node the rules are by
 });
 
 test('TASK-084 learning: only the owner reads and writes; partner, other accounts, signed-out and action tokens never do', () => {
-  const data = { ...LINKED, uid_alice_uid: { ...LINKED.uid_alice_uid, learning: { plans: LEARNING_DOC('plans'), sops: LEARNING_DOC('sops') } } };
+  const data = { ...LINKED, uid_alice_uid: { ...LINKED.uid_alice_uid, learning: { plans: LEARNING_DOC('plans'), sops: LEARNING_DOC('sops'), sessions: LEARNING_DOC('sessions') } } };
   const action = { uid: 'alice_uid', token: { chronasenseActionId: 'act1_x', chronasenseActionKind: 'plan_create' } };
-  for (const kind of ['plans', 'sops']) {
+  for (const kind of ['plans', 'sops', 'sessions']) {
     const at = `/uid_alice_uid/learning/${kind}`;
     assert.equal(canRead(data, A, at), true); assert.equal(canWrite(data, A, at, LEARNING_DOC(kind)), true);
     for (const [who, name] of [[B, 'reciprocal partner'], [C, 'other account'], [null, 'signed out'], [action, 'action token']]) {
@@ -512,4 +512,14 @@ test('TASK-084 learning: never deleted, never another shape, collection or child
     [`${at}/plans`, { a: 1 }], [`${at}/plans/x`, 'x'], [`${at}/plans`, '{"v":2,"c":"plans","s":{}}'], [`${at}/capability`, LEARNING_DOC('plans')], [`${at}/plans`, LEARNING_DOC('plans').padEnd(2000001, ' ')]]) {
     assert.equal(canWrite(data, A, path, value), false, `${path} <- ${String(JSON.stringify(value)).slice(0, 40)}`);
   }
+});
+
+test('TASK-087 sessions are the only rules addition and inherit all L0 bounds', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
+  const built = buildRules();
+  const learning = built.rules.$userNode.learning;
+  assert.deepEqual(learning.sessions, JSON.parse(JSON.stringify(learning.plans).replaceAll('plans', 'sessions')));
+  delete learning.sessions;
+  assert.equal(createHash('sha256').update(serializeRules(built)).digest('hex'), '35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250');
 });

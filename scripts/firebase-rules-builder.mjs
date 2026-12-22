@@ -54,7 +54,7 @@ export const PREDICATES = Object.freeze([
   // TASK-075 rework (MF-2): a token cannot write two consecutive revisions, so every stored revision names its own action
   // (the backend never re-sends an action that is not the head; DECISIONS #57 known limit 6).
   'reviewOneRevisionPerAction',
-  // TASK-084 (DECISIONS #62): Learning Plans and SOPs at uid_<uid>/learning/{plans,sops}, each one versioned string that
+  // TASK-084 (DECISIONS #62): Learning Plans and SOPs at uid_<uid>/learning/{plans,sops,sessions}, each one versioned string that
   // the app merges in a transaction. The owner's ordinary token only: no partner, no Action API token.
   'learningOwnerRead', 'learningOwnerWrite', 'learningNormalToken', 'learningNoDelete', 'learningShape', 'learningSizeBound',
 ]);
@@ -657,7 +657,7 @@ export function buildRules({ without = [] } = {}) {
         ...withKey(seriesEntry(), `$seriesKey.matches(${REVIEW_SERIES_KEY_FORMAT}) && $seriesKey.length >= 2 && $seriesKey.length <= 48 && $taskKey.beginsWith('tk1_') && $taskKey.length === 47`) } } } },
     };
   };
-  // ── Learning Plans and SOPs (TASK-084, DECISIONS #62): uid_<uid>/learning/{plans,sops} ─────────────────────────
+  // ── Learning Plans and SOPs (TASK-084, DECISIONS #62): uid_<uid>/learning/{plans,sops,sessions} ─────────────────────────
   // No `.write` on `learning` itself, so no parent overwrite and no other child. The contents are the app's own merge
   // state (learning-sync-model.js validates them); a later format needs a rules change, so an old client cannot
   // overwrite a newer one's data. No regex, so the emulator's per-namespace cost stays flat (see #57).
@@ -668,7 +668,7 @@ export function buildRules({ without = [] } = {}) {
       '.validate': AND(['newData.isString()', on('learningShape') ? `newData.val().beginsWith('{"v":1,"c":"${kind}",')` : null,
         on('learningSizeBound') ? 'newData.val().length <= 2000000' : null]),
     });
-    return { '.read': access('learningOwnerRead'), plans: collection('plans'), sops: collection('sops') };
+    return { '.read': access('learningOwnerRead'), plans: collection('plans'), sops: collection('sops'), sessions: collection('sessions') };
   };
   return {
     rules: {

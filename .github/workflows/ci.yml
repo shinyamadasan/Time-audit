@@ -90,7 +90,8 @@ env:
   # release-rc1: still 1112 (playwright --list). TASK-069 fixed C-1, so the integration removed TASK-068's test.fail() from the
   # C-1 smoke pair; both are now plain required passes. The TASK-065..072 specs are all in MANDATORY_SPECS, not here.
   # TASK-084: 1112 -> 1118 (the six two-device cases of the new tests/learning-sync.spec.js; no other spec changed).
-  WIDER_COUNT: 1118
+  # TASK-087: one two-device session and plan-item lifetime test. Mandatory accounting count unchanged.
+  WIDER_COUNT: 1119
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -171,9 +172,11 @@ env:
   # storage.js / sop-ui.js -> 20261222-task084), root and www/. firebase.rules.json gains the additive learning node, so
   # accounting-capability.js re-pairs its rulesSha256 (as TASK-075 did). Was web cbbbcd0a..., bundle 31687124..., rules
   # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
-  RELEASE_WEB_TREE: 6e73bd1951bdcec1230cded1af1c50c6e2ecec5cc52a67293ae957d9fba146de
-  RELEASE_BUNDLE_TREE: 4adcd7ed8d942c9def3ee4f2abfc175b9f4fcea8c28d95552e102f6c255b8ce7
-  RELEASE_RULES_SHA256: 35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250
+  # TASK-087 adds learning/sessions only. Rules 35cd2b25... -> dd1408ef..., paired with accounting-capability.js.
+  # Browser generation 20261222-task087. Bundle is www/ with Capacitor's two empty Cordova files.
+  RELEASE_WEB_TREE: c2eeee511526f38b59b6ff91d56d52175b99322fb3e0308c6fa6263295f14840
+  RELEASE_BUNDLE_TREE: d98cfd4d3eb933a283c64279d35952e26081ea376672b4cafee63015fe72a0d6
+  RELEASE_RULES_SHA256: dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------

@@ -1792,3 +1792,25 @@ claim arbitration, plan destinations, Firebase rules and logged time are unchang
 6. Daily Routines and Capability/Career stay local-only.
 
 **Rollback.** Revert the web build: earlier builds read the same, unchanged local stores and ignore the checkpoint. After a later upgrade, plan and SOP changes made on the earlier build upload as ordinary local edits. The rules may stay (the node is inert without a writer) or be reverted with the capability pin. Server data is retained either way.
+
+## 64. Learning Sessions follow the account independently of plan items (TASK-087, December 22, 2026)
+
+A Learning Session holds one prepared lesson. The session id stays fixed. A plan item's optional
+`activity` is independent of its priority `kind`. Learn links by `learningSessionId` and Execute SOP by
+`sopId`. Absent, unknown or incomplete links behave as regular tasks. No migration runs. A move or carry
+keeps the link even when the carried item gets a new id. **Deleting a plan item never deletes its session.**
+A session remains readable by id even if its original `planItemRef` no longer resolves.
+
+The local store is `ta3-learning-sessions-v1:<room>`. Decision 62's bridge adds one collection at
+`uid_<uid>/learning/sessions`. Each session is keyed by id. Each top-level field gets its own register,
+so parallel changes to progress and exercises survive. Lists and structured fields are replaced as units.
+Only explicit session removal stamps a permanent tombstone. The same owner, ordinary-token, version,
+no-delete and 2,000,000-character rules apply. Removing that child reproduces the previous rules hash
+35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250. The candidate hash is
+dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90.
+
+`computeLearningSessionReadiness` ignores prep claims. An empty lesson is `not_prepared`. Otherwise
+all missing requirements are reported together. At least one objective, exercise, verification criterion
+and named reachable open material are required, and positive total minutes must fit the supplied duration.
+A reachable login page or offline resource still requires a reachable alternative (workflow audit §3).
+L1 consumes checked facts only. It makes no network probe and emits no Focus or Life Ledger event.

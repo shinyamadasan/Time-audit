@@ -126,7 +126,7 @@ async function seedCommandDay(page) {
     const target = PlanAuthority.current();
     const items = [
       {...createPlanItem('Review client feedback','19:00'),description:'Read the feedback and identify three decisions.',durationMinutes:60},
-      {...createPlanItem('Plan next week','20:30'),description:'Choose three outcomes. Leave other ideas in Brain Dump.',durationMinutes:30},
+      {...createPlanItem('Plan next week','20:30'),activity:'learn',learningSessionId:'session',description:'Choose three outcomes. Leave other ideas in Brain Dump.',durationMinutes:30},
       {...createPlanItem('Evening walk','22:00'),durationMinutes:30}
     ];
     PlanAuthority.saveItems(target,items);
@@ -315,6 +315,7 @@ test('carrying a described priority into Plan Tomorrow preserves its context',as
   const carry=page.locator('.pt-reconcile-row').filter({hasText:'Plan next week'}).locator('[data-pt-action="carry"]');
   await carry.click();
   await page.locator('#plan-tomorrow-confirm').click();
+  expect(await page.evaluate(()=>PlanAuthority.items(PlanAuthority.upcoming()).find(item=>item.task==='Plan next week'))).toMatchObject({activity:'learn',learningSessionId:'session'});
   expect(await page.evaluate(()=>PlanAuthority.items(PlanAuthority.upcoming()).find(item=>item.task==='Plan next week').description)).toBe('Choose three outcomes. Leave other ideas in Brain Dump.');
 });
 
