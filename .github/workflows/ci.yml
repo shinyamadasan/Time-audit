@@ -166,9 +166,14 @@ env:
   # Rules = the chain's c06c20ce... (main's rules and builder unchanged since 3428f52).
   # Preparation onto live main 82a3574: new pins from builder + www/ with empty Capacitor files.
   # Mandatory discovery remains 777; TASK080-082 test corrections retained. Hosted CI pending authorized push.
-  RELEASE_WEB_TREE: cbbbcd0ad6102458ae8f9728404bc8cf087eb44b812593b1195b549e34b306f5
-  RELEASE_BUNDLE_TREE: 316871246240f7fc47bbde18322882d9a7e64dc7adcf84a1c3039b0c1e7f20fa
-  RELEASE_RULES_SHA256: c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478
+  # TASK-084 (d6acd89): new learning-sync.js + learning-sync-model.js; learning-plan-repository.js, learning-plan-ui.js,
+  # sop-repository.js, sop-ui.js, storage.js (three hooks) and index.html (import map, one module tag, governed ?v= and
+  # storage.js / sop-ui.js -> 20261222-task084), root and www/. firebase.rules.json gains the additive learning node, so
+  # accounting-capability.js re-pairs its rulesSha256 (as TASK-075 did). Was web cbbbcd0a..., bundle 31687124..., rules
+  # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
+  RELEASE_WEB_TREE: 24701598da9e42301e6affac9a37b4232923f2cb9531b91fa6f89c2f9363c564
+  RELEASE_BUNDLE_TREE: 2d5916e55eaf90e76c9252390dd75dc1d9ccb62446dddf57457f6dab8242a7f7
+  RELEASE_RULES_SHA256: 35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
