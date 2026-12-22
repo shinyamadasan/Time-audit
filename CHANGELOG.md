@@ -7401,3 +7401,20 @@ changed:
 unchanged: rules bytes (3969b946…, only a comment in the builder), app files, release pins, envelope, queries.
 tests: see TEST_REPORT.md "TASK-088 rework". No merge, deployment, live rule change, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-088 round 3 · 2026-12-22 · A refused read never settles a learning action that may have written (recheck M3; built by Claude)
+changed:
+  - functions/src/learning-action.js: `withDoubtfulReads` wraps every domain read of a learning command. Once a write may have landed
+    (earlier intent, lost reply, landed), and for every read after the learning write is decided, a refused read (401, 403 or a token
+    refusal such as 429) answers `PENDING_UNKNOWN` and the retry decides. Fixes M3 (a), (b) and (c).
+  - Same cause, not in the review: a refused readiness read stored `readiness: null` for good; a refused plan-origin read could end
+    the attachment as `not_attached`; an action that only links the item left no intent, so a retry could answer `rejected` for an
+    item that was linked. That action now stores its intent before the item write.
+  - Kept: a refused first read with nothing written is `rejected`; malformed or newer data stays final; a refused write gets its
+    second look. N3 not done (optional).
+  - Tests: 14 in functions/test/learning-action.test.js (the 8 cases of (a), (b), (c), a sweep that refuses every single read, the
+    kept first-read refusal, N1, N2) and one in learning-action-emulator.test.js.
+  - DECISIONS #66, functions/README.md, CODEMAP.
+unchanged: rules (3969b946…), app files, release pins, action-token reads, no detach command.
+tests: see TEST_REPORT.md "TASK-088 round 3". No merge, deployment, live rule change, production or real account.
+→ status `review`; red zone, gate `approved`.

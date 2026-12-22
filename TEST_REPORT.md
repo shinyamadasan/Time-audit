@@ -5924,3 +5924,25 @@ local:
   takeover (base failures in the first round's comparison), Focus capture failure quota, pending-span reversed automatic clock, MF6
   "Keep server version" and "restore longer than 15 s". The app files are byte-identical to round 1. Not fixed here (out of scope).
 untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-088 round 3 · 2026-12-22 · Refused reads after a learning write
+tested code: 15e57a8 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51182074450 (workflow_dispatch) on 15e57a8: success, 16/16 jobs, first attempt.
+- Unit job 2,959 passed, 0 failed, 6 skipped. Worker 91/91. Rules, fence and verifier job 307 passed plus the 9 recorded superseded cases.
+- Mandatory 803/803. Startup 7/7. Acceptance 18/18. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,119: 892 passed, 227 failed, 0 outside the recorded baseline.
+the fix:
+- On 1889679, 11 of the 44 command tests fail: the 8 cases of (a), (b), (c) and the sweep. The other three new ones pass there: they guard
+  kept behaviour and nits N1 and N2. With the reviewer's two-line prototype, (c) and the sweep still fail.
+- 19 single breakages of the current code, N1 and N2 included, are each caught.
+- The sweep refuses each read in turn, for 7 command shapes and 5 faults, on the first attempt or the retry. The final answer always matches
+  what is stored, including the item link.
+- The reviewer's fault model with a refused-read fault added: 60,990 single-fault scenarios, one flag, the probe's own measuring error
+  already traced in the recheck; 25,366 random multi-fault runs and the overlap probe, 0 violations.
+- Real rules, REST and a refused token on the retry: learning-action-emulator.test.js 9/9.
+local:
+- `npm test` commands in a pool: 2,966 tests, 2,965 passed, 1 skipped, 0 failed. Functions 414/414. Rules command 193/193, mutation 87/87,
+  fence SDK 23/23, both superseded judges pass, Worker 91/91, lint 0 errors, rules builder, functions-shared and www/ parity match.
+- Browser suites were not run locally this round: no app file changed since round 2, and they ran hosted. The five intermittent local cases
+  recorded in the rework entry above are unchanged.
+untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
