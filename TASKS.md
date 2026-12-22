@@ -4890,7 +4890,7 @@ verification:
   hash change documented); hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261222-task084/BUILD_EVIDENCE.md
 
 ### TASK-087 - L1: Learning Session model, plan-item activity type, and readiness check
-status: review
+status: done
 owner: codex (implementer); independent review by a Claude session that did not build it
 source: approved learning-workflow plan — owner "approve learning plan" 2026-12-11 (D:/ChronaSenseResearch/
   LEARNING_WORKFLOW_AUDIT_20261210.md §3 design + §4 L1). Dependency L0 (TASK-084) merged and live at ce7deb3
@@ -4956,7 +4956,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md
 
 ### TASK-088 - L2a: Action API learning commands and queries (Functions + rules)
-status: approved
+status: done
 owner: claudeAgent (implementer, Claude account 1 — allocated by availability: Codex is on TASK-086 rework and
   near its usage limit); independent review by a different account/session (Codex or claudeAccount2 fresh)
 source: approved learning-workflow plan — owner "approve learning plan" 2026-12-11 (D:/ChronaSenseResearch/
@@ -5020,6 +5020,78 @@ verification:
   npm test; functions tests; lint; rules builder check + emulator/mutation suites; mandatory suite + judge;
   wider suite vs baseline (0 outside); www parity; release pins (document rules hash change); hosted CI.
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
+
+### TASK-089 - L2b: Worker MCP learning tools + Worker-side URL reachability check
+status: codex
+owner: implementer allocated at dispatch (Codex or Claude account 1); independent review by a different
+  account/session that did not build it (claudeAccount2 fresh preferred for the security parts)
+source: BQ-088 (learning plan L2, approved 2026-12-11; owner "l2 with defaults" 2026-12-22). Plan decision
+  approved 2026-12-11: the server may fetch material URLs to check reachability (URL only, no user data).
+  Build + test only; no merge, Worker/Functions deploy or live-rules change without owner approval.
+priority: P1 (Plan → Do → Teach: ChatGPT/Claude can prepare tomorrow's learning session end-to-end)
+depends-on: TASK-088 (merged to main 083613c 2026-12-22; its rules 3969b946 are live; its Functions deploy is HELD
+  by the owner, bundled with the pending Execution Review release). Branch task-089-learning-mcp-tools from
+  origin/main 083613c.
+context:
+  TASK-088 added Action API kinds get_learning, get_learning_session, learning_plan_upsert,
+  learning_session_prepare, learning_session_record_outcome (functions/src/learning-action.js,
+  learning-query.js; DECISIONS #66). DECISIONS #66 item 1: `reachable: true` is accepted only from the signed
+  Worker with a url and a check time; the Worker must set it from its own probe and never offer it to the model
+  as a parameter. Worker precedent: workers/chronasense-conversational-bridge/src/mcp.js (scopes, tool specs,
+  zod output schemas, retry texts, execution_review_* tools) + action-client.js; tests in
+  workers/chronasense-conversational-bridge/test (execution-review.test.js, plan-mutation.test.js,
+  grant-coexistence.test.js). Review inputs for tool texts (all binding):
+  D:/ChronaSenseQualificationEvidence/20261222-recheck-088/REVIEW_REPORT.md "Notes for TASK-089" 1–6 and
+  D:/ChronaSenseQualificationEvidence/20261222-recheck2-088/REVIEW_REPORT.md notes 7–9 + nits N4/N5.
+files:
+  workers/chronasense-conversational-bridge/src/mcp.js; a new reachability module in the same src folder;
+  action-client.js only if the new kinds need wiring; Worker tests (new learning test file + updates to scope /
+  grant-coexistence / deploy tests where the scope list is asserted); docs/CHRONASENSE_ACTION_API_V1.md (or the
+  closest MCP tool doc) for the learning tools; DECISIONS.md #67; CODEMAP.md if structure moves; CHANGELOG.md;
+  TEST_REPORT.md; TASKS.md (this entry status only).
+  NOT: functions/ (TASK-088 contract is frozen; report any needed server change instead of making it), RTDB rules,
+  app UI (L3), timer/entries/accounting, Execution Review behaviour, Life Ledger (L4).
+objective:
+  An authorised MCP client (ChatGPT/Claude) can read learning progress, extend a plan, prepare and attach a
+  session, read readiness and record an outcome through the Worker, with material reachability set only by the
+  Worker's own probe, and with tool texts that make every uncertain result (PENDING_UNKNOWN, unproven CONFLICT,
+  superseded/deleted, not attached, readiness unknown) impossible to misread as success or failure.
+acceptance:
+  - [ ] Tools get_learning, get_learning_session (read scope) and learning_plan_upsert, learning_session_prepare,
+        learning_session_record_outcome (a new narrow write scope `chronasense:learning.write`, added to
+        KNOWN_SCOPES; a write tool requires read + exactly that scope, as the precedent). Existing tools, scopes and
+        grants unchanged (grant-coexistence test extended).
+  - [ ] Input schemas mirror the TASK-088 command contract and never include `reachable`, `checkedAt` or readiness;
+        a call that passes them is refused before any probe or API call.
+  - [ ] Reachability: on every learning_session_prepare the Worker probes each material URL itself and sets
+        `reachable` + `checkedAt` (now) before calling the API; no cache. Probe limits: https only; no userinfo
+        in URL; host must not be an IP literal, localhost, or a private/link-local/loopback/metadata address; at
+        most 3 redirects, each hop re-validated by the same rules; HEAD, falling back to a ranged GET only if HEAD
+        is refused, reading at most a few KB; per-URL timeout ≈5 s and an overall budget; at most a small fixed
+        number of materials probed per call (state the limit; the rest are sent unprobed = not reachable); no
+        cookies, auth or user data sent; fixed generic User-Agent. 2xx/3xx final = reachable; anything else,
+        timeout or limit = not reachable, with a short reason surfaced in the tool result. `login`/`offline`
+        materials are probed the same way (readiness rules stay server-side, DECISIONS #64).
+  - [ ] Tool texts and output schemas implement review notes 1–9: superseded/deleted shown as "saved, but changed
+        since — read again"; `revision` from a superseded result never presented as read; `unproven` CONFLICT has
+        its own text and tells the model to read get_learning / get_learning_session and look for the change
+        BEFORE any new actionId, never auto-redo (incl. link-only actions, N4); PENDING_UNKNOWN retries keep the
+        same actionId + parameters with a new requestId, bounded, then "not known yet, try later"; `applied` ≠
+        attached (show attachment.state, code, reason); `not_attached` with `deleted: true` ≠ item free — read the
+        item first (N5); `readiness: null` = "unknown", not "not ready".
+  - [ ] Worker tests: each tool happy path; scope refusal; reachable/checkedAt injection refused; probe rules
+        (http, IP literal, private/metadata host, redirect to private host, redirect loop/limit, timeout, oversize,
+        HEAD refused → GET) with a stubbed fetch; every result class of notes 1–9 rendered with the right text.
+constraints:
+  - No outbound request except the reachability probe to the material URL itself; never forward tokens, cookies,
+    user data or the session to it. Treat probe responses as untrusted (never echo bodies).
+  - No change to functions/, rules, app files or existing tool behaviour. Hard Rules intact.
+  - Never push to main, deploy the Worker or Functions, or touch production / real accounts.
+  - Stop and report any product question not settled here (e.g. a server-side maximum age for reachability is
+    out of scope: the Worker always probes fresh; record it as an open item in #67).
+verification:
+  Worker tests; npm test (TMP/TEMP on D:); lint; www parity unchanged; hosted CI 16/16.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261222-task089/BUILD_EVIDENCE.md
 
 <!-- Paste new tasks above this line. -->
 
