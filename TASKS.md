@@ -5021,6 +5021,55 @@ verification:
   wider suite vs baseline (0 outside); www parity; release pins (document rules hash change); hosted CI.
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
 
+### TASK-090 - Intermittent failures in the accounting and startup browser suites
+status: codex
+owner: implementer allocated at dispatch (Codex or a Claude account not reviewing it); independent review by a
+  different account/session
+source: BQ-090 (owner approved 2026-12-22, "yes, queue the flaky test task"). Queued; start when a builder is free.
+priority: P2 (release-gate reliability: a flaky mandatory case blocks or confuses every red-zone release)
+depends-on: none (branch task-090-flaky-accounting-tests from origin/main 083613c; merge main again before review if it
+  moved)
+context:
+  Evidence of intermittent cases (counts = failures seen across local A/B runs of base ded5f80 and TASK-088 heads,
+  D:/ChronaSenseQualificationEvidence/20261222-task088/ab/ and browser/; and main CI 51131337237):
+  - tests/startup-truthful-signin.spec.js:174 "restore longer than 15 s …" (14)
+  - tests/accounting-staged-effects.spec.js:1552 "Focus SDK takeover fences the original device and preserves the
+    phase endpoint" (alice 12, bob 6)
+  - tests/accounting-staged-effects.spec.js:2096 "pending-span reversed automatic clock retains the child …" (9)
+  - tests/accounting-stale-command.spec.js:789 "MF6: Keep server version is re-checked when the user acts …" (4)
+  - tests/accounting-account-successors.spec.js:184 "bob: G4-CV1 foreign-device Break expiry cannot double-log …" (4)
+  - tests/accounting-staged-effects.spec.js:1824 "Focus integration keeps the original full-phase endpoint through
+    delayed observation and Break" (4 local; failed main CI 51131337237 shard 1/3)
+  - tests/accounting-staged-effects.spec.js:1448 "Focus capture failure quota pauses and retries …" (4)
+  - tests/today-simplification.spec.js:259 "repeat logging stays intentional and separate from Away" (1)
+  Local runs are under CPU load (Windows, TMP on D:); hosted CI mostly passes. TASK-086 (Codex) is touching timer /
+  Break code in parallel: avoid editing the same app sections; if a case is a real app race in timer/Break code,
+  report it instead of fixing it here.
+files:
+  the listed spec files and their shared test helpers; playwright config only if a per-suite setting is the cause;
+  app files ONLY for a proven real race outside TASK-086's area (then the gate becomes red zone); CHANGELOG.md;
+  TEST_REPORT.md; TASKS.md (this entry status only); DECISIONS.md only if a non-obvious test-harness rule is set.
+objective:
+  Each listed case either passes reliably or has a proven, reported app defect; the mandatory suite stops failing
+  on timing alone.
+acceptance:
+  - [ ] For each case: a diagnosis (fixed sleep / race on listener order / CPU-bound timeout / real app race), with
+        the evidence (trace or log) in BUILD_EVIDENCE.md.
+  - [ ] Test-timing causes fixed by waiting on the actual condition (state, event, readback), never by deleting,
+        skipping, loosening an assertion, raising retries, or only lengthening timeouts. The asserted behaviour and
+        MANDATORY_COUNT are unchanged.
+  - [ ] Repeat evidence: each fixed case ≥30 consecutive local passes under the same CPU load (e.g. --repeat-each
+        with the usual worker count) where it failed before, plus hosted CI 16/16.
+  - [ ] A real app race is written up (file:line, repro, impact on logged time) and stops the task for planning;
+        no app change without that report reviewed.
+constraints:
+  - Never weaken tests or conceal failures. No `test.skip`, `fixme`, retries or quarantine.
+  - Hard Rules intact. No change to timer/Break code owned by in-flight TASK-086.
+  - No merge to main, deploy or production access.
+verification:
+  the affected specs with --repeat-each (counts per case); mandatory suite + judge; startup suite; npm test;
+  hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task090/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

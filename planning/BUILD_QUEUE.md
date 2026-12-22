@@ -14,6 +14,10 @@
 - build: docs-only governance change — an explicit owner instruction may authorize a bounded task directly (`source: owner-direct`) without a BUILD_QUEUE relay; agents still may never self-authorize work.
 - detail: scope = CLAUDE.md, AGENTS.md, TASKS.md, planning/BUILD_QUEUE.md, WORKFLOW.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, DECISIONS.md. No runtime code, tools/, deploy, push, or Firebase/production change.
 
+### BQ-090 — Intermittent browser-test failures in the accounting/startup suites
+- source: orchestrator proposal after the TASK-088 release (main CI 51131337237 on ded5f80 failed 802/803 on a case that passed on its branch; several cases fail on base as well) · priority: P2 · approved: 2026-12-22 (owner, "yes, queue the flaky test task")
+- build: find and remove the cause of each intermittent case (test timing or a real app race) without weakening any assertion (→ TASK-090).
+
 ### BQ-088 — Learning L2: Action API + MCP learning actions (from the approved learning plan)
 - source: learning plan L2 (approved 2026-12-11) · priority: P1 · approved: 2026-12-22 (owner, "l2 with defaults": readiness unchanged from TASK-087; no session archiving yet)
 - build: L2a server commands/queries + rules (→ TASK-088), then L2b Worker MCP tools + URL reachability check (→ TASK-089, after 088). Functions/Worker deploys need owner approval.
