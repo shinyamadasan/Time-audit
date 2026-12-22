@@ -2199,3 +2199,32 @@ the phone still blocks (recoverable via "Keep server version") — reviewer reco
 
 Integration: the branch conflicts with main ded5f80 in 7 files; the rework merges origin/main so the recheck covers
 the code that ships. Gate after recheck: `approved` (red zone) — held for the owner.
+
+## TASK-086 re-review 3 — CHANGES REQUIRED (2026-12-22, head 9b7c23e)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report and specs:
+D:/ChronaSenseQualificationEvidence/20261222-rereview3-086/REVIEW_REPORT.md. CI 51158067985 16/16 but does not cover
+the must-fix. Round 1 M1 and the running-timer wake/reopen race are fixed (0/80 blocked across held/free refresh,
+20 runs each); round 1/2 reviewer specs 20/20 and 21/21; npm 2912/0 (+1 skip); stale-command 154/154; cross-device
+18/18; no lost or doubled time found; merge of ded5f80 preserves TASK-087 and all three release hashes recompute;
+Hard Rules intact; no test weakened.
+
+### Must-fix
+
+- **M1 (remaining variant) — `index.html:4805-4807`.** The stale-End skip only fires when the received timer is
+  `running`. If the PC ends the Break and then Stops, starts a new Break, goes Away, or Resets (by press or by
+  automatic expiry), the received timer is not running and, until `breakState` arrives, the old Break still looks
+  active, so a waking phone captures and keeps a conflicting End and refuses to log, surviving reload. 8/24 natural
+  wakes blocked (2,500-entry account); timer-only forced repro blocks all 8 cases. No time lost or doubled; "Keep
+  server version" clears it. **Required:** also treat the End as stale when the received timer and the displayed
+  Break carry different `_csWrite.operationId` values (reviewer prototype: 16/16 timer-only, 15/15 natural wakes,
+  18/18 other checks). Do **not** compare `taskStartTime` with the Break start — that refused genuine Ends.
+  **Tests to add:** the 8 timer-only cases (Stop / new Break / Away / Reset × press / automatic expiry) plus
+  natural-wake repeats; genuine-conflict and genuine-End cases stay green.
+
+### Owner judgement
+O1–O5 carried forward unchanged (O5 re-verified: offline-captured End on an edited Break still blocks; "Keep server
+version" recovered 5/5 — recommend accept).
+
+Gate after recheck: `approved` (red zone) — held for the owner.
+
