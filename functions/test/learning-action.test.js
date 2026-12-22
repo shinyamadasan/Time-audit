@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 
 import { completeStep, renameStep } from '../shared/learning-plan-model.js';
 import { stampLocal, encodeState } from '../shared/learning-sync-model.js';
+import { ApiError } from '../src/errors.js';
 import { OUTCOME_MAX_BYTES, SESSION_MAX_BYTES } from '../src/learning-action.js';
 import { READY, TOMORROW, YESTERDAY, api, item, lost, ok, once, plan, record, refused, revisionOf } from './learning-support.js';
 import { NOW_MS } from './support.js';
@@ -300,6 +301,142 @@ test('after a landed write, data that cannot be read no longer keeps the action 
   const first = await c.command(PREPARE, { ...base, ...READY });
   c.domain.docs.plans = '{"v":2,"c":"plans","s":{}}';
   assert.equal(ok((await c.command(PREPARE, { ...base, ...READY }, { actionId: first.actionId, later: 60_000 })).response).created, true);
+});
+
+// ── a refused read is not a fact about the data (TASK-088 recheck, M3) ───────────────────────────────────────────────
+
+const deny = () => { throw new ApiError('FORBIDDEN', 'ChronaSense account access was refused.', { reason: 'domain-learning-read-403' }); };
+/** Every command shape, ready to run once; `link` = it also links the plan item. */
+const COMMANDS = {
+  'create plan': async () => [UPSERT, { title: 'New', phases: [{ title: 'Added' }] }, null],
+  append: async a => [UPSERT, { planId: 'p1', phases: [{ title: 'Added' }] }, await planRevision(a)],
+  'create session': async () => [PREPARE, { ...base, ...READY }, null],
+  outcome: async a => { const s = ok((await a.command(PREPARE, { ...base, ...READY })).response); return [OUTCOME, { sessionId: s.sessionId, outcome: { gaps: ['Scope'] } }, s.revision]; },
+  update: async a => { const s = ok((await a.command(PREPARE, { ...base, ...READY })).response); return [PREPARE, { sessionId: s.sessionId, verification: ['Other'] }, s.revision]; },
+  'create and attach': async (a, one) => [PREPARE, { ...base, ...READY, attach: attachTo(one) }, null],
+  // The session already names the item (an earlier attach failed), so only the item is written.
+  'attach only': async (a, one) => {
+    const put = a.domain.putCalendarPlanIfMatch; a.domain.putCalendarPlanIfMatch = async () => deny();
+    const s = ok((await a.command(PREPARE, { ...base, ...READY, attach: attachTo(one) })).response); a.domain.putCalendarPlanIfMatch = put;
+    assert.equal(s.attachment.state, 'not_attached');
+    return [PREPARE, { sessionId: s.sessionId, attach: attachTo(one) }, s.revision];
+  },
+};
+async function prepared(name, hooks = {}) {
+  const one = item('one'), a = api({ plans: [plan()], room: { calendarPlans: { [TOMORROW]: record([one]) } } }, hooks);
+  const [kind, parameters, expectedRevision] = await COMMANDS[name](a, one);
+  a.domain.learningWrites.length = a.domain.writes.length = 0;
+  return { a, hooks, run: options => a.command(kind, parameters, { expectedRevision, ...options }), attaching: !!parameters.attach,
+    linked: () => a.domain.room.calendarPlans[TOMORROW].items[0].learningSessionId !== undefined };
+}
+
+for (const name of ['create plan', 'append', 'create session', 'outcome']) for (const at of ['same attempt', 'retry']) {
+  test(`a landed write whose reply was lost is not given up because one read is refused: ${name}, ${at}`, async () => {
+    const s = await prepared(name);
+    let arm = false;
+    s.hooks.beforeLearningRead = () => { if (arm) { arm = false; deny(); } };
+    s.hooks.afterLearningPut = once(() => { if (at === 'retry') throw new Error('process died'); arm = true; lost(); });
+    let { actionId, response } = await s.run();
+    if (at === 'retry') { assert.equal(response.status, 500); arm = true; ({ response } = await s.run({ actionId, later: 60_000 })); }
+    refused(response, 'PENDING_UNKNOWN', 'observe-unavailable');
+    for (const later of [120_000, 180_000]) {
+      const result = ok((await s.run({ actionId, later })).response);
+      assert.deepEqual([result.changed, result.deleted, result.superseded, typeof result.revision], [true, false, false, 'string']);
+    }
+    assert.equal(s.a.domain.learningWrites.length, 1);
+  });
+}
+
+test('an acknowledged prepare + attach whose read-back is refused: the retry attaches, and nothing is called superseded', async () => {
+  const s = await prepared('create and attach');
+  s.hooks.afterLearningPut = once(() => { s.hooks.beforeLearningRead = once(deny); });
+  const { actionId, response } = await s.run();
+  refused(response, 'PENDING_UNKNOWN', 'observe-unavailable');
+  const result = ok((await s.run({ actionId, later: 60_000 })).response);
+  assert.deepEqual([result.superseded, result.revision, result.attachment.state, result.readiness.status, s.linked()], [false, await sessionRevision(s.a, result.sessionId), 'attached', 'ready', true]);
+});
+
+test('an item link that landed is never answered not_attached because one plan read is refused', async () => {
+  for (const name of ['create and attach', 'attach only']) {
+    const s = await prepared(name), { domain } = s.a, put = domain.putCalendarPlanIfMatch, read = domain.readRoomCollection;
+    let arm = false;
+    domain.putCalendarPlanIfMatch = async (...args) => { await put(...args); domain.putCalendarPlanIfMatch = put; arm = true; lost(); };
+    domain.readRoomCollection = async (...args) => { if (arm) { arm = false; deny(); } return read(...args); };
+    const { actionId, response } = await s.run();
+    refused(response, 'PENDING_UNKNOWN', 'learning-attach-unknown');
+    arm = true; // and once more on the retry: still no refusal, although the attach-only action wrote no learning data
+    refused((await s.run({ actionId, later: 60_000 })).response, 'PENDING_UNKNOWN');
+    const result = ok((await s.run({ actionId, later: 120_000 })).response);
+    assert.deepEqual([result.attachment.state, result.superseded, domain.writes.length], ['attached', false, 1], name);
+  }
+});
+
+test('whichever single read is refused, on the first attempt or the retry, the final answer is what is stored', async () => {
+  let runs = 0;
+  for (const name of Object.keys(COMMANDS)) for (const fault of ['none', 'lost learning reply', 'crash after learning', 'lost item reply', 'crash after item']) {
+    for (let refuseAt = 0, fired = true; fired; refuseAt++) {
+      const s = await prepared(name), { domain } = s.a, label = `${name}, ${fault}, read ${refuseAt}`;
+      const fail = once(() => { if (fault.startsWith('crash')) throw new Error('process died'); lost(); });
+      if (fault.endsWith('learning reply') || fault.endsWith('after learning')) s.hooks.afterLearningPut = fail;
+      const put = domain.putCalendarPlanIfMatch;
+      if (fault.includes('item')) domain.putCalendarPlanIfMatch = async (...args) => { const outcome = await put(...args); fail(); return outcome; };
+      let reads = 0;
+      fired = false;
+      for (const key of Object.keys(domain).filter(value => value.startsWith('read'))) {
+        const real = domain[key];
+        domain[key] = async (...args) => { if (reads++ === refuseAt) { fired = true; deny(); } return real(...args); };
+      }
+      const answers = [], first = await s.run();
+      answers.push(first.response);
+      for (const later of [60_000, 120_000, 180_000]) answers.push((await s.run({ actionId: first.actionId, later })).response);
+      const last = answers.at(-1), wrote = domain.learningWrites.length + domain.writes.length;
+      assert.ok(domain.learningWrites.length <= 1 && domain.writes.length <= 1, label);
+      if (last.status !== 200) { // refused before anything was written, and only then
+        refused(last, 'FORBIDDEN'); assert.equal(wrote, 0, label);
+      } else {
+        const { result } = last.body;
+        assert.deepEqual([result.changed, result.deleted, result.superseded, typeof result.revision], [name !== 'attach only', false, false, 'string'], label);
+        if (s.attaching) assert.deepEqual([result.attachment.state, s.linked()], ['attached', true], label);
+        if ('readiness' in result) assert.equal(result.readiness?.status, 'ready', label);
+      }
+      // A definite answer is the same on every later retry.
+      const definite = answers.filter(({ status, body }) => status === 200 || !['PENDING_UNKNOWN', 'RETRYABLE_TRANSPORT'].includes(body.error.code));
+      assert.equal(new Set(definite.map(({ status, body }) => (status === 200 ? 'applied' : body.error.code))).size, 1, label);
+      runs++;
+    }
+  }
+  assert.ok(runs > 150, `${runs} runs`);
+});
+
+test('a refused first read, with nothing written, is still a refusal', async () => {
+  const s = await prepared('append', {});
+  s.hooks.beforeLearningRead = once(deny);
+  const { actionId, response } = await s.run();
+  refused(response, 'FORBIDDEN');
+  assert.deepEqual([s.a.receipt(actionId).state, s.a.receipt(actionId).intent, s.a.domain.learningWrites], ['rejected', undefined, []]);
+});
+
+test('the stored acknowledgement alone is enough: the process dies right after it, the record is replaced, the retry is applied', async () => {
+  for (const [name, since] of CASES) {
+    const s = await changing(name), put = s.a.infra.putIfMatch;
+    s.a.infra.putIfMatch = async (path, value, etag) => { const outcome = await put(path, value, etag); if (value.landed) throw new Error('process died'); return outcome; };
+    const { actionId, response } = await s.run();
+    assert.equal(response.status, 500); assert.equal(s.a.receipt(actionId).state, 'started');
+    s.a.infra.putIfMatch = put;
+    s.change(since);
+    await assertApplied(s, since, actionId, (await s.run({ actionId, later: 60_000 })).response, `${name} ${since}`);
+  }
+});
+
+test('nothing changed since: a retry after an acknowledged write is not called superseded', async () => {
+  for (const name of ['append', 'update', 'outcome']) {
+    const s = await changing(name);
+    s.hooks.afterLearningPut = once(() => { s.hooks.beforeLearningRead = once(lost); });
+    const { actionId, response } = await s.run();
+    refused(response, 'PENDING_UNKNOWN', 'observe-unavailable');
+    const result = ok((await s.run({ actionId, later: 60_000 })).response);
+    assert.deepEqual([result.changed, result.superseded, result.revision], [true, false, await s.current()], name);
+  }
 });
 
 test('a reachability check dated in the future is refused before a receipt exists; clock skew is allowed', async () => {

@@ -56,8 +56,8 @@ async function setup({ items = [], fences, legacy, capture } = {}) {
     }
   }
   const infra = createInfraRtdb({ databaseUrl: emulator.base, namespace: db.name, getAccessToken: async () => 'owner' });
-  const domain = createUserScopedRtdb({ databaseUrl: emulator.base, namespace: db.name, idTokens: scopedTokens });
   const hooks = {};
+  const domain = createUserScopedRtdb({ databaseUrl: emulator.base, namespace: db.name, idTokens: { getIdToken: async (...args) => { hooks.beforeMint?.(...args); return scopedTokens.getIdToken(...args); } } });
   const hooked = { ...domain, async readLearningWithEtag(...args) { await hooks.beforeRead?.(); return domain.readLearningWithEtag(...args); },
     async putLearningIfMatch(...args) { await hooks.beforePut?.(); const outcome = await domain.putLearningIfMatch(...args); await hooks.afterPut?.(outcome); return outcome; } };
   const handle = createActionApiHandler({ keys: KEYS, owner: { ownerSubject: SUBJECT, ownerFirebaseUid: OWNER, secondSubject: SECOND_SUBJECT, secondFirebaseUid: SECOND },
@@ -215,6 +215,25 @@ test('a landed write answers applied after the app deleted or replaced its recor
     assert.deepEqual([puts, await stored()], [1, settled], `${label}: never written again, never revived`);
     phone.bridge.detach();
   }
+});
+
+test('a refused token after a landed write leaves the action open; the next retry finds the session and attaches it', async () => {
+  const value = item('gym', { when: '18:00', whenTz: ZONE, durationMinutes: 60 }), target = { store: 'calendar', id: PLAN_ID };
+  const s = await setup({ items: [value] });
+  const { planId, nextStepId } = ok(await s.command('learning_plan_upsert', newPlan));
+  const actionId = `act1_${randomUUID()}`, parameters = { planId, stepId: nextStepId, ...READY, attach: { target, itemId: value.id, itemRevision: itemRevision('calendar', PLAN_ID, value) } };
+  const run = () => s.command('learning_session_prepare', parameters, { actionId });
+  const refuse = () => { throw new ApiError('FORBIDDEN', 'ChronaSense account access was refused.', { reason: 'token-exchange-429' }); };
+  let dead = false;
+  s.hooks.afterPut = () => { dead = true; throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable'); };
+  s.hooks.beforeRead = () => { if (dead) throw new ApiError('RETRYABLE_TRANSPORT', 'unavailable'); };
+  refused(await run(), 'PENDING_UNKNOWN');
+  s.hooks.afterPut = null; dead = false; s.hooks.beforeMint = refuse;
+  refused(await run(), 'PENDING_UNKNOWN');
+  s.hooks.beforeMint = null;
+  const result = ok(await run());
+  assert.deepEqual([result.changed, result.superseded, result.attachment.state, result.readiness.status], [true, false, 'attached', 'ready']);
+  assert.equal(ok(await s.query('get_learning_session', { sessionId: result.sessionId })).planItem.itemId, 'gym');
 });
 
 test('attach: a calendar item, an Action API item, a fenced Brain Dump item and a legacy item each keep every other field', async () => {

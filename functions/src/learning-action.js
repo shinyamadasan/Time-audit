@@ -23,7 +23,8 @@
 //      the actionId. The rules let one action token write a collection only while its actionId is not in it.
 //   4. once landed, the answer is `applied`, whatever happened to the record since (`deleted`, `superseded`), and nothing is
 //      written again. REJECTED only when no write of this action can have landed. A lost reply whose proof is gone claims
-//      neither: a final CONFLICT, `details.outcome: 'unproven'`
+//      neither: a final CONFLICT, `details.outcome: 'unproven'`. A REFUSED READ (FORBIDDEN: a 401/403, or any 4xx while minting
+//      its token) says nothing about the data: once a write may have landed it is as unknown as a timeout (`withDoubtfulReads`)
 //   5. prepare + attach are two writes, session first: an item never names a session that does not exist. The item is
 //      checked before the session is written; if it changes in between, the session stays and the result says
 //      `attachment.state: 'not_attached'` with the reason.
@@ -64,6 +65,18 @@ const stale = (what, reason, currentRevision) => new ApiError('STALE_REVISION', 
 /** Equal values, whatever order their keys were stored in (encodeState writes keys sorted). */
 const same = (a, b) => encodeState('', a) === encodeState('', b);
 const sizeOf = value => Buffer.byteLength(JSON.stringify(value), 'utf8');
+
+/** `domain` whose refused reads count as transport trouble while `inDoubt()`: only a retry that can read may settle the action.
+ *  Every read goes through here, so no later step can take a refusal for a fact. A refused WRITE stays FORBIDDEN. */
+function withDoubtfulReads(domain, inDoubt) {
+  const read = name => async (...args) => {
+    try { return await domain[name](...args); } catch (error) {
+      if (!(error instanceof ApiError && error.code === 'FORBIDDEN' && inDoubt())) throw error;
+      throw new ApiError('RETRYABLE_TRANSPORT', 'ChronaSense data is temporarily unavailable.', { reason: error.reason });
+    }
+  };
+  return { ...domain, ...Object.fromEntries(Object.keys(domain).filter(name => name.startsWith('read')).map(name => [name, read(name)])) };
+}
 
 /** Ids derived from the action, so a retry names the same records and a landed creation is provable. */
 export const learningPlanIdFor = actionId => `lp1_${actionId.slice('act1_'.length)}`;
@@ -201,8 +214,9 @@ async function observeItem(identity, { domain, nowMs, attach, sessionId }) {
 }
 
 /** Links the item: only `activity`, `learningSessionId` and the edit stamp change, through the same conditional writes (and
- *  the same frozen plan origin) as every other plan command. @returns {Promise<object>} the attachment, proven by a re-read */
-async function attachItem(identity, { domain, nowMs, attach, sessionId, actionId, createdAt }) {
+ *  the same frozen plan origin) as every other plan command. `beforeWrite` runs before each write of the link.
+ *  @returns {Promise<object>} the attachment, proven by a re-read */
+async function attachItem(identity, { domain, nowMs, attach, sessionId, actionId, createdAt, beforeWrite }) {
   const refused = error => ({ state: 'not_attached', target: attach.target, itemId: attach.itemId, itemRevision: null, code: error.code, reason: error.reason });
   let writeUnknown = false, refusal = null;
   for (let round = 0; round < ROUNDS; round++) {
@@ -215,6 +229,7 @@ async function attachItem(identity, { domain, nowMs, attach, sessionId, actionId
     }
     if (seen.linked) return { state: 'attached', target: attach.target, itemId: attach.itemId, itemRevision: seen.revision, code: null, reason: null };
     if (refusal) { if (writeUnknown) throw pending('learning-attach-unknown'); return refused(refusal); }
+    await beforeWrite();
     const { plan, physical, item } = seen;
     const stampMs = Math.max(createdAt, (Number.isSafeInteger(item.updatedAt) ? item.updatedAt : 0) + 1);
     try {
@@ -255,7 +270,7 @@ function planAdded(parameters) {
   return count;
 }
 
-export async function learningAction(identity, { command, domain, receipts, attemptId, nowMs }) {
+export async function learningAction(identity, { command, domain: store, receipts, attemptId, nowMs }) {
   const { actionId, actionProvenance, parameters, kind, expectedRevision } = command;
   const upserting = kind === 'learning_plan_upsert', preparing = kind === 'learning_session_prepare';
   const collection = upserting ? 'plans' : 'sessions';
@@ -311,7 +326,9 @@ export async function learningAction(identity, { command, domain, receipts, atte
   const earlierIntent = snapshot.value.intent !== undefined;
   // `landed`: the database acknowledged this action's write, or the document proved it. Never taken back.
   // `lostReply`: a write of THIS attempt had no answer. `seen`: the collection as this round read it, null = unreadable.
-  let landed = snapshot.value.landed !== undefined, lostReply = false, forbidden = null, seen = null;
+  // `answering`: the learning write is decided; what is left is the attachment and the answer. `linking`: it wrote the item.
+  let landed = snapshot.value.landed !== undefined, lostReply = false, forbidden = null, seen = null, answering = false, linking = false;
+  const domain = withDoubtfulReads(store, () => earlierIntent || lostReply || landed || answering);
 
   const settle = async update => {
     const receipt = { ...snapshot.value, ...(landed ? { landed: snapshot.value.landed ?? { at: nowMs } } : {}), ...update, updatedAt: nowMs };
@@ -319,7 +336,7 @@ export async function learningAction(identity, { command, domain, receipts, atte
     return receipt;
   };
   const unknown = async reason => {
-    if (!earlierIntent && !lostReply && !landed) {
+    if (!earlierIntent && !lostReply && !landed && !linking) {
       // Every write of this action was definitely refused, so a retry starts as if none had been tried.
       const { intent: _intent, ...value } = snapshot.value;
       snapshot = { ...snapshot, value };
@@ -411,6 +428,7 @@ export async function learningAction(identity, { command, domain, receipts, atte
   if (!stored) return unknown('rounds-exhausted');
 
   // 4. The attachment, then the answer from what is stored.
+  answering = true;
   const revision = learningRevision(collection, stored.state, recordId);
   const deleted = !stored.unreadable && revision === null;
   // Changed again since this action wrote it: `revision` is then a state the caller has not read.
@@ -427,7 +445,9 @@ export async function learningAction(identity, { command, domain, receipts, atte
       if (attach) {
         attachment = !session ? { state: 'not_attached', target: attach.target, itemId: attach.itemId, itemRevision: null,
           ...(deleted ? { code: 'NOT_FOUND', reason: 'learning-session-deleted' } : { code: 'CONFLICT', reason: 'malformed-learning-sessions' }) }
-          : await attachItem(identity, { domain, nowMs, attach, sessionId: recordId, actionId, createdAt: at });
+          : await attachItem(identity, { domain, nowMs, attach, sessionId: recordId, actionId, createdAt: at,
+            // An unchanged session wrote nothing so far: the link is this action's first write, so it needs the intent as well.
+            beforeWrite: async () => { linking = true; if (snapshot.value.intent === undefined) await recordIntent(revision); } });
       }
       if (session) {
         // A session created without an attachment is linked to nothing yet.
