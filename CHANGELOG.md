@@ -7305,3 +7305,10 @@ deviations: no push/merge/deploy/credential access; skip-android builder path on
 - Recognize the app's saved reviewed_ok and left_unknown acknowledgments in appDayReviewEcho; no writes/schema change.
 - Replace object-shaped D5 fixture with actual app data; add both acknowledgments/null/absent/unsupported-object pipeline cases.
 - Independent review P2 addressed locally; fresh review/hosted CI pending. No production change.
+
+## TASK-085 — Brain Dump clock skew (branch `task-085-brain-dump-clock-skew`)
+
+- `brain-dump-model.js` now advances action times past the capture's last update, including a separate claim revocation when present. Triage and promotion survive a slow device clock. Decision #63 explains the ordering.
+- Refreshed the Brain Dump cache generation, runtime and Functions mirrors, web and bundle pins. No change to validation, Firebase rules, accounting or timer behavior.
+- Seven new regressions in `brain-dump-sync.test.js` and `brain-dump-model.test.js` passed. Updated the exact millisecond expectations for same-clock claim and recovery tests. Local checks found no new browser failures.
+- Hosted qualification and independent review remain pending. No deployment.

@@ -1724,3 +1724,19 @@ runbook. The Worker rollback depends on the reconnect (review-078 MF-2):
 - *Preferred for a review-only defect:* a forward-fix Worker that hides the review tools but keeps `review.write` in
   its known scopes, so existing grants keep working with no reconnect. Not built in TASK-078; the runbook (sec. 9.1,
   P9) has it prepared and tested before the deploy, or the owner accepts the reconnect cost (owner decision R1).
+
+## 63. Brain Dump action times advance per capture (TASK-085, December 22, 2026)
+
+When a second device is behind, a valid action can produce an invalid capture with `updatedAt < createdAt`.
+The next read then discards the triage or a claim transaction keeps the original record. Even copying the
+previous timestamp can lose a second classification to the deterministic tie-break.
+
+**Decision.** Validate the supplied clock as before. For mutations of a normalized capture, use the later of
+the device clock and one millisecond after the previous update. Normalization already guarantees that update
+is at least the creation time. A revoke records its own time on the claim, so include it in the lower bound
+for the following action. Leave claim identity and the original writer intact on revocation.
+
+This works offline without a server offset and orders successive edits to the same observed record. A fast
+device can leave logical times ahead of wall time until clocks catch up. Concurrent devices editing the same
+version still use the existing conflict rules. Creation, validation of old records, Action API attribution,
+claim arbitration, plan destinations, Firebase rules and logged time are unchanged.

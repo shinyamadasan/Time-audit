@@ -5810,3 +5810,11 @@ untested: exact-final-head hosted CI, fresh independent review, Android APK/nati
 - App-shaped query regressions reproduce defect before correction; query suite18/18 after.
 - Full npm rerun initially failed in unchanged Obsidian-sync temporary-vault tests; original log preserved. Short-temp diagnostic rerun in progress, no assertion waiver.
 - Logs: D:/ChronaSenseQualificationEvidence/20261215-execution-review-rework/. New head requires fresh independent review; no push/deploy.
+
+## TASK-085 · 2026-12-22 · Brain Dump clock skew
+
+- Six regressions failed on the unchanged d2e498b runtime. At 1 ms, 1 minute and 1 hour behind, triage reverted and promotion reported `source-changed`. All six plus the handled-action and claim-recovery test pass with the fix.
+- `npm test` reported 2,857 passes, zero failures and one opt-in cross-repo control skipped. Lint reported zero errors and 173 warnings. All 114 runtime files, shared Functions files and generated rules passed parity.
+- Brain Dump Node tests including SDK fences, rules emulator and Action API Brain Dump tests passed 337/337. Three additional emulator checks with independent SDK clients verified triage, reload, promotion and retry with a single fenced plan item at each offset.
+- Chromium Brain Dump 52/53. The recorded expired-claim toast failure showed the accounting toast after recovery. Smoke 51/77 with all 26 failures on the existing baseline. No baseline changes.
+- Hosted mandatory and wider judges and packaged release verification follow on this branch. Evidence in D:/ChronaSenseQualificationEvidence/20261222-task085/BUILD_EVIDENCE.md. No physical device, production or real account testing. Coverage percentage unmeasured.

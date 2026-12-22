@@ -165,8 +165,9 @@ env:
   # Rules = the chain's c06c20ce... (main's rules and builder unchanged since 3428f52).
   # Preparation onto live main 82a3574: new pins from builder + www/ with empty Capacitor files.
   # Mandatory discovery remains 777; TASK080-082 test corrections retained. Hosted CI pending authorized push.
-  RELEASE_WEB_TREE: cbbbcd0ad6102458ae8f9728404bc8cf087eb44b812593b1195b549e34b306f5
-  RELEASE_BUNDLE_TREE: 316871246240f7fc47bbde18322882d9a7e64dc7adcf84a1c3039b0c1e7f20fa
+  # TASK-085 changes the Brain Dump model and cache generation only. Rules and browser counts stay fixed.
+  RELEASE_WEB_TREE: 0a9e2d1d53a46e9a785f7b820d0ecb4f54680153104475a7d92f50d0e1c89ce2
+  RELEASE_BUNDLE_TREE: 3ddeb237b7dd686a03e2ee8143f6e6bfdf5cf1b85ead18aaff76a7ab458935fc
   RELEASE_RULES_SHA256: c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478
 
 jobs:

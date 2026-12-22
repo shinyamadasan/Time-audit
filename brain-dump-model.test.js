@@ -12,7 +12,7 @@ import {
   validBrainDumpId, brainDumpPlanItemId, buildCapture, triageCapture, claimPromotion, finalizePromotion,
   archiveCapture, delegateCapture, normalizeCapture, mergeCaptureRecords, arbitratePromotionClaim, recoverExpiredClaim,
   mergeCaptureMaps, allCaptures, untriagedCaptures, triagedCaptures, disposedCaptures, quadrantOf,
-  TERMINAL_STATUSES, revokeExpiredClaim,
+  TERMINAL_STATUSES, revokeExpiredClaim, editHandledCapture, reopenCapture,
 } from './brain-dump-model.js';
 import { createBrainDumpRepository, brainDumpCacheKeyForRoom } from './brain-dump-repository.js';
 
@@ -291,7 +291,7 @@ test('repository.claimPromotion + finalizePromotion round-trip and are each idem
   const claimed = repo.claimPromotion(record.id, { promotion });
   assert.ok(claimed.ok);
   assert.equal(repo.read(record.id).status, 'untriaged'); // claiming never changes status by itself
-  assert.deepEqual(repo.read(record.id).promotionClaim, { ...promotion, when: '', durationMinutes: null, claimedAt: T0, claimedBy: 'device-1', revokedAt: null });
+  assert.deepEqual(repo.read(record.id).promotionClaim, { ...promotion, when: '', durationMinutes: null, claimedAt: T0 + 1, claimedBy: 'device-1', revokedAt: null });
 
   // Re-claiming the SAME target is a no-op success (a retry).
   const reclaim = repo.claimPromotion(record.id, { promotion });
@@ -357,6 +357,30 @@ test('validBrainDumpId matches the same Firebase-key-safe shape every other stor
 
 const PROMO_A = { type: 'do-today', store: 'calendar', targetId: 'calplan:2026-10-01', planItemId: 'bdp1|bidone1' };
 const PROMO_B = { type: 'schedule', store: 'calendar', targetId: 'calplan:2026-10-10', planItemId: 'bdp1|bidone1' };
+
+test('TASK-085: a slow clock advances handled edits, reopen and claim recovery without repairing invalid input', () => {
+  const base = buildCapture({ id: 'bidone1', text: 'Call the vet', now: T0, updatedBy: 'creator' }).record;
+  const slow = { now: T0 - 1, updatedBy: 'slow' };
+  assert.equal(normalizeCapture({ ...base, updatedAt: slow.now }), null);
+  assert.equal(archiveCapture(base, { ...slow, now: NaN }).ok, false);
+  for (const dispose of [archiveCapture, delegateCapture]) {
+    const handled = dispose(base, slow).record;
+    assert.equal(handled.disposedAt, T0 + 1);
+    const edited = editHandledCapture(handled, { ...slow, text: 'Book visit' }).record;
+    assert.equal(edited.updatedAt, T0 + 2);
+    assert.deepEqual(mergeCaptureRecords(edited, handled), edited);
+    const reopened = reopenCapture(edited, slow).record;
+    assert.equal(reopened.updatedAt, T0 + 3);
+    assert.deepEqual(normalizeCapture(reopened), reopened);
+  }
+  const claimed = claimPromotion(base, { ...slow, promotion: PROMO_A }).record;
+  const revoked = revokeExpiredClaim(claimed, claimed.promotionClaim, slow).record;
+  assert.equal(revoked.promotionClaim.revokedAt, T0 + 2);
+  const recovered = recoverExpiredClaim(revoked, revoked.promotionClaim, slow).record;
+  assert.equal(recovered.expiredClaim.expiredAt, T0 + 3);
+  assert.equal(recovered.updatedAt, T0 + 3);
+  assert.equal(normalizeCapture(recovered).expiredClaim.expiredAt, T0 + 3);
+});
 
 test('claimPromotion refuses a DIFFERENT competing claim, but a re-claim of the SAME target is a no-op success', () => {
   const triaged = triageCapture(buildCapture({ id: 'bidone1', text: 'x', now: T0, updatedBy: 'd' }).record, { important: true, urgent: true, now: T0 + 1, updatedBy: 'd' }).record;
