@@ -4736,7 +4736,9 @@ Safety/stop conditions: preserve history, safety gates and accounting invariants
     fresh independent review pending. No approval, merge, push, deploy or governance change.
 
 ### TASK-085 - Brain Dump actions survive a device clock that is behind (P1 backlog: clock skew silently drops actions)
-status: codex
+status: blocked
+blocker: Missing required files: list (AGENTS.md, Definition of Ready). Claude must specify the allowed source,
+  tests, generated mirrors, version/pin files and decision #63 scope, then return this task to codex.
 owner: codex (implementer); independent review by a Claude session that did not build it
 source: planning/ROADMAP.md Approved Backlog P1 "Brain Dump cross-device clock skew silently drops actions"
   (owner-directed backlog item 2026-10-24). Scheduled by the owner's 2026-12-22 instruction to continue the existing
