@@ -393,4 +393,20 @@ test('TASK-086: only a proven End of this same Break supersedes a competing End'
     { entries: { [`e_${AT}`]: { ...entry, tsStart: start - 1 } } },
     { entries: { [`e_${AT}`]: stamp(null, entry, 'op_manual_log') } },
   ]) assert.equal(T.classify(op, { ...raw, ...change }), null);
+  // A real guard-only write stamps both timer and breakState. The original Break row is unchanged.
+  const next = 'op_next_switch';
+  const later = { ...raw, timer: running(raw.timer, { task: 'Reading', start: AT + MIN66, id: next }),
+    breakState: stamp(raw.breakState, raw.breakState, next) };
+  assert.equal(T.classify(op, later)?.outcome, 'superseded');
+  for (const invalid of [{ deleted: true }, { missed: true }, { retro: true }, { autoLogged: true },
+    { activity: 'Manual' }, { tsStart: start - 1 },
+    { ts: AT + 2 * MIN66 }, { _csWrite: null }, { _csWrite: { ...entry._csWrite, revision: 2 } }]) {
+    assert.equal(T.classify(op, { ...later, entries: { [`e_${AT}`]: { ...entry, ...invalid } } }), null);
+  }
+  const directSwitch = { ...raw, timer: { ...raw.timer, lastTask: 'Reading' } };
+  const expiry = structuredClone(op);
+  expiry.input.observation.facts.automatic = true;
+  assert.equal(T.classify(expiry, directSwitch)?.outcome, 'superseded');
+  assert.equal(T.classify(op, directSwitch), null);
+  assert.equal(T.classify(expiry, { ...directSwitch, entries: {} }), null);
 });

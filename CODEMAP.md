@@ -130,7 +130,8 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   writes), `landing(op, R)` (L-exact / L-id / N1 never sent / N2 created entry absent / N3 revision slot taken / U),
   `sameSession`, `auxNeutral`, `timeNeutral`, `basisOf`, `uncoveredIntervals(start, end, R)`, and
   `classify(op, R, ctx)` → `{outcome: applied|rebase|superseded|held, reason, proof, span?, uncovered?, serverTimer}`
-  or `null` (not a stale timer command: previous behaviour). Unit tests: `timer-command.test.js`.
+  or `null` (not a stale timer command: previous behaviour). `breakEndConfirmed` checks the original Break
+  entry and successor revisions when an offline End returns (TASK-086, DECISIONS #65). Unit tests: `timer-command.test.js`.
 - **`accounting-command.js` `createCoordinator`** gains options `classify`, `domain`, `retain`, `settleProjection`.
   In `settleOne`: a stale conflict / refused send / sealed-basis change goes through `verdictFor` → rebase (re-plan
   with `op.replan`), `settleStale` → `settleSuperseded` (archive + read back, durable marker

@@ -77,8 +77,8 @@ env:
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
   # TASK-083 adds 13 absolute-time scenarios per device role.
-  # TASK-086 adds nine two-device End early cases in accounting-stale-command.
-  MANDATORY_COUNT: 812
+  # TASK-086 adds nine two-device End early cases and seven offline reconnect cases.
+  MANDATORY_COUNT: 819
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -173,8 +173,8 @@ env:
   # accounting-capability.js re-pairs its rulesSha256 (as TASK-075 did). Was web cbbbcd0a..., bundle 31687124..., rules
   # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
   # TASK-086 changes index.html and timer-command.js (root and www/). Rules unchanged.
-  RELEASE_WEB_TREE: d52c58e2b16babb4d828bdd7f948c48da3f5187c15649ef4487c5fd34a9cb324
-  RELEASE_BUNDLE_TREE: 8a50d881c0631ef015dfce3bbd6408768b2151eb04b99f0dd378c61a9322303b
+  RELEASE_WEB_TREE: b615383ce63d956a83eeab8bbb1ecf3b7a60f5135c45c7b4a190ff5b267dd3e1
+  RELEASE_BUNDLE_TREE: f238d7152e1b9411dc374734e5b1ed4949e55a148cfae49a59620dfacc12eecf
   RELEASE_RULES_SHA256: 35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250
 
 jobs:

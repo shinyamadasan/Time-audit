@@ -7363,3 +7363,9 @@ deviations: isolated local build branch because the planning checkout holds the 
 ## TASK-086 — distinguish expiry from a press
 - The ticker passes a captured room. A foreign expiry now returns before capture, while the no-argument End early controls keep working after the deadline. Updated both index copies and pins.
 - G4-CV1 exercises the ticker's room argument and checks the follower's queue as well as server state. The isolated entry validation fixture supplies its starting device. See DECISIONS #65 and TEST_REPORT.md.
+
+## TASK-086 — M1 review rework (task-086-end-early-other-device)
+- timer-command.js and its mirror recognize an already logged Break after later timer writes. The classifier checks the original Break entry and the successor state before the existing archive and fence path runs. A direct task change remains a conflict for a manual End.
+- index.html and its mirror record automatic expiry locally, clear the stale Break row before Focus takes over and explain a confirmed duplicate in the accounting notice. Updated the script token, release hashes, CODEMAP and DECISIONS #65.
+- Seven reconnect cases bring the mandatory count to 819. Added classifier checks for automatic expiry, direct Switch and invalid evidence. No baseline changes.
+→ status returned to `review` for independent recheck. No merge or deployment.

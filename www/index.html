@@ -1997,7 +1997,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
-<script src="timer-command.js?v=20261222-task086"></script>
+<script src="timer-command.js?v=20261222-task086r1"></script>
 <script src="accounting-capability.js?v=20261120-storage-recovery-v2"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -2666,15 +2666,15 @@ function materializeAccountingRuntime(previous, frame, receipt) {
   transferOrdinaryRecovery(frame);
   materializeNativeAccountingPing(receipt);
   if (ordinaryProvisionalState()) { renderOrdinaryProvisional(); return; }
+  // A peer can resume work or enter Focus before this device hears about the End.
+  if (!breakActive && (previous.breakActive || !running)) {
+    clearInterval(breakTicker); breakTicker = null;
+    document.getElementById('break-active-row').classList.remove('show');
+  }
   if (typeof materializeFocusAccountingFrame === 'function' && materializeFocusAccountingFrame(frame.focus, previous.focus, receipt)) {
     clearInterval(ticker); ticker = null; stopPCTimeLive();
     _stopHeartbeatForAccount(previous._timerStateOwner || accountingIdentity()?.owner);
     refreshHudTracking(); return;
-  }
-  // A peer can end the Break. Its confirmed resume bypasses the local endBreak callback.
-  if (!breakActive && (previous.breakActive || !running)) {
-    clearInterval(breakTicker); breakTicker = null;
-    document.getElementById('break-active-row').classList.remove('show');
   }
   if (running) {
     showHeroState('active');
@@ -5381,6 +5381,7 @@ function renderAccountingReview() {
     else if (item.reason === 'held-clock-ping') text.textContent = `${item.label} was skipped because this device's clock was behind. Nothing was logged; a copy was backed up on this device.`;
     else if (item.reason === 'unclassified-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so this copy was backed up on this device and not logged again.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
+    else if (item.reason === 'break-already-ended') text.textContent = 'This Break already ended on another device. No time was added twice.';
     else {
       const other = item.serverTimer?.running && item.serverTimer.lastTask ? `another device was tracking “${item.serverTimer.lastTask}”` : 'another device changed the timer first';
       const observed = item.observedMs > 0 ? ` (${Math.round(item.observedMs / 1000)} s)` : '';
@@ -6151,7 +6152,7 @@ async function endBreak(expiryRoom) {
   endBreak.pending = eventKey;
   let accepted;
   try {
-    accepted = await stageAccountingObservation('break-end', { entry, startedAt: breakStartTs,
+    accepted = await stageAccountingObservation('break-end', { entry, startedAt: breakStartTs, automatic,
       intervalMin: settings.intervalMin, session: trackingStartedAt || taskStartTime }, { eventKey, at: tsEnd });
   } finally {
     if (endBreak.pending === eventKey) endBreak.pending = null;
