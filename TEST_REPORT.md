@@ -5878,3 +5878,20 @@ untested: physical devices and native sleep. Test accounts and emulator only. No
 - The strict smoke judge passed 20/20 with the fix. The reconnect tests check the unchanged server entries, timer and Break, an empty queue, no block, the duplicate notice and a manual save after reload. The direct Switch conflict and both owner-only expiry cases still pass. Timer units 63/63. The rendered 360×800 Focus check shows the correct notice and no stale Break control.
 - npm test exited 0 with 2,891 reported passes and one opt-in skip. Lint 0 errors, 173 warnings. Runtime parity 116 files. Full stale-command, release pins and hosted results are in D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md.
 - Physical device suspension and production accounts were not exercised.
+
+## TASK-087 · 2026-12-22
+
+- npm test passed. Node test summaries total 2,911 passed, zero failed and one opt-in cross-repo
+  control skipped. The standalone test.js harness passed 455/455. Lint reported zero errors and
+  173 warnings. Rules builder, generated Functions copies and www/ parity (118 files) matched.
+- The new model and bridge checks failed before implementation. All 48 learning unit cases passed.
+  Real SDK learning emulator tests passed 6/6. The three affected browser cases passed 3/3, including
+  cross-device reload and plan deletion, Plan Tomorrow carry, and My Day carry.
+- Java emulator suites reported 187 passed and four superseded failures. SDK suites reported 24 passed
+  and five superseded failures. Both ci-node-superseded judges passed. Mutation tests passed 75/75.
+  Removing only learning/sessions reproduced the prior 35cd2b25… rules hash. Candidate dd1408ef….
+- Full browser gates use 803 mandatory cases and 1,119 wider cases. The local extension fixture needed
+  test-results/ alongside the custom output path. Its full rerun had only two history-only failures.
+  Final browser judges, hosted CI run and bundle verification are recorded outside the candidate commit
+  in D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md.
+- No physical device, production data, live rules or deployment tested. Coverage percentage unavailable.

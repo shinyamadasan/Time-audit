@@ -2,7 +2,7 @@
 //
 // The synced form of a device's Learning Plans or SOPs: a tree of last-writer-wins registers that merges the same way
 // in any order on every device. The user-facing envelopes (learning-plan-repository.js, sop-repository.js) keep their
-// format; this state sits beside them in a per-account checkpoint and in uid_<uid>/learning/{plans,sops}.
+// format; this state sits beside them in a per-account checkpoint and in uid_<uid>/learning/{plans,sops,sessions}.
 //
 //   node     = { a?: position it was added at, f?: { field: register }, o?: register of child ids, k?: { id: node } }
 //              or { d: 1 }, a permanent tombstone
@@ -11,6 +11,7 @@
 // Same field edited on two devices: the higher edit count wins, then the greater writer id, then the greater JSON value.
 // Clocks are never compared. A delete always wins, so stale data or a late import cannot bring an entity back.
 // Children added at the end need no order register (they sort by position, then id), so an add never fights a reorder.
+import { normalizeLearningSession } from './learning-session-model.js';
 import { hydrateLearningPlan } from './learning-plan-model.js';
 import { SOP_MAX_STEPS, emptySopState, validateSopState } from './sop-model.js';
 
@@ -136,20 +137,33 @@ function materializeSops(state) {
   return out;
 }
 
-/** The plans array or SOP state this sync state stands for. Not validated: see validateLocal. */
+function materializeSessions(state) {
+  return childrenOf(state).map(([id, node]) => {
+    const fields = Object.fromEntries(Object.keys(node.f || {}).map(key => [key, field(node, key)]));
+    const session = normalizeLearningSession({ ...fields, id });
+    if (!session) throw new LearningSyncStateError('malformed', 'Invalid Learning Session id');
+    return session;
+  });
+}
+
+/** The sessions array, plans array or SOP state this sync state stands for. Not validated: see validateLocal. */
 export function materialize(kind, state) {
+  if (kind === 'sessions') return materializeSessions(state);
   return kind === 'plans' ? materializePlans(state) : materializeSops(state);
 }
 
 /** Throws when a value is not something the app itself could have saved. */
 export function validateLocal(kind, value) {
-  if (kind === 'plans') value.forEach(hydrateLearningPlan); else validateSopState(value);
+  if (kind === 'sessions') {
+    if (!Array.isArray(value) || value.some(s => !normalizeLearningSession(s))) throw new LearningSyncStateError('malformed', 'Invalid Learning Sessions');
+  } else if (kind === 'plans') value.forEach(hydrateLearningPlan); else validateSopState(value);
   return value;
 }
 
 // ── what the user did -> state ───────────────────────────────────────────────
 // A "shape" is a local value in tree form: { f: { field: value }, k: [[id, shape], …] }.
 const shape = (f, k = []) => ({ f: dict(Object.entries(f)), k });
+const sessionShapes = sessions => shape({}, sessions.map(({ id, ...fields }) => [id, shape(fields)]));
 const planShapes = plans => shape({}, plans.map(plan => [plan.id, shape(
   { title: plan.title, description: plan.description ?? null, createdAt: plan.createdAt, updatedAt: plan.updatedAt },
   plan.phases.map(phase => [phase.id, shape({ title: phase.title }, phase.lessons.map(lesson => [lesson.id, shape({ title: lesson.title },
@@ -192,8 +206,9 @@ function stampNode(node, shown, local, writer) {
 
 /** Records the user's local changes since `state` was last shown. With no state yet, this is the one-time import: every
  *  entity enters with its own id and edit count 0, below any edit made later on any device.
- *  @param {'plans'|'sops'} kind  @param {object|null} state  @param {object|Array} local a valid local value */
+ *  @param {'plans'|'sops'|'sessions'} kind  @param {object|null} state  @param {object|Array} local a valid local value */
 export function stampLocal(kind, state, local, writer) {
+  if (kind === 'sessions') return stampNode(state, state && sessionShapes(materializeSessions(state)), sessionShapes(local), writer);
   if (kind === 'plans') return stampNode(state, state && planShapes(materializePlans(state)), planShapes(local), writer);
   // SOPs, then links, then runs: each compares against what is shown once the previous group changed, so a deleted SOP
   // does not also overwrite its links, and linking an SOP again clears the ticks of an earlier run.

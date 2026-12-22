@@ -329,7 +329,7 @@ test('skipped evening: yesterday\'s unfinished priorities appear for triage next
   await page.evaluate(() => {
     const target = PlanAuthority.current();
     for (const [task, when, kind] of [['Fix login bug', '10:00', 'priority'], ['Call the plumber', '', 'priority'], ['Buy groceries', '', 'task']]) {
-      PlanAuthority.addItem({ destination: target, item: createPlanItem(task, when, kind) });
+      PlanAuthority.addItem({ destination: target, item: { ...createPlanItem(task, when, kind), activity: 'sop', sopId: 'procedure' } });
     }
     refreshAuthoritativePlanSurfaces();
   });
@@ -349,11 +349,13 @@ test('skipped evening: yesterday\'s unfinished priorities appear for triage next
 
   await triage.getByRole('button', { name: 'Add to today: Fix login bug' }).click();
   await expect(page.locator('#toast')).toContainText('Added to today · Fix login bug · Anytime');
+  expect(await page.evaluate(() => planItemsFor(PlanAuthority.current())[0])).toMatchObject({ activity: 'sop', sopId: 'procedure' });
   expect(await todayItems()).toEqual([{ task: 'Fix login bug', when: '', carriedFromId: true }]);
   await expect(triage).toBeHidden();
   await page.reload();
   await ready(page);
   await expect(page.locator('#unfinished-carry')).toBeHidden();
+  expect(await page.evaluate(() => planItemsFor(PlanAuthority.current())[0])).toMatchObject({ activity: 'sop', sopId: 'procedure' });
   expect(await todayItems()).toEqual([{ task: 'Fix login bug', when: '', carriedFromId: true }]);
 });
 

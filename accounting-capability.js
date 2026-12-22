@@ -15,7 +15,7 @@
 (function (root) {
   'use strict';
   const CAPABILITY = Object.freeze({ v: 1, protocol: 'staged-command-v1', coordinatorVersion: 1,
-    rulesSha256: '35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250' });
+    rulesSha256: 'dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90' });
   const PROBE_ID = 'capability-probe-v1';
   const PROOF_TTL_MS = 5 * 60 * 1000;
   const denied = response => response.status === 401 || response.status === 403;

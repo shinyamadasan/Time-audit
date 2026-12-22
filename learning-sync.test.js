@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addLesson, addPhase, addStep, completeStep, createLearningPlan, renamePlan, renameStep } from './learning-plan-model.js';
+import { createLearningSessionRepository } from './learning-session-repository.js';
 import { createLearningPlanRepository, learningPlanKeyForRoom } from './learning-plan-repository.js';
 import { createSopRepository } from './sop-repository.js';
 import { createSop, linkSop, upsertSop } from './sop-model.js';
@@ -67,10 +68,11 @@ function makeDevice(server, name, { storage: seeded, room = ROOM } = {}) {
   d.boot = () => {
     d.bridge?.detach();
     d.plans = createLearningPlanRepository({ storage, getOwner, onWrite: () => d.bridge.notifyLocalChange('plans') });
+    d.sessions = createLearningSessionRepository({ storage, getOwner, onWrite: () => d.bridge.notifyLocalChange('sessions') });
     d.sops = createSopRepository(storage, { getOwner, onWrite: () => d.bridge.notifyLocalChange('sops') });
     d.ledger = createLocalLifeLedgerStore({ storage });
     d.bridge = createLearningSyncBridge({ storage, writerId: () => name, getRoomId: getOwner, getRoomRef: () => d.room && client.ref(`rooms/${d.room}`),
-      plans: d.plans, sops: d.sops, onRemoteChange: kind => d.changes.push(kind), warn: (...args) => d.warnings.push(args.join(' ')) });
+      plans: d.plans, sops: d.sops, sessions: d.sessions, onRemoteChange: kind => d.changes.push(kind), warn: (...args) => d.warnings.push(args.join(' ')) });
     return d;
   };
   d.join = () => { d.bridge.attach(); return d; };
@@ -219,4 +221,40 @@ test('onRemoteChange fires only when another device changed something', async ()
   const server = fakeServer(), a = makeDevice(server, 'a').join(), b = makeDevice(server, 'b').join(); await idle();
   a.plans.savePlan(plan('p1')); a.sops.update(s => linkSop(upsertSop(s, createSop('S', ['x'], { now: 5, randomId: (n => () => `i${n++}`)(0) })), 'pTask', 'i0', 6)); await idle();
   assert.deepEqual([a.changes, b.changes.sort()], [[], ['plans', 'sops']]);
+});
+
+test('sessions survive reload, account switching and stale-device replay after deletion', async () => {
+  const server = fakeServer(), a = makeDevice(server, 'a').join(), b = makeDevice(server, 'b').join();
+  a.sessions.saveSession({ id: 'session', planItemRef: 'gone', exercises: ['practice'] });
+  await idle();
+  assert.deepEqual(b.sessions.getSession('session'), a.sessions.getSession('session'));
+  const stale = new Map(b.map);
+  b.boot().join();
+  assert.deepEqual(b.sessions.getSession('session').exercises, ['practice']);
+  b.room = 'uid_bob';
+  assert.deepEqual(b.sessions.listSessions(), []);
+  b.room = null;
+  assert.throws(() => b.sessions.saveSession({ id: 'no' }), /account/);
+  a.sessions.removeSession('session');
+  await idle();
+  const c = makeDevice(server, 'c', { storage: stale }).join();
+  await idle();
+  assert.deepEqual(c.sessions.listSessions(), []);
+  assert.deepEqual(a.sessions.listSessions(), []);
+  assert.deepEqual(a.warnings, []);
+});
+
+test('invalid, duplicate or future session storage never becomes a partial save or deletion', () => {
+  const d = makeDevice(fakeServer(), 'a');
+  assert.equal(d.sessions.readStored(), null);
+  d.sessions.saveSession({ id: 'one' });
+  const key = 'ta3-learning-sessions-v1:' + ROOM;
+  const current = d.map.get(key);
+  assert.throws(() => d.sessions.replaceStored([{ id: 'two' }, { id: 'two' }]), /Duplicate/);
+  assert.equal(d.map.get(key), current);
+  for (const invalid of ['{', '{"schemaVersion":2,"sessions":[]}', '{"schemaVersion":1,"sessions":[{}]}']) {
+    d.map.set(key, invalid);
+    assert.throws(() => d.sessions.saveSession({ id: 'two' }));
+    assert.equal(d.map.get(key), invalid);
+  }
 });

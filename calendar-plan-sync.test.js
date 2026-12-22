@@ -55,13 +55,15 @@ test('pushPlan commits through a transaction and two devices\' concurrent edits 
   const db = fakeDatabase();
   const a = device(db, { deviceId: 'a' });
   const b = device(db, { deviceId: 'b' });
-  a.repository.write(SUNDAY, [item('one', { updatedAt: 10 })], { updatedBy: 'a', now: 10 });
+  a.repository.write(SUNDAY, [item('one', { updatedAt: 10, activity: 'learn', learningSessionId: 's' })], { updatedBy: 'a', now: 10 });
   b.repository.write(SUNDAY, [item('two', { updatedAt: 11 })], { updatedBy: 'b', now: 11 });
   assert.equal((await a.bridge.pushPlan(PLAN_ID)).outcome, 'committed');
   assert.equal((await b.bridge.pushPlan(PLAN_ID)).outcome, 'committed');
   const remote = db.getAt(`rooms/uid_A/${CALENDAR_PLANS_REMOTE_PATH}/${PLAN_ID}`);
   assert.deepEqual(remote.items.map(i => i.id), ['one', 'two'], 'neither device overwrote the other');
   assert.deepEqual(b.repository.read(SUNDAY).items.map(i => i.id), ['one', 'two'], 'the committed value was merged back locally');
+  assert.equal(b.repository.read(SUNDAY).items[0].activity, 'learn');
+  assert.equal(b.repository.read(SUNDAY).items[0].learningSessionId, 's');
 });
 
 test('a push is refused with ZERO writes when the joined room is not the cache owner', async () => {

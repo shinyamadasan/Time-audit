@@ -382,7 +382,7 @@ test('changing the legacy Personal Day boundary after a calendar plan exists cha
 test('legacy data does not disappear: the pre-cutover personal day stays readable and its unfinished work moves into Sunday\'s plan through the ordinary flow', () => {
   const app = makeApp({ nowMs: at(SUN, '11:00') });
   const saturday = app.authority.current();
-  prepareAs(app, saturday, [item('legacy-1', '10:00'), item('legacy-2', '14:00'), item('legacy-3', '', { done: true, doneAt: at(SUN, '09:00') })]);
+  prepareAs(app, saturday, [item('legacy-1', '10:00', { activity: 'learn', learningSessionId: 's' }), item('legacy-2', '14:00'), item('legacy-3', '', { done: true, doneAt: at(SUN, '09:00') })]);
   const legacyBefore = raw(app);
   app.authority.activateCalendar();
 
@@ -403,6 +403,8 @@ test('legacy data does not disappear: the pre-cutover personal day stays readabl
   assert.equal(moved.destination.id, SUN_ID);
   assert.equal(app.authority.items(today).length, 1);
   assert.equal(app.authority.items(today)[0].carriedFromId, 'legacy-1');
+  assert.equal(moved.item.activity, 'learn');
+  assert.equal(moved.item.learningSessionId, 's');
   assert.equal(raw(app), legacyBefore, 'the legacy records were not rewritten by any of it');
   // The older plan says where the task went, so it does not read as still open there.
   assert.equal(app.authority.supersededPlans()[0].items.find(i => i.id === 'legacy-1').movedTo, SUN_ID);
@@ -776,4 +778,16 @@ test('Review extent is frozen to the calendar plan home timezone and item-owned 
   const itemAfter = app.authority.itemInstants(historical, app.authority.items(historical).find(candidate => candidate.id === 'd'));
   assert.deepEqual(app.authority.reviewEvidenceWindow(historical), before);
   assert.deepEqual(itemAfter, itemBefore);
+});
+
+test('activity and reference survive ordinary edits and cross-day moves', () => {
+  const app = makeApp({ nowMs: at(SUN, '11:00') });
+  app.authority.activateCalendar();
+  const sourceTarget = app.authority.current(), destination = app.authority.upcoming();
+  const task = item('p', '', { activity: 'sop', sopId: 'guide', kind: 'task' });
+  app.authority.saveItems(sourceTarget, [task]);
+  app.authority.updateItem({ sourceTarget, itemId: 'p', changes: { task: 'edited' }, stamp: stampFrom(app) });
+  app.authority.updateItem({ sourceTarget, itemId: 'p', destination, stamp: stampFrom(app) });
+  const [saved] = app.calendarRepository.read(MON).items;
+  assert.deepEqual([saved.task, saved.kind, saved.activity, saved.sopId], ['edited', 'task', 'sop', 'guide']);
 });

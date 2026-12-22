@@ -232,7 +232,7 @@
       const data = unfinishedFromYesterday();
       const row = data?.rows.find(r => r.id === id);
       if (!row) return;
-      const item = { ...createPlanItem(row.item.task, '', 'priority'), id: row.id, carriedFromId: row.item.id };
+      const item = { ...createPlanItem(row.item.task, '', 'priority'), ...globalThis.PlanTomorrowModel.planItemActivityFields(row.item), id: row.id, carriedFromId: row.item.id };
       PlanAuthority.addItem({ destination: data.today, item });
       refreshAuthoritativePlanSurfaces();
       showToast(`Added to today · ${row.item.task} · Anytime`);

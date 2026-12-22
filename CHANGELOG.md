@@ -7369,3 +7369,18 @@ deviations: isolated local build branch because the planning checkout holds the 
 - index.html and its mirror record automatic expiry locally, clear the stale Break row before Focus takes over and explain a confirmed duplicate in the accounting notice. Updated the script token, release hashes, CODEMAP and DECISIONS #65.
 - Seven reconnect cases bring the mandatory count to 819. Added classifier checks for automatic expiry, direct Switch and invalid evidence. No baseline changes.
 → status returned to `review` for independent recheck. No merge or deployment.
+
+## TASK-087 — Learning Sessions and plan-item activity (task-087-learning-session-model)
+
+- Added learning-session-model.js and learning-session-repository.js. Readiness is computed from lesson
+  content, duration and reachable alternatives. Deleting an item leaves its session readable.
+- Extended learning-sync-model.js and learning-sync.js with a third per-account collection using the
+  existing L0 merge, deletion and size rules. Generated rules add only learning/sessions.
+  Repaired the accounting capability pin from 35cd2b25… to dd1408ef… without changing accounting logic.
+- Added planItemActivity and planItemActivityFields. Preserved references when Plan Tomorrow, My Day
+  or stale recovery creates a carried item. No controls or rendered markup changed.
+- Updated the import map, release generation, generated shared models, www/ mirror, release pins and
+  wider count. Registered the new modules and tests in package.json and eslint.config.js.
+- Added model, repository, plan transfer, two-device and rules coverage. See TEST_REPORT.md and decision 64.
+
+Review gate remains approved. No deployment or live rule change.

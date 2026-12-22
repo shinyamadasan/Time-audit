@@ -1,4 +1,4 @@
-import { classifyRoutineActual, clearPlanItemRange, durationBetween, formatPlanItemSchedule, isPriorityPlanItem, isSecondaryPlanItem, planItemEndTime, withPlanItemKind, reconciliationBucket, validPlanItemRange, validPlanItemTime } from './plan-tomorrow-model.js';
+import { planItemActivityFields, classifyRoutineActual, clearPlanItemRange, durationBetween, formatPlanItemSchedule, isPriorityPlanItem, isSecondaryPlanItem, planItemEndTime, withPlanItemKind, reconciliationBucket, validPlanItemRange, validPlanItemTime } from './plan-tomorrow-model.js';
 import { carryItemIdFor } from './plan-authority.js';
 // My Day's "unfinished from yesterday" triage carries with the planner's exact id rule (no duplicates).
 globalThis.carryItemIdFor = carryItemIdFor;
@@ -300,6 +300,7 @@ function toggleCarry(todayItemId) {
   // later than any prior tombstone on this same id — so re-carrying correctly supersedes an
   // earlier un-carry via the existing chooseItem "highest updatedAt wins" rule, no special case.
   const carried = context().stampItem({ id, task: row.item.task, when: '', done: false, doneAt: null, carriedFromId: todayItemId,
+    ...planItemActivityFields(row.item),
     ...(typeof row.item.description === 'string' ? { description: row.item.description } : {}) });
   draft.items = existing ? draft.items.map(item => item.id === id ? carried : item) : [...draft.items, carried];
   draft.intentionalBlank = false;

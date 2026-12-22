@@ -75,11 +75,12 @@ test('syncDay pushes a local record to the remote transaction path', async () =>
   const roomRef = fakeRoomRef();
   const repository = createOperationalPlanRepository({ storage: memory(), getOwner: () => TEST_ROOM });
   const { ref, revisions, id } = mondayOperationalDay();
-  repository.write(id, [{ id: 'p1', task: 'x', updatedAt: 1, updatedBy: 'a' }], { updatedBy: 'a', ref, revisions });
+  repository.write(id, [{ id: 'p1', task: 'x', updatedAt: 1, updatedBy: 'a', activity: 'sop', sopId: 'guide' }], { updatedBy: 'a', ref, revisions });
   const bridge = createOperationalPlanSyncBridge({ repository, getRoomRef: () => roomRef, getRoomId: () => TEST_ROOM });
   assert.equal(await bridge.syncDay(id), true);
   const remote = roomRef.child(OPERATIONAL_PLANS_REMOTE_PATH).child(toFirebaseSafeKey(id)).val();
   assert.equal(remote.items[0].id, 'p1');
+  assert.deepEqual([remote.items[0].activity, remote.items[0].sopId], ['sop', 'guide']);
 });
 
 test('toFirebaseSafeKey/fromFirebaseSafeKey round-trip an operationalDayId losslessly despite its embedded "/"', () => {

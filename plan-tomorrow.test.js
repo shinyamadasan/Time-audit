@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addCalendarDays, buildPreparation, carriedItemId, classifyOneOffActual, classifyRoutineActual,
+  planItemActivity, planItemActivityFields, addCalendarDays, buildPreparation, carriedItemId, classifyOneOffActual, classifyRoutineActual,
   clearPlanItemRange, computeReadyNow, durationBetween, formatPlanItemSchedule, formatPlanItemTime,
   localPlanDate, mergeDatePlans, mergePreparations, normalizePreparation, planItemEndTime,
   planItemScheduleLabel, planningConsistency, planTomorrowTargetDate, reconciliationBucket,
@@ -516,4 +516,18 @@ test('a carried-forward item never inherits source-item range metadata — carry
   const carried = { id: carryId, task: 'Write follow-up', when: '', done: false, doneAt: null, carriedFromId: 'today-1' };
   assert.equal('durationMinutes' in carried, false);
   assert.equal(formatPlanItemSchedule(carried), null);
+});
+
+test('activity defaults without rewriting legacy items; only the matching valid reference travels', () => {
+  for (const item of [null, {}, { activity: 'other' }, { activity: 'learn', learningSessionId: 1 }, { activity: 'sop', sopId: ' ' }]) {
+    assert.equal(planItemActivity(item), 'task');
+  }
+  const legacy = Object.freeze({ id: 'p', task: 'Old' });
+  assert.deepEqual(planItemActivityFields(legacy), {});
+  for (const link of [{ activity: 'learn', learningSessionId: 's' }, { activity: 'sop', sopId: 's' }, { activity: 'task' }]) {
+    const item = { ...legacy, ...link, kind: 'task' };
+    assert.equal(planItemActivity(item), link.activity);
+    assert.deepEqual(planItemActivityFields({ sopId: 'extra', learningSessionId: 'extra', ...item }), link);
+    assert.deepEqual(mergeDatePlans({}, JSON.parse(JSON.stringify({ items: [item] })), targetDate).items, [item]);
+  }
 });

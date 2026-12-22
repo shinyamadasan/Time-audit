@@ -1242,6 +1242,10 @@
         "sops": {
           ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId == null && newData.exists()",
           ".validate": "newData.isString() && newData.val().beginsWith('{\"v\":1,\"c\":\"sops\",') && newData.val().length <= 2000000"
+        },
+        "sessions": {
+          ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId == null && newData.exists()",
+          ".validate": "newData.isString() && newData.val().beginsWith('{\"v\":1,\"c\":\"sessions\",') && newData.val().length <= 2000000"
         }
       }
     }
