@@ -54,6 +54,9 @@ export const PREDICATES = Object.freeze([
   // TASK-075 rework (MF-2): a token cannot write two consecutive revisions, so every stored revision names its own action
   // (the backend never re-sends an action that is not the head; DECISIONS #57 known limit 6).
   'reviewOneRevisionPerAction',
+  // TASK-084 (DECISIONS #62): Learning Plans and SOPs at uid_<uid>/learning/{plans,sops}, each one versioned string that
+  // the app merges in a transaction. The owner's ordinary token only: no partner, no Action API token.
+  'learningOwnerRead', 'learningOwnerWrite', 'learningNormalToken', 'learningNoDelete', 'learningShape', 'learningSizeBound',
 ]);
 
 const ROOM_REF = "root.child('rooms').child($roomId)";
@@ -654,6 +657,19 @@ export function buildRules({ without = [] } = {}) {
         ...withKey(seriesEntry(), `$seriesKey.matches(${REVIEW_SERIES_KEY_FORMAT}) && $seriesKey.length >= 2 && $seriesKey.length <= 48 && $taskKey.beginsWith('tk1_') && $taskKey.length === 47`) } } } },
     };
   };
+  // ── Learning Plans and SOPs (TASK-084, DECISIONS #62): uid_<uid>/learning/{plans,sops} ─────────────────────────
+  // No `.write` on `learning` itself, so no parent overwrite and no other child. The contents are the app's own merge
+  // state (learning-sync-model.js validates them); a later format needs a rules change, so an old client cannot
+  // overwrite a newer one's data. No regex, so the emulator's per-namespace cost stays flat (see #57).
+  const learningRules = () => {
+    const access = predicate => AND(['auth != null', on(predicate) ? "$userNode === ('uid_' + auth.uid)" : null, on('learningNormalToken') ? NORMAL_TOKEN : null]);
+    const collection = kind => ({
+      '.write': AND([access('learningOwnerWrite'), on('learningNoDelete') ? 'newData.exists()' : null]),
+      '.validate': AND(['newData.isString()', on('learningShape') ? `newData.val().beginsWith('{"v":1,"c":"${kind}",')` : null,
+        on('learningSizeBound') ? 'newData.val().length <= 2000000' : null]),
+    });
+    return { '.read': access('learningOwnerRead'), plans: collection('plans'), sops: collection('sops') };
+  };
   return {
     rules: {
       '.read': false,
@@ -688,6 +704,7 @@ export function buildRules({ without = [] } = {}) {
           $nudgeId: { '.write': `auth != null && ${NORMAL_TOKEN} && $userNode === ('uid_' + auth.uid) && !newData.exists()` },
         },
         executionReviews: executionReviewRules(),
+        learning: learningRules(),
       },
     },
   };

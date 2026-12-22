@@ -1,6 +1,9 @@
 import { hydrateLearningPlan } from './learning-plan-model.js';
 import { appRoomOwner } from './personal-day-boundary-repository.js';
 
+// TASK-084: a saved change is handed to the learning sync bridge (learning-sync.js), when it is loaded.
+const notifyLearningSync = () => globalThis.LearningSync?.notifyLocalChange('plans');
+
 export const LEARNING_PLAN_REPOSITORY_SCHEMA_VERSION = 1;
 export const LEARNING_PLAN_REPOSITORY_KEY = 'ta3-learning-plans-v1';
 
@@ -147,6 +150,7 @@ export function createLearningPlanRepository(options = {}) {
   // Scoped when told who the owner is, or when running over the real localStorage (same rule as
   // the coarse-evidence repository): the owner is the joined room, re-resolved on EVERY call.
   const getOwner = typeof options.getOwner === 'function' ? options.getOwner : (hasOwn(options, 'storage') ? null : appRoomOwner);
+  const onWrite = typeof options.onWrite === 'function' ? options.onWrite : (hasOwn(options, 'storage') ? () => {} : notifyLearningSync);
 
   /** The room whose Learning Plans are active, or null (plain repository, or no room joined). */
   function ownerRoomId() {
@@ -200,6 +204,7 @@ export function createLearningPlanRepository(options = {}) {
         ? [...current, hydrated]
         : current.map((existing, index) => index === existingIndex ? hydrated : existing);
       writeEnvelope(storage, key, next);
+      onWrite();
       return hydrateLearningPlan(hydrated);
     },
 
@@ -209,8 +214,20 @@ export function createLearningPlanRepository(options = {}) {
       const current = readEnvelope(storage, key).plans;
       const next = current.filter(plan => plan.id !== planId);
       const removed = next.length !== current.length;
-      if (removed) writeEnvelope(storage, key, next);
+      if (removed) { writeEnvelope(storage, key, next); onWrite(); }
       return { removed, planId };
+    },
+
+    // ── sync only (learning-sync.js) ──
+    /** The stored plans, or null when this account has no slot on this device (which is not "no plans"). */
+    readStored() {
+      const key = activeKey();
+      return key === null || readRaw(storage, key) === null ? null : readEnvelope(storage, key).plans;
+    },
+
+    /** Replaces the whole slot with synced plans. Validated like every other write; not announced as a local change. */
+    replaceStored(plans) {
+      writeEnvelope(storage, requireActiveKey(), plans);
     }
   };
 }

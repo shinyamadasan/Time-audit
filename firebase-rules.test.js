@@ -443,6 +443,7 @@ test('TASK-075 executionReviews: additive only — without the new node the rule
   const built = buildRules();
   assert.ok(built.rules.$userNode.executionReviews, 'the node exists');
   delete built.rules.$userNode.executionReviews;
+  delete built.rules.$userNode.learning; // TASK-084, a later additive node (its own check is below)
   // 93f0a774... = firebase.rules.json at b7b969b (the base of TASK-075, equal to origin/main when it was built).
   assert.equal(createHash('sha256').update(serializeRules(built)).digest('hex'), '93f0a77424e730aa5996825af4183e0d42d5f29251260b8f85eea3756645be00');
 });
@@ -475,4 +476,40 @@ test('TASK-075 executionReviews: the owner reads; partner, other users and the u
   assert.equal(canRead(data, B, '/uid_alice_uid/shared'), true, 'the partner grant on /shared is unchanged');
   assert.equal(canWrite(data, A, '/uid_alice_uid/executionReviews/summaries/2026-12-13', { date: '2026-12-13', revision: 1 }), false, 'the ordinary owner token never writes');
   assert.equal(canWrite(data, A, '/uid_alice_uid/executionReviews', {}), false, 'no parent overwrite');
+});
+
+// TASK-084 (DECISIONS #62): Learning Plans and SOPs at uid_<uid>/learning/{plans,sops}. The mutation proof of every
+// predicate and the real-SDK two-device flows run on the emulator (firebase-rules-mutation.test.js,
+// learning-sync-emulator.test.js); these are the static guarantees.
+const LEARNING_DOC = kind => `{"v":1,"c":"${kind}","s":{"k":{}}}`;
+test('TASK-084 learning: additive only — without the new node the rules are byte-identical to the released rules', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
+  const built = buildRules();
+  assert.ok(built.rules.$userNode.learning, 'the node exists');
+  delete built.rules.$userNode.learning;
+  // c06c20ce... = firebase.rules.json at d2e498b (origin/main, the base of TASK-084).
+  assert.equal(createHash('sha256').update(serializeRules(built)).digest('hex'), 'c06c20ce0197f8d859d8c46d72b3ef23a69456cd7676aa0907073b5c8b9cc478');
+});
+
+test('TASK-084 learning: only the owner reads and writes; partner, other accounts, signed-out and action tokens never do', () => {
+  const data = { ...LINKED, uid_alice_uid: { ...LINKED.uid_alice_uid, learning: { plans: LEARNING_DOC('plans'), sops: LEARNING_DOC('sops') } } };
+  const action = { uid: 'alice_uid', token: { chronasenseActionId: 'act1_x', chronasenseActionKind: 'plan_create' } };
+  for (const kind of ['plans', 'sops']) {
+    const at = `/uid_alice_uid/learning/${kind}`;
+    assert.equal(canRead(data, A, at), true); assert.equal(canWrite(data, A, at, LEARNING_DOC(kind)), true);
+    for (const [who, name] of [[B, 'reciprocal partner'], [C, 'other account'], [null, 'signed out'], [action, 'action token']]) {
+      assert.equal(canRead(data, who, at), false, `${name} read ${kind}`);
+      assert.equal(canRead(data, who, '/uid_alice_uid/learning'), false, `${name} read all`);
+      assert.equal(canWrite(data, who, at, LEARNING_DOC(kind)), false, `${name} write ${kind}`);
+    }
+  }
+});
+
+test('TASK-084 learning: never deleted, never another shape, collection or child', () => {
+  const data = { uid_alice_uid: { learning: { plans: LEARNING_DOC('plans') } } }, at = '/uid_alice_uid/learning';
+  for (const [path, value] of [[`${at}/plans`, null], [at, null], [at, { plans: LEARNING_DOC('plans') }], [`${at}/plans`, LEARNING_DOC('sops')], [`${at}/plans`, ''], [`${at}/plans`, 1],
+    [`${at}/plans`, { a: 1 }], [`${at}/plans/x`, 'x'], [`${at}/plans`, '{"v":2,"c":"plans","s":{}}'], [`${at}/capability`, LEARNING_DOC('plans')], [`${at}/plans`, LEARNING_DOC('plans').padEnd(2000001, ' ')]]) {
+    assert.equal(canWrite(data, A, path, value), false, `${path} <- ${String(JSON.stringify(value)).slice(0, 40)}`);
+  }
 });

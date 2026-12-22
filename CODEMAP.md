@@ -931,8 +931,8 @@ reconciliation prompt (`reviews[k].reconciliation`) and removes the generic Toda
 interruption while keeping `computeGaps()` and every raw-gap diagnostic intact. Coarse Life
 Evidence Durability V1 (see below) makes that store durable across devices/browser-data loss via
 account-scoped Firebase sync, `coarse-life-evidence-sync.js` — the pre-dogfood durability gate is
-now satisfied; local-only remains true for Learning Plans, Daily Routines and
-Capability/Career.
+now satisfied. Learning Plans and SOPs sync too (`learning-sync.js`, TASK-084, DECISIONS #62);
+local-only remains true for Daily Routines and Capability/Career.
 
 ## FILE OVERVIEW
 
@@ -952,6 +952,7 @@ Capability/Career.
 - `daily-routines-ui.js` — module script include → **EXTRACTED** (see Daily Operating Loop V1)
 - `plan-tomorrow-ui.js` — module script include → **EXTRACTED** (imports the pure Plan Tomorrow model, Daily Routines, Learning Next Action, and Life Ledger runtime)
 - `learning-plan-ui.js` — module script include → **EXTRACTED** (see below; imports `learning-plan-import.js`, `learning-plan-next-action.js`, `life-ledger-runtime.js`)
+- `learning-sync.js` — module script include → **EXTRACTED** (see below; TASK-084 account sync of Learning Plans and SOPs; imports `learning-sync-model.js` and both repositories)
 - `capability-career-ui.js` — module script include → **EXTRACTED** (see below; imports Capability/Career model, repository, import, analytics, and reads Life Ledger runtime)
 - `life-ledger-export-ui.js` — module script include → **EXTRACTED** (see below; imports `life-ledger-transport.js`)
 - `life-feed-model.js` — module → **EXTRACTED** (see below; pure Unified Life Feed projection over Life Ledger events)
@@ -1187,9 +1188,25 @@ Depends on: no app globals
 ### learning-plan-ui.js
 Lines: external file
 Purpose: Learning Plans browser UI, including repository load/error handling, the compact "How this works" guide, selected-plan Next Action card/open-step behavior, manual plan creation/editing, progress rendering, Quick Import preview/import flow, and local Life Ledger writes for Focus outcomes and step completion/reopen.
-Functions: `renderLearningPlans()` plus internal handlers for create, rename, add phase/lesson/step, complete/reopen step, delete, preview import, import plan, Focus outcome Done/Continue, and Life Ledger retry.
+Functions: `renderLearningPlans()`, `refreshLearningPlansFromSync()` (TASK-084: redraw after another device's change, keeping an open title editor) plus internal handlers for create, rename, add phase/lesson/step, complete/reopen step, delete, preview import, import plan, Focus outcome Done/Continue, and Life Ledger retry.
 Variables: `repository`, `learningPlans`, `selectedPlanId`, `initialized`, `busy`, `learningPlansAvailable`, `importPreview`, `importPreviewFingerprint`, `learningGuideOpen`, `expandedPhaseIds`, `expandedLessonIds`, `pendingFocusOutcome`, `pendingLedgerRetries`
 Depends on: `learning-plan-model.js`, `learning-plan-repository.js`, `learning-plan-import.js`, `learning-plan-next-action.js`, `life-ledger-runtime.js`, DOM globals
+
+### learning-sync-model.js
+Lines: external file
+Purpose: Pure merge model for the synced form of Learning Plans and SOPs (TASK-084, DECISIONS #62): a tree of `[value, edits, writer]` registers with permanent tombstones. Merging gives the same result in any order. No storage, DOM or network.
+Functions: `encodeState()`, `decodeState()`, `mergeStates()`, `materialize()` (state → repository envelope), `validateLocal()`, `stampLocal()` (records local changes against the last state), `isEmptyState()`
+Variables: `LEARNING_SYNC_VERSION`, `LEARNING_SYNC_MAX_CHARS` (also `learningSizeBound` in the rules), `LearningSyncStateError`
+Depends on: `learning-plan-model.js`, `sop-model.js`
+
+### learning-sync.js
+Lines: external file
+Purpose: Keeps one account's Learning Plans and SOPs the same on every device through `uid_<uid>/learning/{plans,sops}` (one RTDB transaction per collection). The repositories stay the app's source; the checkpoint is `ta3-learning-sync-v1:<room>:<kind>`. **Never completes a step, calls Focus outcome code or writes the Life Ledger.**
+Functions: `createLearningSyncBridge()` → `attach()`, `detach()`, `pushAllLocal()`, `notifyLocalChange(kind)`; `learningSyncKeyForRoom()`. App instance: `window.LearningSync`
+Wiring: `storage.js` calls `attach()` in `startSync()`, `pushAllLocal()` when `.info/connected` comes online and `detach()` in `teardownRoomListeners()`. `learning-plan-repository.js` / `sop-repository.js` call `notifyLocalChange()` after a save. A remote change calls `refreshLearningPlansFromSync()` (learning-plan-ui.js) or `SopUI.refreshFromSync()`; both keep a title or SOP being typed.
+Rules: `learningRules()` in `scripts/firebase-rules-builder.mjs`
+Tests: `learning-sync-model.test.js`, `learning-sync.test.js`, `learning-sync-emulator.test.js`, `tests/learning-sync.spec.js` (two devices in the app)
+Depends on: `learning-sync-model.js`, `learning-plan-repository.js`, `sop-repository.js`, `personal-day-boundary-repository.js` (`appRoomOwner`)
 
 ### life-ledger-runtime.js
 Lines: external file

@@ -1445,7 +1445,28 @@ function resetLearningPlansForAccount() {
   renderLearningPlans();
 }
 
+/** TASK-084 — another device (or tab) changed the stored plans. Reloads them at once, so the next edit starts from the
+ *  current plan, and keeps the place, an open editor and what is typed in it. Records nothing: a step completed
+ *  elsewhere is only shown here. */
+function refreshLearningPlansFromSync() {
+  if (!initialized) return;
+  if (!learningPlansAvailable) { renderLearningPlans(); return; }
+  try {
+    learningPlansOwner = ensureRepository().ownerRoomId();
+    learningPlans = ensureRepository().listPlans();
+  } catch { return; } // unreadable: the next ordinary render reports it
+  setSelectedPlan(selectedPlanId);
+  const editor = () => document.querySelector('#learning-plan-main form input[name="title"]');
+  const open = editor(), draft = open && { id: open.id, value: open.value, focused: open === document.activeElement, start: open.selectionStart, end: open.selectionEnd };
+  renderLearningPlanState();
+  const again = editor();
+  if (!draft || again?.id !== draft.id) return;
+  again.value = draft.value;
+  if (draft.focused) { again.focus({ preventScroll: true }); again.setSelectionRange(draft.start, draft.end); }
+}
+
 window.renderLearningPlans = renderLearningPlans;
+globalThis.refreshLearningPlansFromSync = refreshLearningPlansFromSync;
 globalThis.resetLearningPlansForAccount = resetLearningPlansForAccount;
 window.onLearningPlanFocusSessionEnded = receiveLearningPlanFocusOutcome;
 initLearningPlans();
