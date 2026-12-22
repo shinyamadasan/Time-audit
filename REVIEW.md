@@ -2208,3 +2208,35 @@ false` on a retry when nothing changed; N3 `currentRevision` on unrelated refusa
 Nothing new (action-token read hardening as a separate task; reachability max age in TASK-089).
 
 Gate after recheck: `approved` (red zone) — held for the owner.
+
+## TASK-088 recheck 2 — APPROVED WITH NITS (2026-12-22, head 1872b31 / code 15e57a8)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report:
+D:/ChronaSenseQualificationEvidence/20261222-recheck2-088/REVIEW_REPORT.md. CI 51182074450 16/16 on 15e57a8
+(1872b31 is records only). M3 fixed: (a) 8/8, (b) and (c) answer `PENDING_UNKNOWN` then `applied`/`attached` on
+retry; no duplicate on same-`actionId` retry; after 20 refused retries the first readable retry answers `applied`;
+genuine refusals (no intent, malformed/newer data, stale revision, refused PUT) unchanged; link-only intent consistent
+with DECISIONS #56–#60, #62, #64, #66. Fault model 150,294 single-fault (no defect from this change), 40,023 random
+multi-fault and 580 overlap runs, 0 violations. npm 2965/0 (+1 skip); functions 414/414; Worker 91/91; emulator
+193/193; mutation 87/87; 11/14 new command tests and the new emulator test fail on 1889679; 19/19 breakages caught;
+rules hash 3969b946 and pins match; no existing assertion changed.
+
+### Nits (not blocking; carry into TASK-089 tool texts)
+- N4 `functions/src/learning-action.js:347` — a link-only action can end `unproven` while the item still carries its
+  link (process dies after linking, owner then edits/deletes the session). A redo writes nothing twice.
+- N5 `functions/src/learning-action.js:447` (pre-existing) — session deleted after linking answers `not_attached` but the
+  item still names the deleted session, so a new attach is refused.
+- N3 (optional, open) — unrelated refusal after an earlier intent can answer `unproven`.
+
+### Owner judgement
+Nothing new. Open: read hardening for all action-kind tokens (separate task, owner to decide); reachability max age
+(TASK-089).
+
+### TASK-089 inputs
+Notes 1–6 in D:/ChronaSenseQualificationEvidence/20261222-recheck-088/REVIEW_REPORT.md and 7–9 in the recheck2
+report: show `superseded`/`deleted`; distinct `unproven` text, read before any new `actionId`, never auto-redo;
+`PENDING_UNKNOWN` retries keep `actionId`, bounded; `applied` ≠ attached; `reachable`/`checkedAt` only from the Worker's
+own probe; `readiness: null` = unknown; `not_attached`+`deleted` ≠ item free (read first).
+
+**Gate: `approved` (red zone — Functions, RTDB rules, auth-scoped writes).** Held for the owner: merge, then deploy
+rules → Functions → Worker, each with owner approval.
