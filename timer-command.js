@@ -211,6 +211,32 @@
     const k = kind(op);
     const entrySpan = () => { const entry = logged(op)[0]; return entry ? [entry.tsStart, entry.ts] : null; };
     if (!k) {
+      // Two Ends may race before the losing read or after both PATCHes were sealed. Only the
+      // immediate successor of BOTH captured revisions can prove which Break was ended. A Switch
+      // also logs a Break, so require the same task resumed by the writer of the capped entry.
+      if (op.input.name === 'break-end' && STALE_REASONS.has(reason)) {
+        const { source, facts } = op.input.observation || {};
+        const pause = source?.breakState, timer = raw?.timer, ended = raw?.breakState;
+        const winner = timer?._csWrite?.operationId, resumed = timer?.taskStartTime;
+        if (!winner || !pause?.active || pause.ownerRoom !== op.owner || pause.startedAt !== facts?.startedAt
+          || !finite(pause.startedAt) || !finite(pause.endsAt) || pause.endsAt <= pause.startedAt
+          || source.timer?.running !== false || source.timer.ownerRoom !== op.owner) return null;
+        if (!finite(resumed) || resumed < pause.startedAt || timer.running !== true || timer.mode
+          || timer.ownerRoom !== op.owner || timer.lastTask !== source.timer.lastTask
+          || ended?.active !== false || ended.ownerRoom !== op.owner || ended.updatedAt !== resumed
+          || !timer.ownerDeviceId || timer.ownerDeviceId !== ended.startedBy || timer.ownerDeviceId !== timer.updatedBy
+          || ended._csWrite?.operationId !== winner || revision(ended) !== revision(pause) + 1
+          || revision(timer) !== revision(source.timer) + 1) return null;
+        const end = Math.min(resumed, pause.endsAt);
+        const entry = raw.entries?.[`e_${end}`] || raw.entries?.[end];
+        if (end > pause.startedAt && (entry?.id !== end || entry.deleted || entry.missed || entry.activity !== 'Break'
+          || entry.energy !== 'recovery' || entry.tsStart !== pause.startedAt || entry.ts !== end
+          || entry._csWrite?.operationId !== winner)) return null;
+        const land = landing(op, raw, same);
+        if (NOT_LANDED.has(land.proof)) return verdict('superseded', 'break-already-ended', land.proof,
+          { serverTimer: summarize(timer), span: null });
+        return null;
+      }
       // Entry edits planned on a record that changed since: no automatic rule; held, visible, non-blocking (T2).
       if (EDIT_REASONS.has(reason) && !isTimerCommand(op)) return held('edit-source-changed', 'U', op);
       // Any other staged timer change (switch, Away, Break, reset) planned on a stale timer, or whose own entry path

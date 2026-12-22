@@ -7,7 +7,7 @@
 //  - A held Stop (T2) is durable, visible and non-blocking; "Log this time" / "Archive" settle it.
 //  - Mixed builds: the same origin serves 7e86d4a's runtime bytes (the deployed base) or this build's, so a rollback
 //    (a revert of the merge) reads what this build wrote, on the same device storage.
-import { test, expect } from '@playwright/test';
+import { test, expect, devices } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
@@ -1403,6 +1403,118 @@ function intact(rows) {
   expect(rows.filter(row => row !== parent && row.s < parent.e && row.e > 0)).toEqual([]);
 }
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+test.describe('TASK-086 End early', () => {
+  test.use({ viewport: { width: 360, height: 800 }, userAgent: PHONE_UA });
+  const base = T_TAP + 300 * MIN;
+  const jump = (page, minutes) => act(page, ts => window.__setNow(ts), base + minutes * MIN);
+  async function pair(phone, browser, uid, old = false) {
+    const world = await emulator.fresh(rules);
+    build = old ? 'old' : 'new';
+    await open(phone, world, uid, { at: base, device: 'phone' }); await pinned(phone);
+    build = 'new';
+    expect(await act(phone, () => _startTimer('Writing'))).toBe(true);
+    await jump(phone, 10);
+    expect(await act(phone, () => startBreak(5))).toBe(true);
+    const pc = await browser.newPage({ ...devices['Desktop Chrome'], serviceWorkers: 'block' });
+    await pc.context().route('**/*', route => proofEndpoint(route.request().url()) ? route.continue() : route.abort());
+    await open(pc, world, uid, { at: base + 11 * MIN, device: 'pc' }); await pinned(pc);
+    await pc.waitForFunction(() => breakActive);
+    return { world, pc };
+  }
+  const pending = async page => (await live(page)).filter(op => op.input.name !== 'hydrate-accounting')
+    .map(op => [op.input.name, op.phase, op.reason]);
+  async function settled(page, owner) {
+    await expect.poll(() => act(page, () => [breakActive, running, timerOwnerDeviceId, timeAckBlocks('probe')]))
+      .toEqual([false, true, owner, false]);
+    await expect.poll(() => pending(page)).toEqual([]);
+  }
+  for (const mode of ['pc', 'phone', 'asleep', 'refresh', 'mixed']) test(`End early: ${mode}`, async ({ page, browser }) => {
+    const uid = 't086' + mode, { world, pc } = await pair(page, browser, uid, mode === 'mixed');
+    const owner = mode === 'phone' ? 'phone' : 'pc', ender = owner === 'phone' ? page : pc;
+    try {
+      await jump(page, 12); await jump(pc, 12);
+      if (mode === 'asleep') await page.goto('about:blank');
+      if (mode === 'refresh') {
+        // Reload with the End durably captured, before its acknowledgement can be used.
+        await pc.route(restPattern(uid), route => route.abort('failed'));
+        await act(pc, () => endBreak());
+        expect((await pending(pc)).map(([name]) => name)).toContain('break-end');
+        await pc.unroute(restPattern(uid));
+        await pc.reload(); await pinned(pc);
+      } else expect(await act(ender, () => endBreak())).toBe(true);
+      if (mode === 'asleep') { await page.goto(url); await pinned(page); }
+      await settled(page, owner); await settled(pc, owner);
+      if (mode !== 'mixed') await expect(page.locator('#break-active-row')).not.toHaveClass(/\bshow\b/);
+      await expect(pc.locator('#break-active-row')).not.toHaveClass(/\bshow\b/);
+      expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 300, e: 310 }, { a: 'Break', s: 310, e: 312 }]);
+      expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ lastTask: 'Writing', taskStartTime: base + 12 * MIN, ownerDeviceId: owner });
+      if (mode !== 'pc' && mode !== 'phone') return;
+      // Each device can log independently. Exercise Break and Focus once per resumed owner.
+      for (const [device, client, start, end] of [['phone', page, '08:20', '08:30'], ['pc', pc, '08:40', '08:50']]) {
+        await pinned(client);
+        await act(client, ({ device, start, end }) => {
+          openRetroLog();
+          document.getElementById('retro-activity').value = 'Manual ' + device;
+          document.getElementById('retro-start').value = start;
+          document.getElementById('retro-end').value = end;
+          setRetroEnergy('deep'); return saveRetroEntry();
+        }, { device, start, end });
+        await expect.poll(async () => (await clockRows(world, uid)).map(row => row.a)).toContain('Manual ' + device);
+      }
+      await jump(ender, 14); await pinned(ender);
+      expect(await act(ender, () => startBreak(5))).toBe(true);
+      await jump(ender, 16);
+      expect(await act(ender, () => endBreak())).toBe(true);
+      await jump(ender, 18);
+      expect(await act(ender, () => enterFocusMode({ autoStart: true, task: 'Deep work' }))).toBe(true);
+      expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ running: true, mode: 'focus', ownerDeviceId: owner });
+    } finally { await pc.close(); }
+  });
+  // Hold the PC's read (not yet sealed), or its PATCH (both planned on the same revision).
+  for (const mode of ['read', 'patch', 'switch']) test(`concurrent End: ${mode}`, async ({ page, browser }) => {
+    const uid = 't086' + mode, { world, pc } = await pair(page, browser, uid);
+    let release, waiting = false;
+    const gate = new Promise(resolve => { release = resolve; });
+    try {
+      await jump(page, 12);
+      await jump(pc, 12 + 250 / MIN);
+      await pc.route(restPattern(uid), async route => {
+        if (route.request().method() === (mode === 'patch' ? 'PATCH' : 'GET')) {
+          waiting = true; await gate;
+        }
+        await route.continue();
+      });
+      await act(pc, () => { window.__end = endBreak(); });
+      await expect.poll(() => waiting).toBe(true);
+      if (mode === 'switch') expect(await act(page, () => switchToTask('Reading'))).toBe(true);
+      else expect(await act(page, () => endBreak())).toBe(true);
+      release();
+      expect(await act(pc, () => window.__end)).toBe(false);
+      await pinned(pc);
+      if (mode === 'switch') {
+        expect(await pending(pc)).toContainEqual(['break-end', 'conflict', 'observation-timer-source-changed']);
+        expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ lastTask: 'Reading', running: true });
+      } else {
+        await settled(page, 'phone'); await settled(pc, 'phone');
+      }
+      expect(await clockRows(world, uid)).toEqual([{ a: 'Writing', s: 300, e: 310 }, { a: 'Break', s: 310, e: 312 }]);
+    } finally { release(); await pc.close(); }
+  });
+  test('A13 peer ends after the deadline', async ({ page, browser }) => {
+    const uid = 't086late', { world, pc } = await pair(page, browser, uid);
+    try {
+      await jump(pc, 400);
+      const accepted = await act(pc, () => endBreak());
+      await jump(page, 490);
+      await page.waitForFunction(() => !breakActive);
+      await jump(pc, 491);
+      await pinned(pc);
+      await expect.poll(() => pending(pc)).toEqual([]);
+      expect(accepted).toBe(true);
+      await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 300, e: 310 }, { a: 'Break', s: 310, e: 315 }]);
+    } finally { await pc.close(); }
+  });
+});
 for (const role of [
   { name: 'phone', device: 'phone-device', use: { viewport: { width: 390, height: 844 }, userAgent: PHONE_UA } },
   { name: 'PC', device: 'pc-device', use: { viewport: { width: 1366, height: 900 } } },

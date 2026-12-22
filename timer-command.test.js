@@ -372,3 +372,25 @@ test('TASK-066 rework: the shared page clock guard reasons are held (ping, Break
     assert.equal(T.recover(autoLog({ reason }), { entries: confirmed(AT, AT + 45 * MIN66), timer: null }, { reason }).outcome, 'superseded');
   }
 });
+
+test('TASK-086: only a proven End of this same Break supersedes a competing End', () => {
+  const start = AT - 2 * MIN66;
+  const timer = stamp(null, { running: false, ownerDeviceId: PHONE, ownerRoom: OWNER, lastTask: 'Writing' }, 'op_start_break');
+  const pause = stamp(null, { ownerRoom: OWNER, active: true, startedAt: start, endsAt: AT + MIN66 }, 'op_start_break');
+  const op = { owner: OWNER, device: PC, id: 'op_losing_end', reason: 'observation-timer-source-changed',
+    input: { name: 'break-end', observation: { facts: { startedAt: start }, source: { timer, breakState: pause } } } };
+  const winner = 'op_winning_end';
+  const entry = stamp(null, { activity: 'Break', energy: 'recovery', tsStart: start, ts: AT, id: AT }, winner);
+  const raw = { timer: running(timer, { task: 'Writing', start: AT, device: PHONE, id: winner }),
+    breakState: { ...inactiveAux(pause, winner), startedBy: PHONE }, entries: { [`e_${AT}`]: entry } };
+  assert.equal(T.classify(op, raw)?.outcome, 'superseded');
+  for (const change of [
+    { timer: { ...raw.timer, lastTask: 'Reading' } },
+    { timer: stamp(raw.timer, raw.timer, 'op_later_timer') },
+    { breakState: { ...inactiveAux(pause, 'op_other_end'), startedBy: PHONE } },
+    { entries: {} },
+    { entries: { [`e_${AT}`]: { ...entry, deleted: true } } },
+    { entries: { [`e_${AT}`]: { ...entry, tsStart: start - 1 } } },
+    { entries: { [`e_${AT}`]: stamp(null, entry, 'op_manual_log') } },
+  ]) assert.equal(T.classify(op, { ...raw, ...change }), null);
+});

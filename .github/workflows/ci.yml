@@ -77,7 +77,8 @@ env:
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
   # TASK-083 adds 13 absolute-time scenarios per device role.
-  MANDATORY_COUNT: 803
+  # TASK-086 adds nine two-device End early cases in accounting-stale-command.
+  MANDATORY_COUNT: 812
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -171,8 +172,9 @@ env:
   # storage.js / sop-ui.js -> 20261222-task084), root and www/. firebase.rules.json gains the additive learning node, so
   # accounting-capability.js re-pairs its rulesSha256 (as TASK-075 did). Was web cbbbcd0a..., bundle 31687124..., rules
   # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
-  RELEASE_WEB_TREE: 6e73bd1951bdcec1230cded1af1c50c6e2ecec5cc52a67293ae957d9fba146de
-  RELEASE_BUNDLE_TREE: 4adcd7ed8d942c9def3ee4f2abfc175b9f4fcea8c28d95552e102f6c255b8ce7
+  # TASK-086 changes index.html and timer-command.js (root and www/). Rules unchanged.
+  RELEASE_WEB_TREE: 6dcfe2df2e9b95ec301b98ecbbf6e483f10eb27a3f3db1c08f904f98db262d2b
+  RELEASE_BUNDLE_TREE: f90c3efdf163e402a66c3d2567fedbe110073f78676700d3f0f1256c3f4ba79d
   RELEASE_RULES_SHA256: 35cd2b2580dad0e309c2e834c2f8041324569190ae7eb9fc11e6babd49f81250
 
 jobs:

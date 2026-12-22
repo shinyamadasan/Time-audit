@@ -5859,3 +5859,11 @@ acceptance coverage:
 note for the reviewer: the older Focus Done / Continue cases in tests/learning-plan-ui.spec.js are in the recorded baseline (they
   failed before this task), so they cannot catch a regression here.
 untested: physical phone, native APK behaviour, production rules or data.
+
+## TASK-086 · 2026-12-22 · End early on either device
+- Red first on ce7deb3 with M2_RUNTIME_REF. The PC initially retained observation-session-changed. After the phone woke and completed the Break, A13 retained break-end with observation-timer-source-changed. Reconfirmed with the final test. Competing read and PATCH cases also failed before the classifier change. The phone retained the visible Break row before the runtime cleanup.
+- New two-device cases 9/9 with the strict judge. Both ending devices, manual logs, subsequent Break and Focus, sleeping starter, reload before confirmation, 7e86d4a starter, competing Ends 250 ms apart in two orders, a genuine Switch and the late cap. Timer and coordinator units 63/63.
+- npm test exited 0 (2,891 reported passes, one opt-in Windows control skipped). Lint 0 errors, 173 warnings. www parity 116 files. Smoke 51 passed, 26 known failures, 0 outside baseline. Mandatory inventory 812 including 130 stale-command cases.
+- UI quick checks passed on the resumed timer at 360×800 and 1280×720. The phone shows remote work and the PC shows the resumed task with confirmation. The old-build peer is checked for state and accounting only.
+- Hosted CI runs the full mandatory, acceptance, startup, wider and package checks on the pushed head. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for the run and verdict.
+untested: physical devices and native sleep. Test accounts and emulator only. No merge or deployment.

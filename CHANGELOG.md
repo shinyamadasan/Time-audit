@@ -7349,3 +7349,13 @@ changed:
 release note: deploy the rules before, or together with, the web build. Until then the new build stays local-only.
 tests: see TEST_REPORT.md "TASK-084".
 → status `review`; red zone, gate `approved`.
+
+## TASK-086 — End early on either device (branch task-086-end-early-other-device)
+changed:
+  - index.html and www/ mirror check the paused timer's captured owner for End early and dismiss the Break controls on confirmed resume, including the other device. Updated the timer-command.js cache token.
+  - timer-command.js and www/ mirror recognize a competing End only with proof of the same Break, resumed task and winning write. The existing archive and fence path retires the losing attempt. See DECISIONS #65.
+  - CI pins updated from Git exports. Mandatory count rises from 803 to 812.
+tests: timer-command.test.js and tests/accounting-stale-command.spec.js add one classifier test and nine two-device cases. See TEST_REPORT.md and the external build evidence.
+blockers: none
+deviations: isolated local build branch because the planning checkout holds the task branch. Pushed to the named task ref only.
+→ status set to `review` in TASKS.md. Red zone requires independent Claude review and owner approval.

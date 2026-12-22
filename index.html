@@ -1997,7 +1997,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
-<script src="timer-command.js?v=20261210-task066r3"></script>
+<script src="timer-command.js?v=20261222-task086"></script>
 <script src="accounting-capability.js?v=20261120-storage-recovery-v2"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -2671,6 +2671,11 @@ function materializeAccountingRuntime(previous, frame, receipt) {
     _stopHeartbeatForAccount(previous._timerStateOwner || accountingIdentity()?.owner);
     refreshHudTracking(); return;
   }
+  // A peer can end the Break. Its confirmed resume bypasses the local endBreak callback.
+  if (!breakActive && (previous.breakActive || !running)) {
+    clearInterval(breakTicker); breakTicker = null;
+    document.getElementById('break-active-row').classList.remove('show');
+  }
   if (running) {
     showHeroState('active');
     document.getElementById('hero-task-name').textContent = currentTask;
@@ -2697,8 +2702,6 @@ function materializeAccountingRuntime(previous, frame, receipt) {
       showBreakRuntime(`${Math.max(1, Math.round((breakEndsAt - breakStartTs) / 60000))}-min break · timer resumes automatically`);
       if (!breakTicker || previous.breakStartTs !== breakStartTs) startBreakRuntimeTicker(_breakStateOwner);
     } else {
-      clearInterval(breakTicker); breakTicker = null;
-      document.getElementById('break-active-row').classList.remove('show');
       if (awayActive) {
         showHeroState('away');
         document.getElementById('hero-away-label').textContent = awayLabel;
@@ -4851,7 +4854,10 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
   let timer = false, extra = {};
   if (['automatic-log', 'recovery', 'break-end', 'ping'].includes(operation.input.name)) {
     if (!allowed('timer', source.timer)) return { status: 'conflict', reason: 'observation-timer-source-changed' };
-    if (facts.session && (raw.timer?.ownerRoom !== operation.owner || raw.timer?.ownerDeviceId !== operation.device
+    // End early can be pressed by a follower. Check the paused timer's captured owner, not the
+    // device that will resume it. Both the timer above and the active Break below must still match.
+    const expectedOwner = operation.input.name === 'break-end' ? frame.timerOwnerDeviceId : operation.device;
+    if (facts.session && (raw.timer?.ownerRoom !== operation.owner || raw.timer?.ownerDeviceId !== expectedOwner
       || (before.trackingStartedAt || before.taskStartTime) !== facts.session)) return { status: 'conflict', reason: 'observation-session-changed' };
   }
   if (['automatic-log', 'recovery'].includes(operation.input.name) && facts.entry) {
