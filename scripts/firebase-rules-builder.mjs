@@ -57,6 +57,11 @@ export const PREDICATES = Object.freeze([
   // TASK-084 (DECISIONS #62): Learning Plans and SOPs at uid_<uid>/learning/{plans,sops,sessions}, each one versioned string that
   // the app merges in a transaction. The owner's ordinary token only: no partner, no Action API token.
   'learningOwnerRead', 'learningOwnerWrite', 'learningNormalToken', 'learningNoDelete', 'learningShape', 'learningSizeBound',
+  // TASK-088 (DECISIONS #66): the backend's learning commands write `plans` or `sessions` (never `sops`) with a token that
+  // names its kind, its ONE collection and its action; the document must carry that action's id, and carries it only once.
+  'learningActionKind', 'learningActionTarget', 'learningActionAttributed', 'learningActionOnce',
+  // ... and may read that ONE collection: the server refuses an `if-match` write by a token that cannot read the path.
+  'learningActionReadKind', 'learningActionReadTarget',
 ]);
 
 const ROOM_REF = "root.child('rooms').child($roomId)";
@@ -662,13 +667,27 @@ export function buildRules({ without = [] } = {}) {
   // state (learning-sync-model.js validates them); a later format needs a rules change, so an old client cannot
   // overwrite a newer one's data. No regex, so the emulator's per-namespace cost stays flat (see #57).
   const learningRules = () => {
-    const access = predicate => AND(['auth != null', on(predicate) ? "$userNode === ('uid_' + auth.uid)" : null, on('learningNormalToken') ? NORMAL_TOKEN : null]);
-    const collection = kind => ({
-      '.write': AND([access('learningOwnerWrite'), on('learningNoDelete') ? 'newData.exists()' : null]),
+    const owner = predicate => AND(['auth != null', on(predicate) ? "$userNode === ('uid_' + auth.uid)" : null]);
+    const access = predicate => AND([owner(predicate), on('learningNormalToken') ? NORMAL_TOKEN : null]);
+    // TASK-088: one learning command's write. The backend conditions it on the ETag it merged from, exactly as the app's
+    // transaction conditions on its own read, so neither overwrites the other. The rules cannot parse the document: what
+    // they add is which token, which collection, and that one token lands at most one write (its id is not there yet).
+    const actionWrite = kind => AND([ACTION_TOKEN,
+      on('learningActionKind') ? "auth.token.chronasenseActionKind === 'learning'" : null,
+      on('learningActionTarget') ? `auth.token.chronasenseActionTarget === '${kind}'` : null,
+      on('learningActionAttributed') ? 'newData.val().contains(auth.token.chronasenseActionId)' : null,
+      on('learningActionOnce') ? '(!data.exists() || !data.val().contains(auth.token.chronasenseActionId))' : null]);
+    const actionRead = kind => AND([owner('learningOwnerRead'), ACTION_TOKEN,
+      on('learningActionReadKind') ? "auth.token.chronasenseActionKind === 'learning'" : null,
+      on('learningActionReadTarget') ? `auth.token.chronasenseActionTarget === '${kind}'` : null]);
+    const collection = (kind, { actions = false } = {}) => ({
+      ...(actions ? { '.read': actionRead(kind) } : {}),
+      '.write': AND([actions && on('learningNormalToken') ? AND([owner('learningOwnerWrite'), OR([NORMAL_TOKEN, group(actionWrite(kind))])]) : access('learningOwnerWrite'),
+        on('learningNoDelete') ? 'newData.exists()' : null]),
       '.validate': AND(['newData.isString()', on('learningShape') ? `newData.val().beginsWith('{"v":1,"c":"${kind}",')` : null,
         on('learningSizeBound') ? 'newData.val().length <= 2000000' : null]),
     });
-    return { '.read': access('learningOwnerRead'), plans: collection('plans'), sops: collection('sops'), sessions: collection('sessions') };
+    return { '.read': access('learningOwnerRead'), plans: collection('plans', { actions: true }), sops: collection('sops'), sessions: collection('sessions', { actions: true }) };
   };
   return {
     rules: {

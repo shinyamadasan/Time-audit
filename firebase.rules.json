@@ -1236,7 +1236,8 @@
       "learning": {
         ".read": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId == null",
         "plans": {
-          ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId == null && newData.exists()",
+          ".read": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'learning' && auth.token.chronasenseActionTarget === 'plans'",
+          ".write": "auth != null && $userNode === ('uid_' + auth.uid) && (auth.token.chronasenseActionId == null || (auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'learning' && auth.token.chronasenseActionTarget === 'plans' && newData.val().contains(auth.token.chronasenseActionId) && (!data.exists() || !data.val().contains(auth.token.chronasenseActionId)))) && newData.exists()",
           ".validate": "newData.isString() && newData.val().beginsWith('{\"v\":1,\"c\":\"plans\",') && newData.val().length <= 2000000"
         },
         "sops": {
@@ -1244,7 +1245,8 @@
           ".validate": "newData.isString() && newData.val().beginsWith('{\"v\":1,\"c\":\"sops\",') && newData.val().length <= 2000000"
         },
         "sessions": {
-          ".write": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId == null && newData.exists()",
+          ".read": "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'learning' && auth.token.chronasenseActionTarget === 'sessions'",
+          ".write": "auth != null && $userNode === ('uid_' + auth.uid) && (auth.token.chronasenseActionId == null || (auth.token.chronasenseActionId != null && auth.token.chronasenseActionKind === 'learning' && auth.token.chronasenseActionTarget === 'sessions' && newData.val().contains(auth.token.chronasenseActionId) && (!data.exists() || !data.val().contains(auth.token.chronasenseActionId)))) && newData.exists()",
           ".validate": "newData.isString() && newData.val().beginsWith('{\"v\":1,\"c\":\"sessions\",') && newData.val().length <= 2000000"
         }
       }
