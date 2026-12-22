@@ -59,11 +59,15 @@ test('fix: exactly one Action API source addresses /shared (the caller\'s own no
   const outside = urls.filter(url => !/^rooms\/\$\{identity\.roomId\}\//.test(url));
   // TASK-076 (DECISIONS #58) adds exactly one more: the caller's own Execution Review Log, a fixed child of the bound
   // UID's node whose segments are checked against the review layout (never /shared, never a request path).
-  assert.deepEqual(outside, ['uid_${identity.firebaseUid}/${node}.json', 'uid_${identity.firebaseUid}/executionReviews${segments.map(part => '],
+  // TASK-088 (DECISIONS #66) adds one more: the caller's own learning document, plans or sessions only.
+  assert.deepEqual(outside, ['uid_${identity.firebaseUid}/${node}.json', 'uid_${identity.firebaseUid}/executionReviews${segments.map(part => ',
+    'uid_${identity.firebaseUid}/learning/${kind}.json'],
     'the bound UID\'s own nodes, never a request value');
   assert.match(rtdb, /\['partnerUid', 'shared'\]\.includes\(node\)/, 'and only partnerUid (read) or shared');
   assert.match(rtdb, /collection === 'summaries'\)\n\s*\|\| \(segments\.length === 2 && \(\(\['days', 'revisions'\]\.includes\(collection\) && reviewDateKey\(key\)\)/,
     'and the review builder only addresses the review layout');
+  assert.match(rtdb, /const learningKind = value => value === 'plans' \|\| value === 'sessions';/, 'and the learning builder only plans or sessions');
+  assert.match(rtdb, /function learningUrl\([^)]*\) \{\n[^\n]*!learningKind\(kind\)\) \{/, 'checked before the address is built');
   // The one caller that writes it is the plan refresh, which only ADDS planUpdate (putOwnSharedIfMatch requires one)
   // or REMOVES it (removeOwnPlanUpdateIfMatch requires the node read to hold one): it never changes another key.
   for (const writer of [/putOwnSharedIfMatch\(/, /removeOwnPlanUpdateIfMatch\(/]) {
