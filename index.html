@@ -2000,7 +2000,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
-<script src="timer-command.js?v=20261222-task086r1"></script>
+<script src="timer-command.js?v=20261222-task086r2"></script>
 <script src="accounting-capability.js?v=20261222-task087"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -4799,6 +4799,12 @@ function stageAccountingObservation(name, facts, { eventKey, at = Date.now(), pr
       && entry.activity === facts.entry.activity && entry.energy === facts.entry.energy && !entry.away);
     const source = { timer: frame.serverTimer, awayState: frame.serverAway, breakState: frame.serverBreak,
       candidate: candidate ? EntryPhysicalKeys.resolve(frame.physicalEntries, candidate.id) : null };
+    // The SDK listeners update independently, before the room refresh clears the old Break UI.
+    // Never bind its End to a resumed timer or to another Break. A restored ticker can retry
+    // on the next second once both sources arrive.
+    if (name === 'break-end' && (source.timer?.running
+      || (source.breakState && (!source.breakState.active || source.breakState.startedAt !== facts.startedAt))
+      || (facts.automatic && (!source.timer || !source.breakState)))) return Promise.resolve(false);
     for (const field of ['entries', 'focusRedemptions', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak']) delete frame[field];
     const dependsOn = accountingCommandDependency(coordinator, roomCode) || predecessor;
     return accountingOutcome(coordinator.submit({ name, observation: { facts: cloneUndoValue(facts), frame, source } },

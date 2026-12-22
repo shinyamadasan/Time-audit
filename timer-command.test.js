@@ -409,4 +409,30 @@ test('TASK-086: only a proven End of this same Break supersedes a competing End'
   assert.equal(T.classify(expiry, directSwitch)?.outcome, 'superseded');
   assert.equal(T.classify(op, directSwitch), null);
   assert.equal(T.classify(expiry, { ...directSwitch, entries: {} }), null);
+
+  // Earlier builds could capture the already-resumed timer while the UI still showed this Break.
+  const late = structuredClone(op);
+  late.input.observation.frame = { breakActive: true, breakStartTs: start, breakEndsAt: pause.endsAt,
+    _breakStateOwner: OWNER, currentTask: 'Writing' };
+  late.input.observation.source = { timer: raw.timer, breakState: raw.breakState };
+  for (const reason of ['observation-session-changed', 'break-source-changed']) {
+    late.reason = reason;
+    assert.equal(T.classify(late, raw)?.outcome, 'superseded');
+    assert.equal(T.classify(late, directSwitch), null);
+    assert.equal(T.classify(late, { ...raw, entries: {} }), null);
+    assert.equal(T.classify(late, { ...raw, breakState: pause }), null);
+    assert.equal(T.classify(late, { ...raw, entries: { [AT]: stamp(entry, entry, 'op_edit') } }), null);
+  }
+  late.input.observation.source.breakState = pause;
+  assert.equal(T.classify(late, raw)?.outcome, 'superseded');
+  late.input.observation.frame.breakStartTs++;
+  assert.equal(T.classify(late, raw), null);
+  late.input.observation.frame.breakStartTs = start;
+  const pingAt = AT + 31 * MIN66;
+  const pinged = { ...raw, timer: stamp(raw.timer, { ...raw.timer, blockStartTime: pingAt,
+    startedAt: pingAt, updatedAt: pingAt }, 'op_ping'), breakState: stamp(raw.breakState, raw.breakState, 'op_ping') };
+  late.input.observation.source = { timer: pinged.timer, breakState: pinged.breakState };
+  assert.equal(T.classify(late, pinged)?.outcome, 'superseded');
+  assert.equal(T.classify(late, { ...pinged, entries: {} }), null);
+  assert.equal(T.classify(late, { ...pinged, timer: { ...pinged.timer, taskStartTime: AT + 1 } }), null);
 });

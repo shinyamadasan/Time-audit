@@ -1527,6 +1527,47 @@ test.describe('TASK-086 End early', () => {
       } finally { await pc.close(); }
     });
   }
+  // The SDK can deliver the winning End before the room read updates the displayed Break.
+  for (const mode of ['wake', 'wake-ping', 'phone-press', 'pc-press', 'timer-only']) {
+    test(`End during refresh: ${mode}`, async ({ page, browser }) => {
+      const uid = 't086window' + mode, { world, pc } = await pair(page, browser, uid);
+      const [loser, winner] = mode === 'pc-press' ? [pc, page] : [page, pc];
+      const room = `rooms/uid_${uid}`, owner = winner === pc ? 'pc' : 'phone';
+      const wake = mode.startsWith('wake');
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      try {
+        await loser.route(restPattern(uid), async route => { await gate; await route.continue(); });
+        if (wake) await act(loser, () => fbDb.goOffline());
+        if (mode === 'timer-only') await act(loser, room => {
+          for (const key of ['breakState', 'entries', 'awayState']) fbDb.ref(room + '/' + key).off('value');
+        }, room);
+        await jump(winner, 12);
+        expect(await act(winner, () => endBreak())).toBe(true);
+        if (mode === 'wake-ping') {
+          await jump(winner, 43);
+          await expect.poll(async () => (await world.read(room + '/timer')).blockStartTime).toBe(base + 43 * MIN);
+        }
+        const before = await world.read(room);
+        if (wake) await act(loser, () => fbDb.goOnline());
+        await loser.waitForFunction(id => _accountingRawTimer?._csWrite?.operationId === id, before.timer._csWrite.operationId);
+        await expect.poll(() => act(loser, () => [breakActive, _accountingRawTimer.running, _accountingRawBreak.active]))
+          .toEqual([true, true, mode === 'timer-only']);
+        await jump(loser, wake ? 60 : 12 + 250 / MIN);
+        if (wake) await expect(loser.locator('#break-countdown-text')).toHaveText('00:00');
+        else await act(loser, () => { window.__end = endBreak(); });
+        release();
+        await pinned(loser);
+        await expect.poll(() => pending(loser)).toEqual([]);
+        await settled(loser, owner);
+        await loser.reload(); await pinned(loser);
+        await settled(loser, owner);
+        const after = await world.read(room);
+        for (const key of ['timer', 'entries', 'breakState']) expect(after[key]).toEqual(before[key]);
+        expect((await clockRows(world, uid)).filter(row => row.a === 'Break')).toEqual([{ a: 'Break', s: 310, e: 312 }]);
+      } finally { release(); await pc.close(); }
+    });
+  }
   // Hold the PC's read (not yet sealed), or its PATCH (both planned on the same revision).
   for (const mode of ['read', 'patch', 'switch']) test(`concurrent End: ${mode}`, async ({ page, browser }) => {
     const uid = 't086' + mode, { world, pc } = await pair(page, browser, uid);

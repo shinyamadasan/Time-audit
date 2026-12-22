@@ -77,8 +77,8 @@ env:
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
   # TASK-083 adds 13 absolute-time scenarios per device role.
-  # TASK-086 adds nine two-device End early cases and seven offline reconnect cases.
-  MANDATORY_COUNT: 819
+  # TASK-086 adds nine two-device End early, seven offline reconnect and five refresh race cases.
+  MANDATORY_COUNT: 824
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -175,8 +175,9 @@ env:
   # c06c20ce... at 7bb4fb4 (D:/t/pins.mjs reproduces all three).
   # TASK-087 adds learning/sessions only. Rules 35cd2b25... -> dd1408ef..., paired with accounting-capability.js.
   # Browser generation 20261222-task087. Bundle is www/ with Capacitor's two empty Cordova files.
-  RELEASE_WEB_TREE: 4e09d22c0f27f6d5e78ef6e396f896d0cf4eb87c1a609067b9efbd2e08b1698b
-  RELEASE_BUNDLE_TREE: 05771f7f4b889670517ddc812df1922f4af8b5ce9255cd280c8ce59303b58fc2
+  # TASK-086 combines the above with the End early changes in index.html and timer-command.js.
+  RELEASE_WEB_TREE: 7c857a5b9385d89af6f0cf1384cd417a615facb055b82a958e601211ccb62b13
+  RELEASE_BUNDLE_TREE: 9b81d9ab531e1c95bbf44eb1a498a0fd316eb3c6ca37595929d3d78268b04257
   RELEASE_RULES_SHA256: dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90
 
 jobs:

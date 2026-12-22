@@ -5895,3 +5895,9 @@ untested: physical devices and native sleep. Test accounts and emulator only. No
   Final browser judges, hosted CI run and bundle verification are recorded outside the candidate commit
   in D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md.
 - No physical device, production data, live rules or deployment tested. Coverage percentage unavailable.
+
+## TASK-086 · 2026-12-22 · wake and reopen during refresh
+- npm test on D: exited 0 with 2,912 reported passes, no failures and one opt-in skip.
+- On f7ec977 all five held-refresh cases retained a conflict. Four reported observation-session-changed and the PC press reported break-source-changed. The five passed on the merged runtime, along with the three concurrent End controls.
+- The upgrade probe reproduced all four original conflicts on f7ec977 and cleared all four on reload with the fix, including the ping. Server entries stayed unchanged. Timer and coordinator 63/63. Runtime parity 118 files. Lint 0 errors, 173 warnings.
+- Playwright inventory 824 mandatory cases across 18 files. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for npm test, full accounting, repeated races, wider baseline, release pins and hosted checks. Real device suspension and production accounts were outside this test run.

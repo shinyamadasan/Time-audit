@@ -7384,3 +7384,9 @@ deviations: isolated local build branch because the planning checkout holds the 
 - Added model, repository, plan transfer, two-device and rules coverage. See TEST_REPORT.md and decision 64.
 
 Review gate remains approved. No deployment or live rule change.
+
+## TASK-086 — wake and reopen rework (task-086-end-early-other-device)
+- Integrated main ded5f80 into the task branch. Preserved TASK-087 runtime, rules and import versions. Recomputed web and Android pins.
+- index.html and its mirror skip stale Break ends while the confirmed room read catches up. timer-command.js and its mirror also recognize a proven End retained by the earlier build. DECISIONS #65 records both checks.
+- Added five mandatory two-device cases in accounting-stale-command.spec.js and extended timer-command.test.js. No baseline change. The direct Switch still conflicts.
+→ status returned to `review` for independent recheck. No merge to main or deployment.
