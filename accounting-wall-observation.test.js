@@ -38,3 +38,84 @@ test('a heartbeat for a Start held in intake never writes an orphan provisionalO
   assert.ok(storage.getItem(`ta3-accounting-capture-v1:${OWNER}:${start.id}`), 'the Start stays in intake');
   assert.equal([...storage.data.keys()].filter(k => k.startsWith(`ta3-accounting-capture-v1:${OWNER}:`)).length, 2, 'the observation stays in intake too');
 });
+
+// TASK-093: drive the shipped Stop path with independent poll and wall clocks.
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { isDeepStrictEqual } from 'node:util';
+
+const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+function shipped(name) {
+  const start = html.indexOf(name);
+  assert.ok(start >= 0, name);
+  return html.slice(start, html.indexOf('\n}', start) + 2);
+}
+const stopCode = ['function accountingClockEntryEnd(', 'function accountingClockFloor(',
+  'async function ordinaryCaptureSettles(', 'function ordinaryPressTarget(', 'async function captureOrdinaryTimer(']
+  .map(shipped).join('\n');
+
+async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = false } = {}) {
+  const identity = { owner: 'a', device: 'pc' };
+  const frame = { running: true, currentTask: 'Work', taskStartTime: 1000, blockStartTime: 1000,
+    timerOwnerDeviceId: 'pc', _timerStateOwner: 'a' };
+  let now = 120000, ticks = 0, settled = false;
+  const submitted = [], entries = [];
+  const coordinator = {
+    failedCaptures: () => [], captures: () => [], snapshot: () => ({ queue: [{ device: 'pc' }] }),
+    submit(input) { submitted.push(input); return { status: 'pending' }; }
+  };
+  const noop = () => {};
+  class Wall extends Date { static now() { return now; } }
+  await runInNewContext(stopCode + '\ncaptureOrdinaryTimer("stop")', {
+    Date: Wall, performance: { now: () => ticks }, window: {}, roomCode: 'a', syncedDeviceId: 'pc',
+    setTimeout(resolve) {
+      ticks += elapsed;
+      now = wall;
+      frame.blockStartTime = 120500; // ping committed after the press
+      if (overlap) entries.push({ tsStart: 110000, ts: 122000 });
+      if (change === 'session') frame.taskStartTime++;
+      if (change === 'account') identity.owner = frame._timerStateOwner = 'b';
+      settled = true;
+      resolve();
+    },
+    ordinaryCaptureAllowed: () => settled, timeAckOpenOperation: noop, accountingHeld: noop,
+    accountingCoordinator: () => coordinator, accountingIdentity: () => identity,
+    ordinaryProvisionalState: noop, captureAccountingFrame: () => ({ ...frame }), cloneUndoValue: structuredClone,
+    TimeAckCore: { same: (a, b) => isDeepStrictEqual(structuredClone(a), structuredClone(b)) },
+    timeAckBlocks: noop, entries, focusRedemptions: [], _accountingRawEntries: {}, _accountingRawTimer: null,
+    document: { getElementById: () => ({ value: '30' }) }, canonicalizeActivityInput: x => x,
+    toDateKey: noop, getBucket: noop, validateEntry: noop, draftStoppedTimer: noop,
+    buildAccountingInput: (kind, before, after, options) => ({ after, at: options.at }),
+    renderOrdinaryProvisional: noop, renderTimeAckStatus: noop
+  });
+  return submitted;
+}
+
+for (const wall of [90000, 120000, 240000]) {
+  test('Stop refuses a throttled poll after 5s with wall time ' + wall, async () => {
+    assert.equal((await waitingStop({ elapsed: 5100, wall })).length, 0);
+  });
+}
+for (const change of ['account', 'session']) {
+  test('Stop refuses changed ' + change, async () => {
+    assert.equal((await waitingStop({ change })).length, 0);
+  });
+}
+test('Stop uses settlement time after the ping, even across a forward wall jump', async () => {
+  for (const wall of [121000, 240000]) {
+    const commands = await waitingStop({ wall });
+    assert.equal(commands.length, 1);
+    const [command] = commands;
+    assert.equal(command.conflict, undefined);
+    assert.equal(command.at, wall);
+    assert.equal(command.ordinary.endpoint, wall);
+    assert.deepEqual(command.after.entries.map(e => [e.tsStart, e.ts]), [[1000, wall]]);
+  }
+  assert.equal((await waitingStop({ elapsed: 5000 })).length, 0);
+});
+test('Stop flags settlement behind the ping or an overlapping confirmed entry', async () => {
+  for (const options of [{ wall: 120200 }, { overlap: true }]) {
+    const [command] = await waitingStop(options);
+    assert.equal(command.conflict, 'ordinary-clock-behind');
+  }
+});
