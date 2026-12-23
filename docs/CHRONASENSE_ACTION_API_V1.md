@@ -74,7 +74,7 @@ Exactly one user-intended mutation per command. `actionId` is generated in the t
 
 For creates, derive the domain ID from the UUID suffix without randomness: Brain Dump capture ID `bdc1_<uuid>`; plan item ID `api1_<uuid>`. Brain Dump IDs must satisfy the existing `^[A-Za-z0-9_-]{3,64}$` grammar; `bdc1_` plus canonical lowercase UUID is deterministic and 41 characters. Plan item IDs have no equivalent grammar validator; this ASCII, 41-character encoding is stable, bounded, and excludes `|` (the promotion namespace delimiter), but each target store's actual key/path/rules compatibility must be verified before enabling that store. Each Action API-created record carries one immutable, server-managed `creationActionId` equal to the causing `actionId`, written atomically with the record. It is action provenance only, not life evidence. Store the assigned ID in the `started` receipt before mutation. If a current validator/store cannot accept these stable IDs or protect this marker, stop for a compatibility decision; do not fall back to a fresh random ID or an unattributed create on retry. A different record already occupying the deterministic ID is a conflict.
 
-Canonical request hashing uses RFC 8785 JSON Canonicalization Scheme over the validated semantic command object (`contractVersion`, `actionId`, `kind`, normalized `parameters`, `expectedRevision` or explicit null, and normalized `actionProvenance`). Reject duplicate JSON keys, non-finite numbers and invalid Unicode. Hash UTF-8 canonical bytes with SHA-256. Object key order is immaterial; array order and all normalized values are material. Same owner + actionId + same hash returns the original result and marks `idempotentReplay: true`; same ID + different hash returns `CONFLICT/ACTION_ID_REUSE` and never executes.
+Canonical request hashing uses RFC 8785 JSON Canonicalization Scheme over the validated semantic command object (`contractVersion`, `actionId`, `kind`, normalized `parameters`, `expectedRevision` or explicit null, and normalized `actionProvenance`). Reject duplicate JSON keys, non-finite numbers and invalid Unicode. Hash UTF-8 canonical bytes with SHA-256. Object key order is immaterial; array order and all normalized values are material, except `reachable` and `checkedAt` of each material in `learning_session_prepare`, which the Worker re-probes on every attempt and the server leaves out of the hash (DECISIONS #66, TASK-092). Same owner + actionId + same hash returns the original result and marks `idempotentReplay: true`; same ID + different hash returns `CONFLICT/ACTION_ID_REUSE` and never executes.
 
 ## 6. Action receipts, failures and crash semantics
 
@@ -297,11 +297,12 @@ Reasons in `linkChecks`: `no_url`, `invalid_url`, `not_https`, `credentials_in_u
 | Backend result | What the tool says |
 | --- | --- |
 | applied | Saved. Attachment, readiness and link checks are stated separately |
+| applied, replayed (`idempotentReplay: true`) | The stored answer of this action. `linkChecks` is `null`: read the session for its link results |
 | applied, `superseded` | Saved, but changed since: read it again. `revision` is null, because that version was not read |
 | applied, `deleted` | Saved, but deleted since. Do not recreate it unasked |
 | `attachment.state: not_attached` | NOT attached, with code and reason. Read the plan item before another attach; a deleted session does not free it |
 | `readiness: null` | Readiness is unknown, which is not "not ready" |
 | `PENDING_UNKNOWN`, transport failure, unreadable answer | `outcome: unknown`. The Worker has already retried up to twice with a new request id. Retry the same action at most twice more, then "not known yet, try later" |
 | `CONFLICT` with `outcome: unproven` | `outcome: unproven`. Neither saved nor not saved. Read and look for the change, the item link included, before any new action |
-| `IDEMPOTENCY_CONFLICT` on a prepare | `outcome: earlier_attempt`. A fresh link check changed the command. Wait two minutes, then read the session |
+| `IDEMPOTENCY_CONFLICT` on a prepare | `outcome: earlier_attempt`. The parameters differ from the earlier attempt with this action id (new link results alone do not count). Wait two minutes, then read the session |
 | `STALE_REVISION` and other refusals | The error. The current revision is not passed on: read it |
