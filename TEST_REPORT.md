@@ -6274,7 +6274,7 @@ local:
 - `npm test`: 3,031 tests, 3,030 passed, 1 skipped, 0 failed. Lint 0 errors, 173 warnings as before. www/ parity, rules and shared-file checks match.
 - tests/learning-finish.spec.js 22/22: the whole flow on PC and phone (proof, Done, Continue, Not now, reload, gaps in the next session), 100% and
   200% text, contrast, keyboard only, refused save, account change, untrusted text and links, a Learning Plans run asked once, voice (faked).
-- Logged time: a sheet that throws, fails to save or cannot be built leaves the same entry (3 cases). The existing case "logged time is identical to an
+- Logged time: a sheet that cannot open, throws when the run ends, or cannot read its store leaves the same entry (3 cases). The existing case "logged time is identical to an
   ordinary Focus run" passes with the sheet opening in it.
 - tests/learning-sync.spec.js 12/12, two devices on the real SDK and the database emulator. New: both finish, the first stays, the second keeps its
   text and changes no step; finished offline, reloaded, recorded once; finished elsewhere while typing here.
