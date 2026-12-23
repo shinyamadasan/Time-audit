@@ -2328,3 +2328,28 @@ own probe; `readiness: null` = unknown; `not_attached`+`deleted` ≠ item free (
 
 **Gate: `approved` (red zone — Functions, RTDB rules, auth-scoped writes).** Held for the owner: merge, then deploy
 rules → Functions → Worker, each with owner approval.
+
+## TASK-086 re-review 4 — APPROVED WITH NITS (2026-12-22, head 707301a)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report:
+D:/ChronaSenseQualificationEvidence/20261222-rereview4-086/REVIEW_REPORT.md. CI 51205115322 16/16 on this head. Round 3
+M1 fixed: timer-only matrix 32/32 (8/8 prior failures clean); natural wakes 32/32 and reopens 16/16 (9b7c23e blocked
+2/16); wake/reopen races held+free 80/80; round 1/2 specs 41/41; window/upgrade 8/8; 33/33 new attempts to skip or
+duplicate a genuine End failed (legacy/missing `_csWrite`, offline End, near-simultaneous End, edited/deleted Break,
+duplicate retained commands, older build). No lost or double-logged time. npm 2966/0 (+1 skip); stale-command +
+account-successors 162/162; cross-device 18/18; startup 7/7. Merge of 083613c clean: rules check passes, three release
+hashes recompute, TASK-087/088 code unchanged. Hard Rules intact; tests not weakened.
+
+### Nits (not blocking)
+- A skipped End press shows no message.
+- TASK-086 acceptance boxes in TASKS.md unticked.
+- End is a silent no-op if only one of timer/Break carries a write stamp (rules refuse writes creating that state).
+
+### Owner judgement (recommend accept all)
+O1 a genuine offline conflict still needs "Keep server version"; O2 the device that ends the Break owns the timer;
+O3 if the starting device never returns, the Break stays open until End is pressed; O4 mixed versions — a device on
+the live build keeps the original bug, so refresh both devices soon after release; O5 an edited/deleted Break still
+blocks an offline-captured End ("Keep server version" recovers, entries untouched).
+
+**Gate: `approved` (red zone — timer state, accounting, RTDB sync).** Held for the owner. Not covered: physical phone
+sleep, Android build.

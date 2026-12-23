@@ -4890,7 +4890,7 @@ verification:
   hash change documented); hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261222-task084/BUILD_EVIDENCE.md
 
 ### TASK-086 - "End early" on the device that did not start the Break must not block logging there
-status: review
+status: approved
 owner: codex (implementer); independent review by a Claude session that did not build it
 source: owner approval 2026-12-22 ("yes, build TASK-086 too") of the bug found in the TASK-083 independent review
   (D:/ChronaSenseQualificationEvidence/20261222-review-083/REVIEW_REPORT.md "Found, but not caused by this task";
