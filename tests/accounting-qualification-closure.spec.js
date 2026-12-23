@@ -249,7 +249,7 @@ for (const uid of ['alice', 'bob']) {
         expect(await retainedAccountingResult(page, 'focus-end-work', T0+5*MIN)).toBe(true);
       }
       await page.evaluate(({writer,at})=>{
-        window.__setNow(at);
+        if(writer!=='focus-skip')window.__setNow(at);
         if(writer==='cleanup'){
           activityCleanupGroupsCache=[{key:activityGroupKey('Existing work'),canonical:'Renamed work',variants:[]}];
           const input=document.createElement('input');input.id='activity-cleanup-input-0';input.value='Renamed work';document.body.append(input);
@@ -264,6 +264,8 @@ for (const uid of ['alice', 'bob']) {
       });
       try{
         await page.evaluate(({writer,at,MIN})=>{
+          // The Break ends at this minute: its clock moves with the Skip, or the app's ticker can end it first.
+          if(writer==='focus-skip')window.__setNow(at);
           if(writer==='quick-retro')document.getElementById('retro-task').value='New retro';
           const actions={'quick-retro':quickRetroLog,'same-as-last':quickLogSameAsLast,common:()=>logCommonActivity('Common original','recovery',5),
             sleep:()=>logSleepEntry(at-8*60*MIN,at),cleanup:()=>applyActivityCleanup(0),duplicates:repairDataDoctorDuplicates,flagged:repairDataDoctorFlaggedEntries,
