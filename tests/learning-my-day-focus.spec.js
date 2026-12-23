@@ -88,7 +88,13 @@ const row = (page, id) => page.locator(`[data-plan-item-id="${id}"]`);
 async function openCard(page, id) {
   await openAgenda(page);
   await expect(row(page, id).locator('.command-card')).toHaveCount(1);
-  await row(page, id).locator('.command-card').evaluate(card => { card.open = true; });
+  // My Day knows the open card only from its toggle event, a moment after it opens; a redraw before that builds the card closed. So the
+  // card counts as open once My Day has marked it (aria-expanded): from then on every redraw keeps it open.
+  await page.waitForFunction(id => {
+    const card = document.querySelector(`[data-plan-item-id="${id}"] .command-card`);
+    if (card && !card.open) card.open = true;
+    return card?.querySelector(':scope > summary').getAttribute('aria-expanded') === 'true';
+  }, id);
 }
 const edit = async (page, id) => { await openCard(page, id); await row(page, id).getByRole('button', { name: /^Edit planned task/ }).click(); };
 const press = (page, id, name) => row(page, id).getByRole('button', { name, exact: true }).click();
@@ -161,12 +167,19 @@ async function runFor(page, id, minutes, { reload = false } = {}) {
 /** 800 ms after a load the page empties every unfocused name field once, against late browser autofill (index.html). A timer
  *  set now with the same delay ends after that one. Needed where a test presses the refused screen's own Start. */
 const autofillGuardDone = page => page.evaluate(() => new Promise(resolve => setTimeout(resolve, 800)));
+/** Waits until the page has laid itself out for the status notice's current height, which a background save changes at any time.
+ *  The page does that before it paints, so a height it has not answered yet was never on the screen. */
+const noticeSettled = page => page.waitForFunction(() => {
+  const dock = document.getElementById('status-dock'), kept = parseFloat(document.documentElement.style.getPropertyValue('--status-dock-h'));
+  return kept === (dock.offsetHeight ? Math.ceil(innerHeight - dock.getBoundingClientRect().top) + 8 : 0);
+});
 /** Every control the Tab key reaches in Focus that is under the Hide / Exit bar, under the status notice or off the screen, wholly or partly. */
 async function coveredByBar(page) {
   await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.scrollTop = 0; screen.tabIndex = -1; screen.focus(); });
   const covered = [], seen = [];
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');
+    await noticeSettled(page);
     const at = await page.evaluate(() => {
       const el = document.activeElement, bar = document.getElementById('focus-hide-btn').parentElement;
       if (!document.getElementById('focus-overlay').contains(el)) return null;
@@ -642,4 +655,133 @@ test('without its session on this device, an Exit in Learn still offers Resume f
   await inWork(page);
   expect(await page.evaluate(() => pomodoroWorkMin)).toBe(17);
   expect(await storedSessions(page)).toEqual([]);
+});
+
+// TASK-098: every new Focus run opens at the top, with the clock in view. Hide, then Open focus, keeps the place in the same run.
+const LANDSCAPE = { size: { width: 568, height: 260 } }; // a small phone held sideways, with the browser's bars
+const place = page => page.evaluate(() => {
+  const screen = document.getElementById('focus-overlay'), clock = document.getElementById('focus-countdown').getBoundingClientRect();
+  return { top: Math.round(screen.scrollTop), room: screen.scrollHeight - screen.clientHeight, clockInView: clock.top >= 0 && clock.bottom <= innerHeight };
+});
+const scrollFocus = async (page, top) => {
+  await page.evaluate(top => { document.getElementById('focus-overlay').scrollTop = top; }, top);
+  return (await place(page)).top;
+};
+const start = async (page, id, name) => { await openCard(page, id); await press(page, id, name); await inWork(page); await drain(page); };
+const atTop = async (page, message) => expect(await place(page), message).toMatchObject({ top: 0, clockInView: true });
+/** Hides the running session and opens it again with the button on My Day. */
+async function hideAndReopen(page) {
+  await page.evaluate(() => document.getElementById('focus-hide-btn').click());
+  await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/);
+  await drain(page);
+  await page.getByRole('button', { name: 'Open focus', exact: true }).first().click();
+  await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
+}
+
+for (const device of [PC, PHONE]) for (const zoom of [100, 200]) test(`${device.name}, ${zoom}% text: a new run opens at the top, and Hide keeps the place in a run`, async ({ page }) => {
+  await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+  const learn = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' }), regular = await addItem(page, 'Laundry');
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 60000);
+  await page.addStyleTag({ content: `html{font-size:${zoom}%}` });
+  await start(page, learn, 'Start session');
+  await shot(page, `scroll-${device.name}-${zoom}-1-first`);
+  await atTop(page, 'the first run');
+  const down = await scrollFocus(page, 150);
+  expect(down, 'the screen has something to scroll').toBe(150);
+  await hideAndReopen(page);
+  await shot(page, `scroll-${device.name}-${zoom}-2-reopened`);
+  expect((await place(page)).top, 'the same run keeps its place').toBe(down);
+  await scrollFocus(page, 1e6);
+  await page.clock.setFixedTime(await page.evaluate(() => focusStartTime) + 8 * 60000);
+  await exitFocus(page);
+  await start(page, learn, 'Resume session');
+  await shot(page, `scroll-${device.name}-${zoom}-3-after-exit`);
+  await atTop(page, 'a new run after Exit');
+  await scrollFocus(page, 1e6);
+  await exitFocus(page);
+  await start(page, regular, 'Start Focus');
+  await shot(page, `scroll-${device.name}-${zoom}-4-regular`);
+  await atTop(page, 'a regular run after a scrolled one');
+  expect((await timed(page)).map(entry => (entry.ts - entry.tsStart) / 60000), 'logged time is unchanged').toEqual([8]);
+});
+
+test('a regular run opens at the top on a phone held sideways, where its screen scrolls too', async ({ page }) => {
+  await openApp(page, { size: LANDSCAPE.size });
+  const id = await addItem(page, 'Laundry');
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 60000);
+  await start(page, id, 'Start Focus');
+  await atTop(page, 'the first run');
+  const down = await scrollFocus(page, 1e6);
+  expect(down, 'the screen has something to scroll').toBeGreaterThan(0);
+  await hideAndReopen(page);
+  expect((await place(page)).top, 'the same run keeps its place').toBe(down);
+  await exitFocus(page);
+  await start(page, id, 'Start Focus');
+  await atTop(page, 'a new run after Exit');
+});
+
+/** Shows or takes away the line a background save adds to the status notice. It is the test's own, because the app takes its line away
+ *  as soon as the save is confirmed. */
+const savingLine = (page, shown) => page.evaluate(async shown => {
+  const line = document.getElementById('test-saving') || Object.assign(document.createElement('div'), { id: 'test-saving', className: 'time-ack-status', textContent: 'Saving…', style: 'position:static;transform:none;width:100%' });
+  document.getElementById('status-dock').prepend(line); line.hidden = !shown;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}, shown);
+/** The control with the focus, and how far the status notice covers it. */
+const focused = page => page.evaluate(() => {
+  const el = document.activeElement, at = el.getBoundingClientRect(), dock = document.getElementById('status-dock').getBoundingClientRect();
+  return { name: el.matches('summary') ? el.firstChild.textContent : el.tagName, keyboard: el.matches(':focus-visible'), under: Math.max(0, Math.round(at.bottom - dock.top)),
+    noticeTop: Math.round(dock.top), top: Math.round(document.getElementById('focus-overlay').scrollTop) };
+});
+/** Scrolls until the focused control ends just above the notice. */
+const scrollJustAboveNotice = page => page.evaluate(() => { document.getElementById('focus-overlay').scrollTop += document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top + 4; });
+async function startLearning(page, size) {
+  await openApp(page, { size, sessions: [prepared('s-ready', 1)] });
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+  await start(page, id, 'Start session');
+  await noticeSettled(page);
+}
+
+for (const device of [PC, PHONE]) test(`${device.name}: a control the keyboard is on moves clear when a background save makes the status notice taller`, async ({ page }) => {
+  await startLearning(page, device.size);
+  await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.tabIndex = -1; screen.focus(); });
+  for (let i = 0; i < 12 && (await focused(page)).name !== 'Do'; i++) await page.keyboard.press('Tab');
+  await scrollJustAboveNotice(page);
+  const before = await focused(page);
+  expect(before).toMatchObject({ name: 'Do', keyboard: true, under: 0 });
+  await savingLine(page, true);
+  await shot(page, `notice-${device.name}`);
+  const after = await focused(page);
+  console.log(`[TASK-098] ${device.name} Tab: page moved ${after.top - before.top} px`);
+  expect(after.noticeTop, 'the notice grew').toBeLessThan(before.noticeTop);
+  expect(after, 'the row the keyboard is on is clear of the notice').toMatchObject({ name: 'Do', under: 0 });
+  // Someone who scrolled on, away from that row, is not pulled back to it.
+  await savingLine(page, false);
+  await scrollFocus(page, 0);
+  const place0 = await scrollFocus(page, 10);
+  await savingLine(page, true);
+  expect((await place(page)).top).toBe(place0);
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  for (const zoom of [100, 200]) test(`phone, ${zoom}% text: a heading that was tapped does not move the page when a background save makes the status notice taller`, async ({ page }) => {
+    await startLearning(page, PHONE.size);
+    await page.addStyleTag({ content: `html{font-size:${zoom}%}` });
+    // Tap the heading where it is in reach, then read on until it is just above the notice.
+    await part(page, 'Do').locator('summary').evaluate(summary => { document.getElementById('focus-overlay').scrollTop += summary.getBoundingClientRect().bottom - 300; });
+    await part(page, 'Do').locator('summary').tap();
+    await expect(part(page, 'Do'), 'the tap opened the part').toHaveAttribute('open', '');
+    await noticeSettled(page);
+    await scrollJustAboveNotice(page);
+    const before = await focused(page);
+    expect(before).toMatchObject({ name: 'Do', keyboard: false, under: 0 });
+    await savingLine(page, true);
+    await shot(page, `notice-tap-${zoom}`);
+    const after = await focused(page);
+    console.log(`[TASK-098] tap ${zoom}%: page moved ${after.top - before.top} px`);
+    expect(after.noticeTop, 'the notice grew').toBeLessThan(before.noticeTop);
+    expect(after.top, 'the page did not move').toBe(before.top);
+    expect(after.under, 'the notice reaches the tapped heading, so this is the case where the page used to move').toBeGreaterThan(0);
+  });
 });

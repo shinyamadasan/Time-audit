@@ -495,6 +495,15 @@ function runFocusAccountingEffects() {
 // projection, so the screen must not reopen on its own: only "Open focus" or the session ending clears this.
 let focusOverlayHidden = false;
 
+// A new run opens at the top, with the clock in view (TASK-098). The browser keeps the old scroll position of a closed
+// screen, and brings it back when the session panel makes the screen scroll again. Hide, a sync projection and a restore
+// of the same run keep the place: only a run that was not on this screen before starts at the top.
+let focusShownPhaseStart = null;
+function scrollFocusToTop() {
+  const screen = document.getElementById('focus-overlay');
+  if (screen) screen.scrollTop = 0;
+}
+
 /** The learning session panel (learning-ui.js, TASK-095). Display only: whatever goes wrong in it, Focus still starts, exits and logs. */
 function renderFocusLearningPanel() {
   try { globalThis.LearningUI?.renderFocusPanel(); } catch (error) { console.warn('[focus] learning panel', error); }
@@ -553,6 +562,8 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
   persistFocusSession(); queueMicrotask(runFocusAccountingEffects);
   clearInterval(pomodoroTimer); pomodoroTimer = setInterval(renderFocusCountdown, 1000);
   renderFocusLearningPanel();
+  if (!previous && focus.pomodoroPhaseStartedAt !== focusShownPhaseStart) scrollFocusToTop();
+  focusShownPhaseStart = focus.pomodoroPhaseStartedAt;
   return true;
 }
 
@@ -1237,6 +1248,7 @@ async function enterFocusMode(options = {}) {
   setPomodoroCountdown(pomodoroWorkMin * 60);
   renderPomoDots();
   updateFocusDeepBar();
+  scrollFocusToTop();
   syncFocusOverlayFromRemote();
   if (launch.autoStart) return startPomodoro({
     dailyRoutine: launch.dailyRoutine,

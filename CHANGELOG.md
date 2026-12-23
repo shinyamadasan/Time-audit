@@ -7608,3 +7608,45 @@ changed:
 unchanged: timer, accounting, entry schema, heartbeat, doPing, rules (14031b8f…), and the four owner questions.
 tests: see TEST_REPORT.md "TASK-095 round 2". No merge to main, deployment, production or real account.
 → status `review`; suggested gate `approved`.
+
+## TASK-098 · 2026-12-23 · Focus opens at the top for every new run (built by Claude)
+base: 2c4dae2 (origin/main 33646c7 plus the task entry). Fix: 95af14a.
+changed:
+  - focus-mode.js: `scrollFocusToTop()`, called when Focus opens for a new session and when a run that was not on this screen before
+    appears. The browser kept the old position of the closed screen and brought it back when the session panel made it scroll again.
+    The same run keeps its place: Hide and Open focus, a sync update, a Break, and the next round after Skip break or auto-start.
+    "Start next session" after a Break is a new run and opens at the top (corrected in round 2).
+  - index.html: focus-mode.js ?v= 20261223-task098. www/ copies match.
+  - Tests: five cases in tests/learning-my-day-focus.spec.js. ci.yml: WIDER_COUNT 1158 -> 1163, web and bundle pins. CODEMAP.
+unchanged: timer, accounting, heartbeat, doPing, restore order, entry schema, rules, layout and styles.
+tests: see TEST_REPORT.md "TASK-098". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (it edits focus-mode.js; display only).
+
+## TASK-098, second item · 2026-12-23 · The status notice no longer covers the control the keyboard is on (built by Claude)
+why: tests/learning-my-day-focus.spec.js "the keyboard position is never under the Hide / Exit bar" failed now and then (hosted run
+51377309149 on TASK-097, and here). It is a real overlap, on main since TASK-095, not caused by the scroll reset.
+cause: a background save adds a "Saving…" line to the notice, which grows 47 px upward over the row the keyboard is on. The app kept the
+new height free for later scrolling only.
+changed (6c76a3b):
+  - index.html (+ www/), the status dock script: when the notice grows over a focused control in a Focus session, that control scrolls clear.
+    It acts only if the control was clear before, so someone who scrolled on is not pulled back.
+  - Test: the keyboard check measures once the page has laid itself out for the notice's height. Its assertions are the same.
+    Two new cases (PC, phone) hold the taller notice on the screen. ci.yml: WIDER_COUNT 1163 -> 1165, web and bundle pins.
+unchanged: the notice itself, its place and wording, timer, accounting, rules. Other pages: the same notice can still cover a focused control
+on My Day; that is outside Focus and was not changed.
+tests: see TEST_REPORT.md "TASK-098, second item".
+
+## TASK-098 round 2 · 2026-12-23 · Fixes from the independent review (built by Claude)
+base: f5ccd02 (review records on 780c932). Fix: d4d7ebf.
+changed:
+  - 1 Page jump after a tap: the status dock script in index.html (+ www/) moves only a control with visible keyboard focus
+    (`:focus-visible`). A tap also gives focus, and the next background save then moved the page while someone was reading.
+  - 2 Tests: the two notice cases reach the row with real Tab presses. Two new cases (phone, 100% and 200% text) tap a heading and expect
+    no movement.
+  - 3 `openCard()`: My Day registers an open card a moment after it opens (its toggle event), and a redraw before that closed it again. The
+    helper now waits until My Day has registered it. No assertion, timeout or retry setting changed.
+  - 4 The TASK-098 entry above said the round after a Break keeps its place. Corrected there: "Start next session" opens at the top.
+  - 5 ci.yml: WIDER_COUNT 1165 -> 1167, web and bundle pins. MANDATORY_COUNT and CODEMAP unchanged (no logic moved).
+unchanged: focus-mode.js, timer, accounting, sync, storage, entry schema, rules.
+tests: see TEST_REPORT.md "TASK-098 round 2". No merge, deployment, production or real account.
+→ status `review`.

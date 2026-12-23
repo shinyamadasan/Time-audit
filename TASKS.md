@@ -5421,6 +5421,41 @@ verification:
   npm test; new Playwright specs (PC + phone); mandatory suite + judge; cross-device; startup; packaged release; www
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
+### TASK-098 - Focus opens at the top for every new run
+status: approved
+owner: implementer allocated at dispatch; independent review by a different account/session (Claude), with rendered UI QA
+source: BQ-098 (owner approved 2026-12-23, "As long as there are no fragile parts. Go ahead").
+priority: P3 (usability)
+depends-on: TASK-095 (merged 2026-12-23, main 33646c7). Branch task-098-focus-scroll-reset from origin/main.
+context:
+  Focus keeps its old scroll position: scroll down, Exit, and the next session (learning or regular) opens there with
+  the clock out of view, on PC and phone. Reviewer probes zz-scroll S1/S2 reproduce it. Fix: reset the Focus
+  container's scroll to the top when a new run begins (not on Hide/resume of the same run, which should keep place).
+files:
+  the Focus overlay code (focus-mode.js and/or learning-ui.js — whichever owns run start; navigate via CODEMAP), root
+  and www/ copies; a focused browser test; ci.yml web/bundle pins re-computed (D:/t/pins.mjs, from Git Bash);
+  CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  Every new Focus run opens with the clock in view; resuming a hidden run keeps its place.
+second item (added at review, 2026-12-23; built in 6c76a3b):
+  When a background save makes the status notice taller, the control the keyboard is on in a learning Focus run moves clear of it. File: the status
+  dock script in index.html (+ www/). My Day and regular runs are outside this task.
+rework (REVIEW.md "TASK-098 review", 2026-12-23):
+  - [x] Must-fix: the notice script acts only on keyboard focus (`:focus-visible`). A tapped heading never moves the page when a save shows.
+  - [x] Tests: the two notice cases reach the row with the Tab key; a new case taps a heading above the notice and expects no movement.
+  - [x] Tests: `openCard()` makes sure the card stayed open before a button in it is pressed. No assertion is weakened.
+  - [x] CHANGELOG: "Start next session" after a Break opens at the top. Pins and WIDER_COUNT recomputed; npm test; hosted CI 16/16.
+acceptance:
+  - [x] New run (regular and learning, first start and after Exit) opens scrolled to top, PC and 360px, 100% and 200% text.
+  - [x] Hide → reopen of the same run keeps its scroll position.
+  - [x] Browser test fails before the fix and passes after; screenshots before/after (ui-design Tier 1).
+  - [x] No timer, accounting, heartbeat, doPing, restore-order, schema or rules change; logged time unchanged.
+  - [x] npm test green; pins match; hosted CI 16/16 (gh workflow run CI --ref task-098-focus-scroll-reset).
+constraints:
+  - Smallest change; no layout redesign. Don't weaken tests.
+verification:
+  repro test; screenshots; npm test; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task098/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

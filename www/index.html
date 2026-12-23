@@ -1913,9 +1913,17 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 (() => {
   const dock = document.getElementById('status-dock');
   if (!dock || typeof ResizeObserver !== 'function') return;
+  let lastTop = Infinity;
   const apply = () => {
-    const covered = dock.offsetHeight ? Math.max(0, Math.ceil(window.innerHeight - dock.getBoundingClientRect().top)) + 8 : 0;
+    const box = dock.getBoundingClientRect(), top = dock.offsetHeight ? box.top : Infinity;
+    const covered = dock.offsetHeight ? Math.max(0, Math.ceil(window.innerHeight - box.top)) + 8 : 0;
     document.documentElement.style.setProperty('--status-dock-h', `${covered}px`);
+    // A background save adds a line to the notice. In a Focus session, a control the keyboard is on that this line has just
+    // covered moves clear of it (WCAG 2.4.11, TASK-098). One the user scrolled away from, or under the notice, stays there.
+    // :focus-visible, because a tap gives focus too, and the page must not move for someone who tapped and is reading.
+    const el = document.querySelector('#focus-overlay.open.has-learning :focus-visible'), at = el?.getBoundingClientRect();
+    if (at && at.bottom <= lastTop + 1 && at.bottom > top + 1 && at.top < box.bottom) el.scrollIntoView({ block: 'nearest' });
+    lastTop = top;
   };
   new ResizeObserver(apply).observe(dock);
   window.addEventListener('resize', apply);
@@ -16553,7 +16561,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261223-task095"></script>
+<script src="focus-mode.js?v=20261223-task098"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
