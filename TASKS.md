@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-102 - Finish a learning session: reflection, evidence and Done or Continue (L4a)
-status: review
+status: codex
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-102, milestone L4 of the learning plan the owner approved 2026-12-11. The four defaults below are the
   orchestrator's proposals; the owner confirms or changes them before the merge.
@@ -5575,6 +5575,13 @@ acceptance:
   - [ ] No entry schema, timer, rules, functions or Worker change. Tests; npm test; pins match; hosted CI 16/16.
 constraints:
   - Red zone (synced learning data): gate `approved`, owner merge. Record the decision in DECISIONS.md and update CODEMAP.md.
+rework (review 2026-12-23, REVIEW.md "TASK-102 review"):
+  - [ ] Must fix 1: text this device could not keep is never called kept, and is never closed over without asking, also while
+        sending and after a refusal. Tests: no room + offline; no room + refused by the account.
+  - [ ] Must fix 2: the sheet does not open over the app's own open overlays (`.overlay.open`), as DECISIONS 71 says. Test with a real one.
+  - [ ] DECISIONS 71, default 3: also name the effect on daily learning routines (nit 1).
+  - [ ] Only if the owner switches default 3 on: nit 2, with a test of both positions.
+  - [ ] Optional: nits 3 to 7.
 
 <!-- Paste new tasks above this line. -->
 
