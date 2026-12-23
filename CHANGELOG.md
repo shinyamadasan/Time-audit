@@ -7641,3 +7641,18 @@ changed:
 unchanged: functions/, rules, app, www/, wrangler.jsonc, package files, CI, tool lists. Follow-up, not here: bundling the new entry point in CI.
 tests: see TEST_REPORT.md "TASK-099 round 2". Nothing deployed or merged.
 → status `review`; suggested gate `approved`.
+
+## TASK-099 round 3 · 2026-12-23 · Runbook nits 1 to 6 from the recheck (text only; built by Claude, claude2)
+changed:
+  - Nit 1: `<release commit>` and `<merged head>` are quoted in every `prepare` and `worker_prepare` line, so an unfilled one stops.
+  - Nit 2: Worker rollback in any window: `npx wrangler rollback <old version> --name chronasense-conversational-bridge`, only before the reconnect.
+  - Nit 3: `record` refuses to replace a recorded rollback point. For a new release its message gives the line that sets the old one aside.
+  - Nit 4: `ready` stops if the recorded revision is not the one that serves.
+  - Nit 5: what to do on `NOT READ` and on a gcloud `ERROR`. `record` now also downloads the current live source, so a missing permission shows first.
+  - Nit 6: TASK_029_HANDOFF.md R1 names the `STOP` that is expected after the second user is removed.
+  - Needed for nit 3: the settings check leaves out `allTrafficOnLatestRevision`. It changes when traffic is pinned, so a corrected deploy
+    needed a second `record`. Now the first notes stay valid. `live` still stops while traffic is pinned.
+  - The Execution Review runbook has the same fixes where it shares the blocks.
+unchanged: src/, scripts/, tests, functions/, rules, app, www/, wrangler.jsonc, package files, CI.
+tests: see TEST_REPORT.md "TASK-099 round 3". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.

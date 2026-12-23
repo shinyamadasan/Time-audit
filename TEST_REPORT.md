@@ -6181,3 +6181,16 @@ local:
 - `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches.
 untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings. That `live` can read the uploaded source rests on Google's API reference.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round2/
+
+## TASK-099 round 3 · 2026-12-23 · Runbook nits 1 to 6 (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local: runbook blocks pasted word for word against fakes, ignoring every STOP: 44/44 cases. That is the round 2 set, adjusted where the text
+changed (one case dropped: the Worker rollback no longer needs a prepared folder), plus 12 new cases:
+- Nit 1 (3 cases, also in an interactive shell): prepared before, placeholder left unfilled. Function, learning-only and forward-fix: nothing is deployed.
+- Nit 3 (2): `record` pasted again after the deploy, same and new window: the rollback still goes to the revision from before the release.
+- Nit 4 (3): next release without `record`: nothing is uploaded. With it: the rollback goes back exactly one revision.
+- Nit 5 (4): unreadable source stops at `record`; `NOT READ` after the deploy, then `live` again; gcloud `ERROR`, then `serving`.
+control: on the round 2 text all 8 cases for nits 1, 3 and 4 fail, and in an interactive shell the three nit 1 cases deploy the earlier commit.
+not run locally: the test suites, because no code changed; hosted CI runs them.
+untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/

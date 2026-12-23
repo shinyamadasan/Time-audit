@@ -60,7 +60,7 @@ for n in "OWNER_SUBJECT OWNER_FIREBASE_UID SECOND_SUBJECT SECOND_FIREBASE_UID RT
 if not c.get("secretEnvironmentVariables"): sys.exit("STOP: the secret is missing")
 for k in sorted(env): print("setting", k, h(env[k]))
 for k in sorted(c):
-    if k not in ("environmentVariables", "revision"): print("config", k, h(c[k]))
+    if k not in ("environmentVariables", "revision", "allTrafficOnLatestRevision"): print("config", k, h(c[k]))
 ' > "$1.tmp" && mv "$1.tmp" "$1" && echo "Saved $(wc -l < "$1") lines to $1" || stop "the live settings were not read"
 }
 
@@ -79,10 +79,21 @@ if len(t) != 1 or t[0]["percent"] != 100: sys.exit("STOP: the traffic is split")
 print(t[0]["revisionName"])'
 }
 
-# record: the rollback point and the settings, before anything changes.
+# download <folder>: gets the source of the newest deploy into <folder>/live. It changes nothing.
+download() {
+  local zip
+  zip=$(gcloud functions describe chronasenseActionApi $P --format="value[separator='/'](buildConfig.source.storageSource.bucket,buildConfig.source.storageSource.object)") &&
+    [ -n "$zip" ] && gcloud storage cp "gs://$zip" "$1/live.archive" && python3 -c '
+import sys, tarfile, zipfile
+f, to = sys.argv[1:]
+(zipfile.ZipFile(f) if zipfile.is_zipfile(f) else tarfile.open(f)).extractall(to)' "$1/live.archive" "$1/live" ||
+    { stop "NOT READ: could not download the live source"; return 1; }
+}
+
+# record: the rollback point and the settings, before anything changes. It never replaces an earlier rollback point.
 record() {
-  rm -f ~/before.txt ~/old-revision.txt
-  snap ~/before.txt && serving > ~/old-revision.txt && [ -s ~/old-revision.txt ] || { stop "nothing recorded, do not deploy"; return 1; }
+  [ ! -s ~/old-revision.txt ] || { stop "$(cat ~/old-revision.txt) is already recorded. Keep it for this release. Only for a NEW release: mv ~/old-revision.txt ~/older-revision.txt, then record"; return 1; }
+  download "$(mktemp -d)" && snap ~/before.txt && serving > ~/old-revision.txt && [ -s ~/old-revision.txt ] || { stop "nothing recorded, do not deploy"; return 1; }
   cat ~/before.txt; echo "RECORDED. Old revision: $(cat ~/old-revision.txt)"
 }
 
@@ -100,26 +111,22 @@ prepare() {
   git -C "$TA" log -1 --format='PREPARED %H%n  %cs %s'
 }
 
-# ready: proves that the folder to upload is the prepared commit, and that the live settings are still the recorded ones.
+# ready: proves that the folder to upload is the prepared commit, and that the live revision and settings are still the recorded ones.
 ready() {
   [ -n "$SRC" ] && [ "$(git -C "$TA" rev-parse HEAD)" = "$COMMIT" ] && [ -z "$(git -C "$TA" status --porcelain --ignored)" ] &&
     [ -s "$SRC/index.js" ] && diff -rq "$TA/functions" "$SRC" || { stop "no proven source: run prepare again"; return 1; }
   [ -s ~/before.txt ] && [ -s ~/old-revision.txt ] || { stop "nothing recorded: run record first"; return 1; }
+  [ "$(serving)" = "$(cat ~/old-revision.txt)" ] || { stop "$(cat ~/old-revision.txt) is recorded, but another revision serves: for a new release, run record first"; return 1; }
   snap ~/now.txt && diff ~/before.txt ~/now.txt || { stop "the live settings changed since record"; return 1; }
   echo "READY: uploading $COMMIT"
 }
 
 # live: downloads the source that is live and compares it with the prepared commit. It changes nothing.
 live() {
-  local d zip new now
+  local d new now
   [ -n "$SRC" ] || { stop "run prepare first"; return 1; }
   d=$(mktemp -d) && now=$(serving) && new=$(gcloud functions describe chronasenseActionApi $P --format="value(serviceConfig.revision)") &&
-    zip=$(gcloud functions describe chronasenseActionApi $P --format="value[separator='/'](buildConfig.source.storageSource.bucket,buildConfig.source.storageSource.object)") &&
-    [ -n "$new" ] && [ -n "$zip" ] && gcloud storage cp "gs://$zip" "$d/live.archive" && python3 -c '
-import sys, tarfile, zipfile
-f, to = sys.argv[1:]
-(zipfile.ZipFile(f) if zipfile.is_zipfile(f) else tarfile.open(f)).extractall(to)' "$d/live.archive" "$d/live" ||
-    { stop "NOT READ: could not read what is live"; return 1; }
+    [ -n "$new" ] && download "$d" || { stop "NOT READ: could not read what is live"; return 1; }
   diff -rq "$SRC" "$d/live" || { stop "WRONG SOURCE: the newest deploy is not commit $COMMIT"; return 1; }
   [ "$now" = "$new" ] || { stop "NOT SERVING: $new has the right source, but $now serves"; return 1; }
   [ "$now" != "$(cat ~/old-revision.txt)" ] || { stop "NOT SERVING: the old revision still serves"; return 1; }
@@ -133,7 +140,9 @@ Then:
 record
 ```
 
-- It must end with `RECORDED`. Otherwise do not deploy.
+- It must end with `RECORDED`. Otherwise do not deploy. `already recorded`: do what the message says.
+- It also downloads the source that is live now, as a test. `NOT READ` here means that your account probably may not read the source
+  bucket (`storage.objects.get`), so section 4 would fail too. Do not deploy; ask.
 - Write down the old revision. Expected: `chronasenseactionapi-00012-rug`. If it differs, find out why first.
 - If the traffic is pinned after an earlier rollback, a new deploy will not receive it. See section 7.
 
@@ -142,7 +151,7 @@ record
 **Prepare.** This deploys nothing:
 
 ```bash
-prepare <release commit>
+prepare "<release commit>"
 ```
 
 It must end with `PREPARED`, the full commit and its title. Compare both with the approval. It stops at a mistyped or short
@@ -157,6 +166,8 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
 - `ready` checks the folder and the live settings once more. If it stops, nothing is uploaded.
 - **Add no other flag.** Flags that set or clear environment variables or secrets change the live settings.
 - If gcloud asks for a runtime, trigger, entry point or any other setting, stop. Do not guess.
+- **If gcloud ends with `ERROR`,** skip section 4 and run `serving`. If it prints the old revision, nothing changed for the users:
+  keep the error text and ask. If it prints another one, roll back (section 7).
 
 ## 4. Verify the Function
 
@@ -165,7 +176,8 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
    live
    ```
    It must end with `LIVE:`, a new revision and the release commit. `WRONG SOURCE`: roll back (section 7). `NOT SERVING`: the
-   traffic is pinned, see section 7. `NOT READ`: do not go on to the Worker until this check has worked.
+   traffic is pinned, see section 7. `NOT READ`: run `live` again. If it still fails, leave the Function as it is,
+   do not start the Worker, and ask.
 2. **The live settings are unchanged:**
    ```bash
    snap ~/after.txt && same
@@ -179,7 +191,7 @@ ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
 4. In ChatGPT, on the existing connection, ask for today's plan. It must answer as before. The second user does the same
    from their own account.
 
-In a new window, paste the helpers again and run `prepare <release commit>` before `live`.
+In a new window, paste the helpers again and run `prepare "<release commit>"` before `live`.
 
 You can stop here for a day. The old Worker works with the new Function. One change is active at once: after a plan change
 from ChatGPT, the partner's view of today's plan is refreshed (TASK-067).
@@ -227,7 +239,7 @@ worker_ready() {
 settings file as a full path with forward slashes, such as `"C:/folder/.deploy-vars.json"`:
 
 ```bash
-worker_prepare <release commit> --learning-only "<settings file>"
+worker_prepare "<release commit>" --learning-only "<settings file>"
 ```
 
 It must end with `PREPARED` and the approved commit.
@@ -298,18 +310,18 @@ not sure, use the "after" row: it is safe in both cases. The old Worker refuses 
 permission it does not know, so all ChatGPT tools would fail until another reconnect. The forward-fix Worker keeps the 11
 original tools working without a reconnect. It hides the learning tools.
 
-Blocks A and B need the window of section 5. In a new window, paste the helpers of 5.1 and run the `worker_prepare` line of block B first.
-
-**Block A.** Expected version: `b5152b9d-ca7f-4798-be39-405ba9d28c25`. Use the one noted in 5.3:
+**Block A. Only before the ChatGPT reconnect.** It needs no helpers, tests or settings file. Paste it in any
+`workers/chronasense-conversational-bridge` folder where `npm ci` has run. Use the version noted in 5.3, expected `b5152b9d-ca7f-4798-be39-405ba9d28c25`:
 
 ```bash
-worker_here && npx wrangler rollback <old version>
+npx wrangler rollback <old version> --name chronasense-conversational-bridge
 ```
 
-**Block B.** Three steps, each on its own. The settings file must be right, also the second subject. First:
+**Block B.** In a new window, paste the helpers of 5.1 first. Three steps, each on its own. The settings file must be right,
+also the second subject. First:
 
 ```bash
-worker_prepare <release commit> --forward-fix "<settings file>"
+worker_prepare "<release commit>" --forward-fix "<settings file>"
 ```
 
 After `PREPARED`, read the plan. It must say `Variant: FORWARD-FIX Worker`:
@@ -327,24 +339,21 @@ worker_ready --forward-fix && npm run deploy -- --forward-fix --vars "$VARS" --c
 After either Worker rollback, check the 8 bindings, that `/authorize` opens, and that **both** users get their own plan for today.
 
 **Block C, the Function.** It moves traffic to the old revision, which keeps the code and settings it had. Nothing is
-rebuilt. In a new Cloud Shell window, paste the helpers of section 2 first. Do **not** run `record` again: it would replace the
-notes from before the release.
+rebuilt. In a new Cloud Shell window, paste the helpers of section 2 first.
 
 ```bash
 [ -s ~/old-revision.txt ] && gcloud run services update-traffic chronasenseactionapi $P --to-revisions="$(cat ~/old-revision.txt)=100"
 ```
 
 1. Run `serving`. It must print the old revision.
-2. Run `snap ~/after.txt && same`. This compares the newest stored settings with those from before the release. The line
-   `allTrafficOnLatestRevision` may differ, because the traffic is now pinned; `same` then prints `STOP`, and if that is the
-   only line shown, all is well. If a `setting` line differs or is missing,
-   the release damaged that setting. The old revision still works with its own copy, but **do not deploy again** until the
-   setting is restored: a source-only deploy copies the newest settings, not the old revision's.
+2. Run `snap ~/after.txt && same`. This compares the newest stored settings with those from before the release. If a `setting`
+   line differs or is missing, the release damaged that setting. The old revision still works with its own copy, but **do not
+   deploy again** until the setting is restored: a source-only deploy copies the newest settings, not the old revision's.
 3. Repeat checks 3 and 4 of section 4.
 
 **Deploying a corrected Function afterwards.** The traffic stays pinned to the old revision, so the correction does not serve until you say so.
 
-1. Start again at section 2 with the corrected commit: `record`, `prepare`, then the deploy line.
+1. Follow section 3 with the corrected commit: `prepare`, then the deploy line. The recorded notes still apply; do not replace them.
 2. Run `live`. It must stop with `NOT SERVING: <new revision> has the right source`. `WRONG SOURCE` or `NOT READ`: do not go on.
 3. Run `snap ~/after.txt && same`. It must say `SAME SETTINGS`.
 4. Let the newest revision serve, then check that it does:
@@ -353,7 +362,7 @@ notes from before the release.
    ```
    It must end with `LIVE:`. Then do checks 3 and 4 of section 4.
 
-**If the old revision is gone,** repeat sections 2 to 4 with the commit it was built from. For `00012-rug` that is
+**If the old revision is gone,** repeat sections 2 to 4 as a new release, with the commit it was built from. For `00012-rug` that is
 `ce24092f4037cbacd9e2cf79a7465638bb8ef2ec`.
 
 ## 8. Turning Execution Review on later

@@ -5423,7 +5423,7 @@ verification:
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
 ### TASK-099 - Learning-only Worker variant and safe deploy instructions
-status: approved
+status: review
 owner: implementer allocated at dispatch; independent security-minded review by a different account/session (Claude)
 source: BQ-099 (owner approved 2026-12-23, "queue TASK-099 and keep Execution Review off").
 priority: P1 (unblocks the learning tools release)
