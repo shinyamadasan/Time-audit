@@ -246,7 +246,7 @@ for (const uid of ['alice', 'bob']) {
       if(['focus-enter','deep-start','deep-quicklog','reset'].includes(writer))expect(await page.evaluate(()=>_startTimer('Original ordinary'))).toBe(true);
       if(writer==='focus-skip'){
         expect(await page.evaluate(()=>enterFocusMode({task:'Skip original',workMinutes:5,autoStart:true}))).toBe(true);
-        await page.evaluate(at => window.__setNow(at), T0+5*MIN); expect(await retainedAccountingResult(page, 'focus-end-work')).toBe(true);
+        expect(await retainedAccountingResult(page, 'focus-end-work', T0+5*MIN)).toBe(true);
       }
       await page.evaluate(({writer,at})=>{
         window.__setNow(at);

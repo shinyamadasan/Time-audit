@@ -1789,12 +1789,7 @@ for (const uid of ['alice', 'bob']) {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world); await saved(page, world, uid);
     const undo = await page.evaluate(() => cloneUndoValue(lastUndoAction));
     expect(await page.evaluate(() => enterFocusMode({ task: 'Owned Focus', workMinutes: 5, autoStart: true }))).toBe(true);
-    await page.evaluate(ts => window.__setNow(ts), T0 + 15 * MIN);
-    await page.evaluate(() => {
-      window.__proofFocusStep = { promise: endWorkSession() };
-      window.__proofFocusStep.promise.then(result => { window.__proofFocusStep.result = result; });
-    });
-    await expect.poll(() => page.evaluate(() => window.__proofFocusStep.result)).toBe(true);
+    expect(await retainedAccountingResult(page, 'focus-end-work', T0 + 15 * MIN)).toBe(true);
     expect(await page.evaluate(() => lastUndoAction)).toEqual(undo);
     const before = await remote(world, uid);
     await page.evaluate(() => {

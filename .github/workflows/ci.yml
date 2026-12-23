@@ -79,7 +79,9 @@ env:
   # TASK-083 adds 13 absolute-time scenarios per device role.
   # TASK-086 adds nine two-device End early, seven offline reconnect and five refresh race cases.
   # Eight more cases cover timer-only delivery after Stop, another Break, Away or Reset.
-  MANDATORY_COUNT: 832
+  # TASK-094: +1 in accounting-stale-command (MF6 with a check-in ping held ahead of the Stop: Keep server version is
+  # refused, nothing is cancelled, and the uncovered time is logged once).
+  MANDATORY_COUNT: 833
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
