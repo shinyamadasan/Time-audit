@@ -6156,3 +6156,16 @@ local:
 - Mandatory and wider suites: hosted only this round.
 untested: production, real accounts, physical phones, screen readers, real slow networks.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task095/BUILD_EVIDENCE.md ("Round 2")
+
+## TASK-099 · 2026-12-23 · Learning-only Worker variant and safe deploy instructions (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- Worker 137/137 (127 before). Functions 418/418.
+- `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches.
+- Seven deliberate faults (wrong variant switch or entry, missing variant, two variants, missing second subject, ignored flag): the tests fail on each.
+- Plan-only runs of deploy.mjs with fake settings, all three variants: right entry point, six redacted names. Refused as intended: no
+  variant, two variants, a typo, five settings, and flags npm swallowed (real npm).
+- `--dry-run` with fake settings (compile only, nothing uploaded): all three variants bundle.
+- The runbook's settings check ran against a fake gcloud: same settings pass; a changed or blank setting, a failed read and a missing file stop.
+untested: any real deploy, `--confirm`, gcloud, live settings, the live Worker, ChatGPT. CI does not bundle the learning-only entry point.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/BUILD_EVIDENCE.md

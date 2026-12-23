@@ -7608,3 +7608,21 @@ changed:
 unchanged: timer, accounting, entry schema, heartbeat, doPing, rules (14031b8f…), and the four owner questions.
 tests: see TEST_REPORT.md "TASK-095 round 2". No merge to main, deployment, production or real account.
 → status `review`; suggested gate `approved`.
+
+## TASK-099 · 2026-12-23 · Learning-only Worker variant and safe deploy instructions (built by Claude, claude2)
+changed:
+  - Worker src/mcp.js: `LEARNING_ONLY` (learning on, Execution Review off, 16 tools). src/learning-only.js (new): its entry point.
+    No tool, scope, OAuth or body-cap code changed.
+  - Worker scripts/deploy.mjs: `--learning-only` and `--full`. No default variant: `--confirm` or `--dry-run` without one, and two
+    together, are refused. A bare run only checks the settings file. Every variant is refused without CHRONASENSE_SECOND_SUBJECT.
+  - docs/LEARNING_RELEASE_RUNBOOK.md (new): Function by gcloud source-only update with a before/after settings check, then the
+    learning-only Worker, the reconnect, live checks and rollback.
+  - docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md: on hold; Function deploy and rollback moved from the Firebase CLI to gcloud; commands use `--full`.
+  - Worker README, DECISIONS #70, CODEMAP.
+  - Tests: +10 in the Worker suite. deploy-argv.test.js: `--confirm`/`--dry-run` cases name a variant, and the plan cases use six fake
+    settings with `--full`. Every earlier refusal is still tested.
+unchanged: functions/, rules, app, www/, package files, CI. The full (21 tools) and forward-fix (11 tools) Workers.
+note: the acceptance text "no request gets the review body cap" is built as "no review tool call gets it". The three learning writes keep the
+  same 60 KiB cap (TASK-089), because one session may be 40 KiB.
+tests: see TEST_REPORT.md "TASK-099". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (it decides what a production deploy turns on).

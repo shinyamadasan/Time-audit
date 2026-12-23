@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, webcrypto } from 'node:crypto';
 import { createLocalJWKSet, exportJWK, SignJWT } from 'jose';
 
-import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_READ_TOOLS, LEARNING_RETRY_DELAYS_MS, LEARNING_RETRY_WINDOW_MS, LEARNING_WRITE_SCOPE, LEARNING_WRITE_TOOLS,
+import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_ONLY, LEARNING_READ_TOOLS, LEARNING_RETRY_DELAYS_MS, LEARNING_RETRY_WINDOW_MS, LEARNING_WRITE_SCOPE, LEARNING_WRITE_TOOLS,
   MCP_MAX_REQUEST_BODY_BYTES, PLAN_WRITE_SCOPE, READ_SCOPE, requestBodyLimit, RESOURCE, REVIEW_MAX_REQUEST_BODY_BYTES, REVIEW_TOOLS_HIDDEN, REVIEW_WRITE_SCOPE, WRITE_SCOPE } from '../src/mcp.js';
 import { MAX_REQUEST_BYTES } from '../src/action-client.js';
 import { PROBE_LIMITS } from '../src/reachability.js';
@@ -523,6 +523,16 @@ test('STALE_REVISION says to read again and does not hand over the unread revisi
   assert.ok(!text(stale).includes(await b.planRevision('p1')));
   assert.deepEqual(b.a.domain.learningWrites, []);
   assert.match(text(await b.run('get_learning_session', { sessionId: 'nope' })), /^NOT_FOUND: /);
+});
+
+test('TASK-099: on the learning-only Worker a session is prepared and read back, with its link check, as on the full Worker', async () => {
+  const b = backend();
+  const run = async (name, args) => (await message(await handleMcpRequest(post(rpc('tools/call', { name, arguments: args })), env, b.deps, ctx(LEARNING), LEARNING_ONLY))).result;
+  const prepared = saved(await run(PREPARE, prepareArgs({ objectives: Array(8).fill('o'.repeat(2048)) })));
+  assert.equal(prepared.result.created, true);
+  assert.deepEqual(b.probed.map(probe => probe.url), [LINK]);
+  assert.equal(saved(await run('get_learning_session', { sessionId: prepared.result.sessionId })).result.session.objectives.length, 8);
+  assert.ok(saved(await run('get_learning', { planId: 'p1' })).result.plan);
 });
 
 // ── size, variants, consent, privacy ────────────────────────────────────────

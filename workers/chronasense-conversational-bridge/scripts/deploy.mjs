@@ -3,26 +3,30 @@
 // The ONE reviewed way to deploy this Worker (TASK-012 deployment safety; CHANGELOG TASK-011 rollout incident).
 // A plain `wrangler deploy` deletes every plaintext var not declared in wrangler.jsonc, and `--keep-vars` alone did
 // not preserve the externally managed ones during the TASK-011 rollout: /authorize broke. This wrapper makes the
-// five environment-specific plaintext bindings an explicit, validated input of EVERY deploy:
+// six environment-specific plaintext bindings an explicit, validated input of EVERY deploy:
 //
 //   - they come from an untracked local JSON file (default `.deploy-vars.json`, gitignored; never committed, never
-//     printed) holding exactly REQUIRED_PLAINTEXT_BINDINGS, each shape-checked like the Worker itself checks it;
+//     printed) holding exactly REQUIRED_PLAINTEXT_BINDINGS plus CHRONASENSE_SECOND_SUBJECT, each shape-checked like the
+//     Worker itself checks it. TASK-099: a file without the second subject is refused, because that deploy would
+//     succeed and silently remove the second user's access;
 //   - the secret (CHRONASENSE_WORKER_HMAC_KEY_HEX) must NOT be in that file: it stays a Cloudflare secret, and
 //     `wrangler deploy` keeps secrets;
-//   - each value is passed as `--var NAME:value`, so the new version always carries all five (no reliance on
+//   - each value is passed as `--var NAME:value`, so the new version always carries all six (no reliance on
 //     `--keep-vars`, no production value in source);
 //   - without `--confirm` it is a dry run that prints the plan with every value redacted and runs nothing.
 //
-// Usage (from this directory):
-//   node scripts/deploy.mjs [--vars <file>]              # validate + print the redacted plan
-//   node scripts/deploy.mjs [--vars <file>] --dry-run    # also `wrangler deploy --dry-run` (compile only)
-//   node scripts/deploy.mjs [--vars <file>] --confirm    # deploy (owner-authorized production action)
-// Any other argument is refused (exit 2) before anything is read or run. Through npm, put `--` first:
-// `npm run deploy -- --forward-fix`; without it npm swallows the flags, and the script refuses that too.
-// Add --forward-fix to any of these to build/deploy the runbook sec. 9.1 forward-fix Worker instead (entry point
-// src/forward-fix.js: review tools hidden, chronasense:review.write still accepted). Same vars, same gate, same
-// --confirm. Without --forward-fix the argv is exactly the full Worker's (src/index.js, wrangler.jsonc `main`), which
-// is also how to return to the full Worker.
+// Usage (from this directory), where <variant> is exactly one of:
+//   --learning-only   16 tools: learning on, Execution Review off (src/learning-only.js). The current release choice.
+//   --forward-fix     11 tools: learning and Execution Review both off (src/forward-fix.js). The rollback after a reconnect.
+//   --full            21 tools: Execution Review ON (src/index.js, wrangler.jsonc `main`). Off by owner decision, DECISIONS #70.
+//   node scripts/deploy.mjs [--vars <file>]                        # only check the vars file (names, no values)
+//   node scripts/deploy.mjs [--vars <file>] <variant>              # validate + print the redacted plan
+//   node scripts/deploy.mjs [--vars <file>] <variant> --dry-run    # also `wrangler deploy --dry-run` (compile only)
+//   node scripts/deploy.mjs [--vars <file>] <variant> --confirm    # deploy (owner-authorized production action)
+// There is no default variant (TASK-099): --confirm or --dry-run without one, two variants together and any other
+// argument are refused (exit 2) before anything is read or run. Through npm, put `--` first:
+// `npm run deploy -- --learning-only`; without it npm swallows the flags, and the script refuses that too.
+// Every variant takes the same vars and the same gate, and chronasense:review.write stays accepted in all of them.
 // After a real deploy, verify the bindings in the new version (dashboard or `wrangler versions view`) and /authorize.
 
 import { spawnSync } from 'node:child_process';
@@ -33,8 +37,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const REQUIRED_PLAINTEXT_BINDINGS = Object.freeze([
   'ACCESS_TEAM_DOMAIN', 'ACCESS_POLICY_AUD', 'CHRONASENSE_OWNER_SUBJECT', 'CHRONASENSE_ACTION_API_URL', 'CHRONASENSE_WORKER_HMAC_KEY_ID',
 ]);
-/** TASK-029: optional plaintext bindings. Passed when present in the vars file; when absent the deploy removes them,
- *  which for CHRONASENSE_SECOND_SUBJECT means owner-only access (fail closed). */
+/** TASK-029: plaintext bindings the Worker itself can run without. Passed when present in the vars file; when absent a
+ *  deploy would remove them, which for CHRONASENSE_SECOND_SUBJECT means owner-only access (fail closed). TASK-099: so
+ *  deployPlan refuses a vars file without it (secondSubjectProblem). */
 export const OPTIONAL_PLAINTEXT_BINDINGS = Object.freeze(['CHRONASENSE_SECOND_SUBJECT']);
 /** Kept as Cloudflare secrets; refused in the vars file so a secret can never become a plaintext var. */
 export const SECRET_BINDINGS = Object.freeze(['CHRONASENSE_WORKER_HMAC_KEY_HEX']);
@@ -74,15 +79,22 @@ export function bindingProblems(vars) {
 export const FORWARD_FIX_ENTRY = 'src/forward-fix.js';
 export const FORWARD_FIX_MESSAGE = 'forward-fix: execution review tools hidden (runbook 9.1)';
 
+/** TASK-099: the learning-only entry point and its version message. */
+export const LEARNING_ONLY_ENTRY = 'src/learning-only.js';
+export const LEARNING_ONLY_MESSAGE = 'learning-only: execution review tools hidden (DECISIONS 70)';
+
 /** The exact wrangler argv: every required (and each present optional) binding passed explicitly; never --keep-vars.
- *  forwardFix only adds the forward-fix entry point (overriding wrangler.jsonc `main`) and its version message. */
-export function wranglerArgs(vars, { dryRun = false, forwardFix = false } = {}) {
+ *  forwardFix / learningOnly only add that entry point (overriding wrangler.jsonc `main`) and its version message. */
+export function wranglerArgs(vars, { dryRun = false, forwardFix = false, learningOnly = false } = {}) {
+  if (forwardFix && learningOnly) throw new Error('Refusing to deploy: choose one Worker variant.');
   const problems = bindingProblems(vars);
   if (problems.length) throw new Error(`Refusing to deploy: ${problems.join('; ')}`);
   const names = [...REQUIRED_PLAINTEXT_BINDINGS, ...OPTIONAL_PLAINTEXT_BINDINGS.filter(name => Object.hasOwn(vars, name))];
-  return ['deploy', ...(forwardFix ? [FORWARD_FIX_ENTRY] : []), ...names.flatMap(name => ['--var', `${name}:${vars[name]}`]),
-    ...(forwardFix ? ['--message', FORWARD_FIX_MESSAGE] : []),
-    ...(dryRun ? ['--dry-run', '--outdir', forwardFix ? '.wrangler-dist-forward-fix' : '.wrangler-dist'] : [])];
+  const [entry, message, outdir] = forwardFix ? [FORWARD_FIX_ENTRY, FORWARD_FIX_MESSAGE, '.wrangler-dist-forward-fix']
+    : learningOnly ? [LEARNING_ONLY_ENTRY, LEARNING_ONLY_MESSAGE, '.wrangler-dist/learning-only'] : [null, null, '.wrangler-dist'];
+  return ['deploy', ...(entry ? [entry] : []), ...names.flatMap(name => ['--var', `${name}:${vars[name]}`]),
+    ...(message ? ['--message', message] : []),
+    ...(dryRun ? ['--dry-run', '--outdir', outdir] : [])];
 }
 
 /** The plan as printed: names kept, every value redacted. */
@@ -90,10 +102,23 @@ export const redacted = args => args.map(arg => (/^[A-Z_]+:/.test(arg) ? `${arg.
 
 /** Review N1: the only flags this script accepts. Anything else is refused BEFORE the vars file is read or wrangler
  *  runs, so a typo (`--forwardfix --confirm`, `--forward-fix=1 --confirm`) can never deploy the full Worker. */
-export const ACCEPTED_FLAGS = Object.freeze(['--vars <file>', '--dry-run', '--confirm', '--forward-fix']);
-const BOOLEAN_FLAGS = Object.freeze(['--dry-run', '--confirm', '--forward-fix']);
+export const ACCEPTED_FLAGS = Object.freeze(['--vars <file>', '--dry-run', '--confirm', '--learning-only', '--forward-fix', '--full']);
+const BOOLEAN_FLAGS = Object.freeze(ACCEPTED_FLAGS.filter(flag => flag !== '--vars <file>'));
+/** TASK-099: a deploy or compile names exactly one of these. There is no default. */
+export const VARIANT_FLAGS = Object.freeze(['--learning-only', '--forward-fix', '--full']);
+export const VARIANT_CHOICES = '--learning-only (16 tools, Execution Review off), --forward-fix (11 tools, learning and Execution Review off) or --full (21 tools, Execution Review ON)';
+const VARIANT_LINES = Object.freeze({
+  '--learning-only': 'Variant: LEARNING-ONLY Worker (16 tools: learning on, Execution Review off).',
+  '--forward-fix': 'Variant: FORWARD-FIX Worker (review tools hidden; runbook 9.1).',
+  '--full': 'Variant: full Worker (21 tools: Execution Review ON).',
+});
+const VERIFY_LINES = Object.freeze({
+  '--learning-only': ' Also verify tools/list has the five learning tools and no execution_review_* or get_*review* tool.',
+  '--forward-fix': ' Also verify tools/list has no execution_review_* or get_*review* tool.',
+  '--full': '',
+});
 /** npm turns `npm run deploy --forward-fix --confirm` (no `--`) into npm_config_* env vars and drops the flags. */
-export const NPM_SWALLOWED_ENV = Object.freeze(['npm_config_vars', 'npm_config_dry_run', 'npm_config_forward_fix', 'npm_config_confirm']);
+export const NPM_SWALLOWED_ENV = Object.freeze(['npm_config_vars', 'npm_config_dry_run', 'npm_config_learning_only', 'npm_config_forward_fix', 'npm_config_full', 'npm_config_confirm']);
 
 /** @returns {string|null} why the command line is refused, or null when every argument is accepted. */
 export function argvProblem(argv, env = {}) {
@@ -113,7 +138,31 @@ export function argvProblem(argv, env = {}) {
     }
     return `Refusing to deploy: unknown argument ${JSON.stringify(arg)}. Accepted: ${ACCEPTED_FLAGS.join(', ')}.`;
   }
+  const variants = VARIANT_FLAGS.filter(flag => argv.includes(flag));
+  if (variants.length > 1) return `Refusing to deploy: ${variants.join(' and ')} are different Workers. Choose one: ${VARIANT_CHOICES}.`;
+  const action = ['--confirm', '--dry-run'].find(flag => argv.includes(flag));
+  if (action && !variants.length) return `Refusing to deploy: ${action} needs a Worker variant. Choose one: ${VARIANT_CHOICES}.`;
   return null;
+}
+
+/** TASK-099: a deploy without the second subject succeeds and silently removes the second user's access. */
+export const secondSubjectProblem = vars => (Object.hasOwn(vars, 'CHRONASENSE_SECOND_SUBJECT') ? null
+  : 'Refusing to deploy: CHRONASENSE_SECOND_SUBJECT is missing from the vars file. Deploying without it would remove the second user\'s access. Add it, then run the plan again.');
+
+/** Everything main() decides before it runs anything, for an argv argvProblem accepted: the wrangler argv and the lines
+ *  to print, or why it is refused. The same checks for a plan, a --dry-run and a --confirm. */
+export function deployPlan(argv, vars) {
+  const variant = VARIANT_FLAGS.find(flag => argv.includes(flag)) ?? null;
+  let args;
+  try {
+    args = wranglerArgs(vars, { dryRun: !argv.includes('--confirm') && argv.includes('--dry-run'),
+      forwardFix: variant === '--forward-fix', learningOnly: variant === '--learning-only' });
+  } catch (error) { return { refused: error.message }; }
+  const refused = secondSubjectProblem(vars);
+  if (refused) return { refused };
+  // Without a variant there is no argv to show: the bare one would be the full Worker's.
+  if (!variant) return { variant, args: null, lines: [`Vars file OK: ${redacted(args).slice(1).join(' ')}`, `No Worker variant chosen. Add ${VARIANT_CHOICES}.`] };
+  return { variant, args, lines: [`wrangler ${redacted(args).join(' ')}`, VARIANT_LINES[variant]] };
 }
 
 export function main(argv, env = process.env) {
@@ -125,17 +174,16 @@ export function main(argv, env = process.env) {
   let vars;
   try { vars = JSON.parse(readFileSync(varsAt, 'utf8')); }
   catch { console.error(`Refusing to deploy: cannot read the vars file (${path.basename(varsAt)}). See README "Deployment".`); return 2; }
-  let args;
-  try { args = wranglerArgs(vars, { dryRun: !flag('--confirm') && flag('--dry-run'), forwardFix: flag('--forward-fix') }); }
-  catch (error) { console.error(error.message); return 2; }
-  console.log(`wrangler ${redacted(args).join(' ')}`);
-  console.log(flag('--forward-fix') ? 'Variant: FORWARD-FIX Worker (review tools hidden; runbook 9.1).' : 'Variant: full Worker.');
+  const { refused: planRefused, variant, args, lines } = deployPlan(argv, vars);
+  if (planRefused) { console.error(planRefused); return 2; }
+  for (const line of lines) console.log(line);
+  if (!args) return 0;
   if (!flag('--confirm') && !flag('--dry-run')) { console.log('Plan only. Add --dry-run to compile, or --confirm to deploy.'); return 0; }
   // Wrangler's own entry point under this Node, never through a shell: a value is one argv element, never re-parsed.
   const wrangler = path.join(here, '..', 'node_modules', 'wrangler', 'bin', 'wrangler.js');
   const result = spawnSync(process.execPath, [wrangler, ...args], { cwd: path.join(here, '..'), stdio: 'inherit' });
   if (result.status === 0 && flag('--confirm')) console.log(`Deployed. Now verify all ${args.filter(arg => arg === '--var').length} plaintext bindings on the new version and that /authorize renders.`
-    + (flag('--forward-fix') ? ' Also verify tools/list has no execution_review_* or get_*review* tool.' : ''));
+    + VERIFY_LINES[variant]);
   return result.status ?? 1;
 }
 
