@@ -14,11 +14,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MIN = 60000, T0 = Date.parse('2026-12-01T10:00:00Z');
 // To see what an older extension does: TASK100_EXTENSION_DIR=<its browser-extension folder>.
 const PAUSED = 'Active session readback failed';
-test.setTimeout(120000);
+test.setTimeout(150000);
 
 async function database() {
-  const rooms = {}, db = { rooms, workerStarts: 0 }, server = http.createServer(async (request, response) => {
-    if (request.url === '/worker-started') { db.workerStarts++; response.writeHead(204).end(); return; }
+  const rooms = {}, db = { rooms, workerStarts: 0, timeline: [] }, server = http.createServer(async (request, response) => {
+    if (request.url.startsWith('/note/')) { const [, , what, detail] = request.url.split('/'); if (what === 'worker-started') db.workerStarts++; db.timeline.push([Date.now(), what, detail]); response.writeHead(204).end(); return; }
     let body = ''; for await (const chunk of request) body += chunk;
     const [, room, kind, id] = decodeURIComponent(new URL(request.url, 'http://x').pathname).slice(1).replace(/\.json$/, '').split('/');
     const entries = rooms[room] ??= {}; let value = kind === 'settings' ? 'UTC' : id ? entries[id] ?? null : entries;
@@ -39,7 +39,8 @@ async function track(run, scale = 30) {
   manifest.host_permissions = ['http://127.0.0.1/*']; fs.writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
   fs.writeFileSync(path.join(extension, 'firebase-config.js'), `{
     const real = Date.now.bind(Date), network = fetch.bind(globalThis), focus = [], idle = []; let state = 'active', skew = 0;
-    network(${JSON.stringify(db.base + '/worker-started')}).catch(() => {});
+    const note = (what, detail = '') => network(${JSON.stringify(db.base)} + '/note/' + what + '/' + detail).catch(() => {}); note('worker-started');
+    chrome.alarms.onAlarm.addListener(alarm => note('alarm', Math.round(real() - alarm.scheduledTime)));
     Date.now = () => ${T0} + Math.floor((real() - ${began}) * ${scale}) + skew;
     globalThis.fetch = (input, options) => { if (new URL(String(input)).origin !== ${JSON.stringify(db.base)}) throw Error('Blocked before network'); return network(input, options); };
     const create = chrome.alarms.create.bind(chrome.alarms), get = chrome.alarms.get.bind(chrome.alarms);
@@ -99,15 +100,19 @@ async function track(run, scale = 30) {
       /** Chrome stops an unused worker after 30 seconds; the next event starts a new one. */
       async stopWorker() {
         const cdp = await context.browser().newBrowserCDPSession(), workers = async () => (await cdp.send('Target.getTargets')).targetInfos.filter(item => item.type === 'service_worker');
-        // Chrome never stops a worker that is handling an event, so do not force that: wait out an alarm that is about to ring.
-        await expect.poll(() => t.evaluate(async () => { const alarm = await chrome.alarms.get('flush'); return alarm ? alarm.scheduledTime - performance.timeOrigin - performance.now() : Infinity; }), { timeout: 15000 }).toBeGreaterThan(1500);
-        const starts = db.workerStarts;
+        // Chrome never stops a worker that is handling an event, so do not force that: wait until the last start or alarm is over
+        // and no alarm is about to ring.
+        await expect.poll(async () => {
+          const next = await t.evaluate(async () => { const alarm = await chrome.alarms.get('flush'); return alarm ? alarm.scheduledTime : Infinity; });
+          return Math.min(Date.now() - db.timeline.at(-1)[0], next - Date.now());
+        }, { timeout: 15000 }).toBeGreaterThan(1500);
+        const starts = db.workerStarts; db.timeline.push([Date.now(), 'stop wanted']);
         // Ask again while it is still running: a worker that is just starting ignores the request. An event that was already
         // waiting may start the next worker at once.
         await expect.poll(async () => {
           const [worker] = await workers();
           if (!worker || db.workerStarts > starts) return true;
-          await cdp.send('Target.closeTarget', { targetId: worker.targetId }).catch(() => {});
+          db.timeline.push([Date.now(), 'stop sent']); await cdp.send('Target.closeTarget', { targetId: worker.targetId }).catch(() => {});
           return (await workers()).length === 0;
         }, { timeout: 15000, intervals: [1000] }).toBe(true);
       },
@@ -132,7 +137,7 @@ async function track(run, scale = 30) {
     try { await run(t); } catch (error) {
       const state = await Promise.race([t.evaluate(async () => ({ now: Date.now(), stored: await chrome.storage.local.get(null), title: await chrome.action.getTitle({}), events: __events,
         windows: (await chrome.windows.getAll({ populate: true })).map(({ id, focused, state, tabs }) => ({ id, focused, state, tabs: tabs.map(({ id, active, url, status }) => [id, active, url, status]) })) })), new Promise(resolve => setTimeout(resolve, 5000))]).catch(String);
-      await test.info().attach('extension-state', { contentType: 'application/json', body: JSON.stringify({ state, sent: db.rooms, workerStarts: db.workerStarts }, null, 1) });
+      await test.info().attach('extension-state', { contentType: 'application/json', body: JSON.stringify({ state, sent: db.rooms, workerStarts: db.workerStarts, timeline: db.timeline.map(([at, ...what]) => [((at - began) * scale / MIN).toFixed(2), ...what].join(' ')) }, null, 1) });
       throw error;
     }
   } finally { await context?.close(); await db.close(); fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10 }); }
@@ -179,14 +184,22 @@ test('leaving the browser ends the site, and nothing is recorded until the brows
   await t.logged([['GitHub', github, left], ['GitHub', back, end]]);
 }));
 
-test('the periodic alarm keeps one long stay whole, also when the worker stops and page events keep waking it', () => track(async t => {
-  const github = await t.visit('github.com');
-  for (let part = 0; part < 4; part++) { await t.stopWorker(); await t.stay(1.6); await github.page.evaluate(part => { document.title = `Synthetic ${part}`; }, part); }
-  await t.stopWorker(); await t.stay(4.5);
+test('the periodic alarm keeps a long stay, also when the worker stops and page events keep waking it', () => track(async t => {
+  const github = await t.visit('github.com'), alarm = () => t.evaluate(() => chrome.alarms.get('flush'));
+  const { scheduledTime, periodInMinutes } = await alarm(); expect(periodInMinutes).toBe(4);
+  for (let part = 0; part < 3; part++) {
+    await t.stopWorker(); const starts = t.db.workerStarts;
+    await github.page.evaluate(part => { document.title = `Synthetic ${part}`; }, part);
+    await expect.poll(() => t.db.workerStarts).toBeGreaterThan(starts);
+    expect((await alarm()).scheduledTime, 'a worker start must not restart the alarm').toBe(scheduledTime);
+  }
+  await t.stopWorker();
+  await expect.poll(() => t.entries().length, { timeout: 60000 }).toBe(1); // the alarm woke a stopped worker, which logged the stay so far
+  await t.stay(1.5);
   const end = await t.visit('youtube.com');
   await t.logged([['GitHub', github, end]]);
-  expect(t.entries()[0].ts - t.entries()[0].tsStart).toBeGreaterThan(10 * MIN);
-}, 15)); // slower: the alarm (4 min) must beat the 5-minute gap rule on a busy computer too
+  expect(t.entries()[0].ts - t.entries()[0].tsStart).toBeGreaterThan(5 * MIN);
+}, 6)); // slower: the minute between the alarm (4) and the gap rule (5) must outlast a busy computer
 
 for (const state of ['idle', 'locked']) {
   test(`${state} time is never counted and does not join the stays around it`, () => track(async t => {
@@ -213,7 +226,7 @@ test('a restarted worker continues the same session across tab changes', () => t
   const back = await t.on('github.com', () => github.page.bringToFront()); await t.stay(1.5); await t.stopWorker();
   const end = await t.on(null, () => t.open('about:blank'));
   await t.logged([['GitHub', github, youtube], ['YouTube', youtube, back], ['GitHub', back, end]]);
-}));
+}, 10));
 
 test('sign-out and a different account keep each stay with the account that made it', () => track(async t => {
   const github = await t.visit('github.com'); await t.stay(1.5);

@@ -6272,14 +6272,14 @@ evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
 hosted: CI run and result in the evidence file, because the run is on this commit.
 real Chromium 149, new tests/extension-tab-tracking.spec.js, 10 cases: on main's extension 9 fail and 1 passes (a really different value still
   pauses, which must not change). With only the comparison fixed, 9 still fail. On this branch 10/10; the repeat run is in the evidence file.
-unit, browser-extension/time-truth-idle.test.js: 10 -> 17. On main's background.js 6 of the 7 new ones fail; the other (a later read failure is
+unit, browser-extension/time-truth-idle.test.js: 10 -> 18. On main's background.js 7 of the 8 new ones fail; the other (a later read failure is
   not retried) must hold on both.
 real clock, no debugger on the worker, 11.5 minutes on one site: with only the comparison fixed, a page that changes its title every 45 s lost
   the whole stay. Results for this branch are in the evidence file.
 real storage lock at startup: 6 s recovers by itself; 60 s pauses and shows the reason. Main pauses at once.
 update from 1.1 to 1.2 with the refresh icon's own call: same extension id, waiting entries kept.
-found by the repeat run, then fixed: the second way into the pause (see CHANGELOG.md), about 1 in 20 under load. The other failures of that first
-  run were races in the new spec itself.
+found by the first two repeat runs, then fixed: the second way into the pause (about 1 in 20 under load) and the start before a logged end. The
+  other failures in those runs came from the new spec: reading an entry too early, forced worker stops during an alarm, too little time to spare.
 simulated in the spec: faster time in the worker, the computer's idle state, and the event for leaving the browser.
 untested: desktop Chrome or Edge, the installed extension, a real Google sign-in, real sleep or lock, macOS.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/BUILD_EVIDENCE.md

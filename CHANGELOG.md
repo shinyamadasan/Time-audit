@@ -7742,7 +7742,9 @@ found behind the pause and fixed, because each one lost time or logged it wrongl
   - Going back to a site within 10 minutes stretched its entry over another logged site, or over idle time. It is now a new entry.
   - With another program in front, the last browser tab could be recorded. Only the focused window counts now.
   - A computer that slept while the worker was running could count the sleep. The 5-minute gap rule now applies there too.
+  - A site opened while the alarm was still being handled could start a moment before the previous site's logged end. It now starts at that end.
   - A saved session without a heartbeat, which 1.1 could leave, would have been counted up to the update.
+also on this branch: 415775e cherry-picked, a test-only fix for learning-my-day-focus.spec.js (its clock crossed midnight). Not part of TASK-100.
 other readbacks checked, none has the mistake: the device id and the unbound session are single strings; pending-writes.js stores and compares
   one JSON string (outbox, captures) and compares objects through `EntryPhysicalKeys.same`, which sorts keys. The popup has no readback.
 also: SETUP.md, how to update without losing waiting time. CODEMAP. ci.yml WIDER_COUNT 1167 -> 1177. The test mocks know `alarms.get` and `windows.get`.

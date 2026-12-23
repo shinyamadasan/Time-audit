@@ -356,3 +356,20 @@ test('the startup look at the current tab cannot disturb a session that is just 
   fireTab({ url: 'https://youtube.com/', title: 'next' }); await settle();
   assert.equal(store.activeTab.domain, 'youtube.com', 'tracking must not have paused');
 });
+
+test('a site opened while the periodic flush is still running starts where that flush ended', async () => {
+  const start = 4_000_000_000_000; let now = start; const realNow = Date.now; Date.now = () => now;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+  try {
+    const { chrome, store, fireTab, fireAlarm } = makeChromeMock({ activeTabFixture: { uid: 'u1', authToken: 'tok' } });
+    let finishQuery; chrome.idle.queryState = () => new Promise(resolve => { finishQuery = resolve; });
+    await importBackground(chrome); await settle();
+    fireTab({ url: 'https://github.com/x', title: 'x' }); await settle();
+    now += 240000; fireAlarm(); await settle();
+    now += 1000; fireTab({ url: 'about:blank', title: '' }); now += 1000; fireTab({ url: 'https://youtube.com/', title: 'next' });
+    now += 1000; finishQuery('active'); await settle();
+    const { queue } = JSON.parse(store['ta3-extension-writes-v1:u1']);
+    assert.deepEqual(queue.map(({ entry }) => [entry.tsStart, entry.ts]), [[start, start + 243000]]);
+    assert.equal(store.activeTab.domain, 'youtube.com'); assert.equal(store.activeTab.startedAt, start + 243000);
+  } finally { Date.now = realNow; }
+});

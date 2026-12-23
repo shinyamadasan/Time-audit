@@ -102,6 +102,8 @@ const IDLE_THRESHOLD_SECONDS = 300;
 let lastHeartbeat = Date.now();
 // The last time a session was closed for idle, lock or an unobserved gap. No entry is extended across it.
 let mergeFloor = 0;
+// Where the last logged time ends. An event that waited behind a periodic flush was seen before that end.
+let loggedUntil = 0;
 // Must stay below IDLE_THRESHOLD_SECONDS: the alarm renews the heartbeat, and a stopped worker woken by it would
 // otherwise find a heartbeat just past the threshold and drop the whole stay as an unobserved gap.
 const FLUSH_PERIOD_MINUTES = 4;
@@ -207,8 +209,7 @@ async function init() {
         activeTab = { ...activeTab, url: tabs[0].url, title: tabs[0].title };
       } else {
         // Different site or no stored session — flush old and start fresh
-        const at = Date.now();
-        whenFocused(tabs[0], () => switchTab(tabs[0].url, tabs[0].title), () => transition(() => flushActiveTab(at)));
+        whenFocused(tabs[0], () => switchTab(tabs[0].url, tabs[0].title), () => { const at = Date.now(); transition(() => flushActiveTab(at)); });
       }
     });
   }
@@ -463,7 +464,8 @@ function switchTab(url, title) {
       await saveActiveTab({ ...activeTab, url, title });
       return;
     }
-    const at = Math.max(observedAt, activeTab?.startedAt || 0); // a periodic flush may have run while this waited
+    // Never start before time that is already logged, and never in the future if the clock was set back.
+    const at = Math.min(Date.now(), Math.max(observedAt, activeTab?.startedAt || 0, loggedUntil));
     await flushActiveTab(at); await recordStart(url, title, at);
   });
 }
@@ -602,6 +604,7 @@ async function logSession(domain, title, startTs, endTs, durationMs) {
   entry.originalLabel = entry.energy;
 
   await pendingWrites.enqueue(owner, entry, { domain, sessionId: startTs });
+  loggedUntil = endTs;
   if (uid !== owner || generation !== attachmentGeneration) return;
   lastSessionByDomain[domain] = { startTs: entryStartTs, endTs };
   await storageArea.set({ [mergeSlot(owner)]: lastSessionByDomain });
