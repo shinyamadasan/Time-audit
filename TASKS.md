@@ -5423,7 +5423,7 @@ verification:
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
 ### TASK-099 - Learning-only Worker variant and safe deploy instructions
-status: review
+status: approved
 owner: implementer allocated at dispatch; independent security-minded review by a different account/session (Claude)
 source: BQ-099 (owner approved 2026-12-23, "queue TASK-099 and keep Execution Review off").
 priority: P1 (unblocks the learning tools release)
@@ -5465,15 +5465,17 @@ verification:
   Worker + functions tests; plan-only runs of deploy.mjs with fake vars; npm test; hosted CI 16/16.
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task099/BUILD_EVIDENCE.md
 rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the code passed):
-  - [ ] M1 docs/LEARNING_RELEASE_RUNBOOK.md section 3: new folders each time, every step chained, full SHA checked and on
+  - [x] M1 docs/LEARNING_RELEASE_RUNBOOK.md section 3: new folders each time, every step chained, full SHA checked and on
         origin/main, no deploy unless all passed. Section 5: check commit and clean state; `--confirm` in its own block after the plan.
         Same check on the command lines of docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md.
-  - [ ] M1 proof: paste the new blocks with a fake gcloud: second use, new window, mistyped commit, failed functions-shared.
+  - [x] M1 proof: paste the new blocks with a fake gcloud: second use, new window, mistyped commit, failed functions-shared.
         Wrong or old source is never deployed. Cases and a tested version: D:/ChronaSenseQualificationEvidence/20261223-review-099/
         (stale.sh, fixed.sh).
-  - [ ] M2 section 5 step 4: the second user also asks for today's plan before anyone reconnects; if it fails, roll back.
-  - [ ] Recommended: nits 1, 2, 4 and 5 (refuse `--dry-run --confirm`; refuse `replace-with-` values; `--dry-run` step in the
+  - [x] M2 section 5 step 4: the second user also asks for today's plan before anyone reconnects; if it fails, roll back.
+  - [x] Recommended: nits 1, 2, 4 and 5 (refuse `--dry-run --confirm`; refuse `replace-with-` values; `--dry-run` step in the
         runbook; pointer in TASK_029_HANDOFF.md). Any script change needs tests and a new hosted CI run.
+  Recheck 2026-12-23 (2ea2e44): approved with nits, held for the owner; the merge only. Each deploy needs separate owner approval.
+  - [ ] Follow-up before the release (runbook text): recheck nits 1 to 6 in REVIEW.md "TASK-099 recheck (round 2)".
 
 <!-- Paste new tasks above this line. -->
 

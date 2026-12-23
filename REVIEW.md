@@ -2726,3 +2726,63 @@ Any real gcloud, Cloudflare or ChatGPT step; live settings, revision and Worker 
 
 **Gate after recheck: `approved`, held for the owner** (it decides what production turns on, and holds the deploy instructions). An approval covers the merge
 only. **The Function and Worker deploys each need separate owner approval.** Nothing was merged or deployed.
+
+## TASK-099 recheck (round 2) — APPROVED WITH NITS (2026-12-23, head 2ea2e44)
+
+Reviewer: the round 1 reviewer (independent Claude session; built by claude2). Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-099/round2/.
+Hosted CI 51408349711: 16/16 on this head. **No must-fix is open.**
+
+### Round 1 items: both fixed
+- **M1, wrong source.** I pasted the runbook's literal blocks with my own fakes, ignoring every `STOP` (`r2.sh`, 27 cases). Second use in the same and in a new
+  window, mistyped commit, failed clone, failed `npm ci` and tests, a setting lost before or changed by the deploy, wrong order, every block twice, and a new Cloud
+  Shell or Git Bash window halfway: wrong or old source was never uploaded, no Worker went out untested, and the window stayed open. Three further
+  probes are nits 1, 3 and 4.
+- **M2, second user.** Section 5.6 has both users read their own plan before anyone reconnects, with an immediate rollback if one fails. The Execution Review
+  runbook has it too.
+- **Script guards:** `--dry-run --confirm` and a `replace-with-` second subject are refused; with a guard removed, a test fails (3 of 3).
+
+### `live` against Google's documentation and gcloud's own code
+- The field names are right: `serviceConfig.revision`, `buildConfig.source.storageSource.bucket` and `.object`. gcloud 596.0.1's own format code prints them
+  as the runbook expects. Its own zip code, run on the real `functions/` folder, gives an archive that `live` finds identical, and adds no `.gcloudignore`.
+- **Access:** reading the archive needs `storage.objects.get`. Google documents that a project Owner has it by default on the project's buckets, but it can be removed.
+- **A false stop cannot cause harm.** `NOT READ` says only to wait with the Worker: the new Function stays live and works with the old Worker. `WRONG SOURCE` or a settings
+  stop leads to Block C, which returns traffic to the revision that served before. At that point the Worker is still the old one, so nothing breaks.
+- **Privacy:** no setting value was printed or left on disk in any case. The downloaded source is this repository's own. The real wrangler shows the six
+  values as "(hidden)" in the compile step.
+
+### Also checked
+- `worker_prepare` with the real repository, npm, tests and wrangler (compile only, fake settings, a folder name with a space): `PREPARED`, clean folder, right plan.
+  `prepare` works for this head and for `ce24092`.
+- **Execution Review runbook:** its `--full` lines deploy only the full Worker prepared for them. Its rules line, run literally with a fake firebase, deploys only from the
+  right commit, unchanged, with rules that match the pin.
+- **Own runs:** Worker 139/139, Functions 418/418, npm test 3,004: 3,003 passed, 1 skipped, 0 failed; lint and www/ parity pass.
+- **Ease of use:** two helper pastes, then one short line at a time, each ending in one word to look for. The helpers are long but never edited. Only nit 2 is
+  heavier than the safety needs.
+
+### Nits (runbook text; best done before the release, not blocking the merge)
+1. **An unfilled commit reuses the last one.** Pasting `prepare <release commit>` as it stands, in a window that has prepared before, gives a bash error, and the
+   next line then uploads the **earlier** approved commit. `READY` and `LIVE` do name that commit. Write the placeholder in quotes,
+   `prepare "<release commit>"`: it then prints `STOP` and clears the old one. The same for `worker_prepare`.
+2. **Block A is slow in a new window.** It first needs a clone, an install, all tests and a valid settings file, while a user may be cut off. A rollback needs none of that. Add:
+   `npx wrangler rollback <old version> --name chronasense-conversational-bridge` from any Worker folder with wrangler installed.
+3. **`record` pasted again after a deploy** overwrites the rollback point, so Block C "returns" to the new revision. Section 7 warns, and the owner wrote the old one down.
+   Better: let `record` keep the earlier notes under another name.
+4. **`record` forgotten in a later release:** `ready` accepts the notes of the release before, so Block C goes back one revision too far. Let `ready` also compare
+   `serving` with `~/old-revision.txt`.
+5. **Say what to do on `NOT READ` and on a gcloud error.** Try `live` again; if it still fails, the account cannot read the source bucket: leave the Function, do not start the
+   Worker, ask. If gcloud itself printed `ERROR`, the old revision still serves; `live` may then say `NOT SERVING` although nothing is pinned. Trying the download on the
+   current live source before the release would show a missing permission early.
+6. `TASK_029_HANDOFF.md:165-171` says that the settings check "differs by exactly these two names" after the second user is removed. It prints
+   `STOP: CHRONASENSE_SECOND_SUBJECT is missing or empty` instead. Say that this is expected there and is no reason to roll back.
+7. Follow-ups from round 1 stay open: CI does not bundle `src/learning-only.js`, and `wrangler.jsonc` still names the full Worker.
+
+### Not verified
+Real gcloud, Cloud Shell, Cloudflare and ChatGPT; live settings; that the owner's account can read the source bucket; the exact form of the live revision name (a longer form
+would give a false `NOT SERVING`, not a wrong deploy).
+
+### Merge
+TASK-098 (6c471e0) conflicts in CHANGELOG, REVIEW, TASKS, TEST_REPORT and planning/BUILD_QUEUE.md, one place each, all added entries: keep both. BUILD_QUEUE.md is the only one beyond the usual
+records. CODEMAP merges by itself. Run hosted CI on the merged tree. `<release commit>` in the runbook is then the full SHA on `main`, given to the owner with the deploy approval.
+
+**Gate: `approved`, held for the owner.** It decides what production turns on. This covers the merge only. **The Function and Worker deploys each need separate
+owner approval.** Nothing was merged or deployed.
