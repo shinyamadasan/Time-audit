@@ -184,8 +184,11 @@ env:
   # 14031b8f...; served bytes that change are the paired constant in accounting-capability.js (root and www/).
   # Release 2026-12-22 combines TASK-086 (End early: index.html, timer-command.js), TASK-089 and TASK-091; web and bundle
   # pins recomputed on the merged tree with the release builder (scripts/build-release-artifacts.mjs).
-  RELEASE_WEB_TREE: e8ae3d1360bef47712d9fd1f377882005a90c6555e1c4cdf7808c2e04a157ff4
-  RELEASE_BUNDLE_TREE: 9d4c43923f4bdcb17f84d7825635fe405f294f520ef1ec9f68d73aa6ce2fe995
+  # TASK-095 (1d8b306): new learning-ui.js and learning-ui.css; daily-command-center.js, focus-mode.js, household-my-day.js,
+  # learning-sync.js, planning-continuity-ui.js, sop-ui.js and index.html (+ governed ?v= 20261223-task095), root and www/.
+  # Was web e8ae3d13..., bundle 9d4c4392... at 12fc58e (D:/t/pins.mjs). Rules unchanged.
+  RELEASE_WEB_TREE: 80d38f65549ebccc971d624347de7bb0852b0ce48211a748bbbec5882a93f81a
+  RELEASE_BUNDLE_TREE: a689b6f8dfa1e673e9be2e16d8911cf6874795f4a10afadd09da84ec44550c04
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
