@@ -2436,3 +2436,26 @@ records only); rules-only (3969b946 → 14031b8f), no functions/, workers/ or in
 - Merge TASK-090 first if both are ready (preferred, not required; docs-only conflict).
 
 **Gate: `approved` (red zone — RTDB rules, auth).** Held for the owner: merge + rules deploy.
+
+## TASK-096 review — APPROVED WITH NITS (2026-12-23, head 9cbfe50 / code aab2194)
+
+Reviewer: independent Claude session (claude1; built by claude2). Report:
+D:/ChronaSenseQualificationEvidence/20261223-review-096/REVIEW_EVIDENCE.md. CI 51291203654 16/16 on aab2194, first
+attempt (9cbfe50 changes records only). Scope: only learning-sync-emulator.test.js; no app file, rule, pin or timeout.
+- Root cause confirmed: a test race, not a sync bug. The ORIGINAL case with only A's replies delayed 250 ms fails 4/4
+  with '[learning-sync] sessions: Error disconnect'. In the SDK, going offline ends sent, unanswered transactions.
+- No lost edit: 7 reviewer probes x 3 runs, all pass (upload never reached the server; applied but answer lost, with a
+  newer edit from B; app closed and reopened; killed mid-upload; real socket drop with the app's reconnect hook).
+- The wait is a real condition (no unanswered transaction) and offline follows it at once. An upload that is never
+  answered fails with "timed out: uploads answered" after 10 s; it does not hang.
+- Mutations: wait removed 10/10 fail; no-warnings assertion removed, app silent on disconnect, app silent on all
+  errors, and app dropping the edit on disconnect are each caught.
+- Repeats: whole file 44/44 pass, 0 skipped. npm test 114/114 commands, 2,968 pass, 0 fail, 1 skipped.
+
+### Nits (not blocking)
+1. learning-sync-emulator.test.js, 'a connection lost while an upload is unanswered…': the last step does not prove the
+   retry. With every app retry removed it still passes (5/5), because the upload had already reached the server. Hold
+   A's uplink before cutting (as in the reviewer's probe.test.js.txt, which does fail without the retry).
+2. Merging with main (ff0250d) conflicts in CHANGELOG.md, REVIEW.md and TEST_REPORT.md, all appended entries: keep both.
+
+**Gate: `approved` (held — these tests gate red-zone sync).** The owner merges. No deploy implied.

@@ -5335,7 +5335,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task094/BUILD_EVIDENCE.md
 
 ### TASK-096 - Learning-sync emulator 'Error disconnect' flake
-status: review
+status: approved
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-096 (owner approved 2026-12-23, "queue the learning-sync flaky test task").
 priority: P3 (release-gate reliability)
