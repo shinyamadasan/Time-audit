@@ -458,6 +458,9 @@ test('logged time is identical to an ordinary Focus run of the same length, for 
   test.setTimeout(60000);
   // One session per run: a second run of the same one would only have the time that is left.
   const RUNS = ['exit', 'reload', 'full'];
+  // The six runs move the clock on by more than 3 hours. From noon they stay in one plan day; a late start used to cross midnight,
+  // where yesterday's items can no longer be started.
+  await page.clock.setFixedTime(Math.floor(Date.now() / DAY) * DAY + DAY / 2);
   await openApp(page, { sessions: RUNS.map(run => prepared(`s-${run}`, 1, { timebox: { learn: 10, do: 10, verify: 3, teach: 2 } })) });
   const base = await page.evaluate(() => Date.now());
   const learn = {}, plain = {};
