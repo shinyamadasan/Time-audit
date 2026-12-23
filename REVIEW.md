@@ -2786,3 +2786,52 @@ records. CODEMAP merges by itself. Run hosted CI on the merged tree. `<release c
 
 **Gate: `approved`, held for the owner.** It decides what production turns on. This covers the merge only. **The Function and Worker deploys each need separate
 owner approval.** Nothing was merged or deployed.
+
+## TASK-099 recheck (round 3, text only) — APPROVED (2026-12-23, head 3100119)
+
+Reviewer: the round 1 and 2 reviewer (independent Claude session; built by claude2). Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-099/round3/
+(`r3.sh`, `r3-results.txt`, `ci-a1-*.log`). **No must-fix is open.**
+
+**Scope confirmed.** `c440ea5..3100119` changes docs/ (two runbooks), TASK_029_HANDOFF.md, CHANGELOG, TEST_REPORT and one TASKS status line. Worker, functions, scripts,
+tests, package.json and CI are identical to the approved 2ea2e44, so I did not repeat the suites or the code review.
+
+### Paste cases: 28 of 28 as expected
+The runbook's literal blocks with my own fake gcloud, npm and wrangler, real git, node and deploy.mjs, every `STOP` ignored; three cases in an interactive shell.
+My first run marked those three as failed: my window check counted the echoed input twice. Fixed in the harness, then all were run again.
+
+- **Nit 1, fixed.** An unfilled commit on second use, Function and Worker: `STOP`, the earlier commit is cleared, nothing is uploaded.
+- **Nit 2, fixed.** Block A works alone in a new window. The text allows it only before the ChatGPT reconnect, in both runbooks; if unsure, the "after" row applies.
+- **Nit 3, fixed.** `record` again, in the same or a new window, is refused; Block C still goes to the revision from before the release.
+- **Nit 4, fixed.** `record` forgotten: `ready` stops. After doing what its message says, a rollback goes back exactly one release. The deploy line pasted twice deploys once.
+- **Nit 5, fixed.** A source that cannot be read stops at `record`, before any deploy. `NOT READ` after a deploy: `live` works when run again. After a gcloud `ERROR`,
+  `serving` shows the old revision.
+- **Nit 6, fixed.** The TASK_029 text matches what the helper prints.
+- **Round 2 cases again, no regression:** mistyped commit, failed clone, failed tests, lost second-user setting, changed secret version, wrong order, every Function block twice, new
+  windows halfway, the wrong Worker variant, shared files that differ, split traffic.
+
+### Ignoring `allTrafficOnLatestRevision` hides nothing that matters
+It is where the traffic goes, not a setting, and `live` checks that directly. Pinned after `record`, and pinned by an earlier release's rollback: `same` says
+`SAME SETTINGS`, and `live` stops with `NOT SERVING: <new> has the right source, but <old> serves`. It never said `LIVE` while old code served.
+So `same` alone is no proof that a deploy serves; the runbook asks for `live` first. Without this change, a corrected deploy after a rollback would always have
+stopped with a false settings difference.
+
+### Setting the old rollback point aside
+- `record` failing after the set-aside: nothing is deployed and the old point is still in `older-revision.txt`. The line pasted twice does not lose it.
+- **Only deliberate misuse loses it from the files:** set aside and `record`, both twice, within one release after a faulty deploy, against the message "Keep it for this
+  release". The owner has then still written the revision down (section 2), and Cloud Run keeps it. Not a must-fix; see nit 1.
+
+### Nits (optional, not blocking)
+1. A set-aside name with the date (`~/old-revision-$(date +%F-%H%M%S).txt`) could never overwrite an earlier one.
+2. Section 7, corrected Function, step 2: add that `<new revision>` must be neither the old nor the faulty one. After a gcloud `ERROR`, section 3 already says to stop and ask.
+3. Still open from round 1: CI does not bundle `src/learning-only.js`, and `wrangler.jsonc` still names the full Worker.
+
+### Hosted CI
+Run 51418691782 on this head: 16/16 on attempt 2. Attempt 1's report names one failure outside the baseline, `learning-my-day-focus.spec.js:214` (PC, 100% text: "Do 25 min"
+was under the bar). This branch changes no app, test or CI file, so it is not caused here. It is an intermittent layout failure that already exists on `main`, worth its own look.
+
+### Not verified
+Real gcloud, Cloud Shell, Cloudflare and ChatGPT; live settings; that the owner's account can read the source bucket (`record` now tests this before anything changes);
+the exact form of the live revision name (another form gives a false stop, not a wrong deploy).
+
+**Gate: `approved`, held for the owner.** It decides what production turns on. This covers the merge only. **The Function and Worker deploys each need separate
+owner approval.** Nothing was merged or deployed. Merge notes for TASK-098: see round 2.
