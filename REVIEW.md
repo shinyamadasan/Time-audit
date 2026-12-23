@@ -2669,3 +2669,43 @@ Physical phones, screen readers, production, a real account. Mandatory and wider
 - Recompute the web and bundle pins on the merged tree: neither side's values are right. Rules stay 14031b8f. Then run a full hosted CI on it.
 
 **Gate: `approved`, held for the owner** (focus-mode.js and the learning sync hooks). Not merged or deployed.
+
+## TASK-098 review — CHANGES REQUIRED (2026-12-23, head 780c932)
+
+Reviewer: independent Claude session (claude1; built by claude2), with its own rendered QA on PC, 360 px and a sideways phone, at 100% and 200% text.
+Report, probes, logs and screenshots: D:/ChronaSenseQualificationEvidence/20261223-review-098/REVIEW_EVIDENCE.md. CI 51384663667: 16/16 on this head.
+
+### Must-fix
+1. **The page jumps while someone is reading** (index.html, status dock script; new on this branch). The script moves `document.activeElement`, which a tap
+   also sets. Tap a part heading on a phone and read on with it just above the notice: the next background save moves the page by itself, 50 px at 100%
+   text and 103 px at 200%. Shown with a real save, about 13 s after the last touch; main does not move. A run saves about every 15 to 30 s.
+   Fix: act only on `:focus-visible` (tried: tap 0 px, Tab key still clears). The two notice tests must then reach the row with the Tab key, and one more
+   case must show that a tapped heading does not move the page. Recompute the pins, root and www/.
+
+### Fix in the same round
+2. `openCard()` in tests/learning-my-day-focus.spec.js can lose the card to a render in the same moment, and the test then waits 30 s for a hidden button:
+   13 of 264 branch runs under load, 6 of them in the new four-case test. The race is the same on main and is not an app fault. Open the card and check
+   that it stayed open before pressing.
+3. CHANGELOG says the round after a Break keeps its place. "Skip break" and auto-start do; "Start next session" opens at the top (only a sideways phone
+   can tell). The behaviour is fine; correct the sentence.
+
+### Verified
+- **Scroll reset:** main opens the next run 293 to 1,087 px down with the clock hidden; the branch opens at 0 with the clock in view, learning and regular,
+  first start and after Exit, PC and 360 px, 100% and 200% text. Hide, then Open focus, keeps the place. Minutes are logged once and unchanged.
+- **Break:** Hide, Skip break and auto-start keep the place on a sideways phone. Elsewhere a Break has nothing to scroll.
+- **Notice:** with a real save held open, main covers the focused row by 43 px and the branch clears it. No control stays covered with a short or long text;
+  no focus loss, no creep, and nothing moves when the notice shrinks or when nothing near it has focus.
+- **New tests:** 7 of 7 fail on main. The :214 case passed 90 of 90 on main and 30 of 30 here, so the intermittent failure itself was not reproduced; its
+  cause was, every time.
+- **npm test:** 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Pins recomputed at 780c932 equal ci.yml. www/ parity OK, lint 0 errors.
+- **Red zone:** focus-mode.js gains 12 display lines and loses none. Heartbeat, `_stopHeartbeat`, the doPing guard, restore order, accounting, storage,
+  schema and rules are unchanged.
+
+### Follow-ups, all on main today (not for this task)
+- **My Day:** confirmed. The same notice covers the focused control there, by 20 px on PC and 32 px on a phone, with real Tab presses and a real save.
+- **Regular Focus run on a 360 px phone:** the notice hides Hide and Exit for the whole run, and most of Skip break. Taps still reach them. Worth its own task.
+
+### Not verified
+Safari, Firefox, physical phones, screen readers, production, a real account. Mandatory and wider suites ran hosted only.
+
+**Gate: `codex` (rework).** After the fixes: `approved`, held (focus-mode.js).
