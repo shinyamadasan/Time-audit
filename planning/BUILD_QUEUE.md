@@ -46,6 +46,14 @@
 - source: D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md (conditions C3, C5; risks 1–3, 9) · priority: P1 (unblocks the learning tools release) · approved: 2026-12-23 (owner, "queue TASK-099 and keep Execution Review off")
 - build: → TASK-099. Owner decision: Execution Review tools stay off until the owner says otherwise.
 
+### BQ-100 — Extension keeps tracking after a tab change and after a failed storage read at startup
+status: approved (owner, 2026-12-23: "yes to all", to the question "Fix the extension tracking bug (TASK-100)?")
+why: goal #3, never lose logged time. A false check in background.js:417 pauses tracking on ordinary tab changes. Task: TASK-100.
+
+### BQ-101 — Focus and My Day controls stay visible and reachable by keyboard
+status: approved (owner, 2026-12-23: "yes to all"); starts after TASK-100
+why: the status notice covers controls on My Day, and Hide and Exit in a regular Focus run at 360 px; after Start, keyboard focus stays in My Day behind Focus (54-57 Tab presses, past hidden controls). Both found in the TASK-098 review.
+
 ### BQ-096 — Learning-sync emulator 'Error disconnect' flake
 - source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")
 - build: → TASK-096.
