@@ -6078,3 +6078,27 @@ local:
   parallel shards and were rerun with their own.
 untested: packaged release locally (no Android SDK here; hosted only), production, real accounts, physical phones, screen readers, real slow networks.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task095/BUILD_EVIDENCE.md
+
+## TASK-095 round 2 · 2026-12-23 · Fixes from the independent review (tested by Claude, the builder)
+hosted: CI run 51305197520 (workflow_dispatch) on 919d57e: success, 16/16 jobs, first attempt.
+- Mandatory 832/832. Startup 7/7. Acceptance 18/18. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,158: 932 passed, 226 failed, 0 outside the recorded baseline.
+- The run before it (51300859556, on 7a52ea8) failed one test of this task outside the baseline: "a refused start ... nobody is signed in to
+  accounting"; it was then superseded and cancelled. Cause: 800 ms after a load the page empties every unfocused name field once (autofill
+  guard in index.html, older than this task), and the test pressed Start inside that window. The two tests that press it now wait for the guard.
+the change:
+- learning-ui.test.js 23/23. tests/learning-my-day-focus.spec.js, 37 tests, 5 times each: 185/185.
+- Resume: PC and phone, after a reload, for a session not on this device, and on a second device (emulator; both two-device cases 5 times: 10/10).
+- Refused start: five refusals (clock behind, not accepted, error, signed out, time not confirmed). Work length and the next regular run are 25.
+- Keyboard focus: Tab through every control on PC 1280 and phone 360, 100% and 200% text: none under the bar or the status notice.
+  With the notice added to the check it failed 4 of 4 before the last fix, 4 of 4 pass after. Round 1's evidence said that notice shows for a
+  few seconds; that was wrong, it stays for as long as Focus runs.
+- Panel errors: injected in three places; Focus starts, exits and logs 8 minutes once each time.
+- The reviewer's probes on fbcec63: 13 passed. Not rerun after the last CSS change.
+- Rendered UI: 34 screenshots; those of the changed states were looked at.
+local:
+- `npm test` commands in a pool: 2,996 tests, 2,995 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches.
+- tests/learning-sync.spec.js 9/9. tests/daily-command-center.spec.js: 24 passed, the same 3 recorded failures.
+- Mandatory and wider suites: hosted only this round.
+untested: production, real accounts, physical phones, screen readers, real slow networks.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task095/BUILD_EVIDENCE.md ("Round 2")

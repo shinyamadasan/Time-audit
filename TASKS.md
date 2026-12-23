@@ -5335,7 +5335,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task094/BUILD_EVIDENCE.md
 
 ### TASK-095 - L3: My Day + Focus run a prepared learning session
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-095 (learning plan L3, approved 2026-12-11; unblocked by TASK-086 merged 2026-12-23).
 priority: P1 (Plan → Do → Teach: a prepared lesson is one tap from My Day)
