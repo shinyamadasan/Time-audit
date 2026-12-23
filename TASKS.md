@@ -5422,8 +5422,9 @@ verification:
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
 ### TASK-097 - MV3 extension "actual stop and upgrade" test is reliable under load
-status: review
-rework: Claude review 2026-12-23, CHANGES REQUIRED. Must-fix items 1-5 in REVIEW.md "Review TASK-097". CI is no longer a blocker: run 51377309149 passed 16/16 on
+status: approved
+review: round 2 APPROVE WITH NITS 2026-12-23 (claude2, head 5274016), held for the owner to merge. REVIEW.md "Review TASK-097 round 2".
+rework: (done in round 2) Claude review 2026-12-23, CHANGES REQUIRED. Must-fix items 1-5 in REVIEW.md "Review TASK-097". CI is no longer a blocker: run 51377309149 passed 16/16 on
   attempt 2; attempt 1 failed only on learning-my-day-focus.spec.js:214, handled in TASK-098.
 owner: implementer allocated at dispatch; independent review by a different account/session (Claude)
 source: BQ-097 (owner approved 2026-12-23, "As long as there are no fragile parts. Go ahead").
