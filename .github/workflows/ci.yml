@@ -95,7 +95,9 @@ env:
   # C-1 smoke pair; both are now plain required passes. The TASK-065..072 specs are all in MANDATORY_SPECS, not here.
   # TASK-084: 1112 -> 1118 (the six two-device cases of the new tests/learning-sync.spec.js; no other spec changed).
   # TASK-087: one two-device session and plan-item lifetime test. Mandatory accounting count unchanged.
-  WIDER_COUNT: 1119
+  # TASK-095: 1119 -> 1140 (20 cases in the new tests/learning-my-day-focus.spec.js, one two-device case in learning-sync.spec.js).
+  # TASK-095 round 2: 1140 -> 1158 (17 more in learning-my-day-focus.spec.js, one more two-device case).
+  WIDER_COUNT: 1158
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -186,8 +188,13 @@ env:
   # Release 2026-12-22 combines TASK-086 (End early: index.html, timer-command.js), TASK-089 and TASK-091; web and bundle
   # pins recomputed on the merged tree with the release builder (scripts/build-release-artifacts.mjs).
   # TASK-093 changed index.html and www/index.html.
-  RELEASE_WEB_TREE: c024ff6f9a381d8f7a284a80c66b6a7577f577bfb4d1de6ae38fa1fcc2bc2aeb
-  RELEASE_BUNDLE_TREE: 138498a8e840c114b4f086c048d428ef9e5bb0e2341f143239d2cc52faeffc78
+  # TASK-095 (1d8b306): new learning-ui.js and learning-ui.css; daily-command-center.js, focus-mode.js, household-my-day.js,
+  # learning-sync.js, planning-continuity-ui.js, sop-ui.js and index.html (+ governed ?v= 20261223-task095), root and www/.
+  # Was web e8ae3d13..., bundle 9d4c4392... at 12fc58e (D:/t/pins.mjs). Rules unchanged.
+  # TASK-095 round 2 (fbcec63, on main ff0250d): learning-ui.js, learning-ui.css and focus-mode.js, root and www/; token unchanged (never shipped).
+  # Was web 80d38f65..., bundle a689b6f8... at 1d8b306. Rules unchanged.
+  RELEASE_WEB_TREE: e8011ebf9a3949085ed7382d3014c85a933c0f31f588091668436eadb942adfa
+  RELEASE_BUNDLE_TREE: 48455b4226bd8ee81cda7cae9226886364bca82184c85101355ed96979878020
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

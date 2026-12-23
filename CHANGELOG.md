@@ -7572,3 +7572,39 @@ unchanged: app files, rules, release pins, helpers, timeouts. No skip, retry or 
 not a sync bug: after such a cut the app uploads again on reconnect (`pushAllLocal`, called by storage.js).
 tests: see TEST_REPORT.md "TASK-096". No merge, deployment, production or real account.
 → status `review`.
+
+## TASK-095 · 2026-12-23 · My Day and Focus run a prepared learning session (built by Claude)
+changed:
+  - learning-ui.js, learning-ui.css (new): Activity chooser, readiness chip, session block with Unlink, Focus session panel.
+    A material check older than 7 days counts as not reachable (DECISIONS #69; one constant, the owner may change it).
+  - index.html: `#focus-learning-panel`, `learningBadgeHtml()` on timed and Anytime rows, module tag, governed ?v= 20261223-task095.
+  - household-my-day.js, daily-command-center.js: the chip on the My Day home and agenda cards. Start on a learning item opens its
+    session in Focus through the existing guarded `execute()`. Every other item keeps its Start, label and stored shape.
+  - focus-mode.js: three display-only calls to `renderFocusPanel()`. No timer, entry or Focus state change.
+  - planning-continuity-ui.js: chooser in the task form; session saved first, taken back if the item is refused.
+  - learning-sync.js: a synced session or plan refreshes the rows and the panel. sop-ui.js: `list`, `linkedTitle`, `link`; Unlink also
+    clears the item's SOP activity.
+  - Tests: learning-ui.test.js (20), tests/learning-my-day-focus.spec.js (20), one two-device case in tests/learning-sync.spec.js.
+    tests/daily-command-center.spec.js: its seeded item is a learning item, so one assertion now expects "Start session"; a regular
+    item is checked for "Start Focus". ci.yml: WIDER_COUNT 1119 -> 1140, web and bundle pins.
+  - DECISIONS #69, CODEMAP, SMOKETEST 12b.
+unchanged: rules (14031b8f…), functions/, Worker, storage.js, entry schema, learning-session-model.js.
+tests: see TEST_REPORT.md "TASK-095". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (it edits focus-mode.js and learning sync hooks).
+
+## TASK-095 round 2 · 2026-12-23 · Fixes from the independent review (built by Claude)
+base: a614320 (review) with origin/main ff0250d (TASK-092) merged; conflicts only in CHANGELOG, TEST_REPORT and REVIEW (both sides kept).
+changed:
+  - 1 Resume: learning-ui.js saves the place when a run begins, and takes the time already logged in the current part off the next run and the
+    part's clock (`loggedInPart`). Also for a session that is not on this device, and after a reload.
+  - 2 Refused start: the owner's Work length comes back when the run starts or the Focus screen closes, on every refusal and on an error.
+  - 3 Hidden keyboard focus: `scroll-padding-bottom` on the Focus screen with a session (learning-ui.css); moving to a part scrolls it into view.
+    The status notice above the bar ("Confirmed Focus", shown for as long as Focus runs) covered focused controls too, so its height
+    (`--status-dock-h`) is kept free as well.
+  - 4 Panel errors: caught in `renderFocusPanel()`, and at the three calls in focus-mode.js (`renderFocusLearningPanel`).
+  - 5 Form: a session another open task has is offered last, with that task's name.
+  - Tests: +3 unit, +17 browser, +1 two-device. The logged-time test uses one session per run, because a second run is now shorter.
+  - DECISIONS #69, CODEMAP, SMOKETEST; ci.yml WIDER_COUNT 1140 -> 1158, web and bundle pins.
+unchanged: timer, accounting, entry schema, heartbeat, doPing, rules (14031b8f…), and the four owner questions.
+tests: see TEST_REPORT.md "TASK-095 round 2". No merge to main, deployment, production or real account.
+→ status `review`; suggested gate `approved`.

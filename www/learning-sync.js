@@ -177,11 +177,11 @@ export function createLearningSyncBridge(deps) {
 // change. This module is deferred, so if the room was joined first it attaches itself now.
 if (typeof window !== 'undefined') {
   const refresh = {
-    plans: () => { globalThis.refreshLearningPlansFromSync?.(); globalThis.renderDailyRoutines?.(); },
+    plans: () => { globalThis.refreshLearningPlansFromSync?.(); globalThis.renderDailyRoutines?.(); globalThis.LearningUI?.refreshFromSync(); },
     sops: () => globalThis.SopUI?.refreshFromSync?.(),
+    sessions: () => globalThis.LearningUI?.refreshFromSync(),
   };
   const announce = kind => {
-    if (kind === 'sessions') return; // No session UI in L1.
     refresh[kind]();
     if (document.getElementById('view-life')?.classList.contains('active')) globalThis.renderLifeView?.();
   };
@@ -202,6 +202,7 @@ if (typeof window !== 'undefined') {
     if (!room || !event.key) return;
     if (event.key === `ta3-learning-plans-v1:${room}`) announce('plans');
     if (event.key === `ta3-sops-v1:${room}`) announce('sops');
+    if (event.key === `ta3-learning-sessions-v1:${room}`) announce('sessions');
   });
   if (globalThis.getChronaSenseRoomRef?.()) bridge.pushAllLocal();
 }

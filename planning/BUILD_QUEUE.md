@@ -14,6 +14,10 @@
 - build: docs-only governance change — an explicit owner instruction may authorize a bounded task directly (`source: owner-direct`) without a BUILD_QUEUE relay; agents still may never self-authorize work.
 - detail: scope = CLAUDE.md, AGENTS.md, TASKS.md, planning/BUILD_QUEUE.md, WORKFLOW.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, DECISIONS.md. No runtime code, tools/, deploy, push, or Firebase/production change.
 
+### BQ-095 — Learning L3: My Day + Focus learning session (from the approved learning plan)
+- source: learning plan L3 (D:/ChronaSenseResearch/LEARNING_WORKFLOW_AUDIT_20261210.md §4; owner "approve learning plan" 2026-12-11) · priority: P1 · approved: 2026-12-11 (plan); unblocked 2026-12-23 when TASK-086 (Focus/timer overlap) merged
+- build: → TASK-095. Includes the TASK-088 review requirement (an unlink control) and the TASK-089 review suggestion (reachability maximum age, default 7 days, owner may change).
+
 ### BQ-090 — Intermittent browser-test failures in the accounting/startup suites
 - source: orchestrator proposal after the TASK-088 release (main CI 51131337237 on ded5f80 failed 802/803 on a case that passed on its branch; several cases fail on base as well) · priority: P2 · approved: 2026-12-22 (owner, "yes, queue the flaky test task")
 - build: find and remove the cause of each intermittent case (test timing or a real app race) without weakening any assertion (→ TASK-090).

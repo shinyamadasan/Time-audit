@@ -2565,3 +2565,107 @@ attempt (9cbfe50 changes records only). Scope: only learning-sync-emulator.test.
 2. Merging with main (ff0250d) conflicts in CHANGELOG.md, REVIEW.md and TEST_REPORT.md, all appended entries: keep both.
 
 **Gate: `approved` (held — these tests gate red-zone sync).** The owner merges. No deploy implied.
+
+## TASK-095 review — CHANGES REQUIRED (2026-12-23, head b403a2f)
+
+Reviewer: independent Claude session (claude2, fresh; built by claude1), with its own rendered QA. Report, probes and
+screenshots: D:/ChronaSenseQualificationEvidence/20261223-review-095/REVIEW_EVIDENCE.md. CI 51289255007 16/16 on b403a2f.
+Logged time, security, sync and pins are sound. Three small fixes in learning-ui.js / learning-ui.css are needed.
+
+### Must fix
+1. **Exit during the first part does not offer Resume.** `progress` is saved only by `goTo()`, and `resumed` is `at > 0`. Start a
+   session, Exit after 8 minutes of Learn: the time is logged, but row and home say "Start session" and the next run has the full
+   length. DECISIONS #69 and SMOKETEST 12b promise "Resume session". Save the position when the session starts, call it resumed
+   when a position is saved, and test an Exit in Learn (row and home; also a session that is not on this device).
+2. **A refused start changes the length of later regular Focus runs.** `startFocus()` restores the Work field only when
+   `started === true`. Reproduced with a real refusal (device clock behind the last entry): the field stays at 60, and the next
+   regular "Start Focus" runs 60 minutes instead of 25. The refused screen's own Start must still run the session's length, and
+   the owner's value must come back after that start and after Exit. Test both.
+3. **Keyboard focus goes behind the new sticky Hide/Exit bar** (WCAG 2.2 AA, 2.4.11). At 360 px, Tab puts focus on "Do" entirely
+   under the bar; at 200% text also "Next: Do". `scroll-padding-bottom` on `.focus-overlay.has-learning` cleared every case at
+   360 and 1280 px, at 100% and 200% text (9rem tried). Add a check.
+
+### Should fix (same round)
+4. `focus-mode.js` calls `renderFocusPanel()` unguarded inside accounting delivery. With an injected error, Exit left Focus running
+   and logged nothing. No real input that throws was found (damaged session, Learning Plan and My Day plan stores were tried), but
+   a display-only call must not be able to do this: catch inside `renderFocusPanel()`, as `learningBadgeHtml()` already does.
+
+### Notes (not blocking)
+- The form offers a session that another open task already uses, without saying so; both tasks then share one position.
+- Existing before this change: 4.42:1 and 3.78:1 grey text and 27 px music buttons in Focus, the form's 21 px close button,
+  "Mark done" clipped on PC cards, and the "Confirmed Focus" toast over the panel. A Daily Routine start also leaves its length in
+  the Work field.
+- After a keyboard Start or Unlink, focus is on the page body (Mark done does the same).
+
+### Checked, no defect found
+- **Logged time:** early exit, reload and full run equal a regular Focus run (builder's test, 10 of 10). My own probes: a natural end by
+  the app's ticker logs one 25-minute entry, still one after Exit and a reload, and no recovery prompt; closed past the planned end
+  and reopened logs 25 minutes; both equal a regular run. The diff leaves storage.js, timer, accounting, the entry schema, rules,
+  functions/, the heartbeat, the doPing guard and the restore order unchanged.
+- **Unlink:** changes only the link fields and the edit stamp, keeps the session, leaves a running Focus running, survives a reload and
+  reaches the other device (emulator, 10 of 10). Linking again works. Hide and reload bring the panel back.
+- **Readiness:** Ready, Blocked with its reason and fallbacks, and Not prepared, all still start. The 7-day limit is as recorded.
+- **Unsafe content:** markup in titles and lists stays text. javascript:, data:, vbscript:, file: and relative links are not links;
+  the rest open with rel="noopener noreferrer".
+- **Changed assertion** in daily-command-center.spec.js is legitimate: the seeded item is a learning item, and a "Start Focus" check
+  for a regular item was added. That spec: 24 passed, 3 failed, all three on the recorded baseline list.
+- **Rendered** at 360x740, 740x360 and 1280x900, and at 200% text on PC and phone: no sideways scroll; new controls at least 44 px and
+  new text at least 4.5:1 at normal text size.
+- **Tests:** npm test 2,989: 2,988 passed, 1 skipped, 0 failed. learning-my-day-focus.spec.js 200/200 (10 each), the two-device case
+  10/10, learning-sync.spec.js 8/8, learning-ui.test.js 10 runs of 20/20. ESLint on the changed files: 0 errors.
+- **Not verified:** physical phones, screen readers, production, a real account, the mandatory and wider suites locally (hosted only).
+
+### Merge
+Pins recomputed at b403a2f and equal to ci.yml; the fixes change served bytes, so pin again. main is now ff0250d (TASK-092):
+CHANGELOG and TEST_REPORT conflict. TASK-093 conflicts in ci.yml, CHANGELOG and TEST_REPORT; index.html merges by itself.
+Whichever lands second recomputes the pins on the merged tree.
+
+### Owner questions, recommendations
+(1) Keep 7 days, and look again once re-checking is live: until then every session turns Blocked after a week, though it still
+starts. (2) Yes, home Start opens the session in Focus. (3) Accept the clock-only mirror for now. (4) Yes, leave ticking the step
+to L4; a finished timer is not proof that the step is done.
+
+**Gate: `codex` (rework).** After the fixes: `approved`, held (focus-mode.js and learning sync hooks).
+
+## TASK-095 re-review (round 2) — APPROVED WITH NITS (2026-12-23, head b379576, code 919d57e)
+
+Reviewer: independent Claude session (claude2; built by claude1), with its own rendered QA. Report, probes and screenshots:
+D:/ChronaSenseQualificationEvidence/20261223-recheck-095/REVIEW_EVIDENCE.md. CI 51305197520: 16/16 on 919d57e; later commits are docs only.
+
+### Round-1 items: all fixed
+1. **Resume:** Exit after 8 minutes of Learn gives "Resume session" on home and row, and the next run is 52 minutes. A chain of 8, then 5 + 4 minutes
+   across Next and two reloads, ran 60, 52 and 36 minutes and logged 8, 9 and 2, on PC and 360 px, at 100% and 200% text. Two devices: 10/10.
+2. **Refused start:** the owner's Work length (25, and 45 in my probe) comes back after Exit, Hide and reload, on PC and phone. The five refusal
+   paths pass 5 times each. The refused screen's own Start still runs the session's length.
+3. **Keyboard focus:** nine points of every focused control were hit-tested, with Tab and Shift+Tab, Ready and Blocked, in Learn and Do. None is
+   covered on PC or 360 px at 100% or 200% text, nor in landscape 740x360.
+4. **Panel errors:** the injected errors stay in the panel; Focus starts, exits and logs once. The same holds when the browser refuses to store the place.
+5. **Form:** a session in use is last, with its task's name; first save, reload and reopen are right at both sizes and text sizes.
+
+### Also checked
+- **The test change after run 51300859556 is legitimate.** The guard clears unfocused name fields 800 ms after a load and is older than this task. With
+  it forced to fire right after a quick Start, the run keeps its name, 60 minutes and its one entry. Only a refused screen loses its name; it then asks
+  for one and logs nothing wrong. A regular task does the same.
+- **Wider suite:** 1,140 -> 1,158 is 17 new cases in learning-my-day-focus.spec.js and one in learning-sync.spec.js, all passing, as ci.yml records. The
+  226 failures are the same tests by name in both runs, and scripts/ci-known-failures.json is identical to main.
+- **Red zone:** storage.js, timer, accounting, time-ack, rules, functions/ and workers/ have no diff. focus-mode.js gains only the guarded panel call at
+  three places; the heartbeat, `_stopHeartbeat`, the doPing guard and the restore order are unchanged.
+- **Own runs:** npm test 2,996: 2,995 passed, 1 skipped, 0 failed. New spec 185/185 (5 each). Round-1 probes 23 of 24; R1b times out on its own faked
+  clock, as in round 1, and P1 covers it. New probes 34/34. www/ parity OK, lint 0 errors. Pins recomputed at 919d57e equal ci.yml.
+
+### Nits (follow-up, not blocking)
+1. Focus keeps its old scroll position. Scroll down, Exit, and the next session opens there with the clock out of view (PC and phone). Set
+   `scrollTop = 0` when a new run begins.
+2. A full 60-minute run without pressing Next leaves "Resume session" for 40 more minutes, with Learn at "40:00 over": time over in one part is not
+   taken off the next ones. It follows DECISIONS #69; the owner may prefer otherwise.
+
+### Not verified
+Physical phones, screen readers, production, a real account. Mandatory and wider suites ran hosted only.
+
+### Merge, after release-20261223 (7b6b2f4)
+- Conflicts: ci.yml, CHANGELOG, REVIEW, TASKS and TEST_REPORT. index.html and www/index.html merge by themselves.
+- ci.yml: keep MANDATORY_COUNT 833 from the release; WIDER_COUNT is 1158 (its 1119 + 39). Take the release's known-failures file (one entry fewer; that
+  test passes here).
+- Recompute the web and bundle pins on the merged tree: neither side's values are right. Rules stay 14031b8f. Then run a full hosted CI on it.
+
+**Gate: `approved`, held for the owner** (focus-mode.js and the learning sync hooks). Not merged or deployed.
