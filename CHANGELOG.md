@@ -7501,3 +7501,11 @@ unchanged: functions/, the Worker, app behaviour, timer, entries, accounting log
 release: rules only. Rollback: deploy the previous live rules file (3969b946…).
 tests: see TEST_REPORT.md "TASK-091". No merge, deployment, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-093 — blocked (branch: task-093-press-wait-monotonic)
+changed:
+  - index.html and www/index.html ordinaryCaptureSettles use monotonic elapsed time. Stop still pins identity at press and samples the endpoint at settlement.
+  - accounting-wall-observation.test.js adds seven Stop regressions.
+tests: focused 8/8, mandatory 832/832, startup 7/7, cross-device 18/18, packaged 62/62 on retry.
+blockers: hosted CI 51265295239 passed 14/16. Web and Android release pins require separate review and update outside task scope. Release gate failed.
+deviations: none to timer semantics.
