@@ -161,12 +161,19 @@ async function runFor(page, id, minutes, { reload = false } = {}) {
 /** 800 ms after a load the page empties every unfocused name field once, against late browser autofill (index.html). A timer
  *  set now with the same delay ends after that one. Needed where a test presses the refused screen's own Start. */
 const autofillGuardDone = page => page.evaluate(() => new Promise(resolve => setTimeout(resolve, 800)));
+/** Waits until the page has laid itself out for the status notice's current height, which a background save changes at any time.
+ *  The page does that before it paints, so a height it has not answered yet was never on the screen. */
+const noticeSettled = page => page.waitForFunction(() => {
+  const dock = document.getElementById('status-dock'), kept = parseFloat(document.documentElement.style.getPropertyValue('--status-dock-h'));
+  return kept === (dock.offsetHeight ? Math.ceil(innerHeight - dock.getBoundingClientRect().top) + 8 : 0);
+});
 /** Every control the Tab key reaches in Focus that is under the Hide / Exit bar, under the status notice or off the screen, wholly or partly. */
 async function coveredByBar(page) {
   await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.scrollTop = 0; screen.tabIndex = -1; screen.focus(); });
   const covered = [], seen = [];
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');
+    await noticeSettled(page);
     const at = await page.evaluate(() => {
       const el = document.activeElement, bar = document.getElementById('focus-hide-btn').parentElement;
       if (!document.getElementById('focus-overlay').contains(el)) return null;
@@ -705,4 +712,37 @@ test('a regular run opens at the top on a phone held sideways, where its screen 
   await exitFocus(page);
   await start(page, id, 'Start Focus');
   await atTop(page, 'a new run after Exit');
+});
+
+for (const device of [PC, PHONE]) test(`${device.name}: a control the keyboard is on moves clear when a background save makes the status notice taller`, async ({ page }) => {
+  await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+  await start(page, id, 'Start session');
+  await noticeSettled(page);
+  const notice = shown => page.evaluate(async shown => {
+    // The same line a save shows. It is the test's own, because the app takes its line away as soon as the save is confirmed.
+    const line = document.getElementById('test-saving') || Object.assign(document.createElement('div'), { id: 'test-saving', className: 'time-ack-status', textContent: 'Saving…', style: 'position:static;transform:none;width:100%' });
+    document.getElementById('status-dock').prepend(line); line.hidden = !shown;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, shown);
+  const row = () => page.evaluate(() => {
+    const at = document.activeElement.getBoundingClientRect(), dock = document.getElementById('status-dock').getBoundingClientRect();
+    return { name: document.activeElement.textContent.slice(0, 2), under: Math.max(0, Math.round(at.bottom - dock.top)), noticeTop: Math.round(dock.top) };
+  });
+  // The row ends just above the notice, as after a Tab to it.
+  await part(page, 'Do').locator('summary').focus();
+  await page.evaluate(() => { document.getElementById('focus-overlay').scrollTop += document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top + 4; });
+  const before = await row();
+  expect(before).toMatchObject({ name: 'Do', under: 0 });
+  await notice(true);
+  await shot(page, `notice-${device.name}`);
+  const after = await row();
+  expect(after.noticeTop, 'the notice grew').toBeLessThan(before.noticeTop);
+  expect(after, 'the row the keyboard is on is clear of the notice').toMatchObject({ name: 'Do', under: 0 });
+  // Someone who scrolled on, away from that row, is not pulled back to it.
+  await notice(false);
+  await scrollFocus(page, 0);
+  const place0 = await scrollFocus(page, 10);
+  await notice(true);
+  expect((await place(page)).top).toBe(place0);
 });
