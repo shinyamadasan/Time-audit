@@ -289,3 +289,37 @@ test('TASK-087: linked item and session sync, reload, then deleting the item lea
     await eventually(read, 'session outlives the plan item').toEqual([null, null, id, ['Explain']]);
   });
 });
+
+test('TASK-095: a session prepared on one device turns the other device\'s row Ready; Unlink reaches it and keeps the session', async ({ browser }) => {
+  await withPair(browser, { phone: plansSlot(planOf('p', 'Course', ['one', 'two'])) }, async ({ phone, pc }) => {
+    const id = await phone.page.evaluate(async () => {
+      const { createLearningSessionRepository } = await import('./learning-session-repository.js');
+      createLearningSessionRepository().saveSession({ id: 'lesson', learningPlanId: 'p' });
+      const item = { ...createPlanItem('Practice'), activity: 'learn', learningSessionId: 'lesson' };
+      PlanAuthority.addItem({ destination: PlanAuthority.current(), item });
+      return item.id;
+    });
+    const chip = device => device.page.evaluate(itemId => document.querySelector(`[data-plan-item-id="${itemId}"] .learning-chip`)?.textContent ?? null, id);
+    await eventually(() => chip(pc), 'the linked row arrives').toContain('Not prepared');
+    await phone.page.evaluate(async () => {
+      const { createLearningSessionRepository } = await import('./learning-session-repository.js');
+      const repo = createLearningSessionRepository();
+      repo.saveSession({ ...repo.getSession('lesson'), objectives: ['Explain'], exercises: ['Try'], verification: ['Works'], timebox: { learn: 10, do: 10, verify: 3, teach: 2 },
+        materials: [{ title: 'Guide', url: 'https://example.org/', kind: 'doc', access: 'open', reachable: true, checkedAt: Date.now() }] });
+    });
+    await eventually(() => chip(pc), 'prepared elsewhere, without a reload').toContain('Ready');
+    await pc.page.evaluate(itemId => document.querySelector(`[data-learning-unlink="${itemId}"]`).click(), id);
+    const read = device => () => device.page.evaluate(async itemId => {
+      const { createLearningSessionRepository } = await import('./learning-session-repository.js');
+      const item = PlanAuthority.items(PlanAuthority.current()).find(row => row.id === itemId);
+      return [item?.task, 'activity' in (item || {}), 'learningSessionId' in (item || {}), createLearningSessionRepository().getSession('lesson')?.objectives];
+    }, id);
+    const unlinked = ['Practice', false, false, ['Explain']];
+    await eventually(read(pc), 'unlinked here').toEqual(unlinked);
+    await eventually(read(phone), 'unlinked on the other device').toEqual(unlinked);
+    await phone.page.reload();
+    await ready(phone);
+    await eventually(read(phone), 'after a reload').toEqual(unlinked);
+    expect(await chip(phone)).toBeNull();
+  });
+});

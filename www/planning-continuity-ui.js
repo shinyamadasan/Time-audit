@@ -265,6 +265,7 @@ function taskFormHtml() {
     <div class="pc-form-row"><label>Start <input name="time" type="time" value="${escape(item?.when || '')}" aria-label="Task start time, optional"></label><label>End <input name="endTime" type="time" value="${escape(endTime)}" aria-label="Task end time, optional"></label></div>
     <p class="pc-muted pc-hint">Leave Start blank for Anytime. End is optional; an earlier End continues after midnight.</p>
     <label>Type <select name="kind"><option value="priority"${kind === 'priority' ? ' selected' : ''}>Top Priority</option><option value="task"${kind === 'task' ? ' selected' : ''}>Other task</option></select></label>
+    ${globalThis.LearningUI?.formHtml(item) || ''}
     ${state.formError ? `<p class="pc-error" role="alert">${escape(state.formError)}</p>` : ''}
     <div class="pc-form-actions"><button type="submit" class="btn sm primary">${item ? 'Save' : 'Add'}</button><button type="button" class="btn sm ghost" data-pc-action="close-item-form">Cancel</button></div>
   </form>`;
@@ -320,17 +321,21 @@ function submitTaskForm(form) {
     else if (date === nextDate) changes.whenDayOffset = 1;
     else { refuseTaskForm('That time is outside this calendar plan. Choose Today or Tomorrow again.'); return; }
   }
+  let activity = null; // TASK-095: the chosen activity; undone when the item itself is refused below
   try {
     if (state.itemForm?.itemId) {
-      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes, stamp: stamp });
+      activity = globalThis.LearningUI?.takeActivity(data, { itemId: state.itemForm.itemId, item: editing.item, target: resolved.target }) || null;
+      layer.updateItem({ sourceTarget: editing.sourceTarget, itemId: state.itemForm.itemId, destination: resolved.target, changes: { ...changes, ...activity?.fields }, stamp: stamp });
     } else {
       const item = { ...context.createItem(title, time, kind), ...(durationMinutes ? { durationMinutes } : {}), ...(description ? { description } : {}) };
-      layer.addItem({ destination: resolved.target, item });
+      activity = globalThis.LearningUI?.takeActivity(data, { itemId: item.id, target: resolved.target }) || null;
+      layer.addItem({ destination: resolved.target, item: { ...item, ...activity?.fields } });
     }
+    activity?.done();
     state.itemForm = null;
     state.formError = '';
     globalThis.refreshAuthoritativePlanSurfaces?.();
-  } catch (err) { refuseTaskForm(err.message); }
+  } catch (err) { try { activity?.undo(); } catch { /* the unused session stays; it is never shown on an item */ } refuseTaskForm(err.message); }
 }
 
 function readForm(form) {

@@ -1945,3 +1945,24 @@ networks, and (c) word every result so that a model neither reports a false succ
 **Known limits.**
 1. That a PATCH needs no read access is proven on the emulator, not on production. If production differed, `execution_review_save` / `_correct` and moves of Action API items would answer FORBIDDEN and write nothing. Check one of each right after the deploy, and roll back the rules if refused.
 2. The backend can still mint an ordinary token, which reads everything the owner can. This limits what one leaked action token shows, not what a compromised backend could do.
+
+## 69. My Day and Focus run a prepared session without a new Focus state (TASK-095, December 23, 2026)
+
+**Context.** #64 gave plan items an activity and a Learning Session. This is the first screen that uses them. Focus and its accounting must not change, and an entry must not learn about sessions (L4).
+
+**Decision.**
+- **A material check is good for 7 days.** A material whose `checkedAt` is missing, unreadable, or more than 7 days away counts as not reachable, so the session shows as Blocked until it is checked again. #64 left the age open. **The owner may change it:** one constant, `MATERIAL_CHECK_MAX_AGE_MS` in `learning-ui.js`. The shared readiness function is unchanged, and the server does not apply this rule.
+- **Blocked never stops a Start.** The row says why and lists what needs no fresh check (login or offline materials).
+- **The panel is derived, not stored.** Focus already saves which plan item it runs. The panel is drawn from that id, so hide, reload and crash recovery bring it back with no new Focus or timer field.
+- **A session decides the length of its Focus run**, through the existing `workMinutes` option. The owner's own Work length is put back afterwards. Time is logged by the same code as any other Focus run.
+- **Pause is Focus's own.** Hide keeps it running. Exit logs the time so far; the row then says Resume session and continues at the saved part, for the time that is left. The saved position is `progress {phase, resumeAt}` on the session.
+- **A new session is stored empty.** Its basic content (the plan step, split 40/40/10/10) is made on screen, so it honestly stays Not prepared until someone prepares it.
+- **Order of writes.** The session is saved before the item that names it, and taken back if the item is refused.
+- **Unlink asks nothing.** It is reversible: the session is kept and Edit can link it again.
+- **On the My Day home, Start on a learning item opens Focus.** On every other item it still starts the timer.
+
+**Known limits.**
+1. Another device that mirrors the run shows the clock without the session panel: the mirrored state has no plan item id.
+2. The panel is hidden during the Focus break, and a resumed part starts its own clock again.
+3. A session longer than 240 minutes gets a 240-minute Focus run.
+4. Finishing a run does not tick the Learning Plan step or record an outcome (L4).

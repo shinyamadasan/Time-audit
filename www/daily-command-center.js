@@ -38,7 +38,8 @@
       if (focusModeOn || running || breakActive || awayActive) throw new Error('A session is already active. Use its current controls before starting another task.');
       launchPending = true;
       try {
-        if (focus) enterFocusMode({task:item.task,planItemId:item.id,autoStart:true});
+        // TASK-095: a learning item starts the same Focus, as long as its session. Null for every other item.
+        if (focus) { if (!globalThis.LearningUI?.startFocus(item)) enterFocusMode({task:item.task,planItemId:item.id,autoStart:true}); }
         else await _startTimer(item.task,item.id);
       } finally { launchPending = false; }
     } catch (err) { showToast(err.message); }
@@ -65,6 +66,8 @@
       content.append(anytimeTitle); row.append(content);
     }
     if (!content) return;
+    const learning = row.querySelector(':scope > .learning-badge');
+    if (learning) content.append(learning); // an Anytime row has it beside its title; it is content, not an action
     const headline = content.querySelector('.tl-activity, .anytime-title');
     if (!headline) return;
     const key = JSON.stringify([row.dataset.planDayId,row.dataset.planItemId,row.dataset.commitmentId,row.dataset.entryId,row.querySelector('.tl-time')?.textContent,row.dataset.entryId ? row.dataset.activityKey : row.dataset.planItemId || row.dataset.commitmentId ? '' : index]);
@@ -86,6 +89,9 @@
     const type = document.createElement('span'); type.className = 'command-source';
     type.textContent = kind + (row.classList.contains('done') ? ' · Done' : '');
     summary.append(title,type);
+    // The readiness chip is visible while the card is closed; the rest of the session block stays in its body.
+    const chip = content.querySelector('.learning-chip');
+    if (chip) summary.append(chip);
     const body = document.createElement('div'); body.className = 'command-card-body';
     const actions = document.createElement('div'); actions.className = 'command-card-actions';
     // Keep source-specific controls, merged IDs, observation labels and original edit handlers intact.
@@ -117,7 +123,7 @@
         body.append(schedule);
       }
       if (source && isTimelineTargetEditable(source.target)) {
-        actions.prepend(button('Start Focus', () => execute(row,true),'primary'),button('Start Tracking', () => execute(row,false)));
+        actions.prepend(button(globalThis.LearningUI?.startLabel(source.item) || 'Start Focus', () => execute(row,true),'primary'),button('Start Tracking', () => execute(row,false)));
         actions.append(button('Delete planned task', () => deletePlanned(row),'command-delete'));
       }
     }
@@ -300,11 +306,11 @@
     const brand = document.createElement('div'); brand.className = 'command-brand'; brand.innerHTML = 'Chrona<span>Sense</span>';
     today.prepend(brand);
     // Reuse the exact guarded Start action for the opt-in household card. No second timer path.
-    async function startTask(dayId, itemId, account) {
+    async function startTask(dayId, itemId, account, focus = false) {
       if (account !== accountLocalKey('command-center')) throw new Error('The account changed.');
       // The same guarded execute() as an agenda card. It reads only these dataset keys, so the item
       // need not be rendered on the timeline (which shows only part of a long day).
-      return execute({dataset: {planDayId: dayId, planItemId: itemId, commandOwner: account}}, false);
+      return execute({dataset: {planDayId: dayId, planItemId: itemId, commandOwner: account}}, focus);
     }
     globalThis.DailyCommandCenter = {refresh, refreshWork, startTask};
     refresh();

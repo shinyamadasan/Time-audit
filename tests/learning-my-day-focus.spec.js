@@ -1,0 +1,444 @@
+// TASK-095 (L3) — My Day and Focus run a prepared Learning Session, on a PC and on a 360 px phone.
+// The app is the real page; the account is synthetic and its accounting room is tests/ack-room.js. The two-device case
+// (unlink reaches the other device) is in tests/learning-sync.spec.js.
+// Set LEARNING_UI_SHOTS=<folder> to keep the screenshots of the states below.
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { addLesson, addPhase, addStep, createLearningPlan } from '../learning-plan-model.js';
+import { ackRoom, ackReady } from './ack-room.js';
+import { revealAgendaItem } from './agenda-actions.js';
+
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const UID = 'learner', ROOM = `uid_${UID}`, DAY = 86400000;
+const SESSIONS = `ta3-learning-sessions-v1:${ROOM}`;
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
+const PC = { name: 'PC', size: { width: 1280, height: 900 } }, PHONE = { name: 'phone', size: { width: 360, height: 740 } };
+let server, appUrl;
+
+test.beforeAll(async () => {
+  server = http.createServer(async (request, response) => {
+    const file = path.resolve(APP_ROOT, `.${decodeURIComponent(new URL(request.url, 'http://x').pathname)}`);
+    try {
+      if (!file.startsWith(APP_ROOT)) throw new Error('outside');
+      const body = await fs.readFile(file);
+      response.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(body);
+    } catch { response.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  appUrl = `http://127.0.0.1:${server.address().port}/index.html`;
+});
+test.afterAll(() => new Promise(resolve => server.close(resolve)));
+
+function learningPlan() {
+  const id = value => ({ idGenerator: () => value, clock: () => '2026-10-01T10:00:00.000Z' });
+  let plan = addPhase(createLearningPlan({ title: 'AI engineering' }, id('plan')), { title: 'Basics' }, id('phase'));
+  plan = addLesson(plan, 'phase', { title: 'Tools' }, id('lesson'));
+  plan = addStep(plan, 'lesson', { title: 'Write a tool definition' }, id('step-1'));
+  return addStep(plan, 'lesson', { title: 'Handle tool errors' }, id('step-2'));
+}
+/** A complete session: 60 minutes, one material that was checked `age` days ago. */
+const prepared = (id, age, changes = {}) => ({ id, learningPlanId: 'plan', stepId: 'step-1', objectives: ['Write a tool definition a model can call'],
+  prerequisites: ['An API key'], tools: ['Editor'], exercises: ['Define a weather tool', 'Call it with a wrong city and read the error'], verification: ['The model calls the tool with the right arguments'],
+  recall: ['Why does the description matter?'], expectedOutcome: 'A working tool with a clear description', timebox: { learn: 20, do: 25, verify: 10, teach: 5 },
+  materials: [{ title: 'Tool use guide', url: 'https://example.org/tools', kind: 'doc', access: 'open', reachable: true, checkedAt: Date.now() - age * DAY },
+    { title: 'Course video', url: 'https://example.org/course', kind: 'video', access: 'login', reachable: true, checkedAt: Date.now() },
+    { title: 'Printed notes, page 12', url: '', kind: 'doc', access: 'offline', reachable: false }], ...changes });
+
+async function openApp(page, { sessions = [], sops = null, size = PC.size } = {}) {
+  await page.setViewportSize(size);
+  page.on('dialog', dialog => dialog.accept());
+  await page.route('https://**/*', route => route.abort());
+  await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  await page.addInitScript(({ room, seed }) => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    if (localStorage.getItem('__l3-seeded')) return;
+    localStorage.setItem('__l3-seeded', '1');
+    localStorage.setItem('ta3-onboarded', '1');
+    sessionStorage.setItem('ta3-session-started', '1');
+    localStorage.setItem(`ta3-tz:${room}`, 'UTC');
+    for (const [key, value] of Object.entries(seed)) localStorage.setItem(`${key}:${room}`, JSON.stringify(value));
+  }, { room: ROOM, seed: {
+    'ta3-settings': { hardMode: true, intervalMin: 30, deepGoal: 20, presets: [], timezone: 'UTC', activityColors: {}, sleepSetupDone: true, templates: [] },
+    'ta3-learning-plans-v1': { schemaVersion: 1, plans: [learningPlan()] },
+    'ta3-learning-sessions-v1': { schemaVersion: 1, sessions },
+    ...(sops ? { 'ta3-sops-v1': sops } : {}) } });
+  await ackRoom(page, { uid: UID });
+  await page.goto(appUrl);
+  await ready(page);
+}
+async function ready(page) {
+  await ackReady(page);
+  await page.waitForFunction(() => !!globalThis.LearningUI && !!globalThis.PlanAuthority?.current() && !!globalThis.DailyCommandCenter);
+}
+/** Adds a plan item through the app's own plan API. */
+const addItem = (page, title, fields = {}, kind = 'task') => page.evaluate(([title, fields, kind]) => {
+  const item = { ...createPlanItem(title, '', kind), ...fields };
+  PlanAuthority.addItem({ destination: PlanAuthority.current(), item });
+  refreshAuthoritativePlanSurfaces();
+  return item.id;
+}, [title, fields, kind]);
+const itemOf = (page, id) => page.evaluate(id => PlanAuthority.rawItems(PlanAuthority.current()).find(item => item.id === id), id);
+const itemNamed = (page, title) => page.evaluate(title => PlanAuthority.rawItems(PlanAuthority.current()).find(item => item.task === title), title);
+const storedSessions = page => page.evaluate(key => JSON.parse(localStorage.getItem(key)).sessions, SESSIONS);
+const timed = page => page.evaluate(() => entries.filter(entry => !entry.deleted));
+const row = (page, id) => page.locator(`[data-plan-item-id="${id}"]`);
+async function openCard(page, id) {
+  await openAgenda(page);
+  await expect(row(page, id).locator('.command-card')).toHaveCount(1);
+  await row(page, id).locator('.command-card').evaluate(card => { card.open = true; });
+}
+const edit = async (page, id) => { await openCard(page, id); await row(page, id).getByRole('button', { name: /^Edit planned task/ }).click(); };
+const press = (page, id, name) => row(page, id).getByRole('button', { name, exact: true }).click();
+const panel = page => page.locator('#focus-learning-panel');
+const part = (page, name) => panel(page).locator('.learning-phase', { has: page.locator('summary span', { hasText: new RegExp(`^${name}$`) }) });
+async function openForm(page) {
+  const button = page.locator('[data-pc-action="open-item-form"]').first();
+  await revealAgendaItem(button);
+  await button.click();
+}
+const form = page => page.locator('#pc-task-form');
+const chooser = (page, name) => form(page).locator(`[name=${name}]`);
+/** Opens the agenda, where a planned task has its Edit and Unlink controls. */
+async function openAgenda(page) { await page.evaluate(() => { for (let el = document.getElementById('timeline-anytime'); el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true; }); }
+const home = page => page.locator('#household-next');
+async function shot(page, name) {
+  if (process.env.LEARNING_UI_SHOTS) await page.screenshot({ path: path.join(process.env.LEARNING_UI_SHOTS, `${name}.png`), animations: 'disabled' });
+}
+/** No sideways scrolling, nothing cut off sideways, and every control a finger can hit. */
+async function expectFits(page, selector) {
+  const problems = await page.evaluate(selector => {
+    const out = [], width = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth > width) out.push(`page scrolls sideways: ${document.documentElement.scrollWidth} > ${width}`);
+    for (const root of document.querySelectorAll(selector)) {
+      if (root.scrollWidth > root.clientWidth + 1 && getComputedStyle(root).display !== 'inline') out.push(`${root.className || root.id} overflows`);
+      for (const el of root.querySelectorAll('button, a, summary, select, p, li, .learning-chip')) {
+        const box = el.getBoundingClientRect();
+        if (!box.width || !box.height || el.closest('.sr-only')) continue;
+        if (box.left < -1 || box.right > width + 1) out.push(`${el.tagName} "${el.textContent.slice(0, 30)}" is outside the screen`);
+        if (el.matches('button, a, summary, select') && box.height < 43.5) out.push(`${el.tagName} "${el.textContent.slice(0, 30)}" is ${Math.round(box.height)} px high`);
+      }
+    }
+    return out;
+  }, selector);
+  expect(problems).toEqual([]);
+}
+
+/** Text below WCAG AA (4.5:1) against its real background, translucent layers included. */
+const lowContrast = (page, selector) => page.evaluate(selector => {
+  const parse = value => { const [r, g, b, a = 1] = value.match(/[\d.]+/g).map(Number); return [r, g, b, a]; };
+  const over = ([r, g, b, a], [R, G, B]) => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)];
+  const light = color => { const [r, g, b] = color.map(v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const out = new Set(); let checked = 0;
+  for (const root of document.querySelectorAll(selector)) for (const el of [root, ...root.querySelectorAll('*')]) {
+    if (![...el.childNodes].some(node => node.nodeType === 3 && node.textContent.trim()) || !el.getClientRects().length) continue;
+    const layers = []; for (let node = el; node; node = node.parentElement) layers.unshift(parse(getComputedStyle(node).backgroundColor));
+    const back = layers.reduce((base, layer) => over(layer, base), [255, 255, 255]), front = over(parse(getComputedStyle(el).color), back);
+    const [a, b] = [light(front), light(back)].sort((x, y) => y - x), ratio = (a + 0.05) / (b + 0.05);
+    checked++; if (ratio < 4.5) out.add(`${el.textContent.trim().slice(0, 40)}: ${ratio.toFixed(2)}`);
+  }
+  if (!checked) out.add('nothing was checked');
+  return [...out];
+}, selector);
+
+for (const device of [PC, PHONE]) test.describe(device.name, () => {
+  test('a new task becomes a learning item, starts as a basic session, and comes back after hiding, a reload and an exit', async ({ page }) => {
+    await openApp(page, { size: device.size });
+    await openForm(page);
+    await form(page).locator('[name=title]').fill('Study tool use');
+    await form(page).locator('[name=kind]').selectOption('task');
+    await expect(chooser(page, 'learningSession')).toBeHidden();
+    await form(page).getByLabel('Activity').selectOption('learn');
+    await expect(chooser(page, 'learningSession')).toBeVisible();
+    await expect(chooser(page, 'learningSession').locator('option')).toHaveText(['New basic session: Write a tool definition (AI engineering)']);
+    await form(page).getByRole('button', { name: 'Add', exact: true }).scrollIntoViewIfNeeded();
+    await expectFits(page, '#pc-task-form label');
+    await shot(page, `${device.name}-form`);
+    await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+
+    const item = await itemNamed(page, 'Study tool use');
+    const [session] = await storedSessions(page);
+    expect([item.activity, item.learningSessionId]).toEqual(['learn', session.id]);
+    expect([session.learningPlanId, session.stepId, session.planItemRef.itemId]).toEqual(['plan', 'step-1', item.id]);
+    // The chip is on the first thing My Day shows, and on the closed agenda card.
+    await expect(home(page).locator('.learning-chip')).toHaveText('○ Learning session Not prepared');
+    await expectFits(page, '#household-next');
+    await home(page).scrollIntoViewIfNeeded();
+    await shot(page, `${device.name}-home-not-prepared`);
+    await openAgenda(page);
+    await expect(row(page, item.id).locator('summary .learning-chip')).toHaveText('○ Learning session Not prepared');
+    await expect(row(page, item.id).locator('summary .learning-chip')).toBeVisible();
+    await openCard(page, item.id);
+    await expect(row(page, item.id)).toContainText('Learning session: Write a tool definition · AI engineering');
+    await expectFits(page, `[data-plan-item-id="${item.id}"]`);
+    await row(page, item.id).scrollIntoViewIfNeeded();
+    await shot(page, `${device.name}-row-not-prepared`);
+
+    await press(page, item.id, 'Start session');
+    await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
+    await expect(panel(page)).toContainText('Not prepared: basic session');
+    await expect(panel(page).locator('.learning-phase')).toHaveCount(4);
+    await expect(part(page, 'Learn')).toHaveAttribute('aria-current', 'step');
+    await expect(part(page, 'Learn').locator('.learning-time')).toHaveText(/^1[01]:\d\d left$/);
+    await expect(part(page, 'Do').locator('.learning-time')).toHaveText('10 min');
+    expect(await page.evaluate(() => [pomodoroPhase, pomodoroWorkMin, activeFocusPlanItemId])).toEqual(['work', 25, item.id]);
+    await shot(page, `${device.name}-focus-basic`);
+
+    // The next part, by keyboard; the position is saved on the session.
+    await panel(page).getByRole('button', { name: 'Next: Do' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(part(page, 'Do')).toHaveAttribute('aria-current', 'step');
+    await expect(part(page, 'Do').locator('summary')).toBeFocused();
+    expect((await storedSessions(page))[0].progress.phase).toBe('do');
+
+    // Hide keeps it running; Open focus brings the same panel back.
+    await page.getByRole('button', { name: 'Hide · keep running' }).click();
+    await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/);
+    await page.evaluate(() => enterFocusMode());
+    await expect(part(page, 'Do')).toHaveAttribute('aria-current', 'step');
+
+    const startedAt = await page.evaluate(() => focusStartTime);
+    await page.reload();
+    await ready(page);
+    await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
+    await expect(part(page, 'Do')).toHaveAttribute('aria-current', 'step');
+    expect(await page.evaluate(() => focusStartTime), 'the same Focus run').toBe(startedAt);
+
+    // Exit is the pause: it logs what was done, and the row resumes at Do with only the rest of the time.
+    await page.locator('#focus-overlay').getByRole('button', { name: 'Exit', exact: true }).click();
+    await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/);
+    await expect(panel(page)).toBeHidden();
+    await openCard(page, item.id);
+    await press(page, item.id, 'Resume session');
+    await expect(part(page, 'Do')).toHaveAttribute('aria-current', 'step');
+    expect(await page.evaluate(() => pomodoroWorkMin)).toBe(14);
+  });
+
+  test('a prepared session says Ready and shows its parts, materials and checks in Focus', async ({ page }) => {
+    await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+    const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+    await expect(row(page, id).locator('summary .learning-chip')).toHaveText('✓ Learning session Ready');
+    await expect(home(page).locator('.learning-chip')).toHaveText('✓ Learning session Ready');
+    // The main Start of My Day opens the session too.
+    await home(page).getByRole('button', { name: 'Start session: Study tool use' }).click();
+    await expect(panel(page)).not.toContainText('Not prepared');
+    await expect(panel(page)).not.toContainText('You can still start');
+    expect(await page.evaluate(() => pomodoroWorkMin), 'Focus is as long as the session').toBe(60);
+    const link = panel(page).getByRole('link', { name: 'Tool use guide' });
+    await expect(link).toHaveAttribute('href', 'https://example.org/tools');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(panel(page)).toContainText('needs a login');
+    await expectFits(page, '#focus-learning-panel');
+    await shot(page, `${device.name}-focus-ready`);
+    await part(page, 'Do').locator('summary').click();
+    await expect(part(page, 'Do')).toContainText('Define a weather tool');
+    await part(page, 'Verify').locator('summary').click();
+    await expect(part(page, 'Verify')).toContainText('The model calls the tool with the right arguments');
+    // Hide and Exit stay on screen however long the session is.
+    await expect(page.locator('#focus-hide-btn')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('a session whose materials were checked over 7 days ago is Blocked, offers its fallbacks and still starts', async ({ page }) => {
+    await openApp(page, { size: device.size, sessions: [prepared('s-old', 8, { prep: { status: 'ready' } })] });
+    const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-old' });
+    await expect(row(page, id).locator('summary .learning-chip')).toHaveText('! Learning session Blocked: material check too old');
+    await expect(home(page).locator('.learning-blocked')).toContainText('You can still start.');
+    await expectFits(page, '#household-next');
+    await home(page).scrollIntoViewIfNeeded();
+    await shot(page, `${device.name}-home-blocked`);
+    await openCard(page, id);
+    const block = row(page, id).locator('.learning-blocked');
+    await expect(block).toContainText('The materials were last checked more than 7 days ago. You can still start.');
+    await expect(block.locator('li')).toHaveText([/Course video.*needs a login/, /Printed notes, page 12.*offline/]);
+    await row(page, id).scrollIntoViewIfNeeded();
+    await expectFits(page, `[data-plan-item-id="${id}"]`);
+    await shot(page, `${device.name}-row-blocked`);
+    await press(page, id, 'Start session');
+    await expect(panel(page).locator('.learning-blocked')).toContainText('You can still start');
+    await expect(panel(page)).toContainText('not checked in the last 7 days');
+    await shot(page, `${device.name}-focus-blocked`);
+  });
+
+  test('text at 200% stays readable: nothing is cut off and nothing scrolls sideways', async ({ page }) => {
+    await openApp(page, { size: device.size, sessions: [prepared('s-old', 8)] });
+    const id = await addItem(page, 'Study tool use with a title that is long enough to wrap', { activity: 'learn', learningSessionId: 's-old' });
+    await page.addStyleTag({ content: 'html{font-size:200%}' });
+    await expectFits(page, '#household-next');
+    await home(page).scrollIntoViewIfNeeded();
+    await shot(page, `${device.name}-home-200`);
+    await openCard(page, id);
+    await row(page, id).scrollIntoViewIfNeeded();
+    await expectFits(page, `[data-plan-item-id="${id}"] .learning-badge, [data-plan-item-id="${id}"] summary`);
+    await shot(page, `${device.name}-row-200`);
+    await press(page, id, 'Start session');
+    await expect(panel(page)).toBeVisible();
+    await expectFits(page, '#focus-learning-panel');
+    await expect(page.locator('#focus-hide-btn')).toBeInViewport({ ratio: 1 });
+    await shot(page, `${device.name}-focus-200`);
+  });
+
+  test('text and controls of the session have enough contrast', async ({ page }) => {
+    await openApp(page, { size: device.size, sessions: [prepared('s-old', 8)] });
+    const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-old' });
+    await addItem(page, 'Second session', { activity: 'learn', learningSessionId: 'missing' });
+    await openCard(page, id);
+    expect(await lowContrast(page, '#household-dashboard .learning-badge, #household-dashboard .learning-chip, #timeline-anytime .learning-badge, #timeline-anytime .learning-chip')).toEqual([]);
+    await press(page, id, 'Start session');
+    await expect(panel(page)).toBeVisible();
+    expect(await lowContrast(page, '#focus-learning-panel, #focus-overlay :has(> #focus-hide-btn)')).toEqual([]);
+  });
+
+  test('Unlink returns a regular task, keeps the session, survives a reload, and the task can be linked again', async ({ page }) => {
+    await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+    const id = await addItem(page, 'Study tool use', { description: 'Keep this' });
+    const plain = await itemOf(page, id);
+    await edit(page, id);
+    await form(page).getByLabel('Activity').selectOption('learn');
+    await expect(chooser(page, 'learningSession')).toHaveValue('session:s-ready');
+    await form(page).getByRole('button', { name: 'Save', exact: true }).click();
+    expect((await itemOf(page, id)).learningSessionId).toBe('s-ready');
+    // Once set, the chooser is not offered again.
+    await edit(page, id);
+    await expect(form(page)).toContainText('Learning session: Write a tool definition');
+    await expect(form(page).getByLabel('Activity')).toHaveCount(0);
+    await form(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+
+    const linked = await itemOf(page, id);
+    await openCard(page, id);
+    await press(page, id, 'Unlink session');
+    const { activity, learningSessionId, updatedAt, ...rest } = linked;
+    const { updatedAt: unlinkedAt, ...after } = await itemOf(page, id);
+    expect(after, 'only the link and the edit stamp changed').toEqual(rest);
+    expect(unlinkedAt).toBeGreaterThan(updatedAt);
+    expect([after.task, after.description, after.kind]).toEqual([plain.task, plain.description, plain.kind]);
+    expect((await storedSessions(page)).map(session => session.id)).toEqual(['s-ready']);
+    await page.reload();
+    await ready(page);
+    await expect(row(page, id).locator('.command-card')).toHaveCount(1);
+    await expect(row(page, id).locator('.learning-chip, .learning-badge')).toHaveCount(0);
+    expect((await itemOf(page, id)).activity).toBeUndefined();
+    expect((await storedSessions(page)).length).toBe(1);
+  });
+});
+
+for (const width of [320, 390, 768]) test(`the row, the home card and Focus fit a ${width} px wide screen`, async ({ page }) => {
+  await openApp(page, { size: { width, height: 800 }, sessions: [prepared('s-old', 8)] });
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-old' });
+  await expect(home(page).locator('.learning-chip')).toBeVisible();
+  await expectFits(page, '#household-next');
+  await openCard(page, id);
+  await expectFits(page, `[data-plan-item-id="${id}"]`);
+  await press(page, id, 'Start session');
+  await expectFits(page, '#focus-learning-panel');
+  await shot(page, `${width}-focus`);
+});
+
+test('a regular task is unchanged: same stored shape, same controls, and Focus has no session panel', async ({ page }) => {
+  await openApp(page);
+  await openForm(page);
+  await form(page).locator('[name=title]').fill('Laundry');
+  await form(page).locator('[name=kind]').selectOption('task');
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  const item = await itemNamed(page, 'Laundry');
+  expect(Object.keys(item).sort()).toEqual(['done', 'doneAt', 'id', 'kind', 'task', 'updatedAt', 'updatedBy', 'when']);
+  expect(await storedSessions(page)).toEqual([]);
+  await openCard(page, item.id);
+  await expect(row(page, item.id).locator('.learning-badge, .learning-chip')).toHaveCount(0);
+  await press(page, item.id, 'Start Focus');
+  await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
+  await expect(page.locator('#focus-overlay')).not.toHaveClass(/has-learning/);
+  await expect(panel(page)).toBeHidden();
+  expect(await page.evaluate(() => pomodoroWorkMin)).toBe(25);
+});
+
+test('logged time is identical to an ordinary Focus run of the same length, for an early exit, a reload and a full run', async ({ page }) => {
+  await openApp(page, { sessions: [prepared('s-25', 1, { timebox: { learn: 10, do: 10, verify: 3, teach: 2 } })] });
+  const base = await page.evaluate(() => Date.now());
+  const learn = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-25' });
+  const plain = await addItem(page, 'Write report');
+  const logged = {};
+  let clock = base + 60000;
+  for (const [name, id, button] of [['learn', learn, /^(Start|Resume) session$/], ['plain', plain, 'Start Focus']]) {
+    logged[name] = [];
+    for (const run of ['exit', 'reload', 'full']) {
+      const before = new Set((await timed(page)).map(entry => entry.id));
+      await page.clock.setFixedTime(clock);
+      await openCard(page, id);
+      await row(page, id).getByRole('button', { name: button }).click();
+      await page.waitForFunction(() => pomodoroPhase === 'work');
+      await page.evaluate(() => accountingCoordinator().drain());
+      const start = await page.evaluate(() => focusStartTime);
+      if (name === 'learn' && run === 'exit') {
+        // Moving through the parts, and back to the first one, writes no time.
+        await panel(page).getByRole('button', { name: 'Next: Do' }).click();
+        await part(page, 'Learn').locator('summary').click();
+        await panel(page).getByRole('button', { name: 'Go to Learn' }).click();
+      }
+      await page.clock.setFixedTime(start + 12 * 60000);
+      if (run === 'reload') { await page.reload(); await ready(page); }
+      if (run === 'full') {
+        await page.clock.setFixedTime(start + 25 * 60000);
+        await page.evaluate(() => endWorkSession());
+        await page.waitForFunction(() => pomodoroPhase === 'break');
+        await expect(panel(page)).toBeHidden();
+      }
+      await page.evaluate(() => confirmExitFocus());
+      await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/);
+      await page.evaluate(() => accountingCoordinator().drain());
+      const added = (await timed(page)).filter(entry => !before.has(entry.id));
+      expect(added.length, `${name} ${run}: one entry`).toBe(1);
+      const { id: entryId, ts, tsStart, activity, planItemId, updatedAt, createdAt, originalLabel, ...facts } = added[0];
+      expect([activity, planItemId, tsStart]).toEqual([name === 'learn' ? 'Study tool use' : 'Write report', id, start]);
+      logged[name].push({ minutes: (ts - tsStart) / 60000, originalLabel, ...facts });
+      clock = start + 40 * 60000;
+    }
+  }
+  expect(logged.learn.map(entry => entry.minutes)).toEqual([12, 12, 25]);
+  const comparable = list => list.map(({ date, ...entry }) => Object.fromEntries(Object.entries(entry).filter(([key]) => !/revision|writer|write|op/i.test(key))));
+  expect(comparable(logged.learn)).toEqual(comparable(logged.plain));
+  expect(await page.evaluate(() => document.getElementById('pomo-work-min').value), 'the owner\'s own Work length is kept').toBe('25');
+});
+
+test('a refused task leaves no unused session behind', async ({ page }) => {
+  await openApp(page);
+  for (const title of ['One', 'Two', 'Three']) await addItem(page, title, {}, 'priority');
+  await openForm(page);
+  await form(page).locator('[name=title]').fill('Fourth priority');
+  await form(page).getByLabel('Activity').selectOption('learn');
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(form(page).getByRole('alert')).toContainText('already full');
+  expect(await storedSessions(page)).toEqual([]);
+  expect(await itemNamed(page, 'Fourth priority')).toBeUndefined();
+});
+
+test('an SOP chosen in the form opens as a run on the row; unlinking it returns a regular task', async ({ page }) => {
+  await openApp(page, { sops: { schemaVersion: 1, sops: [{ id: 'sop1', title: 'Weekly review', steps: [{ id: 'st1', text: 'Clear inbox' }], updatedAt: 1790000000000 }], links: {}, runs: {} } });
+  await openForm(page);
+  await form(page).locator('[name=title]').fill('Review the week');
+  await form(page).getByLabel('Activity').selectOption('sop');
+  await expect(chooser(page, 'activitySop')).toBeVisible();
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  const item = await itemNamed(page, 'Review the week');
+  expect([item.activity, item.sopId]).toEqual(['sop', 'sop1']);
+  await expect(row(page, item.id).locator('.sop-badge')).toContainText('SOP 0/1 · Next: Clear inbox');
+  await openCard(page, item.id);
+  await press(page, item.id, 'Open SOP');
+  await page.locator('[data-sop-unlink]').evaluate(button => button.click());
+  await expect(row(page, item.id).locator('.sop-badge')).toHaveCount(0);
+  const after = await itemOf(page, item.id);
+  expect([after.activity, after.sopId, after.task]).toEqual([undefined, undefined, 'Review the week']);
+});
+
+test('an item whose session is not on this device still starts, from its own title', async ({ page }) => {
+  await openApp(page);
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 'elsewhere' });
+  await expect(row(page, id).locator('summary .learning-chip')).toContainText('Not prepared');
+  await openCard(page, id);
+  await press(page, id, 'Start session');
+  await expect(panel(page).locator('h2')).toHaveText('Study tool use');
+  await panel(page).getByRole('button', { name: 'Next: Do' }).click();
+  await expect(part(page, 'Do')).toHaveAttribute('aria-current', 'step');
+  expect(await storedSessions(page), 'nothing is invented for a session that may still arrive').toEqual([]);
+});

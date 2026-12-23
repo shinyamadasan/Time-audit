@@ -1232,6 +1232,19 @@ Functions: `encodeState()`, `decodeState()`, `mergeStates()`, `materialize()` (s
 Variables: `LEARNING_SYNC_VERSION`, `LEARNING_SYNC_MAX_CHARS` (also `learningSizeBound` in the rules), `LearningSyncStateError`
 Depends on: `learning-plan-model.js`, `learning-session-model.js`, `sop-model.js`
 
+### learning-ui.js and learning-ui.css
+Learning sessions in My Day and Focus (TASK-095, DECISIONS #69). ES module, instance `globalThis.LearningUI`.
+Pure exports (tested in `learning-ui.test.js`): `MATERIAL_CHECK_MAX_AGE_MS` (7 days), `checkIsFresh`, `sessionReadiness` (the shared
+`computeLearningSessionReadiness` with old checks counted as not reachable), `chipOf`, `defaultTimebox`, `materialUrl`, `sessionView`,
+`phaseElapsedMs`, `phaseClock`, `withoutActivity`, `learnChoices`. `createLearningUi(deps)` returns:
+- `formHtml(item)` / `takeActivity(data, …)`: the Activity chooser in the My Day task form (`planning-continuity-ui.js` `submitTaskForm`)
+- `chipHtml(item)` / `badgeHtml(row, editable)`: readiness chip and session block. Used by `learningBadgeHtml()` in `index.html` (timed and
+  Anytime rows), by the agenda card of `daily-command-center.js`, and by the Next card and task list of `household-my-day.js`
+- `startLabel(item)` / `startFocus(itemOrId)`: null for every other item; else the ordinary `enterFocusMode()` as long as the session
+- `renderFocusPanel()`: `#focus-learning-panel`, derived from Focus's own `activeFocusPlanItemId`; called by `focus-mode.js`, display only
+- `clearSop(itemId, dayId)` (from `sop-ui.js` Unlink), `refreshFromSync()` (from `learning-sync.js`), `attach()`
+Tests: `learning-ui.test.js`, `tests/learning-my-day-focus.spec.js`, the TASK-095 case in `tests/learning-sync.spec.js`.
+
 ### learning-sync.js
 Lines: external file
 Purpose: Keeps one account's Learning Plans, SOPs and sessions the same on every device through `uid_<uid>/learning/{plans,sops,sessions}` (one RTDB transaction per collection). The repositories stay the app's source; the checkpoint is `ta3-learning-sync-v1:<room>:<kind>`. **Never completes a step, calls Focus outcome code or writes the Life Ledger.**
@@ -1489,7 +1502,7 @@ Depends on: —
 Lines: 1813–1900
 Purpose: Focus block overlay (shows when user leaves focus mode) and focus overlay (Pomodoro timer UI, music controls, task input).
 Functions: —
-Key IDs: `focus-block-overlay`, `focus-overlay`, `focus-task-input`, `focus-suggestions`, `focus-countdown`, `focus-pomo-dots`, `focus-music` (audio element)
+Key IDs: `focus-block-overlay`, `focus-overlay`, `focus-learning-panel` (filled by `learning-ui.js`), `focus-task-input`, `focus-suggestions`, `focus-countdown`, `focus-pomo-dots`, `focus-music` (audio element)
 Depends on: focus-mode.js
 
 ## [HTML — Review, Sleep, Away, Break, Sync Modals]

@@ -129,6 +129,19 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 
 ---
 
+## 12b. Learning sessions in My Day and Focus (TASK-095)
+
+- [ ] Add a task, Activity: Learn → it shows ○ Not prepared on the My Day home and in the timeline
+- [ ] Start session → Focus opens with Learn, Do, Verify and Teach, and the length of the session
+- [ ] Next: Do, then reload → Focus and the same part come back; Hide → Open focus also does
+- [ ] Exit → one entry with the time you spent; the task now says Resume session
+- [ ] A session with a material checked over 7 days ago says Blocked and why, and still starts
+- [ ] Unlink session → a regular task, on your other device too; Edit can link it again
+- [ ] On a phone and with large system text: nothing is cut off, and Hide / Exit stay on screen
+- [ ] A regular task still says Start Focus and Start, with no session panel
+
+---
+
 ## 13. Console — Final Check
 
 - [ ] Open DevTools → Console, scroll through — zero red errors

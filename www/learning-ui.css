@@ -1,0 +1,44 @@
+/* learning-ui.css — TASK-095. The learning session on a My Day row, in the task form and in Focus.
+   Uses the app's own tokens (style.css). Sizes are in rem so the reader's text size is respected. */
+.learning-chip { display: inline-block; max-width: 100%; margin-top: 6px; padding: 3px 10px; border-radius: 14px; font: 600 .8125rem/1.4 var(--ui); overflow-wrap: anywhere; background: var(--away-dim); color: var(--away); }
+.learning-chip[data-status="ready"] { background: var(--learning-dim); color: var(--learning); }
+.learning-chip[data-status="blocked"] { background: var(--admin-dim); color: var(--admin); }
+.learning-badge { margin-top: 12px; font-family: var(--ui); }
+.command-source:has(+ .learning-chip) { margin-right: 8px; }
+/* The extra class outranks the My Day card's own px-sized p and li rules (.command-tile p / li). */
+.learning-line, .learning-badge .learning-line { margin: 0 0 8px; font: 400 .875rem/1.5 var(--ui); color: var(--away); overflow-wrap: anywhere; }
+.household-next .learning-badge > .learning-chip { margin-bottom: 8px; }
+.learning-badge > .btn { min-height: 44px; border-color: var(--border2); font: 500 .875rem var(--ui); }
+.learning-blocked { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--admin-dim); color: var(--text); font: 400 .875rem/1.5 var(--ui); overflow-wrap: anywhere; }
+.learning-blocked p, .learning-badge .learning-blocked p { margin: 0; font-size: inherit; color: var(--text); }
+.learning-badge .learning-blocked li { display: list-item; font-size: inherit; }
+.learning-blocked p + ul, .learning-blocked p + p { margin-top: 4px; }
+.learning-blocked ul, .learning-phase-body ul { margin: 0; padding-left: 20px; }
+.learning-note { color: var(--away); }
+.learning-note::before { content: '· '; }
+.learning-badge a, .focus-learning a { display: inline-block; padding: 12px 0; color: var(--deep); text-underline-offset: 3px; }
+[data-activity-for][hidden] { display: none !important; }
+.pc-item-form select { max-width: 100%; min-width: 0; min-height: 44px; }
+
+.focus-learning { width: 100%; max-width: 560px; margin-top: 8px; text-align: left; font-family: var(--ui); }
+.focus-learning[hidden] { display: none; }
+.focus-learning h2 { margin: 0 0 4px; font: 700 1.0625rem/1.4 var(--ui); color: var(--text); overflow-wrap: anywhere; }
+.learning-phase { margin-top: 8px; border: 1px solid var(--border2); border-radius: 8px; background: var(--bg2); }
+.learning-phase[aria-current] { border-color: var(--deep); }
+.learning-phase > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; padding: 8px 14px; cursor: pointer; list-style: none; font: 600 .9375rem/1.4 var(--ui); color: var(--text); }
+.learning-phase > summary::-webkit-details-marker { display: none; }
+.learning-time { font-weight: 500; color: var(--away); font-variant-numeric: tabular-nums; }
+.learning-phase[aria-current] .learning-time { color: var(--deep); }
+.learning-phase-body { padding: 0 14px 14px; font: 400 .9375rem/1.5 var(--ui); color: var(--text); overflow-wrap: anywhere; }
+.learning-phase-body h3 { margin: 8px 0 2px; font: 600 .8125rem/1.4 var(--ui); color: var(--away); }
+.learning-phase-body .btn { min-height: 44px; margin-top: 12px; font: 600 .875rem var(--ui); }
+.learning-phase > summary:focus-visible, .focus-learning a:focus-visible, .focus-learning .btn:focus-visible,
+.learning-badge a:focus-visible, .learning-badge .btn:focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
+
+/* With a session, Focus is a page to read: it scrolls, the clock is smaller, and Hide / Exit stay in reach. */
+.focus-overlay.has-learning { justify-content: flex-start; overflow-y: auto; padding-top: calc(var(--safe-top) + 20px); padding-bottom: 0; }
+.focus-overlay.has-learning > * { flex-shrink: 0; }
+.focus-overlay.has-learning .focus-countdown-big { font-size: 56px; letter-spacing: -2px; }
+.focus-overlay.has-learning .focus-intention-text { max-width: 560px; font-size: 20px; overflow-wrap: anywhere; }
+.focus-overlay.has-learning > :has(> #focus-hide-btn) { position: sticky; bottom: 0; width: 100vw; justify-content: center; flex-wrap: wrap; padding: 10px 16px calc(10px + var(--safe-bottom)); background: var(--bg); border-top: 1px solid var(--border2); }
+.focus-overlay.has-learning > :has(> #focus-hide-btn) .btn { min-height: 44px; font-size: .8125rem; color: var(--away); }

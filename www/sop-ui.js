@@ -2,7 +2,8 @@
 //
 // A My Day plan item linked to an SOP shows its run (progress + next step) and opens a checklist.
 // Unlinked plan items render exactly as before: every hook here returns '' for them.
-// Never writes plan items: completing the task stays the row's existing done/doneAt checkbox.
+// Never writes plan items: completing the task stays the row's existing done/doneAt checkbox. (Unlinking also tells
+// learning-ui.js, which removes the SOP activity from an item that was given one in the task form, TASK-095.)
 // No timer, Focus or accounting involvement. Reads and writes the room-scoped repository only; learning-sync.js shares it
 // with the account's other devices and calls refreshFromSync() when one of them changed something.
 import { createSop, upsertSop, deleteSop, linkSop, unlinkSop, setStepChecked, sopRunView } from './sop-model.js';
@@ -92,7 +93,7 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
     if (summary && summary.parentElement?.classList.contains('sop-panel')) { panelOpen = !summary.parentElement.open; if (!panelOpen) openItemId = null; return; }
     if (target.closest('[data-sop-close]')) { openItemId = null; render(); return; }
     const unlink = target.closest('[data-sop-unlink]');
-    if (unlink && editable) { const id = unlink.dataset.sopUnlink; openItemId = null; change(s => unlinkSop(s, id)); return; }
+    if (unlink && editable) { const id = unlink.dataset.sopUnlink; openItemId = null; change(s => unlinkSop(s, id)); if (!error) globalThis.LearningUI?.clearSop(id, tasks.find(t => t.itemId === id)?.dayId); return; }
     const del = target.closest('[data-sop-delete]');
     if (del && globalThis.confirm?.('Delete this SOP? Tasks linked to it are unlinked; the tasks themselves are kept.') !== false) {
       const id = del.dataset.sopDelete; change(s => deleteSop(s, id));
@@ -143,6 +144,11 @@ export function createSopUi({ repository = createSopRepository(), root = () => d
       render();
     },
     open(itemId) { openItemId = itemId; render(); },
+    // TASK-095 — the task form's activity chooser (learning-ui.js).
+    list() { return (read()?.sops || []).map(({ id, title }) => ({ id, title })); },
+    linkedTitle(itemId) { const state = read(); return (state && sopRunView(state, itemId)?.title) || null; },
+    /** Links an item the form just saved. False when nothing was saved. */
+    link(itemId, sopId) { change(s => linkSop(s, itemId, sopId)); return !error; },
     /** TASK-084 — another device changed the SOPs: show it, keeping a half-typed new SOP. */
     refreshFromSync() {
       const form = () => root()?.querySelector('.sop-create-form');

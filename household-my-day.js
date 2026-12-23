@@ -295,7 +295,9 @@
         if (fromHero && !byId('household-timer').hidden) byId('household-timer').querySelector('button')?.focus({preventScroll:true});
       }
     }
-    const start = item => () => invoke(item, () => globalThis.DailyCommandCenter.startTask(target.id,item.id,account));
+    // TASK-095: a learning item says whether its session is ready, and its Start opens that session in Focus.
+    const learning = item => (item && globalThis.LearningUI?.startLabel(item)) || null;
+    const start = item => () => invoke(item, () => globalThis.DailyCommandCenter.startTask(target.id,item.id,account,!!learning(item)));
     const stop = item => () => invoke(item, () => stopAndLog()); // the hero's own Stop path
     const toggle = item => () => invoke(item, () => toggleTimelinePlanDone(target.id,item.id));
     const status = (item, index) => item.done ? 'Done'
@@ -303,7 +305,7 @@
       : item.id === focusItem ? 'In focus session' : labels[index];
 
     // Up Next hero.
-    if (changed(hero,[owner(),target.id,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],left,active,routineAction && guided])) {
+    if (changed(hero,[owner(),target.id,next,next && status(next, items.indexOf(next)),timerItem,focusItem,elsewhere && [remote.ownerName, remote.task],left,active,routineAction && guided,learning(next) && [learning(next),globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false)]])) {
       hero.hidden = active;
       if (elsewhere) {
         hero.classList.remove('is-tracking');
@@ -325,9 +327,10 @@
         hero.append(node('p', tracking ? 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
           node('div', next.task, 'household-next-title'),
           node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} tasks left in full plan`, 'household-next-meta'));
+        if (learning(next)) hero.insertAdjacentHTML('beforeend', globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false));
         const row = node('div',null,'household-next-actions');
         if (tracking) { const b = action('■ Stop', stop(next), 'primary'); b.setAttribute('aria-label', `Stop: ${next.task}`); row.append(b); }
-        else if (next.id !== focusItem) { const b = action('▶ Start', start(next), 'primary'); b.setAttribute('aria-label', `Start: ${next.task}`); row.append(b); }
+        else if (next.id !== focusItem) { const label = learning(next) || 'Start', b = action(`▶ ${label}`, start(next), 'primary'); b.setAttribute('aria-label', `${label}: ${next.task}`); row.append(b); }
         const d = action('✓ Done', toggle(next)); d.setAttribute('aria-label', `Mark done: ${next.task}`); row.append(d);
         hero.append(row);
       }
@@ -335,7 +338,7 @@
 
     // Full list: compact rows.
     const restOpen = byId('household-rest')?.dataset.day === target.id && byId('household-rest')?.dataset.owner === owner() && byId('household-rest').open;
-    if (!changed(body,[owner(),target.id,items,labels,timerItem,focusItem,elsewhere,next?.id,active,routineAction])) return;
+    if (!changed(body,[owner(),target.id,items,labels,timerItem,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
     if (!items.length) { note(body,'Nothing planned for your current day. Use Plan Tomorrow or + Add.'); return; }
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
     const rest = node('details',null,'household-rest'); rest.id = 'household-rest';
@@ -347,6 +350,7 @@
       if (!active && !routineAction && item.id === next?.id) continue;
       const row = taskRow(item.task, `${item.when || 'Anytime'} · ${status(item, index)}`, item.done);
       row.dataset.itemId = item.id;
+      if (learning(item)) row.querySelector('.household-task-text').insertAdjacentHTML('beforeend', globalThis.LearningUI.chipHtml(item));
       if (item.id === timerItem && !elsewhere) row.classList.add('is-active');
       if (item.id === next?.id && !elsewhere) row.classList.add('is-next');
       row.prepend(iconButton(`${item.done ? 'Reopen' : 'Mark done'}: ${item.task}`, item.done ? '✓' : '', toggle(item), 'household-check'));
@@ -355,7 +359,7 @@
       } else if (item.id === timerItem) {
         row.append(iconButton(`Stop: ${item.task}`, '■', stop(item), 'household-play is-stop'));
       } else if (!item.done && item.id !== focusItem && !elsewhere) {
-        row.append(iconButton(`Start: ${item.task}`, '▶', start(item), 'household-play'));
+        row.append(iconButton(`${learning(item) || 'Start'}: ${item.task}`, '▶', start(item), 'household-play'));
       }
       (priorities.has(item.id) ? list : remaining).append(row);
     }

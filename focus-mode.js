@@ -517,7 +517,7 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
         document.getElementById('focus-overlay')?.classList.remove('open');
       }
     }
-    persistFocusSession(); queueMicrotask(runFocusAccountingEffects); return false;
+    persistFocusSession(); queueMicrotask(runFocusAccountingEffects); globalThis.LearningUI?.renderFocusPanel(); return false;
   }
   const frame = captureAccountingFrame();
   if (timerOwnerDeviceId === syncedDeviceId) {
@@ -547,6 +547,7 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
   renderPomoDots(); updateFocusDeepBar(); setPomodoroCountdown(pomodoroRemaining); pushHudFocusState();
   persistFocusSession(); queueMicrotask(runFocusAccountingEffects);
   clearInterval(pomodoroTimer); pomodoroTimer = setInterval(renderFocusCountdown, 1000);
+  globalThis.LearningUI?.renderFocusPanel(); // display only: the prepared session of the plan item this Focus runs
   return true;
 }
 
@@ -585,6 +586,7 @@ function detachFocusSessionForAccountSwitch() {
   focusModeOn = false;
   document.getElementById('focus-overlay')?.classList.remove('open');
   clearFocusLearningPlanContext();
+  globalThis.LearningUI?.renderFocusPanel();
   pushHudFocusEnded();
 }
 
