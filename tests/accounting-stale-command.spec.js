@@ -1568,6 +1568,48 @@ test.describe('TASK-086 End early', () => {
       } finally { release(); await pc.close(); }
     });
   }
+  // The timer can arrive before the Break listener even when the peer has already
+  // stopped the resumed timer. Hold REST and leave just that listener attached.
+  for (const how of ['press', 'expiry']) for (const next of ['stop', 'new-break', 'away', 'reset']) {
+    test(`Non-running timer arrives first: ${how} after ${next}`, async ({ page, browser }) => {
+      const uid = 't086first' + how + next, { world, pc } = await pair(page, browser, uid);
+      const room = `rooms/uid_${uid}`;
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      try {
+        await page.route(restPattern(uid), async route => { await gate; await route.continue(); });
+        await act(page, room => {
+          for (const key of ['breakState', 'entries', 'awayState']) fbDb.ref(room + '/' + key).off('value');
+        }, room);
+        await jump(pc, 12);
+        expect(await act(pc, () => endBreak())).toBe(true);
+        await jump(pc, 20);
+        if (next === 'stop') await act(pc, () => stopAndLog());
+        if (next === 'new-break') await act(pc, () => startBreak(50));
+        if (next === 'away') await act(pc, () => startAway('Lunch'));
+        if (next === 'reset') await act(pc, () => resetTimer());
+        await pinned(pc);
+        const before = await world.read(room);
+        expect(before.timer.running).toBe(false);
+        await page.waitForFunction(id => _accountingRawTimer?._csWrite?.operationId === id, before.timer._csWrite.operationId);
+        expect(await act(page, () => [breakActive, _accountingRawBreak.active, _accountingRawBreak.startedAt,
+          _accountingRawBreak._csWrite.operationId !== _accountingRawTimer._csWrite.operationId]))
+          .toEqual([true, true, base + 10 * MIN, true]);
+        await jump(page, how === 'expiry' ? 60 : 12.1);
+        if (how === 'expiry') await expect(page.locator('#break-countdown-text')).toHaveText('00:00');
+        else await act(page, () => { window.__end = endBreak(); });
+        release();
+        await pinned(page);
+        await expect.poll(() => pending(page)).toEqual([]);
+        await page.reload(); await pinned(page);
+        expect(await pending(page)).toEqual([]);
+        expect(await act(page, () => timeAckBlocks('probe'))).toBe(false);
+        const after = await world.read(room);
+        for (const key of ['timer', 'entries', 'breakState', 'awayState']) expect(after[key]).toEqual(before[key]);
+        expect((await clockRows(world, uid)).filter(row => row.a === 'Break')).toEqual([{ a: 'Break', s: 310, e: 312 }]);
+      } finally { release(); await pc.close(); }
+    });
+  }
   // Hold the PC's read (not yet sealed), or its PATCH (both planned on the same revision).
   for (const mode of ['read', 'patch', 'switch']) test(`concurrent End: ${mode}`, async ({ page, browser }) => {
     const uid = 't086' + mode, { world, pc } = await pair(page, browser, uid);

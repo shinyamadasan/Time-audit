@@ -4800,9 +4800,10 @@ function stageAccountingObservation(name, facts, { eventKey, at = Date.now(), pr
     const source = { timer: frame.serverTimer, awayState: frame.serverAway, breakState: frame.serverBreak,
       candidate: candidate ? EntryPhysicalKeys.resolve(frame.physicalEntries, candidate.id) : null };
     // The SDK listeners update independently, before the room refresh clears the old Break UI.
-    // Never bind its End to a resumed timer or to another Break. A restored ticker can retry
-    // on the next second once both sources arrive.
+    // A peer may have already stopped the resumed timer. The timer and Break from one
+    // write share an operation ID. A restored ticker can retry once both listeners catch up.
     if (name === 'break-end' && (source.timer?.running
+      || (source.timer && source.breakState && source.timer._csWrite?.operationId !== source.breakState._csWrite?.operationId)
       || (source.breakState && (!source.breakState.active || source.breakState.startedAt !== facts.startedAt))
       || (facts.automatic && (!source.timer || !source.breakState)))) return Promise.resolve(false);
     for (const field of ['entries', 'focusRedemptions', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak']) delete frame[field];

@@ -78,7 +78,8 @@ env:
     tests/accounting-task073-followups.spec.js
   # TASK-083 adds 13 absolute-time scenarios per device role.
   # TASK-086 adds nine two-device End early, seven offline reconnect and five refresh race cases.
-  MANDATORY_COUNT: 824
+  # Eight more cases cover timer-only delivery after Stop, another Break, Away or Reset.
+  MANDATORY_COUNT: 832
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -179,8 +180,8 @@ env:
   # dd1408ef... -> 3969b946...; the only served bytes that change are the paired constant in accounting-capability.js
   # (root and www/). Was web c2eeee51..., bundle d98cfd4d... at ded5f80. No ?v= change: the constant is not compared at runtime.
   # TASK-086 combines the above with the End early changes in index.html and timer-command.js.
-  RELEASE_WEB_TREE: cd3e8f6df3fef594af0f30731e7b51e1ae5686ee967217d1b98e5ff98e20a6c7
-  RELEASE_BUNDLE_TREE: 18639cfc7e9da8d1c647a5aed98ff4551492519a899c41d5aae7c975d25dfb60
+  RELEASE_WEB_TREE: 19aab204c7cb21c9475f7ee091fcb2353364ced311fb36b8d52da4ee9c77b59e
+  RELEASE_BUNDLE_TREE: e70d22d0cce97c304e5c8a88e3729235a77c2c920e252124bd63d45128fcc4c1
   RELEASE_RULES_SHA256: 3969b94649ef299a1fe5734679eeb1c39e404f39b6322f81256fd0c23d086193
 
 jobs:

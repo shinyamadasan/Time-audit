@@ -5971,3 +5971,8 @@ local:
 - Browser suites were not run locally this round: no app file changed since round 2, and they ran hosted. The five intermittent local cases
   recorded in the rework entry above are unchanged.
 untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-086 · 2026-12-22 · non-running timer arrives first
+- Held the room refresh and delivered just the timer. Stop, new Break, Away and Reset each failed on 9b7c23e for both press and automatic expiry with observation-session-changed. Repeated the two Away cases after machine load caused timeouts. All eight passed after the fix. With two genuine Ends and a genuine Switch conflict the strict judge passed 11/11.
+- Natural wakes with 2,500 synthetic entries passed 24/24, six per outcome. The timer led the Break by 82–432 ms. Reviewer controls passed 9/9 and offline checks 8/8. All five changed-entry conflicts still required recovery, which preserved the server entries.
+- npm test exited 0 with 2,966 reported passes and one skip. Lint 0 errors, 173 warnings. Runtime parity 118 files. Mandatory inventory 832 tests across 18 specs. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for the full stale-command, judge, release hashes and hosted results. No production or physical device checks.

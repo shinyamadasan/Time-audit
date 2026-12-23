@@ -7444,3 +7444,9 @@ changed:
 unchanged: rules (3969b946…), app files, release pins, action-token reads, no detach command.
 tests: see TEST_REPORT.md "TASK-088 round 3". No merge, deployment, live rule change, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-086 — non-running timer on wake (task-086-end-early-other-device)
+- Integrated main 083613c, keeping TASK-088 rules and accounting capability unchanged. Updated the web and Android release pins for the combined runtime.
+- In stageAccountingObservation and its www mirror, skip a Break end when the timer and Break carry different write IDs. This covers a peer ending the Break and then stopping, starting another Break, going Away or resetting. DECISIONS #65 records why the timer's task start cannot identify a Break.
+- Added eight mandatory cases to accounting-stale-command.spec.js. All passed, along with 24 natural wakes. No baseline changes.
+→ status returned to `review` for independent recheck. No merge to main or deployment.
