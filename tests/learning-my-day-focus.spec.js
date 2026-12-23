@@ -158,7 +158,10 @@ async function runFor(page, id, minutes, { reload = false } = {}) {
   await exitFocus(page);
   await page.clock.setFixedTime(start + (minutes + 5) * 60000);
 }
-/** Every control the Tab key reaches in Focus that is under the Hide / Exit bar or off the screen, wholly or partly. */
+/** 800 ms after a load the page empties every unfocused name field once, against late browser autofill (index.html). A timer
+ *  set now with the same delay ends after that one. Needed where a test presses the refused screen's own Start. */
+const autofillGuardDone = page => page.evaluate(() => new Promise(resolve => setTimeout(resolve, 800)));
+/** Every control the Tab key reaches in Focus that is under the Hide / Exit bar, under the status notice or off the screen, wholly or partly. */
 async function coveredByBar(page) {
   await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.scrollTop = 0; screen.tabIndex = -1; screen.focus(); });
   const covered = [], seen = [];
@@ -167,8 +170,10 @@ async function coveredByBar(page) {
     const at = await page.evaluate(() => {
       const el = document.activeElement, bar = document.getElementById('focus-hide-btn').parentElement;
       if (!document.getElementById('focus-overlay').contains(el)) return null;
+      const dock = document.getElementById('status-dock').getBoundingClientRect();
       const box = el.getBoundingClientRect(), name = (el.getAttribute('aria-label') || el.textContent || el.id).trim().slice(0, 30);
-      return { name, last: bar.contains(el), covered: !bar.contains(el) && (box.bottom > bar.getBoundingClientRect().top + 1 || box.top < -1) };
+      return { name, last: bar.contains(el), covered: !bar.contains(el) && (box.bottom > bar.getBoundingClientRect().top + 1 || box.top < -1
+        || dock.height > 0 && box.bottom > dock.top + 1 && box.top < dock.bottom - 1 && box.right > dock.left && box.left < dock.right) };
     });
     if (!at || at.last) break;
     seen.push(at.name); if (at.covered) covered.push(at.name);
@@ -206,25 +211,25 @@ for (const device of [PC, PHONE]) test.describe(device.name, () => {
     expect(await workField(page)).toBe('25');
   });
 
-  for (const zoom of [100, 200]) test(`the keyboard position is never under the Hide / Exit bar, ${zoom}% text`, async ({ page }) => {
+  for (const zoom of [100, 200]) test(`the keyboard position is never under the Hide / Exit bar or the status notice, ${zoom}% text`, async ({ page }) => {
     await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
     const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
     await page.addStyleTag({ content: `html{font-size:${zoom}%}` });
     await openCard(page, id);
     await press(page, id, 'Start session');
     await expect(panel(page)).toBeVisible();
+    await expect(page.locator('#focus-recovery-status'), 'shown for as long as Focus runs').toBeVisible();
     const { covered, seen } = await coveredByBar(page);
     expect(covered).toEqual([]);
     expect(seen.join('|')).toMatch(/Next: Do.*Do25 min.*Verify10 min.*Teach5 min/);
     await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.scrollTop = 0; screen.focus(); });
     for (let i = 0; i < 12 && !await page.evaluate(() => /^Do/.test(document.activeElement.textContent)); i++) await page.keyboard.press('Tab');
-    if (process.env.LEARNING_UI_SHOTS) { await expect(page.locator('#toast')).toContainText('Confirmed Focus'); await expect(page.locator('#toast')).toHaveCSS('opacity', '0', { timeout: 15000 }); }
     await shot(page, `${device.name}-focus-keyboard-${zoom}`);
     // Moving on by keyboard lands on the new part, in view.
     await panel(page).getByRole('button', { name: 'Next: Do' }).focus();
     await page.keyboard.press('Enter');
     await expect(part(page, 'Do').locator('summary')).toBeFocused();
-    expect(await page.evaluate(() => { const box = document.activeElement.getBoundingClientRect(); return box.top >= 0 && box.bottom <= document.getElementById('focus-hide-btn').parentElement.getBoundingClientRect().top + 1; })).toBe(true);
+    expect(await page.evaluate(() => { const box = document.activeElement.getBoundingClientRect(); return box.top >= 0 && box.bottom <= document.getElementById('status-dock').getBoundingClientRect().top + 1; })).toBe(true);
   });
 
   test('a new task becomes a learning item, starts as a basic session, and comes back after hiding, a reload and an exit', async ({ page }) => {
@@ -509,6 +514,7 @@ for (const [name, refuse, allow, opens] of REFUSALS) test(`a refused start gives
   await openApp(page, { sessions: [prepared('s-ready', 1)] });
   const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' }), plain = await addItem(page, 'Write report');
   const now = await page.evaluate(() => Date.now()), screen = page.locator('#focus-overlay');
+  await autofillGuardDone(page);
   const start = () => page.evaluate(id => Promise.resolve(LearningUI.startFocus(id)).catch(error => error.message), id);
   await refuse(page, now);
   expect(await start()).not.toBe(true);
@@ -542,6 +548,7 @@ for (const [name, refuse, allow, opens] of REFUSALS) test(`a refused start gives
 test('a Work length the owner types on a refused screen is used and kept', async ({ page }) => {
   await openApp(page, { sessions: [prepared('s-ready', 1)] });
   const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+  await autofillGuardDone(page);
   await REFUSALS[1][1](page);
   await page.evaluate(id => LearningUI.startFocus(id), id);
   await page.locator('#pomo-work-min').fill('40');

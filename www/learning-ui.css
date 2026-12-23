@@ -36,10 +36,13 @@
 .learning-badge a:focus-visible, .learning-badge .btn:focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
 
 /* With a session, Focus is a page to read: it scrolls, the clock is smaller, and Hide / Exit stay in reach.
-   scroll-padding keeps what the keyboard moves to above that bar (WCAG 2.4.11); in rem, because the bar grows with the text. */
-.focus-overlay.has-learning { justify-content: flex-start; overflow-y: auto; scroll-padding-bottom: min(9rem, 40vh); padding-top: calc(var(--safe-top) + 20px); padding-bottom: 0; }
+   scroll-padding keeps what the keyboard moves to above that bar (WCAG 2.4.11); in rem, because the bar grows with the text.
+   The status notice (#status-dock) floats above the bar for as long as Focus runs: --status-dock-h is the height it takes up,
+   and the margin under the last row lets its controls scroll clear of it. */
+.focus-overlay.has-learning { justify-content: flex-start; overflow-y: auto; scroll-padding-bottom: max(min(9rem, 40vh), var(--status-dock-h, 0px)); padding-top: calc(var(--safe-top) + 20px); padding-bottom: 0; }
 .focus-overlay.has-learning > * { flex-shrink: 0; }
 .focus-overlay.has-learning .focus-countdown-big { font-size: 56px; letter-spacing: -2px; }
 .focus-overlay.has-learning .focus-intention-text { max-width: 560px; font-size: 20px; overflow-wrap: anywhere; }
 .focus-overlay.has-learning > :has(> #focus-hide-btn) { position: sticky; bottom: 0; width: 100vw; justify-content: center; flex-wrap: wrap; padding: 10px 16px calc(10px + var(--safe-bottom)); background: var(--bg); border-top: 1px solid var(--border2); }
+.focus-overlay.has-learning > :has(#focus-vol-slider) { margin-bottom: max(0px, calc(var(--status-dock-h, 0px) - 64px)); }
 .focus-overlay.has-learning > :has(> #focus-hide-btn) .btn { min-height: 44px; font-size: .8125rem; color: var(--away); }

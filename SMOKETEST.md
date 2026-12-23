@@ -136,7 +136,7 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] Next: Do, then reload → Focus and the same part come back; Hide → Open focus also does
 - [ ] Exit during Learn → one entry with the time you spent; the task now says Resume session and runs only the time left
 - [ ] After a learning run, Start Focus on a regular task has your own Work length
-- [ ] Tab through the Focus screen → the highlighted control is never under Hide / Exit
+- [ ] Tab through the Focus screen → the highlighted control is never under Hide / Exit or the status notice above it
 - [ ] A session with a material checked over 7 days ago says Blocked and why, and still starts
 - [ ] Unlink session → a regular task, on your other device too; Edit can link it again
 - [ ] On a phone and with large system text: nothing is cut off, and Hide / Exit stay on screen

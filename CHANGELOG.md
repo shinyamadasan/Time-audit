@@ -7547,6 +7547,8 @@ changed:
     part's clock (`loggedInPart`). Also for a session that is not on this device, and after a reload.
   - 2 Refused start: the owner's Work length comes back when the run starts or the Focus screen closes, on every refusal and on an error.
   - 3 Hidden keyboard focus: `scroll-padding-bottom` on the Focus screen with a session (learning-ui.css); moving to a part scrolls it into view.
+    The status notice above the bar ("Confirmed Focus", shown for as long as Focus runs) covered focused controls too, so its height
+    (`--status-dock-h`) is kept free as well.
   - 4 Panel errors: caught in `renderFocusPanel()`, and at the three calls in focus-mode.js (`renderFocusLearningPanel`).
   - 5 Form: a session another open task has is offered last, with that task's name.
   - Tests: +3 unit, +17 browser, +1 two-device. The logged-time test uses one session per run, because a second run is now shorter.
