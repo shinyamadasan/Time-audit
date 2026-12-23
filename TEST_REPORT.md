@@ -6267,3 +6267,23 @@ control: on the round 2 text all 8 cases for nits 1, 3 and 4 fail, and in an int
 not run locally: the test suites, because no code changed; hosted CI runs them.
 untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
+
+## TASK-102 · 2026-12-23 · Finish a learning session (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,031 tests, 3,030 passed, 1 skipped, 0 failed. Lint 0 errors, 173 warnings as before. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js 22/22: the whole flow on PC and phone (proof, Done, Continue, Not now, reload, gaps in the next session), 100% and
+  200% text, contrast, keyboard only, refused save, account change, untrusted text and links, a Learning Plans run asked once, voice (faked).
+- Logged time: a sheet that throws, fails to save or cannot be built leaves the same entry (3 cases). The existing case "logged time is identical to an
+  ordinary Focus run" passes with the sheet opening in it.
+- tests/learning-sync.spec.js 12/12, two devices on the real SDK and the database emulator. New: both finish, the first stays, the second keeps its
+  text and changes no step; finished offline, reloaded, recorded once; finished elsewhere while typing here.
+- The app's outcome goes through the real Action API code: accepted, the same one again is a no-op, a different one is refused.
+- tests/learning-my-day-focus.spec.js all pass (68/68 together with the 22 above).
+- Neighbouring suites (smoke, command center, Learning Plans, routines, account isolation): not one complete run. A 218-case run was cut by its time limit
+  at 122, then four of the seven files ran in full. Every failure but one is in ci-known-failures.json. That one ("active scheduled Focus has a compact
+  scrollable landscape surface") read the font size too early on a loaded PC and passed alone. Hosted CI runs all of them.
+found by looking at the screenshots, then fixed: a refused save showed its message below the visible part of the sheet; on a PC the sheet seemed
+  to end before Done and Continue. Earlier: the sheet was too wide at 360 px with 200% text; the microphone's contrast was too low.
+untested: a real phone, a screen reader, real speech, the live account. Merging with TASK-101 (both change index.html).
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/ (DESIGN.md, shots/, CI.md)

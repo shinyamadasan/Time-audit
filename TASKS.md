@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-102 - Finish a learning session: reflection, evidence and Done or Continue (L4a)
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-102, milestone L4 of the learning plan the owner approved 2026-12-11. The four defaults below are the
   orchestrator's proposals; the owner confirms or changes them before the merge.
