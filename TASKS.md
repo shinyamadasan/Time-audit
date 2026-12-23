@@ -5334,6 +5334,59 @@ verification:
   affected specs with --repeat-each; mandatory suite + judge; wider suite vs baseline; npm test; hosted CI 16/16.
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task094/BUILD_EVIDENCE.md
 
+### TASK-095 - L3: My Day + Focus run a prepared learning session
+status: codex
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-095 (learning plan L3, approved 2026-12-11; unblocked by TASK-086 merged 2026-12-23).
+priority: P1 (Plan → Do → Teach: a prepared lesson is one tap from My Day)
+depends-on: TASK-087 (model, merged), TASK-086 (merged). Works with the local/synced Learning Session store from
+  L0/L1; does NOT need the L2 server (Functions/Worker still held). Branch task-095-learning-my-day-focus from
+  origin/main.
+context:
+  Plan §3/§4 L3: activity chooser on create (skipped if already set); readiness chip on the item; Start opens Focus
+  with the session panel (phases Learn–Do–Verify–Teach, resources, timers); pause/resume via existing Focus
+  persistence; AI-unavailable fallback = "Not prepared — basic session" built from findNextLearningPlanStep() with a
+  default Learn–Do–Verify–Teach split; course unavailable = Blocked with reason + fallback materials. Reuse:
+  learning-session-model.js / learning-sync*.js (TASK-087, DECISIONS #64), Learning Plans, findNextLearningPlanStep,
+  focus-mode.js, the SOP-linked execution UI pattern (docs/MY_DAY_LEARNING_EXECUTION_CANDIDATE.md, sop-ui.js).
+  Review inputs: TASK-088 review — L3 must let the owner unlink a session from a plan item (no server detach exists);
+  TASK-089 review — a reachability result can go stale: treat `checkedAt` older than 7 days as not reachable for
+  the chip (default; record in DECISIONS, owner may change). Readiness is computed by the shared readiness function,
+  never trusted from stored `prep.status` alone.
+files:
+  index.html (My Day plan-row and create sections, Focus entry — via CODEMAP only) or a new learning-ui.js module
+  (preferred, like sop-ui.js) + www/ mirror; focus-mode.js only for the session panel hook; learning model files only
+  if a pure helper is missing; tests (node + Playwright, PC and phone 360px, 200% text); CODEMAP.md; DECISIONS.md;
+  CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only); ci.yml release pins.
+  NOT: timer/accounting/heartbeat code paths, entry schema, rules, functions/, Worker, Life Ledger (L4), outcome
+  recording/reflection (L4).
+objective:
+  From My Day the owner can mark an item as a learning activity, see whether its session is ready (and why not),
+  start it into Focus with the session's phases, materials and timers, pause/resume it, and unlink it — with the
+  existing timer, Focus and logging behaviour unchanged.
+acceptance:
+  - [ ] Create/edit: activity chooser (task/learn/sop) only when not already set; learn links to a session (existing or
+        a new basic one from the plan's next step); old items without `activity` behave as task.
+  - [ ] Readiness chip on the row: Ready / Blocked (reason) / Not prepared, from the shared readiness function, with
+        `checkedAt` > 7 days treated as not reachable; accessible label; fits phone 360px and 200% text.
+  - [ ] Start opens Focus with the session panel (phases with their timebox, materials as links, exercises,
+        verification); a not-prepared item opens the basic session; a blocked one shows reason + fallbacks and still
+        lets the owner start.
+  - [ ] Pause/resume and reload restore the session panel via existing Focus persistence; logged time identical to a
+        normal Focus run of the same length (test).
+  - [ ] Unlink control removes `activity`/`learningSessionId` from the plan item without deleting the session; plan
+        item otherwise unchanged; survives sync/reload.
+  - [ ] ui-design skill applied (tier stated) with rendered screenshots PC + phone in evidence; SMOKETEST items for the
+        new UI listed.
+constraints:
+  - Hard Rules intact (heartbeat stop on clean exits, doPing guard, restore order, _todayRenderKey, timeline helpers).
+    Never lose or double-log time; Focus/timer semantics unchanged.
+  - If the scope is too large for one reviewable change, propose an L3a/L3b split before building.
+  - No merge, deploy or production access. Don't weaken tests.
+verification:
+  npm test; new Playwright specs (PC + phone); mandatory suite + judge; cross-device; startup; packaged release; www
+  parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
