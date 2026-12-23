@@ -7610,8 +7610,28 @@ tests: see TEST_REPORT.md "TASK-095 round 2". No merge to main, deployment, prod
 → status `review`; suggested gate `approved`.
 
 ## TASK-097 — blocked (branch: task-097-mv3-flake)
+CORRECTED in round 2 below: the crash-restart cause and the blank tab in this entry are wrong.
 changed:
   - tests/accounting-extension-mv3.spec.js (proofProxy and actual MV3 stop and upgrade). The five-second assertion could expire before a valid offline reply. A crash restart could also wait indefinitely for worker discovery. Arm response observers before relaunch, await disconnect, activate a blank tab after SIGKILL, require offline replay and online acceptance, and poll the badge. Allow 120 s across four launches.
 tests: npm test passed. Four parallel copies passed 32/32 and another 32/32 with delayed 503 responses.
 blockers: Hosted CI 51377309149 on 1f52fd5 passed both actual MV3 cases but finished 13/16. Wider shard 2 failed learning-my-day-focus.spec.js (PC keyboard position at 100% text, Do25 min), blocking both aggregate gates. Outside TASK-097 scope. Claude to triage before review.
 deviations: status blocked pending the required green CI run. No product, rules or suite count changes.
+
+## TASK-097 round 2 — crash relaunch waits for the killed browser to really exit (branch: task-097-mv3-flake)
+cause (replaces "a crash restart could wait indefinitely for worker discovery"):
+  - The first cause stands: the 5 s assertion could expire before a slow offline reply. That fix is kept.
+  - The remaining failure came from the test, not the extension. After the simulated crash it relaunched on the same profile
+    while the killed browser was still being torn down by Windows and still held the lock on the extension's storage. Chromium
+    retries that lock for about 1 s, then reports `LOCK: Access denied`, and the extension keeps its write but does not send it.
+  - Earlier checks missed it because `process.kill(pid, 0)` reports a killed process as gone within about 25 ms, long before its
+    teardown ends, and the query for "who has this file open" leaves out processes that are being torn down.
+  - Seen directly: with the old check, 3 of 200 cases failed. In all three the killed browser was still terminating and holding
+    the lock after the relaunch, until 10, 11 and 38 s after the kill. The same was true at the check in 157 of the 200.
+changed: tests/accounting-extension-mv3.spec.js only.
+  - Before the kill, find every process of this test's own profile (and its children) and hold on to them; after it, wait up to
+    60 s for all of them to exit. On Windows this waits on process handles, elsewhere on `ps` state. Other browsers never match.
+  - The blank tab and its comment are gone: a tab does not wake a stuck worker.
+  - Worker start, disconnect, process exit and the three replies each have a limit and a named error.
+  - Assertions: none removed or loosened; one added (the killed PID is among the watched processes).
+tests: see TEST_REPORT.md "TASK-097 round 2".
+deviations: none. No app, extension, rules, retry, skip, known-failure or suite count change.
