@@ -2520,3 +2520,46 @@ starts. (2) Yes, home Start opens the session in Focus. (3) Accept the clock-onl
 to L4; a finished timer is not proof that the step is done.
 
 **Gate: `codex` (rework).** After the fixes: `approved`, held (focus-mode.js and learning sync hooks).
+
+## TASK-095 re-review (round 2) — APPROVED WITH NITS (2026-12-23, head b379576, code 919d57e)
+
+Reviewer: independent Claude session (claude2; built by claude1), with its own rendered QA. Report, probes and screenshots:
+D:/ChronaSenseQualificationEvidence/20261223-recheck-095/REVIEW_EVIDENCE.md. CI 51305197520: 16/16 on 919d57e; later commits are docs only.
+
+### Round-1 items: all fixed
+1. **Resume:** Exit after 8 minutes of Learn gives "Resume session" on home and row, and the next run is 52 minutes. A chain of 8, then 5 + 4 minutes
+   across Next and two reloads, ran 60, 52 and 36 minutes and logged 8, 9 and 2, on PC and 360 px, at 100% and 200% text. Two devices: 10/10.
+2. **Refused start:** the owner's Work length (25, and 45 in my probe) comes back after Exit, Hide and reload, on PC and phone. The five refusal
+   paths pass 5 times each. The refused screen's own Start still runs the session's length.
+3. **Keyboard focus:** nine points of every focused control were hit-tested, with Tab and Shift+Tab, Ready and Blocked, in Learn and Do. None is
+   covered on PC or 360 px at 100% or 200% text, nor in landscape 740x360.
+4. **Panel errors:** the injected errors stay in the panel; Focus starts, exits and logs once. The same holds when the browser refuses to store the place.
+5. **Form:** a session in use is last, with its task's name; first save, reload and reopen are right at both sizes and text sizes.
+
+### Also checked
+- **The test change after run 51300859556 is legitimate.** The guard clears unfocused name fields 800 ms after a load and is older than this task. With
+  it forced to fire right after a quick Start, the run keeps its name, 60 minutes and its one entry. Only a refused screen loses its name; it then asks
+  for one and logs nothing wrong. A regular task does the same.
+- **Wider suite:** 1,140 -> 1,158 is 17 new cases in learning-my-day-focus.spec.js and one in learning-sync.spec.js, all passing, as ci.yml records. The
+  226 failures are the same tests by name in both runs, and scripts/ci-known-failures.json is identical to main.
+- **Red zone:** storage.js, timer, accounting, time-ack, rules, functions/ and workers/ have no diff. focus-mode.js gains only the guarded panel call at
+  three places; the heartbeat, `_stopHeartbeat`, the doPing guard and the restore order are unchanged.
+- **Own runs:** npm test 2,996: 2,995 passed, 1 skipped, 0 failed. New spec 185/185 (5 each). Round-1 probes 23 of 24; R1b times out on its own faked
+  clock, as in round 1, and P1 covers it. New probes 34/34. www/ parity OK, lint 0 errors. Pins recomputed at 919d57e equal ci.yml.
+
+### Nits (follow-up, not blocking)
+1. Focus keeps its old scroll position. Scroll down, Exit, and the next session opens there with the clock out of view (PC and phone). Set
+   `scrollTop = 0` when a new run begins.
+2. A full 60-minute run without pressing Next leaves "Resume session" for 40 more minutes, with Learn at "40:00 over": time over in one part is not
+   taken off the next ones. It follows DECISIONS #69; the owner may prefer otherwise.
+
+### Not verified
+Physical phones, screen readers, production, a real account. Mandatory and wider suites ran hosted only.
+
+### Merge, after release-20261223 (7b6b2f4)
+- Conflicts: ci.yml, CHANGELOG, REVIEW, TASKS and TEST_REPORT. index.html and www/index.html merge by themselves.
+- ci.yml: keep MANDATORY_COUNT 833 from the release; WIDER_COUNT is 1158 (its 1119 + 39). Take the release's known-failures file (one entry fewer; that
+  test passes here).
+- Recompute the web and bundle pins on the merged tree: neither side's values are right. Rules stay 14031b8f. Then run a full hosted CI on it.
+
+**Gate: `approved`, held for the owner** (focus-mode.js and the learning sync hooks). Not merged or deployed.
