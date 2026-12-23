@@ -7418,3 +7418,19 @@ changed:
 unchanged: rules (3969b946…), app files, release pins, action-token reads, no detach command.
 tests: see TEST_REPORT.md "TASK-088 round 3". No merge, deployment, live rule change, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-090 · 2026-12-22 · Intermittent browser cases wait for the state they assert on (task-090-flaky-accounting-tests; built by Claude)
+changed (tests only):
+  - tests/accounting-retained-action.js: `retainedAccountingResult(page, name, at)` moves the page clock in the same page task as the
+    action, so the app's one-second ticker cannot end the Focus phase or Break first. Used by the takeover, integration and
+    foreign-device Break cases and five other calls of the same shape in accounting-staged-effects.spec.js.
+  - tests/accounting-staged-effects.spec.js: the Focus capture-failure retry stays inside the one-minute round it starts; in
+    pending-span the due check-in ping runs after the child is captured (its order is now asserted) and the Save is pressed with
+    nothing pending.
+  - tests/accounting-stale-command.spec.js: `heldStop` uses a 60-minute check-in, so no due ping is held ahead of the Stop.
+  - tests/startup-truthful-signin.spec.js: the 15 s are read from the page clock, not from a sleep after the load.
+  - tests/today-simplification.spec.js: "repeat logging" seeds its entry in the test server room and awaits the result.
+unchanged: app files, playwright config, timeouts, MANDATORY_COUNT, known-failure list. No skip or retry.
+found, not changed: the 5 s limit in `ordinaryCaptureSettles` (index.html:4662) follows the device clock; see BUILD_EVIDENCE.md.
+tests: see TEST_REPORT.md "TASK-090". No merge, deployment, production or real account.
+→ status `review`.

@@ -5946,3 +5946,20 @@ local:
 - Browser suites were not run locally this round: no app file changed since round 2, and they ran hosted. The five intermittent local cases
   recorded in the rework entry above are unchanged.
 untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-090 · 2026-12-22 · Intermittent accounting and startup browser cases
+tested code: eefe087 (later commits change only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51205720735 (workflow_dispatch) on eefe087: success, 16/16 jobs, first attempt. Mandatory 803/803, startup 7/7, acceptance
+  18/18, packaged 62/62, wider 1,119 with 226 recorded failures and 0 outside the baseline.
+repeats, 0 failures, under full CPU load: takeover, integration, quota, pending-span and Break 60/60 each (30 per account); MF6, repeat
+  logging and startup 30/30 each. Unfixed base in the same session: 4 of 24 failed (integration, quota, pending-span).
+causes shown directly: with the race window widened, the old startup, Break and takeover cases fail and the fixed startup case passes; a
+  ping forced into the MF6 window gives the recorded failure 2/2. MF6 did not fail in 13 natural runs.
+mutation: startup with the app's limit cut from 15 s to 11 s is caught.
+local suites:
+- Mandatory: the first run was 802/803 (judge FAIL). accounting-superseded-start.spec.js:146, not changed here, hit its 30 s limit on an
+  overloaded PC; alone it passed 10/10. Shard 3 was then rerun in full: judge PASS, 803/803.
+- Startup 7/7. `npm test` commands in a pool: 2,966 tests, 2,965 passed, 1 skipped, 0 failed.
+not proven: the second pending-span cause (Save refused while a command is in flight) was read from the code, not reproduced. Whole-test
+  time limits can still be hit on an overloaded PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261222-task090/BUILD_EVIDENCE.md
