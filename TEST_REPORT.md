@@ -6271,11 +6271,13 @@ evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
 ## TASK-100 · 2026-12-23 · Extension tab tracking (tested by Claude, the builder)
 hosted: CI run and result in the evidence file, because the run is on this commit.
 real Chromium 149, new tests/extension-tab-tracking.spec.js, 10 cases: on main's extension 9 fail and 1 passes (a really different value still
-  pauses, which must not change). With only the comparison fixed, 9 still fail. On this branch 10/10; the repeat run is in the evidence file.
+  pauses, which must not change). With only the comparison fixed, 7 still fail. On this branch 200/200: 20 times each, four workers, no retries (code 667c106).
 unit, browser-extension/time-truth-idle.test.js: 10 -> 18. On main's background.js 7 of the 8 new ones fail; the other (a later read failure is
   not retried) must hold on both.
 real clock, no debugger on the worker, 11.5 minutes on one site: with only the comparison fixed, a page that changes its title every 45 s lost
-  the whole stay. Results for this branch are in the evidence file.
+  the whole stay. On this branch the stay is logged from start to end, with and without title changes.
+npm test: 114 commands, 3,012 tests, 3,011 passed, 1 skipped, 0 failed (main: 3,004 and 3,003).
+each fix removed on its own (13 variants): at least one test fails every time.
 real storage lock at startup: 6 s recovers by itself; 60 s pauses and shows the reason. Main pauses at once.
 update from 1.1 to 1.2 with the refresh icon's own call: same extension id, waiting entries kept.
 found by the first two repeat runs, then fixed: the second way into the pause (about 1 in 20 under load) and the start before a logged end. The

@@ -7751,5 +7751,7 @@ also: SETUP.md, how to update without losing waiting time. CODEMAP. ci.yml WIDER
 unchanged: entry fields, outbox, sync, rules, functions, Worker, app, www/. The release pins do not cover these files. No past record is touched.
 NOT fixed, needs an owner decision: the shipped extension sends nothing to ChronaSense. It keeps every entry in its own storage as
   `physical-fence-unproven`, because the switch for sending (`__chronasenseExtensionAccountingCapability`) is set only in tests. On main since 1.1.
+  Waiting entries are never removed. At about 0.8 KB per update, Chrome's 10 MB limit is reached after about 12,900 updates; saving then
+  fails and tracking pauses. The old pause hid this too.
 tests: see TEST_REPORT.md "TASK-100". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (logged time).
