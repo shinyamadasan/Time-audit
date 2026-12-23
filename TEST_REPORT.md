@@ -6172,3 +6172,18 @@ local:
 hosted: CI run and result in the evidence file, so that the tested commit stays the branch head.
 untested: Safari and Firefox, physical phones, production, real accounts.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task098/BUILD_EVIDENCE.md
+
+## TASK-098, second item · 2026-12-23 · Status notice over the keyboard position (tested by Claude, the builder)
+This replaces "Not changed here" about the keyboard test in the entry above.
+cause, from a recorded timeline under load: main failed 2 of 36, this branch before the fix 0 of 36 (it had failed once earlier). In both
+failures "Do" was at 685-729 px and clear, then "Saving…" moved the top of the notice from 737 to 690 px over it.
+- New cases, 5 times each on PC and phone: main 10 of 10 fail (43 px covered), with the fix 10 of 10 pass. They also check that a user who
+  scrolled away is not pulled back.
+- The CI case (PC, 100%), 30 times under load: 30 pass with the fix. The corrected test also passed 30 of 30 on main's app, because a real
+  save is on the screen only briefly there. So that case alone does not prove the fix; the two new cases do.
+- tests/learning-my-day-focus.spec.js and tests/accounting-focus-authority-v1.spec.js: 92/92.
+- `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. www/ parity matches.
+- Rendered UI: PC and phone, before and after, looked at. UI quick checks: pass.
+hosted: CI run and result in the evidence file.
+untested: a slow or offline real save (the taller notice in the new cases is put there by the test), Safari, Firefox, physical phones, screen readers.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task098/BUILD_EVIDENCE.md and notice/

@@ -7620,3 +7620,17 @@ changed:
 unchanged: timer, accounting, heartbeat, doPing, restore order, entry schema, rules, layout and styles.
 tests: see TEST_REPORT.md "TASK-098". No merge, deployment, production or real account.
 → status `review`; suggested gate `approved` (it edits focus-mode.js; display only).
+
+## TASK-098, second item · 2026-12-23 · The status notice no longer covers the control the keyboard is on (built by Claude)
+why: tests/learning-my-day-focus.spec.js "the keyboard position is never under the Hide / Exit bar" failed now and then (hosted run
+51377309149 on TASK-097, and here). It is a real overlap, on main since TASK-095, not caused by the scroll reset.
+cause: a background save adds a "Saving…" line to the notice, which grows 47 px upward over the row the keyboard is on. The app kept the
+new height free for later scrolling only.
+changed (6c76a3b):
+  - index.html (+ www/), the status dock script: when the notice grows over a focused control in a Focus session, that control scrolls clear.
+    It acts only if the control was clear before, so someone who scrolled on is not pulled back.
+  - Test: the keyboard check measures once the page has laid itself out for the notice's height. Its assertions are the same.
+    Two new cases (PC, phone) hold the taller notice on the screen. ci.yml: WIDER_COUNT 1163 -> 1165, web and bundle pins.
+unchanged: the notice itself, its place and wording, timer, accounting, rules. Other pages: the same notice can still cover a focused control
+on My Day; that is outside Focus and was not changed.
+tests: see TEST_REPORT.md "TASK-098, second item".
