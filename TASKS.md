@@ -5274,7 +5274,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task092/BUILD_EVIDENCE.md
 
 ### TASK-093 - Press waits are bounded by elapsed time, not the wall clock
-status: blocked
+status: codex
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-093 (owner approved 2026-12-22, follow-up "Press-wait clock fix"), from the TASK-090 review.
 priority: P2 (time accuracy: a Stop can be recorded late; no lost time observed)
@@ -5285,7 +5285,8 @@ context:
   while this device's own ping is in flight; a clock moved back or frozen during the wait extends it, and the endpoint
   is sampled after the wait (~4691) and used at ~4716. Red zone (timer, accounting).
 files:
-  index.html (that section only) + www/index.html parity; focused unit/browser tests; CODEMAP.md only if structure
+  index.html (that section only) + www/index.html parity; .github/workflows/ci.yml RELEASE_WEB_TREE /
+  RELEASE_BUNDLE_TREE re-pin (Tech Lead scope amendment 2026-12-23: every served-byte change re-pins; rules pin unchanged); focused unit/browser tests; CODEMAP.md only if structure
   moves; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only); DECISIONS.md if press-time semantics change.
 objective:
   A press waits at most its 5 s budget measured with a monotonic clock, whatever the wall clock does, and its
