@@ -6267,3 +6267,17 @@ control: on the round 2 text all 8 cases for nits 1, 3 and 4 fail, and in an int
 not run locally: the test suites, because no code changed; hosted CI runs them.
 untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
+
+## TASK-103 · 2026-12-23 · A forgotten ordinary timer asks before it saves (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- New tests/accounting-long-timer.spec.js (58 cases; real RTDB emulator, fixed midday clock): all pass. It covers every path in the design note, the limit
+  (239 min, exactly 240 min, one second past, 116 h 25 min), reload, sleep and wake, offline, two devices, the three answers, refused ends, a span over
+  several days, time already logged, and an entry synced while the prompt is open.
+- Red before: the first 53 cases on 1f325a1 (`T103_RUNTIME_REF`): 50 fail. The 3 that pass check unchanged behaviour (239 and 240 min, ordinary recovery prompt).
+  The 5 cases added later were not run on 1f325a1.
+- `npm test`: see the evidence file for the run on the final code. Lint 0 errors; www/ parity matches.
+- Prompt at 1366 px and 360 px, 100% and 200% text: no sideways scroll, targets at least 44 px, keyboard only. The builder looked at the screenshots, which
+  showed four faults the first tests missed (not centred, no error colour, repeated day, narrow at 200%); all fixed, centring now tested.
+untested: a real phone, the Android app, a real PC sleep (simulated by moving the clock), a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task103/BUILD_EVIDENCE.md

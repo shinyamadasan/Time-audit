@@ -281,6 +281,7 @@ test.describe('TASK-103', () => {
 
   // ── every path that logs the running block ──
   const RETRO = "(() => { document.getElementById('retro-task').value = 'Call'; document.getElementById('retro-qstart').value = '21:30'; document.getElementById('retro-qend').value = '21:50'; return quickRetroLog(); })()";
+  const FORM = "(() => { openRetroLog(); document.getElementById('retro-activity').value = 'Call'; document.getElementById('retro-start').value = '21:30'; document.getElementById('retro-end').value = '21:50'; setRetroEnergy('shallow'); return saveRetroEntry(); })()";
   const PATHS = [
     { name: 'Switch', run: "switchToTask('Next')", first: 'Work', timer: { running: true, lastTask: 'Next' }, from: 600 },
     { name: 'switch mid-block', run: 'switchTaskMidBlock()', first: 'Work', timer: { running: true }, from: 600 },
@@ -291,6 +292,7 @@ test.describe('TASK-103', () => {
     { name: 'quick log', run: "_doQuickSave('Review', 'shallow')", first: 'Review', timer: { running: true, lastTask: 'Work' }, from: 600 },
     { name: 'log form', run: "(() => { openLog(); document.getElementById('f-activity').value = 'Review'; setEnergy('shallow'); return saveEntry(); })()", first: 'Review', timer: { running: true, lastTask: 'Work' }, from: 600 },
     { name: 'past block cut out of the session', run: RETRO, first: 'Work', timer: { running: true, lastTask: 'Work' }, from: 590, rest: [{ a: 'Call', s: 570, e: 590 }] },
+    { name: 'past-block form cut out of the session', run: FORM, first: 'Work', timer: { running: true, lastTask: 'Work' }, from: 590, rest: [{ a: 'Call', s: 570, e: 590 }] },
     { name: 'common log', run: "logCommonActivity('Call', 'shallow', 10)", first: 'Work', timer: { running: true, lastTask: 'Work' }, from: 600, rest: [{ a: 'Call', s: 590, e: 600 }] },
   ];
   for (const item of PATHS) test(`${item.name} past the limit: cancel changes nothing, a chosen end is logged once`, async ({ page }) => {
@@ -327,6 +329,28 @@ test.describe('TASK-103', () => {
     expect(await rows(world, uid)).toEqual(item.rest || []);
     expect(await timerOf(world, uid)).toMatchObject(item.timer);
     await item.check?.(world, uid, page);
+  });
+
+  test('Same as last cut out of the session past the limit asks, and logs the chosen end once', async ({ page }) => {
+    const uid = 'gus', world = await emulator.fresh(rules);
+    const call = { id: T0 - 30 * MIN, ts: T0 - 30 * MIN, tsStart: T0 - 60 * MIN, blockIntervalMin: 30, date: DAY, activity: 'Call', energy: 'shallow', category: 'shallow', onPlan: true, retro: true, updatedAt: T0 - 30 * MIN };
+    await world.seed(`rooms/uid_${uid}`, { breakState: { active: false }, entries: { [`e_${call.id}`]: call } });
+    await open(page, world, uid, { now: T0, device });
+    expect(await act(page, "_startTimer('Work')")).toBe(true);
+    await settle(page);
+    await go(page, 600);
+    const run = "(() => { document.getElementById('retro-qstart').value = '21:30'; document.getElementById('retro-qend').value = '21:50'; return quickLogSameAsLast(); })()";
+    const before = [{ a: 'Call', s: -60, e: -30 }];
+    await press(page, run);
+    await asks(page);
+    await btn(page, 'Cancel').click();
+    expect(await answered(page)).toBe(false);
+    expect(await rows(world, uid)).toEqual(before);
+    await press(page, run);
+    await saveEndAt(page, 0, '15:00');
+    expect(await answered(page)).toBe(true);
+    await expect.poll(() => rows(world, uid)).toEqual([...before, { a: 'Work', s: 0, e: 180 }, { a: 'Call', s: 570, e: 590 }]);
+    expect((await timerOf(world, uid)).taskStartTime).toBe(T0 + 590 * MIN);
   });
 
   test('quick log answered "save nothing" can be undone: the time goes back to the timer', async ({ page }) => {

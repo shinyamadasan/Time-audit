@@ -82,8 +82,8 @@ env:
   # Eight more cases cover timer-only delivery after Stop, another Break, Away or Reset.
   # TASK-094: +1 in accounting-stale-command (MF6 with a check-in ping held ahead of the Stop: Keep server version is
   # refused, nothing is cancelled, and the uncovered time is logged once).
-  # TASK-103: 833 -> 888 (55 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
-  MANDATORY_COUNT: 888
+  # TASK-103: 833 -> 891 (58 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
+  MANDATORY_COUNT: 891
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
