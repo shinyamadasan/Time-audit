@@ -5423,7 +5423,7 @@ verification:
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
 ### TASK-098 - Focus opens at the top for every new run
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session (Claude), with rendered UI QA
 source: BQ-098 (owner approved 2026-12-23, "As long as there are no fragile parts. Go ahead").
 priority: P3 (usability)
@@ -5458,7 +5458,7 @@ verification:
   repro test; screenshots; npm test; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task098/BUILD_EVIDENCE.md
 
 ### TASK-097 - MV3 extension "actual stop and upgrade" test is reliable under load
-status: approved
+status: done
 review: round 2 APPROVE WITH NITS 2026-12-23 (claude2, head 5274016), held for the owner to merge. REVIEW.md "Review TASK-097 round 2".
 rework: (done in round 2) Claude review 2026-12-23, CHANGES REQUIRED. Must-fix items 1-5 in REVIEW.md "Review TASK-097". CI is no longer a blocker: run 51377309149 passed 16/16 on
   attempt 2; attempt 1 failed only on learning-my-day-focus.spec.js:214, handled in TASK-098.
@@ -5489,7 +5489,7 @@ verification:
   load repro + repeated runs; npm test; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task097/BUILD_EVIDENCE.md
 
 ### TASK-099 - Learning-only Worker variant and safe deploy instructions
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent security-minded review by a different account/session (Claude)
 source: BQ-099 (owner approved 2026-12-23, "queue TASK-099 and keep Execution Review off").
 priority: P1 (unblocks the learning tools release)
