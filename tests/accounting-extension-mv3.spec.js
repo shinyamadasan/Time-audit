@@ -200,7 +200,11 @@ for (const uid of ['alice', 'bob']) {
       expect(browser.isConnected()).toBe(false);
       await context.close().catch(() => {});
       const replayReply = proxy.watchWrite();
-      context = await launchProof(extension, profile, proxy); worker = await workerFor(context);
+      context = await launchProof(extension, profile, proxy);
+      // Crash restore can leave the MV3 worker dormant. Activate an untracked
+      // blank tab to deliver a real tabs.onActivated event before awaiting it.
+      await context.newPage();
+      worker = await workerFor(context);
       expect(await replayReply).toBe(503);
       await expect.poll(async () => (await outbox(worker, uid))?.queue[0]?.reason).toBe('server-status-503');
       expect((await outbox(worker, uid)).queue[0].command).toEqual(original.command);
