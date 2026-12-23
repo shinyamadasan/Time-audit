@@ -17,7 +17,9 @@ This Worker preserves TASK-009's five read tools, TASK-010's Brain Dump create a
 
 **Current release:** follow `docs/LEARNING_RELEASE_RUNBOOK.md` (learning tools on, Execution Review off; DECISIONS #70). It deploys the Function first, then this Worker. `TASK_040_RELEASE.md` is history: that release is done, do not repeat it.
 
-There is no default Worker. Every deploy names one variant:
+**Never run `npx wrangler deploy` yourself, with or without options.** It drops all six settings, so both users are cut off at once, and it takes the full Worker from `wrangler.jsonc`. To repair that, roll back to the previous version with `npx wrangler rollback <old version id>`.
+
+There is no default Worker. Every deploy names one variant. In a release or rollback, go through the runbook's steps: they prove the commit, run the tests and show the plan first. The commands in short:
 
 | Variant | Tools | Entry point | Use |
 | --- | --- | --- | --- |
@@ -34,7 +36,7 @@ There is no default Worker. Every deploy names one variant:
 | **Roll back before the ChatGPT reconnect** | `npx wrangler rollback <old version id>` |
 | **Roll back after the ChatGPT reconnect** | `npm run deploy -- --forward-fix --confirm` |
 
-Deploy only with this script (`scripts/deploy.mjs`), never a plain `wrangler deploy`: during the TASK-011 rollout a plain deploy deleted the plaintext bindings below and `--keep-vars` did not restore them. The script reads six settings from an untracked `.deploy-vars.json` (gitignored): `ACCESS_TEAM_DOMAIN`, `ACCESS_POLICY_AUD`, `CHRONASENSE_OWNER_SUBJECT`, `CHRONASENSE_SECOND_SUBJECT`, `CHRONASENSE_ACTION_API_URL` and `CHRONASENSE_WORKER_HMAC_KEY_ID`. `deploy-vars.example.json` shows the shape with placeholders, without the second subject, so the example alone is refused. The script refuses a missing, malformed, unexpected or secret entry, passes all six explicitly as `--var`, and prints the plan with every value redacted. `--confirm` or `--dry-run` without a variant, and two variants together, are refused. `--dry-run` compiles (`wrangler deploy --dry-run`, nothing uploaded). Wrangler itself can print the values, so never share the output of `--dry-run` or `--confirm`. After a real deploy, verify the six bindings on the new version and that `/authorize` renders. `CHRONASENSE_WORKER_HMAC_KEY_HEX` stays a Cloudflare secret (`wrangler secret put`), never in the vars file.
+Deploy only with this script (`scripts/deploy.mjs`), never a plain `wrangler deploy`: during the TASK-011 rollout a plain deploy deleted the plaintext bindings below and `--keep-vars` did not restore them. The script reads six settings from an untracked `.deploy-vars.json` (gitignored): `ACCESS_TEAM_DOMAIN`, `ACCESS_POLICY_AUD`, `CHRONASENSE_OWNER_SUBJECT`, `CHRONASENSE_SECOND_SUBJECT`, `CHRONASENSE_ACTION_API_URL` and `CHRONASENSE_WORKER_HMAC_KEY_ID`. `deploy-vars.example.json` shows the shape with placeholders, without the second subject, so the example alone is refused. The script refuses a missing, malformed, unexpected or secret entry, passes all six explicitly as `--var`, and prints the plan with every value redacted. It also refuses a `replace-with-…` placeholder as the second subject. A mistyped subject cannot be recognised: after every deploy, the second user must ask for today's plan and get their own. `--confirm` or `--dry-run` without a variant, both of them together, and two variants together are refused. `--dry-run` compiles (`wrangler deploy --dry-run`, nothing uploaded). Wrangler itself can print the values, so never share the output of `--dry-run` or `--confirm`. After a real deploy, verify the six bindings on the new version and that `/authorize` renders. `CHRONASENSE_WORKER_HMAC_KEY_HEX` stays a Cloudflare secret (`wrangler secret put`), never in the vars file.
 
 ### Learning-only Worker (Execution Review hidden; TASK-099)
 

@@ -13,13 +13,19 @@ it, because no Worker offers those tools. No database rules deploy is needed, an
 
 - **Function: only the gcloud source-only update of section 3.** Never deploy it with the Firebase CLI: that asks for every
   setting by hand, and an empty or wrong answer replaces the live value.
-- **Worker: only `npm run deploy -- <variant> --confirm`.** Never plain `wrangler deploy`: it removes settings.
+- **Worker: only `npm run deploy -- <variant> --confirm`.** **Never run `npx wrangler deploy` yourself.** It drops all six
+  settings, so both users are cut off at once, and it takes the full Worker instead of this one.
+
+**How the blocks work.** Paste one block at a time and read its result before the next. A failed step prints `STOP`, runs
+nothing after it and leaves the window open. After a `STOP`, do not paste the next block. Every run uses new folders, so
+leftovers of an earlier release are never used.
 
 ## 1. Before you start
 
 1. **Baseline check in ChatGPT.** Create one plan item and move it to another day, then delete it. If the move fails now,
    the cause is the rules released on 2026-12-23, not this release. Stop.
-2. The release commit is on `main`, reviewed, with green CI. Below it is `<release commit>`.
+2. The release commit is on `main`, reviewed, with green CI. Below it is `<release commit>`: always the full 40 characters,
+   copied from the approval.
 3. Save a checkpoint. Export the database (Firebase console → Realtime Database → Export JSON) to a place outside the repository.
 4. On the PC that deploys the Worker, `.deploy-vars.json` holds these **six** settings. Never print, share or commit the values:
    - `ACCESS_TEAM_DOMAIN`
@@ -30,20 +36,21 @@ it, because no Worker offers those tools. No database rules deploy is needed, an
    - `CHRONASENSE_WORKER_HMAC_KEY_ID`
 
    The seventh value, `CHRONASENSE_WORKER_HMAC_KEY_HEX`, is a Cloudflare secret. It stays there and never goes in this file.
-5. Note the live Worker version: `npx wrangler deployments list` in the Worker folder. Expected:
-   `b5152b9d-ca7f-4798-be39-405ba9d28c25` at 100%. If it differs, use the one shown and find out why.
 
 ## 2. Record the Function's rollback point and settings (read-only)
 
-Use Google Cloud Shell in the browser and keep the same window for sections 2 to 4. Paste this once:
+Use Google Cloud Shell in the browser. Paste this once per window. It only defines the helpers:
 
 ```bash
 P="--region=asia-southeast1 --project=time-audit-3c3da"
+REPO=https://github.com/shinyamadasan/Time-audit.git
+SRC= COMMIT= TA=
+stop() { echo "STOP: $1"; return 1; }
 
 # snap <file>: writes the live settings as names with short hashes. It never shows a value.
 snap() {
   rm -f "$1" "$1.tmp"
-  gcloud functions describe chronasenseActionApi --gen2 $P --format=json | python3 -c '
+  gcloud functions describe chronasenseActionApi $P --format="json(serviceConfig)" | python3 -c '
 import hashlib, json, sys
 c = json.load(sys.stdin)["serviceConfig"]
 env = c.get("environmentVariables") or {}
@@ -54,50 +61,116 @@ if not c.get("secretEnvironmentVariables"): sys.exit("STOP: the secret is missin
 for k in sorted(env): print("setting", k, h(env[k]))
 for k in sorted(c):
     if k not in ("environmentVariables", "revision"): print("config", k, h(c[k]))
-' > "$1.tmp" && mv "$1.tmp" "$1" && echo "Saved $(wc -l < "$1") lines to $1"
+' > "$1.tmp" && mv "$1.tmp" "$1" && echo "Saved $(wc -l < "$1") lines to $1" || stop "the live settings were not read"
 }
 
 # same: compares the two files. Only SAME SETTINGS is a pass.
 same() {
   if [ -s ~/before.txt ] && [ -s ~/after.txt ] && diff ~/before.txt ~/after.txt; then echo "SAME SETTINGS"
-  else echo "STOP: the settings differ or were not read"; fi
+  else stop "the settings differ or were not read"; fi
+}
+
+# serving: prints the one revision that serves 100%.
+serving() {
+  gcloud run services describe chronasenseactionapi $P --format="json(status.traffic)" | python3 -c '
+import json, sys
+t = [x for x in json.load(sys.stdin)["status"]["traffic"] if x.get("percent")]
+if len(t) != 1 or t[0]["percent"] != 100: sys.exit("STOP: the traffic is split")
+print(t[0]["revisionName"])'
+}
+
+# record: the rollback point and the settings, before anything changes.
+record() {
+  rm -f ~/before.txt ~/old-revision.txt
+  snap ~/before.txt && serving > ~/old-revision.txt && [ -s ~/old-revision.txt ] || { stop "nothing recorded, do not deploy"; return 1; }
+  cat ~/before.txt; echo "RECORDED. Old revision: $(cat ~/old-revision.txt)"
+}
+
+# prepare <full commit>: gets the approved source into a new folder. It deploys nothing.
+prepare() {
+  local d; SRC= COMMIT= TA=
+  [[ "$1" =~ ^[0-9a-f]{40}$ ]] || { stop "give the full 40-character commit"; return 1; }
+  d=$(mktemp -d) && git clone -q "$REPO" "$d/ta" && git -C "$d/ta" checkout -q --detach "$1" &&
+    [ "$(git -C "$d/ta" rev-parse HEAD)" = "$1" ] || { stop "commit $1 was not checked out"; return 1; }
+  git -C "$d/ta" merge-base --is-ancestor "$1" origin/main || { stop "this commit is not on main"; return 1; }
+  (cd "$d/ta" && node scripts/functions-shared.mjs) || { stop "the shared files do not match"; return 1; }
+  mkdir "$d/fn" && git -C "$d/ta" archive -o "$d/fn.tar" "$1" functions && tar -xf "$d/fn.tar" -C "$d/fn" ||
+    { stop "the source was not unpacked"; return 1; }
+  TA=$d/ta COMMIT=$1 SRC=$d/fn/functions
+  git -C "$TA" log -1 --format='PREPARED %H%n  %cs %s'
+}
+
+# ready: proves that the folder to upload is the prepared commit, and that the live settings are still the recorded ones.
+ready() {
+  [ -n "$SRC" ] && [ "$(git -C "$TA" rev-parse HEAD)" = "$COMMIT" ] && [ -z "$(git -C "$TA" status --porcelain --ignored)" ] &&
+    [ -s "$SRC/index.js" ] && diff -rq "$TA/functions" "$SRC" || { stop "no proven source: run prepare again"; return 1; }
+  [ -s ~/before.txt ] && [ -s ~/old-revision.txt ] || { stop "nothing recorded: run record first"; return 1; }
+  snap ~/now.txt && diff ~/before.txt ~/now.txt || { stop "the live settings changed since record"; return 1; }
+  echo "READY: uploading $COMMIT"
+}
+
+# live: downloads the source that is live and compares it with the prepared commit. It changes nothing.
+live() {
+  local d zip new now
+  [ -n "$SRC" ] || { stop "run prepare first"; return 1; }
+  d=$(mktemp -d) && now=$(serving) && new=$(gcloud functions describe chronasenseActionApi $P --format="value(serviceConfig.revision)") &&
+    zip=$(gcloud functions describe chronasenseActionApi $P --format="value[separator='/'](buildConfig.source.storageSource.bucket,buildConfig.source.storageSource.object)") &&
+    [ -n "$new" ] && [ -n "$zip" ] && gcloud storage cp "gs://$zip" "$d/live.archive" && python3 -c '
+import sys, tarfile, zipfile
+f, to = sys.argv[1:]
+(zipfile.ZipFile(f) if zipfile.is_zipfile(f) else tarfile.open(f)).extractall(to)' "$d/live.archive" "$d/live" ||
+    { stop "NOT READ: could not read what is live"; return 1; }
+  diff -rq "$SRC" "$d/live" || { stop "WRONG SOURCE: the newest deploy is not commit $COMMIT"; return 1; }
+  [ "$now" = "$new" ] || { stop "NOT SERVING: $new has the right source, but $now serves"; return 1; }
+  [ "$now" != "$(cat ~/old-revision.txt)" ] || { stop "NOT SERVING: the old revision still serves"; return 1; }
+  echo "LIVE: $now serves 100% from commit $COMMIT"
 }
 ```
 
 Then:
 
 ```bash
-gcloud run services describe chronasenseactionapi $P --format="yaml(status.traffic)"
-snap ~/before.txt
-cat ~/before.txt
+record
 ```
 
-- Write down the revision that serves 100%. Expected: `chronasenseactionapi-00012-rug`. Below it is `<old revision>`.
-- `snap` must say `Saved`. If it prints `STOP` or an error, do not deploy.
-- If the traffic is pinned to a revision after an earlier rollback, a new deploy will not receive it. See section 7.
+- It must end with `RECORDED`. Otherwise do not deploy.
+- Write down the old revision. Expected: `chronasenseactionapi-00012-rug`. If it differs, find out why first.
+- If the traffic is pinned after an earlier rollback, a new deploy will not receive it. See section 7.
 
 ## 3. Deploy the Function (gcloud, source only)
 
+**Prepare.** This deploys nothing:
+
 ```bash
-git clone https://github.com/shinyamadasan/Time-audit.git ~/ta && cd ~/ta
-git checkout <release commit>
-node scripts/functions-shared.mjs          # must say it matches
-mkdir ~/fn && git archive HEAD functions | tar -x -C ~/fn
-gcloud functions deploy chronasenseActionApi --gen2 $P --source ~/fn/functions
+prepare <release commit>
 ```
 
+It must end with `PREPARED`, the full commit and its title. Compare both with the approval. It stops at a mistyped or short
+commit, a commit that is not on `main`, a failed download and a source that fails its own check.
+
+**Deploy.** Paste this only after `PREPARED` showed the approved commit:
+
+```bash
+ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"
+```
+
+- `ready` checks the folder and the live settings once more. If it stops, nothing is uploaded.
 - **Add no other flag.** Flags that set or clear environment variables or secrets change the live settings.
 - If gcloud asks for a runtime, trigger, entry point or any other setting, stop. Do not guess.
-- If `mkdir` says the folder exists, use a new folder name, so that no old file is uploaded.
 
 ## 4. Verify the Function
 
-1. **The live settings are unchanged:**
+1. **The approved source is live:**
+   ```bash
+   live
+   ```
+   It must end with `LIVE:`, a new revision and the release commit. `WRONG SOURCE`: roll back (section 7). `NOT SERVING`: the
+   traffic is pinned, see section 7. `NOT READ`: do not go on to the Worker until this check has worked.
+2. **The live settings are unchanged:**
    ```bash
    snap ~/after.txt && same
    ```
    It must end with `SAME SETTINGS`. Anything else: roll back (section 7).
-2. The new revision serves 100%: `gcloud run services describe chronasenseactionapi $P --format="yaml(status.traffic)"`.
 3. An unsigned request is refused:
    ```bash
    curl -s -w "\n%{http_code}\n" -X POST -H 'content-type: application/json' -d '{}' https://asia-southeast1-time-audit-3c3da.cloudfunctions.net/chronasenseActionApi/v1/query
@@ -106,31 +179,97 @@ gcloud functions deploy chronasenseActionApi --gen2 $P --source ~/fn/functions
 4. In ChatGPT, on the existing connection, ask for today's plan. It must answer as before. The second user does the same
    from their own account.
 
+In a new window, paste the helpers again and run `prepare <release commit>` before `live`.
+
 You can stop here for a day. The old Worker works with the new Function. One change is active at once: after a plan change
 from ChatGPT, the partner's view of today's plan is refreshed (TASK-067).
 
 ## 5. Deploy the learning-only Worker
 
-In `workers/chronasense-conversational-bridge`, on the same `<release commit>`:
+Use **Git Bash** on the PC that has `.deploy-vars.json`. The Worker is built from a new copy of the approved commit, not from
+a folder someone works in.
+
+**5.1 Helpers.** Paste this once per window. It only defines them:
 
 ```bash
-npm ci && npm test
-npm run deploy -- --learning-only             # plan only: runs nothing
-npm run deploy -- --learning-only --confirm   # the deploy
+REPO=https://github.com/shinyamadasan/Time-audit.git
+W= WCOMMIT= WVARIANT= VARS=
+stop() { echo "STOP: $1"; return 1; }
+
+# worker_here: goes to the prepared Worker folder.
+worker_here() { [ -n "$W" ] && cd "$W" || { stop "run worker_prepare first"; return 1; }; }
+
+# worker_prepare <full commit> <variant> <settings file>: gets, tests and compiles the approved Worker. It deploys nothing.
+worker_prepare() {
+  local d w; W= WCOMMIT= WVARIANT= VARS=
+  [[ "$1" =~ ^[0-9a-f]{40}$ ]] || { stop "give the full 40-character commit"; return 1; }
+  [ -s "$3" ] || { stop "give the variant and the settings file"; return 1; }
+  d=$(mktemp -d) && git clone -q "$REPO" "$d/ta" && git -C "$d/ta" checkout -q --detach "$1" &&
+    [ "$(git -C "$d/ta" rev-parse HEAD)" = "$1" ] || { stop "commit $1 was not checked out"; return 1; }
+  git -C "$d/ta" merge-base --is-ancestor "$1" origin/main || { stop "this commit is not on main"; return 1; }
+  w=$d/ta/workers/chronasense-conversational-bridge
+  (cd "$w" && npm ci && npm test) || { stop "the install or the tests failed"; return 1; }
+  (cd "$w" && npm run deploy -- "$2" --vars "$3" --dry-run) || { stop "the plan or the compile check failed"; return 1; }
+  W=$w WCOMMIT=$1 WVARIANT=$2 VARS=$3
+  git -C "$W" log -1 --format='PREPARED %H%n  %cs %s'
+}
+
+# worker_ready <variant>: the folder is still the approved commit, unchanged, and was prepared for this variant.
+worker_ready() {
+  worker_here || return 1
+  [ "$1" = "$WVARIANT" ] || { stop "prepared for $WVARIANT, not $1"; return 1; }
+  [ "$(git rev-parse HEAD)" = "$WCOMMIT" ] && [ -z "$(git status --porcelain)" ] || { stop "the folder changed: run worker_prepare again"; return 1; }
+  echo "READY: $WVARIANT from $WCOMMIT"
+}
 ```
 
-- The plan must start with `wrangler deploy src/learning-only.js`, list the six `--var` names and say
-  `Variant: LEARNING-ONLY Worker`. Otherwise stop.
-- Copy the commands exactly. Without the `--` in the middle, the script refuses.
+**5.2 Prepare, test and compile.** This includes `npm run deploy -- --learning-only --dry-run`, which uploads nothing. Write the
+settings file as a full path with forward slashes, such as `"C:/folder/.deploy-vars.json"`:
+
+```bash
+worker_prepare <release commit> --learning-only "<settings file>"
+```
+
+It must end with `PREPARED` and the approved commit.
+
+**5.3 Note the live version.** This is the rollback target:
+
+```bash
+worker_here && npx wrangler deployments list
+```
+
+Expected: `b5152b9d-ca7f-4798-be39-405ba9d28c25` at 100%. If it differs, write down the one shown and find out why first.
+
+**5.4 Read the plan.** It runs nothing:
+
+```bash
+worker_ready --learning-only && npm run deploy -- --learning-only --vars "$VARS"
+```
+
+It must start with `wrangler deploy src/learning-only.js`, list the six `--var` names and say
+`Variant: LEARNING-ONLY Worker`. Otherwise stop.
+
+**5.5 Deploy.** Paste this only after you have read the plan:
+
+```bash
+worker_ready --learning-only && npm run deploy -- --learning-only --vars "$VARS" --confirm
+```
+
 - There is no default Worker: `--confirm` without a variant is refused. `--full` turns Execution Review **on**; do not use it.
 - Wrangler can print setting values. Do not paste its output anywhere.
 
-Verify before anyone reconnects:
+**5.6 Verify before anyone reconnects:**
 
-1. `npx wrangler deployments list`: the new version is at 100%. Its message starts with `learning-only:`.
+1. `worker_here && npx wrangler deployments list`: the version that the deploy printed is at 100%. Its message starts with
+   `learning-only:`.
 2. Cloudflare dashboard: 8 bindings (the six settings, the secret and `OAUTH_KV`).
 3. `<worker>/.well-known/oauth-authorization-server` lists `chronasense:learning.write`. `/mcp` without a login returns 401.
-4. In ChatGPT, on the old connection, today's plan still works.
+4. In ChatGPT, on the old connection, the owner asks for today's plan and gets their own.
+5. **The second user asks for today's plan too,** from their own account on their old connection, and gets **their own** plan. A mistyped
+   `CHRONASENSE_SECOND_SUBJECT` passes the script and still shows 8 bindings, so **this is the only check that finds it**.
+
+**If check 4 or 5 fails, or the second user cannot check now: nobody reconnects.** On a failure, roll back at once with the "before" row
+of section 7, and have both users ask for today's plan again. Then correct the settings file and start again at 5.2.
 
 ## 6. Reconnect ChatGPT once, then test
 
@@ -148,37 +287,77 @@ The permission page may also mention `chronasense:review.write`. It has no effec
 
 If both parts must go back, do the Worker first. No data needs to be undone: saved learning plans and sessions stay valid.
 
-| Part | When | Command |
+| Part | When | What to do |
 |---|---|---|
-| Worker | **Before** the ChatGPT reconnect | `npx wrangler rollback b5152b9d-ca7f-4798-be39-405ba9d28c25` (or the version noted in 1.5) |
-| Worker | **After** the ChatGPT reconnect | `npm run deploy -- --forward-fix`, check that it says `Variant: FORWARD-FIX Worker`, then `npm run deploy -- --forward-fix --confirm` |
-| Function | Any time | `gcloud run services update-traffic chronasenseactionapi $P --to-revisions=<old revision>=100` |
+| Worker | **Before** the ChatGPT reconnect | Block A: back to the version noted in 5.3 |
+| Worker | **After** the ChatGPT reconnect | Block B: the forward-fix Worker |
+| Function | Any time | Block C: traffic back to the old revision |
 
 **Which Worker row applies.** "After" starts when **either** user has approved a permission page of the new Worker, from any app. If you are
 not sure, use the "after" row: it is safe in both cases. The old Worker refuses every call from a connection that holds a
 permission it does not know, so all ChatGPT tools would fail until another reconnect. The forward-fix Worker keeps the 11
 original tools working without a reconnect. It hides the learning tools.
 
-After a Worker rollback, check the 8 bindings, that `/authorize` opens, and that today's plan works for both users.
+Blocks A and B need the window of section 5. In a new window, paste the helpers of 5.1 and run the `worker_prepare` line of block B first.
 
-**Function rollback.** It moves traffic to the old revision, which keeps the code and settings it had. Nothing is rebuilt.
+**Block A.** Expected version: `b5152b9d-ca7f-4798-be39-405ba9d28c25`. Use the one noted in 5.3:
 
-1. Keep `~/before.txt` from section 2. In a new Cloud Shell window, paste the first block of section 2 again.
-2. Run the command from the table.
-3. Run `snap ~/after.txt && same`. This compares the newest stored settings with those from before the release. The line
-   `allTrafficOnLatestRevision` may differ, because the traffic is now pinned. If a `setting` line differs or is missing,
+```bash
+worker_here && npx wrangler rollback <old version>
+```
+
+**Block B.** Three steps, each on its own. The settings file must be right, also the second subject. First:
+
+```bash
+worker_prepare <release commit> --forward-fix "<settings file>"
+```
+
+After `PREPARED`, read the plan. It must say `Variant: FORWARD-FIX Worker`:
+
+```bash
+worker_ready --forward-fix && npm run deploy -- --forward-fix --vars "$VARS"
+```
+
+Then deploy:
+
+```bash
+worker_ready --forward-fix && npm run deploy -- --forward-fix --vars "$VARS" --confirm
+```
+
+After either Worker rollback, check the 8 bindings, that `/authorize` opens, and that **both** users get their own plan for today.
+
+**Block C, the Function.** It moves traffic to the old revision, which keeps the code and settings it had. Nothing is
+rebuilt. In a new Cloud Shell window, paste the helpers of section 2 first. Do **not** run `record` again: it would replace the
+notes from before the release.
+
+```bash
+[ -s ~/old-revision.txt ] && gcloud run services update-traffic chronasenseactionapi $P --to-revisions="$(cat ~/old-revision.txt)=100"
+```
+
+1. Run `serving`. It must print the old revision.
+2. Run `snap ~/after.txt && same`. This compares the newest stored settings with those from before the release. The line
+   `allTrafficOnLatestRevision` may differ, because the traffic is now pinned; `same` then prints `STOP`, and if that is the
+   only line shown, all is well. If a `setting` line differs or is missing,
    the release damaged that setting. The old revision still works with its own copy, but **do not deploy again** until the
    setting is restored: a source-only deploy copies the newest settings, not the old revision's.
-4. Repeat checks 2 to 4 of section 4, now with the old revision at 100%.
+3. Repeat checks 3 and 4 of section 4.
 
-The traffic stays pinned, also for later deploys. Before the next deploy, and only when the newest revision is good, run
-`gcloud run services update-traffic chronasenseactionapi $P --to-latest`. If the newest revision is the faulty one, deploy
-the corrected source first (sections 2 to 4), then run `--to-latest` and check again.
+**Deploying a corrected Function afterwards.** The traffic stays pinned to the old revision, so the correction does not serve until you say so.
 
-If the old revision is gone, repeat sections 2 to 4 with the commit it was built from (`ce24092` for `00012-rug`).
+1. Start again at section 2 with the corrected commit: `record`, `prepare`, then the deploy line.
+2. Run `live`. It must stop with `NOT SERVING: <new revision> has the right source`. `WRONG SOURCE` or `NOT READ`: do not go on.
+3. Run `snap ~/after.txt && same`. It must say `SAME SETTINGS`.
+4. Let the newest revision serve, then check that it does:
+   ```bash
+   gcloud run services update-traffic chronasenseactionapi $P --to-latest && live
+   ```
+   It must end with `LIVE:`. Then do checks 3 and 4 of section 4.
+
+**If the old revision is gone,** repeat sections 2 to 4 with the commit it was built from. For `00012-rug` that is
+`ce24092f4037cbacd9e2cf79a7465638bb8ef2ec`.
 
 ## 8. Turning Execution Review on later
 
-It needs a new, explicit owner decision. Then follow `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md`; its Worker command is
-`npm run deploy -- --full --confirm`. To turn it off again and keep learning: `npm run deploy -- --learning-only --confirm`.
+It needs a new, explicit owner decision. Then follow `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md`; its Worker variant is
+`--full`. To turn it off again and keep learning, repeat section 5 with `--learning-only`.
 Neither needs a reconnect for the tools that already work.

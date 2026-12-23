@@ -6169,3 +6169,15 @@ local:
 - The runbook's settings check ran against a fake gcloud: same settings pass; a changed or blank setting, a failed read and a missing file stop.
 untested: any real deploy, `--confirm`, gcloud, live settings, the live Worker, ChatGPT. CI does not bundle the learning-only entry point.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/BUILD_EVIDENCE.md
+
+## TASK-099 round 2 · 2026-12-23 · Fixes from the independent review (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- Runbook blocks, taken word for word and pasted without heeding any STOP, against a fake gcloud, npm install and wrangler: 33/33 cases. Clean
+  first run, second run with leftovers (same and new window), mistyped, short and off-main commit, failed clone, failed tests, failed
+  shared-files check, setting lost before and by the deploy, wrong upload, rollbacks and the corrected deploy. Wrong or old source was never
+  uploaded by a block, and the window stayed open. With three guards removed one at a time, a case fails each time.
+- Worker 139/139 (137 before), also in a new clone. Functions 418/418. The two new script guards: a test fails without each.
+- `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches.
+untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings. That `live` can read the uploaded source rests on Google's API reference.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round2/

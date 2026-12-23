@@ -7626,3 +7626,18 @@ note: the acceptance text "no request gets the review body cap" is built as "no 
   same 60 KiB cap (TASK-089), because one session may be 40 KiB.
 tests: see TEST_REPORT.md "TASK-099". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (it decides what a production deploy turns on).
+
+## TASK-099 round 2 · 2026-12-23 · Fixes from the independent review (built by Claude, claude2)
+changed:
+  - M1 docs/LEARNING_RELEASE_RUNBOOK.md: pasted blocks stop at the first failure and leave the window open. Every run uses new folders. `prepare`
+    needs the full commit, on main; `ready` proves the folder to upload and the recorded settings right before gcloud; `live` downloads the live
+    source and compares it. The Worker is built from its own copy of the commit: tests and `--dry-run` first, then the plan, then `--confirm`
+    in its own block. The rollbacks and the corrected-source path use the same steps.
+  - M1 docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md: the Function, Worker, rules, rollback and forward-fix commands got the same protection.
+  - M2 runbook 5.6: both users ask for today's plan before anyone reconnects; roll back if either fails. Also in the Execution Review runbook.
+  - scripts/deploy.mjs: `--dry-run` with `--confirm` is refused; a `replace-with-` placeholder as the second subject is refused. +2 tests. The old
+    test case for both flags without a variant moved to the new test, because it now gets the clearer message.
+  - README and runbook: never run a bare `npx wrangler deploy`. TASK_029_HANDOFF.md R1: pointer to the current way to remove the second user.
+unchanged: functions/, rules, app, www/, wrangler.jsonc, package files, CI, tool lists. Follow-up, not here: bundling the new entry point in CI.
+tests: see TEST_REPORT.md "TASK-099 round 2". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.

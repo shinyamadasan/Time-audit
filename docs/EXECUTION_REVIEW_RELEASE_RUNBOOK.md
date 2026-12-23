@@ -94,7 +94,9 @@ only after all of them pass.
 
 1. From a clean checkout of the **merged head** (the commit whose served `accounting-capability.js` carries the
    matching pin): `node scripts/verify-installed-rules.mjs precheck --rules firebase.rules.json` (hash = capability).
-2. `firebase deploy --only database --project time-audit-3c3da`. Rules only: never drop or widen `--only database`, because
+2. As one line, in that checkout, so that a wrong commit, a changed file or a failed precheck stops it:
+   `[ "$(git rev-parse HEAD)" = "<merged head, 40 characters>" ] && [ -z "$(git status --porcelain)" ] && node scripts/verify-installed-rules.mjs precheck --rules firebase.rules.json && firebase deploy --only database --project time-audit-3c3da`.
+   Rules only: never drop or widen `--only database`, because
    that would also deploy the Functions and can wipe their live settings.
 3. Read back the installed rules (console by default; the REST GET `/.settings/rules.json` only under the separate
    explicit owner credential authorization of step 1.1, never printed) and compare them canonically with `firebase.rules.json`. The diff from the saved previous rules
@@ -111,21 +113,29 @@ only after all of them pass.
 3. Otherwise use the **gcloud source-only update**, never the Firebase CLI. The CLI asks for every setting by hand and can
    replace live values with empty ones. Follow `docs/LEARNING_RELEASE_RUNBOOK.md` sections 2 to 4 with the merged head as
    `<release commit>`:
-   - before: `snap ~/before.txt` (the live settings, as names and hashes);
-   - deploy, with no other flag: `gcloud functions deploy chronasenseActionApi --gen2 --region=asia-southeast1 --project=time-audit-3c3da --source ~/fn/functions`;
-   - after: `snap ~/after.txt && same` must end with `SAME SETTINGS`.
+   - paste its helpers, then `record` (the live settings as names and hashes, and the rollback revision);
+   - `prepare <release commit>`: must end with `PREPARED` and the approved commit;
+   - on its own, with no other flag: `ready && gcloud functions deploy chronasenseActionApi --gen2 $P --source "$SRC"`;
+   - after: `live` must end with `LIVE:` and the approved commit, and `snap ~/after.txt && same` with `SAME SETTINGS`.
+   Without those helpers the line stops before gcloud runs. Never type the deploy command without `ready`.
 4. Smoke (read-only): the new revision serves 100%; an unauthenticated request returns 401 without `config-invalid` in the
    text, not 5xx. If auth or permission fails, do **not** retry with other credentials: stop before the
    Worker (the rules are inert; the release is "rules only").
 
 ## 6. Worker: deploy last (tools appear only now)
 
-1. `cd workers/chronasense-conversational-bridge && npm ci && npm test && npm run check:bundle`.
-2. `npm run deploy -- --full`: checks `.deploy-vars.json` and prints the redacted plan. It must say
-   `Variant: full Worker (21 tools: Execution Review ON)` and list six `--var` names. Then
-   `npm run deploy -- --full --confirm` (owner-authorized production action). Never a plain `wrangler deploy`. There is no
-   default variant: `--confirm` alone is refused.
-3. Read back: the new version is active at 100 %, all 8 bindings present (the six settings, the secret, `OAUTH_KV`);
+Use the helpers and the steps of `docs/LEARNING_RELEASE_RUNBOOK.md` section 5, with `--full` as the variant. Paste one line
+at a time; after a `STOP`, do not go on. Never run `npx wrangler deploy` yourself: it drops all six settings and cuts off both users.
+
+1. `worker_prepare <merged head> --full "<settings file>"`: a new copy of the commit, its tests and a compile check. It must end
+   with `PREPARED` and the approved commit. Then note the live version: `worker_here && npx wrangler deployments list`.
+2. Read the plan: `worker_ready --full && npm run deploy -- --full --vars "$VARS"`. It must say
+   `Variant: full Worker (21 tools: Execution Review ON)` and list six `--var` names.
+3. Only then, on its own (owner-authorized production action):
+   `worker_ready --full && npm run deploy -- --full --vars "$VARS" --confirm`.
+4. Before the reconnect, **both** users ask for today's plan from their own account and get their own. If either fails, roll
+   back at once: only this check finds a mistyped second subject.
+5. Read back: the new version is active at 100 %, all 8 bindings present (the six settings, the secret, `OAUTH_KV`);
    `/authorize` renders; `HMAC_KEY_HEX` still a secret.
 
 ## 7. ChatGPT: one explicit reconnect for `chronasense:review.write`
@@ -160,9 +170,9 @@ The existing connector grant lacks the new scope. Reads keep working; the first 
 | Layer | Trigger | Action | Data |
 |---|---|---|---|
 | ChatGPT | Only together with a Worker rollback to the previous version after step 7 | **Required then, not optional:** the owner reconnects the connector once more. The rolled-back metadata no longer advertises `chronasense:review.write`, so the fresh authorization requests only known scopes. Before step 7 nothing is needed here. | — |
-| Worker, review-only defect | A review tool misbehaving; existing tools fine | **Preferred: a Worker that hides the review tools** but still accepts `chronasense:review.write`. No reconnect, no outage of existing tools. To keep learning: `npm run deploy -- --learning-only --confirm`. To hide learning too: `npm run deploy -- --forward-fix --confirm` (sec. 9.1). | Stored reviews untouched. |
-| Worker, full rollback | Tool errors, 5xx, wrong bindings, existing tools broken | **After step 7: `npm run deploy -- --forward-fix --confirm`** (sec. 9.1), the safe choice for any grant. **Before step 7:** `npx wrangler rollback <previous version id>` (or `wrangler versions deploy <id>@100%`); verify bindings and `/authorize`. That removes the review tools and the existing tools work as before. **Why not after step 7:** a previous Worker from before the review and learning tools (`b5152b9d` or older) refuses *every* call whose grant holds a scope it does not know (`requireContext`: any scope outside its `KNOWN_SCOPES` → `insufficient_scope`), and its `/authorize` refuses a request naming `review.write`. So `get_today`, `get_plan`, `brain_dump_add`, `plan_*` and every other tool fail until the owner reconnects without that scope (ChatGPT row). The refresh token keeps the old scope set, so waiting does not help. The stale grant and its tokens stay in `OAUTH_KV`; delete that subject's old `grant:<sub>:*` / `token:<sub>:*` records per the Worker README (list first, never the other subject's keys). Reproduced in review-078 (`worker-rollback-probe.log`). | Stored reviews untouched. |
-| Functions | 5xx, unhealthy, wrong answers, settings changed | Move traffic back to the revision recorded in P7: `gcloud run services update-traffic chronasenseactionapi --region=asia-southeast1 --project=time-audit-3c3da --to-revisions=<old revision>=100`, then `snap ~/after.txt && same` and the other checks of `docs/LEARNING_RELEASE_RUNBOOK.md` sec. 7. If that revision is gone: the source-only update of step 5 from the previous deploy commit, with the same before and after check. Never the Firebase CLI. If the previous revision predates them, review kinds disappear (`INVALID_INPUT` unknown kind). | Stored reviews untouched. |
+| Worker, review-only defect | A review tool misbehaving; existing tools fine | **Preferred: a Worker that hides the review tools** but still accepts `chronasense:review.write`. No reconnect, no outage of existing tools. To keep learning: the three steps of sec. 9.1 with `--learning-only`. To hide learning too: the same with `--forward-fix`. | Stored reviews untouched. |
+| Worker, full rollback | Tool errors, 5xx, wrong bindings, existing tools broken | **After step 7: the forward-fix Worker** (sec. 9.1), the safe choice for any grant. **Before step 7:** `worker_here && npx wrangler rollback <previous version id>`; verify bindings, `/authorize` and that both users get their own plan. That removes the review tools and the existing tools work as before. **Why not after step 7:** a previous Worker from before the review and learning tools (`b5152b9d` or older) refuses *every* call whose grant holds a scope it does not know (`requireContext`: any scope outside its `KNOWN_SCOPES` → `insufficient_scope`), and its `/authorize` refuses a request naming `review.write`. So `get_today`, `get_plan`, `brain_dump_add`, `plan_*` and every other tool fail until the owner reconnects without that scope (ChatGPT row). The refresh token keeps the old scope set, so waiting does not help. The stale grant and its tokens stay in `OAUTH_KV`; delete that subject's old `grant:<sub>:*` / `token:<sub>:*` records per the Worker README (list first, never the other subject's keys). Reproduced in review-078 (`worker-rollback-probe.log`). | Stored reviews untouched. |
+| Functions | 5xx, unhealthy, wrong answers, settings changed | Move traffic back to the recorded revision: `docs/LEARNING_RELEASE_RUNBOOK.md` sec. 7, block C, with its checks. If that revision is gone: step 5 again with the previous deploy commit (`record`, `prepare`, `ready`, `live`). A corrected version: "Deploying a corrected Function afterwards" in the same section. Never the Firebase CLI. If the previous revision predates them, review kinds disappear (`INVALID_INPUT` unknown kind). | Stored reviews untouched. |
 | Rules | A rules defect affecting existing paths (should be impossible: additive) | Preferred: leave the review node (inert without the Worker/Function). Otherwise redeploy the saved rules (step 1.1). Note the served `accounting-capability.js` then names rules that are not installed: tooling (`verify-installed-rules`, packaged spec) will report the mismatch until the web is reverted too; the app is unaffected (never compared at runtime). | Data under `executionReviews` is retained either way. |
 | Web | Served bytes differ, Pages/CI failure, startup regression | `git revert` of the merge (no force) + push; verify served bytes. Only the capability constant changes back. If the rules stay installed, revert the rules too or accept the tooling mismatch above. | No app data involved. |
 
@@ -175,8 +185,8 @@ tools left out of `tools/list` / `tools/call` (unknown tool), while `chronasense
 `[read, plan.write, review.write]`; no review tool is listed or callable; `/authorize` with `review.write` still renders
 consent. **The forward-fix deploy command is `npm run deploy -- --forward-fix --confirm`** (the same deploy script plus
 `--forward-fix`, after the `--`). `npm run deploy -- --full --confirm` deploys the **full** Worker and
-is only the return path (step 4); `--confirm` without a variant is refused. Always run the plan step first (`npm run deploy -- --forward-fix`), check it prints
-`Variant: FORWARD-FIX Worker`, then copy the confirm command exactly from step 2. The script refuses any other argument,
+is only the return path (step 4); `--confirm` without a variant is refused. In a release or rollback, always go through the steps
+below: they prove the commit, run the tests and show the plan before the confirm command. The script refuses any other argument,
 and refuses flags npm swallowed when the `--` is left out, before it reads the vars file or runs wrangler. Existing
 grants keep working, so no reconnect is needed, and the review tools return later by redeploying the full Worker.
 
@@ -189,18 +199,21 @@ every existing tool on both variants, and the 8 KiB body cap for every request o
 needs its own scope on either variant: with `[read, plan.write, review.write]` it gets the usual step-up challenge, and
 with `brain-dump.write` added it succeeds. CI bundles both variants (`check:bundle`, `check:bundle:forward-fix`).
 
-Commands, from `workers/chronasense-conversational-bridge` at the forward-fix branch (or a main that contains it), with
-the same `.deploy-vars.json` as every Worker deploy:
+Commands, from a `main` commit that contains the forward-fix, with
+the same `.deploy-vars.json` as every Worker deploy. Use the helpers of `docs/LEARNING_RELEASE_RUNBOOK.md` sec. 5.1, one line at a time.
+To keep the learning tools, use `--learning-only` in place of `--forward-fix` in each line:
 
-1. Plan (redacted, runs nothing) — always first: `npm run deploy -- --forward-fix`. The plan line must start
+0. `worker_prepare <merged head> --forward-fix "<settings file>"`: must end with `PREPARED` and the approved commit.
+1. Plan (redacted, runs nothing) — always before step 2:
+   `worker_ready --forward-fix && npm run deploy -- --forward-fix --vars "$VARS"`. The plan line must start
    `wrangler deploy src/forward-fix.js` and print `Variant: FORWARD-FIX Worker`. If it prints another variant
    or `Refusing to deploy`, stop and fix the command; do not go on to step 2.
-2. **Deploy (owner-authorized production action):** `npm run deploy -- --forward-fix --confirm`, copied exactly (the
-   `--` and both flags). The new version carries
+2. **Deploy (owner-authorized production action):**
+   `worker_ready --forward-fix && npm run deploy -- --forward-fix --vars "$VARS" --confirm`, copied exactly. The new version carries
    the message `forward-fix: execution review tools hidden (runbook 9.1)`.
 3. Verify (read-only): the plaintext bindings on the new version, `/authorize` renders, `tools/list` holds the 11
    existing tools and no review or learning tool, and one existing read (for example `get_today`) succeeds without a reconnect.
-4. **Return to the full Worker** once the review defect is fixed: `npm run deploy -- --full --confirm` from the
+4. **Return to the full Worker** once the review defect is fixed: section 6 from the
    fixed head; verify the five review tools are listed again. No reconnect either way.
 
 Automatic stop triggers at any step: a served file differs from the merged head; a 5xx from the Function smoke; a

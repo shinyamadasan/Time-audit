@@ -57,10 +57,29 @@ test('argvProblem: only --vars <file>, --dry-run, --confirm and the three varian
 test('TASK-099: --confirm and --dry-run need a variant, and the message names the three choices', () => {
   assert.deepEqual(VARIANT_FLAGS, ['--learning-only', '--forward-fix', '--full']);
   for (const flag of VARIANT_FLAGS) assert.ok(VARIANT_CHOICES.includes(flag), flag);
-  for (const [argv, action] of [[['--confirm'], '--confirm'], [['--dry-run'], '--dry-run'], [['--vars', 'v.json', '--confirm'], '--confirm'],
-    [['--confirm', '--dry-run'], '--confirm']]) {
+  for (const [argv, action] of [[['--confirm'], '--confirm'], [['--dry-run'], '--dry-run'], [['--vars', 'v.json', '--confirm'], '--confirm']]) {
     assert.equal(argvProblem(argv, {}), `Refusing to deploy: ${action} needs a Worker variant. Choose one: ${VARIANT_CHOICES}.`, JSON.stringify(argv));
   }
+});
+
+test('TASK-099: --dry-run together with --confirm is refused, in any order, with or without a variant', () => {
+  for (const variant of [[], ...VARIANT_FLAGS.map(flag => [flag])]) for (const actions of [['--dry-run', '--confirm'], ['--confirm', '--dry-run']]) {
+    for (const argv of [[...variant, ...actions], [...actions, ...variant], [actions[0], ...variant, '--vars', 'v.json', actions[1]]]) {
+      assert.equal(argvProblem(argv, {}), 'Refusing to deploy: --dry-run and --confirm contradict each other. Use one of them.', JSON.stringify(argv));
+    }
+  }
+});
+
+test('TASK-099: a replace-with- placeholder as the second subject is refused for every variant and action, and not shown', () => {
+  for (const value of ['replace-with-second-sub', 'replace-with-', 'REPLACE-WITH-verified-access-sub']) {
+    for (const flag of VARIANT_FLAGS) for (const action of [[], ['--dry-run'], ['--confirm']]) {
+      const plan = deployPlan([flag, ...action], { ...sixVars, CHRONASENSE_SECOND_SUBJECT: value });
+      assert.deepEqual(Object.keys(plan), ['refused'], `${flag} ${action} ${value}`);
+      assert.match(plan.refused, /^Refusing to deploy: CHRONASENSE_SECOND_SUBJECT is still a placeholder\. .*second user's access/);
+      assert.ok(!plan.refused.includes(value));
+    }
+  }
+  assert.ok(deployPlan(['--learning-only'], { ...sixVars, CHRONASENSE_SECOND_SUBJECT: 'sub-replace-with-x' }).args, 'only a leading placeholder');
 });
 
 test('TASK-099: two variants together are refused, in any order and with any action', () => {

@@ -23,7 +23,7 @@
 //   node scripts/deploy.mjs [--vars <file>] <variant>              # validate + print the redacted plan
 //   node scripts/deploy.mjs [--vars <file>] <variant> --dry-run    # also `wrangler deploy --dry-run` (compile only)
 //   node scripts/deploy.mjs [--vars <file>] <variant> --confirm    # deploy (owner-authorized production action)
-// There is no default variant (TASK-099): --confirm or --dry-run without one, two variants together and any other
+// There is no default variant (TASK-099): --confirm or --dry-run without one, both of them, two variants together and any other
 // argument are refused (exit 2) before anything is read or run. Through npm, put `--` first:
 // `npm run deploy -- --learning-only`; without it npm swallows the flags, and the script refuses that too.
 // Every variant takes the same vars and the same gate, and chronasense:review.write stays accepted in all of them.
@@ -140,14 +140,20 @@ export function argvProblem(argv, env = {}) {
   }
   const variants = VARIANT_FLAGS.filter(flag => argv.includes(flag));
   if (variants.length > 1) return `Refusing to deploy: ${variants.join(' and ')} are different Workers. Choose one: ${VARIANT_CHOICES}.`;
+  if (argv.includes('--confirm') && argv.includes('--dry-run')) return 'Refusing to deploy: --dry-run and --confirm contradict each other. Use one of them.';
   const action = ['--confirm', '--dry-run'].find(flag => argv.includes(flag));
   if (action && !variants.length) return `Refusing to deploy: ${action} needs a Worker variant. Choose one: ${VARIANT_CHOICES}.`;
   return null;
 }
 
-/** TASK-099: a deploy without the second subject succeeds and silently removes the second user's access. */
-export const secondSubjectProblem = vars => (Object.hasOwn(vars, 'CHRONASENSE_SECOND_SUBJECT') ? null
-  : 'Refusing to deploy: CHRONASENSE_SECOND_SUBJECT is missing from the vars file. Deploying without it would remove the second user\'s access. Add it, then run the plan again.');
+/** TASK-099: a deploy without the second subject, or with a `replace-with-…` placeholder in its place, succeeds and
+ *  silently removes the second user's access. A mistyped subject cannot be seen here: only that user's own read shows it
+ *  (docs/LEARNING_RELEASE_RUNBOOK.md sec. 5). */
+export function secondSubjectProblem(vars) {
+  const why = !Object.hasOwn(vars, 'CHRONASENSE_SECOND_SUBJECT') ? 'is missing from the vars file. Deploying without it'
+    : /^replace-with-/i.test(vars.CHRONASENSE_SECOND_SUBJECT) ? 'is still a placeholder. Deploying it' : null;
+  return why && `Refusing to deploy: CHRONASENSE_SECOND_SUBJECT ${why} would remove the second user's access. Put in the real value, then run the plan again.`;
+}
 
 /** Everything main() decides before it runs anything, for an argv argvProblem accepted: the wrangler argv and the lines
  *  to print, or why it is refused. The same checks for a plan, a --dry-run and a --confirm. */

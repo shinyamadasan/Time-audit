@@ -162,7 +162,13 @@ Wrangler prints var values, so that output is never shared with an agent.
 
 ## Rollback
 - **R1 Disable her (fast, no code rollback).**
-  1. Remove `CHRONASENSE_SECOND_SUBJECT` from `.deploy-vars.json`; `npm run deploy -- --confirm`. Her next call fails.
+  > **Step 1 is outdated since TASK-099 (2026-12-23).** The deploy script now refuses a settings file without the second
+  > subject, and `--confirm` without a variant. The current way: do step 4 first (it stops new sign-ins), then step 2 (it ends her
+  > existing connections), then step 3 (the backend refuses her). For step 3, prepare the source with
+  > `docs/LEARNING_RELEASE_RUNBOOK.md` sections 2 and 3, put `ready &&` before the command and use `--source "$SRC"`. The settings check
+  > then differs by exactly these two names. Taking her out of the Worker settings needs a reviewed change to `scripts/deploy.mjs`; see the Worker README.
+  > Never run a bare `npx wrangler deploy` for this: it cuts off both users.
+  1. (Outdated, see above.) Remove `CHRONASENSE_SECOND_SUBJECT` from `.deploy-vars.json`; `npm run deploy -- --confirm`. Her next call fails.
   2. Delete only her OAuth records (KV namespace `41465c21d108494ca35271fdcd55e92a`). List first, with her exact subject
      in the prefix — never an empty or owner prefix:
      `npx wrangler kv key list --namespace-id 41465c21d108494ca35271fdcd55e92a --remote --prefix "grant:<her-sub>:"`
