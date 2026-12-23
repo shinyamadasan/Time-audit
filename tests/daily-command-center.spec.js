@@ -234,7 +234,9 @@ test('desktop and phone show real responsive dashboard and compact/expanded time
     if (width===1440) expect(app.width).toBeGreaterThan(1100);
     const row = page.locator(`.tl-plan-row[data-plan-item-id="${seeded.ids[1]}"]`);
     if (!await row.locator('details').evaluate(el=>el.open)) await row.locator('summary').click();
-    await expect(row.getByRole('button',{name:'Start Focus',exact:true})).toBeVisible();
+    // TASK-095: this seeded item is a learning item, so its Focus start is named after the session. A regular one is not.
+    await expect(row.getByRole('button',{name:'Start session',exact:true})).toBeVisible();
+    await expect(page.locator(`.tl-plan-row[data-plan-item-id="${seeded.ids[2]}"] .command-card-actions button`,{hasText:/^Start Focus$/})).toHaveCount(1);
     await page.screenshot({path:testInfo.outputPath(`application-${width}.png`),fullPage:true});
     if(width===390){
       await page.screenshot({path:testInfo.outputPath('application-mobile-overview.png')});
