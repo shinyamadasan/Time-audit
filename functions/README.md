@@ -143,7 +143,7 @@ before correcting again).
 |---|---|
 | Same `actionId` + same command, applied | the stored result, `idempotentReplay: true` |
 | New `actionId`, identical content already stored (a retry of an applied save or correction) | `changed: false`, the **current** token; no new revision |
-| Same `actionId`, different command | `IDEMPOTENCY_CONFLICT` (`action-id-reuse`) |
+| Same `actionId`, different command (for `learning_session_prepare`, new material `reachable`/`checkedAt` alone are the same command) | `IDEMPOTENCY_CONFLICT` (`action-id-reuse`) |
 | Save when a different review exists | `CONFLICT` (`review-review-exists`, `details.revisionToken`) — use correct |
 | Correct with a token that is not current | `STALE_REVISION` (`review-stale-revision`, `details.revisionToken`) |
 | Correct with no review for the date | `NOT_FOUND` (`review-review-missing`) |
@@ -319,7 +319,7 @@ previousRevision, idempotentReplay }`. `deleted: true`: the change was saved and
 | Outcome | Response |
 |---|---|
 | Same `actionId` + same command, applied | the stored result, `idempotentReplay: true` |
-| Same `actionId`, different command | `IDEMPOTENCY_CONFLICT` |
+| Same `actionId`, different command (for `learning_session_prepare`, new material `reachable`/`checkedAt` alone are the same command) | `IDEMPOTENCY_CONFLICT` |
 | Plan, phase, lesson, step, session or item missing or deleted | `NOT_FOUND` (`learning-<what>-absent` / `-deleted`, `plan-item-absent`) |
 | Changed since it was read | `STALE_REVISION`, `details.currentRevision` |
 | Session already has an outcome | `CONFLICT` (`learning-session-finished`, `learning-outcome-exists`); the identical outcome is `changed: false` |

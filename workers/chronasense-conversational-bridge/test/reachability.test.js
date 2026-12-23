@@ -1,6 +1,7 @@
 // TASK-089 (DECISIONS #67): the Worker's own link check, with a stubbed fetch. No real request is made here.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { PROBE_LIMITS, PROBE_USER_AGENT, checkMaterials } from '../src/reachability.js';
 
@@ -52,7 +53,10 @@ test('addresses that are never requested: not https, credentials, a port, an IP 
       'https://[::ffff:127.0.0.1]/', 'https://[2606:4700:4700::1111]/'],
     private_host: ['https://localhost/', 'https://LOCALHOST/', 'https://localhost./', 'https://localhost../', 'https://db.internal../', 'https://%6cocalhost/', 'https://app.localhost/', 'https://metadata/', 'https://metadata.google.internal/computeMetadata/v1/',
       'https://instance-data.ec2.internal/', 'https://router.lan/', 'https://nas.local/', 'https://nas.local./', 'https://wiki.corp/', 'https://pi.home.arpa/', 'https://intranet/',
-      'https://169.254.169.254.nip.io/', 'https://10-0-0-1.sslip.io/', 'https://localtest.me/', 'https://a.localtest.me/'],
+      'https://169.254.169.254.nip.io/', 'https://10-0-0-1.sslip.io/', 'https://localtest.me/', 'https://a.localtest.me/',
+      // TASK-092 N2: metadata services with a public-looking name, and more names that resolve to 127.0.0.1 or to a written address.
+      'https://metadata.goog/computeMetadata/v1/', 'https://METADATA.GOOG./', 'https://metadata.goog../', 'https://a.metadata.goog/', 'https://%6detadata.goog/', 'https://metadata.tencentyun.com/latest/meta-data/',
+      'https://vcap.me/', 'https://app.vcap.me/', 'https://lacolhost.com/', 'https://app.lacolhost.com/', 'https://10-0-0-1.traefik.me/'],
     invalid_url: ['https://', 'not a url'],
   };
   for (const [reason, urls] of Object.entries(refused)) for (const url of urls) {
@@ -63,12 +67,12 @@ test('addresses that are never requested: not https, credentials, a port, an IP 
     assert.equal(requests.length, 0);
   }
   // A public name that merely contains such a word is fine, and an own host is refused when it is named.
-  for (const url of ['https://localhost.example.org/', 'https://mylocal.example/', 'https://10.example.org/']) assert.equal(await reasonOf(url, { [url]: 200 }), null, url);
+  for (const url of ['https://localhost.example.org/', 'https://mylocal.example/', 'https://10.example.org/', 'https://example.goog/', 'https://notmetadata.goog/', 'https://tencentyun.com/', 'https://metadata.goog.example.org/']) assert.equal(await reasonOf(url, { [url]: 200 }), null, url);
   assert.equal(await reasonOf('https://api.example.org/x', {}, { blockedHosts: ['api.example.org'] }), 'private_host');
 });
 
 test('every redirect is checked by the same rules before it is requested', async () => {
-  for (const target of ['http://example.org/', 'https://127.0.0.1/', 'https://169.254.169.254/latest/', 'https://localhost/', 'https://metadata.google.internal/', '//10.0.0.1/', 'https://u:p@example.org/',
+  for (const target of ['http://example.org/', 'https://127.0.0.1/', 'https://169.254.169.254/latest/', 'https://localhost/', 'https://metadata.google.internal/', 'https://metadata.goog/', '//10.0.0.1/', 'https://u:p@example.org/',
     'https://example.org:8443/', 'https://[::1]/', 'javascript:alert(1)', 'https://']) {
     const { report, requests } = await check('https://example.org/start', { 'https://example.org/start': [302, target] });
     assert.deepEqual([report[0].reachable, report[0].reason, requests.length], [false, 'redirect_refused', 1], target);
@@ -77,6 +81,17 @@ test('every redirect is checked by the same rules before it is requested', async
   const { report, requests } = await check('https://example.org/a', { 'https://example.org/a': [301, '/b'], 'https://example.org/b': [307, 'https://example.com/c'], 'https://example.com/c': [308, 'https://192.168.0.1/'] });
   assert.equal(report[0].reason, 'redirect_refused');
   assert.deepEqual(requests.map(request => request.url), ['https://example.org/a', 'https://example.org/b', 'https://example.com/c']);
+});
+
+test('TASK-092 N3: the code and DECISIONS #67 name the Cloudflare protection that blocks private addresses, not the routing flag', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r?\n(\/\/ ?)?/g, ' ');
+  const decision = read('../../../DECISIONS.md').match(/## 67\. .*?(?=## 68\. )/)[0];
+  for (const [name, text] of Object.entries({ 'reachability.js': read('../src/reachability.js'), 'DECISIONS #67': decision })) {
+    assert.match(text, /https:\/\/developers\.cloudflare\.com\/workers\/runtime-apis\/fetch\/#outbound-fetch-ip-protections/, name);
+    assert.match(text, /always appl(y|ies)/, name);
+    assert.match(text, /`global_fetch_strictly_public`( \(wrangler\.jsonc\))? controls same-zone routing, not address blocking/, name);
+    assert.doesNotMatch(text, /under `global_fetch_strictly_public`|platform: `global_fetch_strictly_public`/, name);
+  }
 });
 
 test('at most three redirects; a loop ends there', async () => {

@@ -447,6 +447,102 @@ test('a reachability check dated in the future is refused before a receipt exist
   assert.equal(ok((await a.command(PREPARE, checked(60_000))).response).readiness.status, 'ready');
 });
 
+// ── TASK-092 (DECISIONS #66): the Worker checks the links again on a retry; that is the same command ──
+
+/** READY as a later check of the same links reports it. */
+const probedAgain = (materials = READY.materials) => materials.map(({ reachable: _reachable, checkedAt: _checkedAt, ...material }) => ({ ...material, reachable: false, checkedAt: '2026-09-20T10:05:00Z' }));
+const storedChecks = a => a.domain.shown('sessions').map(session => session.materials.map(({ reachable, checkedAt }) => [reachable, checkedAt]));
+
+test('a retry whose links were checked again is the same command: the original result, and nothing is written', async () => {
+  const a = api({ plans: [plan()] });
+  const first = await a.command(PREPARE, { ...base, ...READY });
+  const created = ok(first.response);
+  const checks = storedChecks(a);
+  assert.equal(checks[0][0][0], true);
+  const update = { sessionId: created.sessionId, materials: [...READY.materials, { title: 'Second', url: 'https://example.org/2', reachable: true, checkedAt: '2026-09-20T10:01:00Z' }] };
+  const replays = async (actionId, original, parameters, expectedRevision) => {
+    const document = a.domain.docs.sessions, receipt = structuredClone(a.receipt(actionId));
+    // Checked again: not reachable now, not checked this time (link limit), or without any result.
+    for (const materials of [probedAgain(parameters.materials), parameters.materials.map(material => ({ ...material, reachable: false, checkedAt: undefined })),
+      parameters.materials.map(material => ({ ...material, reachable: undefined, checkedAt: undefined }))]) {
+      const again = ok((await a.command(PREPARE, { ...parameters, materials }, { actionId, expectedRevision })).response);
+      assert.deepEqual(again, { ...original, idempotentReplay: true });
+    }
+    assert.equal(a.domain.docs.sessions, document);
+    assert.deepEqual(a.receipt(actionId), receipt);
+  };
+  await replays(first.actionId, created, { ...base, ...READY });
+  assert.deepEqual(storedChecks(a), checks, 'the stored session keeps the first check');
+  const changed = await a.command(PREPARE, update, { expectedRevision: created.revision });
+  await replays(changed.actionId, ok(changed.response), update, created.revision);
+  assert.deepEqual(a.domain.learningWrites, ['sessions', 'sessions']);
+});
+
+test('a retry with new check results settles an unknown attempt: what landed stays, what did not is written once', async () => {
+  // It landed, and only the answer was lost.
+  const a = api({ plans: [plan()] }, { afterLearningPut: once(() => { a.domain.hooks.beforeLearningRead = lost; lost(); }) });
+  const first = await a.command(PREPARE, { ...base, ...READY });
+  refused(first.response, 'PENDING_UNKNOWN');
+  a.domain.hooks.beforeLearningRead = null;
+  const checks = storedChecks(a);
+  const settled = ok((await a.command(PREPARE, { ...base, ...READY, materials: probedAgain() }, { actionId: first.actionId, later: 60_000 })).response);
+  assert.deepEqual([settled.changed, settled.superseded, settled.idempotentReplay, settled.readiness.status], [true, false, true, 'ready'], 'the verdict on what is stored');
+  assert.deepEqual(storedChecks(a), checks);
+  assert.deepEqual(a.domain.learningWrites, ['sessions']);
+  // It never landed: the retry writes, with the results it brought.
+  const b = api({ plans: [plan()] }, { beforeLearningPut: lost });
+  const failed = await b.command(PREPARE, { ...base, ...READY });
+  refused(failed.response, 'PENDING_UNKNOWN', 'rounds-exhausted');
+  b.domain.hooks.beforeLearningPut = null;
+  const written = ok((await b.command(PREPARE, { ...base, ...READY, materials: probedAgain() }, { actionId: failed.actionId, later: 60_000 })).response);
+  assert.deepEqual([written.changed, written.superseded, written.readiness.reasons], [true, false, ['missing_reachable_material']]);
+  assert.deepEqual(storedChecks(b)[0][0][0], false);
+  assert.deepEqual(b.domain.learningWrites, ['sessions']);
+});
+
+test('a first write that arrives during the retry is kept, and the retry writes no second session', async () => {
+  const a = api({ plans: [plan()] });
+  const put = a.domain.putLearningIfMatch;
+  let late = null;
+  a.domain.putLearningIfMatch = async (...args) => { late ??= args; return lost(); };
+  const first = await a.command(PREPARE, { ...base, ...READY });
+  refused(first.response, 'PENDING_UNKNOWN');
+  a.domain.putLearningIfMatch = async (...args) => { if (late) { const arriving = late; late = null; assert.equal(await put(...arriving), 'written'); } return put(...args); };
+  const settled = ok((await a.command(PREPARE, { ...base, ...READY, materials: probedAgain() }, { actionId: first.actionId, later: 60_000 })).response);
+  // The stored check results are not the ones this retry was about to write, so it says "read it again": cautious, never a false "as sent".
+  assert.deepEqual([settled.changed, settled.superseded, settled.deleted, settled.readiness.status], [true, true, false, 'ready']);
+  assert.equal(storedChecks(a)[0][0][0], true, 'the result describes what is stored');
+  assert.deepEqual(a.domain.learningWrites, ['sessions']);
+});
+
+test('every other difference is still a different command, whatever the link checks say', async () => {
+  const slot = item('i1');
+  const a = api({ plans: [plan()], room: { calendarPlans: { [TOMORROW]: record([slot]) } } });
+  const parameters = { ...base, ...READY, materials: [...READY.materials, { title: 'Book', access: 'offline' }] };
+  const { actionId, response } = await a.command(PREPARE, parameters);
+  const { sessionId, revision } = ok(response);
+  const document = a.domain.docs.sessions;
+  const [guide, book] = parameters.materials;
+  const material = change => ({ materials: [{ ...guide, ...change }, book] });
+  for (const [name, change] of Object.entries({
+    title: material({ title: 'Other' }), url: material({ url: 'https://example.org/other' }), kind: material({ kind: 'video' }), access: material({ access: 'login' }),
+    order: { materials: [book, guide] }, fewer: { materials: [guide] }, more: { materials: [guide, book, book] }, none: { materials: [] }, step: { stepId: 's3' },
+    objectives: { objectives: ['Other'] }, timebox: { timebox: { learn: 21, do: 20, verify: 10 } }, expectedOutcome: { expectedOutcome: 'Other' }, attach: { attach: attachTo(slot) } })) {
+    for (const again of [value => value, value => ({ ...value, materials: probedAgain(value.materials) })]) {
+      refused((await a.command(PREPARE, again({ ...parameters, ...change }), { actionId })).response, 'IDEMPOTENCY_CONFLICT', 'action-id-reuse');
+    }
+    assert.equal(a.domain.docs.sessions, document, name);
+  }
+  // Also an omitted list, another revision, and another command.
+  const { materials: _materials, ...without } = parameters;
+  refused((await a.command(PREPARE, without, { actionId })).response, 'IDEMPOTENCY_CONFLICT');
+  const update = await a.command(PREPARE, { sessionId, materials: [guide] }, { expectedRevision: revision });
+  ok(update.response);
+  refused((await a.command(PREPARE, { sessionId, materials: [guide] }, { actionId: update.actionId, expectedRevision: `lrn1:${'x'.repeat(43)}` })).response, 'IDEMPOTENCY_CONFLICT');
+  refused((await a.command(UPSERT, { title: 'x' }, { actionId })).response, 'IDEMPOTENCY_CONFLICT');
+  assert.deepEqual(a.domain.learningWrites, ['sessions', 'sessions']);
+});
+
 test('prepare stores the content; the status is the server\'s own verdict', async () => {
   const a = api({ plans: [plan()] });
   const ready = ok((await a.command(PREPARE, { ...base, ...READY })).response);

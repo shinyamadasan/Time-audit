@@ -364,7 +364,7 @@ const learningOutput = kind => z.union([
     actionIdFinished: z.literal(true), readBeforeNewActionId: z.literal(true), verify: learningVerify, message: z.string() }),
 ]);
 
-const learningRules = (read, revised) => ` Read the message in every result before you report it. superseded: true means saved, but changed since: read it again (${read}) before building on it; its revision is withheld, because you have not read that version. deleted: true means saved, but deleted since: never recreate it on your own. An unknown outcome (PENDING_UNKNOWN or RETRYABLE_TRANSPORT) means neither saved nor failed: retry with the SAME actionId, capturedAt${revised} and identical parameters, at most twice and at least a minute apart, then tell the user it is not known yet and to try later; never use a new actionId for it. outcome "unproven" (a CONFLICT) also means neither saved nor not saved, and its actionId is finished: read ${read} and look for the change BEFORE any new actionId, and never redo it on your own. STALE_REVISION means it changed since you read it: read it again and confirm with the user; a new attempt then uses a NEW actionId.`;
+const learningRules = (read, revised, look = read) => ` Read the message in every result before you report it. superseded: true means saved, but changed since: read it again (${read}) before building on it; its revision is withheld, because you have not read that version. deleted: true means saved, but deleted since: never recreate it on your own. An unknown outcome (PENDING_UNKNOWN or RETRYABLE_TRANSPORT) means neither saved nor failed: retry with the SAME actionId, capturedAt${revised} and identical parameters, at most twice and at least a minute apart, then tell the user it is not known yet and to try later; never use a new actionId for it. outcome "unproven" (a CONFLICT) also means neither saved nor not saved, and its actionId is finished: read ${look} and look for the change BEFORE any new actionId, and never redo it on your own. STALE_REVISION means it changed since you read it: read it again and confirm with the user; a new attempt then uses a NEW actionId.`;
 
 export const LEARNING_READ_TOOLS = Object.freeze({
   get_learning: { title: 'Get learning plans',
@@ -390,9 +390,9 @@ export const LEARNING_WRITE_TOOLS = Object.freeze({
     description: 'Create ONE Learning Plan (title, optional description and phases), or ADD phases, lessons and steps to an existing one (planId + expectedRevision from get_learning). Name an existing phase or lesson by its id alone and give only what is new inside it; new entries go after the existing ones. It never renames, reorders, completes or removes anything. Show the user what will be added and get their agreement first.' + learningRules('get_learning', ', expectedRevision'),
     inputSchema: planUpsertInput },
   learning_session_prepare: { scope: LEARNING_WRITE_SCOPE, noun: 'learning session', title: 'Prepare a learning session',
-    description: `Prepare ONE learning session for one plan step (planId + stepId from get_learning), or change a prepared one (sessionId + expectedRevision from get_learning_session; fields you omit stay as they are, a list you send replaces the whole list). attach links it to one existing plan item and also needs the ${PLAN_WRITE_SCOPE} scope. You cannot state that a link works or that a session is ready: this tool requests every material link itself on each call, and ChronaSense computes the readiness. Checked are the first ${PROBE_LIMITS.links} https links to public hosts; every other material counts as not reachable, so list the open materials the session depends on first. linkChecks gives each result with a short reason. A session needs an objective, an exercise, a verification, minutes within the plan item's length and one reachable open material to be ready. Saved is not attached: attached only if attachment.state is "attached"; for "not_attached" tell the user the code and reason, and read the plan item before offering another attach, also when the session was deleted (the item may still name it). readiness null means unknown, not "not ready".`
-      + learningRules('get_learning_session, with the link in planItem', ', expectedRevision')
-      + ' Links are checked again on a retry, so a retry can answer outcome "earlier_attempt": that attempt was received and nothing was written now; read the session before anything else.',
+    description: `Prepare ONE learning session for one plan step (planId + stepId from get_learning), or change a prepared one (sessionId + expectedRevision; omitted fields stay, a sent list replaces the old one). Show the user the session, its links and the plan item first and get their agreement. Never put personal data in a link. attach links it to a plan item and needs ${PLAN_WRITE_SCOPE} too. You cannot state that a link works or that a session is ready: this tool requests the first ${PROBE_LIMITS.links} https links to public hosts; the rest count as not reachable, so list key open materials first. Ready needs an objective, exercise, verification, minutes within the item's length and a reachable open material. Saved is not attached: attached only if attachment.state is "attached"; else say why, and read the plan item before offering another attach, also when the session was deleted (the item may still name it). readiness null means unknown, not "not ready".`
+      + learningRules('get_learning_session', ', expectedRevision', 'get_learning_session, with the link in planItem')
+      + ' outcome "earlier_attempt": this actionId had other parameters, and nothing was written now: read the session first.',
     inputSchema: sessionPrepareInput },
   learning_session_record_outcome: { scope: LEARNING_WRITE_SCOPE, noun: 'session outcome', title: 'Record how a learning session went',
     description: 'Record what happened in ONE learning session, once: gaps (what is still open; an empty list states that nothing is), and optionally summary, difficulties and evidence, only as the user stated or confirmed them. A recorded outcome is final. It does not complete the plan step: the user does that in the app.' + learningRules('get_learning_session', ', expectedRevision'),
@@ -421,8 +421,9 @@ function readinessMessage(readiness) {
   if (readiness.status === 'ready') return 'The session is ready.';
   return readiness.status === 'blocked' ? `Not ready yet: ${readiness.reasons.join(', ')}.` : 'Not ready: the session has no content yet.';
 }
-function linkMessage(report) {
+function linkMessage(report, replay, read) {
   if (!report) return 'No materials were sent, so no link was checked; earlier check results stay as they were.';
+  if (replay) return `Links: the results of this call's own check are left out, because the stored session can hold those of an earlier attempt; ${read} shows the stored ones.`;
   const failed = report.filter(entry => !entry.reachable);
   return `Links: ${report.length - failed.length} of ${report.length} materials reachable.${failed.length ? ` Not reachable: ${failed.map(entry => `materials[${entry.index}] ${entry.reason}`).join(', ')}.` : ''}`;
 }
@@ -436,10 +437,11 @@ function learningAnswer(kind, input, response, report) {
       : result.changed ? 'Saved.' : 'Already stored exactly as sent, so nothing new was written to it.'];
   if (result.idempotentReplay) parts.push('This is the stored answer of an earlier attempt with this actionId; the record may have changed after it.');
   if (kind === 'learning_session_prepare') {
-    parts.push(attachmentMessage(result.attachment, result.deleted), readinessMessage(result.readiness), linkMessage(report));
+    parts.push(attachmentMessage(result.attachment, result.deleted), readinessMessage(result.readiness), linkMessage(report, result.idempotentReplay, read));
   } else if (kind === 'learning_session_record_outcome') parts.push('The plan step was not completed by this; the user completes it in the app.');
   return { ...response, result: { ...result, revision: result.superseded ? null : result.revision }, message: parts.join(' '),
-    ...(kind === 'learning_session_prepare' ? { linkChecks: report } : {}) };
+    // A stored answer may rest on an earlier attempt's link check, so this call's results are never shown beside it (TASK-092).
+    ...(kind === 'learning_session_prepare' ? { linkChecks: result.idempotentReplay ? null : report } : {}) };
 }
 
 /** Decided before the action's receipt is looked at, so they say nothing about an earlier attempt with the same actionId. */
@@ -475,7 +477,7 @@ function learningFailure(kind, input, error, attempts) {
       { outcome: 'unproven', code: 'CONFLICT', mayHaveCommitted: true, actionIdFinished: true, readBeforeNewActionId: true });
   }
   if (error?.code === 'IDEMPOTENCY_CONFLICT' && kind === 'learning_session_prepare') {
-    return answer(`IDEMPOTENCY_CONFLICT: this actionId was already received with an earlier attempt, and nothing was written now. The links are checked again on every call, so even a retry with your identical parameters can differ from that attempt. Whether that attempt was saved is not known from this answer. This actionId is finished: do not retry it, and do not redo the change on your own. Wait until two minutes after the earlier attempt, then read ${read} and look for the change. ${finished}`,
+    return answer(`IDEMPOTENCY_CONFLICT: this actionId was already received with an earlier attempt, and nothing was written now. This command differs from that attempt; new link check results alone are not a difference. Whether that attempt was saved is not known from this answer. This actionId is finished: do not retry it, and do not redo the change on your own. Wait until two minutes after the earlier attempt, then read ${read} and look for the change. ${finished}`,
       { outcome: 'earlier_attempt', code: 'IDEMPOTENCY_CONFLICT', mayHaveCommitted: true, actionIdFinished: true, readBeforeNewActionId: true });
   }
   if (!DEFINITIVE_WRITE_CODES.has(error?.code)) {

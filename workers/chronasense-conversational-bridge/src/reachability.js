@@ -9,8 +9,10 @@
 // Nothing is cached: every call checks again (`cache: 'no-store'` also bypasses Cloudflare's own cache).
 //
 // A NAME that resolves to a private address cannot be seen here, because a Worker has no resolver of its own. What stops it
-// is the platform: `fetch` leaves from Cloudflare's edge under `global_fetch_strictly_public` (wrangler.jsonc), and there
-// is no private network behind this Worker.
+// is Cloudflare: a deployed Worker's `fetch` to a name that resolves to a private, loopback, link-local or broadcast address
+// is answered with 530, which is "not reachable" here. That protection always applies:
+// https://developers.cloudflare.com/workers/runtime-apis/fetch/#outbound-fetch-ip-protections
+// The flag `global_fetch_strictly_public` (wrangler.jsonc) controls same-zone routing, not address blocking.
 
 /** The most one call may do: 5 links x 4 hops x (HEAD + GET) = 40 requests, under the 50 a request may make on every plan. */
 export const PROBE_LIMITS = Object.freeze({ links: 5, redirects: 3, linkTimeoutMs: 5000, totalTimeoutMs: 8000, rangeBytes: 1024 });
@@ -22,7 +24,9 @@ const HEAD_REFUSED = new Set([403, 405, 501]);
 /** Names that are never public. A name without a dot is refused as well. */
 const PRIVATE_SUFFIXES = ['localhost', 'local', 'localdomain', 'internal', 'intranet', 'private', 'corp', 'home', 'lan', 'arpa', 'test', 'invalid', 'onion',
   // Public DNS names whose only purpose is to resolve to an address written in the name, or to 127.0.0.1.
-  'nip.io', 'sslip.io', 'xip.io', 'localtest.me', 'lvh.me'];
+  'nip.io', 'sslip.io', 'xip.io', 'localtest.me', 'lvh.me', 'vcap.me', 'lacolhost.com', 'traefik.me',
+  // Cloud metadata services under a public-looking name (Google Cloud, Tencent Cloud). The others are `.internal` or an IP address.
+  'metadata.goog', 'metadata.tencentyun.com'];
 
 /** Why this address is not requested at all, or null. `url` is parsed, so every spelling of an IPv4 address (hex, octal, one
  *  number, short forms, other digits) is already dotted decimal, and the host is lower case. */
