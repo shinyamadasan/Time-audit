@@ -5946,3 +5946,26 @@ local:
 - Browser suites were not run locally this round: no app file changed since round 2, and they ran hosted. The five intermittent local cases
   recorded in the rework entry above are unchanged.
 untested: production, live rules, deployed Functions, a real Worker caller (TASK-089), physical devices. Coverage not measured.
+
+## TASK-091 · 2026-12-22 · Action tokens read only the child they conditionally write
+tested code: e1904a5 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51205154653 (workflow_dispatch) on e1904a5: success, 16/16 jobs, first attempt.
+- Mandatory 803/803. Startup 7/7. Acceptance 18/18. Packaged release 62/62; web, Android bundle and rules pins match. Worker 91/91.
+- Rules command 196/196 (was 193), mutation 104/104 (was 87), fence and planner SDK 23/23, both superseded judges pass.
+- Wider ran 1,119: 892 passed, 227 failed, 0 outside the recorded baseline.
+the change:
+- Matrix: 7 token kinds (one unknown to the rules) on every top-level path of the owner and the linked partner, as owner, partner and
+  stranger. Each kind reads exactly its own child; `execution_review` and the unknown kind read nothing.
+- Owner, linked partner, stranger and signed out get the same status on every path as under the previous live rules.
+- Each kept read is needed: with it the real conditional write lands and a repeat is a refused condition; without it the command is FORBIDDEN.
+  The move's PATCH and the review PATCH land without any read.
+local:
+- `npm test` commands in a pool: 2,968 tests, 2,967 passed, 1 skipped, 0 failed (Functions tests included). Rules, mutation, SDK and Worker
+  as hosted. Startup 7/7, acceptance 18/18. Lint 0 errors; rules builder, functions-shared and www/ parity match.
+- **Mandatory, local: 802/803, strict judge FAIL.** accounting-staged-effects.spec.js:2150 "pending-span reversed automatic clock", an
+  intermittent case TASK-090 addresses on its own branch. TASK-088's head, with the same app and rules bytes as this base, failed once at the
+  same line. Under load, 60 repeats each: base 27 failed, this head 25 (line 2150: base 0, head 2; the rest line 2115). Unloaded 12/12 on both.
+  The shard was not rerun.
+untested: production, live rules, deployed Functions, physical devices. That a PATCH needs no read is proven on the emulator only.
+  Coverage not measured.
+evidence: D:/ChronaSenseQualificationEvidence/20261222-task091/BUILD_EVIDENCE.md

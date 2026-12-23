@@ -5022,7 +5022,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
 
 ### TASK-091 - Action-kind tokens read only what their own commands need (all kinds)
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent security review by a different account/session (Claude
   preferred; Codex reviews of security work have hit its content filter)
 source: BQ-091 (owner approved 2026-12-22, "yes, queue the token read hardening task too"). Queued, low priority;
