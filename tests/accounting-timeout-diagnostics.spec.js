@@ -113,8 +113,7 @@ for (const uid of ['alice', 'bob']) {
     await page.evaluate(() => showView('learning'));
     await page.getByRole('button', { name: 'Start Focus: Step A' }).click();
     await expect.poll(() => page.evaluate(() => pomodoroPhase)).toBe('work');
-    await page.evaluate(ts => window.__setNow(ts), T0 + 25 * MIN);
-    expect(await retainedAccountingResult(page, 'focus-end-work')).toBe(true);
+    expect(await retainedAccountingResult(page, 'focus-end-work', T0 + 25 * MIN)).toBe(true);
     const outcome = page.getByRole('region', { name: 'Focus outcome' });
     await expect(outcome).toBeVisible({ timeout: 10_000 });
     await outcome.getByRole('button', { name: 'Done' }).click();

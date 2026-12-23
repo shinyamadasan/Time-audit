@@ -281,16 +281,29 @@ test('an uncovered offline Start is archived and its time is offered once: "Log 
 });
 
 // A Stop the phone pressed offline at 04:35 after the PC had already stopped the same session at 04:20 and logged it.
-async function heldStop(page, world, uid, { pcEnd = 20 } = {}) {
+// `pingFirst`: the check-in ping due at minute 30 is captured as soon as the Stop is held, before the PC's Stop is shown.
+async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}) {
   const t0 = T_TAP - 30 * MIN;
   await open(page, world, uid, { at: t0 - MIN }); await pinned(page);
   // A 60-minute check-in: at 30 minutes a ping is already due at the Stop (t0 + 35), and the ticker may capture it around
-  // the Stop. It is then held too, at the head of the queue, so the Stop under test is not the held head.
-  await page.evaluate(at => { window.__setNow(at); document.getElementById('interval-input').value = '60'; }, t0);
+  // the Stop. It is then held too, at the head of the queue, so the Stop under test is not the held head (`pingFirst`).
+  await page.evaluate(({ at, intervalMin }) => { window.__setNow(at); document.getElementById('interval-input').value = String(intervalMin); },
+    { at: t0, intervalMin: pingFirst ? 30 : 60 });
   expect(await page.evaluate(() => _startTimer('Work'))).toBe(true);
   await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.length);
   const session = await world.read(`rooms/uid_${uid}/timer`);
-  expect(session.intervalSecs).toBe(3600);
+  expect(session.intervalSecs).toBe(pingFirst ? 1800 : 3600);
+  // The app's own ping waits for the Stop to be held, then runs once, in the task right after that hold is stored.
+  if (pingFirst) await page.evaluate(() => {
+    const ping = doPing, setItem = Storage.prototype.setItem, key = AccountingCommand.BASE + ':' + roomCode;
+    doPing = async () => false;
+    Storage.prototype.setItem = function (name, value) {
+      setItem.call(this, name, value);
+      if (name !== key || !JSON.parse(value).queue.some(op => op.input.ordinary?.kind === 'stop' && op.hold)) return;
+      Storage.prototype.setItem = setItem;
+      setTimeout(() => { doPing = ping; window.__pinged = { shown: running, owner: timerOwnerDeviceId }; ping(); }, 0);
+    };
+  });
   await page.route(restPattern(uid), route => route.abort('failed'));
   await page.evaluate(at => window.__setNow(at), t0 + 35 * MIN);
   expect(await page.evaluate(() => captureOrdinaryTimer('stop'))).toBe(true);
@@ -798,6 +811,34 @@ test('MF6: "Keep server version" is re-checked when the user acts: a held head i
   expect(await page.evaluate(id => accountingCoordinator().cancel(id), stop.id)).toMatchObject({ status: 'resolution-unavailable' });
   expect(await fenceOf(world, uid, stop.id)).toBeNull();
   expect(JSON.stringify((await envelope(page)).queue.find(op => op.id === stop.id))).toBe(before);
+});
+
+test('MF6: "Keep server version" with a ping held ahead of the Stop is refused: nothing is cancelled and no time is logged twice', async ({ page }) => {
+  const uid = 'rw_mf6_ping_first', world = await emulator.fresh(rules);
+  const { t0, stop, pcEntry, stopped } = await heldStop(page, world, uid, { pingFirst: true });
+  await page.waitForFunction(id => { const queue = accountingCoordinator().snapshot().queue; return queue.length === 2 && queue.every(op => op.hold) && queue[1].id === id; }, stop.id);
+  const before = (await envelope(page)).queue, ping = before[0];
+  expect(await page.evaluate(() => window.__pinged)).toEqual({ shown: true, owner: 'phone-device' });
+  expect(ping).toMatchObject({ input: { name: 'ping' }, at: t0 + 35 * MIN });
+  // The Stop is not the head, so it is refused; the head is the held ping, so it is refused as well.
+  await page.evaluate(id => timeAckUserAction('keep-server', id), stop.id);
+  await page.evaluate(() => timeAckUserAction('keep-server'));
+  expect(await page.evaluate(id => accountingCoordinator().cancel(id), stop.id)).toMatchObject({ status: 'resolution-head-required', retained: true });
+  expect(await page.evaluate(id => accountingCoordinator().cancel(id), ping.id)).toMatchObject({ status: 'resolution-unavailable', reason: 'held-command', retained: true });
+  for (const { id } of [stop, ping]) expect(await fenceOf(world, uid, id)).toBeNull();
+  expect(JSON.stringify((await envelope(page)).queue)).toBe(JSON.stringify(before));
+  expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(stopped);
+  expect(await serverEntries(world, uid)).toEqual([pcEntry]);
+  // Both held commands offer the same uncovered 15 minutes; logging one leaves nothing to log from the other.
+  const items = await page.evaluate(() => accountingReviewItems().filter(item => item.loggable));
+  const gaps = [[t0 + 20 * MIN, t0 + 35 * MIN]];
+  expect(items.map(({ id, gaps }) => ({ id, gaps }))).toEqual([{ id: ping.id, gaps }, { id: stop.id, gaps }]);
+  expect(await page.evaluate(item => logAccountingKept(item), items[1])).toBe(true);
+  expect(await page.evaluate(item => logAccountingKept(item), items[0])).toBe(false);
+  await page.evaluate(() => accountingCoordinator().drain());
+  expect((await serverEntries(world, uid)).sort((a, b) => a.ts - b.ts))
+    .toEqual([pcEntry, expect.objectContaining({ activity: 'Work', tsStart: t0 + 20 * MIN, ts: t0 + 35 * MIN, retro: true })]);
+  expect(await page.evaluate(() => accountingReviewItems().filter(item => item.loggable))).toEqual([]);
 });
 
 test('MF3: "Log this time" re-checks coverage at send time: a peer device that logs the same time first is never duplicated', async ({ page, browser }) => {

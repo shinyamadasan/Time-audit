@@ -163,8 +163,7 @@ for (const artifact of artifacts) {
         await page.evaluate(ts => window.__setNow(ts), T0 + 30 * MIN);
         expect(await page.evaluate(() => startBreak(5))).toBe(true);
         await expect.poll(() => world.read(`rooms/uid_${uid}/breakState`)).toMatchObject({ active: true });
-        await page.evaluate(ts => window.__setNow(ts), T0 + 35 * MIN);
-        expect(await retainedAccountingResult(page, 'end-break')).toBe(true);
+        expect(await retainedAccountingResult(page, 'end-break', T0 + 35 * MIN)).toBe(true);
         await expect.poll(async () => (await world.read(`rooms/uid_${uid}/breakState`))?.active ?? false).toBe(false);
 
         await page.evaluate(ts => window.__setNow(ts), T0 + 40 * MIN);

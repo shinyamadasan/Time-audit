@@ -7546,3 +7546,16 @@ changed:
 tests: focused 9/9 and 2/2, npm 2976 passed and 1 skipped, hosted CI 51285961169 passed 16/16 after a wider suite setup timeout rerun.
 blockers: none
 deviations: none
+
+## TASK-094 · 2026-12-23 · The last clock-then-act cases, and "repeat logging" is required (task-094-flaky-cleanup; built by Claude)
+changed (tests and CI lists only):
+  - accounting-focus-authority-v1, accounting-qualification-closure (focus-skip), accounting-timeout-diagnostics, accounting-release-artifacts and
+    accounting-staged-effects ("keeps an unrelated prior Undo"): the clock moves in the same page task as the action, through
+    `retainedAccountingResult(page, name, at)`.
+  - accounting-qualification-closure (focus-skip): the later Skip Break had the same race at the Break's end; it now moves its clock too.
+  - accounting-stale-command.spec.js: `heldStop` takes `pingFirst`; new case "MF6: Keep server version with a ping held ahead of the Stop is
+    refused". MANDATORY_COUNT 832 -> 833.
+  - scripts/ci-known-failures.json: "repeat logging stays intentional and separate from Away" removed (226 -> 225); it now blocks CI.
+unchanged: app files, playwright config, timeouts, every existing assertion. No skip or retry.
+tests: see TEST_REPORT.md "TASK-094". No merge, deployment, production or real account.
+→ status `review`.

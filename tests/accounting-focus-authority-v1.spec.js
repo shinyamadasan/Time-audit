@@ -125,7 +125,7 @@ for (const uid of ['alice', 'bob']) {
         .toEqual({ phase: 'work', start: T0, owner: 'proof-device' });
       await expect(page.locator('#focus-recovery-status')).toContainText('Confirmed Focus');
     }
-    await page.evaluate(at => window.__setNow(at), T0 + 25 * MIN); expect(await retainedAccountingResult(page, 'focus-end-work')).toBe(true);
+    expect(await retainedAccountingResult(page, 'focus-end-work', T0 + 25 * MIN)).toBe(true);
     const completed = await remote(world, uid);
     expect(completed.entries).toEqual([expect.objectContaining({ tsStart: T0, ts: T0 + 25 * MIN, blockIntervalMin: 25 })]);
     await reloadPinned(page, world);
