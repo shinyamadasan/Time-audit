@@ -46,6 +46,10 @@
 - source: D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md (conditions C3, C5; risks 1–3, 9) · priority: P1 (unblocks the learning tools release) · approved: 2026-12-23 (owner, "queue TASK-099 and keep Execution Review off")
 - build: → TASK-099. Owner decision: Execution Review tools stay off until the owner says otherwise.
 
+### BQ-102 — Finish a learning session: reflection, evidence, Done or Continue (L4a)
+- source: learning plan milestone L4, approved 2026-12-11 (owner). Split: L4a app (this item), L4b Life Ledger event (later, evidence contract). Four defaults await the owner's confirmation before merge.
+- build: → TASK-102
+
 ### BQ-096 — Learning-sync emulator 'Error disconnect' flake
 - source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")
 - build: → TASK-096.
