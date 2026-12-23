@@ -425,7 +425,7 @@ test('TASK-102: finished offline and reloaded, it is recorded once on the next c
     await eventually(async () => [(await outcomeOn(phone))?.evidence, stepsOf((await plans(phone))[0])[0].completed], 'the other device has both').toEqual([['Explain: Written offline'], true]);
     expect([await keptState(pc), (await outcomeOn(pc)).evidence]).toEqual([null, ['Explain: Written offline']]);
     await expectSame(phone, pc, 'one completion');
-    expect([await ledger(phone), await ledger(pc)]).toEqual([[], []]);
+    expect([await ledger(phone), (await ledger(pc)).map(event => event.type)], 'the event is on the device that finished it, as for a tick in Learning Plans').toEqual([[], ['plan_step_completed']]);
   });
 });
 
@@ -439,5 +439,21 @@ test('TASK-102: a session finished on the other device closes the form here, and
     await expect(finishSheet(pc).locator('textarea')).toHaveCount(0);
     await eventually(async () => stepsOf((await plans(pc))[0])[0].completed, 'the step from the other device').toBe(true);
     expect(await keptState(pc)).toBe('refused');
+  });
+});
+
+test('TASK-102: queued offline, another account comes and goes: the next connection records it, without a reload', async ({ browser }) => {
+  await withPair(browser, { phone: plansSlot(planOf('p', 'Course', ['one', 'two'])) }, async ({ phone, pc }) => {
+    await sharedLesson(phone, pc);
+    await write(pc, 'Before the switch');
+    await pc.page.evaluate(() => firebase.database().goOffline());
+    await pressIn(pc, /^Done/);
+    await expect(finishSheet(pc)).toContainText('recorded when you are back online', { timeout: 10000 });
+    await pressIn(pc, 'Close');
+    const switchTo = room => pc.page.evaluate(room => { roomCode = room; LearningSync.attach(); rebindAccountLocalState(); }, room);
+    await switchTo('uid_other'); await switchTo(ROOM);
+    await pc.page.evaluate(() => firebase.database().goOnline());
+    await eventually(async () => [(await outcomeOn(phone))?.evidence, await keptState(pc)], 'recorded once').toEqual([['Explain: Before the switch'], null]);
+    expect(await slot(pc, 'ta3-learning-finish:uid_other')).toBeNull();
   });
 });

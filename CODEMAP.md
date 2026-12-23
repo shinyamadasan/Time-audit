@@ -1254,9 +1254,9 @@ Tests: `learning-ui.test.js`, `tests/learning-my-day-focus.spec.js`, the TASK-09
 Finishing a session (TASK-102, DECISIONS #71). ES modules; instance `globalThis.LearningFinish`, created by `learning-ui.js`. Styles in `learning-ui.css`.
 `learning-outcome.js` (pure): `OUTCOME_LIMITS`, `FIELD_LIMITS`, `NOT_SHOWN`, `buildOutcome`, `outcomeProblem`, `sameOutcome`, `previousGaps`. Same shape and limits as `functions/src/envelope.js`.
 `learning-finish-ui.js`: `LEARNING_FINISH_DEFAULTS` (**the four product defaults**), `FINISH_KEY`, `MAX_KEPT`, `hasText`, `createFinishStore(storage)`, `createLearningFinish(deps)` returns:
-- `open(sessionId)`, `runEnded(sessionId)`: the `<dialog id="learning-finish">`, after a run or from the row
+- `open(sessionId)`, `runEnded(sessionId)`: the `<dialog id="learning-finish">`, after a run (it waits until every other dialog and `*-overlay` is closed) or from the row
 - `stateOf(sessionId)`: what the row shows; `refreshFromSync()`, `sendWaiting()` (from `learning-sync.js`), `reset()` (from the account change in `storage.js`)
-**Display and learning data only: never writes an entry, a timer, a plan item or an accounting operation.** Text not recorded yet: `ta3-learning-finish:<room>`.
+**Never writes an entry, a timer, a plan item or an accounting operation.** Done also writes the step's `plan_step_completed` event (`recordLearningPlanStepCompleted()`, default 3). Text not recorded yet: `ta3-learning-finish:<room>`.
 Tests: `learning-outcome.test.js`, `learning-finish-ui.test.js`, `tests/learning-finish.spec.js`, the TASK-102 cases in `tests/learning-sync.spec.js`.
 
 ### learning-sync.js

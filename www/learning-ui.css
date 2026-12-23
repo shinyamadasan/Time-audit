@@ -54,11 +54,12 @@
 .focus-overlay.has-learning > :has(#focus-vol-slider) { margin-bottom: max(0px, calc(var(--status-dock-h, 0px) - 64px)); }
 .focus-overlay.has-learning > :has(> #focus-hide-btn) .btn { min-height: 44px; font-size: .8125rem; color: var(--away); }
 
-/* The finish sheet (TASK-102). A dialog of the app (.daily-routine-dialog) with its own form rows; it scrolls as one page, so nothing
-   covers a box at 200% text. */
-.learning-finish { width: min(600px, calc(100vw - 16px)); max-width: none; margin: auto; padding: 20px; border-radius: var(--r2); font-family: var(--ui); font-size: 1rem; overflow-wrap: anywhere; }
+/* The finish sheet (TASK-102). A dialog of the app (.daily-routine-dialog) with its own form rows; the boxes scroll between its
+   heading and, on a large screen, its buttons. */
+.learning-finish { width: min(600px, calc(100vw - 16px)); max-width: none; margin: auto; padding: 0 20px 20px; scroll-padding-top: 6rem; border-radius: var(--r2); font-family: var(--ui); font-size: 1rem; overflow-wrap: anywhere; }
 .learning-finish::backdrop { background: rgba(0, 0, 0, .7); }
-.finish-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 8px; }
+/* The way out stays in view while the boxes scroll: a phone has no Esc key. */
+.finish-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 -20px; padding: 12px 20px 8px; background: var(--bg2); }
 .finish-head h2 { font: 700 1.25rem/1.3 var(--ui); }
 .finish-head h2:focus { outline: none; }
 .learning-finish h3 { margin: 20px 0 4px; font: 600 1rem/1.4 var(--ui); }

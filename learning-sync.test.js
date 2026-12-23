@@ -323,10 +323,11 @@ test('a refused write is an error, not a recorded outcome; without an account th
 });
 
 test('an account change while the outcome is on its way records nothing here', async () => {
-  const { a } = await twoWithSession();
+  const { server, a } = await twoWithSession(), before = server.data.get(`${ROOM}/learning/sessions`);
   a.client.offline();
   const waiting = a.bridge.recordOutcome('l1', outcomeOf('x'));
   a.room = 'uid_bob'; a.bridge.attach(); a.client.reconnect(); await idle();
   assert.deepEqual(await waiting, { status: 'unavailable' });
   assert.deepEqual(a.sessions.listSessions(), []);
+  assert.equal(server.data.get(`${ROOM}/learning/sessions`), before, 'nor in the account it was written for: it is sent from there again');
 });

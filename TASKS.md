@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-102 - Finish a learning session: reflection, evidence and Done or Continue (L4a)
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-102, milestone L4 of the learning plan the owner approved 2026-12-11. The four defaults below are the
   orchestrator's proposals; the owner confirms or changes them before the merge.
@@ -5559,7 +5559,8 @@ context:
 defaults (owner may change):
   1. The sheet opens after the last part ends, or from "Finish session" on the row. Never on a plain Exit.
   2. It can be skipped. The row then shows "Reflection waiting" and the plan step stays open.
-  3. Nothing goes to the Life Ledger or Obsidian in this task (that is L4b).
+  3. Done also writes the existing `plan_step_completed` event, as a tick in Learning Plans does, so Life and the daily learning routine agree
+     (changed after the review; one switch). No reflection text goes to the Life Ledger or Obsidian in this task (that is L4b).
   4. The existing voice input can fill the text boxes; the owner edits before saving. No audio is stored.
 objective:
   The owner closes a session in about a minute, with proof per objective, and the next session starts from the gaps.
@@ -5576,12 +5577,12 @@ acceptance:
 constraints:
   - Red zone (synced learning data): gate `approved`, owner merge. Record the decision in DECISIONS.md and update CODEMAP.md.
 rework (review 2026-12-23, REVIEW.md "TASK-102 review"):
-  - [ ] Must fix 1: text this device could not keep is never called kept, and is never closed over without asking, also while
+  - [x] Must fix 1: text this device could not keep is never called kept, and is never closed over without asking, also while
         sending and after a refusal. Tests: no room + offline; no room + refused by the account.
-  - [ ] Must fix 2: the sheet does not open over the app's own open overlays (`.overlay.open`), as DECISIONS 71 says. Test with a real one.
-  - [ ] DECISIONS 71, default 3: also name the effect on daily learning routines (nit 1).
-  - [ ] Only if the owner switches default 3 on: nit 2, with a test of both positions.
-  - [ ] Optional: nits 3 to 7.
+  - [x] Must fix 2: the sheet does not open over the app's own open overlays (`.overlay.open`), as DECISIONS 71 says. Test with a real one.
+  - [x] DECISIONS 71, default 3: also name the effect on daily learning routines (nit 1).
+  - [x] Default 3 is on now: nit 2, with a test of both positions.
+  - [x] Nits 3 to 7.
 
 <!-- Paste new tasks above this line. -->
 

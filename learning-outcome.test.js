@@ -73,3 +73,15 @@ test('the previous gaps are those of the plan\'s latest recorded session, and on
   assert.deepEqual(previousGaps({ id: 'x' }, all), [], 'no plan');
   assert.deepEqual(previousGaps(all[3], [all[3], of('a', 5, ['old']), { ...of('b', 9, []), outcome: { recordedAt: 9, gaps: [] } }]), [], 'the last session closed them');
 });
+
+test('64 long objectives in a non-Latin script fit without anything typed, and with typed text; the typed text is never shortened', async () => {
+  const objectives = Array.from({ length: 64 }, (_, i) => `${i} ${'漢'.repeat(190)}`), typedText = 'my own words '.repeat(100).trim();
+  const empty = buildOutcome({ rows: objectives.map(objective => row(objective)) });
+  assert.equal(outcomeProblem(empty), null);
+  assert.equal(empty.gaps.join('\n').split('\n').length, 64);
+  const some = buildOutcome({ rows: objectives.map((objective, i) => row(objective, i ? '' : typedText)) });
+  assert.equal(outcomeProblem(some), null);
+  assert.ok(some.evidence[0].endsWith(`: ${typedText}`));
+  assert.equal((await record(api({ sessions: [session()] }), some)).response.status, 200);
+  assert.deepEqual(buildOutcome({ rows: [row('o'.repeat(190))] }).gaps, [`${NOT_SHOWN}${'o'.repeat(190)}`], 'an ordinary label is not shortened');
+});

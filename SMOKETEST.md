@@ -147,7 +147,8 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] Let a learning run reach its end → the time is in the timeline, then "Finish session" opens. Exit during a run does not open it
 - [ ] Write proof for one objective and leave the other empty → "Achieved" and "Not shown yet"
 - [ ] Not now → the row says "Reflection waiting"; reload → Finish session still has your text
-- [ ] Done → the plan step is done in Learning Plans. Continue → it stays open
+- [ ] Done → the plan step is done in Learning Plans, once in Life, and today's learning routine for that step is complete. Continue → none of these
+- [ ] Open Log past block during a run and let the run end → nothing covers it; close it → "Finish session" opens
 - [ ] Prepare or add another session for the same plan → it shows "Still open from your last session"
 - [ ] Airplane mode, then Done → it says it is kept; back online → "Session finished" on both devices
 - [ ] Microphone at a box (real phone) → the words land in that box and nothing is logged

@@ -2010,17 +2010,26 @@ writes it: once, final, `{ gaps, difficulties?, evidence?, summary?, recordedAt,
 - **Time first.** The sheet opens after Focus went from work to break and the run's entry exists. It writes no entry, timer, plan item or
   accounting operation, and Focus calls it guarded.
 - **Never asked twice.** A run started in Learning Plans or a learning routine keeps its own Done / Continue, and the sheet stays closed.
-- **It does not interrupt.** If the owner is typing elsewhere or another dialog is open, the row says "Reflection waiting" instead.
+- **It does not interrupt.** While a form, dialog or prompt of the app is on screen, the sheet waits and opens when that is closed. If the owner is typing on the
+  page itself, it does not open; the row says "Reflection waiting".
+- **"Kept" is said only of text that was read back from this device's storage.** When there is no room, the sheet says so, stays open with the text, and asks before it is closed:
+  in the form, while it is being sent, and after a refusal.
+- **Many long objectives.** If their labels alone pass the 14 KB limit (non-Latin text), the labels are shortened further. What the owner typed never is.
 
-**Four defaults, proposed by the orchestrator and not yet confirmed by the owner.** Each is one switch in `LEARNING_FINISH_DEFAULTS` (`learning-finish-ui.js`):
+**Four defaults, not yet confirmed by the owner** (proposed by the orchestrator; default 3 changed after the review). Each is one switch in `LEARNING_FINISH_DEFAULTS` (`learning-finish-ui.js`):
 1. `opensAfterRun: true`: the sheet opens when the run reaches its end, or from "Finish session" on the row. Never on Exit.
 2. `canSkip: true`: "Not now" and Esc close it. The row says "Reflection waiting" and the step stays open.
-3. `recordsStepHistory: false`: nothing goes to the Life Ledger or Obsidian (L4b). So a step finished here has no `plan_step_completed` entry in
-   Life, unlike a step ticked in Learning Plans.
+3. `recordsStepHistory: true`: Done also writes the existing `plan_step_completed` event, the one a tick in Learning Plans writes: same fields, same key, so it exists once
+   whoever writes it. It holds nothing of the reflection (that is L4b). The step then shows in Life and in the Obsidian export, and the daily learning routine for that step
+   closes, because routines count only this event. No minutes are given, as for a tick, so the routine is complete whatever its target. Continue writes nothing.
+   If the event cannot be saved, the step stays done and the event is tried again on every connection and start, or from "See what you recorded". The time of the tick is
+   kept first, so an event is written only for this device's own tick, never for one made elsewhere.
+   With `false`, Done only ticks the step: no Life entry, and the daily learning routine stays open that day.
 4. `voice: true`: a microphone at each box uses the app's voice input. The owner edits before saving; no audio is stored.
 
 **Known limits.**
 1. Offline, the outcome and the step change only on the next connection of the device it was written on.
 2. "Reflection waiting" after a skip shows only on the device where it was skipped. Other devices show it once the session's time is used up.
 3. The run's end opens the sheet even if an earlier part is still marked as current.
-4. Clearing the browser data deletes text that is not recorded yet.
+4. Clearing the browser data deletes text that is not recorded yet. So does an account change while the device has no room to keep it.
+5. The event has the time of the tick. A reflection written offline and recorded the next day closes that day's routine, not the earlier one.

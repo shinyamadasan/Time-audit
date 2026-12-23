@@ -9,7 +9,7 @@ export const OUTCOME_LIMITS = Object.freeze({ entries: 20, text: 2048, bytes: 14
 export const FIELD_LIMITS = Object.freeze({ proof: 1800, text: 2000, label: 200 });
 export const NOT_SHOWN = 'Not shown yet: ';
 
-const labelOf = objective => (objective.length <= FIELD_LIMITS.label ? objective : `${objective.slice(0, FIELD_LIMITS.label - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`);
+const labelOf = (objective, limit) => (objective.length <= limit ? objective : `${objective.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, '').trimEnd()}…`);
 const linesOf = value => String(value ?? '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
 
 /** More entries than allowed are joined line by line into fewer. Nothing is dropped. */
@@ -24,11 +24,17 @@ function pack(entries) {
   return packed;
 }
 
-/** The outcome for what the owner typed. `rows` is [{ objective, proof }]. An objective counts only with proof. */
-export function buildOutcome({ rows = [], hard = '', unclear = '' }) {
+/** The outcome for what the owner typed. `rows` is [{ objective, proof }]. An objective counts only with proof.
+ *  Many long objectives can be too large on their own (non-Latin text takes three bytes a letter). Their labels are then shortened further; what the
+ *  owner typed never is, and the session keeps the full objectives. */
+export function buildOutcome(typed) {
+  const sizes = [FIELD_LIMITS.label, 100, 50, 25];
+  return sizes.map(size => outcomeWith(typed, size)).find(outcome => !outcomeProblem(outcome)) ?? outcomeWith(typed, FIELD_LIMITS.label);
+}
+function outcomeWith({ rows = [], hard = '', unclear = '' }, size) {
   const shown = rows.filter(row => row.proof?.trim()), open = rows.filter(row => !row.proof?.trim());
-  const evidence = pack(shown.map(row => `${labelOf(row.objective)}: ${row.proof.trim()}`)), difficulties = pack(linesOf(hard));
-  return { gaps: pack([...linesOf(unclear), ...open.map(row => NOT_SHOWN + labelOf(row.objective))]),
+  const evidence = pack(shown.map(row => `${labelOf(row.objective, size)}: ${row.proof.trim()}`)), difficulties = pack(linesOf(hard));
+  return { gaps: pack([...linesOf(unclear), ...open.map(row => NOT_SHOWN + labelOf(row.objective, size))]),
     ...(difficulties.length ? { difficulties } : {}), ...(evidence.length ? { evidence } : {}) };
 }
 

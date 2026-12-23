@@ -16041,7 +16041,10 @@ function startVoiceLog(sink = null) {
     if (!matched) setEnergy('deep'); // default
     showToast(`Heard: "${text}"`);
   };
-  voiceRecognition.onerror = () => say('Voice error — try again');
+  voiceRecognition.onerror = e => {
+    if (sink && e?.error === 'aborted') return; // the sheet stopped it
+    say(['not-allowed', 'service-not-allowed'].includes(e?.error) ? 'The microphone is blocked. Allow it for this site in your browser, or type instead.' : 'Voice error — try again');
+  };
   voiceRecognition.onend = () => {
     btn.classList.remove('recording');
     btn.textContent = '🎤';

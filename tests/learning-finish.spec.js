@@ -44,7 +44,7 @@ const lesson = (id = 's1', changes = {}) => ({ id, learningPlanId: 'plan', stepI
   verification: ['The model calls the tool'], timebox: { learn: 10, do: 10, verify: 3, teach: 2 },
   materials: [{ title: 'Guide', url: 'https://example.org/tools', kind: 'doc', access: 'open', reachable: true, checkedAt: NOON - 3600000 }], ...changes });
 
-async function openApp(page, { sessions = [lesson()], size = PC.size } = {}) {
+async function openApp(page, { sessions = [lesson()], size = PC.size, seed = {} } = {}) {
   await page.clock.setFixedTime(NOON); // a run started late in the evening would pass midnight, and yesterday's tasks cannot be started
   await page.setViewportSize(size);
   page.on('dialog', dialog => dialog.accept());
@@ -61,7 +61,7 @@ async function openApp(page, { sessions = [lesson()], size = PC.size } = {}) {
   }, { room: ROOM, seed: {
     'ta3-settings': { hardMode: true, intervalMin: 30, deepGoal: 20, presets: [], timezone: 'UTC', activityColors: {}, sleepSetupDone: true, templates: [] },
     'ta3-learning-plans-v1': { schemaVersion: 1, plans: [learningPlan()] },
-    'ta3-learning-sessions-v1': { schemaVersion: 1, sessions } } });
+    'ta3-learning-sessions-v1': { schemaVersion: 1, sessions }, ...seed } });
   await ackRoom(page, { uid: UID, learning: true });
   await page.goto(appUrl);
   await ready(page);
@@ -168,7 +168,7 @@ for (const device of [PC, PHONE]) test.describe(device.name, () => {
     expect(outcome).toEqual({ gaps: ['Strict mode', 'Parallel calls', `Not shown yet: ${SECOND}`], difficulties: ['Nested parameters'], evidence: [`${FIRST}: https://example.org/my-tool works`] });
     expect([typeof recordedAt, recordedBy]).toEqual(['number', 'app']);
     expect(await page.evaluate(() => __fbTest.get('uid_learner/learning/sessions'))).toContain('Strict mode');
-    expect([await stepsOf(page), await ledgerOf(page), await stored(page, KEPT)]).toEqual([[true, false], [], null]);
+    expect([await stepsOf(page), await ledgerOf(page), await stored(page, KEPT)]).toEqual([[true, false], ['plan_step_completed'], null]);
     expect(await timed(page), 'saving changes no time').toEqual([['Study tool use', 25]]);
     await exitFocus(page);
     await expect(chip(page, id)).toContainText('Session finished');
@@ -231,6 +231,7 @@ for (const device of [PC, PHONE]) test.describe(device.name, () => {
     expect([await misfits(page, '#learning-finish'), await lowContrast(page, '#learning-finish')]).toEqual([[], []]);
     await shot(page, `${device.name}-${zoom}-sheet-top`);
     await sheet(page).getByRole('button', { name: /^Continue/ }).scrollIntoViewIfNeeded();
+    await expect(sheet(page).getByRole('button', { name: 'Not now' }), 'the way out stays in view').toBeInViewport({ ratio: 1 });
     await shot(page, `${device.name}-${zoom}-sheet-end`);
     await sheet(page).getByRole('button', { name: /^Continue/ }).click();
     await expect(sheet(page)).toBeHidden();
@@ -459,4 +460,152 @@ test('voice fills a box, and what it heard can be edited; the log form still has
   expect((await sessionOf(page)).outcome.difficulties).toEqual(['First. nested parameters again']);
   await page.evaluate(() => { startVoiceLog(); __voice.onresult({ results: [[{ transcript: 'write report' }]] }); __voice.onend(); });
   expect(await page.evaluate(() => [document.getElementById('f-activity').value, document.getElementById('voice-btn').textContent])).toEqual(['write report', '🎤']);
+});
+
+// ── round 2 ──
+/** The device has no room for a reflection from now on. */
+const noRoom = page => page.evaluate(key => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (name, value) { if (name === key) throw new Error('QuotaExceededError'); return set.call(this, name, value); }; }, KEPT);
+/** Answers the page's questions with `answer` and remembers them. */
+function questions(page, answer = false) {
+  const asked = [];
+  page.removeAllListeners('dialog');
+  page.on('dialog', dialog => { asked.push(dialog.message()); return answer ? dialog.accept() : dialog.dismiss(); });
+  return asked;
+}
+async function typedWithoutRoom(page) {
+  await openApp(page);
+  const id = await addItem(page);
+  await run(page, id, 5); await exitFocus(page);
+  await press(page, id, 'Finish session');
+  await noRoom(page);
+  await proof(page, FIRST).fill('Precious text');
+  return id;
+}
+
+test('no room and no connection: it never says kept, asks before closing, and is recorded when the connection is back', async ({ page }) => {
+  await typedWithoutRoom(page);
+  const asked = questions(page);
+  await page.evaluate(() => { const real = LearningSync.recordOutcome; LearningSync.recordOutcome = async () => ({ status: 'unavailable' }); window.__online = () => { LearningSync.recordOutcome = real; return LearningFinish.sendWaiting(); }; });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page).getByRole('status')).toContainText('no room to keep your reflection, so leave this open');
+  await expect(sheet(page)).not.toContainText('kept on this device');
+  await shot(page, 'PC-no-room-offline');
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  await page.keyboard.press('Escape');
+  expect(asked).toEqual(Array(2).fill('This reflection is not recorded yet, and this device has no room to keep it. Close and lose it?'));
+  await expect(sheet(page)).toContainText('Precious text');
+  await page.evaluate(() => window.__online());
+  await expect(sheet(page)).toBeHidden();
+  expect([asked.length, (await sessionOf(page)).outcome.evidence, await stepsOf(page)]).toEqual([2, [`${FIRST}: Precious text`], [true, false]]);
+});
+
+test('no room and a connection that hangs: the waiting message is honest too', async ({ page }) => {
+  await typedWithoutRoom(page);
+  const asked = questions(page);
+  await page.evaluate(() => { LearningSync.recordOutcome = () => new Promise(() => {}); });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page).getByRole('status')).toContainText('No connection. This device has no room', { timeout: 10000 });
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  expect(asked.length).toBe(1);
+  await expect(sheet(page)).toBeVisible();
+});
+
+test('no room and refused by the account: the text stays on screen, is not called kept, and closing asks', async ({ page }) => {
+  await typedWithoutRoom(page);
+  const asked = questions(page);
+  await page.evaluate(() => { LearningSync.recordOutcome = async () => ({ status: 'exists' }); });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page).getByRole('heading', { name: 'Your text was not recorded' })).toBeVisible();
+  await expect(sheet(page)).toContainText('This device has no room to keep your text. Copy it before you close.');
+  await expect(sheet(page)).not.toContainText('kept here');
+  await sheet(page).getByRole('button', { name: 'Close' }).click();
+  expect(asked).toEqual(['This device has no room to keep your text. Close and lose it?']);
+  await expect(sheet(page)).toContainText('Precious text');
+  // A refusal that gives the form back says the same.
+  await page.evaluate(() => { LearningFinish.reset(); LearningFinish.open('s1'); });
+  await proof(page, FIRST).fill('Second try');
+  await page.evaluate(() => { LearningSync.recordOutcome = async () => { throw new Error('permission_denied'); }; });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page).getByRole('status')).toContainText('no room to keep your text, so leave this open');
+  await expect(proof(page, FIRST)).toHaveValue('Second try');
+});
+
+for (const [name, show, hide] of [
+  ['Log past block', () => openRetroLog(), () => closeModal('retro-overlay')],
+  ['a native dialog', () => document.getElementById('nav-more-dialog').showModal(), () => document.getElementById('nav-more-dialog').close()],
+  ['the recovery prompt', () => { document.getElementById('recovery-overlay').style.display = 'flex'; }, () => { document.getElementById('recovery-overlay').style.display = 'none'; }],
+]) test(`the sheet waits for ${name} to close, then opens`, async ({ page }) => {
+  await openApp(page);
+  const id = await addItem(page);
+  await run(page, id, 24);
+  await page.evaluate(() => hideFocusOverlay());
+  await page.evaluate(show);
+  await page.evaluate(() => document.activeElement?.blur()); // nothing is being typed: only the dialog itself holds the sheet back
+  await page.clock.setFixedTime(await page.evaluate(() => focusStartTime + 25 * 60000 + 1000));
+  await page.waitForFunction(() => pomodoroPhase === 'break');
+  await expect(page.locator('#toast')).toContainText('Finish session opens when you close this');
+  await page.waitForTimeout(1000);
+  await expect(sheet(page)).toBeHidden();
+  await expect(chip(page, id)).toContainText('Reflection waiting');
+  await page.evaluate(hide);
+  await expect(sheet(page).getByRole('heading', { name: 'Finish session' })).toBeFocused();
+  await sheet(page).getByRole('button', { name: 'Not now' }).click();
+  await page.waitForTimeout(700);
+  await expect(sheet(page), 'asked once').toBeHidden();
+});
+
+test('a refused microphone says what to do, and a late answer never replaces "Saving…"', async ({ page }) => {
+  await page.addInitScript(() => { window.SpeechRecognition = class { start() { window.__voice = this; } stop() { this.onend(); } abort() { setTimeout(() => this.onerror({ error: 'aborted' }), 0); setTimeout(() => this.onend(), 5); } }; });
+  await openApp(page);
+  const id = await addItem(page);
+  await run(page, id, 5); await exitFocus(page);
+  await press(page, id, 'Finish session');
+  const button = sheet(page).getByRole('button', { name: 'Speak: what was hard' });
+  await button.click();
+  await page.evaluate(() => { __voice.onerror({ error: 'not-allowed' }); __voice.onend(); });
+  await expect(sheet(page).getByRole('status')).toHaveText('The microphone is blocked. Allow it for this site in your browser, or type instead.');
+  await button.click();
+  await page.evaluate(() => { LearningSync.recordOutcome = () => new Promise(() => {}); window.__late = __voice; });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await page.waitForFunction(() => voiceRecognition === null);
+  await page.evaluate(() => { __late.onerror({ error: 'not-allowed' }); __late.onresult({ results: [[{ transcript: 'late' }]] }); });
+  await expect(sheet(page).getByRole('status')).toHaveText('Saving…');
+});
+
+for (const on of [true, false]) test(`default 3 ${on ? 'on' : 'off'}: Done ${on ? 'also closes the daily learning routine and is in Life history once' : 'leaves the routine open and writes no history'}`, async ({ page }) => {
+  if (!on) await page.route('**/learning-finish-ui.js*', async route => { const body = await fs.readFile(path.join(APP_ROOT, 'learning-finish-ui.js'), 'utf8'); await route.fulfill({ contentType: 'application/javascript', body: body.replace('recordsStepHistory: true', 'recordsStepHistory: false') }); });
+  await openApp(page, { seed: { 'ta3-daily-routines-v1': { schemaVersion: 1, timezone: 'UTC', manual: {}, links: {}, focus: {}, skips: {},
+    routines: [{ id: 'r', title: 'Learning', enabled: true, createdDate: '2026-01-01', cadence: 'daily', days: [], mode: 'anytime', targetMinutes: 30, minimumMinutes: 5, fallback: '', source: 'learning', planId: 'plan' }] } } });
+  await expect(page.locator('#daily-routines')).toContainText('0 / 1');
+  const id = await addItem(page);
+  await run(page, id);
+  await proof(page, FIRST).fill('Private proof');
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page)).toBeHidden();
+  const steps = async () => (await ledgerOf(page)).filter(type => type === 'plan_step_completed').length;
+  await expect(page.locator('#daily-routines')).toContainText(on ? '1 / 1' : '0 / 1');
+  expect([await stepsOf(page), await steps()]).toEqual([[true, false], on ? 1 : 0]);
+  expect(JSON.stringify(await stored(page, 'ta3-life-ledger-v1'))).not.toContain('Private proof');
+  await page.reload(); await ready(page);
+  await expect(page.locator('#daily-routines')).toContainText(on ? '1 / 1' : '0 / 1');
+  expect(await steps()).toBe(on ? 1 : 0);
+});
+
+test('a Life history event that could not be saved can be tried again from the finished session', async ({ page }) => {
+  await openApp(page);
+  const id = await addItem(page);
+  await run(page, id, 5); await exitFocus(page);
+  await press(page, id, 'Finish session');
+  await page.evaluate(() => { const set = Storage.prototype.setItem; window.__full = true; Storage.prototype.setItem = function (name, value) { if (window.__full && name === 'ta3-life-ledger-v1') throw new Error('QuotaExceededError'); return set.call(this, name, value); }; });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page)).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('not in your Life history yet');
+  await press(page, id, 'See what you recorded');
+  await sheet(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(sheet(page).getByRole('status')).toContainText('Still not in your Life history');
+  await shot(page, 'PC-history-retry');
+  await page.evaluate(() => { window.__full = false; });
+  await sheet(page).getByRole('button', { name: 'Try again' }).click();
+  await expect(sheet(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  expect([(await ledgerOf(page)).filter(type => type === 'plan_step_completed').length, await stored(page, KEPT)]).toEqual([1, null]);
 });
