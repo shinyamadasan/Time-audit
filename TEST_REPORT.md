@@ -6187,3 +6187,24 @@ failures "Do" was at 685-729 px and clear, then "Saving…" moved the top of the
 hosted: CI run and result in the evidence file.
 untested: a slow or offline real save (the taller notice in the new cases is put there by the test), Safari, Firefox, physical phones, screen readers.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task098/BUILD_EVIDENCE.md and notice/
+
+## TASK-098 round 2 · 2026-12-23 · Fixes from the independent review (tested by Claude, the builder)
+page movement when the notice grows:
+| | 780c932 | d4d7ebf |
+|---|---|---|
+| tap, phone, 100% / 200% text | 52 / 105 px | 0 / 0 px |
+| Tab key, PC / phone | 52 / 52 px, row clear | 52 / 52 px, row clear |
+- The two tap cases fail on 780c932's script ("the page did not move") and pass here. The two Tab cases pass on both.
+- Real background saves, phone, the reviewer's probe extended to record each time the notice grew: tap 5 of 5 saves 0 px; Tab 3 of 3 moved 50 or
+  103 px with nothing covered. In 4 more runs no save was drawn within 80 s, so they show nothing.
+openCard():
+- A redraw forced in the same moment as the opening, once and three times: the old helper loses the card each time, the new one keeps it.
+- Load runs, both versions at once: whole spec 5 times, 4 workers each: before 220 of 220 pass, after 230 of 230. The cases the reviewer saw
+  fail, 12 times, 6 workers each: before 132 of 132, after 132 of 132. **The reviewer's 13 of 264 did not reproduce here, so these counts do not
+  show an improvement;** the forced redraw does.
+local: `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches.
+Rendered UI: phone tap (100% and 200%) and phone Tab screenshots looked at. UI quick checks: pass.
+hosted: CI run and result in the evidence file.
+untested: Safari, Firefox, physical phones, screen readers, production, real accounts. PC mouse click (same rule, no case of its own).
+noticed, not changed: after Start, the keyboard position is still in My Day behind the Focus screen, so Tab goes through My Day first (same on 780c932).
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task098/BUILD_EVIDENCE.md ("Round 2") and round2/
