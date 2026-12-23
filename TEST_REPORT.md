@@ -5860,6 +5860,25 @@ note for the reviewer: the older Focus Done / Continue cases in tests/learning-p
   failed before this task), so they cannot catch a regression here.
 untested: physical phone, native APK behaviour, production rules or data.
 
+## TASK-086 · 2026-12-22 · End early on either device
+- Red first on ce7deb3 with M2_RUNTIME_REF. The PC initially retained observation-session-changed. After the phone woke and completed the Break, A13 retained break-end with observation-timer-source-changed. Reconfirmed with the final test. Competing read and PATCH cases also failed before the classifier change. The phone retained the visible Break row before the runtime cleanup.
+- New two-device cases 9/9 with the strict judge. Both ending devices, manual logs, subsequent Break and Focus, sleeping starter, reload before confirmation, 7e86d4a starter, competing Ends 250 ms apart in two orders, a genuine Switch and the late cap. Timer and coordinator units 63/63.
+- npm test exited 0 (2,891 reported passes, one opt-in Windows control skipped). Lint 0 errors, 173 warnings. www parity 116 files. Smoke 51 passed, 26 known failures, 0 outside baseline. Mandatory inventory 812 including 130 stale-command cases.
+- UI quick checks passed on the resumed timer at 360×800 and 1280×720. The phone shows remote work and the PC shows the resumed task with confirmation. The old-build peer is checked for state and accounting only.
+- Hosted CI runs the full mandatory, acceptance, startup, wider and package checks on the pushed head. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for the run and verdict.
+untested: physical devices and native sleep. Test accounts and emulator only. No merge or deployment.
+
+## TASK-086 · 2026-12-22 · automatic expiry follow-up
+- CI 51079913176 on 9566a74 ran 812 mandatory cases. The two G4-CV1 foreign expiry cases failed because the test invoked the no-argument user press. The local stale-command spec passed 130/130, including both real ticker cases.
+- Reproduced both failures with the actual ticker signature before adding the owner check to endBreak. The test now confirms the mirror has the Break and supplies its room, keeps all refusal and exact server assertions, and requires no retained End. Both accounts passed. No baseline changes.
+- Local account successors 12/12, TASK-086 plus TASK-083 ordinary Break and sleep cases 23/23, entry validation 38/38. Lint 0 errors and 173 warnings, parity 116 files. Final npm and hosted verdicts in D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md.
+
+## TASK-086 · 2026-12-22 · M1 reconnect after later writes
+- All seven reviewer scenarios failed on e9261c6 with observation-timer-source-changed. The returning phone missed the deadline after a PC End followed by ping, Switch, Stop, new Break or Focus. The offline PC missed the phone's expiry followed by ping or Switch. The old hosted run 51084921632 had passed 812/812 without these cases.
+- The strict smoke judge passed 20/20 with the fix. The reconnect tests check the unchanged server entries, timer and Break, an empty queue, no block, the duplicate notice and a manual save after reload. The direct Switch conflict and both owner-only expiry cases still pass. Timer units 63/63. The rendered 360×800 Focus check shows the correct notice and no stale Break control.
+- npm test exited 0 with 2,891 reported passes and one opt-in skip. Lint 0 errors, 173 warnings. Runtime parity 116 files. Full stale-command, release pins and hosted results are in D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md.
+- Physical device suspension and production accounts were not exercised.
+
 ## TASK-087 · 2026-12-22
 
 - npm test passed. Node test summaries total 2,911 passed, zero failed and one opt-in cross-repo
@@ -5876,6 +5895,12 @@ untested: physical phone, native APK behaviour, production rules or data.
   Final browser judges, hosted CI run and bundle verification are recorded outside the candidate commit
   in D:/ChronaSenseQualificationEvidence/20261222-task087/BUILD_EVIDENCE.md.
 - No physical device, production data, live rules or deployment tested. Coverage percentage unavailable.
+
+## TASK-086 · 2026-12-22 · wake and reopen during refresh
+- npm test on D: exited 0 with 2,912 reported passes, no failures and one opt-in skip.
+- On f7ec977 all five held-refresh cases retained a conflict. Four reported observation-session-changed and the PC press reported break-source-changed. The five passed on the merged runtime, along with the three concurrent End controls.
+- The upgrade probe reproduced all four original conflicts on f7ec977 and cleared all four on reload with the fix, including the ping. Server entries stayed unchanged. Timer and coordinator 63/63. Runtime parity 118 files. Lint 0 errors, 173 warnings.
+- Playwright inventory 824 mandatory cases across 18 files. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for npm test, full accounting, repeated races, wider baseline, release pins and hosted checks. Real device suspension and production accounts were outside this test run.
 
 ## TASK-088 · 2026-12-22 · Action API learning commands and queries
 tested code: 6d64e7d (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
@@ -5963,3 +5988,8 @@ local suites:
 not proven: the second pending-span cause (Save refused while a command is in flight) was read from the code, not reproduced. Whole-test
   time limits can still be hit on an overloaded PC.
 evidence: D:/ChronaSenseQualificationEvidence/20261222-task090/BUILD_EVIDENCE.md
+
+## TASK-086 · 2026-12-22 · non-running timer arrives first
+- Held the room refresh and delivered just the timer. Stop, new Break, Away and Reset each failed on 9b7c23e for both press and automatic expiry with observation-session-changed. Repeated the two Away cases after machine load caused timeouts. All eight passed after the fix. With two genuine Ends and a genuine Switch conflict the strict judge passed 11/11.
+- Natural wakes with 2,500 synthetic entries passed 24/24, six per outcome. The timer led the Break by 82–432 ms. Reviewer controls passed 9/9 and offline checks 8/8. All five changed-entry conflicts still required recovery, which preserved the server entries.
+- npm test exited 0 with 2,966 reported passes and one skip. Lint 0 errors, 173 warnings. Runtime parity 118 files. Mandatory inventory 832 tests across 18 specs. See D:/ChronaSenseQualificationEvidence/20261222-task086/BUILD_EVIDENCE.md for the full stale-command, judge, release hashes and hosted results. No production or physical device checks.

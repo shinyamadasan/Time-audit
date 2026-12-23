@@ -2000,7 +2000,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
-<script src="timer-command.js?v=20261210-task066r3"></script>
+<script src="timer-command.js?v=20261222-task086r2"></script>
 <script src="accounting-capability.js?v=20261222-task087"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
@@ -2669,6 +2669,11 @@ function materializeAccountingRuntime(previous, frame, receipt) {
   transferOrdinaryRecovery(frame);
   materializeNativeAccountingPing(receipt);
   if (ordinaryProvisionalState()) { renderOrdinaryProvisional(); return; }
+  // A peer can resume work or enter Focus before this device hears about the End.
+  if (!breakActive && (previous.breakActive || !running)) {
+    clearInterval(breakTicker); breakTicker = null;
+    document.getElementById('break-active-row').classList.remove('show');
+  }
   if (typeof materializeFocusAccountingFrame === 'function' && materializeFocusAccountingFrame(frame.focus, previous.focus, receipt)) {
     clearInterval(ticker); ticker = null; stopPCTimeLive();
     _stopHeartbeatForAccount(previous._timerStateOwner || accountingIdentity()?.owner);
@@ -2700,8 +2705,6 @@ function materializeAccountingRuntime(previous, frame, receipt) {
       showBreakRuntime(`${Math.max(1, Math.round((breakEndsAt - breakStartTs) / 60000))}-min break · timer resumes automatically`);
       if (!breakTicker || previous.breakStartTs !== breakStartTs) startBreakRuntimeTicker(_breakStateOwner);
     } else {
-      clearInterval(breakTicker); breakTicker = null;
-      document.getElementById('break-active-row').classList.remove('show');
       if (awayActive) {
         showHeroState('away');
         document.getElementById('hero-away-label').textContent = awayLabel;
@@ -4796,6 +4799,13 @@ function stageAccountingObservation(name, facts, { eventKey, at = Date.now(), pr
       && entry.activity === facts.entry.activity && entry.energy === facts.entry.energy && !entry.away);
     const source = { timer: frame.serverTimer, awayState: frame.serverAway, breakState: frame.serverBreak,
       candidate: candidate ? EntryPhysicalKeys.resolve(frame.physicalEntries, candidate.id) : null };
+    // The SDK listeners update independently, before the room refresh clears the old Break UI.
+    // A peer may have already stopped the resumed timer. The timer and Break from one
+    // write share an operation ID. A restored ticker can retry once both listeners catch up.
+    if (name === 'break-end' && (source.timer?.running
+      || (source.timer && source.breakState && source.timer._csWrite?.operationId !== source.breakState._csWrite?.operationId)
+      || (source.breakState && (!source.breakState.active || source.breakState.startedAt !== facts.startedAt))
+      || (facts.automatic && (!source.timer || !source.breakState)))) return Promise.resolve(false);
     for (const field of ['entries', 'focusRedemptions', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak']) delete frame[field];
     const dependsOn = accountingCommandDependency(coordinator, roomCode) || predecessor;
     return accountingOutcome(coordinator.submit({ name, observation: { facts: cloneUndoValue(facts), frame, source } },
@@ -4854,7 +4864,10 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
   let timer = false, extra = {};
   if (['automatic-log', 'recovery', 'break-end', 'ping'].includes(operation.input.name)) {
     if (!allowed('timer', source.timer)) return { status: 'conflict', reason: 'observation-timer-source-changed' };
-    if (facts.session && (raw.timer?.ownerRoom !== operation.owner || raw.timer?.ownerDeviceId !== operation.device
+    // End early can be pressed by a follower. Check the paused timer's captured owner, not the
+    // device that will resume it. Both the timer above and the active Break below must still match.
+    const expectedOwner = operation.input.name === 'break-end' ? frame.timerOwnerDeviceId : operation.device;
+    if (facts.session && (raw.timer?.ownerRoom !== operation.owner || raw.timer?.ownerDeviceId !== expectedOwner
       || (before.trackingStartedAt || before.taskStartTime) !== facts.session)) return { status: 'conflict', reason: 'observation-session-changed' };
   }
   if (['automatic-log', 'recovery'].includes(operation.input.name) && facts.entry) {
@@ -5378,6 +5391,7 @@ function renderAccountingReview() {
     else if (item.reason === 'held-clock-ping') text.textContent = `${item.label} was skipped because this device's clock was behind. Nothing was logged; a copy was backed up on this device.`;
     else if (item.reason === 'unclassified-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so this copy was backed up on this device and not logged again.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
+    else if (item.reason === 'break-already-ended') text.textContent = 'This Break already ended on another device. No time was added twice.';
     else {
       const other = item.serverTimer?.running && item.serverTimer.lastTask ? `another device was tracking “${item.serverTimer.lastTask}”` : 'another device changed the timer first';
       const observed = item.observedMs > 0 ? ` (${Math.round(item.observedMs / 1000)} s)` : '';
@@ -6119,7 +6133,12 @@ function _updateBreakDisplay() {
   document.getElementById('break-countdown-text').textContent = fmt(Math.floor(left / 1000));
 }
 
-async function endBreak(ownerRoom = breakStateOwnerRoom()) {
+async function endBreak(expiryRoom) {
+  // startBreakRuntimeTicker supplies its captured room. Only the starter may expire a Break.
+  // The End early controls pass no argument, even when the press beats a delayed ticker.
+  const automatic = expiryRoom !== undefined;
+  if (automatic && _breakStartedBy !== syncedDeviceId) return false;
+  const ownerRoom = automatic ? expiryRoom : breakStateOwnerRoom();
   if (!breakActive || !breakStateOwnedByCurrentAccount() || ownerRoom !== breakStateOwnerRoom()
     || ownerRoom !== timerStateOwnerRoom() || accountingPendingStop()) return false;
   const tsEnd = Date.now();
@@ -6143,7 +6162,7 @@ async function endBreak(ownerRoom = breakStateOwnerRoom()) {
   endBreak.pending = eventKey;
   let accepted;
   try {
-    accepted = await stageAccountingObservation('break-end', { entry, startedAt: breakStartTs,
+    accepted = await stageAccountingObservation('break-end', { entry, startedAt: breakStartTs, automatic,
       intervalMin: settings.intervalMin, session: trackingStartedAt || taskStartTime }, { eventKey, at: tsEnd });
   } finally {
     if (endBreak.pending === eventKey) endBreak.pending = null;

@@ -205,12 +205,67 @@
     if (!Array.isArray(span) || !span.every(finite)) return null;
     return uncoveredIntervals(span[0], span[1], raw).sort((a, b) => a[0] - b[0]);
   }
+  // A direct Switch also creates a Break entry. Keep that conflict for an explicit End.
+  // A ticker carries no user intent, so it can follow any proven completion of its Break.
+  function breakEndConfirmed(op, raw) {
+    const { source, facts, frame } = op.input.observation || {};
+    const timer = raw?.timer, current = raw?.breakState;
+    // Older clients captured the resumed timer before the UI refreshed. Use the displayed
+    // interval only when the server still has that same End or a ping on its resumed task.
+    const received = source?.timer?.running === true;
+    const pause = received ? { active: frame?.breakActive, ownerRoom: frame?._breakStateOwner,
+      startedAt: frame?.breakStartTs, endsAt: frame?.breakEndsAt } : source?.breakState;
+    if (!pause?.active || pause.ownerRoom !== op.owner || pause.startedAt !== facts?.startedAt
+      || !finite(pause.startedAt) || !finite(pause.endsAt) || pause.endsAt <= pause.startedAt
+      || (!received && source.timer?.running !== false) || source.timer.ownerRoom !== op.owner
+      || current?.ownerRoom !== op.owner || timer?.ownerRoom !== op.owner) return false;
+
+    const timerSteps = revision(timer) - revision(source.timer), breakSteps = revision(current) - revision(source.breakState);
+    const stamp = current._csWrite?.operationId;
+    if (!stamp || !finite(current.updatedAt)) return false;
+    if (received) {
+      if (timerSteps !== 0 || source.timer._csWrite?.operationId !== stamp) return false;
+    } else if (breakSteps < 1 || timerSteps < 1) return false;
+    const direct = received || timerSteps === 1;
+    if (direct) {
+      if ((!received && breakSteps !== 1) || current.active !== false || timer._csWrite?.operationId !== stamp) return false;
+      const task = received ? frame.currentTask : source.timer.lastTask;
+      if ((received || facts.automatic !== true) && (!timer.running || timer.mode || timer.lastTask !== task
+        || timer.taskStartTime !== current.updatedAt || !timer.ownerDeviceId
+        || timer.ownerDeviceId !== current.startedBy || timer.ownerDeviceId !== timer.updatedBy)) return false;
+    }
+
+    // A timer write re-stamps even a guard-only breakState. Stop can change updatedAt and a new
+    // Break replaces the state altogether. The surviving receipt is the original, unedited row.
+    const rows = Object.entries(raw.entries || {}).filter(([, row]) => row?.tsStart === pause.startedAt
+      && row.activity === 'Break' && row.energy === 'recovery' && !row.deleted && !row.missed);
+    if (!rows.length) return !received && direct && current.updatedAt === pause.startedAt;
+    if (rows.length !== 1) return false;
+    const [key, entry] = rows[0], end = entry.ts, write = entry._csWrite;
+    if (entry.retro || entry.autoLogged || !finite(end) || end <= pause.startedAt || end > pause.endsAt || entry.id !== end
+      || entryKey(key) !== String(end) || !write?.operationId || write.baseExists !== false || revision(entry) !== 1) return false;
+    if (received || breakSteps === 1) {
+      const pinged = received && timer.blockStartTime > current.updatedAt && timer.blockStartTime === timer.updatedAt
+        && timer.startedAt === timer.blockStartTime;
+      return current.active === false && (write.operationId === stamp || pinged) && end === Math.min(current.updatedAt, pause.endsAt)
+        && (direct || timer.updatedAt > current.updatedAt);
+    }
+    return timerSteps > 1 && timer._csWrite?.operationId === stamp && write.operationId !== stamp
+      && (current.active === false ? current.updatedAt >= end : current.active === true && current.startedAt >= end);
+  }
+
   function classifyStale(op, raw, ctx) {
     const same = ctx.same || sameDefault, reason = Object.hasOwn(ctx, 'reason') ? ctx.reason : op?.reason ?? null;
     if (!op?.input || op.input.compacted || /^legacy-/.test(op.input.name || '') || op.input.name === 'hydrate-accounting') return null;
     const k = kind(op);
     const entrySpan = () => { const entry = logged(op)[0]; return entry ? [entry.tsStart, entry.ts] : null; };
     if (!k) {
+      if (op.input.name === 'break-end' && (STALE_REASONS.has(reason) || reason === 'break-source-changed')
+        && breakEndConfirmed(op, raw)) {
+        const land = landing(op, raw, same);
+        if (NOT_LANDED.has(land.proof)) return verdict('superseded', 'break-already-ended', land.proof,
+          { serverTimer: summarize(raw.timer), span: null });
+      }
       // Entry edits planned on a record that changed since: no automatic rule; held, visible, non-blocking (T2).
       if (EDIT_REASONS.has(reason) && !isTimerCommand(op)) return held('edit-source-changed', 'U', op);
       // Any other staged timer change (switch, Away, Break, reset) planned on a stale timer, or whose own entry path

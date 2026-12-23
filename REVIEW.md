@@ -2141,6 +2141,94 @@ This entry, and TASK-063 `status: review` → `approved`. **Gate: `approved` (he
 
 `main` is not merged. The owner reviews the branch and merges it by hand.
 
+## TASK-086 review — CHANGES REQUIRED (2026-12-22, head e9261c6)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Full report:
+D:/ChronaSenseQualificationEvidence/20261222-review-086/REVIEW_REPORT.md; M1 repro tests:
+D:/ChronaSenseQualificationEvidence/20261222-review-086/zz-review086.spec.js. Final CI 51084921632 success 16/16
+(MANDATORY_COUNT 812/812). A13 red on ce7deb3 → green; 8/9 new cases red on base; G4-CV1 not weakened.
+
+### Must-fix
+
+- **M1 — the false conflict moves to the starting device.** Phone starts a Break and is offline/asleep at its
+  scheduled end; PC presses End early, then does anything else (routine ping, switch, stop, new Break, Focus). The
+  phone returns after the deadline with a retained `break-end` conflict and refuses to log, even after reload
+  (4/4 when offline at the deadline; a race on wake/reopen). Regression vs ce7deb3 for the ping case. Reverse
+  direction (PC ended offline, phone then pings/switches) also blocks the PC. No time lost or doubled.
+  Cause: `timer-command.js:225-232` retires the losing End only while the server timer is exactly one revision
+  past the captured one. **Required:** once the server proves this Break was already ended and logged (the inactive
+  Break record and its Break entry carrying the winning operation — stable under pings), retire a losing Break end
+  regardless of later timer writes; an automatic expiry (no user intent) is retired whenever its Break is closed and
+  logged. Keep `concurrent End: switch` behaviour. Update DECISIONS #65 accordingly. **Tests to add:** phone returns
+  after the deadline following a PC ping, switch, stop, new Break and Focus; reverse direction with ping and switch
+  (use the reviewer's zz-review086.spec.js cases as the red tests).
+
+### Owner judgement (reviewer recommends accepting O1–O3; O4 is a release note)
+O1 genuine conflict (switch/Away/reset before End) still needs "Keep server version"; O2 the ending device owns the
+timer afterwards; O3 a Break whose starter never returns stays open until someone presses End, then logs once,
+capped; O4 refresh both devices soon after release (old-build phone can still be blocked).
+
+Gate after recheck: `approved` (red zone: timer/accounting) — held for the owner.
+
+## TASK-086 re-review — CHANGES REQUIRED (2026-12-22, head f7ec977)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report:
+D:/ChronaSenseQualificationEvidence/20261222-rereview-086/REVIEW_REPORT.md; repro
+D:/ChronaSenseQualificationEvidence/20261222-rereview-086/zz-window086.spec.js (check the folder for the exact path).
+CI 51140157376 success 16/16 (mandatory 819/819) but does not cover the must-fix. Offline M1 cases fixed; builder's 7
+new cases red on e9261c6 → green; nothing loosened; forged/altered Break cases never retire wrongly.
+
+### Must-fix
+
+- **M1 (remaining) — wake/reopen race.** The timer listener stores the new server timer at once
+  (`_accountingRawTimer`) but `breakActive` clears only after the REST refresh. A Break tick or press in between
+  captures an End whose source is already the new state (timer running, Break closed); `breakEndConfirmed`
+  (`timer-command.js:213-221`) cannot match it and the conflict stays (`observation-session-changed` /
+  `break-source-changed`). Blocked 5/18 on wake/reopen, 4/4 with the REST refresh held, survives reload. Also
+  both-online near-simultaneous End. **Required:** an End pressed or fired after this device already received the
+  peer's End must not leave a retained conflict — either do not capture it when the received timer/Break is already
+  past the Break on screen, or retire it from the Break's start plus its logged entry. `break-source-changed` is not
+  in `STALE_REASONS`. Cover the case where only the timer listener has arrived. Clear operations retained by an
+  earlier build too, if cheap. Genuine-conflict detection, no double log, no lost time unchanged.
+  **Tests to add:** the four zz-window086 cases with the REST refresh held (wake past deadline; same after PC ping;
+  phone End just after PC End; PC End just after phone End), plus the timer-only-arrived case.
+
+### Owner judgement
+O1–O4 as before; O5 (new): if the Break entry is renamed/extended/deleted/re-logged/undone before the phone returns,
+the phone still blocks (recoverable via "Keep server version") — reviewer recommends accept.
+
+Integration: the branch conflicts with main ded5f80 in 7 files; the rework merges origin/main so the recheck covers
+the code that ships. Gate after recheck: `approved` (red zone) — held for the owner.
+
+## TASK-086 re-review 3 — CHANGES REQUIRED (2026-12-22, head 9b7c23e)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report and specs:
+D:/ChronaSenseQualificationEvidence/20261222-rereview3-086/REVIEW_REPORT.md. CI 51158067985 16/16 but does not cover
+the must-fix. Round 1 M1 and the running-timer wake/reopen race are fixed (0/80 blocked across held/free refresh,
+20 runs each); round 1/2 reviewer specs 20/20 and 21/21; npm 2912/0 (+1 skip); stale-command 154/154; cross-device
+18/18; no lost or doubled time found; merge of ded5f80 preserves TASK-087 and all three release hashes recompute;
+Hard Rules intact; no test weakened.
+
+### Must-fix
+
+- **M1 (remaining variant) — `index.html:4805-4807`.** The stale-End skip only fires when the received timer is
+  `running`. If the PC ends the Break and then Stops, starts a new Break, goes Away, or Resets (by press or by
+  automatic expiry), the received timer is not running and, until `breakState` arrives, the old Break still looks
+  active, so a waking phone captures and keeps a conflicting End and refuses to log, surviving reload. 8/24 natural
+  wakes blocked (2,500-entry account); timer-only forced repro blocks all 8 cases. No time lost or doubled; "Keep
+  server version" clears it. **Required:** also treat the End as stale when the received timer and the displayed
+  Break carry different `_csWrite.operationId` values (reviewer prototype: 16/16 timer-only, 15/15 natural wakes,
+  18/18 other checks). Do **not** compare `taskStartTime` with the Break start — that refused genuine Ends.
+  **Tests to add:** the 8 timer-only cases (Stop / new Break / Away / Reset × press / automatic expiry) plus
+  natural-wake repeats; genuine-conflict and genuine-End cases stay green.
+
+### Owner judgement
+O1–O5 carried forward unchanged (O5 re-verified: offline-captured End on an edited Break still blocks; "Keep server
+version" recovered 5/5 — recommend accept).
+
+Gate after recheck: `approved` (red zone) — held for the owner.
+
+
 ## TASK-088 review — CHANGES REQUIRED (2026-12-22, head 251a1f0)
 
 Reviewers: a Codex session (independent; terminated by its provider's content filter part-way — partial report
@@ -2262,3 +2350,28 @@ command processing and outcome checks.
 
 **Gate: `approved`** (tests of the red-zone accounting release gate; held for the owner — no unapproved merge).
 Expect a small conflict with TASK-086 at tests/accounting-account-successors.spec.js:190-191.
+
+## TASK-086 re-review 4 — APPROVED WITH NITS (2026-12-22, head 707301a)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report:
+D:/ChronaSenseQualificationEvidence/20261222-rereview4-086/REVIEW_REPORT.md. CI 51205115322 16/16 on this head. Round 3
+M1 fixed: timer-only matrix 32/32 (8/8 prior failures clean); natural wakes 32/32 and reopens 16/16 (9b7c23e blocked
+2/16); wake/reopen races held+free 80/80; round 1/2 specs 41/41; window/upgrade 8/8; 33/33 new attempts to skip or
+duplicate a genuine End failed (legacy/missing `_csWrite`, offline End, near-simultaneous End, edited/deleted Break,
+duplicate retained commands, older build). No lost or double-logged time. npm 2966/0 (+1 skip); stale-command +
+account-successors 162/162; cross-device 18/18; startup 7/7. Merge of 083613c clean: rules check passes, three release
+hashes recompute, TASK-087/088 code unchanged. Hard Rules intact; tests not weakened.
+
+### Nits (not blocking)
+- A skipped End press shows no message.
+- TASK-086 acceptance boxes in TASKS.md unticked.
+- End is a silent no-op if only one of timer/Break carries a write stamp (rules refuse writes creating that state).
+
+### Owner judgement (recommend accept all)
+O1 a genuine offline conflict still needs "Keep server version"; O2 the device that ends the Break owns the timer;
+O3 if the starting device never returns, the Break stays open until End is pressed; O4 mixed versions — a device on
+the live build keeps the original bug, so refresh both devices soon after release; O5 an edited/deleted Break still
+blocks an offline-captured End ("Keep server version" recovers, entries untouched).
+
+**Gate: `approved` (red zone — timer state, accounting, RTDB sync).** Held for the owner. Not covered: physical phone
+sleep, Android build.

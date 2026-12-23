@@ -7350,6 +7350,26 @@ release note: deploy the rules before, or together with, the web build. Until th
 tests: see TEST_REPORT.md "TASK-084".
 → status `review`; red zone, gate `approved`.
 
+## TASK-086 — End early on either device (branch task-086-end-early-other-device)
+changed:
+  - index.html and www/ mirror check the paused timer's captured owner for End early and dismiss the Break controls on confirmed resume, including the other device. Updated the timer-command.js cache token.
+  - timer-command.js and www/ mirror recognize a competing End only with proof of the same Break, resumed task and winning write. The existing archive and fence path retires the losing attempt. See DECISIONS #65.
+  - CI pins updated from Git exports. Mandatory count rises from 803 to 812.
+tests: timer-command.test.js and tests/accounting-stale-command.spec.js add one classifier test and nine two-device cases. See TEST_REPORT.md and the external build evidence.
+blockers: none
+deviations: isolated local build branch because the planning checkout holds the task branch. Pushed to the named task ref only.
+→ status set to `review` in TASKS.md. Red zone requires independent Claude review and owner approval.
+
+## TASK-086 — distinguish expiry from a press
+- The ticker passes a captured room. A foreign expiry now returns before capture, while the no-argument End early controls keep working after the deadline. Updated both index copies and pins.
+- G4-CV1 exercises the ticker's room argument and checks the follower's queue as well as server state. The isolated entry validation fixture supplies its starting device. See DECISIONS #65 and TEST_REPORT.md.
+
+## TASK-086 — M1 review rework (task-086-end-early-other-device)
+- timer-command.js and its mirror recognize an already logged Break after later timer writes. The classifier checks the original Break entry and the successor state before the existing archive and fence path runs. A direct task change remains a conflict for a manual End.
+- index.html and its mirror record automatic expiry locally, clear the stale Break row before Focus takes over and explain a confirmed duplicate in the accounting notice. Updated the script token, release hashes, CODEMAP and DECISIONS #65.
+- Seven reconnect cases bring the mandatory count to 819. Added classifier checks for automatic expiry, direct Switch and invalid evidence. No baseline changes.
+→ status returned to `review` for independent recheck. No merge or deployment.
+
 ## TASK-087 — Learning Sessions and plan-item activity (task-087-learning-session-model)
 
 - Added learning-session-model.js and learning-session-repository.js. Readiness is computed from lesson
@@ -7364,6 +7384,12 @@ tests: see TEST_REPORT.md "TASK-084".
 - Added model, repository, plan transfer, two-device and rules coverage. See TEST_REPORT.md and decision 64.
 
 Review gate remains approved. No deployment or live rule change.
+
+## TASK-086 — wake and reopen rework (task-086-end-early-other-device)
+- Integrated main ded5f80 into the task branch. Preserved TASK-087 runtime, rules and import versions. Recomputed web and Android pins.
+- index.html and its mirror skip stale Break ends while the confirmed room read catches up. timer-command.js and its mirror also recognize a proven End retained by the earlier build. DECISIONS #65 records both checks.
+- Added five mandatory two-device cases in accounting-stale-command.spec.js and extended timer-command.test.js. No baseline change. The direct Switch still conflicts.
+→ status returned to `review` for independent recheck. No merge to main or deployment.
 
 ## TASK-088 · 2026-12-22 · Action API learning commands and queries (task-088-learning-action-api; built by Claude, Codex unavailable)
 changed:
@@ -7434,3 +7460,9 @@ unchanged: app files, playwright config, timeouts, MANDATORY_COUNT, known-failur
 found, not changed: the 5 s limit in `ordinaryCaptureSettles` (index.html:4662) follows the device clock; see BUILD_EVIDENCE.md.
 tests: see TEST_REPORT.md "TASK-090". No merge, deployment, production or real account.
 → status `review`.
+
+## TASK-086 — non-running timer on wake (task-086-end-early-other-device)
+- Integrated main 083613c, keeping TASK-088 rules and accounting capability unchanged. Updated the web and Android release pins for the combined runtime.
+- In stageAccountingObservation and its www mirror, skip a Break end when the timer and Break carry different write IDs. This covers a peer ending the Break and then stopping, starting another Break, going Away or resetting. DECISIONS #65 records why the timer's task start cannot identify a Break.
+- Added eight mandatory cases to accounting-stale-command.spec.js. All passed, along with 24 natural wakes. No baseline changes.
+→ status returned to `review` for independent recheck. No merge to main or deployment.

@@ -50,7 +50,7 @@ function harness() {
     getBucket: e => e.energy, plans: {}, reviews: {}, weeklyReviews: {}, focusRedemptions: [],
     intention: '', dailyCommitment: 0, snoozesUsedToday: 0, running: false, timerStartedAt: null,
     _timerStateOwner: null, _awayStateOwner: null, _breakStateOwner: null, awayActive: false,
-    breakActive: false, breakStartTs: null, breakEndsAt: null,
+    breakActive: false, breakStartTs: null, breakEndsAt: null, _breakStartedBy: 'fixture-device',
     TIMER_STORAGE_KEY: 'ta3-timer', AWAY_STORAGE_KEY: 'ta3-away-state', BREAK_STORAGE_KEY: 'ta3-break-state',
     timerStateOwnedByCurrentAccount: () => false,
     toDateKey: d => d.toISOString().slice(0, 10), scheduleRenderToday: noop, renderWeek: noop,
