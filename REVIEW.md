@@ -2709,3 +2709,32 @@ Report, probes, logs and screenshots: D:/ChronaSenseQualificationEvidence/202612
 Safari, Firefox, physical phones, screen readers, production, a real account. Mandatory and wider suites ran hosted only.
 
 **Gate: `codex` (rework).** After the fixes: `approved`, held (focus-mode.js).
+
+## TASK-098 recheck (round 2) — APPROVED WITH ONE NIT (2026-12-23, head eddc9d2, code d4d7ebf)
+
+Reviewer: independent Claude session (claude1; built by claude2), with its own rendered QA. Report: "Round 2" in
+D:/ChronaSenseQualificationEvidence/20261223-review-098/REVIEW_EVIDENCE.md. CI 51403544530: 16/16 on this head.
+
+### Round-1 items: all fixed
+1. **Page jump while reading:** 0 px after a touch tap or a mouse click, at 100% and 200% text (round 1: 52 to 121 px), also when the panel is drawn again, on
+   the slider, and when "Next" moves the focus by script after a tap. Nine real background saves moved nothing. With the Tab key the row still moves clear, on
+   PC and phone. No text field is shown in a learning run, so typing cannot move the page.
+2. **Tests:** the two tap cases fail on the round-1 code; the notice cases use real Tab presses. `openCard()` keeps the card through forced redraws, where the
+   old one loses it. Under my round-1 load the new spec passed 276 of 276; the old helper stalled 2 times in 264. No assertion or timeout was loosened.
+3. **CHANGELOG:** corrected, and true.
+
+### Also checked
+npm test 3,004 tests: 3,003 passed, 1 skipped, 0 failed. Pins and WIDER_COUNT 1167 are right, www/ identical. The app change is one line in the status dock
+script; focus-mode.js is as in round 1, and timer, accounting, storage, schema and rules have no diff from main.
+
+### Nit (not blocking)
+On PC, click a heading and then press an arrow key or Shift: the browser then counts it as keyboard focus, and the next save can move the page 52 px once.
+
+### Follow-ups, all on main today (not for this task)
+- After Start, the keyboard is still in My Day behind the Focus screen: 54 to 57 Tab presses to reach Focus, passing "Delete planned task". Worth its own task.
+- From round 1: the notice covers the focused control on My Day, and hides Hide and Exit in a regular run on a 360 px phone.
+
+### Not verified
+Safari, Firefox, physical phones, on-screen keyboards, screen readers, production, a real account. Mandatory and wider suites ran hosted only.
+
+**Gate: `approved`, held for the owner** (focus-mode.js). Not merged or deployed. Recompute the pins if main moves before the merge.
