@@ -5544,6 +5544,38 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   - [x] Follow-up before the release (runbook text): recheck nits 1 to 6 in REVIEW.md "TASK-099 recheck (round 2)".
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
+### TASK-103 - An ordinary timer left running asks before it logs a very long block
+status: codex
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-103 (owner report and approval 2026-12-23; limit 4 hours).
+priority: P0 (wrong logged durations)
+depends-on: TASK-098 (on main 1f325a1). Branch task-103-forgotten-timer. TASK-101 and TASK-102 also touch index.html: small edits.
+context:
+  The ordinary timer has no limit. A tab left open counts for days: the hero showed 116 h 25 min, and Stop saves it as one
+  entry dated on the stop day (6985 min). TASK-081/083 capped Focus and Break only; 083 required the ordinary timer unchanged.
+  The recovery prompt appears only on a reload with a heartbeat gap over 2 minutes, so an open tab or a sleeping PC never asks.
+  Repro: D:/ChronaSenseQualificationEvidence/20261223-long-timer/repro.spec.js (Stop, Undo and Edit results).
+files:
+  index.html timer, recovery and hero sections and the remote Stop path (via CODEMAP); storage.js only if needed; www/ copies; tests;
+  ci.yml pins and counts; DECISIONS.md; CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  A forgotten ordinary timer never becomes a very long entry without the owner choosing its real end.
+acceptance:
+  - [ ] One named limit, 4 hours, measured from the start of the unlogged part, not from the whole session.
+  - [ ] Back after the limit (tab shown, PC woken, app reopened, regular check-in): one calm prompt, "Are you still working on
+        this?" Yes keeps the timer and asks again only after another full limit. No asks when the work ended.
+  - [ ] Stop, Switch, Break, Away, Start Focus, Mark done and Stop from another device: past the limit, each asks for the real
+        end before anything is saved. The choices include "it is right as it is" and "save nothing".
+  - [ ] The app never guesses, trims or deletes time. A last-active time is offered only when there is evidence, and is named as such.
+        Until the owner answers, nothing is logged and the start is never lost, also after a reload, a crash or offline.
+  - [ ] The chosen end logs [start, end] once, on the right day or days, on both devices. Later time stays untracked.
+  - [ ] Entries already logged inside the span are shown, and no overlap is created without the owner being told.
+  - [ ] Under the limit every path is exactly as today. Focus, Break, sleep logs and real overnight work keep working.
+  - [ ] Two devices never both log it; the doPing guard, heartbeat exits, restore order and clock checks (Hard Rules) hold.
+  - [ ] PC and 360 px, keyboard, 200% text, screenshots; tests fail before and pass after; npm test; pins; hosted CI 16/16.
+constraints:
+  - Red zone (timer state): gate `approved`, owner merge. No entry schema, rules, functions, Worker or extension change. No past record changed.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
