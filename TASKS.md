@@ -5022,7 +5022,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
 
 ### TASK-089 - L2b: Worker MCP learning tools + Worker-side URL reachability check
-status: review
+status: approved
 owner: implementer allocated at dispatch (Codex or Claude account 1); independent review by a different
   account/session that did not build it (claudeAccount2 fresh preferred for the security parts)
 source: BQ-088 (learning plan L2, approved 2026-12-11; owner "l2 with defaults" 2026-12-22). Plan decision

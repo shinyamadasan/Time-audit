@@ -2240,3 +2240,36 @@ own probe; `readiness: null` = unknown; `not_attached`+`deleted` ≠ item free (
 
 **Gate: `approved` (red zone — Functions, RTDB rules, auth-scoped writes).** Held for the owner: merge, then deploy
 rules → Functions → Worker, each with owner approval.
+
+## TASK-089 review — APPROVED WITH NITS (2026-12-22, head d48fd14 / code 74941fd)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; did not build). Report and probes:
+D:/ChronaSenseQualificationEvidence/20261222-review-089/REVIEW_REPORT.md. CI 51195812430 16/16 on 74941fd (d48fd14 is
+records only); no functions/, rules or index.html change. Worker 124/124; npm 2965/0 (+1 skip); functions 414/414;
+lint, www parity, rules builder, functions-shared pass. SSRF: 86 hostile addresses direct and via redirect, no IP,
+private, loopback or own host requested; private-resolution gap acceptable (Cloudflare blocks Worker fetches to
+hostnames resolving to private addresses — documented, not tested on a deployed Worker). Auto-retry: 2,340 fault
+scenarios, 0 double writes / false results. Injection of reachable/checkedAt/readiness: 11/11 refused before any
+probe or API call. Reviewer mutations 20/21 caught (the missed one unreachable by schema). Notes 1–9, N4, N5 met.
+
+### Nits (fix before the Worker deploy — N1–N3; others optional)
+- N1 `workers/chronasense-conversational-bridge/src/mcp.js:393` — `learning_session_prepare` never asks for the
+  user's agreement (the other learning writes do). Add: show the session, its links and the plan item first and get
+  agreement; never put personal data in a link.
+- N2 `src/reachability.js:26` — `metadata.goog` passes the name filter; add it.
+- N3 `src/reachability.js:12-14` + DECISIONS #67 — the DNS protection is credited to `global_fetch_strictly_public`;
+  Cloudflare's private-address block always applies. Cite the right section.
+- N4 prepare description is 2,325 chars (older Claude Code clients cut at 2,048); keep it from growing.
+- N5 `wrangler.jsonc` 5% trace sampling records full fetch URLs (Cloudflare account only).
+
+### Owner judgement / follow-ups
+- Request hash: omit `reachable`/`checkedAt` from the server request hash (small Functions change before the FIRST
+  Functions deploy; no learning receipts exist yet, so no migration). Today a retry of an unknown prepare with checked
+  links is refused as a different command (702/750 in the fault model; the tool says so honestly).
+- CF-Worker header on probes (reveals the workers.dev zone, no user data): accept; keep probing in the Worker.
+- Forward-fix Worker stays at 11 tools.
+- Reachability maximum age: decide with L3 (suggest 7 days).
+- Links as an exfiltration channel (model writes the URL): acceptable with N1.
+- Release order: after merge, a Worker deploy from main lists 21 tools; deploy TASK-088 Functions first.
+
+**Gate: `approved` (red zone — auth scopes, outbound fetch, Worker).** Held for the owner. No deploy implied.
