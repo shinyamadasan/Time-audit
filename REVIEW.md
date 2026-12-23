@@ -2669,3 +2669,38 @@ Physical phones, screen readers, production, a real account. Mandatory and wider
 - Recompute the web and bundle pins on the merged tree: neither side's values are right. Rules stay 14031b8f. Then run a full hosted CI on it.
 
 **Gate: `approved`, held for the owner** (focus-mode.js and the learning sync hooks). Not merged or deployed.
+
+## Review TASK-097 - CHANGES REQUIRED (MV3 "actual stop and upgrade" test under load)
+
+Reviewer: claude1, independent of the builder (Codex). Head ae3d37e, tested code 1f52fd5, main 33646c7.
+Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-097/REVIEW_EVIDENCE.md
+
+The first cause is right and fixed: with a delayed offline reply, main's test fails 8/8 and the new one passes. The test is also stronger: it catches an
+extension that does not replay after a crash, which main's test misses. But it still hangs after the simulated crash: **31/32** for the unmodified spec
+under load, and 76/80 for an instrumented copy with the same waits. Passing runs take about 35 s or less; the failure used all 120 s.
+
+### Must fix
+1. **Wait for the killed browser to be gone.** "disconnected" fires while 4 to 6 of its child processes still run. Relaunching then can leave the worker
+   never started. Before relaunching, wait, with a limit, until every process id already returned by getProcessInfo has exited (0 of 184 runs with this wait
+   had that failure; 3 of 80 without it did).
+2. **Find the cause of the storage error, and stop if it is the extension.** Even with that wait, 9 of 184 runs hung: the extension gets
+   `LOCK: Access denied` from its storage at startup and stays paused, because `trackingFault` in background.js is never cleared. Find out who holds the
+   lock. If only an extension change can fix it, set this task `blocked` and report; do not retry around it in the test.
+3. **Remove the blank tab and its comment.** Extra tabs woke none of the stuck workers, so "crash restore can leave the worker dormant" is not the cause.
+4. **Give each new wait a limit and a named error.** The replies and the disconnect are bare promises, so a failure prints only "Test timeout" with no
+   line. That hid this problem.
+5. **Correct the CHANGELOG cause, and prove it with at least 100 runs under load, 0 failures.** At a 2 to 5% failure rate, 32 runs often pass by luck.
+
+### Checked
+- No assertion removed; no skips, retries or known-failure entries; MANDATORY_COUNT 833 and WIDER_COUNT 1158 unchanged; no app or extension change.
+- All 8 breakages that change behaviour were caught. npm test: 3003 passed, 0 failed, 1 skipped. Hosted CI 51377309149: 16/16 on attempt 2.
+
+### For the owner (not part of this fix)
+If the browser crashes and is reopened at once, the extension may stay off or paused until a later restart; time in that period would not be recorded. Time
+already saved is kept. Seen only in automated browsers under heavy load (7 of 193 immediate restarts), never in a normal Chrome window, which was not
+tested. Recommend a separate task so the extension retries after a storage error at startup.
+
+### Not verified
+Who holds the lock; a normal desktop Chrome or Edge; the storage error on Linux CI.
+
+**Gate: back to `codex`.** Not merged or deployed.
