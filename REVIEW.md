@@ -2436,3 +2436,32 @@ records only); rules-only (3969b946 → 14031b8f), no functions/, workers/ or in
 - Merge TASK-090 first if both are ready (preferred, not required; docs-only conflict).
 
 **Gate: `approved` (red zone — RTDB rules, auth).** Held for the owner: merge + rules deploy.
+
+## TASK-094 review — APPROVED WITH NITS (2026-12-23, head 68d13c1 / code 2f0c8d2)
+
+Reviewer: independent Claude session (claude1; built by claude2). Evidence:
+D:/ChronaSenseQualificationEvidence/20261223-review-094/REVIEW_EVIDENCE.md. Hosted CI 16/16, first attempt, on both 2f0c8d2
+(51268607219) and 68d13c1 (51288833465). Tests, one CI count, one CI list and docs only; no app file, rule or pin changed.
+- Races: with the reviewer's own 1.6 s gap after each clock change, main's versions of the five cases fail 32/32 at the listed
+  action and the branch passes 32/32. With only the listed line fixed, closure still fails 4/4 at the later Skip Break.
+- No app race is hidden: 12/12 probes with the ticker first, the press first and both together end each phase once, with
+  correct entries. No assertion removed or loosened; no skip, retry or config change.
+- Known-failure list: only "repeat logging" removed (226 -> 225), judge unchanged. With that button unplugged the old list
+  passes and the new list fails.
+- MF6 ping-first asserts that Keep server version is refused for the Stop (not the head) and for the head ping (held). It
+  catches a cancel that skips either check, and a double log once both of the app's coverage checks are off.
+- Under load: changed cases 272/272, mandatory 833/833 first run, npm test 2968/0 (+1 skip). Wider suite: hosted only.
+- accounting-extension-mv3 failures predate this branch: everything it loads is identical, and main alone fails 19/32 under
+  heavy load. It passes 10/10 on a quiet PC.
+
+### Nits / planning (not blocking)
+1. accounting-extension-mv3 "actual MV3 stop and upgrade" can still block CI at random; it needs its own task. It also writes
+   to a fixed test-results/ folder, so two runs in one checkout can break each other.
+2. accounting-staged-effects "keeps an unrelated prior Undo" now waits up to 30 s for its result (was 5 s) through the shared
+   helper. The asserted result is the same.
+
+### Merge
+TASK-093 adds no mandatory test: keep MANDATORY_COUNT 833 and take TASK-093's pins. Only CHANGELOG.md and TEST_REPORT.md conflict
+(keep both sides). On the merged TASK-093 + TASK-094 tree the stale-command spec passes 151/151.
+
+**Gate: `approved`** (tests of the red-zone accounting release gate). Held for the owner to merge.

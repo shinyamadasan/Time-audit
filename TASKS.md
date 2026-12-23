@@ -5303,7 +5303,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task093/BUILD_EVIDENCE.md
 
 ### TASK-094 - Remaining clock-then-act test races and known-failure cleanup
-status: review
+status: approved
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-094 (owner approved 2026-12-22, follow-up "More flaky-test cleanup"), from the TASK-090 build and review.
 priority: P3 (release-gate reliability)
