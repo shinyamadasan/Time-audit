@@ -51,6 +51,9 @@ async function track(run, scale = 30) {
     chrome.windows.onFocusChanged.addListener = listener => { focus.push(listener); listen(listener); };
     globalThis.__idle = next => { state = next; for (const listener of idle) listener(next); };
     globalThis.__focus = id => { for (const listener of focus) listener(id); };
+    globalThis.__events = [];
+    chrome.tabs.onActivated.addListener(({ tabId }) => __events.push([Date.now(), 'activated', tabId]));
+    chrome.tabs.onUpdated.addListener((tabId, change, tab) => __events.push([Date.now(), 'updated', tabId, JSON.stringify(change).slice(0, 80), tab.active]));
     globalThis.__sleep = ms => { skew += ms; };
     globalThis.__chronasenseExtensionAccountingCapability = { protocol: 'staged-command-v1', physicalIdentity: true, cancellation: true, rulesHash: '${'a'.repeat(64)}' };
   }\n` + fs.readFileSync(path.join(root, 'browser-extension/firebase-config.js'), 'utf8').replace(/databaseURL: "[^"]+"/, `databaseURL: ${JSON.stringify(db.base + '/')}`));
@@ -76,6 +79,12 @@ async function track(run, scale = 30) {
         await expect.poll(async () => (await t.stored())?.domain ?? null, { timeout: 15000, message: `the extension must record ${domain}` }).toBe(domain);
         return { from, to: now() };
       },
+      /** Another page of the site that is already current: wait for that page, and for the heartbeat it gives. */
+      async pageOn(page, url) {
+        const from = now(); await page.goto(url);
+        await expect.poll(() => t.evaluate(async from => { const { activeTab, lastHeartbeat } = await chrome.storage.local.get(['activeTab', 'lastHeartbeat']); return lastHeartbeat > from && activeTab?.url; }, from), { timeout: 15000 }).toBe(url);
+        return { from, to: now() };
+      },
       async open(url) { const page = await context.newPage(); await page.goto(url); return page; },
       visit: (domain, url = `https://${domain}/`) => { let page; return t.on(domain, async () => { page = await t.open(url); }).then(span => ({ ...span, page })); },
       stay: minutes => new Promise(resolve => setTimeout(resolve, minutes * MIN / scale)),
@@ -90,27 +99,42 @@ async function track(run, scale = 30) {
       /** Chrome stops an unused worker after 30 seconds; the next event starts a new one. */
       async stopWorker() {
         const cdp = await context.browser().newBrowserCDPSession(), workers = async () => (await cdp.send('Target.getTargets')).targetInfos.filter(item => item.type === 'service_worker');
-        const [{ targetId }] = await workers(), starts = db.workerStarts;
-        await cdp.send('Target.closeTarget', { targetId });
-        // An event that was already waiting may start the next one at once.
-        await expect.poll(async () => (await workers()).length === 0 || db.workerStarts > starts, { timeout: 15000 }).toBe(true);
+        // Chrome never stops a worker that is handling an event, so do not force that: wait out an alarm that is about to ring.
+        await expect.poll(() => t.evaluate(async () => { const alarm = await chrome.alarms.get('flush'); return alarm ? alarm.scheduledTime - performance.timeOrigin - performance.now() : Infinity; }), { timeout: 15000 }).toBeGreaterThan(1500);
+        const starts = db.workerStarts;
+        // Ask again while it is still running: a worker that is just starting ignores the request. An event that was already
+        // waiting may start the next worker at once.
+        await expect.poll(async () => {
+          const [worker] = await workers();
+          if (!worker || db.workerStarts > starts) return true;
+          await cdp.send('Target.closeTarget', { targetId: worker.targetId }).catch(() => {});
+          return (await workers()).length === 0;
+        }, { timeout: 15000, intervals: [1000] }).toBe(true);
       },
       /** Exactly these entries in this order: [label, start span, end span]; none overlapping. */
       async logged(expected, read = t.entries) {
-        await expect.poll(async () => (await read()).map(entry => entry.activity), { timeout: 15000 }).toEqual(expected.map(([label]) => label));
-        const entries = await read();
-        expected.forEach(([label, start, end], index) => {
-          const entry = entries[index];
-          for (const [name, at, span] of [['start', entry.tsStart, start], ['end', entry.ts, end]]) {
-            expect(at, `${label} ${name} not before`).toBeGreaterThanOrEqual(span.from); expect(at, `${label} ${name} not after`).toBeLessThanOrEqual(span.to);
-          }
-          expect(entry.blockIntervalMin).toBe(Math.round((entry.ts - entry.tsStart) / MIN));
-          if (index) expect(entry.tsStart, `${label} must not overlap the entry before it`).toBeGreaterThanOrEqual(entries[index - 1].ts);
-        });
-        await expect.poll(() => t.title()).toBe('Chronasense Tracker'); // nothing paused, nothing waiting
+        // The last update of an entry can arrive after its first part, so everything is checked until it holds.
+        await expect(async () => {
+          const entries = await read();
+          expect(entries.map(entry => entry.activity)).toEqual(expected.map(([label]) => label));
+          expected.forEach(([label, start, end], index) => {
+            const entry = entries[index];
+            for (const [name, at, span] of [['start', entry.tsStart, start], ['end', entry.ts, end]]) {
+              expect(at, `${label} ${name} not before`).toBeGreaterThanOrEqual(span.from); expect(at, `${label} ${name} not after`).toBeLessThanOrEqual(span.to);
+            }
+            expect(entry.blockIntervalMin).toBe(Math.round((entry.ts - entry.tsStart) / MIN));
+            if (index) expect(entry.tsStart, `${label} must not overlap the entry before it`).toBeGreaterThanOrEqual(entries[index - 1].ts);
+          });
+          expect(await t.title()).toBe('Chronasense Tracker'); // nothing paused, nothing waiting
+        }).toPass({ timeout: 15000 });
       },
     };
-    await run(t);
+    try { await run(t); } catch (error) {
+      const state = await Promise.race([t.evaluate(async () => ({ now: Date.now(), stored: await chrome.storage.local.get(null), title: await chrome.action.getTitle({}), events: __events,
+        windows: (await chrome.windows.getAll({ populate: true })).map(({ id, focused, state, tabs }) => ({ id, focused, state, tabs: tabs.map(({ id, active, url, status }) => [id, active, url, status]) })) })), new Promise(resolve => setTimeout(resolve, 5000))]).catch(String);
+      await test.info().attach('extension-state', { contentType: 'application/json', body: JSON.stringify({ state, sent: db.rooms, workerStarts: db.workerStarts }, null, 1) });
+      throw error;
+    }
   } finally { await context?.close(); await db.close(); fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10 }); }
 }
 
@@ -167,7 +191,7 @@ test('the periodic alarm keeps one long stay whole, also when the worker stops a
 for (const state of ['idle', 'locked']) {
   test(`${state} time is never counted and does not join the stays around it`, () => track(async t => {
     const github = await t.visit('github.com'); await t.stay(1.5);
-    const active = await t.on('github.com', () => github.page.goto('https://github.com/last-activity')); await t.stay(1.5);
+    const active = await t.pageOn(github.page, 'https://github.com/last-activity'); await t.stay(1.5);
     await t.on(null, () => t.evaluate(state => __idle(state), state)); await t.stay(1.5);
     const back = await t.on('github.com', () => t.evaluate(() => __idle('active'))); await t.stay(1.5);
     const end = await t.visit('youtube.com');
@@ -177,7 +201,7 @@ for (const state of ['idle', 'locked']) {
 
 test('a computer that slept while the worker was running does not count the sleep', () => track(async t => {
   const github = await t.visit('github.com'); await t.stay(1.5);
-  const active = await t.on('github.com', () => github.page.goto('https://github.com/last-activity'));
+  const active = await t.pageOn(github.page, 'https://github.com/last-activity');
   await t.evaluate(ms => __sleep(ms), 60 * MIN);
   await t.visit('youtube.com');
   await t.logged([['GitHub', github, active]]);
@@ -203,7 +227,7 @@ test('sign-out and a different account keep each stay with the account that made
       return database(input, options); };
   });
   const popup = await t.context.newPage(); await popup.goto(`chrome-extension://${new URL(t.context.serviceWorkers().at(-1).url()).hostname}/popup.html`);
-  const left = await t.stored(); expect(left.domain).not.toBe('github.com');
+  await expect.poll(async () => (await t.stored())?.domain).not.toBe('github.com');
   const send = type => popup.evaluate(type => chrome.runtime.sendMessage({ type }), type);
   await t.on('github.com', () => github.page.bringToFront()); await t.stay(1.5);
   const out = await t.on(null, () => send('SIGN_OUT'));

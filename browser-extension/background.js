@@ -203,8 +203,8 @@ async function init() {
       const currentDomain = getAnyDomain(tabs[0].url);
       if (activeTab && activeTab.domain === currentDomain) {
         // Same site — continue the existing session, just refresh url/title
-        activeTab.url   = tabs[0].url;
-        activeTab.title = tabs[0].title;
+        // A copy, not an edit: a tab event may be reading this same object back from storage right now.
+        activeTab = { ...activeTab, url: tabs[0].url, title: tabs[0].title };
       } else {
         // Different site or no stored session — flush old and start fresh
         const at = Date.now();

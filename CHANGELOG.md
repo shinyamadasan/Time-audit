@@ -7725,3 +7725,29 @@ changed:
 unchanged: src/, scripts/, tests, functions/, rules, app, www/, wrangler.jsonc, package files, CI.
 tests: see TEST_REPORT.md "TASK-099 round 3". Nothing deployed or merged.
 → status `review`; suggested gate `approved`.
+
+## TASK-100 · 2026-12-23 · Extension keeps tracking after a tab change and after a storage error at startup (built by Claude)
+the defect: the check after saving the current session compared JSON text. Chrome returns stored keys sorted, so it failed on every tab change.
+changed, browser-extension/background.js (version 1.2):
+  - The check compares each value. A missing or different value still pauses tracking.
+  - The first storage read of a new worker is tried up to 20 times, 1 s apart, for at most 25 s, before anything changes. A failure that lasts
+    still pauses and shows its reason. No other read is retried, and `trackingFault` is never cleared.
+  - A second way into the same pause, also on main: at worker start `init` edited the current session in place while a tab event was reading it
+    back, so the values differed. It now makes a copy.
+found behind the pause and fixed, because each one lost time or logged it wrongly on the normal path:
+  - A stay longer than 5 minutes could be lost. Every worker start restarted the alarm, so a page that changes its title kept it from ever
+    ringing. A running alarm is now kept, and its period is 4 minutes, below the 5-minute gap rule.
+  - Page loads on one site less than a minute apart were all dropped. They are now one stay.
+  - The last part of a stay was dropped when it came under a minute after the alarm.
+  - Going back to a site within 10 minutes stretched its entry over another logged site, or over idle time. It is now a new entry.
+  - With another program in front, the last browser tab could be recorded. Only the focused window counts now.
+  - A computer that slept while the worker was running could count the sleep. The 5-minute gap rule now applies there too.
+  - A saved session without a heartbeat, which 1.1 could leave, would have been counted up to the update.
+other readbacks checked, none has the mistake: the device id and the unbound session are single strings; pending-writes.js stores and compares
+  one JSON string (outbox, captures) and compares objects through `EntryPhysicalKeys.same`, which sorts keys. The popup has no readback.
+also: SETUP.md, how to update without losing waiting time. CODEMAP. ci.yml WIDER_COUNT 1167 -> 1177. The test mocks know `alarms.get` and `windows.get`.
+unchanged: entry fields, outbox, sync, rules, functions, Worker, app, www/. The release pins do not cover these files. No past record is touched.
+NOT fixed, needs an owner decision: the shipped extension sends nothing to ChronaSense. It keeps every entry in its own storage as
+  `physical-fence-unproven`, because the switch for sending (`__chronasenseExtensionAccountingCapability`) is set only in tests. On main since 1.1.
+tests: see TEST_REPORT.md "TASK-100". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (logged time).

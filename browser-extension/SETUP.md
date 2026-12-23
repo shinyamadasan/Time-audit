@@ -30,6 +30,14 @@ Replace `REPLACE_WITH_YOUR_OAUTH_CLIENT_ID` with your actual Client ID:
 ### Step 4: Reload the extension
 In extensions page, click the refresh icon on the Chronasense Tracker extension.
 
+## Updating an installed extension
+1. Update the files in the same `browser-extension` folder the extension was loaded from. The folder path decides the extension ID.
+2. Open `edge://extensions` or `chrome://extensions` and click the refresh icon on Chronasense Tracker.
+3. Check that the card shows the new version number.
+
+Do not click Remove and do not load the extension from another folder. Browser time that is still waiting is kept only inside
+the installed extension; Remove deletes it, and another folder starts a new, empty extension.
+
 ## Sharing with others (e.g. your wife on Mac)
 1. Zip this folder and send it
 2. Chrome → `chrome://extensions` → Developer mode ON → Load unpacked → select folder

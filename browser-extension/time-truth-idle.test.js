@@ -342,3 +342,17 @@ test('a saved session with no heartbeat at all is closed at its start, not count
   await importBackground(chrome); await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal(store.activeTab, undefined); assert.equal(store['ta3-extension-writes-v1:u1'], undefined);
 });
+
+test('the startup look at the current tab cannot disturb a session that is just being saved', async () => {
+  const { chrome, store, fireTab } = makeChromeMock({ activeTabFixture: { uid: 'u1', authToken: 'tok' } });
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20)), set = chrome.storage.local.set;
+  let answerQuery, finishSave;
+  chrome.tabs.query = (_options, callback) => { answerQuery = callback; };
+  // Like Chrome, store a copy; hold the save of the session until the startup query has been answered.
+  chrome.storage.local.set = async values => { const copy = structuredClone(values); if (copy.activeTab && !finishSave) await new Promise(resolve => { finishSave = resolve; }); return set(copy); };
+  await importBackground(chrome); await settle();
+  fireTab({ url: 'https://github.com/first', title: 'first' }); await settle();
+  answerQuery([{ url: 'https://github.com/second', title: 'second', windowId: 1 }]); finishSave(); await settle();
+  fireTab({ url: 'https://youtube.com/', title: 'next' }); await settle();
+  assert.equal(store.activeTab.domain, 'youtube.com', 'tracking must not have paused');
+});
