@@ -7518,3 +7518,12 @@ blockers: learning-sync-emulator.test.js offline session disconnect warning repr
 
 ## TASK-093 — ready for review (branch: task-093-press-wait-monotonic)
 Learning sync disconnect reproduced on main (2/10) and did not recur in the ten branch runs. No learning sync changes. Hosted CI https://github.com/shinyamadasan/Time-audit/actions/runs/51271089885 at 6cd77d9 passed 16/16 on attempt 2. Only failed jobs were requested again after documenting the baseline. Packaged release passed on attempt 1.
+
+## TASK-093 — round 2 M1 ready for review (branch: task-093-press-wait-monotonic)
+changed:
+  - index.html and www/index.html ordinaryCaptureSettles refuse on either monotonic or wall deadline. Settlement-time endpoint unchanged.
+  - accounting-wall-observation.test.js and tests/accounting-stale-command.spec.js cover forward refusal, retained timer and confirmed duration on phone and PC.
+  - .github/workflows/ci.yml web and Android release hashes updated. Rules unchanged.
+tests: focused 9/9 and 2/2, npm 2976 passed and 1 skipped, hosted CI 51285961169 passed 16/16 after a wider suite setup timeout rerun.
+blockers: none
+deviations: none
