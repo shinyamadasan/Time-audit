@@ -5422,7 +5422,7 @@ verification:
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
 ### TASK-098 - Focus opens at the top for every new run
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session (Claude), with rendered UI QA
 source: BQ-098 (owner approved 2026-12-23, "As long as there are no fragile parts. Go ahead").
 priority: P3 (usability)

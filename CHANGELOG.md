@@ -7608,3 +7608,15 @@ changed:
 unchanged: timer, accounting, entry schema, heartbeat, doPing, rules (14031b8f…), and the four owner questions.
 tests: see TEST_REPORT.md "TASK-095 round 2". No merge to main, deployment, production or real account.
 → status `review`; suggested gate `approved`.
+
+## TASK-098 · 2026-12-23 · Focus opens at the top for every new run (built by Claude)
+base: 2c4dae2 (origin/main 33646c7 plus the task entry). Fix: 95af14a.
+changed:
+  - focus-mode.js: `scrollFocusToTop()`, called when Focus opens for a new session and when a run that was not on this screen before
+    appears. The browser kept the old position of the closed screen and brought it back when the session panel made it scroll again.
+    The same run keeps its place: Hide and Open focus, a sync update, a Break and the round after it.
+  - index.html: focus-mode.js ?v= 20261223-task098. www/ copies match.
+  - Tests: five cases in tests/learning-my-day-focus.spec.js. ci.yml: WIDER_COUNT 1158 -> 1163, web and bundle pins. CODEMAP.
+unchanged: timer, accounting, heartbeat, doPing, restore order, entry schema, rules, layout and styles.
+tests: see TEST_REPORT.md "TASK-098". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (it edits focus-mode.js; display only).

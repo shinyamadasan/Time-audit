@@ -6156,3 +6156,19 @@ local:
 - Mandatory and wider suites: hosted only this round.
 untested: production, real accounts, physical phones, screen readers, real slow networks.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task095/BUILD_EVIDENCE.md ("Round 2")
+
+## TASK-098 · 2026-12-23 · Focus opens at the top for every new run (tested by Claude, the builder)
+before the fix: all five new cases fail at "a new run after Exit". The screen opened 293 px (PC) and 470 px (phone) down at 100% text,
+666 and 1,087 px at 200%, and 96 px for a regular run on a short sideways screen; the clock was out of view each time.
+after the fix: 5/5. PC 1280 and phone 360, 100% and 200% text: first run, Hide and Open focus (keeps 150 px), new run after Exit, and a
+regular run after a scrolled one. Regular runs scroll only on a short screen, so that case uses 568x260. The 8 logged minutes are logged once.
+local:
+- `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors on the changed files; www/ parity matches.
+- tests/learning-my-day-focus.spec.js: 41 of 42 passed. "the keyboard position is never under the Hide / Exit bar", PC 100%, failed once with
+  `npm test` running beside it. It is an older load-sensitive test: under equal load the code before this task failed it 2 of 20 times and
+  this code 0 of 20; without extra load both pass 24 of 24 (PC and phone, both text sizes). Not changed here.
+- The reset never ran after the session was on screen (8 of 8 runs), so it cannot move someone who is already reading.
+- Rendered UI: before and after screenshots looked at. UI quick checks: pass (no style, label or control changed).
+hosted: CI run and result in the evidence file, so that the tested commit stays the branch head.
+untested: Safari and Firefox, physical phones, production, real accounts.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task098/BUILD_EVIDENCE.md
