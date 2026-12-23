@@ -643,3 +643,66 @@ test('without its session on this device, an Exit in Learn still offers Resume f
   expect(await page.evaluate(() => pomodoroWorkMin)).toBe(17);
   expect(await storedSessions(page)).toEqual([]);
 });
+
+// TASK-098: every new Focus run opens at the top, with the clock in view. Hide, then Open focus, keeps the place in the same run.
+const LANDSCAPE = { size: { width: 568, height: 260 } }; // a small phone held sideways, with the browser's bars
+const place = page => page.evaluate(() => {
+  const screen = document.getElementById('focus-overlay'), clock = document.getElementById('focus-countdown').getBoundingClientRect();
+  return { top: Math.round(screen.scrollTop), room: screen.scrollHeight - screen.clientHeight, clockInView: clock.top >= 0 && clock.bottom <= innerHeight };
+});
+const scrollFocus = async (page, top) => {
+  await page.evaluate(top => { document.getElementById('focus-overlay').scrollTop = top; }, top);
+  return (await place(page)).top;
+};
+const start = async (page, id, name) => { await openCard(page, id); await press(page, id, name); await inWork(page); await drain(page); };
+const atTop = async (page, message) => expect(await place(page), message).toMatchObject({ top: 0, clockInView: true });
+/** Hides the running session and opens it again with the button on My Day. */
+async function hideAndReopen(page) {
+  await page.evaluate(() => document.getElementById('focus-hide-btn').click());
+  await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/);
+  await drain(page);
+  await page.getByRole('button', { name: 'Open focus', exact: true }).first().click();
+  await expect(page.locator('#focus-overlay')).toHaveClass(/open/);
+}
+
+for (const device of [PC, PHONE]) for (const zoom of [100, 200]) test(`${device.name}, ${zoom}% text: a new run opens at the top, and Hide keeps the place in a run`, async ({ page }) => {
+  await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+  const learn = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' }), regular = await addItem(page, 'Laundry');
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 60000);
+  await page.addStyleTag({ content: `html{font-size:${zoom}%}` });
+  await start(page, learn, 'Start session');
+  await shot(page, `scroll-${device.name}-${zoom}-1-first`);
+  await atTop(page, 'the first run');
+  const down = await scrollFocus(page, 150);
+  expect(down, 'the screen has something to scroll').toBe(150);
+  await hideAndReopen(page);
+  await shot(page, `scroll-${device.name}-${zoom}-2-reopened`);
+  expect((await place(page)).top, 'the same run keeps its place').toBe(down);
+  await scrollFocus(page, 1e6);
+  await page.clock.setFixedTime(await page.evaluate(() => focusStartTime) + 8 * 60000);
+  await exitFocus(page);
+  await start(page, learn, 'Resume session');
+  await shot(page, `scroll-${device.name}-${zoom}-3-after-exit`);
+  await atTop(page, 'a new run after Exit');
+  await scrollFocus(page, 1e6);
+  await exitFocus(page);
+  await start(page, regular, 'Start Focus');
+  await shot(page, `scroll-${device.name}-${zoom}-4-regular`);
+  await atTop(page, 'a regular run after a scrolled one');
+  expect((await timed(page)).map(entry => (entry.ts - entry.tsStart) / 60000), 'logged time is unchanged').toEqual([8]);
+});
+
+test('a regular run opens at the top on a phone held sideways, where its screen scrolls too', async ({ page }) => {
+  await openApp(page, { size: LANDSCAPE.size });
+  const id = await addItem(page, 'Laundry');
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 60000);
+  await start(page, id, 'Start Focus');
+  await atTop(page, 'the first run');
+  const down = await scrollFocus(page, 1e6);
+  expect(down, 'the screen has something to scroll').toBeGreaterThan(0);
+  await hideAndReopen(page);
+  expect((await place(page)).top, 'the same run keeps its place').toBe(down);
+  await exitFocus(page);
+  await start(page, id, 'Start Focus');
+  await atTop(page, 'a new run after Exit');
+});
