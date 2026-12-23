@@ -34,14 +34,18 @@ test.afterAll(async () => { if (appServer) await new Promise(resolve => appServe
 async function proofProxy(world) {
   // Listen before launch. The worker can submit before Playwright attaches, and
   // the transport can still be in flight when a default assertion would expire.
-  const offlineReply = Promise.withResolvers(), onlineReply = Promise.withResolvers();
+  let nextReply;
+  function watchWrite() {
+    nextReply = Promise.withResolvers();
+    return nextReply.promise;
+  }
   const state = { offline: true, writes: [] };
   const server = http.createServer(async (request, response) => {
     try {
       let body = ''; for await (const chunk of request) body += chunk;
       if (['PUT', 'PATCH'].includes(request.method)) {
-        const reply = state.offline ? offlineReply : onlineReply;
-        response.once('finish', () => reply.resolve(response.statusCode));
+        const reply = nextReply;
+        if (reply) response.once('finish', () => reply.resolve(response.statusCode));
         state.writes.push({ method: request.method, path: request.url.split('?')[0], bytes: body, etag: request.headers['if-match'] || null });
         if (state.offline) { response.writeHead(503, { 'content-type': 'application/json' }).end('{"error":"Injected local offline boundary"}'); return; }
       }
@@ -55,7 +59,7 @@ async function proofProxy(world) {
     } catch { response.writeHead(500).end('{"error":"Local proof transport failure"}'); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  return { ...state, state, server, offlineReply: offlineReply.promise, onlineReply: onlineReply.promise, base: `http://127.0.0.1:${server.address().port}` };
+  return { ...state, state, server, watchWrite, base: `http://127.0.0.1:${server.address().port}` };
 }
 function configure(directory, proxy, version, now) {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'browser-extension/manifest.json'), 'utf8'));
@@ -162,6 +166,8 @@ for (const uid of ['alice', 'bob']) {
     } finally { await context.close(); await new Promise(resolve => proxy.server.close(resolve)); }
   });
   test(`${uid}: actual MV3 stop and upgrade retain original pending bytes then app Delete Undo preserves one physical identity`, async ({}, info) => {
+    // Four persistent browser launches including crash recovery share this bound.
+    test.setTimeout(120000);
     const world = await emulator.fresh(rules); await world.seed(`rooms/uid_${uid}/settings/timezone`, 'America/Phoenix');
     const proxy = await proofProxy(world);
     const directory = fs.mkdtempSync(path.join(root, 'test-results/task039-mv3-')), extension = path.join(directory, 'extension');
@@ -172,10 +178,11 @@ for (const uid of ['alice', 'bob']) {
       let worker = await workerFor(context);
       await worker.evaluate(async ({ uid, auth, start, end }) => chrome.storage.local.set({ uid, authToken: auth, lastHeartbeat: end,
         activeTab: { ownerUid: uid, domain: 'github.com', url: 'https://github.com/local-proof', title: 'Synthetic browser use', startedAt: start, sessionId: start } }), { uid, auth: token(uid), start: T0, end: END });
+      const offlineReply = proxy.watchWrite();
       // Relaunch the same isolated profile: command-line unpacked extensions do not reliably
       // survive runtime.reload in headless Chromium. This is an actual browser/worker process stop.
       await context.close(); context = await launchProof(extension, profile, proxy); worker = await workerFor(context);
-      expect(await proxy.offlineReply).toBe(503);
+      expect(await offlineReply).toBe(503);
       await expect.poll(async () => (await outbox(worker, uid))?.queue[0]?.reason).toBe('server-status-503');
       const original = (await outbox(worker, uid)).queue[0];
       expect(original.entry).toMatchObject({ id: T0, tsStart: T0, ts: END, blockIntervalMin: 10 });
@@ -187,16 +194,21 @@ for (const uid of ['alice', 'bob']) {
       expect(browserProcess).toBeDefined(); expect(browserProcess.id).toBeGreaterThan(0); expect(browserProcess.id).not.toBe(process.pid);
       expect(path.resolve(profile).startsWith(path.join(root, 'test-results') + path.sep)).toBe(true);
       await info.attach('owned-browser-process-kill', { contentType: 'application/json', body: JSON.stringify({ profile, pid: browserProcess.id, method: 'SIGKILL of browser PID from this isolated browser CDP session' }) });
+      const disconnected = new Promise(resolve => browser.once('disconnected', resolve));
       process.kill(browserProcess.id, 'SIGKILL');
-      await expect.poll(() => browser.isConnected()).toBe(false);
+      await disconnected;
+      expect(browser.isConnected()).toBe(false);
       await context.close().catch(() => {});
+      const replayReply = proxy.watchWrite();
       context = await launchProof(extension, profile, proxy); worker = await workerFor(context);
+      expect(await replayReply).toBe(503);
       await expect.poll(async () => (await outbox(worker, uid))?.queue[0]?.reason).toBe('server-status-503');
       expect((await outbox(worker, uid)).queue[0].command).toEqual(original.command);
       await context.close();
+      const onlineReply = proxy.watchWrite();
       configure(extension, proxy, '1.1', END + 86400000); proxy.state.offline = false;
       context = await launchProof(extension, profile, proxy); worker = await workerFor(context);
-      expect(await proxy.onlineReply).toBe(200);
+      expect(await onlineReply).toBe(200);
       await expect.poll(async () => (await outbox(worker, uid))?.queue.length).toBe(0);
       expect(await worker.evaluate(() => chrome.runtime.getManifest().version)).toBe('1.1');
       const accepted = (await outbox(worker, uid)).history.find(item => item.id === original.id);
