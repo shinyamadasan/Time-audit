@@ -135,8 +135,16 @@ test('tool texts carry the binding rules (review notes 1 to 9)', () => {
   assert.match(prepare, /readiness null means unknown, not "not ready"/); // 6
   assert.match(prepare, /read the plan item before offering another attach, also when the session was deleted \(the item may still name it\)/); // 8, N5
   assert.match(prepare, /read get_learning_session, with the link in planItem and look for the change/); // 9, N4
+  assert.match(prepare, /outcome "earlier_attempt".*nothing was written now: read the session first/);
   assert.match(LEARNING_WRITE_TOOLS[OUTCOME].description, /It does not complete the plan step/);
   assert.match(LEARNING_READ_TOOLS.get_learning_session.description, /not a check made now/);
+});
+
+test('TASK-092 N1 and N4: a preparation asks for agreement before anything else, keeps personal data out of links, and fits a client that cuts at 2,048', () => {
+  const prepare = LEARNING_WRITE_TOOLS[PREPARE].description;
+  assert.match(prepare, /Show the user the session, its links and the plan item first and get their agreement\. Never put personal data in a link\./);
+  assert.ok(prepare.indexOf('get their agreement') < prepare.indexOf('attach links it'), 'before the details, so it is never what gets cut');
+  for (const [name, { description }] of Object.entries({ ...LEARNING_READ_TOOLS, ...LEARNING_WRITE_TOOLS })) assert.ok(description.length < 2048, `${name}: ${description.length}`);
 });
 
 test('scopes: learning.write is known and advertised, not asked for at connect; it unlocks no other write, and no other grant unlocks it', async () => {
@@ -374,6 +382,7 @@ test('note 3: the Worker retries an unknown answer with the identical command an
   assert.deepEqual(second.command, first.command);
   assert.notEqual(second.requestId, first.requestId);
   assert.equal(b.probed.length, 1);
+  assert.equal(result.linkChecks, null, 'a stored answer can be older than this call'); // TASK-092
   assert.deepEqual(b.a.domain.learningWrites, ['sessions'], 'written once');
   assert.deepEqual(b.slept, [LEARNING_RETRY_DELAYS_MS[0]]);
 });
@@ -456,21 +465,50 @@ test('note 9 and N4: an unproven action that only links an item points at the li
   assert.doesNotMatch(uncertain(await tool(PREPARE, prepareArgs(), fixed(failure('CONFLICT', { outcome: 'unproven', record: 'absent' }))), 'unproven').message, /plan item link/);
 });
 
-test('a later retry of a preparation is checked afresh, so it can be refused as a different command: that is not an answer about the first attempt', async () => {
+test('TASK-092: a later retry checks the links again and is still the same command; the new results are never shown beside the stored answer', async () => {
+  let clock = NOW_MS, dead = true, status = 200;
+  const b = backend(undefined, {}, { via: async (_call, forward) => { const response = await forward(); if (dead) throw new TypeError('connection lost'); return response; }, web: async () => new Response(null, { status }) });
+  b.deps.now = () => clock;
+  const args = prepareArgs();
+  uncertain(await b.run(PREPARE, args, LEARNING), 'unknown');
+  dead = false; status = 404; clock += 1000;
+  const result = saved(await b.run(PREPARE, args, LEARNING));
+  assert.equal(b.probed.length, 2, 'checked again');
+  assert.deepEqual([result.result.idempotentReplay, result.result.changed, result.result.superseded, result.result.readiness.status, result.linkChecks], [true, true, false, 'ready', null]);
+  assert.match(result.message, /^Saved\. This is the stored answer of an earlier attempt with this actionId/);
+  assert.match(result.message, new RegExp(`The session is ready\\. Links: the results of this call's own check are left out, because the stored session can hold those of an earlier attempt; get_learning_session \\(sessionId ${result.result.sessionId}\\) shows the stored ones\\.$`));
+  assert.doesNotMatch(JSON.stringify(result), /http_404|of 1 materials reachable|No materials were sent/);
+  assert.deepEqual((await b.session(result.result.sessionId)).session.materials.map(entry => [entry.reachable, entry.checkedAt]), [[true, CAPTURED]]);
+  assert.deepEqual(b.a.domain.learningWrites, ['sessions'], 'written once');
+  // The same the other way round: a stored "not reachable" is not covered up by a link that works now.
+  const blocked = prepareArgs();
+  assert.deepEqual(saved(await b.run(PREPARE, blocked, LEARNING)).linkChecks.map(entry => entry.reason), ['http_404']);
+  status = 200; clock += 1000;
+  const replayed = saved(await b.run(PREPARE, blocked, LEARNING));
+  assert.deepEqual([replayed.result.idempotentReplay, replayed.result.readiness.status, replayed.linkChecks], [true, 'blocked', null]);
+  // Without materials there was no check to leave out.
+  const bare = prepareArgs({ materials: undefined });
+  saved(await b.run(PREPARE, bare, LEARNING));
+  assert.match(saved(await b.run(PREPARE, bare, LEARNING)).message, /No materials were sent, so no link was checked/);
+});
+
+test('a later retry with other parameters is refused as a different command: that is not an answer about the first attempt', async () => {
   let clock = NOW_MS, dead = true;
   const b = backend(undefined, {}, { via: async (_call, forward) => { const response = await forward(); if (dead) throw new TypeError('connection lost'); return response; } });
   b.deps.now = () => clock;
   const args = prepareArgs({ objectives: [SENTINEL] });
   uncertain(await b.run(PREPARE, args, LEARNING), 'unknown');
   dead = false; clock += 1000;
-  const result = await b.run(PREPARE, args, LEARNING);
+  const result = await b.run(PREPARE, { ...args, exercises: ['Another one'] }, LEARNING);
   const answer = uncertain(result, 'earlier_attempt');
   assert.match(answer.message, /^IDEMPOTENCY_CONFLICT: this actionId was already received with an earlier attempt, and nothing was written now\..*Whether that attempt was saved is not known from this answer\. This actionId is finished: do not retry it, and do not redo the change on your own\. Wait until two minutes after the earlier attempt, then read get_learning_session/);
+  assert.match(answer.message, /differs from that attempt.*new link check results alone are not a difference/);
+  assert.doesNotMatch(answer.message, /even a retry with your identical parameters/);
   assert.doesNotMatch(JSON.stringify(result), new RegExp(SENTINEL));
   // What the answer tells the reader to look at is the session that attempt saved.
   assert.deepEqual((await b.session(answer.verify.sessionId)).session.objectives, [SENTINEL]);
   assert.deepEqual(b.a.domain.learningWrites, ['sessions']);
-  // Without checked links the retry is identical, and settles.
+  // Without checked links the retry settles as well.
   dead = true;
   const plain = prepareArgs({ materials: [{ title: 'Book', access: 'offline' }] });
   uncertain(await b.run(PREPARE, plain, LEARNING), 'unknown');

@@ -286,7 +286,10 @@ export async function learningAction(identity, { command, domain: store, receipt
   }
 
   // 2. The receipt.
-  const requestHash = canonicalRequestHash(command);
+  // The Worker checks the links again on every call, so what a check found is no part of what was asked for: the same action
+  // with other results is the same command (TASK-092). Everything else in a material is.
+  const requestHash = canonicalRequestHash(preparing && parameters.materials ? { ...command, parameters: { ...parameters,
+    materials: parameters.materials.map(({ reachable: _reachable, checkedAt: _checkedAt, ...material }) => material) } } : command);
   const claim = await receipts.claim({ firebaseUid: identity.firebaseUid, actionId, requestHash, kind, attemptId, nowMs, leaseMs: LEASE_MS,
     plannedRecordId: recordId, plannedTarget: { store: 'learning', id: collection },
     authorizationContext: { actorRef: actionProvenance.actorRef, requiredScope: 'chronasense:learning.write',
