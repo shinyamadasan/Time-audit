@@ -5,6 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import net from 'node:net';
 import { startEmulator, token } from './rtdb-emulator-support.js';
 import { connectSdk } from './rtdb-sdk-support.js';
 import { addLesson, addPhase, addStep, completeStep, createLearningPlan, renameStep, reorderSteps } from './learning-plan-model.js';
@@ -25,16 +26,41 @@ function plan(id, steps = ['s1', 's2', 's3']) {
   for (const s of steps) p = addStep(p, `${id}-le`, { title: s }, at(0, `${id}-${s}`));
   return p;
 }
-function device(t, db, name, uid = 'alice') {
-  const connection = connectSdk(emulator, db, { uid }), map = new Map(), room = `uid_${uid}`;
+/** The same room ref, counting this device's transactions the server has not answered yet. Changes no call or result. */
+function countUploads(roomRef, uploads) {
+  const child = path => {
+    const ref = roomRef.root.child(path);
+    return {
+      on: (...args) => ref.on(...args), off: (...args) => ref.off(...args),
+      transaction: async (...args) => { uploads.open++; try { return await ref.transaction(...args); } finally { uploads.open--; } },
+    };
+  };
+  return { key: roomRef.key, root: { child } };
+}
+/** A port in front of the emulator whose answers arrive `ms` late, in order: a device with a slow downlink. */
+async function slowDownlink(t, ms) {
+  const sockets = new Set(), server = net.createServer(client => {
+    const upstream = net.connect(emulator.port, '127.0.0.1');
+    for (const [socket, other] of [[client, upstream], [upstream, client]]) {
+      sockets.add(socket); socket.on('error', () => {}); socket.on('close', () => { sockets.delete(socket); other.destroy(); });
+    }
+    client.pipe(upstream);
+    upstream.on('data', bytes => setTimeout(() => { if (!client.destroyed) client.write(bytes); }, ms));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.close(); for (const socket of sockets) socket.destroy(); });
+  return { port: server.address().port };
+}
+function device(t, db, name, uid = 'alice', endpoint = emulator) {
+  const connection = connectSdk(endpoint, db, { uid }), uploads = { open: 0 }, map = new Map(), room = `uid_${uid}`;
   const storage = { getItem: k => map.get(k) ?? null, setItem: (k, v) => { map.set(k, String(v)); } }, getOwner = () => room;
   const plans = createLearningPlanRepository({ storage, getOwner, onWrite: () => bridge.notifyLocalChange('plans') });
   const sessions = createLearningSessionRepository({ storage, getOwner, onWrite: () => bridge.notifyLocalChange('sessions') });
   const sops = createSopRepository(storage, { getOwner, onWrite: () => bridge.notifyLocalChange('sops') });
   const warnings = [];
-  const bridge = createLearningSyncBridge({ storage, writerId: () => name, getRoomId: getOwner, getRoomRef: () => connection.roomRef(), plans, sops, sessions, warn: (...args) => warnings.push(args.join(' ')) });
+  const bridge = createLearningSyncBridge({ storage, writerId: () => name, getRoomId: getOwner, getRoomRef: () => countUploads(connection.roomRef(), uploads), plans, sops, sessions, warn: (...args) => warnings.push(args.join(' ')) });
   t.after(() => { bridge.detach(); return connection.close(); });
-  return { ...connection, bridge, plans, sops, sessions, warnings, steps: id => plans.getPlan(id)?.phases[0].lessons[0].steps || [], edit: (id, fn) => plans.savePlan(fn(plans.getPlan(id))) };
+  return { ...connection, bridge, plans, sops, sessions, warnings, uploads, steps: id => plans.getPlan(id)?.phases[0].lessons[0].steps || [], edit: (id, fn) => plans.savePlan(fn(plans.getPlan(id))) };
 }
 async function until(check, label) {
   const deadline = Date.now() + 10000;
@@ -118,18 +144,55 @@ test('before the new rules are live (released rules), local use is untouched and
   assert.equal(a.steps('p1')[0].completed, true); assert.equal(await db.read('uid_alice/learning'), null);
 });
 
-test('session from A reaches B; concurrent offline edits converge and an explicit session delete propagates', async t => {
+// Seeing A's data on B does not mean A has its answer: the server may tell B first. Going offline in that gap makes the
+// SDK end A's sent transaction with 'disconnect' (its outcome is unknown), which the bridge rightly reports (TASK-096).
+const uploadsAnswered = (...devices) => until(() => devices.every(d => d.uploads.open === 0), 'uploads answered');
+const getS = d => d.sessions.getSession('s');
+
+async function sessionScenario(t, { rules = RULES, endpointA, prepare = () => {} } = {}) {
+  const db = await emulator.fresh(rules), a = device(t, db, 'a', 'alice', endpointA), b = device(t, db, 'b');
+  for (const d of [a, b]) { d.bridge.attach(); prepare(d); }
+  a.sessions.saveSession({ id: 's', planItemRef: 'item', objectives: ['read'] });
+  await converge(a, b, d => getS(d)?.objectives[0] === 'read', 'create session');
+  await uploadsAnswered(a, b);
+  a.offline(); b.offline();
+  a.sessions.saveSession({ ...getS(a), exercises: ['build'] });
+  b.sessions.saveSession({ ...getS(b), progress: { phase: 'do', resumeAt: 3 } });
+  for (const d of [a, b]) { d.online(); d.bridge.pushAllLocal(); }
+  await converge(a, b, d => getS(d)?.exercises[0] === 'build' && getS(d).progress.resumeAt === 3, 'session edits');
+  b.sessions.removeSession('s');
+  await converge(a, b, d => !getS(d), 'session tombstone');
+  assert.deepEqual([a.warnings, b.warnings], [[], []]);
+}
+
+test('session from A reaches B; concurrent offline edits converge and an explicit session delete propagates', t => sessionScenario(t));
+
+test('the same session case holds when B sees the session well before A gets its answer', async t => {
+  await sessionScenario(t, { endpointA: await slowDownlink(t, 250) });
+});
+
+test('a genuine refusal during the session case still fails it', async t => {
+  const rules = JSON.parse(RULES); delete rules.rules.$userNode.learning.sops;
+  const prepare = d => d.sops.update(s => upsertSop(s, createSop('Reset', ['x'], { now: 5, randomId: (n => () => `sop${n++}`)(0) })));
+  await assert.rejects(sessionScenario(t, { rules, prepare }), error => {
+    assert.match(JSON.stringify(error.actual), /sops: \S+ permission_denied/, String(error));
+    return true;
+  });
+});
+
+test('a connection lost while an upload is unanswered is reported, and reconnecting loses nothing', async t => {
   const db = await emulator.fresh(RULES), a = device(t, db, 'a'), b = device(t, db, 'b');
   a.bridge.attach(); b.bridge.attach();
-  const get = d => d.sessions.getSession('s');
   a.sessions.saveSession({ id: 's', planItemRef: 'item', objectives: ['read'] });
-  await converge(a, b, d => get(d)?.objectives[0] === 'read', 'create session');
-  a.offline(); b.offline();
-  a.sessions.saveSession({ ...get(a), exercises: ['build'] });
-  b.sessions.saveSession({ ...get(b), progress: { phase: 'do', resumeAt: 3 } });
-  for (const d of [a, b]) { d.online(); d.bridge.pushAllLocal(); }
-  await converge(a, b, d => get(d)?.exercises[0] === 'build' && get(d).progress.resumeAt === 3, 'session edits');
-  b.sessions.removeSession('s');
-  await converge(a, b, d => !get(d), 'session tombstone');
-  assert.deepEqual([a.warnings, b.warnings], [[], []]);
+  await converge(a, b, d => getS(d)?.objectives[0] === 'read', 'create session');
+  await uploadsAnswered(a, b);
+  a.sessions.saveSession({ ...getS(a), exercises: ['build'] });
+  assert.equal(a.uploads.open, 1);
+  a.offline();
+  await uploadsAnswered(a);
+  assert.deepEqual(a.warnings, ['[learning-sync] sessions: Error disconnect']);
+  assert.deepEqual(getS(a).exercises, ['build'], 'the edit stays on the device');
+  a.online(); a.bridge.pushAllLocal();
+  await converge(a, b, d => getS(d)?.exercises?.[0] === 'build', 'the edit arrives after reconnecting');
+  assert.deepEqual(b.warnings, []);
 });
