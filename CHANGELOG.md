@@ -7509,3 +7509,9 @@ changed:
 tests: focused 8/8, mandatory 832/832, startup 7/7, cross-device 18/18, packaged 62/62 on retry.
 blockers: hosted CI 51265295239 passed 14/16. Web and Android release pins require separate review and update outside task scope. Release gate failed.
 deviations: none to timer semantics.
+
+## TASK-093 — release pins updated (branch: task-093-press-wait-monotonic)
+changed:
+  - .github/workflows/ci.yml web and Android trees match the verified build per 8bc3694. Rules pin unchanged.
+tests: hosted packaged 62/62, mandatory 832/832. CI 51271089885 passed 14/16.
+blockers: learning-sync-emulator.test.js offline session disconnect warning reproduced locally. Firebase job and release gate failed. Learning sync is outside scope.

@@ -6042,3 +6042,8 @@ evidence: D:/ChronaSenseQualificationEvidence/20261222-task091/BUILD_EVIDENCE.md
 suite: npm test, Playwright, hosted CI 51265295239 at 2d9fa3e
 result: npm 2975 passed, 1 skipped, 0 failed. Three hosted mandatory shards judged locally 832/832. Startup 7/7 and cross-device 18/18. Packaged 61/62 (Android end-break), isolated full retry judged 62/62. CI 14/16 after Gradle retry, reviewed web and Android pins differ and release gate failed. Rules match.
 untested: hosted packaged spec blocked by pins. Coverage not measured. Evidence D:/ChronaSenseQualificationEvidence/20261223-task093/BUILD_EVIDENCE.md
+
+## TASK-093 · 2026-12-23 UTC · release pin verification
+suite: https://github.com/shinyamadasan/Time-audit/actions/runs/51271089885 at 6cd77d92758c4b5bc41bb53fdf4972866c69f990, first attempt only
+result: 14/16. Release pins and packaged 62/62 passed. Mandatory 832/832, cross-device, unit and wider browser gates passed. Firebase job 158375833027 failed case 127, followed by release gate failure. Local node --test learning-sync-emulator.test.js reproduced 5 passed, 1 failed. After offline edits and deletion converged, the empty-warnings assertion received [learning-sync] sessions: Error disconnect.
+untested: no learning sync fix in scope. No retry or test changes. Independent resolution required before review.
