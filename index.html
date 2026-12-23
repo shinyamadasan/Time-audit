@@ -4662,9 +4662,12 @@ async function ordinaryCaptureSettles(limitMs = 5000) {
     const state = coordinator.snapshot(), pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
     return pending.length > 0 && pending.every(item => item.device === syncedDeviceId && !['conflict', 'cancelling'].includes(item.phase));
   };
-  for (const until = Date.now() + limitMs; inFlight() && Date.now() < until;) {
+  // Monotonic time bounds a frozen or reversed clock. Wall time also bounds the Stop endpoint after sleep or a jump.
+  const elapsedDeadline = performance.now() + limitMs, wallDeadline = Date.now() + limitMs;
+  const expired = () => performance.now() >= elapsedDeadline || Date.now() >= wallDeadline;
+  while (inFlight() && !expired()) {
     await new Promise(resolve => setTimeout(resolve, 100));
-    if (Date.now() >= until) return false; // a late (throttled) poll never stretches the wait past its limit
+    if (expired()) return false; // a late poll cannot accept a settled ping
     if (ordinaryCaptureAllowed()) return true;
   }
   return false;
@@ -4682,6 +4685,7 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
   if (!ordinaryCaptureAllowed()) {
     // Pin what was pressed before waiting. If the account or the session changed meanwhile, the press is stale:
     // refuse it rather than apply it to whatever is displayed now.
+    // Pin identity now. Stop uses settlement wall time so it follows the completed ping.
     const pressed = ordinaryPressTarget();
     if (!(await ordinaryCaptureSettles()) || !TimeAckCore.same(pressed, ordinaryPressTarget())) { timeAckBlocks('Changing time'); return false; }
   }

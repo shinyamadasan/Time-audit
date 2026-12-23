@@ -2460,3 +2460,56 @@ in one case today's Worker cannot trigger.
 
 **Gate: `approved` (red zone — server action idempotency, Worker).** Held for the owner. No deploy implied.
 
+## TASK-093 review — CHANGES REQUIRED (2026-12-23, head 205c331 / code 6cd77d9)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; built by Codex). Report:
+D:/ChronaSenseQualificationEvidence/20261223-review-093/REVIEW_REPORT.md. The original fault is fixed (a frozen or
+moved-back wall clock no longer extends the wait). Focused 8/8 on head; 3 of 7 new tests fail on main; npm 2975/0
+(+1 skip); stale-command 150/150; cross-device 18/18; startup 7/7; pins recompute; Hard Rules intact; nothing weakened.
+
+### Must-fix
+- **M1 — a Stop can be logged hours late (regression).** `index.html:4665` and `:4667` (same in `www/index.html`). The
+  wait now checks only `performance.now()`, but the Stop is stamped with `Date.now()` afterwards; if the wall clock
+  jumps forward past 5 s during the wait, main refused the press and the head accepts it with no upper bound.
+  Reproduced in the real app: a simulated 8 h jump logged a 20-minute session as 8 h 20 min after a 0.6 s wait (main
+  refused and left the timer running). Plausible triggers: clock correction on reconnect; device sleep right after
+  Stop (`performance.now()` pauses during sleep outside Windows). The new test "even across a forward wall jump"
+  asserts this behaviour and must change. **Required:** refuse when EITHER clock passes 5 s (reviewer prototype
+  handled all nine clock cases; only that assertion failed). Tests for forward jump refusal plus the existing
+  back/frozen cases; re-pin; hosted CI 16/16.
+
+### Owner judgement
+- Press-instant vs settlement-time for Stop (with a normal clock a Stop can land up to 5 s late, same as main) —
+  ask the owner; not required for this task.
+
+Gate after recheck: `approved` (red zone — timer, accounting).
+
+## TASK-093 recheck — APPROVE WITH NITS (2026-12-23, head 647d5c8 / code 14724b8)
+
+Reviewer: independent Claude session (claude1, fresh; built by Codex, round 1 by another session). Evidence:
+D:/ChronaSenseQualificationEvidence/20261223-recheck-093/REVIEW_EVIDENCE.md.
+
+**M1 closed.** The wait refuses when either clock reaches 5 s. Real app, phone and PC, own ping in flight, 16 clock cases:
+32/32. Forward 5 s, 2 min and 8 h are refused, the timer keeps running, and the later Stop logs 20 minutes once (round 1
+logged 22 and 500). Frozen, moved-back and stalled-monotonic clocks are refused at about 5 s when the ping never settles.
+Prompt settlement, stamp and messages are as on main; a prompt Stop with the clock moved back is still held for review.
+
+- Tests: the new browser step fails on round-1 code (phone and PC, 490 minutes); eight altered guards all fail the unit file.
+- npm test commands 2976 passed, 0 failed, 1 skipped. Changed browser test 40/40, own-ping test 20/20, unit file 20/20,
+  whole stale-command spec 150/150 (once).
+- Web, bundle and rules pins recompute and match. Hard Rules untouched. CI 51285961169 at 14724b8: 16/16 on attempt 2;
+  attempt 1 was an emulator-startup hook timeout in an unrelated spec.
+
+### Nits (not blocking)
+Duplicate "pin" comment at index.html:4686-4688; mid-file imports in accounting-wall-observation.test.js; settlement-time
+rule not in DECISIONS.md; no committed test for a stalled monotonic clock or a ping that never settles over many polls.
+
+### Merge notes
+- main moved to ff0250d (TASK-092): docs conflicts only.
+- TASK-094: docs conflicts only; MANDATORY_COUNT 833 is right after both; pins unaffected.
+- TASK-095: ci.yml pins conflict. The second to merge recomputes web and bundle pins on the merged tree, keeps
+  WIDER_COUNT 1140, and reruns the packaged suite and full CI.
+
+Unverified: physical-device sleep. Open owner question: stamp Stop at the press or at settlement (up to 5 s later, as on main).
+
+**Gate: `approved` (red zone — timer, accounting).** Held for the owner to merge.

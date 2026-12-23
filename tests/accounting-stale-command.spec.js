@@ -1695,8 +1695,28 @@ for (const role of [
     expect(await act(page, () => switchToTask('Reading'))).toBe(true);
     await expect.poll(() => clockRows(world, uid)).toEqual([{ a: 'Writing', s: 0, e: 45 }, { a: 'Writing', s: 45, e: 60 }]);
     await at(page, 70);
+    await test.step('TASK-093: an eight-hour jump during a pending ping cannot inflate Reading', async () => {
+      const result = await act(page, async () => {
+        const pressed = Date.now(), ping = doPing();
+        const pending = accountingCoordinator().captures(roomCode).map(item => item.captured.input.name);
+        const stop = stopAndLog();
+        window.__setNow(pressed + 8 * 3600000);
+        const stopped = await stop;
+        window.__setNow(pressed);
+        await ping;
+        await accountingCoordinator().drain();
+        return { pending, stopped, running };
+      });
+      expect(result.pending).toContain('ping');
+      const logged = (await serverEntries(world, uid)).filter(row => row.activity === 'Reading');
+      expect(logged.map(row => row.blockIntervalMin)).toEqual([]);
+      expect(result.stopped).not.toBe(true);
+      expect(result.running).toBe(true);
+    });
     await act(page, () => stopAndLog());
     await expect.poll(() => clockRows(world, uid)).toHaveLength(3);
+    expect((await serverEntries(world, uid)).filter(row => row.activity === 'Reading')
+      .map(row => row.blockIntervalMin)).toEqual([10]);
     intact(await clockRows(world, uid));
   });
 

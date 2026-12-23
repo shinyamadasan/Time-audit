@@ -7520,3 +7520,29 @@ not updated, outside the task's files: docs/CHRONASENSE_ACTION_API_V1.md §5 and
 release order: rules, then Functions, then this Worker.
 tests: see TEST_REPORT.md "TASK-092". No merge, deployment, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-093 — blocked (branch: task-093-press-wait-monotonic)
+changed:
+  - index.html and www/index.html ordinaryCaptureSettles use monotonic elapsed time. Stop still pins identity at press and samples the endpoint at settlement.
+  - accounting-wall-observation.test.js adds seven Stop regressions.
+tests: focused 8/8, mandatory 832/832, startup 7/7, cross-device 18/18, packaged 62/62 on retry.
+blockers: hosted CI 51265295239 passed 14/16. Web and Android release pins require separate review and update outside task scope. Release gate failed.
+deviations: none to timer semantics.
+
+## TASK-093 — release pins updated (branch: task-093-press-wait-monotonic)
+changed:
+  - .github/workflows/ci.yml web and Android trees match the verified build per 8bc3694. Rules pin unchanged.
+tests: hosted packaged 62/62, mandatory 832/832. CI 51271089885 passed 14/16.
+blockers: learning-sync-emulator.test.js offline session disconnect warning reproduced locally. Firebase job and release gate failed. Learning sync is outside scope.
+
+## TASK-093 — ready for review (branch: task-093-press-wait-monotonic)
+Learning sync disconnect reproduced on main (2/10) and did not recur in the ten branch runs. No learning sync changes. Hosted CI https://github.com/shinyamadasan/Time-audit/actions/runs/51271089885 at 6cd77d9 passed 16/16 on attempt 2. Only failed jobs were requested again after documenting the baseline. Packaged release passed on attempt 1.
+
+## TASK-093 — round 2 M1 ready for review (branch: task-093-press-wait-monotonic)
+changed:
+  - index.html and www/index.html ordinaryCaptureSettles refuse on either monotonic or wall deadline. Settlement-time endpoint unchanged.
+  - accounting-wall-observation.test.js and tests/accounting-stale-command.spec.js cover forward refusal, retained timer and confirmed duration on phone and PC.
+  - .github/workflows/ci.yml web and Android release hashes updated. Rules unchanged.
+tests: focused 9/9 and 2/2, npm 2976 passed and 1 skipped, hosted CI 51285961169 passed 16/16 after a wider suite setup timeout rerun.
+blockers: none
+deviations: none

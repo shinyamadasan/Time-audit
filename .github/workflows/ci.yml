@@ -183,8 +183,9 @@ env:
   # 14031b8f...; served bytes that change are the paired constant in accounting-capability.js (root and www/).
   # Release 2026-12-22 combines TASK-086 (End early: index.html, timer-command.js), TASK-089 and TASK-091; web and bundle
   # pins recomputed on the merged tree with the release builder (scripts/build-release-artifacts.mjs).
-  RELEASE_WEB_TREE: e8ae3d1360bef47712d9fd1f377882005a90c6555e1c4cdf7808c2e04a157ff4
-  RELEASE_BUNDLE_TREE: 9d4c43923f4bdcb17f84d7825635fe405f294f520ef1ec9f68d73aa6ce2fe995
+  # TASK-093 changed index.html and www/index.html.
+  RELEASE_WEB_TREE: c024ff6f9a381d8f7a284a80c66b6a7577f577bfb4d1de6ae38fa1fcc2bc2aeb
+  RELEASE_BUNDLE_TREE: 138498a8e840c114b4f086c048d428ef9e5bb0e2341f143239d2cc52faeffc78
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
