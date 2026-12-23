@@ -5421,6 +5421,48 @@ verification:
   npm test; new Playwright specs (PC + phone); mandatory suite + judge; cross-device; startup; packaged release; www
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
+### TASK-099 - Learning-only Worker variant and safe deploy instructions
+status: codex
+owner: implementer allocated at dispatch; independent security-minded review by a different account/session (Claude)
+source: BQ-099 (owner approved 2026-12-23, "queue TASK-099 and keep Execution Review off").
+priority: P1 (unblocks the learning tools release)
+depends-on: TASK-088/089/092 (merged). Branch task-099-learning-only-worker from origin/main (33646c7).
+context:
+  The Worker has two variants (src/mcp.js FULL_WORKER, 21 tools; REVIEW_TOOLS_HIDDEN / src/forward-fix.js, 11 tools).
+  The owner wants learning on and Execution Review off: `{ reviewTools: false, learningTools: true }`, 16 tools. Today
+  a bare `npm run deploy -- --confirm` deploys the full Worker, which would turn Execution Review on. A missing
+  CHRONASENSE_SECOND_SUBJECT deploys without an error and removes the second user's access. The Execution Review
+  runbook (docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md lines ~101 and ~148) says `firebase deploy` for the Function; it
+  prompts for seven settings and can blank live ones. Past releases used a gcloud source-only update (CHANGELOG
+  TASK-011/012/029/032/038; TASK_029_HANDOFF.md). Read the readiness report in full first.
+files:
+  workers/chronasense-conversational-bridge/: src/mcp.js (variant constant only), new src/learning-only.js,
+  scripts/deploy.mjs, tests, README.md; docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md; one new or existing docs page for the
+  learning release runbook; DECISIONS.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  The learning tools can be released with Execution Review off, by one unambiguous command, and no written
+  instruction leads to a deploy that wipes settings.
+acceptance:
+  - [ ] Learning-only variant: tools/list is exactly the 16 expected names (list them in the test); each of the five
+        review tools answers as an unknown tool in tools/call; no request gets the review body cap.
+  - [ ] Scopes unchanged: chronasense:review.write stays known and accepted, so existing grants keep working.
+  - [ ] `--learning-only` selects src/learning-only.js. Combined with --forward-fix it is refused.
+  - [ ] `--confirm` or `--dry-run` with no variant is refused with a message naming the choices; the full Worker needs
+        an explicit `--full`. Typos and npm-swallowed flags are still refused.
+  - [ ] Deploying any variant without CHRONASENSE_SECOND_SUBJECT is refused with a clear message (no value printed).
+  - [ ] FULL_WORKER and forward-fix keep their tool lists (21 and 11) and behaviour.
+  - [ ] Docs: every Functions deploy and rollback step uses the gcloud source-only method, with a check that the live
+        settings are identical before and after; the six Worker settings are listed by name only; rollback is the old
+        Worker version before the ChatGPT reconnect and --forward-fix after it; existing commands updated for `--full`.
+  - [ ] DECISIONS entry: Execution Review off by owner decision 2026-12-23; how to turn it on later.
+  - [ ] functions and Worker tests, npm test and hosted CI green (gh workflow run CI --ref task-099-learning-only-worker).
+constraints:
+  - No deploy, wrangler/gcloud/firebase write command, or --confirm run. Never read .deploy-vars.json, .env* or
+    secrets; use fake values in tests. No functions/ code, rules, app or auth change. Don't weaken tests.
+verification:
+  Worker + functions tests; plan-only runs of deploy.mjs with fake vars; npm test; hosted CI 16/16.
+  Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task099/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
