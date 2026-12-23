@@ -7742,3 +7742,19 @@ unchanged: entry schema, timer, accounting, heartbeat, doPing, restore order, sy
 decisions: DECISIONS #71, with the four defaults the owner has not confirmed yet.
 tests: see TEST_REPORT.md "TASK-102". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (synced learning data).
+
+## TASK-102 round 2 · 2026-12-23 · Fixes from the independent review, and default 3 changed (built by Claude, claude1)
+changed:
+  - Must fix 1 (learning-finish-ui.js): text is called kept only after it was read back from storage. Without room, the sheet says so, stays open with the text and
+    asks before closing: in the form, while sending, and after a refusal. An unkept one is sent from the screen when the connection is back.
+  - Must fix 2: the sheet waits while any native dialog or `*-overlay` of the app is on screen (sign-in and recovery prompts too), then opens once.
+    A form that was closed but still holds the keyboard does not count as writing.
+  - Default 3 is now `recordsStepHistory: true`: Done writes the `plan_step_completed` event of a tick in Learning Plans, and the daily learning routine closes.
+    Nit 2: a failed write is tried again on every connection and start and from "See what you recorded", also after a crash; never for a tick made elsewhere.
+  - Nit 3: the heading with "Not now" stays in view. Nit 4: a blocked microphone is named, and a late voice answer never replaces "Saving…" (index.html: one handler).
+  - Nit 5: labels of many long objectives are shortened further when they alone pass 14 KB. Nit 6: a queued reflection is sent after an account change and back.
+  - Nit 7: tests for the account check in the transaction, Learning Plans runs, and the wait for the entry.
+unchanged: entry schema, timer, Focus accounting, sync format, rules, functions, Worker, extension, focus-mode.js, learning-sync.js, learning-ui.js.
+decisions: DECISIONS #71 updated. The owner still has to confirm the four defaults.
+tests: see TEST_REPORT.md "TASK-102 round 2". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.

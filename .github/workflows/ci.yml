@@ -101,7 +101,8 @@ env:
   # TASK-098, status notice: 1163 -> 1165 (PC and phone, a taller notice under keyboard focus).
   # TASK-098 round 2: 1165 -> 1167 (a tapped heading and a taller notice, 100% and 200% text).
   # TASK-102: 1167 -> 1192 (22 cases in the new tests/learning-finish.spec.js, three two-device cases in learning-sync.spec.js).
-  WIDER_COUNT: 1192
+  # TASK-102 round 2: 1192 -> 1203 (ten more in learning-finish.spec.js, one more two-device case).
+  WIDER_COUNT: 1203
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -206,8 +207,10 @@ env:
   # TASK-102 (3c99adc): learning-outcome.js, learning-finish-ui.js added; learning-ui.js/.css, learning-sync.js, storage.js, index.html
   # (+ governed ?v= 20261223-task102) changed, root and www/; was web fec210d1..., bundle d4892416... at 1f325a1 (same method reproduces both).
   # Rules unchanged.
-  RELEASE_WEB_TREE: e07eda09439afc3630a45d972a04ccf14c1f8214f4fb2510736c41d7b5401293
-  RELEASE_BUNDLE_TREE: 3a2017ab4fcbe4080009affc162432ee3d6e6bf10dfbdc682a19e0fb836a3e82
+  # TASK-102 round 2 (20a2e1b): learning-finish-ui.js, learning-outcome.js, learning-ui.css, index.html, root and www/; token unchanged (never shipped).
+  # Was web e07eda09..., bundle 3a2017ab... at 3c99adc. Rules unchanged.
+  RELEASE_WEB_TREE: 8035d9efdbcb56abacc02492b5ed61ccebdec189d15a87b31b859ede407e3c19
+  RELEASE_BUNDLE_TREE: 9368d115d52be669e91125c16987541f83539afbb4bb2b34c691877e2c18088c
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
