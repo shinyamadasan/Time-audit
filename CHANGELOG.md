@@ -7466,3 +7466,22 @@ tests: see TEST_REPORT.md "TASK-090". No merge, deployment, production or real a
 - In stageAccountingObservation and its www mirror, skip a Break end when the timer and Break carry different write IDs. This covers a peer ending the Break and then stopping, starting another Break, going Away or resetting. DECISIONS #65 records why the timer's task start cannot identify a Break.
 - Added eight mandatory cases to accounting-stale-command.spec.js. All passed, along with 24 natural wakes. No baseline changes.
 → status returned to `review` for independent recheck. No merge to main or deployment.
+
+## TASK-089 · 2026-12-22 · Worker MCP learning tools and the Worker's own link check (built by Claude)
+changed (workers/chronasense-conversational-bridge):
+  - src/reachability.js (new): the link check. 5 links a call, 3 redirects, 5 s a link, 8 s in all, `HEAD`, then a 1 KiB `GET` only after
+    403, 405 or 501; https on port 443 and public names only, judged again at every redirect. Bodies are never read.
+  - src/mcp.js: `get_learning`, `get_learning_session`, `learning_plan_upsert`, `learning_session_prepare`,
+    `learning_session_record_outcome`; scope `chronasense:learning.write` (attach also needs plan.write). No parameter for `reachable`,
+    `checkedAt` or readiness. Own answers for superseded, deleted, not attached, unknown readiness, unknown, unproven and
+    earlier_attempt. The Worker retries an unknown answer up to twice with the identical command. Learning writes get the 60 KiB body cap.
+  - src/action-client.js: the three kinds and the scope. The forward-fix Worker hides the learning tools and stays at 11 tools.
+  - src/index.js (not in the task's file list): the consent page and scope error name the new scope. Without it the owner would approve a
+    scope the page does not mention.
+  - Tests: learning.test.js and reachability.test.js (new); six existing files extended for the longer tool and scope lists. The old pins
+    are still checked over the old tools.
+  - DECISIONS #67, CODEMAP, docs/CHRONASENSE_ACTION_API_V1.md §17, Worker README.
+unchanged: functions/, rules (3969b946…), app files, release pins, connect-time scopes, existing tools.
+release order: rules, then Functions, then this Worker; clients reconnect for the new scope.
+tests: see TEST_REPORT.md "TASK-089". No merge, deployment, production or real account.
+→ status `review`; red zone, gate `approved`.

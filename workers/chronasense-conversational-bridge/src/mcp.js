@@ -2,6 +2,7 @@ import { McpServer, createMcpHandler, hostHeaderValidationResponse, localhostAll
   localhostAllowedOrigins, originValidationResponse } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { commandActionApi, queryActionApi } from './action-client.js';
+import { PROBE_LIMITS, checkMaterials } from './reachability.js';
 
 export const ISSUER = 'https://chronasense-conversational-bridge.shinyamadasan.workers.dev';
 export const RESOURCE = `${ISSUER}/mcp`;
@@ -10,9 +11,11 @@ export const WRITE_SCOPE = 'chronasense:brain-dump.write';
 export const PLAN_WRITE_SCOPE = 'chronasense:plan.write';
 /** TASK-077 (DECISIONS #58, audit D1): saving or correcting an approved Execution Review needs its own narrow scope. */
 export const REVIEW_WRITE_SCOPE = 'chronasense:review.write';
+/** TASK-089 (DECISIONS #67): Learning Plans and learning sessions. Attaching a session to a plan item needs plan.write too. */
+export const LEARNING_WRITE_SCOPE = 'chronasense:learning.write';
 export const OFFLINE_ACCESS_SCOPE = 'offline_access';
 /** Every scope this resource knows. A write tool requires read plus exactly its own write scope. */
-export const KNOWN_SCOPES = Object.freeze([READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, REVIEW_WRITE_SCOPE, OFFLINE_ACCESS_SCOPE]);
+export const KNOWN_SCOPES = Object.freeze([READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, REVIEW_WRITE_SCOPE, LEARNING_WRITE_SCOPE, OFFLINE_ACCESS_SCOPE]);
 const RESOURCE_METADATA = `${ISSUER}/.well-known/oauth-protected-resource/mcp`;
 const SCHEMES = [{ type: 'oauth2', scopes: [READ_SCOPE] }];
 const writeSchemes = scope => [{ type: 'oauth2', scopes: [READ_SCOPE, scope] }];
@@ -270,8 +273,229 @@ function reviewUnknownResult(spec, parameters, code) {
     text: `${code}: The ${spec.noun} for ${parameters.date} may already be saved. Retry with the same actionId, capturedAt${spec.revised ? ', expectedRevision' : ''} and the identical date, review, approval${spec.revised ? ' and correctionNote' : ''}; never a new actionId. Then verify with get_execution_review for ${parameters.date}.` }], isError: true };
 }
 
-const ALL_READ_TOOLS = Object.freeze({ ...READ_TOOLS, ...REVIEW_READ_TOOLS });
-const ALL_WRITE_TOOLS = Object.freeze({ ...WRITE_TOOLS, ...REVIEW_WRITE_TOOLS });
+// ── TASK-089: Learning Plan and learning session tools (backend contract: functions/README.md "Learning Plans and
+// sessions", DECISIONS #66; tool layer: DECISIONS #67) ──
+// The input schemas mirror functions/src/envelope.js `learningParameters`. There is no parameter for `reachable`,
+// `checkedAt` or readiness anywhere: the Worker checks the links itself (reachability.js) and the backend computes readiness.
+const LEARNING_LIMITS = Object.freeze({ title: 300, text: 2048, id: 256, list: 64, outcomeList: 20, newNodes: 300, minutes: 720 });
+const LEARNING_REVISION = /^lrn1:[A-Za-z0-9_-]{43}$/;
+const LEARNING_LISTS = ['objectives', 'prerequisites', 'tools', 'exercises', 'verification', 'recall'];
+const notBlank = value => /\S/.test(value);
+const learningId = z.string().min(1).max(LEARNING_LIMITS.id).refine(notBlank, 'Must not be blank.');
+const learningString = (max = LEARNING_LIMITS.text) => z.string().min(1).max(max).refine(notBlank, 'Must not be blank.');
+const learningList = (max = LEARNING_LIMITS.list) => z.array(learningString()).max(max);
+const learningRevisionInput = z.string().regex(LEARNING_REVISION);
+const learningActionFields = { actionId: z.string().regex(ACTION_ID), capturedAt: z.string().regex(CAPTURED_AT) };
+/** Exactly one of the two keys. */
+const oneOf = (value, a, b) => (value[a] === undefined) !== (value[b] === undefined);
+const refuse = (context, message, path = []) => context.addIssue({ code: 'custom', message, path });
+
+const learningStep = z.strictObject({ title: learningString(LEARNING_LIMITS.title) });
+const learningLesson = z.strictObject({ lessonId: learningId.describe('An existing lesson to add steps to. Never together with title.').optional(),
+  title: learningString(LEARNING_LIMITS.title).describe('The title of a NEW lesson.').optional(), steps: z.array(learningStep).max(LEARNING_LIMITS.newNodes).optional() })
+  .refine(value => oneOf(value, 'lessonId', 'title'), 'A lesson has either a lessonId (existing) or a title (new).')
+  .refine(value => value.lessonId === undefined || value.steps?.length, 'An existing lesson needs steps to add.');
+const learningPhase = z.strictObject({ phaseId: learningId.describe('An existing phase to add lessons to. Never together with title.').optional(),
+  title: learningString(LEARNING_LIMITS.title).describe('The title of a NEW phase.').optional(), lessons: z.array(learningLesson).max(LEARNING_LIMITS.newNodes).optional() })
+  .refine(value => oneOf(value, 'phaseId', 'title'), 'A phase has either a phaseId (existing) or a title (new).')
+  .refine(value => value.phaseId === undefined || value.lessons?.length, 'An existing phase needs lessons to add.')
+  .refine(value => value.phaseId !== undefined || !value.lessons?.some(lesson => lesson.lessonId !== undefined), 'A new phase cannot hold an existing lesson.');
+const planUpsertInput = z.strictObject({ ...learningActionFields,
+  planId: learningId.describe('An existing plan to add to. Omit it to create a plan.').optional(),
+  expectedRevision: learningRevisionInput.describe('Required with planId: the plan revision get_learning returned. Omit it for a new plan.').optional(),
+  title: learningString(LEARNING_LIMITS.title).describe('Required for a new plan; not allowed with planId.').optional(),
+  description: learningString().optional(), phases: z.array(learningPhase).max(LEARNING_LIMITS.newNodes).optional() })
+  .superRefine((value, context) => {
+    if (!oneOf(value, 'planId', 'title')) refuse(context, 'Give either a planId (add to that plan) or a title (create a plan).');
+    if ((value.planId === undefined) !== (value.expectedRevision === undefined)) refuse(context, 'expectedRevision goes with planId, and only with it.', ['expectedRevision']);
+    if (value.planId !== undefined && value.description !== undefined) refuse(context, 'The description of an existing plan cannot be changed.', ['description']);
+    if (value.planId !== undefined && !value.phases?.length) refuse(context, 'Name at least one phase, lesson or step to add.', ['phases']);
+    if (value.planId === undefined && value.phases?.some(phase => phase.phaseId !== undefined)) refuse(context, 'A new plan cannot hold an existing phase.', ['phases']);
+  });
+
+const isWebUrl = value => { try { return ['https:', 'http:'].includes(new URL(value).protocol); } catch { return false; } };
+const learningMaterial = z.strictObject({ title: learningString(), url: learningString().refine(isWebUrl, 'Must be an http(s) address.').optional(),
+  kind: learningString().optional(), access: z.enum(['open', 'login', 'offline']).optional() });
+const learningMinutes = z.number().int().min(0).max(LEARNING_LIMITS.minutes).optional();
+const learningContent = { ...Object.fromEntries(LEARNING_LISTS.map(name => [name, learningList().optional()])),
+  materials: z.array(learningMaterial).max(LEARNING_LIMITS.list).optional(),
+  timebox: z.strictObject({ learn: learningMinutes, do: learningMinutes, verify: learningMinutes, teach: learningMinutes })
+    .refine(value => Object.values(value).reduce((sum, minutes) => sum + (minutes ?? 0), 0) <= LEARNING_LIMITS.minutes, `A session is limited to ${LEARNING_LIMITS.minutes} minutes.`).optional(),
+  expectedOutcome: learningString().optional(),
+  attach: z.strictObject({ target: z.union([calendarTarget, legacyTarget]), itemId: z.string().min(1).max(200), itemRevision: z.string().regex(ITEM_REVISION) })
+    .describe('The plan item to link this session to: its plan target, itemId and revision exactly as get_plan/get_item returned them.').optional() };
+const sessionPrepareInput = z.strictObject({ ...learningActionFields,
+  sessionId: learningId.describe('An existing session to change. Omit it to prepare a new one.').optional(),
+  expectedRevision: learningRevisionInput.describe('Required with sessionId: the revision get_learning_session returned. Omit it for a new session.').optional(),
+  planId: learningId.describe('Required for a new session, with stepId; not allowed with sessionId.').optional(), stepId: learningId.optional(), ...learningContent })
+  .superRefine((value, context) => {
+    const creating = value.sessionId === undefined;
+    if (creating !== (value.planId !== undefined) || creating !== (value.stepId !== undefined)) refuse(context, 'Give either a sessionId (change that session) or a planId with a stepId (prepare a new one).');
+    if (creating !== (value.expectedRevision === undefined)) refuse(context, 'expectedRevision goes with sessionId, and only with it.', ['expectedRevision']);
+    if (!creating && !Object.keys(learningContent).some(key => value[key] !== undefined)) refuse(context, 'Name at least one change.');
+  });
+const sessionOutcomeInput = z.strictObject({ ...learningActionFields, sessionId: learningId,
+  expectedRevision: learningRevisionInput.describe('The session revision get_learning_session returned.'),
+  outcome: z.strictObject({ gaps: learningList(LEARNING_LIMITS.outcomeList).describe('What is still open. Required: an empty list states that nothing is.'),
+    summary: learningString().optional(), difficulties: learningList(LEARNING_LIMITS.outcomeList).optional(), evidence: learningList(LEARNING_LIMITS.outcomeList).optional() }) });
+
+// What the backend answers (strict, as for every write: DECISIONS #60 on output coupling) and what the tool answers.
+const learningReadiness = z.strictObject({ status: z.enum(['not_prepared', 'blocked', 'ready']), reasons: z.array(z.string()) });
+const learningAttachment = z.strictObject({ state: z.enum(['attached', 'not_attached']), target: targetInput, itemId: z.string(),
+  itemRevision: z.string().nullable(), code: z.string().nullable(), reason: z.string().nullable() });
+const learningResultFields = { actionId: z.string(), changed: z.boolean(), deleted: z.boolean(), superseded: z.boolean(),
+  revision: z.string().nullable(), previousRevision: z.string().nullable(), idempotentReplay: z.boolean() };
+const LEARNING_RESULTS = Object.freeze({
+  learning_plan_upsert: z.strictObject({ ...learningResultFields, planId: z.string(), created: z.boolean(),
+    added: z.strictObject({ phases: z.number().int(), lessons: z.number().int(), steps: z.number().int() }), nextStepId: z.string().nullable() }),
+  learning_session_prepare: z.strictObject({ ...learningResultFields, sessionId: z.string(), created: z.boolean(),
+    readiness: learningReadiness.nullable(), attachment: learningAttachment.nullable() }),
+  learning_session_record_outcome: z.strictObject({ ...learningResultFields, sessionId: z.string(), gapCount: z.number().int() }),
+});
+const learningResponse = kind => output(kind, LEARNING_RESULTS[kind]);
+const learningReport = z.array(z.strictObject({ index: z.number().int(), checked: z.boolean(), reachable: z.boolean(), reason: z.string().nullable(), checkedAt: z.string().nullable() }));
+const learningVerify = z.strictObject({ tool: z.enum(['get_learning', 'get_learning_session']), planId: z.string().optional(), sessionId: z.string().optional() });
+const learningOutput = kind => z.union([
+  learningResponse(kind).extend({ message: z.string(), ...(kind === 'learning_session_prepare' ? { linkChecks: learningReport.nullable() } : {}) }),
+  z.strictObject({ outcome: z.literal('unknown'), code: z.enum(['PENDING_UNKNOWN', 'RETRYABLE_TRANSPORT']), mayHaveCommitted: z.literal(true),
+    retry: z.strictObject({ actionId: z.string(), capturedAt: z.string(), expectedRevision: z.string().optional(), sameParameters: z.literal(true), newActionIdAllowed: z.literal(false) }),
+    verify: learningVerify, message: z.string() }),
+  z.strictObject({ outcome: z.enum(['unproven', 'earlier_attempt']), code: z.enum(['CONFLICT', 'IDEMPOTENCY_CONFLICT']), mayHaveCommitted: z.literal(true),
+    actionIdFinished: z.literal(true), readBeforeNewActionId: z.literal(true), verify: learningVerify, message: z.string() }),
+]);
+
+const learningRules = (read, revised) => ` Read the message in every result before you report it. superseded: true means saved, but changed since: read it again (${read}) before building on it; its revision is withheld, because you have not read that version. deleted: true means saved, but deleted since: never recreate it on your own. An unknown outcome (PENDING_UNKNOWN or RETRYABLE_TRANSPORT) means neither saved nor failed: retry with the SAME actionId, capturedAt${revised} and identical parameters, at most twice and at least a minute apart, then tell the user it is not known yet and to try later; never use a new actionId for it. outcome "unproven" (a CONFLICT) also means neither saved nor not saved, and its actionId is finished: read ${read} and look for the change BEFORE any new actionId, and never redo it on your own. STALE_REVISION means it changed since you read it: read it again and confirm with the user; a new attempt then uses a NEW actionId.`;
+
+export const LEARNING_READ_TOOLS = Object.freeze({
+  get_learning: { title: 'Get learning plans',
+    description: 'Read Learning Plans. Without parameters: every unfinished plan with its revision, progress, next unfinished step, a session already prepared for that step (nextStepSessionId) and the gaps carried over from its latest session, plus the newest recorded outcomes. With planId: that plan\'s phases, lessons and steps with their ids, its revision and its sessions; add phaseId for a phase that did not fit (lessonsOmitted). A count ending in Omitted means entries were left out, not that there are none. Pass the returned plan revision as expectedRevision to learning_plan_upsert.',
+    inputSchema: z.strictObject({ planId: learningId.optional(), phaseId: learningId.optional() }).refine(value => value.phaseId === undefined || value.planId !== undefined, 'A phaseId needs its planId.'),
+    outputSchema: output('get_learning', z.union([
+      z.looseObject({ plans: z.array(z.looseObject({ planId: z.string(), title: z.string(), revision: z.string(), totalSteps: z.number().int(), completedSteps: z.number().int(),
+        nextStep: z.looseObject({ stepId: z.string(), stepTitle: z.string() }).nullable(), nextStepSessionId: z.string().nullable(), carriedGaps: z.array(z.string()) })), plansOmitted: z.number().int(),
+      recentOutcomes: z.array(z.looseObject({ sessionId: z.string() })), outcomesOmitted: z.number().int(), finishedPlans: z.array(z.looseObject({ planId: z.string(), title: z.string() })), finishedPlansOmitted: z.number().int() }),
+      z.looseObject({ plan: z.looseObject({ planId: z.string(), title: z.string(), revision: z.string(), phases: z.array(z.looseObject({ phaseId: z.string(), title: z.string() })) }),
+        sessions: z.array(z.looseObject({ sessionId: z.string(), stepId: z.string().nullable(), revision: z.string(), hasOutcome: z.boolean() })), sessionsOmitted: z.number().int() }),
+    ])) },
+  get_learning_session: { title: 'Get a learning session',
+    description: 'Read ONE learning session: its content, revision, recorded outcome, plan step, the plan item it is linked to (planItem; null = linked to none) and its readiness, computed now. readiness "ready" is the only ready; "blocked" lists what is missing. A material\'s reachable and checkedAt are the result of the link check at that time, not a check made now. Use it to look for a change whose outcome was unknown or unproven. Pass the returned revision as expectedRevision to learning_session_prepare or learning_session_record_outcome.',
+    inputSchema: z.strictObject({ sessionId: learningId }),
+    outputSchema: output('get_learning_session', z.looseObject({ session: z.looseObject({ sessionId: z.string() }), revision: z.string(), readiness: learningReadiness,
+      step: z.looseObject({ planId: z.string(), stepId: z.string(), completed: z.boolean() }).nullable(),
+      planItem: z.looseObject({ target: z.looseObject({ store: z.string(), id: z.string() }), itemId: z.string(), revision: z.string() }).nullable() })) },
+});
+
+export const LEARNING_WRITE_TOOLS = Object.freeze({
+  learning_plan_upsert: { scope: LEARNING_WRITE_SCOPE, noun: 'learning plan change', title: 'Create or extend a learning plan',
+    description: 'Create ONE Learning Plan (title, optional description and phases), or ADD phases, lessons and steps to an existing one (planId + expectedRevision from get_learning). Name an existing phase or lesson by its id alone and give only what is new inside it; new entries go after the existing ones. It never renames, reorders, completes or removes anything. Show the user what will be added and get their agreement first.' + learningRules('get_learning', ', expectedRevision'),
+    inputSchema: planUpsertInput },
+  learning_session_prepare: { scope: LEARNING_WRITE_SCOPE, noun: 'learning session', title: 'Prepare a learning session',
+    description: `Prepare ONE learning session for one plan step (planId + stepId from get_learning), or change a prepared one (sessionId + expectedRevision from get_learning_session; fields you omit stay as they are, a list you send replaces the whole list). attach links it to one existing plan item and also needs the ${PLAN_WRITE_SCOPE} scope. You cannot state that a link works or that a session is ready: this tool requests every material link itself on each call, and ChronaSense computes the readiness. Checked are the first ${PROBE_LIMITS.links} https links to public hosts; every other material counts as not reachable, so list the open materials the session depends on first. linkChecks gives each result with a short reason. A session needs an objective, an exercise, a verification, minutes within the plan item's length and one reachable open material to be ready. Saved is not attached: attached only if attachment.state is "attached"; for "not_attached" tell the user the code and reason, and read the plan item before offering another attach, also when the session was deleted (the item may still name it). readiness null means unknown, not "not ready".`
+      + learningRules('get_learning_session, with the link in planItem', ', expectedRevision')
+      + ' Links are checked again on a retry, so a retry can answer outcome "earlier_attempt": that attempt was received and nothing was written now; read the session before anything else.',
+    inputSchema: sessionPrepareInput },
+  learning_session_record_outcome: { scope: LEARNING_WRITE_SCOPE, noun: 'session outcome', title: 'Record how a learning session went',
+    description: 'Record what happened in ONE learning session, once: gaps (what is still open; an empty list states that nothing is), and optionally summary, difficulties and evidence, only as the user stated or confirmed them. A recorded outcome is final. It does not complete the plan step: the user does that in the app.' + learningRules('get_learning_session', ', expectedRevision'),
+    inputSchema: sessionOutcomeInput },
+});
+for (const [kind, spec] of Object.entries(LEARNING_WRITE_TOOLS)) { spec.outputSchema = learningOutput(kind); Object.freeze(spec); }
+
+/** Where the change can be seen. A created record's id follows from the actionId (DECISIONS #66), so it is known even when no answer came. */
+function learningRecord(kind, input) {
+  const uuid = input.actionId.slice('act1_'.length);
+  return kind === 'learning_plan_upsert' ? { tool: 'get_learning', planId: input.planId ?? `lp1_${uuid}` }
+    : { tool: 'get_learning_session', sessionId: input.sessionId ?? `ls1_${uuid}` };
+}
+const readCall = ({ tool, planId, sessionId }) => `${tool} (${planId ? `planId ${planId}` : `sessionId ${sessionId}`})`;
+const learningText = ({ message, ...answer }) => ({ type: 'text', text: `${message}\n${JSON.stringify(answer)}` });
+
+function attachmentMessage(attachment, deleted) {
+  if (!attachment) return 'This call did not ask to attach the session to a plan item.';
+  const item = `plan item ${attachment.itemId} (${attachment.target.id})`;
+  if (attachment.state === 'attached') return `Attached to ${item}.`;
+  return `NOT attached to ${item}: ${attachment.code} (${attachment.reason}). Read that item with get_item before offering another attach${deleted
+    ? '. The deleted session does not make the item free: it may still name that session, which get_item does not show; then a new attach is refused as already linked, and there is no tool to unlink it' : ', and use a new actionId for it'}.`;
+}
+function readinessMessage(readiness) {
+  if (!readiness) return 'Readiness is unknown: it could not be computed. That is not the same as not ready.';
+  if (readiness.status === 'ready') return 'The session is ready.';
+  return readiness.status === 'blocked' ? `Not ready yet: ${readiness.reasons.join(', ')}.` : 'Not ready: the session has no content yet.';
+}
+function linkMessage(report) {
+  if (!report) return 'No materials were sent, so no link was checked; earlier check results stay as they were.';
+  const failed = report.filter(entry => !entry.reachable);
+  return `Links: ${report.length - failed.length} of ${report.length} materials reachable.${failed.length ? ` Not reachable: ${failed.map(entry => `materials[${entry.index}] ${entry.reason}`).join(', ')}.` : ''}`;
+}
+
+/** The tool's answer to a saved change. The revision of a superseded record is withheld: the caller has not read that version. */
+function learningAnswer(kind, input, response, report) {
+  const { result } = response;
+  const read = readCall(learningRecord(kind, input));
+  const parts = [result.deleted ? `Saved, but deleted since. Read again with ${read}, and do not recreate it unless the user asks for that.`
+    : result.superseded ? `Saved, but changed since: read it again with ${read} before building on it. Its revision is withheld, because you have not read that version.`
+      : result.changed ? 'Saved.' : 'Already stored exactly as sent, so nothing new was written to it.'];
+  if (result.idempotentReplay) parts.push('This is the stored answer of an earlier attempt with this actionId; the record may have changed after it.');
+  if (kind === 'learning_session_prepare') {
+    parts.push(attachmentMessage(result.attachment, result.deleted), readinessMessage(result.readiness), linkMessage(report));
+  } else if (kind === 'learning_session_record_outcome') parts.push('The plan step was not completed by this; the user completes it in the app.');
+  return { ...response, result: { ...result, revision: result.superseded ? null : result.revision }, message: parts.join(' '),
+    ...(kind === 'learning_session_prepare' ? { linkChecks: report } : {}) };
+}
+
+/** Decided before the action's receipt is looked at, so they say nothing about an earlier attempt with the same actionId. */
+const BEFORE_RECEIPT = new Set(['AUTH_REQUIRED', 'FORBIDDEN', 'INVALID_INPUT']);
+const UNKNOWN_CODES = new Set(['PENDING_UNKNOWN', 'RETRYABLE_TRANSPORT']);
+/** The Worker's own retries of an unknown answer: the identical command (same check results), each with a new requestId.
+ *  None starts later than LEARNING_RETRY_WINDOW_MS after the first was sent. */
+export const LEARNING_RETRY_DELAYS_MS = Object.freeze([1000, 3000]);
+export const LEARNING_RETRY_WINDOW_MS = 15_000;
+async function retryUnknown(send, { now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) }) {
+  const startedAt = now();
+  let unknown = null;
+  for (let attempt = 0; ; attempt++) {
+    try { return await send(); } catch (error) {
+      // An earlier attempt may have written; a refusal that never looked at the receipt does not change that.
+      if (unknown && BEFORE_RECEIPT.has(error?.code)) throw unknown;
+      if (!UNKNOWN_CODES.has(error?.code)) throw error;
+      unknown = error;
+      if (attempt >= LEARNING_RETRY_DELAYS_MS.length || now() + LEARNING_RETRY_DELAYS_MS[attempt] - startedAt > LEARNING_RETRY_WINDOW_MS) throw error;
+    }
+    await sleep(LEARNING_RETRY_DELAYS_MS[attempt]);
+  }
+}
+
+function learningFailure(kind, input, error, attempts) {
+  const { noun } = LEARNING_WRITE_TOOLS[kind];
+  const verify = learningRecord(kind, input), read = readCall(verify);
+  const answer = (message, value) => { const result = { ...value, verify, message }; return { structuredContent: result, content: [learningText(result)], isError: true }; };
+  const finished = `If it is there, it was saved: say so and do not send it again.${kind === 'learning_session_prepare' && input.attach
+    ? ` Look at the plan item link too (planItem names ${input.attach.itemId} when it is attached): the link alone can be what was written, and it can be there without other changes. If the session itself is gone, the plan item may still name it, which get_item does not show.` : ''} If it is missing, tell the user, and use a new actionId only if they still want it, with the revision you have just read.`;
+  if (error?.code === 'CONFLICT' && error.details?.outcome === 'unproven') {
+    return answer(`CONFLICT, unproven: it cannot be proven whether this ${noun} was saved. Say neither that it was saved nor that it was not. This actionId is finished: do not retry it, and do not redo the change on your own. First read ${read} and look for the change. ${finished}`,
+      { outcome: 'unproven', code: 'CONFLICT', mayHaveCommitted: true, actionIdFinished: true, readBeforeNewActionId: true });
+  }
+  if (error?.code === 'IDEMPOTENCY_CONFLICT' && kind === 'learning_session_prepare') {
+    return answer(`IDEMPOTENCY_CONFLICT: this actionId was already received with an earlier attempt, and nothing was written now. The links are checked again on every call, so even a retry with your identical parameters can differ from that attempt. Whether that attempt was saved is not known from this answer. This actionId is finished: do not retry it, and do not redo the change on your own. Wait until two minutes after the earlier attempt, then read ${read} and look for the change. ${finished}`,
+      { outcome: 'earlier_attempt', code: 'IDEMPOTENCY_CONFLICT', mayHaveCommitted: true, actionIdFinished: true, readBeforeNewActionId: true });
+  }
+  if (!DEFINITIVE_WRITE_CODES.has(error?.code)) {
+    const code = error?.code === 'RETRYABLE_TRANSPORT' ? error.code : 'PENDING_UNKNOWN';
+    const revision = input.expectedRevision === undefined ? '' : ', expectedRevision';
+    return answer(`${code}: not known yet whether this ${noun} was saved (attempts in this call: ${attempts}). Say neither that it was saved nor that it failed. Do not use a new actionId. Retry with the same actionId, capturedAt${revision} and identical parameters, at most twice and at least a minute apart. If it is still unknown then, stop, tell the user it is not known yet and to try later, and keep the actionId. Reading ${read} can show the change; not seeing it yet proves nothing.`,
+      { outcome: 'unknown', code, mayHaveCommitted: true, retry: { actionId: input.actionId, capturedAt: input.capturedAt,
+        ...(input.expectedRevision === undefined ? {} : { expectedRevision: input.expectedRevision }), sameParameters: true, newActionIdAllowed: false } });
+  }
+  // The backend names the current revision; it is left out, because it is no substitute for reading what changed.
+  const { currentRevision: _currentRevision, ...details } = error.details ?? {};
+  return { content: [{ type: 'text', text: `${error.code}: ${error.message}${Object.keys(details).length ? ` ${JSON.stringify(details)}` : ''}${BEFORE_RECEIPT.has(error.code)
+    ? ' This is about this call only: if an earlier attempt with this actionId was unknown, it still is.' : ''}` }], isError: true };
+}
+
+/** Hosts a material can never sensibly name, and a check must not call: this Worker and the Action API. */
+const ownHosts = env => [HOST, URL.canParse(env.CHRONASENSE_ACTION_API_URL) ? new URL(env.CHRONASENSE_ACTION_API_URL).hostname : ''];
+
+const ALL_READ_TOOLS = Object.freeze({ ...READ_TOOLS, ...REVIEW_READ_TOOLS, ...LEARNING_READ_TOOLS });
+const ALL_WRITE_TOOLS = Object.freeze({ ...WRITE_TOOLS, ...REVIEW_WRITE_TOOLS, ...LEARNING_WRITE_TOOLS });
 
 const SUBJECT = /^[\x21-\x2b\x2d-\x7e]{1,256}$/;
 
@@ -307,9 +531,9 @@ function requireContext(env, ctx, requiredScope, nowSeconds = Math.floor(Date.no
 export const requireReadContext = (env, ctx, nowSeconds) => requireContext(env, ctx, READ_SCOPE, nowSeconds);
 export const requireWriteContext = (env, ctx, nowSeconds, scope = WRITE_SCOPE) => requireContext(env, ctx, scope, nowSeconds);
 
-function challenge(error, requiredScope = READ_SCOPE) {
+function challenge(error, requiredScope = READ_SCOPE, message = `The ${requiredScope} scope is required.`) {
   const scope = error?.message === 'insufficient-scope';
-  const message = scope ? `The ${requiredScope} scope is required.` : 'Authentication is required.';
+  if (!scope) message = 'Authentication is required.';
   return { content: [{ type: 'text', text: message }], isError: true,
     _meta: { 'mcp/www_authenticate': [`Bearer resource_metadata="${RESOURCE_METADATA}", error="${scope ? 'insufficient_scope' : 'invalid_token'}", scope="${requiredScope === READ_SCOPE ? READ_SCOPE : `${READ_SCOPE} ${requiredScope}`}"`] } };
 }
@@ -320,13 +544,18 @@ async function actorRef(subject, cryptoImpl = globalThis.crypto) {
   return `actor1:${btoa(String.fromCharCode(...digest)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 }
 
+const commandFor = async (identity, deps, kind, { actionId, capturedAt }, parameters, expectedRevision) => ({ contractVersion: 1, actionId, kind,
+  parameters, expectedRevision, actionProvenance: { version: 1, sourceKind: 'chatgpt_plugin', actionId,
+    actorRef: await actorRef(identity.subject, deps.cryptoImpl), capturedAt } });
+
 /** Worker variants (docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md sec. 9.1). The default is the full Worker. The forward-fix
  *  entry (src/forward-fix.js) passes `{ reviewTools: false }`: the five Execution Review Log tools are then never
  *  registered, so tools/list omits them and tools/call answers them exactly as any other unknown tool, and no request
  *  gets the review body cap. Scopes are NOT part of the variant: chronasense:review.write stays in KNOWN_SCOPES, so a
- *  grant that holds it keeps working for every other tool. */
-export const FULL_WORKER = Object.freeze({ reviewTools: true });
-export const REVIEW_TOOLS_HIDDEN = Object.freeze({ reviewTools: false });
+ *  grant that holds it keeps working for every other tool. TASK-089: the forward-fix stays exactly the 11 tools it was
+ *  reviewed with, so it leaves the learning tools out as well (their scope stays known for the same reason). */
+export const FULL_WORKER = Object.freeze({ reviewTools: true, learningTools: true });
+export const REVIEW_TOOLS_HIDDEN = Object.freeze({ reviewTools: false, learningTools: false });
 
 export function createReadServer(env = {}, deps = {}, ctx = {}, variant = FULL_WORKER) {
   const server = new McpServer({ name: 'chronasense-private-reads', version: '1.0.0' });
@@ -352,10 +581,7 @@ export function createReadServer(env = {}, deps = {}, ctx = {}, variant = FULL_W
       try { identity = requireWriteContext(env, ctx, deps.nowSeconds, scope); }
       catch (error) { return challenge(error, scope); }
       try {
-        const command = { contractVersion: 1, actionId: parameters.actionId, kind,
-          parameters: toParameters(parameters), expectedRevision: revised ? parameters.expectedRevision : null,
-          actionProvenance: { version: 1, sourceKind: 'chatgpt_plugin', actionId: parameters.actionId,
-            actorRef: await actorRef(identity.subject, deps.cryptoImpl), capturedAt: parameters.capturedAt } };
+        const command = await commandFor(identity, deps, kind, parameters, toParameters(parameters), revised ? parameters.expectedRevision : null);
         const response = await (deps.commandActionApi || commandActionApi)(env, { ...identity, command }, deps);
         spec.outputSchema.parse(response);
         return { structuredContent: response, content: [{ type: 'text', text: JSON.stringify(response) }] };
@@ -368,12 +594,46 @@ export function createReadServer(env = {}, deps = {}, ctx = {}, variant = FULL_W
       }
     });
   };
-  // The existing tools first, in their existing order (tools/list is unchanged for them); the review tools follow.
+  const registerLearningWrite = (kind, spec) => {
+    server.registerTool(kind, { title: spec.title, description: spec.description, inputSchema: spec.inputSchema, outputSchema: spec.outputSchema,
+      _meta: { securitySchemes: writeSchemes(spec.scope) },
+      annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: kind === 'learning_session_prepare' } }, async input => {
+      let identity;
+      try { identity = requireWriteContext(env, ctx, deps.nowSeconds, LEARNING_WRITE_SCOPE); }
+      catch (error) { return challenge(error, LEARNING_WRITE_SCOPE); }
+      if (input.attach) {
+        // The link is a plan item write, and the backend asks for the scope of one: this command alone is signed with both.
+        try { identity = { ...identity, scopes: [...identity.scopes, ...requireWriteContext(env, ctx, deps.nowSeconds, PLAN_WRITE_SCOPE).scopes].sort() }; }
+        catch (error) { return challenge(error, `${LEARNING_WRITE_SCOPE} ${PLAN_WRITE_SCOPE}`, `Attaching a session to a plan item also needs the ${PLAN_WRITE_SCOPE} scope. Nothing was sent.`); }
+      }
+      const { actionId: _actionId, capturedAt: _capturedAt, expectedRevision = null, ...parameters } = input;
+      let report = null, attempts = 0;
+      try {
+        if (parameters.materials) {
+          const checked = await checkMaterials(parameters.materials, { fetchImpl: deps.probeFetch, now: deps.now, blockedHosts: ownHosts(env), ...deps.probeTimeouts });
+          parameters.materials = checked.materials;
+          report = checked.report;
+        }
+        const command = await commandFor(identity, deps, kind, input, parameters, expectedRevision);
+        const response = await retryUnknown(() => { attempts++; return (deps.commandActionApi || commandActionApi)(env, { ...identity, command }, deps); }, deps);
+        const answer = learningAnswer(kind, input, learningResponse(kind).parse(response), report);
+        spec.outputSchema.parse(answer);
+        return { structuredContent: answer, content: [learningText(answer)] };
+      } catch (error) { return learningFailure(kind, input, error, attempts); }
+    });
+  };
+  // The existing tools first, in their existing order (tools/list is unchanged for them); the review tools follow, then
+  // the learning tools.
   for (const [kind, spec] of Object.entries(READ_TOOLS)) registerRead(kind, spec);
   for (const [kind, spec] of Object.entries(WRITE_TOOLS)) registerWrite(kind, spec);
-  if (variant.reviewTools === false) return server;
-  for (const [kind, spec] of Object.entries(REVIEW_READ_TOOLS)) registerRead(kind, spec);
-  for (const [kind, spec] of Object.entries(REVIEW_WRITE_TOOLS)) registerWrite(kind, spec);
+  if (variant.reviewTools !== false) {
+    for (const [kind, spec] of Object.entries(REVIEW_READ_TOOLS)) registerRead(kind, spec);
+    for (const [kind, spec] of Object.entries(REVIEW_WRITE_TOOLS)) registerWrite(kind, spec);
+  }
+  if (variant.learningTools !== false) {
+    for (const [kind, spec] of Object.entries(LEARNING_READ_TOOLS)) registerRead(kind, spec);
+    for (const [kind, spec] of Object.entries(LEARNING_WRITE_TOOLS)) registerLearningWrite(kind, spec);
+  }
   return server;
 }
 
@@ -386,7 +646,8 @@ export function validateMcpRequestOrigin(request) {
  *  existing tool and method. Only ONE JSON-RPC tools/call of a review write tool gets the larger cap, so a one-batch
  *  review (TASK-074 LIMITS.inputBytes = 30 KiB canonical, plus room for a client that escapes non-ASCII text) fits. The
  *  Worker's re-serialized command adds at most ~1 KiB, so the backend's 64 KiB request body is never exceeded
- *  (action-client.js also refuses an over-size command before sending it). */
+ *  (action-client.js also refuses an over-size command before sending it). TASK-089: the learning writes get the same cap
+ *  (one session is up to 40 KiB); the check results add at most ~1.5 KiB to such a command. */
 export const MCP_MAX_REQUEST_BODY_BYTES = 8192;
 export const REVIEW_MAX_REQUEST_BODY_BYTES = 60 * 1024;
 
@@ -408,12 +669,12 @@ async function readBodyPrefix(request, limit) {
   }
 }
 
-const REVIEW_CALL_PREFIX = /"method"\s*:\s*"tools\/call"/;
-const REVIEW_CALL_NAME = /"name"\s*:\s*"execution_review_(?:save|correct)"/;
+const LARGE_CALL_PREFIX = /"method"\s*:\s*"tools\/call"/;
 
-/** The body cap for this request: the review cap only for a single tools/call naming a review write tool. */
+/** The body cap for this request: the review cap only for a single tools/call naming a review or learning write tool. */
 export async function requestBodyLimit(request, variant = FULL_WORKER) {
-  if (variant.reviewTools === false || request.method.toUpperCase() !== 'POST') return MCP_MAX_REQUEST_BODY_BYTES;
+  const large = [...(variant.reviewTools === false ? [] : Object.keys(REVIEW_WRITE_TOOLS)), ...(variant.learningTools === false ? [] : Object.keys(LEARNING_WRITE_TOOLS))];
+  if (!large.length || request.method.toUpperCase() !== 'POST') return MCP_MAX_REQUEST_BODY_BYTES;
   const declared = Number(request.headers.get('Content-Length'));
   if (request.headers.has('Content-Length') && Number.isFinite(declared) && declared <= MCP_MAX_REQUEST_BODY_BYTES) return MCP_MAX_REQUEST_BODY_BYTES;
   let read;
@@ -422,13 +683,13 @@ export async function requestBodyLimit(request, variant = FULL_WORKER) {
   if (!read.overflow && read.bytes.length <= MCP_MAX_REQUEST_BODY_BYTES) return MCP_MAX_REQUEST_BODY_BYTES;
   const text = new TextDecoder().decode(read.bytes);
   if (read.overflow) {
-    // Too large for any tool. Only the wording of the 413 depends on this: name the review cap to a review call.
-    return REVIEW_CALL_PREFIX.test(text) && REVIEW_CALL_NAME.test(text) ? REVIEW_MAX_REQUEST_BODY_BYTES : MCP_MAX_REQUEST_BODY_BYTES;
+    // Too large for any tool. Only the wording of the 413 depends on this: name the review cap to such a call.
+    return LARGE_CALL_PREFIX.test(text) && new RegExp(`"name"\\s*:\\s*"(?:${large.join('|')})"`).test(text) ? REVIEW_MAX_REQUEST_BODY_BYTES : MCP_MAX_REQUEST_BODY_BYTES;
   }
   let message;
   try { message = JSON.parse(text); } catch { return MCP_MAX_REQUEST_BODY_BYTES; }
   return message && typeof message === 'object' && !Array.isArray(message) && message.method === 'tools/call'
-    && typeof message.params?.name === 'string' && Object.hasOwn(REVIEW_WRITE_TOOLS, message.params.name)
+    && large.includes(message.params?.name)
     ? REVIEW_MAX_REQUEST_BODY_BYTES : MCP_MAX_REQUEST_BODY_BYTES;
 }
 

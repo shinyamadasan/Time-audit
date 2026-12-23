@@ -8,7 +8,7 @@ import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { createLocalJWKSet, exportJWK, SignJWT } from 'jose';
 import { handleDefaultRequest, MAX_GRANTS_PER_CLIENT, OAUTH_PROVIDER_CONFIG, rejectInvalidTokenResource } from '../src/index.js';
-import { ISSUER, PLAN_WRITE_SCOPE, READ_SCOPE, RESOURCE, requireReadContext } from '../src/mcp.js';
+import { ISSUER, LEARNING_WRITE_SCOPE, PLAN_WRITE_SCOPE, READ_SCOPE, RESOURCE, REVIEW_WRITE_SCOPE, WRITE_SCOPE, requireReadContext, requireWriteContext } from '../src/mcp.js';
 
 // The real provider imports WorkerEntrypoint from the Workers runtime; Node gets a plain class in its place.
 registerHooks({ resolve: (specifier, context, next) => specifier === 'cloudflare:workers'
@@ -81,7 +81,8 @@ function bridge(env = env0, kv = new MemoryKV()) {
   let helpers;
   const provider = new OAuthProvider({ ...OAUTH_PROVIDER_CONFIG,
     apiHandler: { fetch: async (request, e, ctx) => {
-      try { return Response.json({ subject: requireReadContext(e, ctx, nowS()).subject }); }
+      const wanted = request.headers.get('x-fixture-write-scope');
+      try { return Response.json(wanted ? requireWriteContext(e, ctx, nowS(), wanted) : { subject: requireReadContext(e, ctx, nowS()).subject }); }
       catch (error) { return Response.json({ error: error.message }, { status: 403 }); }
     } },
     defaultHandler: { fetch: (request, e) => { helpers = e.OAUTH_PROVIDER;
@@ -127,9 +128,11 @@ function bridge(env = env0, kv = new MemoryKV()) {
     const response = await send(new Request(`${ISSUER}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${holder.at}` } }));
     return { status: response.status, subject: response.status === 200 ? (await response.json()).subject : undefined };
   }
+  /** What the shipped write check says about this holder's token for one write scope. */
+  const mayWrite = async (holder, scope) => (await send(new Request(`${ISSUER}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${holder.at}`, 'x-fixture-write-scope': scope } }))).json();
   const revoke = holder => send(form({ token: holder.rt, token_type_hint: 'refresh_token', client_id: CLIENT_ID }));
   const grants = sub => kv.keys(`grant:${sub}:`).map(name => name.split(':').pop());
-  return { kv, connect, refresh, mcp, revoke, grants, helpers: () => helpers };
+  return { kv, connect, refresh, mcp, mayWrite, revoke, grants, helpers: () => helpers };
 }
 
 test('two independent holders for one subject both stay connected and refresh independently', async () => {
@@ -321,4 +324,26 @@ test('pruning runs only after the grant is created, and a pruning failure never 
   const broken = await post({ approveConsent, listUserGrants: async () => { throw new Error('KV down'); },
     revokeGrant: async () => {}, completeAuthorization: async () => ({ redirectTo: 'https://chatgpt.com/cb' }) });
   assert.equal(broken.status, 302, 'the cap is hygiene: KV listing failure still completes the approval');
+});
+
+test('TASK-089: a grant from before the learning scope keeps every scope it had, gains nothing, and lives beside one that has it', async () => {
+  const b = bridge();
+  const before = [READ_SCOPE, WRITE_SCOPE, PLAN_WRITE_SCOPE, REVIEW_WRITE_SCOPE, 'offline_access'];
+  const old = await b.connect(A, { scope: before });
+  const reconnected = await b.connect(A, { scope: [...before, LEARNING_WRITE_SCOPE] });
+  const learningOnly = await b.connect(A, { scope: [READ_SCOPE, LEARNING_WRITE_SCOPE] });
+  for (let round = 0; round < 2; round++) {
+    for (const scope of [WRITE_SCOPE, PLAN_WRITE_SCOPE, REVIEW_WRITE_SCOPE]) {
+      assert.deepEqual(await b.mayWrite(old, scope), { subject: A, scopes: [scope] });
+      assert.deepEqual(await b.mayWrite(reconnected, scope), { subject: A, scopes: [scope] });
+      assert.deepEqual(await b.mayWrite(learningOnly, scope), { error: 'insufficient-scope' }, 'the learning scope unlocks no other write');
+    }
+    assert.deepEqual(await b.mayWrite(old, LEARNING_WRITE_SCOPE), { error: 'insufficient-scope' });
+    assert.deepEqual(await b.mayWrite(reconnected, LEARNING_WRITE_SCOPE), { subject: A, scopes: [LEARNING_WRITE_SCOPE] });
+    assert.deepEqual(await b.mayWrite(learningOnly, LEARNING_WRITE_SCOPE), { subject: A, scopes: [LEARNING_WRITE_SCOPE] });
+    for (const holder of [old, reconnected, learningOnly]) assert.deepEqual(await b.mcp(holder), { status: 200, subject: A });
+    advance(16 * 60);
+    for (const holder of [old, reconnected, learningOnly]) assert.equal((await b.refresh(holder)).status, 200);
+  }
+  assert.equal(b.grants(A).length, 3);
 });

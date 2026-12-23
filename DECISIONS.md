@@ -1869,3 +1869,40 @@ For an earlier build's retained End with an already-running source, the displaye
 4. A session may be prepared for a step that is already completed (repetition).
 
 **Rollback.** Revert Functions first, then the rules with the capability pin. Plans and sessions already written are ordinary app data and stay valid.
+
+## 67. Learning tools: the Worker checks the links, and an uncertain write never sounds certain (TASK-089, December 22, 2026)
+
+**Context.** TASK-088 (#66) gave the Action API learning commands and queries. The MCP tools must (a) supply `reachable` and
+`checkedAt` without letting the model claim them, (b) request addresses a model names without becoming a way into private
+networks, and (c) word every result so that a model neither reports a false success or failure nor repeats a write.
+
+**Decision.**
+- **The caller has no parameter for reachability or readiness.** The schemas are strict, so such a call fails before any request.
+- **Every hop is judged before it is requested**, by one function: https, port 443, no user info, no IP address, no single-label, private, local or metadata name, and not our own hosts. The URL parser has already normalized odd IPv4 spellings. Names that exist only to resolve to a written address (`nip.io` and similar) are listed.
+- **Limits:** 5 links a call, 3 redirects, 5 s a link, 8 s in all, a `GET` of 1 KiB only after 403, 405 or 501. That is at most 40 requests, under the 50 a Worker request may make on every plan. Links over the limit are stored as not reachable and reported as `link_limit`. Bodies are cancelled unread, and only the status is reported.
+- **No cache.** Each prepare checks again.
+- **The Worker retries an unknown answer itself**, at most twice (after 1 s and 3 s, none later than 15 s after the first), with the identical command and a new request id. The server's request hash covers `reachable` and `checkedAt`. A later retry by the model brings a new check, so for a prepare with checked links it answers `IDEMPOTENCY_CONFLICT`. That gets its own answer, `earlier_attempt`: it says nothing about whether the first attempt was saved, and points to the session id, which follows from the action id.
+- **The unread revision is withheld** when a result is superseded, unproven or stale. A model could otherwise build on a version it never read.
+- **`attach` needs `chronasense:plan.write` too**, because it writes a plan item. Only that command is signed with both scopes.
+- **`chronasense:learning.write` is a step-up scope**, not asked for at connect. Existing grants keep exactly what they had.
+- **The forward-fix Worker hides the learning tools too**, so it stays the 11 tools it was approved with.
+- **Learning writes share the 60 KiB request cap** of the review writes: a session may be 40 KiB.
+
+**Known limits.**
+- A public name that resolves to a private address cannot be seen, because a Worker has no resolver. What protects here is the platform: `global_fetch_strictly_public`, and no private network behind this Worker.
+- Cloudflare adds its own headers to a Worker's requests, among them `CF-Worker`, which names the zone that owns the Worker. The Worker cannot remove it. A site that is checked can therefore see which zone asked, but no user data.
+- Some sites refuse automated requests. Their links are then "not reachable" although a browser opens them.
+- A session changed without `materials` keeps its earlier check results; nothing sets a maximum age yet.
+
+**Alternatives rejected.**
+- Caching check results per action so that a retry stays identical: the task rules out a cache, and it would need storage.
+- Leaving `checkedAt` out to keep the hash stable: the server requires it for a reachable link.
+- Passing `IDEMPOTENCY_CONFLICT` on as it is: a model reads it as "not saved" and creates a second session.
+
+**Open for the owner.**
+1. Should the server leave `reachable` and `checkedAt` out of the request hash? Then a later retry of a prepare would settle by itself. It changes the frozen TASK-088 contract.
+2. Is the `CF-Worker` header acceptable? The alternative is to check links from the Functions.
+3. Should the forward-fix Worker offer the learning tools once they are released?
+
+**Release order.** Rules, Functions, then this Worker. Connected clients must reconnect to be offered the new scope.
+**Rollback.** Deploy the previous Worker version. Stored plans and sessions are ordinary app data and stay valid.

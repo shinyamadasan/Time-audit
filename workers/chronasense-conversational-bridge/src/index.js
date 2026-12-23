@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
-import { allowedSubjects, FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, OFFLINE_ACCESS_SCOPE, PLAN_WRITE_SCOPE, RESOURCE, READ_SCOPE, REVIEW_WRITE_SCOPE, WRITE_SCOPE, validateMcpRequestOrigin } from './mcp.js';
+import { allowedSubjects, FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_WRITE_SCOPE, OFFLINE_ACCESS_SCOPE, PLAN_WRITE_SCOPE, RESOURCE, READ_SCOPE, REVIEW_WRITE_SCOPE, WRITE_SCOPE, validateMcpRequestOrigin } from './mcp.js';
 
 const ACCESS_ASSERTION_HEADER = 'Cf-Access-Jwt-Assertion';
 const ACCESS_ALGORITHM = 'RS256';
@@ -245,7 +245,7 @@ function authorizedScopes(authRequest) {
 }
 
 function invalidAuthorizationRequest(authRequest) {
-  const error = new Error('Only the ChronaSense read, Brain Dump write, plan write, review write, offline access scopes and resource are supported.');
+  const error = new Error('Only the ChronaSense read, Brain Dump write, plan write, review write, learning write, offline access scopes and resource are supported.');
   error.name = 'AuthorizationError';
   if (authRequest.redirectUri) {
     const redirectTo = new URL(authRequest.redirectUri);
@@ -269,10 +269,16 @@ function authorizationErrorResponse(error) {
 function consentHeading(scopes) {
   const capture = scopes.includes(WRITE_SCOPE);
   const plan = scopes.includes(PLAN_WRITE_SCOPE);
+  const learning = scopes.includes(LEARNING_WRITE_SCOPE);
   if (scopes.includes(REVIEW_WRITE_SCOPE)) {
-    const others = [capture && 'Brain Dump capture', plan && 'plan task changes'].filter(Boolean);
+    const others = [capture && 'Brain Dump capture', plan && 'plan task changes', learning && 'learning plan and session changes'].filter(Boolean);
     return others.length ? [`Allow ${others.join(', ')} and saving your daily execution reviews?`, 'Allow changes and reviews']
       : ['Allow saving your approved daily execution reviews?', 'Allow review saving'];
+  }
+  if (learning) {
+    const others = [capture && 'Brain Dump capture', plan && 'plan task changes'].filter(Boolean);
+    return others.length ? [`Allow ${others.join(', ')} and learning plan and session changes?`, 'Allow changes']
+      : ['Allow adding to your learning plans and preparing learning sessions?', 'Allow learning changes'];
   }
   if (capture && plan) return ['Allow Brain Dump capture and plan task changes?', 'Allow captures and task changes'];
   if (plan) return ['Allow adding and changing tasks in your ChronaSense plan?', 'Allow task changes'];
@@ -283,7 +289,7 @@ function consentHeading(scopes) {
 function consentPage(details, handle, accessSubject, accessLabel, scopes) {
   const clientName = escapeHtml(details.clientName || 'OAuth client');
   const [heading, approve] = consentHeading(scopes);
-  const writes = scopes.includes(WRITE_SCOPE) || scopes.includes(PLAN_WRITE_SCOPE) || scopes.includes(REVIEW_WRITE_SCOPE);
+  const writes = scopes.includes(WRITE_SCOPE) || scopes.includes(PLAN_WRITE_SCOPE) || scopes.includes(REVIEW_WRITE_SCOPE) || scopes.includes(LEARNING_WRITE_SCOPE);
   const clientDomain = details.clientDomain
     ? 'Published by <strong>' + escapeHtml(details.clientDomain) + '</strong>.'
     : 'The client identity document is not available.';
@@ -294,10 +300,11 @@ function consentPage(details, handle, accessSubject, accessLabel, scopes) {
     // TASK-029: two people can sign in here, so name whose ChronaSense account this grant opens (display only).
     (accessLabel ? '<p>Signed in as <strong>' + escapeHtml(accessLabel) + '</strong>. This grants access to <strong>that person\'s</strong> ChronaSense account. If that is not you, deny and sign out of Cloudflare Access first.</p>' : '') +
     '<p>Verified Cloudflare Access subject: <code>' + subject + '</code>.</p>' +
-    '<p>This grants <code>' + READ_SCOPE + '</code>: ' + (writes ? 'read access' : 'read-only access') + ' to your ChronaSense plan, captures, execution reviews and derived intelligence.'
+    '<p>This grants <code>' + READ_SCOPE + '</code>: ' + (writes ? 'read access' : 'read-only access') + ' to your ChronaSense plan, learning plans and sessions, captures, execution reviews and derived intelligence.'
     + (scopes.includes(WRITE_SCOPE) ? ' It also grants <code>' + WRITE_SCOPE + '</code>: create one Brain Dump capture per action. It cannot edit, delete or schedule items.' : '')
     + (scopes.includes(PLAN_WRITE_SCOPE) ? ' It also grants <code>' + PLAN_WRITE_SCOPE + '</code>: per action, add one new task to an exact calendar-day plan, or complete/uncomplete, edit, move or remove one existing task named by its id and the revision last read. It cannot touch Brain Dump, settings, timers or time entries.' : '')
     + (scopes.includes(REVIEW_WRITE_SCOPE) ? ' It also grants <code>' + REVIEW_WRITE_SCOPE + '</code>: per action, save the execution review of one waking day that you approved in the conversation, or replace it whole with a correction note (earlier versions are kept). It cannot change your plan, tasks, Brain Dump, settings, timers or time entries, and cannot delete reviews.' : '')
+    + (scopes.includes(LEARNING_WRITE_SCOPE) ? ' It also grants <code>' + LEARNING_WRITE_SCOPE + '</code>: per action, create one learning plan or add to one, prepare one learning session, or record how one session went. The links of a session\'s materials are requested, without any of your data, to check that they answer. It cannot rename, complete or delete anything in a learning plan. Linking a session to a plan task also needs <code>' + PLAN_WRITE_SCOPE + '</code>.' : '')
     + (scopes.includes(OFFLINE_ACCESS_SCOPE) ? ' It also grants <code>offline_access</code>: the client can renew access using a refresh token without requiring a new sign-in each time the short-lived access token expires.' : '')
     + (writes ? '' : ' It cannot change your data.') + '</p>' +
     '<form method="post"><input type="hidden" name="handle" value="' + escapeHtml(handle) + '">' +

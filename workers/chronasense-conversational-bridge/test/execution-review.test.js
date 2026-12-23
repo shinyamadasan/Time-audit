@@ -10,7 +10,7 @@ import { createHash, generateKeyPairSync, webcrypto } from 'node:crypto';
 import { createLocalJWKSet, exportJWK, SignJWT } from 'jose';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 
-import { createReadServer, handleMcpRequest, ISSUER, KNOWN_SCOPES, MCP_MAX_REQUEST_BODY_BYTES, PLAN_WRITE_SCOPE, READ_SCOPE, READ_TOOLS, RESOURCE,
+import { createReadServer, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_READ_TOOLS, LEARNING_WRITE_TOOLS, MCP_MAX_REQUEST_BODY_BYTES, PLAN_WRITE_SCOPE, READ_SCOPE, READ_TOOLS, RESOURCE,
   REVIEW_MAX_REQUEST_BODY_BYTES, REVIEW_READ_TOOLS, REVIEW_WRITE_SCOPE, REVIEW_WRITE_TOOLS, WRITE_SCOPE, WRITE_TOOLS } from '../src/mcp.js';
 import { MAX_REQUEST_BYTES, commandActionApi } from '../src/action-client.js';
 import { OAUTH_PROVIDER_CONFIG, handleDefaultRequest } from '../src/index.js';
@@ -71,7 +71,7 @@ async function captureConsole(fn) {
 
 // ── tool surface ────────────────────────────────────────────────────────────
 
-test('tools/list: the 11 existing tools are byte-for-byte unchanged and first; five review tools follow with their schemes', async () => {
+test('tools/list: the 11 existing tools are byte-for-byte unchanged and first; five review tools follow with their schemes, then the learning tools', async () => {
   const answer = await message(await handleMcpRequest(post(rpc('tools/list', {})), env, { nowSeconds }, ctx([READ_SCOPE])));
   const tools = answer.result.tools;
   const existing = [...Object.keys(READ_TOOLS), ...Object.keys(WRITE_TOOLS)];
@@ -79,7 +79,9 @@ test('tools/list: the 11 existing tools are byte-for-byte unchanged and first; f
   // SHA-256 of JSON.stringify(tools/list result.tools) captured on the TASK-076 base (2432477) before any TASK-077 change.
   const snapshot = createHash('sha256').update(JSON.stringify(tools.slice(0, existing.length))).digest('hex');
   assert.equal(snapshot, 'a815781e42384ea11017d61f8dfa9a5bd94ebc47ae97a93afcdd411f24a8ebab', 'existing tool definitions changed');
-  const review = Object.fromEntries(tools.slice(existing.length).map(entry => [entry.name, entry]));
+  const review = Object.fromEntries(tools.slice(existing.length, existing.length + 5).map(entry => [entry.name, entry]));
+  // TASK-089: the learning tools come after them (learning.test.js).
+  assert.deepEqual(tools.slice(existing.length + 5).map(entry => entry.name), [...Object.keys(LEARNING_READ_TOOLS), ...Object.keys(LEARNING_WRITE_TOOLS)]);
   assert.deepEqual(Object.keys(review), ['get_execution_review', 'get_execution_reviews', 'get_task_review_history', 'execution_review_save', 'execution_review_correct']);
   for (const name of Object.keys(REVIEW_READ_TOOLS)) {
     assert.deepEqual(review[name].securitySchemes, [{ type: 'oauth2', scopes: [READ_SCOPE] }], name);

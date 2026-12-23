@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 
-import { handleMcpRequest, PLAN_WRITE_SCOPE, READ_SCOPE, READ_TOOLS, REVIEW_READ_TOOLS, REVIEW_WRITE_TOOLS, WRITE_SCOPE, WRITE_TOOLS, RESOURCE, ISSUER } from '../src/mcp.js';
+import { handleMcpRequest, LEARNING_READ_TOOLS, LEARNING_WRITE_TOOLS, PLAN_WRITE_SCOPE, READ_SCOPE, READ_TOOLS, REVIEW_READ_TOOLS, REVIEW_WRITE_TOOLS, WRITE_SCOPE, WRITE_TOOLS, RESOURCE, ISSUER } from '../src/mcp.js';
 import { COMMAND_TIMEOUT_MS, commandActionApi, queryActionApi } from '../src/action-client.js';
 import { actionActorRef } from '../../../functions/src/envelope.js';
 import { harness, KEY, OWNER, NOW_MS, capture } from '../../../functions/test/support.js';
@@ -37,8 +37,10 @@ test('MCP route preserves the five reads and exposes exactly two scoped create t
   const response = await handleMcpRequest(request('tools/list'), env, { nowSeconds }, ctx());
   assert.equal(response.status, 200);
   const tools = (await message(response)).result.tools;
-  // TASK-077: the existing tools keep their order; the five review tools follow them (execution-review.test.js).
-  assert.deepEqual(tools.map(tool => tool.name), [...Object.keys(READ_TOOLS), ...Object.keys(WRITE_TOOLS), ...Object.keys(REVIEW_READ_TOOLS), ...Object.keys(REVIEW_WRITE_TOOLS)]);
+  // TASK-077: the existing tools keep their order; the five review tools follow them (execution-review.test.js), then the
+  // five learning tools (TASK-089, learning.test.js).
+  assert.deepEqual(tools.map(tool => tool.name), [...Object.keys(READ_TOOLS), ...Object.keys(WRITE_TOOLS), ...Object.keys(REVIEW_READ_TOOLS), ...Object.keys(REVIEW_WRITE_TOOLS),
+    ...Object.keys(LEARNING_READ_TOOLS), ...Object.keys(LEARNING_WRITE_TOOLS)]);
   for (const tool of tools.filter(tool => Object.hasOwn(READ_TOOLS, tool.name))) {
     assert.equal(tool.annotations.readOnlyHint, true);
     assert.equal(tool.annotations.destructiveHint, false);
@@ -57,8 +59,8 @@ test('MCP route preserves the five reads and exposes exactly two scoped create t
   // TASK-012: semantic plan item tools only; never a generic update/patch/mutate/execute/path/raw tool.
   assert.deepEqual(Object.keys(WRITE_TOOLS), ['brain_dump_add', 'plan_create', 'plan_set_completion', 'plan_edit', 'plan_move', 'plan_delete']);
   assert.deepEqual(tools.map(tool => tool.name).sort(), ['brain_dump_add', 'execution_review_correct', 'execution_review_save', 'get_brain_dump',
-    'get_execution_review', 'get_execution_reviews', 'get_intelligence', 'get_item', 'get_plan', 'get_task_review_history', 'get_today',
-    'plan_create', 'plan_delete', 'plan_edit', 'plan_move', 'plan_set_completion']);
+    'get_execution_review', 'get_execution_reviews', 'get_intelligence', 'get_item', 'get_learning', 'get_learning_session', 'get_plan', 'get_task_review_history', 'get_today',
+    'learning_plan_upsert', 'learning_session_prepare', 'learning_session_record_outcome', 'plan_create', 'plan_delete', 'plan_edit', 'plan_move', 'plan_set_completion']);
   assert.ok(!tools.some(tool => /update|patch|mutate|reschedule|archive|query_path|execute|raw|write/.test(tool.name)));
 });
 

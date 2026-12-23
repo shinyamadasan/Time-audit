@@ -13,8 +13,11 @@ const encoder = new TextEncoder();
 const COMMAND_SCOPES = Object.freeze({ brain_dump_add: 'chronasense:brain-dump.write', plan_create: 'chronasense:plan.write',
   plan_set_completion: 'chronasense:plan.write', plan_edit: 'chronasense:plan.write', plan_move: 'chronasense:plan.write', plan_delete: 'chronasense:plan.write',
   // TASK-077: the Execution Review Log commands (functions/src/envelope.js COMMAND_KINDS).
-  execution_review_save: 'chronasense:review.write', execution_review_correct: 'chronasense:review.write' });
-const KNOWN_SCOPES = ['chronasense:brain-dump.write', 'chronasense:plan.write', 'chronasense:read', 'chronasense:review.write'];
+  execution_review_save: 'chronasense:review.write', execution_review_correct: 'chronasense:review.write',
+  // TASK-089: the learning commands. A session that is attached to a plan item is signed with chronasense:plan.write as well.
+  learning_plan_upsert: 'chronasense:learning.write', learning_session_prepare: 'chronasense:learning.write',
+  learning_session_record_outcome: 'chronasense:learning.write' });
+const KNOWN_SCOPES = ['chronasense:brain-dump.write', 'chronasense:learning.write', 'chronasense:plan.write', 'chronasense:read', 'chronasense:review.write'];
 
 function unknownCommandOutcome() {
   const error = new Error('The write outcome is unknown; it may already be committed.');
