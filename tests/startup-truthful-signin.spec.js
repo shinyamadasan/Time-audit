@@ -176,10 +176,14 @@ test('restore longer than 15 s: "Still restoring your session..." with the sign-
   const world = await emulator.fresh(rules);
   await open(page, context, world, { hint: true });
   await expect(restoring(page)).toContainText('Restoring your session...');
-  await page.waitForTimeout(12000);
-  await expect(googleButton(page)).toBeHidden();
+  // The 15 s count from navigation start, so they are read from the page's own clock: a slow load uses part of them, and
+  // a fixed sleep after it can end past the limit. The per-frame sampler has the first moment the button was displayed.
+  await page.waitForFunction(() => performance.now() >= 15000, null, { timeout: 20000 });
   await expect(restoring(page)).toContainText('Still restoring your session...', { timeout: 6000 });
   await expect(googleButton(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__frames.firstSigninAt)).not.toBeNull();
+  expect(await page.evaluate(() => window.__frames.firstSigninAt), 'the button stays hidden for the first 15 s (10 ms timer rounding)')
+    .toBeGreaterThanOrEqual(14990);
   const positions = await page.evaluate(() => ({
     status: document.querySelector('#signin-overlay .signin-restoring').getBoundingClientRect().bottom,
     button: document.querySelector('#signin-overlay .signin-google-btn').getBoundingClientRect().top }));

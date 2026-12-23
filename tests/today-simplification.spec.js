@@ -64,7 +64,7 @@ test.afterAll(async () => {
   if (appServer) await new Promise(resolve => appServer.close(resolve));
 });
 
-async function openApp(page, { timezone = 'Etc/UTC', routines = [], plans = {}, learningPlans = null, failPlanWrite = false, deviceId = 'device-test', firebaseScript = firebaseStub } = {}) {
+async function openApp(page, { timezone = 'Etc/UTC', routines = [], plans = {}, learningPlans = null, failPlanWrite = false, deviceId = 'device-test', firebaseScript = firebaseStub, entries = [] } = {}) {
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: firebaseScript }));
   await page.addInitScript(({ timezone, routines, plans, learningPlans, now, failPlanWrite, deviceId }) => {
     const RealDate = Date;
@@ -83,7 +83,7 @@ async function openApp(page, { timezone = 'Etc/UTC', routines = [], plans = {}, 
     }
   }, { timezone, routines, plans, learningPlans, now: NOW, failPlanWrite, deviceId });
   // TASK-068: signed-in time is confirmed by the account's server room (see tests/ack-room.js).
-  await ackRoom(page, { uid: 'plan-user', entries: [] });
+  await ackRoom(page, { uid: 'plan-user', entries });
   await page.goto(appUrl);
   await ackReady(page);
   await page.waitForFunction(() => typeof openPlanTomorrow === 'function' && typeof getPlanTomorrowAppContext === 'function');
@@ -257,12 +257,15 @@ test('rendered before/after phone and desktop hierarchy', async ({ page }) => {
 
 
 test('repeat logging stays intentional and separate from Away', async ({page}) => {
-  await today(page);
-  await page.evaluate(() => { entries=[{id:94,activity:'Client build',energy:'deep',date:planTodayKey(),tsStart:Date.now()-7200000,ts:Date.now()-3600000,blockIntervalMin:60}]; renderToday(); });
+  // Confirmed time comes from the account's server room. An entry put only into page memory is unconfirmed local time, and the
+  // app keeps a command made on top of it unapplied (local-projection-unconfirmed).
+  await today(page, { entries: [{id:94,activity:'Client build',energy:'deep',date:'2026-09-08',tsStart:NOW-7200000,ts:NOW-3600000,updatedAt:NOW-3600000,blockIntervalMin:60}] });
+  await expect.poll(() => page.evaluate(() => entries.map(entry => entry.id))).toEqual([94]);
   await expect(page.locator('#same-as-last-btn')).toBeHidden();
   await page.evaluate(() => { const details = document.getElementById('log-time-details'); details.hidden = false; details.open = true; });
   await page.locator('#same-as-last-btn').click();
-  expect(await page.evaluate(() => ({running,awayActive,currentTask}))).toEqual({running:true,awayActive:false,currentTask:'Client build'});
+  // The press shows only once the server room has confirmed it.
+  await expect.poll(() => page.evaluate(() => ({running,awayActive,currentTask}))).toEqual({running:true,awayActive:false,currentTask:'Client build'});
   expect(await page.evaluate(() => entries.length)).toBeGreaterThan(1);
 });
 

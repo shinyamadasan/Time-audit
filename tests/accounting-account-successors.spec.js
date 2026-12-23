@@ -188,7 +188,7 @@ for(const uid of ['alice','bob']){
   try{const mirror=await mirrorContext.newPage();await open(mirror,world,uid,'mirror-device');await pinned(mirror,world);
    const before=await world.read(`rooms/uid_${uid}/breakState`);await mirror.evaluate(at=>window.__setNow(at),T0+6*MIN);
    expect(await retainedAccountingResult(mirror, 'end-break')).toBe(false);expect(await world.read(`rooms/uid_${uid}/breakState`)).toEqual(before);expect((await remote(world,uid)).entries).toEqual([]);
-   await page.evaluate(at => window.__setNow(at), T0+5*MIN); expect(await retainedAccountingResult(page, 'end-break')).toBe(true);
+   expect(await retainedAccountingResult(page, 'end-break', T0+5*MIN)).toBe(true);
    await mirror.evaluate(()=>requestAccountingRefresh());await expect.poll(()=>mirror.evaluate(()=>breakActive)).toBe(false);
    expect((await remote(world,uid)).entries).toEqual([expect.objectContaining({activity:'Break',tsStart:T0,ts:T0+5*MIN,blockIntervalMin:5})]);
   }finally{await mirrorContext.close();}

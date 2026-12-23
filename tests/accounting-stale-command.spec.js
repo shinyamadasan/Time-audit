@@ -284,10 +284,13 @@ test('an uncovered offline Start is archived and its time is offered once: "Log 
 async function heldStop(page, world, uid, { pcEnd = 20 } = {}) {
   const t0 = T_TAP - 30 * MIN;
   await open(page, world, uid, { at: t0 - MIN }); await pinned(page);
-  await page.evaluate(at => window.__setNow(at), t0);
+  // A 60-minute check-in: at 30 minutes a ping is already due at the Stop (t0 + 35), and the ticker may capture it around
+  // the Stop. It is then held too, at the head of the queue, so the Stop under test is not the held head.
+  await page.evaluate(at => { window.__setNow(at); document.getElementById('interval-input').value = '60'; }, t0);
   expect(await page.evaluate(() => _startTimer('Work'))).toBe(true);
   await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.length);
   const session = await world.read(`rooms/uid_${uid}/timer`);
+  expect(session.intervalSecs).toBe(3600);
   await page.route(restPattern(uid), route => route.abort('failed'));
   await page.evaluate(at => window.__setNow(at), t0 + 35 * MIN);
   expect(await page.evaluate(() => captureOrdinaryTimer('stop'))).toBe(true);

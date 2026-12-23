@@ -60,15 +60,18 @@ export async function acknowledgedUndo(page) {
   return result;
 }
 
-export async function retainedAccountingResult(page, name) {
-  await page.evaluate(name => {
+// `at` moves the page clock in the same page task as the action. A clock moved to a phase's end in its own evaluate
+// lets the app's one-second ticker end that phase first; the action then correctly finds nothing left to do (false).
+export async function retainedAccountingResult(page, name, at = null) {
+  await page.evaluate(({ name, at }) => {
+    if (at !== null) window.__setNow(at);
     const commands = { stop: stopAndLog, 'take-over': takeOverActiveTimer, 'focus-end-work': endWorkSession,
       'focus-end-pomodoro-break': endPomodoroBreak, 'end-break': endBreak };
     const operation = Promise.resolve(commands[name]());
     window.__retainedQualification = { operation };
     operation.then(result => { window.__retainedQualification.outcome = { result }; },
       error => { window.__retainedQualification.outcome = { error: error.message }; });
-  }, name);
+  }, { name, at });
   await expect.poll(() => page.evaluate(() => window.__retainedQualification?.outcome), { timeout: 30_000 }).toBeDefined();
   const { result, error } = await page.evaluate(() => window.__retainedQualification.outcome);
   if (error) throw Error(error);

@@ -1448,11 +1448,11 @@ for (const uid of ['alice', 'bob']) {
   test(`${uid}: Focus capture failure ${captureFault} pauses and retries its original AutoStart instant and configuration`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => enterFocusMode({ task: 'Capture pause', workMinutes: 1, autoStart: true }))).toBe(true);
-    await page.evaluate(at => { window.__setNow(at); _pomodoroAutoStart = true; }, T0 + MIN);
-    await page.evaluate(() => {
+    await page.evaluate(at => {
+      window.__setNow(at); _pomodoroAutoStart = true; // same task as the action: the ticker cannot end the phase first
       window.__focusQualificationOperation = endWorkSession();
       window.__focusQualificationOperation.then(result => { window.__focusQualificationOutcome = { result }; }, error => { window.__focusQualificationOutcome = { error: error.message }; });
-    });
+    }, T0 + MIN);
     await expect.poll(() => page.evaluate(() => window.__focusQualificationOutcome)).toEqual({ result: true });
     await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.length + accountingCoordinator().captures(roomCode).length)).toBe(0);
     const before = await remote(world, uid);
@@ -1486,7 +1486,7 @@ for (const uid of ['alice', 'bob']) {
         window.__setNow(at); document.getElementById('pomo-work-min').value = '45';
         window.__restoreCaptureStorage();
         for (let i = 0; i < 10; i++) tickPomodoro();
-      }, T0 + 7 * MIN);
+      }, T0 + 6 * MIN + MIN / 2); // later than the original instant, inside the one-minute round it starts (which ends at 7)
       const attempts = await page.evaluate(() => [...accountingCoordinator().snapshot().queue, ...accountingCoordinator().snapshot().history,
         ...accountingCoordinator().captures(roomCode).map(item => item.captured)].filter(op => op.input.name === 'focus-end-break'));
       expect(attempts.length).toBeLessThanOrEqual(1);
@@ -1561,8 +1561,7 @@ for (const uid of ['alice', 'bob']) {
       await page.evaluate(() => requestAccountingRefresh());
       await expect.poll(() => page.evaluate(() => timerOwnerDeviceId)).toBe('peer-device');
       expect(await retainedAccountingResult(page, 'focus-end-work')).toBe(false);
-      await peer.evaluate(at => window.__setNow(at), T0 + 5 * MIN);
-      expect(await retainedAccountingResult(peer, 'focus-end-work')).toBe(true);
+      expect(await retainedAccountingResult(peer, 'focus-end-work', T0 + 5 * MIN)).toBe(true);
       expect((await remote(world, uid)).entries).toEqual([expect.objectContaining({
         tsStart: T0, ts: T0 + 5 * MIN, blockIntervalMin: 5, activity: 'Peer Focus',
       })]);
@@ -1592,8 +1591,7 @@ for (const uid of ['alice', 'bob']) {
         window.__restoreLearningReceiptStorage = () => { Storage.prototype.setItem = write; };
       });
       try {
-        await page.evaluate(at => window.__setNow(at), T0 + 5 * MIN);
-        expect(await retainedAccountingResult(page, 'focus-end-work')).toBe(true);
+        expect(await retainedAccountingResult(page, 'focus-end-work', T0 + 5 * MIN)).toBe(true);
         if (handled) {
           await expect.poll(async () => (await remote(world, uid)).timer.running).toBe(false);
           await expect.poll(() => page.evaluate(() => pomodoroPhase)).toBe('idle');
@@ -1676,8 +1674,8 @@ for (const uid of ['alice', 'bob']) {
   test(`${uid}: Focus timing freezes overdue restore AutoStart before a delayed next tick and ACK`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => enterFocusMode({ task: 'Restore AutoStart', workMinutes: 1, autoStart: true }))).toBe(true);
-    await page.evaluate(at => { window.__setNow(at); _pomodoroAutoStart = true; localStorage.setItem('ta3-pomo-auto', '1'); }, T0 + MIN);
-    expect(await retainedAccountingResult(page, 'focus-end-work')).toBe(true);
+    await page.evaluate(() => { _pomodoroAutoStart = true; localStorage.setItem('ta3-pomo-auto', '1'); });
+    expect(await retainedAccountingResult(page, 'focus-end-work', T0 + MIN)).toBe(true);
     await page.evaluate(at => window.__setNow(at), T0 + 6 * MIN);
     await page.addInitScript(() => {
       const interval = window.setInterval;
@@ -1824,8 +1822,7 @@ for (const uid of ['alice', 'bob']) {
   test(`${uid}: Focus integration keeps the original full-phase endpoint through delayed observation and Break`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => enterFocusMode({ task: 'Focus proof', workMinutes: 5, autoStart: true }))).toBe(true);
-    await page.evaluate(ts => window.__setNow(ts), T0 + 7 * MIN);
-    expect(await retainedAccountingResult(page, 'focus-end-work')).toBe(true);
+    expect(await retainedAccountingResult(page, 'focus-end-work', T0 + 7 * MIN)).toBe(true);
     const after = await remote(world, uid);
     expect(after.entries.filter(entry => !entry.deleted)).toEqual([expect.objectContaining({
       id: T0 + 5 * MIN, tsStart: T0, ts: T0 + 5 * MIN, blockIntervalMin: 5, activity: 'Focus proof', energy: 'deep',
@@ -1833,8 +1830,7 @@ for (const uid of ['alice', 'bob']) {
     expect(after.timer).toMatchObject({ mode: 'focus', focusPhase: 'break', running: true, startedAt: T0 + 5 * MIN });
     expect(await page.evaluate(() => ({ pomodoroPhase, focusStartTime, pomodoroCount, lastUndoAction })))
       .toEqual({ pomodoroPhase: 'break', focusStartTime: null, pomodoroCount: 1, lastUndoAction: null });
-    await page.evaluate(ts => window.__setNow(ts), T0 + 12 * MIN);
-    expect(await retainedAccountingResult(page, 'focus-end-pomodoro-break')).toBe(true);
+    expect(await retainedAccountingResult(page, 'focus-end-pomodoro-break', T0 + 12 * MIN)).toBe(true);
     expect((await remote(world, uid)).timer.running).toBe(false);
     expect((await remote(world, uid)).entries).toHaveLength(1);
   });
@@ -2096,6 +2092,9 @@ for (const uid of ['alice', 'bob']) {
   test(`${uid}: pending-span reversed automatic clock retains the child without shortening its accepted parent`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => _startTimer('PC Time'))).toBe(true);
+    // The 30-minute check-in is due from here on. The app's own ping waits until the child is captured; otherwise the
+    // one-second ticker may capture it first and the child correctly chains to the ping instead of to the parent.
+    await page.evaluate(() => { const ping = doPing; doPing = async () => false; window.__releasePing = () => { doPing = ping; ping(); }; });
     await page.evaluate(ts => window.__setNow(ts), T0 + 45 * MIN);
     let release, submitted = false; const held = new Promise(resolve => { release = resolve; });
     const pattern = `http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`;
@@ -2109,10 +2108,14 @@ for (const uid of ['alice', 'bob']) {
       await expect.poll(() => submitted).toBe(true);
       const parentId = await page.evaluate(() => accountingCoordinator().snapshot().queue[0].id);
       await page.evaluate(ts => window.__setNow(ts), T0 + 42 * MIN);
-      child = page.evaluate(({ start, end }) => autoLogBlock('PC Time', 'shallow', start, end), { start: T0, end: T0 + 42 * MIN });
+      child = page.evaluate(({ start, end }) => {
+        const logged = autoLogBlock('PC Time', 'shallow', start, end); window.__releasePing(); return logged;
+      }, { start: T0, end: T0 + 42 * MIN });
       await expect.poll(() => page.evaluate(() => accountingCoordinator().captures(roomCode).filter(item => item.captured.input.name === 'automatic-log').length)).toBe(1);
       const original = await page.evaluate(() => accountingCoordinator().captures(roomCode).find(item => item.captured.input.name === 'automatic-log').captured);
       expect(original.dependsOn).toBe(parentId);
+      expect(await page.evaluate(() => accountingCoordinator().captures(roomCode).filter(item => item.captured.input.name === 'ping')
+        .map(item => item.captured.dependsOn))).toEqual([original.id]);
       release(); await Promise.all([parent, child]);
       const after = await remote(world, uid);
       expect(after.entries).toEqual([expect.objectContaining({ id: T0 + 45 * MIN, tsStart: T0,
@@ -2146,8 +2149,14 @@ for (const uid of ['alice', 'bob']) {
       await page.unroute(pattern); await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
       expect((await remote(world, uid)).entries).toEqual(after.entries);
       // With the clock right again, the next Save logs exactly the time after the confirmed parent.
-      await page.evaluate(ts => window.__setNow(ts), T0 + 50 * MIN);
-      expect(await page.evaluate(() => { quickLogBusy = false; return _doQuickSave('Writing', 'deep'); })).toBe(true);
+      // A command still in flight (a due ping, a refresh) refuses a Save before anything changes, so the clock moves and the
+      // Save is pressed in one page task with nothing pending. The Save runs once; a refusal by then is a real failure.
+      let saveResult = null;
+      await expect.poll(async () => (saveResult = await page.evaluate(ts => {
+        if (accountingHasPending()) return null;
+        window.__setNow(ts); quickLogBusy = false; return _doQuickSave('Writing', 'deep');
+      }, T0 + 50 * MIN))).not.toBeNull();
+      expect(saveResult).toBe(true);
       expect((await remote(world, uid)).entries.filter(entry => !entry.deleted).sort((a, b) => a.ts - b.ts).map(entry => [entry.tsStart, entry.ts]))
         .toEqual([[T0, T0 + 45 * MIN], [T0 + 45 * MIN, T0 + 50 * MIN]]);
     } finally { release(); await Promise.allSettled([parent, child]); }
@@ -2189,8 +2198,7 @@ for (const uid of ['alice', 'bob']) {
       expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
       await page.evaluate(ts => window.__setNow(ts), T0 + 10 * MIN);
       expect(await page.evaluate(() => startBreak(1))).toBe(true);
-      await page.evaluate(ts => window.__setNow(ts), T0 + 11 * MIN);
-      expect(await retainedAccountingResult(page, 'end-break')).toBe(true);
+      expect(await retainedAccountingResult(page, 'end-break', T0 + 11 * MIN)).toBe(true);
       if (next === 'undo-save') expect(await acknowledgedUndo(page)).toBe(true);
       if (next === 'rename-save') {
         await page.evaluate(id => {
@@ -2426,7 +2434,7 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
     const start = T0 + 10 * MIN + 20000, end = T0 + 15 * MIN + 10000, save = T0 + 20 * MIN + 20000;
     await page.evaluate(ts => window.__setNow(ts), start); expect(await page.evaluate(() => startBreak(5))).toBe(true);
-    await page.evaluate(ts => window.__setNow(ts), end); expect(await retainedAccountingResult(page, 'end-break')).toBe(true);
+    expect(await retainedAccountingResult(page, 'end-break', end)).toBe(true);
     await page.evaluate(ts => window.__setNow(ts), save); expect(await page.evaluate(() => _doQuickSave('Writing', 'deep'))).toBe(true);
     const after = await remote(world, uid);
     expect(after.entries.filter(entry => !entry.deleted).sort((a, b) => a.ts - b.ts).map(entry => [entry.id, entry.tsStart, entry.ts, entry.blockIntervalMin]))
@@ -2452,8 +2460,7 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
     await page.evaluate(ts => window.__setNow(ts), T0 + 10 * MIN);
     expect(await page.evaluate(() => startBreak(5))).toBe(true);
-    await page.evaluate(ts => window.__setNow(ts), T0 + 15 * MIN);
-    expect(await retainedAccountingResult(page, 'end-break')).toBe(true);
+    expect(await retainedAccountingResult(page, 'end-break', T0 + 15 * MIN)).toBe(true);
     await page.evaluate(ts => window.__setNow(ts), T0 + 20 * MIN);
     expect(await page.evaluate(() => _doQuickSave('Writing', 'deep'))).toBe(true);
     const after = await remote(world, uid);
