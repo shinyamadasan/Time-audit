@@ -193,8 +193,10 @@ env:
   # Was web e8ae3d13..., bundle 9d4c4392... at 12fc58e (D:/t/pins.mjs). Rules unchanged.
   # TASK-095 round 2 (fbcec63, on main ff0250d): learning-ui.js, learning-ui.css and focus-mode.js, root and www/; token unchanged (never shipped).
   # Was web 80d38f65..., bundle a689b6f8... at 1d8b306. Rules unchanged.
-  RELEASE_WEB_TREE: e8011ebf9a3949085ed7382d3014c85a933c0f31f588091668436eadb942adfa
-  RELEASE_BUNDLE_TREE: 48455b4226bd8ee81cda7cae9226886364bca82184c85101355ed96979878020
+  # Release 2026-12-23b: release-20261223 (TASK-093/094/096, web c024ff6f..., bundle 138498a8...) + TASK-095; pins
+  # recomputed on the merged tree with D:/t/pins.mjs (release builder). Rules unchanged.
+  RELEASE_WEB_TREE: 49659176e12d3757985077e574888474a0359d4d9f4e3bdd5c638c775ccbba8e
+  RELEASE_BUNDLE_TREE: 5e5ac9895279cf7079fd2254bd7ecb84e3bb480a5dd11693d58aff519e553469
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
