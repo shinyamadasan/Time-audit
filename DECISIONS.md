@@ -1990,3 +1990,25 @@ networks, and (c) word every result so that a model neither reports a false succ
 - Removing the review code from the Function: it means editing reviewed security code to take out something nothing can reach.
 - Hiding `chronasense:review.write` in this variant: a grant that holds it would then fail on every tool.
 - Making learning-only the default: a default is what made the old command ambiguous.
+
+## 72. Past 4 hours of unlogged time the ordinary timer asks before it saves (TASK-103, December 23, 2026)
+
+Number 71 belongs to TASK-102.
+
+**Context.** The ordinary timer has no limit. A "Work" timer left in an open tab reached 116 h 25 min, and Stop saved it as one entry. The recovery prompt only appears after a reload. The PC Time ticker logs with nobody present and could write a block of any length after a sleep. **Owner decision, 2026-12-23: the limit is 4 hours.**
+
+**Decision.**
+- **One limit, `LONG_TIMER_LIMIT_MS`,** from the session cursor (`taskStartTime`) to now. Exactly 4 h is not past it. Under it every path behaves as before, with nothing awaited.
+- **Every action that logs the running block asks for its real end** (`longTimerGate`). `stageAccountingChange` has a backstop for the staged changes named in `LONG_TIMER_CHANGES`; Focus and Away are asked there, so focus-mode.js is unchanged. A new command that logs the running block must be added to that list or call the gate.
+- **The check-in is separate.** "Yes" pauses it for another 4 h, but never lets a later save skip the question. "It is right as it is" is one press.
+- **A path with nobody present never writes past the limit.** The PC Time ticker stops there, both for one stretch and for the entry it keeps extending. The start stays.
+- **Evidence is named for what it is.** The heartbeat only proves that the page was running. A gap of 15 min or more is offered as "ChronaSense stopped running here then", and only fills in the field.
+- **The answer is part of the existing command,** so entry and timer change are still one atomic write. The time is taken after the answer. The clock floor is checked against the press; the chosen end may lie before the last ping.
+- **"Save nothing" from another device is `remoteStop` v 2.** A build that does not know it holds it for review instead of logging the span.
+
+**Limits.** "Yes" is kept on the device that owns the timer, because sharing it needs a schema change. From another device a chosen end cannot overlap time already logged, because the coordinator holds such a Stop (#46 onwards). A block over several days stays one entry; day views clip it by its timestamps.
+
+**Alternatives rejected.**
+- Cutting the block at 4 h or at the last heartbeat: that guesses, and drops real work.
+- Reusing recovery's `shutdownTs`: it marks the entry as automatic, may extend an older entry, and skips the clock check.
+- Asking by time of day: the people using the app work at night.

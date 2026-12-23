@@ -1603,6 +1603,14 @@ Functions: `_startHeartbeat()`, `_stopHeartbeat()`
 Variables: `_heartbeatTicker`
 Depends on: `running`, localStorage
 
+## [Long Timer] (TASK-103, DECISIONS #72)
+Lines: after the `beforeunload` guard, before View Management
+Purpose: Past `LONG_TIMER_LIMIT_MS` (4 h) of unlogged time the ordinary timer asks before it saves. One `<dialog>` with two steps: the check-in ("Are you still working on this?") and the real end.
+Functions: `longTimerSession()`, `longTimerStore()`, `saveLongTimerStore()`, `longTimerYes()`, `rememberLongTimerPause()`, `longTimerPauses()`, `longTimerLogged()`, `longTimerPcRun()`, `longTimerHoldsPcTime()`, `longTimerGate(kind, through)` (null under the limit), `askLongTimerEnd()`, `longTimerCheckin()`, `answerLongTimerCheckin()`, `longTimerBlock()`, `longTimerWritten()`, `applyLongTimerAnswer()`, `openLongTimerPrompt()`
+Variables: `LONG_TIMER_LIMIT_MS`, `LONG_TIMER_CHANGES`, `LONG_TIMER_KEY` (`ta3-long-timer:<room>`, device-local), `_longTimerPrompt`, `_longTimerLater`, `_longTimerCancelled`, `_longTimerMemory`
+Callers: `stageAccountingChange` (backstop; Away and Focus), `captureOrdinaryTimer` (5th argument `answer`), `stopRemoteSession` + `prepareRemoteStop` (`entryId`, v 2 `discard`), `switchToTask`, `switchTaskMidBlock`, `startBreak`, `_doQuickSave`, the four `planRunningSessionWindow` callers (`draftCarveRunningSession` takes `answer`), `startPCTimeLive`, `writeAccountingHeartbeat`, `showRecoveryModal`, `handleRecovery`, `restoreOrdinaryProvisional`, the `visibilitychange` listener, `stopTimerForCompletedPlanItem`
+Tests: `tests/accounting-long-timer.spec.js` (mandatory; `T103_RUNTIME_REF=<sha>` for red baselines, `T103_SHOTS=<folder>` for screenshots)
+
 ## [View Management]
 Lines: 3070–3087
 Purpose: Tab switching — activate the correct view div, highlight the nav button, trigger view-specific renders.
