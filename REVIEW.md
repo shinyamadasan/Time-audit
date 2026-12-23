@@ -2240,3 +2240,25 @@ own probe; `readiness: null` = unknown; `not_attached`+`deleted` ≠ item free (
 
 **Gate: `approved` (red zone — Functions, RTDB rules, auth-scoped writes).** Held for the owner: merge, then deploy
 rules → Functions → Worker, each with owner approval.
+
+## TASK-090 review — APPROVED WITH NITS (2026-12-22, head 334d387 / test commit eefe087)
+
+Reviewer: independent Codex session (did not build; built by claudeAccount2). Report:
+D:/ChronaSenseQualificationEvidence/20261222-review-090/REVIEW_REPORT.md. CI 51205720735 16/16 on eefe087 (334d387 docs
+only). Tests + docs only; no app file, Playwright config, timeout, MANDATORY_COUNT or known-failure change. The eight
+cases 260/260 independently (MF6 20/20); no weakened assertion; widened-window evidence shows the unfixed cases fail
+(old Break and takeover 2/2, startup 1/2). npm 2965/0 (+1 skip). The combined clock/action evaluation
+(accounting-retained-action.js:65) models an action winning the event loop before the next ticker and keeps real
+command processing and outcome checks.
+
+### Nits / planning (not blocking)
+1. Timer accuracy task recommended: index.html:4662–4664 uses wall time for the 5 s press-wait budget; a clock moved
+   back or frozen during a held ping extends the wait, and the endpoint is sampled after the wait (4691/4716). Use a
+   monotonic deadline; decide press-time semantics separately. No time loss seen in the eight cases.
+2. Same clock-then-act pattern in four other specs plus accounting-staged-effects.spec.js:1792–1797 (failed once in
+   40 for bob in this review).
+3. Remove the "repeat logging" entry at scripts/ci-known-failures.json:259 in a scoped baseline update after merge.
+4. Cover the ping-first MF6 outcome deterministically (refusal without cancellation or duplicate time).
+
+**Gate: `approved`** (tests of the red-zone accounting release gate; held for the owner — no unapproved merge).
+Expect a small conflict with TASK-086 at tests/accounting-account-successors.spec.js:190-191.

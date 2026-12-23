@@ -5022,7 +5022,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
 
 ### TASK-090 - Intermittent failures in the accounting and startup browser suites
-status: review
+status: approved
 owner: implementer allocated at dispatch (Codex or a Claude account not reviewing it); independent review by a
   different account/session
 source: BQ-090 (owner approved 2026-12-22, "yes, queue the flaky test task"). Queued; start when a builder is free.
