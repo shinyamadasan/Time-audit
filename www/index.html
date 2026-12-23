@@ -1564,7 +1564,20 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 </div>
 
 <!-- ══ FOCUS / POMODORO OVERLAY ══ -->
-<div class="focus-overlay" id="focus-overlay">
+<!-- TASK-101. While Focus is open, what it covers is out of reach for the Tab key and for screen readers. This is `visibility`, not
+     `inert`: things inside My Day that are drawn above Focus (partner view, week share, the Undo notice, an open dialog) can take it
+     back, which `inert` on their ancestor would not allow, and no state is left behind however Focus closes. The same goes for closed
+     overlays, which are only transparent; an overlay that opens over Focus gets its class and is back at once.
+     A run without a learning session has no bar at the bottom, so the status notice goes there and the screen keeps room above it.
+     The room does not change while a background save makes the notice a line taller; a notice taller than that gets what it needs. -->
+<style>
+body:has(#focus-overlay.open) :is(#desktop-layout, .nav, .review-overlay, .overlay:not(.open), .quicklog-overlay:not(.open), .ob-overlay:not(.open), .focus-block-overlay:not(.show)) { visibility: hidden; }
+body:has(#focus-overlay.open) :is(#partner-view-screen, #week-share-overlay.open, #plan-tomorrow-overlay.open, .pc-completion-toast, dialog[open]) { visibility: visible; }
+.focus-overlay:focus { outline: none; }
+.focus-overlay:not(.has-learning) { --focus-notice-room: max(24px, min(var(--status-dock-h, 0px) * 99, 136px + var(--safe-bottom)), var(--status-dock-h, 0px)); justify-content: safe center; overflow-y: auto; padding-bottom: var(--focus-notice-room); scroll-padding-bottom: var(--focus-notice-room); }
+body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16px + var(--safe-bottom)) !important; }
+</style>
+<div class="focus-overlay" id="focus-overlay" tabindex="-1" aria-label="Focus">
   <div class="focus-label" id="focus-phase-label">POMODORO</div>
   <div style="position:relative;width:100%;max-width:340px">
     <input class="focus-task-input" id="focus-task-input" placeholder="What are you focusing on?"
@@ -1913,20 +1926,42 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 (() => {
   const dock = document.getElementById('status-dock');
   if (!dock || typeof ResizeObserver !== 'function') return;
-  let lastTop = Infinity;
+  const focusScreen = document.getElementById('focus-overlay');
+  let lastTop = Infinity, by = '';
+  // How the user last moved (TASK-101). A text field is :focus-visible after a tap too, so :focus-visible alone does not tell.
+  document.addEventListener('pointerdown', () => { by = 'pointer'; }, true);
+  document.addEventListener('wheel', () => { if (by === 'tab') by = 'scroll'; }, { capture: true, passive: true });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Tab') by = 'tab';
+    else if (by === 'tab' && /^(Page|Home|End|Arrow)/.test(event.key)) by = 'scroll';
+  }, true);
+  // A control the keyboard is on that the notice has just covered moves clear of it (WCAG 2.4.11, TASK-098): in Focus, and on the
+  // page behind it (My Day). One the user scrolled away from, or under the notice, stays there. On the page a control reached with
+  // Tab is always cleared: the browser may still be scrolling to it, and brings only the line of the caret of a text field in view.
+  // Dialogs, the partner view and the Undo notice are above this one, so it does not cover them.
+  // :focus-visible, because a tap gives focus too, and the page must not move for someone who tapped and is reading.
+  const keepClear = () => {
+    if (by === 'pointer' || !dock.offsetHeight) return;
+    const inFocus = focusScreen.classList.contains('open'), box = dock.getBoundingClientRect();
+    const el = document.querySelector(inFocus ? '#focus-overlay :focus-visible' : '#desktop-layout :focus-visible');
+    if (!el || el.closest('dialog, .overlay, #partner-view-screen, .pc-completion-toast')) return;
+    const at = el.getBoundingClientRect(), justCovered = at.bottom <= lastTop + 1 && at.top < box.bottom;
+    if (at.bottom > box.top + 1 && at.right > box.left && at.left < box.right && (justCovered || (!inFocus && by === 'tab'))) el.scrollIntoView({ block: 'nearest' });
+  };
+  document.addEventListener('focusin', () => { if (by === 'tab') requestAnimationFrame(keepClear); });
   const apply = () => {
     const box = dock.getBoundingClientRect(), top = dock.offsetHeight ? box.top : Infinity;
     const covered = dock.offsetHeight ? Math.max(0, Math.ceil(window.innerHeight - box.top)) + 8 : 0;
     document.documentElement.style.setProperty('--status-dock-h', `${covered}px`);
-    // A background save adds a line to the notice. In a Focus session, a control the keyboard is on that this line has just
-    // covered moves clear of it (WCAG 2.4.11, TASK-098). One the user scrolled away from, or under the notice, stays there.
-    // :focus-visible, because a tap gives focus too, and the page must not move for someone who tapped and is reading.
-    const el = document.querySelector('#focus-overlay.open.has-learning :focus-visible'), at = el?.getBoundingClientRect();
-    if (at && at.bottom <= lastTop + 1 && at.bottom > top + 1 && at.top < box.bottom) el.scrollIntoView({ block: 'nearest' });
+    keepClear(); // a background save adds a line to the notice
     lastTop = top;
   };
-  new ResizeObserver(apply).observe(dock);
+  const size = new ResizeObserver(apply);
+  size.observe(dock);
   window.addEventListener('resize', apply);
+  // The notice sits lower in a regular Focus run. Observing it anew measures it in the next frame: measured here, a "Saving…" that is
+  // gone again before that frame would leave its height reserved, because the observer never saw it.
+  new MutationObserver(() => { size.unobserve(dock); size.observe(dock); }).observe(focusScreen, { attributeFilter: ['class'] });
   apply();
 })();
 </script>
@@ -16561,7 +16596,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261223-task098"></script>
+<script src="focus-mode.js?v=20261223-task101"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">

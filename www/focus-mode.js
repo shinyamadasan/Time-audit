@@ -1415,3 +1415,53 @@ function handleFocusKey(e) {
 
 // Account-scoped restore is initiated by storage.js only after auth binds the owning room and all
 // deferred modules have initialized their Focus completion/HUD hooks.
+
+// ══════════════════════════════════════════════════════
+// KEYBOARD POSITION (TASK-101)
+// ══════════════════════════════════════════════════════
+// Display only. The keyboard goes into the Focus screen when it opens and back to My Day when it closes. It listens to the
+// screen's "open" class, so it covers every way in and out (Start, reopen, reload, another device; Hide, Exit, the end of a run)
+// without touching any of them. What the screen covers is hidden from the keyboard by the style next to #focus-overlay.
+(() => {
+  const screen = document.getElementById('focus-overlay');
+  if (!screen || typeof MutationObserver !== 'function') return;
+  const isOpen = () => screen.classList.contains('open');
+  let wasOpen = false, opener = null, itemId = null;
+  const usable = el => !!el?.isConnected && !el.disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+  // Nowhere, on a control that is gone, or behind the screen. Anything else (a dialog, a prompt above Focus) keeps the keyboard.
+  const adrift = () => {
+    const at = document.activeElement;
+    return !at || at === document.body || !at.getClientRects().length || (isOpen()
+      ? !!at.closest('#desktop-layout, .nav') && !at.closest('dialog, #partner-view-screen, #week-share-overlay, .pc-completion-toast')
+      : screen.contains(at));
+  };
+  const enter = () => { if (isOpen() && adrift()) screen.focus({ preventScroll: true }); };
+  const leave = () => {
+    if (isOpen() || !adrift()) return;
+    const row = itemId && document.querySelector(`[data-plan-item-id="${CSS.escape(itemId)}"]`);
+    const target = [...(isFocusSessionRunning() ? document.querySelectorAll('#household-timer button, #today-action-primary') : []),
+      opener, ...(row ? row.querySelectorAll('.btn.primary, summary') : []),
+      ...document.querySelectorAll('#household-next button, .nav-btn.active')].find(usable);
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    if (target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest' }); // never after a tap or a click
+  };
+  const follow = () => {
+    if (isOpen() === wasOpen) return;
+    wasOpen = isOpen();
+    if (!wasOpen) {
+      screen.removeAttribute('role');
+      // My Day draws itself again as the end of a run is saved, which can take the control away once more.
+      for (const wait of [0, 300, 1000]) setTimeout(leave, wait);
+      return;
+    }
+    screen.setAttribute('role', 'dialog');
+    opener = document.activeElement === document.body ? null : document.activeElement;
+    itemId = opener?.closest('[data-plan-item-id]')?.dataset.planItemId || activeFocusPlanItemId || null;
+    enter();
+  };
+  new MutationObserver(follow).observe(screen, { attributeFilter: ['class'] });
+  // Start and Skip break go away when they are pressed.
+  new MutationObserver(enter).observe(document.getElementById('focus-start-btn'), { attributeFilter: ['style'] });
+  follow();
+})();

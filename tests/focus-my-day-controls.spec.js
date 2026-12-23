@@ -1,0 +1,424 @@
+// TASK-101 — Focus and My Day controls stay visible and reachable by keyboard: the status notice covers no Focus control, a My Day
+// control reached with Tab moves clear of a notice that grows (and nothing moves after a tap or a click), and the keyboard goes into
+// Focus when it opens, stays there, and comes back to My Day when it closes. The app is the real page; the account is synthetic and
+// its accounting room is tests/ack-room.js. Set FOCUS_CONTROLS_SHOTS=<folder> to keep the screenshots.
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { addLesson, addPhase, addStep, createLearningPlan } from '../learning-plan-model.js';
+import { ackRoom, ackReady } from './ack-room.js';
+
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const UID = 'learner', ROOM = `uid_${UID}`, DAY = 86400000;
+const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
+const PC = { name: 'PC', size: { width: 1280, height: 900 } }, PHONE = { name: 'phone', size: { width: 360, height: 740 } };
+let server, appUrl;
+
+test.beforeAll(async () => {
+  server = http.createServer(async (request, response) => {
+    const file = path.resolve(APP_ROOT, `.${decodeURIComponent(new URL(request.url, 'http://x').pathname)}`);
+    try {
+      if (!file.startsWith(APP_ROOT)) throw new Error('outside');
+      const body = await fs.readFile(file);
+      response.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' }).end(body);
+    } catch { response.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  appUrl = `http://127.0.0.1:${server.address().port}/index.html`;
+});
+test.afterAll(() => new Promise(resolve => server.close(resolve)));
+
+function learningPlan() {
+  const id = value => ({ idGenerator: () => value, clock: () => '2026-10-01T10:00:00.000Z' });
+  let plan = addPhase(createLearningPlan({ title: 'AI engineering' }, id('plan')), { title: 'Basics' }, id('phase'));
+  plan = addLesson(plan, 'phase', { title: 'Tools' }, id('lesson'));
+  plan = addStep(plan, 'lesson', { title: 'Write a tool definition' }, id('step-1'));
+  return addStep(plan, 'lesson', { title: 'Handle tool errors' }, id('step-2'));
+}
+/** A complete session: 60 minutes, one material that was checked `age` days ago. */
+const prepared = (id, age, changes = {}) => ({ id, learningPlanId: 'plan', stepId: 'step-1', objectives: ['Write a tool definition a model can call'],
+  prerequisites: ['An API key'], tools: ['Editor'], exercises: ['Define a weather tool', 'Call it with a wrong city and read the error'], verification: ['The model calls the tool with the right arguments'],
+  recall: ['Why does the description matter?'], expectedOutcome: 'A working tool with a clear description', timebox: { learn: 20, do: 25, verify: 10, teach: 5 },
+  materials: [{ title: 'Tool use guide', url: 'https://example.org/tools', kind: 'doc', access: 'open', reachable: true, checkedAt: Date.now() - age * DAY },
+    { title: 'Course video', url: 'https://example.org/course', kind: 'video', access: 'login', reachable: true, checkedAt: Date.now() },
+    { title: 'Printed notes, page 12', url: '', kind: 'doc', access: 'offline', reachable: false }], ...changes });
+
+async function openApp(page, { sessions = [], size = PC.size } = {}) {
+  await page.setViewportSize(size);
+  page.on('dialog', dialog => dialog.accept());
+  await page.route('https://**/*', route => route.abort());
+  await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  await page.addInitScript(({ room, seed }) => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    if (localStorage.getItem('__l3-seeded')) return;
+    localStorage.setItem('__l3-seeded', '1');
+    localStorage.setItem('ta3-onboarded', '1');
+    sessionStorage.setItem('ta3-session-started', '1');
+    localStorage.setItem(`ta3-tz:${room}`, 'UTC');
+    for (const [key, value] of Object.entries(seed)) localStorage.setItem(`${key}:${room}`, JSON.stringify(value));
+  }, { room: ROOM, seed: {
+    'ta3-settings': { hardMode: true, intervalMin: 30, deepGoal: 20, presets: [], timezone: 'UTC', activityColors: {}, sleepSetupDone: true, templates: [] },
+    'ta3-learning-plans-v1': { schemaVersion: 1, plans: [learningPlan()] },
+    'ta3-learning-sessions-v1': { schemaVersion: 1, sessions }
+  } });
+  await ackRoom(page, { uid: UID });
+  await page.goto(appUrl);
+  await ready(page);
+}
+async function ready(page) {
+  await ackReady(page);
+  await page.waitForFunction(() => !!globalThis.LearningUI && !!globalThis.PlanAuthority?.current() && !!globalThis.DailyCommandCenter);
+}
+/** Adds a plan item through the app's own plan API. */
+const addItem = (page, title, fields = {}, kind = 'task') => page.evaluate(([title, fields, kind]) => {
+  const item = { ...createPlanItem(title, '', kind), ...fields };
+  PlanAuthority.addItem({ destination: PlanAuthority.current(), item });
+  refreshAuthoritativePlanSurfaces();
+  return item.id;
+}, [title, fields, kind]);
+const row = (page, id) => page.locator(`[data-plan-item-id="${id}"]`);
+async function openCard(page, id) {
+  await openAgenda(page);
+  await expect(row(page, id).locator('.command-card')).toHaveCount(1);
+  // My Day knows the open card only from its toggle event, a moment after it opens; a redraw before that builds the card closed. So the
+  // card counts as open once My Day has marked it (aria-expanded): from then on every redraw keeps it open.
+  await page.waitForFunction(id => {
+    const card = document.querySelector(`[data-plan-item-id="${id}"] .command-card`);
+    if (card && !card.open) card.open = true;
+    return card?.querySelector(':scope > summary').getAttribute('aria-expanded') === 'true';
+  }, id);
+}
+const press = (page, id, name) => row(page, id).getByRole('button', { name, exact: true }).click();
+/** Opens the agenda, where a planned task has its Edit and Unlink controls. */
+async function openAgenda(page) { await page.evaluate(() => { for (let el = document.getElementById('timeline-anytime'); el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = true; }); }
+const inWork = page => page.waitForFunction(() => pomodoroPhase === 'work');
+const drain = page => page.evaluate(() => accountingCoordinator().drain());
+/** Shows or takes away the line a background save adds to the status notice. It is the test's own, because the app takes its line away
+ *  as soon as the save is confirmed. */
+const savingLine = (page, shown) => page.evaluate(async shown => {
+  const line = document.getElementById('test-saving') || Object.assign(document.createElement('div'), { id: 'test-saving', className: 'time-ack-status', textContent: 'Saving…', style: 'position:static;transform:none;width:100%' });
+  document.getElementById('status-dock').prepend(line); line.hidden = !shown;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}, shown);
+const begin = async (page, id, name) => { await openCard(page, id); await press(page, id, name); await inWork(page); await drain(page); };
+const screen = page => page.locator('#focus-overlay');
+const button = (page, name) => screen(page).getByRole('button', { name, exact: true });
+const learningItem = page => addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+const textSize = (page, zoom) => page.addStyleTag({ content: `html{font-size:${zoom}%}` });
+const settled = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+async function shot(page, name) {
+  if (process.env.FOCUS_CONTROLS_SHOTS) await page.screenshot({ path: path.join(process.env.FOCUS_CONTROLS_SHOTS, `${name}.png`), animations: 'disabled' });
+}
+/** Ends the work part at its planned end, the way the ticker does. */
+const toBreak = async page => {
+  await page.clock.setFixedTime(await page.evaluate(() => focusStartTime + pomodoroWorkMin * 60000 + 1000));
+  await page.evaluate(() => endWorkSession());
+  await drain(page);
+  await page.waitForFunction(() => pomodoroPhase === 'break');
+};
+/** Where the keyboard is: in Focus, on the notice, on My Day, or on neither (the browser's own controls come between the last and the first). */
+const keyboard = page => page.evaluate(() => {
+  const at = document.activeElement, box = at.getBoundingClientRect(), notice = document.getElementById('status-dock').getBoundingClientRect();
+  return { on: at === document.body ? 'none' : at.closest('#focus-overlay') ? 'focus' : at.closest('#status-dock') ? 'notice' : at.closest('#desktop-layout, .nav') ? 'my-day' : `other: ${at.id || at.className}`,
+    name: (at.getAttribute('aria-label') || at.textContent).trim().replace(/\s+/g, ' ').slice(0, 40), shown: getComputedStyle(at).visibility === 'visible',
+    inView: box.top >= 0 && box.bottom <= innerHeight, clear: box.bottom <= notice.top + 1 || box.top >= notice.bottom || !notice.height };
+});
+const inFocus = page => expect.poll(async () => (await keyboard(page)).on, { message: 'the keyboard is in Focus' }).toBe('focus');
+const onMyDay = async (page, name) => {
+  await expect.poll(async () => (await keyboard(page)).name, { message: 'the keyboard is back on My Day' }).toMatch(name);
+  await page.waitForTimeout(1100); // My Day has drawn itself again by now
+  expect(await keyboard(page)).toMatchObject({ on: 'my-day', name: expect.stringMatching(name), shown: true, inView: true, clear: true });
+};
+/** Tab and Shift+Tab, all the way round: Focus and the notice are the only stops. */
+async function expectKeyboardStays(page) {
+  for (const key of ['Tab', 'Shift+Tab']) {
+    const stops = [];
+    for (let i = 0; i < 24; i++) { await page.keyboard.press(key); stops.push((await keyboard(page)).on); }
+    expect([...new Set(stops)].filter(stop => !['focus', 'notice', 'none'].includes(stop)), `${key} leaves Focus`).toEqual([]);
+    expect(stops).toContain('focus');
+  }
+}
+/** Hide, Exit and Skip break: on the screen, whole, and clear of the notice. */
+const controls = page => page.evaluate(() => {
+  const notice = document.getElementById('status-dock').getBoundingClientRect(), hide = document.getElementById('focus-hide-btn');
+  return { notice: Math.round(notice.height), hidden: [hide, hide.nextElementSibling, document.getElementById('focus-start-btn')].filter(el => el.getClientRects().length).flatMap(el => {
+    const at = el.getBoundingClientRect(), under = Math.min(at.bottom, notice.bottom) - Math.max(at.top, notice.top);
+    return at.top < 0 || at.bottom > innerHeight || (notice.height && under > 0) ? [`${el.textContent}: ${Math.round(at.top)}-${Math.round(at.bottom)}, notice ${Math.round(notice.top)}-${Math.round(notice.bottom)}`] : [];
+  }), hideAt: Math.round(hide.getBoundingClientRect().top) };
+});
+
+for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind of ['regular', 'learning']) test(`${device.name}, ${zoom}% text, ${kind} run: the notice covers no Focus control, in work and in the Break, also with a line more`, async ({ page }) => {
+  await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+  const id = kind === 'regular' ? await addItem(page, 'Laundry') : await learningItem(page);
+  await textSize(page, zoom);
+  await begin(page, id, kind === 'regular' ? 'Start Focus' : 'Start session');
+  for (const phase of ['work', 'break']) {
+    if (phase === 'break') { await toBreak(page); await expect(button(page, 'Skip break')).toBeVisible(); }
+    await savingLine(page, false);
+    await page.waitForFunction(() => !/Saving/.test(document.getElementById('status-dock').innerText)); // the app's own save is done
+    const before = await controls(page);
+    await shot(page, `${kind}-${device.name}-${zoom}-${phase}`);
+    expect(before.notice, 'the notice is on the screen').toBeGreaterThan(0);
+    expect(before.hidden, phase).toEqual([]);
+    await savingLine(page, true);
+    const after = await controls(page);
+    expect(after.notice, 'the notice grew').toBeGreaterThan(before.notice);
+    expect(after.hidden, `${phase}, saving`).toEqual([]);
+    expect(after.hideAt, 'the screen does not move during a save').toBe(before.hideAt);
+  }
+});
+
+test('phone: a notice as tall as it gets still leaves every Focus control within reach', async ({ page }) => {
+  await openApp(page, { size: PHONE.size });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await toBreak(page);
+  await page.evaluate(() => { document.getElementById('status-dock').prepend(Object.assign(document.createElement('div'), { className: 'time-ack-status', textContent: 'Long notice. '.repeat(120), style: 'position:static;transform:none;width:100%' })); });
+  await settled(page);
+  for (const name of ['Skip break', 'Hide · keep running', 'Exit']) {
+    await button(page, name).focus();
+    expect(await keyboard(page), name).toMatchObject({ on: 'focus', inView: true, clear: true });
+  }
+  await screen(page).evaluate(el => { el.scrollTop = 0; });
+  expect(await page.locator('#focus-phase-label').evaluate(el => el.getBoundingClientRect().top), 'nothing is cut off at the top').toBeGreaterThanOrEqual(0);
+});
+
+test('a "Saving…" shorter than a frame leaves no room reserved when Focus changes in the same moment', async ({ page }) => {
+  await openApp(page, { size: PHONE.size });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await page.waitForFunction(() => !/Saving/.test(document.getElementById('status-dock').innerText));
+  const reserved = () => page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const dock = document.getElementById('status-dock');
+    return Math.round(parseFloat(document.documentElement.style.getPropertyValue('--status-dock-h')) - (innerHeight - dock.getBoundingClientRect().top) - 8);
+  });
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(async () => {
+    const line = Object.assign(document.createElement('div'), { className: 'time-ack-status', textContent: 'Saving…', style: 'position:static;transform:none;width:100%' });
+    document.getElementById('status-dock').prepend(line);
+    document.getElementById('focus-overlay').classList.add('open'); // every accounting delivery does this again
+    await Promise.resolve(); await Promise.resolve();
+    line.remove(); resolve();
+  })));
+  expect(await reserved()).toBeLessThanOrEqual(1);
+});
+
+/** My Day with a hidden running session, so with a notice. */
+async function myDay(page, size) {
+  await openApp(page, { size });
+  const id = await addItem(page, 'Laundry');
+  for (const title of ['Dishes', 'Email', 'Groceries']) await addItem(page, title);
+  await begin(page, id, 'Start Focus');
+  await button(page, 'Hide · keep running').click();
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await drain(page); await openAgenda(page);
+  await page.addStyleTag({ content: 'html{scroll-behavior:auto!important}' });
+  await page.waitForTimeout(1100);
+  await savingLine(page, false);
+}
+const at = page => page.evaluate(() => ({ page: Math.round(scrollY), under: Math.round(document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top), keyboard: document.activeElement.matches(':focus-visible'), name: document.activeElement.textContent.trim().slice(0, 20) || document.activeElement.id }));
+const justAboveNotice = page => page.evaluate(() => scrollBy(0, document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top + 4));
+
+for (const device of [PC, PHONE]) test(`${device.name}, My Day: a control reached with Tab moves clear when a background save makes the notice taller`, async ({ page }) => {
+  await myDay(page, device.size);
+  await row(page, await page.evaluate(() => PlanAuthority.rawItems(PlanAuthority.current()).find(item => item.task === 'Dishes').id)).locator('.command-card > summary').focus();
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Tab');
+  await justAboveNotice(page);
+  const before = await at(page);
+  expect(before).toMatchObject({ keyboard: true, under: -4 });
+  await savingLine(page, true);
+  await shot(page, `my-day-tab-${device.name}`);
+  const after = await at(page);
+  console.log(`[TASK-101] My Day ${device.name} Tab: covered by ${after.under} px, page moved ${after.page - before.page} px`);
+  expect(after.name).toBe(before.name);
+  expect(after.under, 'the control is clear of the notice').toBeLessThanOrEqual(1);
+  // Someone who scrolled on, away from that control, is not pulled back to it.
+  await savingLine(page, false);
+  await page.mouse.move(100, 300);
+  await page.mouse.wheel(0, -5000);
+  await page.waitForFunction(() => scrollY === 0);
+  await savingLine(page, true);
+  expect((await at(page)).page).toBe(0);
+});
+
+test('My Day, real Tab presses with smooth scrolling: the Capture field stops clear of the notice, and stays clear during a save', async ({ page }) => {
+  await openApp(page, { size: PHONE.size });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await button(page, 'Hide · keep running').click();
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await drain(page);
+  const field = page.locator('#command-capture-text');
+  for (let i = 0; i < 40 && !(await field.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab');
+  const under = () => at(page).then(place => place.under);
+  await expect(field).toBeFocused();
+  await expect.poll(under, { message: 'clear once the page has scrolled' }).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(500);
+  expect(await under()).toBeLessThanOrEqual(1);
+  await savingLine(page, true);
+  await expect.poll(under, { message: 'clear of the taller notice' }).toBeLessThanOrEqual(1);
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  for (const target of ['summary', 'text field']) test(`phone, My Day: a tapped ${target} does not move the page when a background save makes the notice taller`, async ({ page }) => {
+    await myDay(page, PHONE.size);
+    let control = page.locator('.command-card > summary', { hasText: 'Dishes' }).first();
+    if (target === 'text field') {
+      await page.evaluate(() => { const field = Object.assign(document.createElement('input'), { id: 'test-field' }); document.getElementById('timeline-anytime').prepend(field); });
+      control = page.locator('#test-field');
+    }
+    await control.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 250));
+    await control.tap();
+    await settled(page);
+    expect(await control.evaluate(el => el === document.activeElement)).toBe(true);
+    await justAboveNotice(page);
+    const before = await at(page);
+    await savingLine(page, true);
+    const after = await at(page);
+    expect(after.under, 'the notice reaches the tapped control').toBeGreaterThan(0);
+    expect(after.page, 'the page did not move').toBe(before.page);
+  });
+});
+
+for (const kind of ['regular', 'learning']) test(`${kind} run by keyboard: Start goes into Focus, Tab stays there, Hide and Exit come back to My Day`, async ({ page }) => {
+  await openApp(page, { sessions: [prepared('s-ready', 1)] });
+  const id = kind === 'regular' ? await addItem(page, 'Laundry') : await learningItem(page), title = kind === 'regular' ? /Laundry/ : /Study tool use/;
+  await openCard(page, id);
+  await row(page, id).getByRole('button', { name: kind === 'regular' ? 'Start Focus' : 'Start session', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await inWork(page); await drain(page);
+  await inFocus(page);
+  await expect(page.getByRole('dialog', { name: 'Focus', exact: true })).toBeVisible();
+  await expect(page.locator('#desktop-layout').getByRole('button'), 'My Day is out of reach for screen readers').toHaveCount(0);
+  await page.keyboard.press('Tab');
+  expect((await keyboard(page)).on, 'one Tab press').toBe('focus');
+  await expectKeyboardStays(page);
+  await button(page, 'Hide · keep running').focus();
+  await page.keyboard.press('Enter');
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await onMyDay(page, /^Open focus$/);
+  await page.keyboard.press('Enter');
+  await expect(screen(page)).toHaveClass(/open/);
+  await inFocus(page);
+  await button(page, 'Exit').focus();
+  await page.keyboard.press('Enter'); // openApp accepts the question
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await drain(page);
+  await onMyDay(page, title);
+});
+
+test('saying no to the Exit question leaves the keyboard on Exit', async ({ page }) => {
+  await openApp(page);
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  page.removeAllListeners('dialog'); page.on('dialog', dialog => dialog.dismiss());
+  await button(page, 'Exit').focus();
+  await page.keyboard.press('Enter');
+  await expect(screen(page)).toHaveClass(/open/);
+  expect(await keyboard(page)).toMatchObject({ on: 'focus', name: 'Exit' });
+});
+
+test('Focus mode without a task: Start, the end of the run, Skip break, the end of a Break and a reload keep the keyboard in Focus', async ({ page }) => {
+  test.setTimeout(60000); // three times all the way round with real Tab presses
+  await openApp(page);
+  await page.evaluate(() => { if (_pomodoroAutoStart) togglePomodoroAutoStart(); return enterFocusMode(); });
+  await expect(page.locator('#focus-task-input')).toBeFocused();
+  await expectKeyboardStays(page);
+  await page.waitForTimeout(800); // late browser autofill is cleared once, 800 ms after a load (index.html)
+  await page.locator('#focus-task-input').fill('Laundry');
+  await button(page, 'Start').focus();
+  await page.keyboard.press('Enter');
+  await inWork(page); await drain(page);
+  await inFocus(page);
+  await toBreak(page);
+  await inFocus(page);
+  await expectKeyboardStays(page);
+  await button(page, 'Skip break').focus();
+  await page.keyboard.press('Enter');
+  await inWork(page); await drain(page);
+  await inFocus(page);
+  await toBreak(page);
+  await page.clock.setFixedTime(await page.evaluate(() => pomodoroPhaseStartedAt + pomodoroBreakMin * 60000 + 1000));
+  await page.evaluate(() => endPomodoroBreak());
+  await expect(button(page, 'Start next session')).toBeVisible();
+  await drain(page);
+  await inFocus(page);
+  await button(page, 'Start next session').focus();
+  await page.keyboard.press('Enter');
+  await inWork(page); await drain(page);
+  await inFocus(page);
+  await page.reload(); await ready(page);
+  await expect(screen(page)).toHaveClass(/open/);
+  await inFocus(page);
+  await expectKeyboardStays(page);
+});
+
+test('a run on another device: the keyboard goes into its screen and back to the field it was in, with what was typed', async ({ page }) => {
+  await openApp(page);
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  const timer = () => page.evaluate(room => __fbTest.get(`rooms/${room}/timer`), ROOM);
+  const running = await timer();
+  await page.evaluate(() => confirmExitFocus()); await drain(page);
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await page.waitForTimeout(1100);
+  const idle = await timer();
+  const write = value => page.evaluate(([room, value]) => __fbTest.remoteWrite(`rooms/${room}/timer`, { ...value, updatedAt: Date.now() }), [ROOM, value]);
+  await openAgenda(page);
+  await page.evaluate(() => document.querySelector('[data-pc-action="open-item-form"]').click());
+  const field = page.locator('#pc-task-form [name="title"]');
+  await field.focus();
+  await page.keyboard.type('half a thought');
+  await write({ ...running, ownerDeviceId: 'other-device', updatedBy: 'other-device' });
+  await expect(screen(page)).toHaveClass(/open/);
+  await inFocus(page);
+  await expectKeyboardStays(page);
+  await write(idle);
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue('half a thought');
+});
+
+// Everything the app can show above Focus. Each is opened over a running session; its own control must take the keyboard and a click.
+const ABOVE = {
+  'crash recovery': [() => { document.getElementById('recovery-overlay').style.display = 'flex'; }, '#recovery-overlay button >> nth=1'],
+  'sign-in': [() => { document.getElementById('signin-overlay').style.display = 'flex'; }, '#signin-overlay button >> nth=0'],
+  'check-in': [() => { document.getElementById('quicklog-overlay').classList.add('open'); }, '#quicklog-overlay input:visible >> nth=0'],
+  'log past': [() => { document.getElementById('retro-overlay').classList.add('open'); }, '#retro-start'],
+  'focus blocker': [() => showFocusBlocker(), '.fbo-return'],
+  'week share (inside My Day)': [() => { showView('week'); document.getElementById('week-share-overlay').classList.add('open'); }, '#week-share-overlay button >> nth=0'],
+  'partner view (inside My Day)': [() => { showView('today'); document.querySelectorAll('.view').forEach(view => view.contains(document.getElementById('partner-view-screen')) && view.classList.add('active')); const el = document.getElementById('partner-view-screen'); el.hidden = false; el.innerHTML = '<button type="button">Close partner view</button>'; }, '#partner-view-screen button'],
+  'Undo notice (inside My Day)': [() => { document.getElementById('view-today').insertAdjacentHTML('beforeend', '<div class="pc-completion-toast" role="status"><span>Done</span><button type="button">Undo</button></div>'); }, '.pc-completion-toast button'],
+  'plan tomorrow': [() => openPlanTomorrow(), '#plan-tomorrow-overlay button:visible >> nth=0'],
+  'a dialog inside My Day': [() => document.getElementById('routine-manager').showModal(), '#routine-manager button >> nth=0'],
+  'the More menu': [() => document.getElementById('nav-more-dialog').showModal(), '#nav-more-dialog button >> nth=0'],
+  'a dialog a script adds': [() => { const dialog = document.createElement('dialog'); dialog.id = 'test-dialog'; dialog.innerHTML = '<button type="button">OK</button>'; document.body.append(dialog); dialog.showModal(); }, '#test-dialog button'],
+  'the notice\'s own button': [() => { const button = Object.assign(document.createElement('button'), { id: 'test-review', textContent: 'Review' }); const line = document.getElementById('time-ack-status'); globalThis.renderTimeAckStatus = () => {}; line.hidden = false; line.append(button); }, '#test-review'],
+};
+for (const [name, [show, control]] of Object.entries(ABOVE)) test(`above Focus, still usable: ${name}`, async ({ page }) => {
+  await openApp(page);
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await page.evaluate(show);
+  const target = page.locator(control);
+  await expect(target).toBeVisible();
+  await target.focus();
+  await expect(target, 'takes the keyboard').toBeFocused();
+  await target.evaluate(el => { window.__clicked = 0; el.addEventListener('click', event => { window.__clicked++; event.preventDefault(); event.stopImmediatePropagation(); }, true); });
+  await target.click({ timeout: 3000 });
+  expect(await page.evaluate(() => window.__clicked), 'takes a click').toBe(1);
+  await expect(target, 'Focus does not take the keyboard back').toBeFocused();
+});
+
+test('Plan tomorrow open over Focus while the run ends elsewhere: both close and My Day works again', async ({ page }) => {
+  await openApp(page);
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await page.evaluate(() => openPlanTomorrow());
+  await expect(page.locator('#plan-tomorrow-title')).toBeFocused();
+  await page.evaluate(() => confirmExitFocus()); await drain(page);
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await page.waitForTimeout(1100);
+  await expect(page.locator('#plan-tomorrow-title'), 'the keyboard stays in Plan tomorrow').toBeFocused();
+  await page.evaluate(() => document.querySelector('#plan-tomorrow-overlay [data-pt="close"], #plan-tomorrow-overlay .pt-close, #plan-tomorrow-overlay button').click());
+  await expect(page.locator('#plan-tomorrow-overlay')).not.toHaveClass(/open/);
+  expect(await page.evaluate(() => document.getElementById('desktop-layout').inert)).toBe(false);
+  await expect(page.locator('#nav-today')).toBeVisible();
+  await page.locator('#nav-today').click();
+});
