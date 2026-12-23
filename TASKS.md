@@ -4890,7 +4890,7 @@ verification:
   hash change documented); hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/20261222-task084/BUILD_EVIDENCE.md
 
 ### TASK-086 - "End early" on the device that did not start the Break must not block logging there
-status: approved
+status: done
 owner: codex (implementer); independent review by a Claude session that did not build it
 source: owner approval 2026-12-22 ("yes, build TASK-086 too") of the bug found in the TASK-083 independent review
   (D:/ChronaSenseQualificationEvidence/20261222-review-083/REVIEW_REPORT.md "Found, but not caused by this task";
@@ -5072,7 +5072,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task088/BUILD_EVIDENCE.md
 
 ### TASK-090 - Intermittent failures in the accounting and startup browser suites
-status: approved
+status: done
 owner: implementer allocated at dispatch (Codex or a Claude account not reviewing it); independent review by a
   different account/session
 source: BQ-090 (owner approved 2026-12-22, "yes, queue the flaky test task"). Queued; start when a builder is free.
@@ -5121,7 +5121,7 @@ verification:
   hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task090/BUILD_EVIDENCE.md
 
 ### TASK-089 - L2b: Worker MCP learning tools + Worker-side URL reachability check
-status: approved
+status: done
 owner: implementer allocated at dispatch (Codex or Claude account 1); independent review by a different
   account/session that did not build it (claudeAccount2 fresh preferred for the security parts)
 source: BQ-088 (learning plan L2, approved 2026-12-11; owner "l2 with defaults" 2026-12-22). Plan decision
@@ -5193,7 +5193,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/20261222-task089/BUILD_EVIDENCE.md
 
 ### TASK-091 - Action-kind tokens read only what their own commands need (all kinds)
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent security review by a different account/session (Claude
   preferred; Codex reviews of security work have hit its content filter)
 source: BQ-091 (owner approved 2026-12-22, "yes, queue the token read hardening task too"). Queued, low priority;
@@ -5237,6 +5237,102 @@ constraints:
 verification:
   npm test; functions tests; rules builder check + emulator + mutation suites; mandatory suite + judge;
   cross-device; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task091/BUILD_EVIDENCE.md
+
+### TASK-092 - TASK-089 pre-release fixes: request hash, prepare consent, probe nits
+status: codex
+owner: implementer allocated at dispatch; independent review by a different account/session (Claude for security)
+source: BQ-092 (owner approved 2026-12-22, follow-up "TASK-089 pre-release fixes"). Must land before the first
+  Functions + Worker deploy of the learning tools.
+priority: P1 (release blocker for L2 going live)
+depends-on: TASK-088, TASK-089 (both merged 2026-12-22). Branch task-092-learning-prerelease-fixes from origin/main.
+context:
+  TASK-089 review (D:/ChronaSenseQualificationEvidence/20261222-review-089/REVIEW_REPORT.md): open question 1 and nits
+  N1–N3. Today a retry of an unknown learning_session_prepare with checked links is refused as a different command,
+  because the Worker's fresh `reachable`/`checkedAt` change the server request hash (702/750 in the fault model). No
+  learning receipts exist in production yet (Functions not deployed), so no migration is needed.
+files:
+  functions/src/learning-action.js (request-hash input only) + functions tests; workers/chronasense-conversational-
+  bridge/src/mcp.js, src/reachability.js + Worker tests; DECISIONS.md #66/#67 amendment; CHANGELOG.md;
+  TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  A retried prepare with re-probed links is recognised as the same command; prepare asks for the user's agreement;
+  the probe and its documentation are exact.
+acceptance:
+  - [ ] Server request hash excludes materials' `reachable` and `checkedAt`; same actionId + same other parameters with
+        new probe results replays the original result; any other parameter change is still refused. The Worker
+        never shows new probe results beside a replayed answer.
+  - [ ] N1: learning_session_prepare description asks to show the user the session, its links and the plan item and
+        get agreement first, and never to put personal data in a link; description stays under 2,048 characters (N4).
+  - [ ] N2: `metadata.goog` (and equivalents) refused by the name filter, with a test.
+  - [ ] N3: reachability.js comment and DECISIONS #67 cite Cloudflare's always-on private-address block, not
+        `global_fetch_strictly_public`.
+  - [ ] Tests fail before and pass after for each item; no existing test weakened.
+constraints:
+  - No rules change; no app files; no other contract change. No merge, deploy or production access.
+verification:
+  npm test (TMP/TEMP on D:); functions tests; Worker tests; lint; hosted CI 16/16.
+  Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task092/BUILD_EVIDENCE.md
+
+### TASK-093 - Press waits are bounded by elapsed time, not the wall clock
+status: codex
+owner: implementer allocated at dispatch; independent review by a different account/session
+source: BQ-093 (owner approved 2026-12-22, follow-up "Press-wait clock fix"), from the TASK-090 review.
+priority: P2 (time accuracy: a Stop can be recorded late; no lost time observed)
+depends-on: TASK-086 (merged 2026-12-22). Branch task-093-press-wait-monotonic from origin/main.
+context:
+  TASK-090 review (D:/ChronaSenseQualificationEvidence/20261222-review-090/REVIEW_REPORT.md, nit 1) and build note 1:
+  index.html ~4662–4664 (find via CODEMAP: the accounting press-wait guard) uses Date.now() for the 5 s wait budget
+  while this device's own ping is in flight; a clock moved back or frozen during the wait extends it, and the endpoint
+  is sampled after the wait (~4691) and used at ~4716. Red zone (timer, accounting).
+files:
+  index.html (that section only) + www/index.html parity; focused unit/browser tests; CODEMAP.md only if structure
+  moves; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only); DECISIONS.md if press-time semantics change.
+objective:
+  A press waits at most its 5 s budget measured with a monotonic clock, whatever the wall clock does, and its
+  recorded time follows an explicit, tested rule.
+acceptance:
+  - [ ] Wait deadline uses performance.now() (or equivalent monotonic elapsed time); tests: late refusal after 5 s
+        elapsed with the wall clock moved back, frozen, or forward; prompt settlement; account/session identity change.
+  - [ ] Press-time semantics stated and tested (press instant vs settlement instant) with overlap and ping-ordering
+        checks; if changing semantics is needed, stop and report it as a product decision.
+  - [ ] Hard Rules intact (heartbeat, doPing guard, restore order); never lose or double-log time.
+constraints:
+  - Touch only the press-wait guard; no other timer behaviour. No merge, deploy or production access. Don't weaken tests.
+verification:
+  npm test; mandatory suite + judge; cross-device; startup; packaged release; hosted CI 16/16.
+  Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task093/BUILD_EVIDENCE.md
+
+### TASK-094 - Remaining clock-then-act test races and known-failure cleanup
+status: codex
+owner: implementer allocated at dispatch; independent review by a different account/session
+source: BQ-094 (owner approved 2026-12-22, follow-up "More flaky-test cleanup"), from the TASK-090 build and review.
+priority: P3 (release-gate reliability)
+depends-on: TASK-090 (merged 2026-12-22). Branch task-094-flaky-cleanup from origin/main.
+context:
+  Same pattern TASK-090 fixed (advance clock in one evaluation, act in the next; the app's 1 s ticker can win):
+  tests/accounting-focus-authority-v1.spec.js:128, accounting-qualification-closure.spec.js:249,
+  accounting-timeout-diagnostics.spec.js:117, accounting-release-artifacts.spec.js:167,
+  accounting-staged-effects.spec.js:1792–1797 (failed 1/40 in the TASK-090 review). The "repeat logging" entry in
+  scripts/ci-known-failures.json (~line 259) is fixed by TASK-090 and now masks regressions. Also: cover the
+  ping-first MF6 outcome deterministically (refusal without cancellation or duplicate time). Helper:
+  tests/accounting-retained-action.js retainedAccountingResult(page, name, at).
+files:
+  the listed specs and helpers; scripts/ci-known-failures.json (remove only the fixed entry); CHANGELOG.md;
+  TEST_REPORT.md; TASKS.md (this entry status only). No app files.
+objective:
+  The listed cases act in the same evaluation as their clock change, the fixed case is off the known-failure list,
+  and MF6 ping-first has its own deterministic test.
+acceptance:
+  - [ ] Each listed case uses the combined clock/action evaluation; asserted behaviour unchanged; ≥30 consecutive
+        local passes per case.
+  - [ ] Known-failure entry removed; the wider gate fails if that case regresses (show it).
+  - [ ] MF6 ping-first test asserts refusal without cancellation or duplicate time.
+constraints:
+  - Never weaken tests (no skip/fixme/retries/timeout-only changes; MANDATORY_COUNT unchanged unless a new mandatory
+    case is deliberately added and documented). No app change; a real app race → report and stop.
+verification:
+  affected specs with --repeat-each; mandatory suite + judge; wider suite vs baseline; npm test; hosted CI 16/16.
+  Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task094/BUILD_EVIDENCE.md
 
 <!-- Paste new tasks above this line. -->
 

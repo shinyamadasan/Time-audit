@@ -22,6 +22,18 @@
 - source: TASK-083 independent review finding (2026-12-22) · priority: P1 · approved: 2026-12-22 (owner, "yes, build TASK-086 too")
 - build: fix the false `break-end` accounting conflict so ending a Break early from either device logs once and leaves both devices able to log. → TASK-086.
 
+### BQ-092 — TASK-089 pre-release fixes (request hash, prepare consent, probe nits)
+- source: TASK-089 independent review · priority: P1 · approved: 2026-12-22 (owner, follow-up selection)
+- build: → TASK-092, before the first Functions + Worker deploy of the learning tools.
+
+### BQ-093 — Press-wait bounded by monotonic elapsed time
+- source: TASK-090 review nit 1 · priority: P2 · approved: 2026-12-22 (owner, follow-up selection)
+- build: → TASK-093.
+
+### BQ-094 — Remaining clock-then-act test races and known-failure cleanup
+- source: TASK-090 build notes + review · priority: P3 · approved: 2026-12-22 (owner, follow-up selection)
+- build: → TASK-094.
+
 ### BQ-091 — Narrow what action-kind tokens can read (all kinds)
 - source: TASK-088 independent review M1, reclassified to owner judgement (D:/ChronaSenseQualificationEvidence/20261222-review-088/REVIEW_REPORT_FINAL.md) · priority: P3 (low; defence in depth) · approved: 2026-12-22 (owner, "yes, queue the token read hardening task too")
 - build: rules-only hardening so each action-kind token reads only the paths its own commands need (→ TASK-091). Live-rules deploy needs owner approval.
