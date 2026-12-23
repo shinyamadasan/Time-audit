@@ -30,6 +30,10 @@
 - source: TASK-090 review nit 1 · priority: P2 · approved: 2026-12-22 (owner, follow-up selection)
 - build: → TASK-093.
 
+### BQ-096 — Learning-sync emulator 'Error disconnect' flake
+- source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")
+- build: → TASK-096.
+
 ### BQ-094 — Remaining clock-then-act test races and known-failure cleanup
 - source: TASK-090 build notes + review · priority: P3 · approved: 2026-12-22 (owner, follow-up selection)
 - build: → TASK-094.

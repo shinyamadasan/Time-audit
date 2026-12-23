@@ -5334,6 +5334,39 @@ verification:
   affected specs with --repeat-each; mandatory suite + judge; wider suite vs baseline; npm test; hosted CI 16/16.
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task094/BUILD_EVIDENCE.md
 
+### TASK-096 - Learning-sync emulator 'Error disconnect' flake
+status: codex
+owner: implementer allocated at dispatch; independent review by a different account/session
+source: BQ-096 (owner approved 2026-12-23, "queue the learning-sync flaky test task").
+priority: P3 (release-gate reliability)
+depends-on: none. Branch task-096-learning-sync-flake from origin/main.
+context:
+  learning-sync-emulator.test.js:121 'session from A reaches B; concurrent offline edits converge and an explicit
+  session delete propagates' intermittently fails at :134 (deepStrictEqual on the per-device warning lists): device A
+  logs '[learning-sync] sessions: Error disconnect'. Seen in TASK-093 CI 51271089885 attempt 1 (job 'Required /
+  Firebase rules, fence and verifier'); A/B main 2/10 vs TASK-093 head 0/10, so pre-existing. Likely the test's
+  disconnect/goOffline (or teardown) races an in-flight sessions listener/write and the sync module reports the
+  cancelled operation as a warning. Area: TASK-087 learning sync (learning sync module + sessions listener).
+files:
+  learning-sync-emulator.test.js (and its helpers); the learning sync module ONLY if the root cause is that a
+  deliberate local disconnect is wrongly reported as an error; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry
+  status only). If app code changes, run the ci.yml pin re-compute (web/bundle tree) and keep rules unchanged.
+objective:
+  Find the root cause with evidence, then make the test deterministic without hiding real sync errors.
+acceptance:
+  - [ ] Root cause shown (repro with injected timing, or log/trace evidence), stated in CHANGELOG.
+  - [ ] Fix: the test waits for the operation it races, or the app stops reporting a self-caused disconnect —
+        a genuine remote/permission error must still appear in the warning list (prove with a negative test).
+  - [ ] ≥50 consecutive local passes of the emulator file (or the case repeated) with the fix; the race repro fails
+        without it.
+  - [ ] npm test green; hosted CI 16/16 (dispatch: gh workflow run CI --ref task-096-learning-sync-flake).
+constraints:
+  - Never weaken tests: no skip/retry/timeout-only changes, no filtering 'Error disconnect' out of the assertion
+    unless proven it is the test's own deliberate disconnect and a real error still fails the case.
+  - Never lose logged time; no rules change; no deploy. A real app sync bug beyond warning reporting → report and stop.
+verification:
+  repro + repeated runs; npm test; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task096/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
