@@ -188,8 +188,10 @@ env:
   # TASK-095 (1d8b306): new learning-ui.js and learning-ui.css; daily-command-center.js, focus-mode.js, household-my-day.js,
   # learning-sync.js, planning-continuity-ui.js, sop-ui.js and index.html (+ governed ?v= 20261223-task095), root and www/.
   # Was web e8ae3d13..., bundle 9d4c4392... at 12fc58e (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: 80d38f65549ebccc971d624347de7bb0852b0ce48211a748bbbec5882a93f81a
-  RELEASE_BUNDLE_TREE: a689b6f8dfa1e673e9be2e16d8911cf6874795f4a10afadd09da84ec44550c04
+  # TASK-095 round 2 (fbcec63, on main ff0250d): learning-ui.js, learning-ui.css and focus-mode.js, root and www/; token unchanged (never shipped).
+  # Was web 80d38f65..., bundle a689b6f8... at 1d8b306. Rules unchanged.
+  RELEASE_WEB_TREE: e1a6b2911f45387d1b7c32d89a8a12a850c31e5c4eb61f8ce773f6ebc9fa4c9d
+  RELEASE_BUNDLE_TREE: 3d4cdc2eeeb96c8cb4ed477fa8c8e8161ffc7660c06dcac7e0d134ef8fea33a5
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
