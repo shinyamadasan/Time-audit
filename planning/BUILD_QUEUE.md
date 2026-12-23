@@ -34,6 +34,10 @@
 - source: TASK-090 review nit 1 · priority: P2 · approved: 2026-12-22 (owner, follow-up selection)
 - build: → TASK-093.
 
+### BQ-098 — Focus opens at the top for every new run
+- source: TASK-095 recheck nit 1 (D:/ChronaSenseQualificationEvidence/20261223-recheck-095/REVIEW_EVIDENCE.md, H1 sev 2) · priority: P3 (usability) · approved: 2026-12-23 (owner, "go ahead" on recommendations)
+- build: → TASK-098.
+
 ### BQ-096 — Learning-sync emulator 'Error disconnect' flake
 - source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")
 - build: → TASK-096.
