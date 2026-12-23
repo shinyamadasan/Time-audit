@@ -10,8 +10,8 @@
 // spec still serves is a no-op (every spec guards it with `if (window.firebase) return`).
 import { acknowledgingServer } from './time-ack-test-server.js';
 
-export async function ackRoom(page, { uid, entries = [], displayName = 'Test User', email = 'test@example.test' } = {}) {
-  await page.addInitScript(({ uid, entries, displayName, email }) => {
+export async function ackRoom(page, { uid, entries = [], displayName = 'Test User', email = 'test@example.test', learning = false } = {}) {
+  await page.addInitScript(({ uid, entries, displayName, email, learning }) => {
     if (window.firebase?.__ackRoom) return;
     const KEY = '__ack-room-v1';
     const owner = 'uid_' + uid;
@@ -25,7 +25,8 @@ export async function ackRoom(page, { uid, entries = [], displayName = 'Test Use
     const get = p => { const value = read(p); return value === undefined ? null : JSON.parse(JSON.stringify(value)); };
     // Only the accounting paths answer reads and listeners. Everything else keeps the stub's old behaviour (the server holds nothing),
     // so plan, settings and device sync do not start merging with a server copy these specs never modelled.
-    const accounted = p => /^rooms\/[^/]+\/(entries|timer|awayState|breakState|focusRedemptions|timeAckCancellations)(\/|$)/.test(parts(p).join('/'));
+    // `learning: true` (TASK-102) also answers uid_<uid>/learning, so a session's outcome can be recorded.
+    const accounted = p => (learning && /^uid_[^/]+\/learning\//.test(parts(p).join('/'))) || /^rooms\/[^/]+\/(entries|timer|awayState|breakState|focusRedemptions|timeAckCancellations)(\/|$)/.test(parts(p).join('/'));
     const served = p => (parts(p).join('/') === '.info/connected' ? true : accounted(p) ? get(p) : null);
     const listeners = [];
     const snapshot = (value, path) => ({ val: () => value, key: parts(path).at(-1) ?? null, exists: () => value != null,
@@ -58,6 +59,7 @@ export async function ackRoom(page, { uid, entries = [], displayName = 'Test Use
     window.__fbTest = { get, remoteWrite: put, log: null };
     const makeRef = refPath => ({
       path: refPath, key: parts(refPath).at(-1) ?? null,
+      ...(learning && refPath !== '/' ? { get root() { return makeRef('/'); } } : {}),
       child(childPath) { return makeRef(parts(refPath).concat(parts(childPath)).join('/')); },
       on(eventName, cb) {
         if (eventName !== 'value') return cb;
@@ -102,7 +104,7 @@ export async function ackRoom(page, { uid, entries = [], displayName = 'Test Use
       database() { return { ref: makeRef }; },
       auth,
     };
-  }, { uid, entries, displayName, email });
+  }, { uid, entries, displayName, email, learning });
   await acknowledgingServer(page);
 }
 

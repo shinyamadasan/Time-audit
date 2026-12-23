@@ -258,3 +258,75 @@ test('invalid, duplicate or future session storage never becomes a partial save 
     assert.equal(d.map.get(key), invalid);
   }
 });
+
+// ── TASK-102: a session's outcome is recorded once for the account ──
+const lesson = id => ({ id, learningPlanId: 'p1', stepId: 'p1-s1', objectives: ['Explain'] });
+const outcomeOf = text => ({ gaps: [text], recordedAt: 5, recordedBy: 'app' });
+const shownGaps = d => d.sessions.getSession('l1').outcome?.gaps;
+async function twoWithSession() {
+  const server = fakeServer(), a = makeDevice(server, 'a').join(), b = makeDevice(server, 'b').join();
+  await idle(); a.sessions.saveSession(lesson('l1')); await idle();
+  return { server, a, b };
+}
+
+test('an outcome is recorded once: the second device is refused, whichever writer id is greater', async () => {
+  for (const [first, second] of [['a', 'b'], ['b', 'a']]) {
+    const world = await twoWithSession(), one = world[first], two = world[second];
+    assert.deepEqual(await one.bridge.recordOutcome('l1', outcomeOf('first')), { status: 'recorded' });
+    assert.deepEqual(await two.bridge.recordOutcome('l1', outcomeOf('second')), { status: 'exists' });
+    await idle();
+    assert.deepEqual([shownGaps(one), shownGaps(two)], [['first'], ['first']]);
+    assert.deepEqual(await two.bridge.recordOutcome('l1', { ...outcomeOf('first'), recordedAt: 9 }), { status: 'recorded' }, 'the same facts are the same outcome');
+    assert.equal(two.sessions.getSession('l1').outcome.recordedAt, 5, 'and nothing is written for them');
+  }
+});
+
+test('two devices record at the same moment: one wins, and both devices show that one', async () => {
+  const { a, b } = await twoWithSession();
+  const statuses = (await Promise.all([a.bridge.recordOutcome('l1', outcomeOf('from a')), b.bridge.recordOutcome('l1', outcomeOf('from b'))])).map(result => result.status);
+  await idle();
+  assert.deepEqual([...statuses].sort(), ['exists', 'recorded']);
+  assert.deepEqual([shownGaps(a), shownGaps(b)], Array(2).fill([statuses[0] === 'recorded' ? 'from a' : 'from b']));
+});
+
+test('recorded offline: nothing is shown as recorded until the account has it, and an outcome made meanwhile stays', async () => {
+  const { a, b } = await twoWithSession();
+  b.client.offline();
+  const waiting = b.bridge.recordOutcome('l1', outcomeOf('offline')); await idle();
+  assert.equal(shownGaps(b), undefined);
+  a.sessions.saveSession({ ...a.sessions.getSession('l1'), progress: { phase: 'do', resumeAt: 3 } });
+  await a.bridge.recordOutcome('l1', outcomeOf('online')); await idle();
+  b.client.reconnect(); await idle();
+  assert.deepEqual(await waiting, { status: 'exists' });
+  assert.deepEqual([shownGaps(a), shownGaps(b)], [['online'], ['online']]);
+  assert.equal(b.sessions.getSession('l1').progress.phase, 'do');
+});
+
+test('an outcome keeps the edits this device has not uploaded, and never revives a deleted session', async () => {
+  const { a, b } = await twoWithSession();
+  b.client.offline(); b.sessions.saveSession({ ...b.sessions.getSession('l1'), exercises: ['Mine'] });
+  const waiting = b.bridge.recordOutcome('l1', outcomeOf('kept')); b.client.reconnect();
+  assert.deepEqual(await waiting, { status: 'recorded' }); await idle();
+  assert.deepEqual([a.sessions.getSession('l1').exercises, shownGaps(a)], [['Mine'], ['kept']]);
+  a.sessions.saveSession(lesson('l2')); await idle(); a.sessions.removeSession('l2'); await idle();
+  assert.deepEqual(await b.bridge.recordOutcome('l2', outcomeOf('late')), { status: 'missing' });
+  assert.equal(a.sessions.getSession('l2'), null);
+});
+
+test('a refused write is an error, not a recorded outcome; without an account there is nothing to record into', async () => {
+  const { server, a } = await twoWithSession();
+  server.deny = true;
+  await assert.rejects(a.bridge.recordOutcome('l1', outcomeOf('x')), /permission_denied/);
+  assert.equal(shownGaps(a), undefined);
+  a.bridge.detach();
+  assert.deepEqual(await a.bridge.recordOutcome('l1', outcomeOf('x')), { status: 'unavailable' });
+});
+
+test('an account change while the outcome is on its way records nothing here', async () => {
+  const { a } = await twoWithSession();
+  a.client.offline();
+  const waiting = a.bridge.recordOutcome('l1', outcomeOf('x'));
+  a.room = 'uid_bob'; a.bridge.attach(); a.client.reconnect(); await idle();
+  assert.deepEqual(await waiting, { status: 'unavailable' });
+  assert.deepEqual(a.sessions.listSessions(), []);
+});

@@ -490,6 +490,10 @@ test('logged time is identical to an ordinary Focus run of the same length, for 
         await page.evaluate(() => endWorkSession());
         await page.waitForFunction(() => pomodoroPhase === 'break');
         await expect(panel(page)).toBeHidden();
+        // TASK-102: a session run that reaches its end opens the finish sheet. An ordinary run does not.
+        const sheet = page.locator('#learning-finish');
+        if (name === 'learn') await sheet.getByRole('button', { name: 'Not now' }).click();
+        await expect(sheet).toBeHidden();
       }
       await page.evaluate(() => confirmExitFocus());
       await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/);
