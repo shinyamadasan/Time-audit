@@ -4662,9 +4662,12 @@ async function ordinaryCaptureSettles(limitMs = 5000) {
     const state = coordinator.snapshot(), pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
     return pending.length > 0 && pending.every(item => item.device === syncedDeviceId && !['conflict', 'cancelling'].includes(item.phase));
   };
-  for (const until = performance.now() + limitMs; inFlight() && performance.now() < until;) {
+  // Monotonic time bounds a frozen or reversed clock. Wall time also bounds the Stop endpoint after sleep or a jump.
+  const elapsedDeadline = performance.now() + limitMs, wallDeadline = Date.now() + limitMs;
+  const expired = () => performance.now() >= elapsedDeadline || Date.now() >= wallDeadline;
+  while (inFlight() && !expired()) {
     await new Promise(resolve => setTimeout(resolve, 100));
-    if (performance.now() >= until) return false; // a late (throttled) poll never stretches the wait past its limit
+    if (expired()) return false; // a late poll cannot accept a settled ping
     if (ordinaryCaptureAllowed()) return true;
   }
   return false;

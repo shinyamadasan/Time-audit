@@ -101,8 +101,8 @@ for (const change of ['account', 'session']) {
     assert.equal((await waitingStop({ change })).length, 0);
   });
 }
-test('Stop uses settlement time after the ping, even across a forward wall jump', async () => {
-  for (const wall of [121000, 240000]) {
+test('Stop uses settlement time after the ping, within both deadlines', async () => {
+  for (const wall of [121000, 124999]) {
     const commands = await waitingStop({ wall });
     assert.equal(commands.length, 1);
     const [command] = commands;
@@ -112,6 +112,11 @@ test('Stop uses settlement time after the ping, even across a forward wall jump'
     assert.deepEqual(command.after.entries.map(e => [e.tsStart, e.ts]), [[1000, wall]]);
   }
   assert.equal((await waitingStop({ elapsed: 5000 })).length, 0);
+});
+test('Stop refuses a forward wall jump at or past five seconds even when the poll is prompt', async () => {
+  for (const wall of [125000, 240000, 120000 + 8 * 3600000]) {
+    assert.equal((await waitingStop({ wall })).length, 0);
+  }
 });
 test('Stop flags settlement behind the ping or an overlapping confirmed entry', async () => {
   for (const options of [{ wall: 120200 }, { overlap: true }]) {
