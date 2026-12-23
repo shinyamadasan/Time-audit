@@ -7515,3 +7515,6 @@ changed:
   - .github/workflows/ci.yml web and Android trees match the verified build per 8bc3694. Rules pin unchanged.
 tests: hosted packaged 62/62, mandatory 832/832. CI 51271089885 passed 14/16.
 blockers: learning-sync-emulator.test.js offline session disconnect warning reproduced locally. Firebase job and release gate failed. Learning sync is outside scope.
+
+## TASK-093 — ready for review (branch: task-093-press-wait-monotonic)
+Learning sync disconnect reproduced on main (2/10) and did not recur in the ten branch runs. No learning sync changes. Hosted CI https://github.com/shinyamadasan/Time-audit/actions/runs/51271089885 at 6cd77d9 passed 16/16 on attempt 2. Only failed jobs were requested again after documenting the baseline. Packaged release passed on attempt 1.
