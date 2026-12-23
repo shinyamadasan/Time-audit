@@ -99,7 +99,7 @@ export const sessionTitle = (session, plans, fallback = 'Learning session') =>
 
 /** Everything the row and the Focus panel show. An empty (or missing) session becomes the basic one: the plan step with a
  *  default split. A prepared session keeps its own content, also while it is blocked. */
-export function sessionView({ session, item = {}, plans = [], now = Date.now(), progress = session?.progress } = {}) {
+export function sessionView({ session, item = {}, plans = [], now = Date.now(), progress = session?.progress, entries = [] } = {}) {
   const readiness = sessionReadiness(session, { durationMinutes: item.durationMinutes, now });
   const basic = readiness.status === 'not_prepared';
   const title = sessionTitle(session, plans, item.task || 'Learning session');
@@ -123,16 +123,30 @@ export function sessionView({ session, item = {}, plans = [], now = Date.now(), 
     lists: content[id].filter(([, entries]) => entries.length), materials: id === 'learn' ? materials : [] }))
     .filter(phase => phase.minutes || phase.lists.length || phase.materials.length);
   const at = Math.max(0, phases.findIndex(phase => phase.id === progress?.phase));
+  // A part that is used up leaves the parts after it. When nothing is left at all, the current part is offered again.
+  const spentMs = progress?.phase ? loggedInPart(entries, item, progress.resumeAt) : 0;
+  const after = phases.slice(at + 1).reduce((sum, phase) => sum + phase.minutes, 0), current = phases[at]?.minutes || 0;
+  const left = Math.ceil(Math.max(0, current - spentMs / 60000) + after) || current;
   return { title, planTitle: stepOfSession(session, plans)?.planTitle || '', readiness, chip: chipOf(readiness), basic, phases, at,
-    resumed: at > 0,
+    resumed: !!progress?.phase, spentMs,
     reasons: readiness.status === 'blocked' ? readinessReasons(readiness).map(([, sentence]) => sentence) : [],
     // Only a missing material has something to use instead: what needs no fresh check, a login or offline copy.
     fallback: readiness.reasons.includes('missing_reachable_material') ? materials.filter(material => material.access !== 'open') : null,
     // What is left from the current part on: the length of the Focus run that Start opens.
-    minutesLeft: Math.min(MAX_FOCUS_MINUTES, phases.slice(at).reduce((sum, phase) => sum + phase.minutes, 0)) };
+    minutesLeft: Math.min(MAX_FOCUS_MINUTES, left) };
 }
 
-/** Milliseconds spent in the current part during this Focus run. A new run (a resume) starts the part's clock again. */
+/** Milliseconds already logged on this task since its current part began: what an earlier run spent in the part. Read from
+ *  the entries themselves, so it is right after a reload, on another device, and after a time correction. A task carried
+ *  over from another day keeps its time: the carried id contains the original one. */
+export function loggedInPart(entries, item, partStartedAt) {
+  if (!Number.isFinite(partStartedAt) || !item?.id) return 0;
+  const root = id => String(id ?? '').replace(/^ocarry1\|.*\|/, '').replace(/^(?:carry:\d{4}-\d{2}-\d{2}:)+/, ''), task = root(item.id);
+  return entries.reduce((sum, entry) => (entry?.deleted || entry?.missed || entry?.break || entry?.away || !entry?.planItemId || root(entry.planItemId) !== task
+    || !Number.isFinite(entry.tsStart) || !Number.isFinite(entry.ts) ? sum : sum + Math.max(0, entry.ts - Math.max(entry.tsStart, partStartedAt))), 0);
+}
+
+/** Milliseconds spent in the current part during this Focus run. loggedInPart() has the earlier runs. */
 export const phaseElapsedMs = ({ startedAt, resumeAt, now }) =>
   Math.max(0, now - Math.max(startedAt, Number.isFinite(resumeAt) ? Math.min(resumeAt, now) : 0));
 export function phaseClock(minutes, elapsedMs) {
@@ -149,30 +163,40 @@ export function withoutActivity(item) {
   return next;
 }
 
-/** What Learn can be linked to: open sessions (the ones for a plan's next step first), then a new basic one per plan. */
-export function learnChoices({ sessions, plans, now = Date.now() }) {
+/** What Learn can be linked to: open sessions (the ones for a plan's next step first), then a new basic one per plan. A
+ *  session that another open task has comes last and names that task, because both would share one place in it. */
+export function learnChoices({ sessions, plans, now = Date.now(), usedBy = () => null }) {
   const next = plans.map(plan => ({ plan, step: findNextLearningPlanStep(plan) })).filter(entry => entry.step);
   const isNext = session => next.some(({ plan, step }) => plan.id === session.learningPlanId && step.stepId === session.stepId);
   const open = sessions.filter(session => !session.outcome).sort((a, b) => isNext(b) - isNext(a));
+  const choice = session => ({ value: `session:${session.id}`, label: `${sessionTitle(session, plans)} (${chipOf(sessionReadiness(session, { now })).text}${usedBy(session) ? `, already on “${usedBy(session)}”` : ''})` });
   return [
-    ...open.map(session => ({ value: `session:${session.id}`, label: `${sessionTitle(session, plans)} (${chipOf(sessionReadiness(session, { now })).text})` })),
+    ...open.filter(session => !usedBy(session)).map(choice),
     ...next.map(({ plan, step }) => ({ value: `new:${plan.id}`, label: `New basic session: ${step.stepTitle} (${plan.title})` })),
+    ...open.filter(session => usedBy(session)).map(choice),
   ];
 }
 
 // ── the app ──────────────────────────────────────────────────────────────────
 
-/* global pomodoroPhase, pomodoroPhaseStartedAt, activeFocusPlanItemId, Element */
+/* global pomodoroPhase, pomodoroPhaseStartedAt, activeFocusPlanItemId, entries, setAccountLocal, accountLocalKey, Element, localStorage, queueMicrotask, MutationObserver */
 /** Focus's own state, read only. These are top-level bindings of the classic focus-mode.js script. */
 function focusRun() {
   if (typeof pomodoroPhase === 'undefined' || pomodoroPhase !== 'work' || !activeFocusPlanItemId) return null;
   return { itemId: activeFocusPlanItemId, startedAt: pomodoroPhaseStartedAt };
 }
+const loggedEntries = () => (typeof entries === 'undefined' ? [] : entries);
+/** The place in a session that is not on this device (yet): one per account, on this device only. */
+const POSITION_KEY = 'ta3-learning-position';
+const devicePosition = {
+  get() { try { return JSON.parse(localStorage.getItem(accountLocalKey(POSITION_KEY))); } catch { return null; } },
+  set(value) { setAccountLocal(POSITION_KEY, JSON.stringify(value)); },
+};
 const newId = () => `ls_${(globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`).replace(/-/g, '')}`;
 
 export function createLearningUi({
   sessions = createLearningSessionRepository(), plans = createLearningPlanRepository(),
-  authority = () => globalThis.PlanAuthority, sops = () => globalThis.SopUI, getRun = focusRun,
+  authority = () => globalThis.PlanAuthority, sops = () => globalThis.SopUI, getRun = focusRun, getEntries = loggedEntries, position = devicePosition,
   stamp = (item, at) => globalThis.stampPlanItemMutation(item, at), now = () => Date.now(),
   refreshPlans = () => globalThis.refreshAuthoritativePlanSurfaces?.(), refreshMyDay = () => globalThis.refreshMyDayTimeline?.(),
   toast = text => globalThis.showToast?.(text), panel = () => document.getElementById('focus-learning-panel'),
@@ -180,7 +204,7 @@ export function createLearningUi({
   let shown = false;      // My Day currently has a learning row
   let panelHtml = '';
   let ticker = null;
-  let unsaved = null;     // { itemId, phase, resumeAt } for an item whose session is not on this device
+  let lent = null;        // { field, own, given }: the Work length while a session borrows it
 
   // A store that cannot be read must not take My Day or Focus down with it: the item then shows as not prepared.
   const readPlans = () => { try { return plans.listPlans(); } catch { return []; } };
@@ -204,8 +228,9 @@ export function createLearningUi({
   const isLearn = item => planItemActivity(item) === 'learn';
   function viewOf(item) {
     const session = readSession(item.learningSessionId);
-    const progress = session ? session.progress : unsaved?.itemId === item.id ? unsaved : null;
-    return { session, progress, view: sessionView({ session, item, plans: readPlans(), now: now(), progress }) };
+    const here = session?.progress?.phase ? null : position.get();
+    const progress = here?.itemId === item.id ? here : session?.progress;
+    return { session, progress, view: sessionView({ session, item, plans: readPlans(), now: now(), progress, entries: getEntries() }) };
   }
 
   // ── plan item writes ──
@@ -238,12 +263,23 @@ export function createLearningUi({
     const sop = item && sops()?.linkedTitle?.(item.id);
     return sop ? `SOP: ${sop}` : null;
   }
+  /** The open task that already has this session: on the day the session points at, or on this, the previous or the next day. */
+  function usedBy(session) {
+    const layer = authority(), days = [];
+    try { if (session.planItemRef?.targetId) days.push(layer.targetById(session.planItemRef.targetId)); } catch { /* that day is not here */ }
+    try { const current = layer.current(); if (current) days.push(current, layer.previous(current), layer.next(current)); } catch { /* still loading */ }
+    for (const day of days.filter(Boolean)) {
+      const item = layer.items(day).find(candidate => !candidate.done && isLearn(candidate) && candidate.learningSessionId === session.id);
+      if (item) return item.task;
+    }
+    return null;
+  }
   const options = list => list.map(({ value, label }) => `<option value="${escape(value)}">${escape(label)}</option>`).join('');
   function formHtml(item) {
     const set = activitySet(item);
     if (set) return `<p class="pc-muted learning-form-set">${escape(set)}</p>`;
     let learn = [];
-    try { learn = learnChoices({ sessions: sessions.listSessions(), plans: readPlans(), now: now() }); } catch { /* unreadable store: no sessions to offer */ }
+    try { learn = learnChoices({ sessions: sessions.listSessions(), plans: readPlans(), now: now(), usedBy }); } catch { /* unreadable store: no sessions to offer */ }
     const sop = (sops()?.list?.() || []).map(({ id, title }) => ({ value: id, label: title }));
     return `<label>Activity <select name="activity"><option value="task">Regular task</option>`
       + `<option value="learn"${learn.length ? '' : ' disabled'}>Learn${learn.length ? '' : ' (add a Learning Plan first)'}</option>`
@@ -310,29 +346,47 @@ export function createLearningUi({
   function startLabel(item) {
     return isLearn(item) ? (viewOf(item).view.resumed ? 'Resume session' : 'Start session') : null;
   }
-  /** Starts the ordinary Focus for a learning item, as long as the rest of its session. Returns null for any other item.
-   *  enterFocusMode() leaves the length it was given in the Work field, so the owner's own setting is put back. */
+  /** enterFocusMode() leaves the length it was given in the Work field. The owner's own value goes back as soon as the run
+   *  has started or the Focus screen is closed, so also after a refused or failed start. While a refused start is still on
+   *  screen the field keeps the session's length, because that screen's own Start reads it. A value the owner typed stays. */
+  function returnWorkLength() {
+    if (!lent) return;
+    const running = typeof pomodoroPhase !== 'undefined' && pomodoroPhase !== 'idle';
+    if (!running && document.getElementById('focus-overlay')?.classList.contains('open')) return;
+    if (lent.field.value === String(lent.given)) lent.field.value = lent.own;
+    lent = null;
+  }
+  /** Starts the ordinary Focus for a learning item, as long as the rest of its session. Returns null for any other item. */
   function startFocus(itemOrId) {
     const item = typeof itemOrId === 'string' ? find(itemOrId)?.item : itemOrId;
     if (!isLearn(item)) return null;
-    const { view } = viewOf(item);
-    const field = document.getElementById('pomo-work-min'), own = field?.value;
+    const { view } = viewOf(item), field = document.getElementById('pomo-work-min');
+    if (field) lent = { field, own: lent?.own ?? field.value, given: view.minutesLeft };
     return Promise.resolve(globalThis.enterFocusMode({ task: item.task, planItemId: item.id, autoStart: true, workMinutes: view.minutesLeft || undefined }))
-      .then(started => { if (started === true && field) field.value = own; return started; });
+      .finally(returnWorkLength);
   }
 
   // ── Focus panel ──
+  function savePosition(item, progress) {
+    const session = readSession(item.learningSessionId);
+    if (session) sessions.saveSession({ ...session, progress });
+    else position.set({ itemId: item.id, ...progress });
+  }
   function goTo(phase) {
     const run = getRun(), item = run && find(run.itemId)?.item;
     if (!isLearn(item)) return;
-    const session = readSession(item.learningSessionId), progress = { phase, resumeAt: now() };
-    try {
-      if (session) sessions.saveSession({ ...session, progress });
-      else unsaved = { itemId: item.id, ...progress };
-    } catch (error) { toast(error.message); }
+    try { savePosition(item, { phase, resumeAt: now() }); } catch (error) { toast(error.message); }
     renderFocusPanel();
-    panel()?.querySelector('.learning-phase[aria-current] > summary')?.focus({ preventScroll: true });
+    panel()?.querySelector('.learning-phase[aria-current] > summary')?.focus();
     refreshMyDay();
+  }
+  /** A run that has begun has a place to come back to, also when it is left during its first part. Saved after the Focus
+   *  delivery that showed the panel is done, never inside it. */
+  function savePlaceOfNewRun(run, item, view) {
+    queueMicrotask(() => { try {
+      if (getRun()?.itemId !== run.itemId || viewOf(item).progress?.phase || !view.phases[view.at]) return;
+      savePosition(item, { phase: view.phases[view.at].id, resumeAt: run.startedAt });
+    } catch (error) { console.warn('[learning-ui] the place in the session was not saved', error); } });
   }
   function phaseHtml(phase, index, view) {
     const current = index === view.at, next = view.phases[index + 1];
@@ -347,11 +401,20 @@ export function createLearningUi({
   function tick() {
     const clock = panel()?.querySelector('[data-learning-clock]'), run = getRun();
     if (!clock || !run) return;
-    const text = phaseClock(Number(clock.dataset.learningClock), phaseElapsedMs({ startedAt: run.startedAt, resumeAt: Number(panel().dataset.resumeAt) || null, now: now() }));
+    const text = phaseClock(Number(clock.dataset.learningClock), phaseElapsedMs({ startedAt: run.startedAt, resumeAt: Number(panel().dataset.resumeAt) || null, now: now() }) + Number(panel().dataset.spentMs));
     if (text && clock.textContent !== text) clock.textContent = text;
   }
-  /** Called by focus-mode.js whenever it shows, changes or ends a Focus phase, and by every change here. Display only. */
+  /** Called by focus-mode.js whenever it shows, changes or ends a Focus phase, and by every change here. Display only: an
+   *  error takes away the panel, never the Focus run or the time it logs. */
   function renderFocusPanel() {
+    try { drawFocusPanel(); } catch (error) {
+      console.warn('[learning-ui] the session panel could not be shown', error);
+      clearInterval(ticker); ticker = null; panelHtml = '';
+      try { panel().hidden = true; document.getElementById('focus-overlay').classList.remove('has-learning'); } catch { /* nothing to hide */ }
+    }
+  }
+  function drawFocusPanel() {
+    returnWorkLength();
     const el = panel();
     if (!el) return;
     const run = getRun(), item = run && find(run.itemId)?.item;
@@ -360,7 +423,8 @@ export function createLearningUi({
     el.closest('.focus-overlay')?.classList.toggle('has-learning', active);
     if (!active) { clearInterval(ticker); ticker = null; el.innerHTML = panelHtml = ''; return; }
     const { view, progress } = viewOf(item);
-    el.dataset.resumeAt = progress?.resumeAt || '';
+    if (!progress?.phase) savePlaceOfNewRun(run, item, view);
+    el.dataset.resumeAt = progress?.resumeAt || ''; el.dataset.spentMs = view.spentMs;
     const heading = view.basic ? '<p class="learning-line"><strong>Not prepared: basic session</strong></p>' : '';
     const html = `<h2>${escape(view.title)}</h2>${view.planTitle ? `<p class="learning-line">${escape(view.planTitle)}</p>` : ''}${heading}${blockedHtml(view)}`
       + view.phases.map((phase, index) => phaseHtml(phase, index, view)).join('');
@@ -387,7 +451,11 @@ export function createLearningUi({
     formHtml, takeActivity, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
     /** Another device or tab changed a session or a plan. The task form is left alone, so nothing being typed is lost. */
     refreshFromSync() { if (shown) refreshMyDay(); renderFocusPanel(); },
-    attach(doc = document) { doc.addEventListener('click', onClick); doc.addEventListener('change', onChange); },
+    attach(doc = document) {
+      doc.addEventListener('click', onClick); doc.addEventListener('change', onChange);
+      const screen = doc.getElementById('focus-overlay'); // every way out of Focus takes "open" off it
+      if (screen) new MutationObserver(returnWorkLength).observe(screen, { attributeFilter: ['class'] });
+    },
   };
 }
 

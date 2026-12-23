@@ -143,7 +143,90 @@ const lowContrast = (page, selector) => page.evaluate(selector => {
   return [...out];
 }, selector);
 
+const inWork = page => page.waitForFunction(() => pomodoroPhase === 'work');
+const drain = page => page.evaluate(() => accountingCoordinator().drain());
+const exitFocus = async page => { await page.evaluate(() => confirmExitFocus()); await expect(page.locator('#focus-overlay')).not.toHaveClass(/open/); await drain(page); };
+const workField = page => page.locator('#pomo-work-min').inputValue();
+/** Runs a learning item for `minutes` of its current part, then exits. */
+async function runFor(page, id, minutes, { reload = false } = {}) {
+  await openCard(page, id);
+  await row(page, id).getByRole('button', { name: /^(Start|Resume) session$/ }).click();
+  await inWork(page); await drain(page);
+  const start = await page.evaluate(() => focusStartTime);
+  await page.clock.setFixedTime(start + minutes * 60000);
+  if (reload) { await page.reload(); await ready(page); await expect(panel(page)).toBeVisible(); }
+  await exitFocus(page);
+  await page.clock.setFixedTime(start + (minutes + 5) * 60000);
+}
+/** Every control the Tab key reaches in Focus that is under the Hide / Exit bar or off the screen, wholly or partly. */
+async function coveredByBar(page) {
+  await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.scrollTop = 0; screen.tabIndex = -1; screen.focus(); });
+  const covered = [], seen = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => {
+      const el = document.activeElement, bar = document.getElementById('focus-hide-btn').parentElement;
+      if (!document.getElementById('focus-overlay').contains(el)) return null;
+      const box = el.getBoundingClientRect(), name = (el.getAttribute('aria-label') || el.textContent || el.id).trim().slice(0, 30);
+      return { name, last: bar.contains(el), covered: !bar.contains(el) && (box.bottom > bar.getBoundingClientRect().top + 1 || box.top < -1) };
+    });
+    if (!at || at.last) break;
+    seen.push(at.name); if (at.covered) covered.push(at.name);
+  }
+  return { covered, seen };
+}
+
 for (const device of [PC, PHONE]) test.describe(device.name, () => {
+  test('an Exit during the first part offers Resume, for the time that is left, also after a reload', async ({ page }) => {
+    test.setTimeout(60000);
+    await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+    const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+    await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 60000);
+    await runFor(page, id, 8);
+    expect((await timed(page)).map(entry => (entry.ts - entry.tsStart) / 60000), 'the 8 minutes are logged once').toEqual([8]);
+    const offersResume = async () => {
+      await expect(home(page).getByRole('button', { name: 'Resume session: Study tool use' })).toBeVisible();
+      await openCard(page, id);
+      await expect(row(page, id).getByRole('button', { name: 'Resume session', exact: true })).toBeVisible();
+    };
+    await offersResume();
+    await page.reload(); await ready(page);
+    await offersResume();
+    await home(page).scrollIntoViewIfNeeded();
+    await shot(page, `${device.name}-home-resume`);
+    // The second run is left through a reload in the middle of it.
+    await runFor(page, id, 4, { reload: true });
+    await offersResume();
+    await home(page).getByRole('button', { name: 'Resume session: Study tool use' }).click();
+    await inWork(page);
+    expect(await page.evaluate(() => pomodoroWorkMin), '60 minutes, less 8, less 4').toBe(48);
+    await expect(part(page, 'Learn')).toHaveAttribute('aria-current', 'step');
+    await expect(part(page, 'Learn').locator('.learning-time'), 'the part goes on where it was').toHaveText('8:00 left');
+    await shot(page, `${device.name}-focus-resumed`);
+    expect(await workField(page)).toBe('25');
+  });
+
+  for (const zoom of [100, 200]) test(`the keyboard position is never under the Hide / Exit bar, ${zoom}% text`, async ({ page }) => {
+    await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+    const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+    await page.addStyleTag({ content: `html{font-size:${zoom}%}` });
+    await openCard(page, id);
+    await press(page, id, 'Start session');
+    await expect(panel(page)).toBeVisible();
+    const { covered, seen } = await coveredByBar(page);
+    expect(covered).toEqual([]);
+    expect(seen.join('|')).toMatch(/Next: Do.*Do25 min.*Verify10 min.*Teach5 min/);
+    await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.scrollTop = 0; screen.focus(); });
+    for (let i = 0; i < 12 && !await page.evaluate(() => /^Do/.test(document.activeElement.textContent)); i++) await page.keyboard.press('Tab');
+    if (process.env.LEARNING_UI_SHOTS) { await expect(page.locator('#toast')).toContainText('Confirmed Focus'); await expect(page.locator('#toast')).toHaveCSS('opacity', '0', { timeout: 15000 }); }
+    await shot(page, `${device.name}-focus-keyboard-${zoom}`);
+    // Moving on by keyboard lands on the new part, in view.
+    await panel(page).getByRole('button', { name: 'Next: Do' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(part(page, 'Do').locator('summary')).toBeFocused();
+    expect(await page.evaluate(() => { const box = document.activeElement.getBoundingClientRect(); return box.top >= 0 && box.bottom <= document.getElementById('focus-hide-btn').parentElement.getBoundingClientRect().top + 1; })).toBe(true);
+  });
+
   test('a new task becomes a learning item, starts as a basic session, and comes back after hiding, a reload and an exit', async ({ page }) => {
     await openApp(page, { size: device.size });
     await openForm(page);
@@ -354,19 +437,25 @@ test('a regular task is unchanged: same stored shape, same controls, and Focus h
 });
 
 test('logged time is identical to an ordinary Focus run of the same length, for an early exit, a reload and a full run', async ({ page }) => {
-  await openApp(page, { sessions: [prepared('s-25', 1, { timebox: { learn: 10, do: 10, verify: 3, teach: 2 } })] });
+  test.setTimeout(60000);
+  // One session per run: a second run of the same one would only have the time that is left.
+  const RUNS = ['exit', 'reload', 'full'];
+  await openApp(page, { sessions: RUNS.map(run => prepared(`s-${run}`, 1, { timebox: { learn: 10, do: 10, verify: 3, teach: 2 } })) });
   const base = await page.evaluate(() => Date.now());
-  const learn = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-25' });
-  const plain = await addItem(page, 'Write report');
+  const learn = {}, plain = {};
+  for (const run of RUNS) { learn[run] = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: `s-${run}` }); plain[run] = await addItem(page, 'Write report'); }
   const logged = {};
   let clock = base + 60000;
-  for (const [name, id, button] of [['learn', learn, /^(Start|Resume) session$/], ['plain', plain, 'Start Focus']]) {
+  await openAgenda(page);
+  await page.locator('#timeline-anytime .pc-more').click(); // six tasks: the lane first shows four
+  for (const [name, ids, button] of [['learn', learn, 'Start session'], ['plain', plain, 'Start Focus']]) {
     logged[name] = [];
-    for (const run of ['exit', 'reload', 'full']) {
+    for (const run of RUNS) {
+      const id = ids[run];
       const before = new Set((await timed(page)).map(entry => entry.id));
       await page.clock.setFixedTime(clock);
       await openCard(page, id);
-      await row(page, id).getByRole('button', { name: button }).click();
+      await row(page, id).getByRole('button', { name: button, exact: true }).click();
       await page.waitForFunction(() => pomodoroPhase === 'work');
       await page.evaluate(() => accountingCoordinator().drain());
       const start = await page.evaluate(() => focusStartTime);
@@ -377,7 +466,7 @@ test('logged time is identical to an ordinary Focus run of the same length, for 
         await panel(page).getByRole('button', { name: 'Go to Learn' }).click();
       }
       await page.clock.setFixedTime(start + 12 * 60000);
-      if (run === 'reload') { await page.reload(); await ready(page); }
+      if (run === 'reload') { await page.reload(); await ready(page); await openAgenda(page); await page.evaluate(() => { if (!timelineAnytimeExpanded) toggleTimelineAnytime(); }); }
       if (run === 'full') {
         await page.clock.setFixedTime(start + 25 * 60000);
         await page.evaluate(() => endWorkSession());
@@ -399,6 +488,99 @@ test('logged time is identical to an ordinary Focus run of the same length, for 
   const comparable = list => list.map(({ date, ...entry }) => Object.fromEntries(Object.entries(entry).filter(([key]) => !/revision|writer|write|op/i.test(key))));
   expect(comparable(logged.learn)).toEqual(comparable(logged.plain));
   expect(await page.evaluate(() => document.getElementById('pomo-work-min').value), 'the owner\'s own Work length is kept').toBe('25');
+});
+
+/** Ways a start fails: [name, make it fail, make it work again]. All but the first are replaced app functions. */
+const REFUSALS = [
+  ['this device\'s clock is behind the last entry', async (page, now) => {
+    const plain = await addItem(page, 'Earlier work');
+    await page.clock.setFixedTime(now + 60000);
+    await openCard(page, plain); await press(page, plain, 'Start Focus'); await inWork(page); await drain(page);
+    await page.clock.setFixedTime(now + 11 * 60000); await exitFocus(page);
+    await page.clock.setFixedTime(now + 2 * 60000);
+  }, (page, now) => page.clock.setFixedTime(now + 20 * 60000), true],
+  ['accounting does not take the start', page => page.evaluate(() => { globalThis.__stage = stageAccountingChange; stageAccountingChange = async () => false; }), page => page.evaluate(() => { stageAccountingChange = globalThis.__stage; }), true],
+  ['the start throws', page => page.evaluate(() => { globalThis.__stage = stageAccountingChange; stageAccountingChange = async () => { throw new Error('injected'); }; }), page => page.evaluate(() => { stageAccountingChange = globalThis.__stage; }), true],
+  ['nobody is signed in to accounting', page => page.evaluate(() => { globalThis.__identity = accountingIdentity; accountingIdentity = () => null; }), page => page.evaluate(() => { accountingIdentity = globalThis.__identity; }), true],
+  ['time is not confirmed yet', page => page.evaluate(() => { globalThis.__blocks = timeAckBlocks; timeAckBlocks = () => true; }), page => page.evaluate(() => { timeAckBlocks = globalThis.__blocks; }), false],
+];
+for (const [name, refuse, allow, opens] of REFUSALS) test(`a refused start gives the owner's Work length back: ${name}`, async ({ page }) => {
+  test.setTimeout(60000);
+  await openApp(page, { sessions: [prepared('s-ready', 1)] });
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' }), plain = await addItem(page, 'Write report');
+  const now = await page.evaluate(() => Date.now()), screen = page.locator('#focus-overlay');
+  const start = () => page.evaluate(id => Promise.resolve(LearningUI.startFocus(id)).catch(error => error.message), id);
+  await refuse(page, now);
+  expect(await start()).not.toBe(true);
+  expect(await page.evaluate(() => pomodoroPhase)).toBe('idle');
+  if (opens) {
+    // The refused screen is still for this session. Leaving it gives the owner's value back, also after a second refusal.
+    await expect(screen).toHaveClass(/open/);
+    expect(await workField(page)).toBe('60');
+    await start();
+    await screen.getByRole('button', { name: 'Exit', exact: true }).click();
+  }
+  await expect(screen).not.toHaveClass(/open/);
+  expect(await workField(page)).toBe('25');
+  if (opens) {
+    // Its own Start runs the session, and then the value comes back too.
+    await start();
+    await allow(page, now);
+    await page.locator('#focus-start-btn').click();
+    await inWork(page);
+    expect(await page.evaluate(() => [pomodoroWorkMin, activeFocusPlanItemId])).toEqual([60, id]);
+    await expect(panel(page)).toBeVisible();
+    expect(await workField(page)).toBe('25');
+    await drain(page); await exitFocus(page);
+  } else await allow(page, now);
+  await openCard(page, plain);
+  await press(page, plain, 'Start Focus');
+  await inWork(page);
+  expect(await page.evaluate(() => pomodoroWorkMin), 'a regular Focus run is as long as the owner set').toBe(25);
+});
+
+test('a Work length the owner types on a refused screen is used and kept', async ({ page }) => {
+  await openApp(page, { sessions: [prepared('s-ready', 1)] });
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+  await REFUSALS[1][1](page);
+  await page.evaluate(id => LearningUI.startFocus(id), id);
+  await page.locator('#pomo-work-min').fill('40');
+  await REFUSALS[1][2](page);
+  await page.locator('#focus-start-btn').click();
+  await inWork(page);
+  expect(await page.evaluate(() => pomodoroWorkMin)).toBe(40);
+  expect(await workField(page)).toBe('40');
+});
+
+for (const [name, inject] of [
+  ['inside the panel', () => { document.getElementById('focus-learning-panel').closest = () => { throw new Error('injected'); }; }],
+  ['in place of the panel', () => { LearningUI.renderFocusPanel = () => { throw new Error('injected'); }; }],
+  ['in the plan it reads', () => { const items = PlanAuthority.items; Object.defineProperty(globalThis, 'PlanAuthority', { value: { ...PlanAuthority, items(...args) { if (/drawFocusPanel/.test(new Error().stack)) throw new Error('injected'); return items.apply(this, args); } } }); }],
+]) test(`an error ${name} never keeps Focus from starting, ending and logging`, async ({ page }) => {
+  const warned = [];
+  page.on('console', message => { if (message.type() === 'warning' && /injected/.test(message.text())) warned.push(message.text()); });
+  await openApp(page, { sessions: [prepared('s-ready', 1)] });
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 60000);
+  await page.evaluate(inject);
+  await runFor(page, id, 8);
+  expect(warned.length, 'the error did happen').toBeGreaterThan(0);
+  expect(await page.evaluate(() => [pomodoroPhase, focusModeOn])).toEqual(['idle', false]);
+  expect((await timed(page)).map(entry => [entry.activity, entry.planItemId, (entry.ts - entry.tsStart) / 60000])).toEqual([['Study tool use', id, 8]]);
+});
+
+test('the form says when a session is already on another task, and offers it last', async ({ page }) => {
+  await openApp(page, { sessions: [prepared('s-ready', 1)] });
+  const first = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' }), second = await addItem(page, 'Read again');
+  await edit(page, second);
+  await form(page).getByLabel('Activity').selectOption('learn');
+  await expect(chooser(page, 'learningSession').locator('option')).toHaveText(['New basic session: Write a tool definition (AI engineering)', 'Write a tool definition (Ready, already on “Study tool use”)']);
+  await form(page).getByRole('button', { name: 'Save', exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, 'PC-form-session-in-use');
+  await form(page).getByRole('button', { name: 'Cancel', exact: true }).click();
+  await openCard(page, first); await press(page, first, 'Unlink session');
+  await edit(page, second);
+  await expect(chooser(page, 'learningSession').locator('option').first()).toHaveText('Write a tool definition (Ready)');
 });
 
 test('a refused task leaves no unused session behind', async ({ page }) => {
@@ -441,4 +623,16 @@ test('an item whose session is not on this device still starts, from its own tit
   await panel(page).getByRole('button', { name: 'Next: Do' }).click();
   await expect(part(page, 'Do')).toHaveAttribute('aria-current', 'step');
   expect(await storedSessions(page), 'nothing is invented for a session that may still arrive').toEqual([]);
+});
+
+test('without its session on this device, an Exit in Learn still offers Resume for the time left, also after a reload', async ({ page }) => {
+  await openApp(page);
+  const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 'elsewhere' });
+  await page.clock.setFixedTime(await page.evaluate(() => Date.now()) + 60000);
+  await runFor(page, id, 8);
+  await page.reload(); await ready(page);
+  await home(page).getByRole('button', { name: 'Resume session: Study tool use' }).click();
+  await inWork(page);
+  expect(await page.evaluate(() => pomodoroWorkMin)).toBe(17);
+  expect(await storedSessions(page)).toEqual([]);
 });

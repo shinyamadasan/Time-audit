@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addLesson, addPhase, addStep, completeStep, createLearningPlan } from './learning-plan-model.js';
 import {
-  MATERIAL_CHECK_MAX_AGE_MS, checkIsFresh, chipOf, createLearningUi, defaultTimebox, learnChoices, materialUrl, phaseClock, phaseElapsedMs,
+  MATERIAL_CHECK_MAX_AGE_MS, checkIsFresh, chipOf, createLearningUi, defaultTimebox, learnChoices, loggedInPart, materialUrl, phaseClock, phaseElapsedMs,
   readinessReasons, sessionReadiness, sessionView, withoutActivity,
 } from './learning-ui.js';
 
@@ -76,6 +76,31 @@ test('a prepared session shows its own content; resuming runs only what is left'
   assert.deepEqual([resumed.at, resumed.resumed, resumed.minutesLeft], [2, true, 15]);
 });
 
+test('time already logged on the task since its part began is taken off; other time is not', () => {
+  const start = NOW - 60 * 60000, run = (from, minutes, more) => ({ planItemId: 'i', tsStart: start + from * 60000, ts: start + (from + minutes) * 60000, ...more });
+  const spent = (entries, item = { id: 'i' }) => loggedInPart(entries, item, start) / 60000;
+  assert.equal(spent([run(0, 8), run(20, 5)]), 13);
+  assert.equal(spent([run(-10, 14)]), 4, 'only the time after the part began');
+  assert.equal(spent([run(0, 8, { deleted: true }), run(0, 8, { planItemId: 'other' }), run(0, 8, { planItemId: undefined }), run(-20, 8), run(0, 8, { away: true })]), 0);
+  assert.equal(spent([run(0, 8)], { id: 'carry:2026-12-24:carry:2026-12-23:i' }), 8, 'a carried task');
+  assert.equal(spent([run(0, 8, { planItemId: 'carry:2026-12-23:i' })], { id: 'ocarry1|2026-12-23|carry:2026-12-23:i' }), 8);
+  assert.equal(loggedInPart([run(0, 8)], { id: 'i' }, null), 0);
+  const left = (phase, entries, session = lesson) => { const view = sessionView({ session: { ...session, progress: { phase, resumeAt: start } }, item: { id: 'i' }, now: NOW, entries }); return [view.resumed, view.minutesLeft]; };
+  assert.deepEqual(left('learn', []), [true, 60], 'left at once: still a resume');
+  assert.deepEqual(left('learn', [run(0, 8)]), [true, 52]);
+  assert.deepEqual(left('learn', [run(0, 8.5)]), [true, 52], 'a started minute counts as left');
+  assert.deepEqual(left('do', [run(0, 40)]), [true, 15], 'a used-up part leaves the parts after it');
+  assert.deepEqual(left('teach', [run(0, 40)]), [true, 5], 'all used up: the last part again');
+});
+
+test('an error in the session panel stays in the panel', () => {
+  const warn = console.warn, seen = []; console.warn = (...args) => seen.push(args);
+  try {
+    for (const panel of [() => { throw new Error('no panel'); }, () => ({ closest() { throw new Error('broken'); } })]) createLearningUi({ sessions: {}, plans: {}, panel, getRun: () => null }).renderFocusPanel();
+  } finally { console.warn = warn; }
+  assert.equal(seen.length, 2);
+});
+
 test('blocked by its material: says why and offers what needs no fresh check', () => {
   const view = sessionView({ session: { ...lesson, materials: [{ ...guide, checkedAt: NOW - 9 * DAY }, course, { title: 'Printed notes', access: 'offline' }] }, now: NOW });
   assert.deepEqual(view.reasons, ['The materials were last checked more than 7 days ago.']);
@@ -103,6 +128,12 @@ test('the chooser offers open sessions for the next step first, then a new one p
   const choices = learnChoices({ now: NOW, plans, sessions: [{ id: 'other', learningPlanId: 'p', stepId: 'p-2' }, { ...lesson, id: 'mine' }, { ...lesson, id: 'finished', outcome: { gaps: [] } }] });
   assert.deepEqual(choices, [
     { value: 'session:mine', label: 'One (Ready)' }, { value: 'session:other', label: 'Two (Not prepared)' }, { value: 'new:p', label: 'New basic session: One (Plan p)' }]);
+});
+
+test('a session another open task has is offered last and names that task', () => {
+  const plans = [planOf('p', ['One'])], sessions = [{ ...lesson, id: 'taken' }, { ...lesson, id: 'free' }];
+  assert.deepEqual(learnChoices({ now: NOW, plans, sessions, usedBy: session => (session.id === 'taken' ? 'Read "A"' : null) }), [
+    { value: 'session:free', label: 'One (Ready)' }, { value: 'new:p', label: 'New basic session: One (Plan p)' }, { value: 'session:taken', label: 'One (Ready, already on “Read "A"”)' }]);
 });
 
 test('unlinking removes the activity fields and nothing else', () => {

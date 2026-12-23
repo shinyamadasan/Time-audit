@@ -495,6 +495,11 @@ function runFocusAccountingEffects() {
 // projection, so the screen must not reopen on its own: only "Open focus" or the session ending clears this.
 let focusOverlayHidden = false;
 
+/** The learning session panel (learning-ui.js, TASK-095). Display only: whatever goes wrong in it, Focus still starts, exits and logs. */
+function renderFocusLearningPanel() {
+  try { globalThis.LearningUI?.renderFocusPanel(); } catch (error) { console.warn('[focus] learning panel', error); }
+}
+
 function materializeFocusAccountingFrame(focus, previous, receipt) {
   if (!focus) {
     focusOverlayHidden = false;
@@ -517,7 +522,7 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
         document.getElementById('focus-overlay')?.classList.remove('open');
       }
     }
-    persistFocusSession(); queueMicrotask(runFocusAccountingEffects); globalThis.LearningUI?.renderFocusPanel(); return false;
+    persistFocusSession(); queueMicrotask(runFocusAccountingEffects); renderFocusLearningPanel(); return false;
   }
   const frame = captureAccountingFrame();
   if (timerOwnerDeviceId === syncedDeviceId) {
@@ -547,7 +552,7 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
   renderPomoDots(); updateFocusDeepBar(); setPomodoroCountdown(pomodoroRemaining); pushHudFocusState();
   persistFocusSession(); queueMicrotask(runFocusAccountingEffects);
   clearInterval(pomodoroTimer); pomodoroTimer = setInterval(renderFocusCountdown, 1000);
-  globalThis.LearningUI?.renderFocusPanel(); // display only: the prepared session of the plan item this Focus runs
+  renderFocusLearningPanel();
   return true;
 }
 
@@ -586,7 +591,7 @@ function detachFocusSessionForAccountSwitch() {
   focusModeOn = false;
   document.getElementById('focus-overlay')?.classList.remove('open');
   clearFocusLearningPlanContext();
-  globalThis.LearningUI?.renderFocusPanel();
+  renderFocusLearningPanel();
   pushHudFocusEnded();
 }
 

@@ -7539,3 +7539,18 @@ changed:
 unchanged: rules (14031b8f…), functions/, Worker, storage.js, entry schema, learning-session-model.js.
 tests: see TEST_REPORT.md "TASK-095". No merge, deployment, production or real account.
 → status `review`; suggested gate `approved` (it edits focus-mode.js and learning sync hooks).
+
+## TASK-095 round 2 · 2026-12-23 · Fixes from the independent review (built by Claude)
+base: a614320 (review) with origin/main ff0250d (TASK-092) merged; conflicts only in CHANGELOG, TEST_REPORT and REVIEW (both sides kept).
+changed:
+  - 1 Resume: learning-ui.js saves the place when a run begins, and takes the time already logged in the current part off the next run and the
+    part's clock (`loggedInPart`). Also for a session that is not on this device, and after a reload.
+  - 2 Refused start: the owner's Work length comes back when the run starts or the Focus screen closes, on every refusal and on an error.
+  - 3 Hidden keyboard focus: `scroll-padding-bottom` on the Focus screen with a session (learning-ui.css); moving to a part scrolls it into view.
+  - 4 Panel errors: caught in `renderFocusPanel()`, and at the three calls in focus-mode.js (`renderFocusLearningPanel`).
+  - 5 Form: a session another open task has is offered last, with that task's name.
+  - Tests: +3 unit, +17 browser, +1 two-device. The logged-time test uses one session per run, because a second run is now shorter.
+  - DECISIONS #69, CODEMAP, SMOKETEST; ci.yml WIDER_COUNT 1140 -> 1158, web and bundle pins.
+unchanged: timer, accounting, entry schema, heartbeat, doPing, rules (14031b8f…), and the four owner questions.
+tests: see TEST_REPORT.md "TASK-095 round 2". No merge to main, deployment, production or real account.
+→ status `review`; suggested gate `approved`.

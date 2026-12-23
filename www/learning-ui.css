@@ -35,8 +35,9 @@
 .learning-phase > summary:focus-visible, .focus-learning a:focus-visible, .focus-learning .btn:focus-visible,
 .learning-badge a:focus-visible, .learning-badge .btn:focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
 
-/* With a session, Focus is a page to read: it scrolls, the clock is smaller, and Hide / Exit stay in reach. */
-.focus-overlay.has-learning { justify-content: flex-start; overflow-y: auto; padding-top: calc(var(--safe-top) + 20px); padding-bottom: 0; }
+/* With a session, Focus is a page to read: it scrolls, the clock is smaller, and Hide / Exit stay in reach.
+   scroll-padding keeps what the keyboard moves to above that bar (WCAG 2.4.11); in rem, because the bar grows with the text. */
+.focus-overlay.has-learning { justify-content: flex-start; overflow-y: auto; scroll-padding-bottom: min(9rem, 40vh); padding-top: calc(var(--safe-top) + 20px); padding-bottom: 0; }
 .focus-overlay.has-learning > * { flex-shrink: 0; }
 .focus-overlay.has-learning .focus-countdown-big { font-size: 56px; letter-spacing: -2px; }
 .focus-overlay.has-learning .focus-intention-text { max-width: 560px; font-size: 20px; overflow-wrap: anywhere; }

@@ -134,7 +134,9 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] Add a task, Activity: Learn → it shows ○ Not prepared on the My Day home and in the timeline
 - [ ] Start session → Focus opens with Learn, Do, Verify and Teach, and the length of the session
 - [ ] Next: Do, then reload → Focus and the same part come back; Hide → Open focus also does
-- [ ] Exit → one entry with the time you spent; the task now says Resume session
+- [ ] Exit during Learn → one entry with the time you spent; the task now says Resume session and runs only the time left
+- [ ] After a learning run, Start Focus on a regular task has your own Work length
+- [ ] Tab through the Focus screen → the highlighted control is never under Hide / Exit
 - [ ] A session with a material checked over 7 days ago says Blocked and why, and still starts
 - [ ] Unlink session → a regular task, on your other device too; Edit can link it again
 - [ ] On a phone and with large system text: nothing is cut off, and Hide / Exit stay on screen

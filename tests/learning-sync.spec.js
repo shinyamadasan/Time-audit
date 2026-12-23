@@ -323,3 +323,38 @@ test('TASK-095: a session prepared on one device turns the other device\'s row R
     expect(await chip(phone)).toBeNull();
   });
 });
+
+test('TASK-095: a session left during its first part on one device is resumed on the other for the time that is left', async ({ browser }) => {
+  await withPair(browser, { phone: plansSlot(planOf('p', 'Course', ['one', 'two'])) }, async ({ phone, pc }) => {
+    const id = await phone.page.evaluate(async () => {
+      const { createLearningSessionRepository } = await import('./learning-session-repository.js');
+      createLearningSessionRepository().saveSession({ id: 'lesson', learningPlanId: 'p', objectives: ['Explain'], timebox: { learn: 20, do: 25, verify: 10, teach: 5 } });
+      const item = { ...createPlanItem('Practice'), activity: 'learn', learningSessionId: 'lesson' };
+      PlanAuthority.addItem({ destination: PlanAuthority.current(), item });
+      return item.id;
+    });
+    const label = device => () => device.page.evaluate(itemId => { const layer = PlanAuthority, item = layer.items(layer.current()).find(row => row.id === itemId); return item ? LearningUI.startLabel(item) : null; }, id);
+    await eventually(label(pc), 'the item arrives').toBe('Start session');
+    expect(await phone.page.evaluate(itemId => LearningUI.startFocus(itemId), id)).toBe(true);
+    const start = await phone.page.evaluate(() => focusStartTime);
+    // The phone works for 8 minutes and exits.
+    await phone.page.clock.setFixedTime(start + 8 * 60000);
+    expect(await phone.page.evaluate(() => confirmExitFocus())).toBe(true);
+    await eventually(label(pc), 'the place in the session').toBe('Resume session');
+    await eventually(() => pc.page.evaluate(itemId => entries.filter(entry => !entry.deleted && entry.planItemId === itemId).map(entry => (entry.ts - entry.tsStart) / 60000), id), 'the logged time').toEqual([8]);
+    await eventually(() => pc.page.evaluate(() => running || focusModeOn), 'the phone\'s run is over here too').toBe(false);
+    await pc.page.clock.setFixedTime(start + 10 * 60000);
+    expect(await pc.page.evaluate(itemId => LearningUI.startFocus(itemId), id)).toBe(true);
+    expect(await pc.page.evaluate(() => [pomodoroWorkMin, document.querySelector('.learning-phase[aria-current] .learning-time').textContent])).toEqual([52, '12:00 left']);
+    // The other device again, after a reload: 5 more minutes there leave 47.
+    await pc.page.clock.setFixedTime(start + 15 * 60000);
+    expect(await pc.page.evaluate(() => confirmExitFocus())).toBe(true);
+    await phone.page.clock.setFixedTime(start + 16 * 60000);
+    await phone.page.reload();
+    await ready(phone);
+    await eventually(() => phone.page.evaluate(itemId => entries.filter(entry => !entry.deleted && entry.planItemId === itemId).length, id), 'both runs').toBe(2);
+    await eventually(() => phone.page.evaluate(() => running || focusModeOn), 'no run here').toBe(false);
+    expect(await phone.page.evaluate(itemId => LearningUI.startFocus(itemId), id)).toBe(true);
+    expect(await phone.page.evaluate(() => pomodoroWorkMin)).toBe(47);
+  });
+});

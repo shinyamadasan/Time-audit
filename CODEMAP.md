@@ -1236,12 +1236,12 @@ Depends on: `learning-plan-model.js`, `learning-session-model.js`, `sop-model.js
 Learning sessions in My Day and Focus (TASK-095, DECISIONS #69). ES module, instance `globalThis.LearningUI`.
 Pure exports (tested in `learning-ui.test.js`): `MATERIAL_CHECK_MAX_AGE_MS` (7 days), `checkIsFresh`, `sessionReadiness` (the shared
 `computeLearningSessionReadiness` with old checks counted as not reachable), `chipOf`, `defaultTimebox`, `materialUrl`, `sessionView`,
-`phaseElapsedMs`, `phaseClock`, `withoutActivity`, `learnChoices`. `createLearningUi(deps)` returns:
+`loggedInPart` (time an earlier run spent in the current part, from the entries), `phaseElapsedMs`, `phaseClock`, `withoutActivity`, `learnChoices`. `createLearningUi(deps)` returns:
 - `formHtml(item)` / `takeActivity(data, …)`: the Activity chooser in the My Day task form (`planning-continuity-ui.js` `submitTaskForm`)
 - `chipHtml(item)` / `badgeHtml(row, editable)`: readiness chip and session block. Used by `learningBadgeHtml()` in `index.html` (timed and
   Anytime rows), by the agenda card of `daily-command-center.js`, and by the Next card and task list of `household-my-day.js`
 - `startLabel(item)` / `startFocus(itemOrId)`: null for every other item; else the ordinary `enterFocusMode()` as long as the session
-- `renderFocusPanel()`: `#focus-learning-panel`, derived from Focus's own `activeFocusPlanItemId`; called by `focus-mode.js`, display only
+- `renderFocusPanel()`: `#focus-learning-panel`, derived from Focus's own `activeFocusPlanItemId`; called by `focus-mode.js` `renderFocusLearningPanel()` (guarded), display only; saves the place of a new run in a microtask
 - `clearSop(itemId, dayId)` (from `sop-ui.js` Unlink), `refreshFromSync()` (from `learning-sync.js`), `attach()`
 Tests: `learning-ui.test.js`, `tests/learning-my-day-focus.spec.js`, the TASK-095 case in `tests/learning-sync.spec.js`.
 
