@@ -7501,3 +7501,22 @@ unchanged: functions/, the Worker, app behaviour, timer, entries, accounting log
 release: rules only. Rollback: deploy the previous live rules file (3969b946…).
 tests: see TEST_REPORT.md "TASK-091". No merge, deployment, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-092 · 2026-12-23 · Pre-release fixes for the learning tools (task-092-learning-prerelease-fixes; built by Claude)
+changed:
+  - functions/src/learning-action.js: the request hash of `learning_session_prepare` leaves out `reachable` and `checkedAt` of each material.
+    A retry with new link results is the same command. Every other difference is still `IDEMPOTENCY_CONFLICT`.
+  - Worker src/mcp.js: an answer marked `idempotentReplay` has `linkChecks: null` and points to the stored session. The `earlier_attempt`
+    text now says that the command differs. The prepare description asks for the user's agreement first, forbids personal data in links and
+    is 2,041 characters long (was 2,325). To fit, it says less about how links are checked and readiness is computed. No other tool text changed.
+  - Worker src/reachability.js: also refuses metadata.goog, metadata.tencentyun.com, vcap.me, lacolhost.com and traefik.me. The comment cites
+    Cloudflare's always-on private-address block instead of `global_fetch_strictly_public`.
+  - Tests: learning-action.test.js (+4), learning.test.js (+2), reachability.test.js (+1, two lists longer).
+  - DECISIONS #66 and #67.
+changed expectation: the TASK-089 test "a later retry ... refused as a different command" asserted what this task removes. Its first half now
+  expects the stored answer; its earlier_attempt assertions all remain, on a retry whose exercises differ.
+unchanged: rules, app files, envelope, receipts, scopes, retry policy.
+not updated, outside the task's files: docs/CHRONASENSE_ACTION_API_V1.md §5 and §17 (the `IDEMPOTENCY_CONFLICT` row).
+release order: rules, then Functions, then this Worker.
+tests: see TEST_REPORT.md "TASK-092". No merge, deployment, production or real account.
+→ status `review`; red zone, gate `approved`.

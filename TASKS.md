@@ -5239,7 +5239,7 @@ verification:
   cross-device; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task091/BUILD_EVIDENCE.md
 
 ### TASK-092 - TASK-089 pre-release fixes: request hash, prepare consent, probe nits
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session (Claude for security)
 source: BQ-092 (owner approved 2026-12-22, follow-up "TASK-089 pre-release fixes"). Must land before the first
   Functions + Worker deploy of the learning tools.

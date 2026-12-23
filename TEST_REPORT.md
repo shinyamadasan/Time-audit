@@ -6037,3 +6037,22 @@ local:
 untested: production, live rules, deployed Functions, physical devices. That a PATCH needs no read is proven on the emulator only.
   Coverage not measured.
 evidence: D:/ChronaSenseQualificationEvidence/20261222-task091/BUILD_EVIDENCE.md
+
+## TASK-092 · 2026-12-23 · Pre-release fixes for the learning tools
+tested code: dec6324 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51266329656 (workflow_dispatch) on dec6324: success, 16/16 jobs, first attempt.
+- Worker 127/127. Unit job 2,966 passed, 0 failed, 6 skipped. Rules, fence and verifier job 327 passed plus the 9 recorded superseded cases.
+- Mandatory 832/832. Startup 7/7. Acceptance 18/18. Packaged release 62/62. Wider ran 1,119: 893 passed, 226 failed, 0 outside the recorded baseline.
+fails before, passes after (new and changed tests on the old code: 3 failures in Functions, 7 in the Worker; now none):
+- Request hash: replay after a create and after an update, a lost answer, a write that never landed, a first write that arrives late. Guard,
+  passing before and after: 13 other differences, each with the same and with new link results, are still refused.
+- Worker: a replay shows no new link results, in either direction. N1/N4 text and length, N2 names (direct and by redirect), N3 citations.
+- 14 single breakages of the change, 14 caught.
+- The TASK-089 reviewer's fault model, preparations with a checked link: 936 scenarios, 750 unknown first answers. All 750 retries now settle
+  as saved (before: 702 `earlier_attempt`), 0 flags, also when the link's answer changes from 200 to 404. The reviewer's SSRF and injection
+  probes: 0 bad.
+local:
+- `npm test`, all 114 commands in a pool: 2,973 tests, 2,972 passed, 1 skipped, 0 failed. Functions 418/418, Worker 127/127. Lint 0 errors;
+  rules builder, functions-shared and www/ parity match. Browser and emulator suites ran hosted only.
+untested: production, a deployed Worker (Cloudflare's block is taken from its documentation), a real ChatGPT or Claude client. Coverage not measured.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task092/BUILD_EVIDENCE.md
