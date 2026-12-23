@@ -2819,3 +2819,169 @@ The lock error on Linux or macOS; a normal desktop Chrome or Edge; teardown long
 started (not seen again).
 
 **Gate: `approved`, held for the owner.** The change is test-only, but main is live production and only the owner merges. Not merged or deployed.
+
+## TASK-099 review — CHANGES REQUIRED (2026-12-23, head 74b7702)
+
+Reviewer: independent Claude session (built by claude2). Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-099/.
+**The Worker code and the deploy script pass. Both must-fix items are in docs/LEARNING_RELEASE_RUNBOOK.md; no code change is required.**
+
+### Must-fix
+- **M1 — pasting the runbook can deploy the wrong code, and its checks still pass.** `docs/LEARNING_RELEASE_RUNBOOK.md:82-86` (section 3).
+  The lines do not depend on each other, so a failed step does not stop `gcloud functions deploy`. Reproduced by pasting the block with a fake
+  gcloud (`stale.sh`, `runbook-stale-source.txt`):
+  - **Second use** (section 7 says to repeat it for a corrected source): `~/ta` and `~/fn` still exist, because the Cloud Shell home is kept.
+    `mkdir` fails and the **old, faulty** source is deployed, in the same window and in a new one.
+  - **Mistyped commit:** the checkout fails and whatever is on `main` is deployed. A failed `functions-shared` check does not stop it either.
+
+  `SAME SETTINGS`, the 401 and "today's plan" all pass with the wrong source. The note about `mkdir` (line 91) comes after the deploy.
+  Section 5 has the same fault (`:117-119`): one block holds the tests, the plan and `--confirm`, so a paste deploys the Worker even if a test
+  fails, and before anyone reads the plan. **Required:** new folders each time; every step chained; the full SHA compared with
+  `git rev-parse HEAD` and proven to be on `origin/main`; the deploy impossible unless all of that passed; `--confirm` in its own block after the plan
+  check; the Worker folder's commit and clean state checked. `fixed.sh` holds a version of section 3 that passed six cases. The Execution Review
+  runbook uses these sections, so it gets the fix too; check its own command lines for the same fault.
+- **M2 — nothing checks the second user after the Worker deploy.** `docs/LEARNING_RELEASE_RUNBOOK.md:128-133` (section 5, "Verify"). The script refuses a
+  missing, blank or owner-equal second subject, but it cannot recognise a wrong one: a typo, or `replace-with-second-sub`, deploys. The dashboard then
+  still shows 8 bindings, and the second user is cut off unnoticed. Sections 4 and 7 check both users; this one checks one. **Required:** in step 4
+  the second user also asks for today's plan from their own account, before anyone reconnects; if it fails, roll back.
+
+### Nits (recommended in the same round, not blocking)
+1. `scripts/deploy.mjs:158`: `--dry-run --confirm` together deploy. It needs a named variant, but contradictory flags should be refused.
+2. `scripts/deploy.mjs`: refuse a value that starts with `replace-with-`, the placeholder of `deploy-vars.example.json`.
+3. A bare `npx wrangler deploy` still takes `src/index.js` (full Worker) from `wrangler.jsonc:4` and removes all six settings. It fails closed: no user
+   is allowed, so Execution Review is not usable, but both users are cut off. Already so before this task, and the file was out of scope. Follow-up:
+   point `main` at the learning-only entry.
+4. CI does not bundle `src/learning-only.js`. Follow-up, not a release blocker: it bundles here, and its imports are the ones CI bundles for the other
+   two. Until then, run `npm run deploy -- --learning-only --dry-run` before `--confirm`; the runbook should say so.
+5. `TASK_029_HANDOFF.md:165` (disable the second user) and `TASK_012_HANDOFF.md:62` give commands the script now refuses. That is safe. The README names the
+   other ways to remove a user; a pointer in the first file would help in a hurry.
+
+### Checked, no defect
+- **Tools:** learning-only lists exactly the 16 names. The review tools are not listed, and calling one answers like an unknown tool, before the backend.
+  No learning-only tool text or server text contains the word "review". `tools/list` of the full (21) and forward-fix (11) Workers is byte-identical to main.
+- **deploy.mjs:** 27 argument lists, 19 settings files and 5 npm cases against a fake wrangler (`defeat-deploy.txt`). Only `--full` runs the full Worker, no run
+  lacks the second subject, and no setting value was printed. `npm run deploy -- ...` also works from PowerShell.
+- **Request size (builder's question 1): the build is right and the entry was wrong.** A learning session may be 40 KiB, so the three learning writes need
+  the 60 KiB limit; without it three tests fail. No review tool gets it. The acceptance line in TASKS.md is corrected.
+- **gcloud:** every flag exists in the current reference. The source of gcloud 596.0.1 shows that an update sends only what a flag names, so a source-only
+  update keeps the env vars, secret, service account, memory, CPU, timeout, instance limits, concurrency, ingress, entry point and runtime, and leaves public
+  access alone. Pinned traffic stays pinned for later deploys, as section 7 says. The settings check caught a changed, blank and unread setting and
+  showed no value.
+- **Order and rollback:** Function, Worker, reconnect, test is right. So are the old version before the reconnect and `--forward-fix` after it.
+- **Mutations:** 13 guards broken one at a time; tests fail for each. **Own runs:** Worker 137/137, Functions 418/418, npm test 3,004: 3,003 passed,
+  1 skipped, 0 failed; lint and www/ parity pass. CI 51398215343: 16/16 on this head.
+- **Records:** CODEMAP, CHANGELOG, TEST_REPORT and DECISIONS #70 are accurate. No secret or account identifier was added.
+
+### Not verified
+Any real gcloud, Cloudflare or ChatGPT step; live settings, revision and Worker version; whether the live connection already holds a new permission.
+
+**Gate after recheck: `approved`, held for the owner** (it decides what production turns on, and holds the deploy instructions). An approval covers the merge
+only. **The Function and Worker deploys each need separate owner approval.** Nothing was merged or deployed.
+
+## TASK-099 recheck (round 2) — APPROVED WITH NITS (2026-12-23, head 2ea2e44)
+
+Reviewer: the round 1 reviewer (independent Claude session; built by claude2). Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-099/round2/.
+Hosted CI 51408349711: 16/16 on this head. **No must-fix is open.**
+
+### Round 1 items: both fixed
+- **M1, wrong source.** I pasted the runbook's literal blocks with my own fakes, ignoring every `STOP` (`r2.sh`, 27 cases). Second use in the same and in a new
+  window, mistyped commit, failed clone, failed `npm ci` and tests, a setting lost before or changed by the deploy, wrong order, every block twice, and a new Cloud
+  Shell or Git Bash window halfway: wrong or old source was never uploaded, no Worker went out untested, and the window stayed open. Three further
+  probes are nits 1, 3 and 4.
+- **M2, second user.** Section 5.6 has both users read their own plan before anyone reconnects, with an immediate rollback if one fails. The Execution Review
+  runbook has it too.
+- **Script guards:** `--dry-run --confirm` and a `replace-with-` second subject are refused; with a guard removed, a test fails (3 of 3).
+
+### `live` against Google's documentation and gcloud's own code
+- The field names are right: `serviceConfig.revision`, `buildConfig.source.storageSource.bucket` and `.object`. gcloud 596.0.1's own format code prints them
+  as the runbook expects. Its own zip code, run on the real `functions/` folder, gives an archive that `live` finds identical, and adds no `.gcloudignore`.
+- **Access:** reading the archive needs `storage.objects.get`. Google documents that a project Owner has it by default on the project's buckets, but it can be removed.
+- **A false stop cannot cause harm.** `NOT READ` says only to wait with the Worker: the new Function stays live and works with the old Worker. `WRONG SOURCE` or a settings
+  stop leads to Block C, which returns traffic to the revision that served before. At that point the Worker is still the old one, so nothing breaks.
+- **Privacy:** no setting value was printed or left on disk in any case. The downloaded source is this repository's own. The real wrangler shows the six
+  values as "(hidden)" in the compile step.
+
+### Also checked
+- `worker_prepare` with the real repository, npm, tests and wrangler (compile only, fake settings, a folder name with a space): `PREPARED`, clean folder, right plan.
+  `prepare` works for this head and for `ce24092`.
+- **Execution Review runbook:** its `--full` lines deploy only the full Worker prepared for them. Its rules line, run literally with a fake firebase, deploys only from the
+  right commit, unchanged, with rules that match the pin.
+- **Own runs:** Worker 139/139, Functions 418/418, npm test 3,004: 3,003 passed, 1 skipped, 0 failed; lint and www/ parity pass.
+- **Ease of use:** two helper pastes, then one short line at a time, each ending in one word to look for. The helpers are long but never edited. Only nit 2 is
+  heavier than the safety needs.
+
+### Nits (runbook text; best done before the release, not blocking the merge)
+1. **An unfilled commit reuses the last one.** Pasting `prepare <release commit>` as it stands, in a window that has prepared before, gives a bash error, and the
+   next line then uploads the **earlier** approved commit. `READY` and `LIVE` do name that commit. Write the placeholder in quotes,
+   `prepare "<release commit>"`: it then prints `STOP` and clears the old one. The same for `worker_prepare`.
+2. **Block A is slow in a new window.** It first needs a clone, an install, all tests and a valid settings file, while a user may be cut off. A rollback needs none of that. Add:
+   `npx wrangler rollback <old version> --name chronasense-conversational-bridge` from any Worker folder with wrangler installed.
+3. **`record` pasted again after a deploy** overwrites the rollback point, so Block C "returns" to the new revision. Section 7 warns, and the owner wrote the old one down.
+   Better: let `record` keep the earlier notes under another name.
+4. **`record` forgotten in a later release:** `ready` accepts the notes of the release before, so Block C goes back one revision too far. Let `ready` also compare
+   `serving` with `~/old-revision.txt`.
+5. **Say what to do on `NOT READ` and on a gcloud error.** Try `live` again; if it still fails, the account cannot read the source bucket: leave the Function, do not start the
+   Worker, ask. If gcloud itself printed `ERROR`, the old revision still serves; `live` may then say `NOT SERVING` although nothing is pinned. Trying the download on the
+   current live source before the release would show a missing permission early.
+6. `TASK_029_HANDOFF.md:165-171` says that the settings check "differs by exactly these two names" after the second user is removed. It prints
+   `STOP: CHRONASENSE_SECOND_SUBJECT is missing or empty` instead. Say that this is expected there and is no reason to roll back.
+7. Follow-ups from round 1 stay open: CI does not bundle `src/learning-only.js`, and `wrangler.jsonc` still names the full Worker.
+
+### Not verified
+Real gcloud, Cloud Shell, Cloudflare and ChatGPT; live settings; that the owner's account can read the source bucket; the exact form of the live revision name (a longer form
+would give a false `NOT SERVING`, not a wrong deploy).
+
+### Merge
+TASK-098 (6c471e0) conflicts in CHANGELOG, REVIEW, TASKS, TEST_REPORT and planning/BUILD_QUEUE.md, one place each, all added entries: keep both. BUILD_QUEUE.md is the only one beyond the usual
+records. CODEMAP merges by itself. Run hosted CI on the merged tree. `<release commit>` in the runbook is then the full SHA on `main`, given to the owner with the deploy approval.
+
+**Gate: `approved`, held for the owner.** It decides what production turns on. This covers the merge only. **The Function and Worker deploys each need separate
+owner approval.** Nothing was merged or deployed.
+
+## TASK-099 recheck (round 3, text only) — APPROVED (2026-12-23, head 3100119)
+
+Reviewer: the round 1 and 2 reviewer (independent Claude session; built by claude2). Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-099/round3/
+(`r3.sh`, `r3-results.txt`, `ci-a1-*.log`). **No must-fix is open.**
+
+**Scope confirmed.** `c440ea5..3100119` changes docs/ (two runbooks), TASK_029_HANDOFF.md, CHANGELOG, TEST_REPORT and one TASKS status line. Worker, functions, scripts,
+tests, package.json and CI are identical to the approved 2ea2e44, so I did not repeat the suites or the code review.
+
+### Paste cases: 28 of 28 as expected
+The runbook's literal blocks with my own fake gcloud, npm and wrangler, real git, node and deploy.mjs, every `STOP` ignored; three cases in an interactive shell.
+My first run marked those three as failed: my window check counted the echoed input twice. Fixed in the harness, then all were run again.
+
+- **Nit 1, fixed.** An unfilled commit on second use, Function and Worker: `STOP`, the earlier commit is cleared, nothing is uploaded.
+- **Nit 2, fixed.** Block A works alone in a new window. The text allows it only before the ChatGPT reconnect, in both runbooks; if unsure, the "after" row applies.
+- **Nit 3, fixed.** `record` again, in the same or a new window, is refused; Block C still goes to the revision from before the release.
+- **Nit 4, fixed.** `record` forgotten: `ready` stops. After doing what its message says, a rollback goes back exactly one release. The deploy line pasted twice deploys once.
+- **Nit 5, fixed.** A source that cannot be read stops at `record`, before any deploy. `NOT READ` after a deploy: `live` works when run again. After a gcloud `ERROR`,
+  `serving` shows the old revision.
+- **Nit 6, fixed.** The TASK_029 text matches what the helper prints.
+- **Round 2 cases again, no regression:** mistyped commit, failed clone, failed tests, lost second-user setting, changed secret version, wrong order, every Function block twice, new
+  windows halfway, the wrong Worker variant, shared files that differ, split traffic.
+
+### Ignoring `allTrafficOnLatestRevision` hides nothing that matters
+It is where the traffic goes, not a setting, and `live` checks that directly. Pinned after `record`, and pinned by an earlier release's rollback: `same` says
+`SAME SETTINGS`, and `live` stops with `NOT SERVING: <new> has the right source, but <old> serves`. It never said `LIVE` while old code served.
+So `same` alone is no proof that a deploy serves; the runbook asks for `live` first. Without this change, a corrected deploy after a rollback would always have
+stopped with a false settings difference.
+
+### Setting the old rollback point aside
+- `record` failing after the set-aside: nothing is deployed and the old point is still in `older-revision.txt`. The line pasted twice does not lose it.
+- **Only deliberate misuse loses it from the files:** set aside and `record`, both twice, within one release after a faulty deploy, against the message "Keep it for this
+  release". The owner has then still written the revision down (section 2), and Cloud Run keeps it. Not a must-fix; see nit 1.
+
+### Nits (optional, not blocking)
+1. A set-aside name with the date (`~/old-revision-$(date +%F-%H%M%S).txt`) could never overwrite an earlier one.
+2. Section 7, corrected Function, step 2: add that `<new revision>` must be neither the old nor the faulty one. After a gcloud `ERROR`, section 3 already says to stop and ask.
+3. Still open from round 1: CI does not bundle `src/learning-only.js`, and `wrangler.jsonc` still names the full Worker.
+
+### Hosted CI
+Run 51418691782 on this head: 16/16 on attempt 2. Attempt 1's report names one failure outside the baseline, `learning-my-day-focus.spec.js:214` (PC, 100% text: "Do 25 min"
+was under the bar). This branch changes no app, test or CI file, so it is not caused here. It is an intermittent layout failure that already exists on `main`, worth its own look.
+
+### Not verified
+Real gcloud, Cloud Shell, Cloudflare and ChatGPT; live settings; that the owner's account can read the source bucket (`record` now tests this before anything changes);
+the exact form of the live revision name (another form gives a false stop, not a wrong deploy).
+
+**Gate: `approved`, held for the owner.** It decides what production turns on. This covers the merge only. **The Function and Worker deploys each need separate
+owner approval.** Nothing was merged or deployed. Merge notes for TASK-098: see round 2.

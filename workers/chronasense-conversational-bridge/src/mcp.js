@@ -555,9 +555,11 @@ const commandFor = async (identity, deps, kind, { actionId, capturedAt }, parame
  *  registered, so tools/list omits them and tools/call answers them exactly as any other unknown tool, and no request
  *  gets the review body cap. Scopes are NOT part of the variant: chronasense:review.write stays in KNOWN_SCOPES, so a
  *  grant that holds it keeps working for every other tool. TASK-089: the forward-fix stays exactly the 11 tools it was
- *  reviewed with, so it leaves the learning tools out as well (their scope stays known for the same reason). */
+ *  reviewed with, so it leaves the learning tools out as well (their scope stays known for the same reason). TASK-099:
+ *  the learning-only entry (src/learning-only.js) hides the review tools and keeps the learning tools (16 tools). */
 export const FULL_WORKER = Object.freeze({ reviewTools: true, learningTools: true });
 export const REVIEW_TOOLS_HIDDEN = Object.freeze({ reviewTools: false, learningTools: false });
+export const LEARNING_ONLY = Object.freeze({ reviewTools: false, learningTools: true });
 
 export function createReadServer(env = {}, deps = {}, ctx = {}, variant = FULL_WORKER) {
   const server = new McpServer({ name: 'chronasense-private-reads', version: '1.0.0' });

@@ -7677,3 +7677,51 @@ changed: tests/accounting-extension-mv3.spec.js only.
   - Assertions: none removed or loosened; one added (the killed PID is among the watched processes).
 tests: see TEST_REPORT.md "TASK-097 round 2".
 deviations: none. No app, extension, rules, retry, skip, known-failure or suite count change.
+
+## TASK-099 · 2026-12-23 · Learning-only Worker variant and safe deploy instructions (built by Claude, claude2)
+changed:
+  - Worker src/mcp.js: `LEARNING_ONLY` (learning on, Execution Review off, 16 tools). src/learning-only.js (new): its entry point.
+    No tool, scope, OAuth or body-cap code changed.
+  - Worker scripts/deploy.mjs: `--learning-only` and `--full`. No default variant: `--confirm` or `--dry-run` without one, and two
+    together, are refused. A bare run only checks the settings file. Every variant is refused without CHRONASENSE_SECOND_SUBJECT.
+  - docs/LEARNING_RELEASE_RUNBOOK.md (new): Function by gcloud source-only update with a before/after settings check, then the
+    learning-only Worker, the reconnect, live checks and rollback.
+  - docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md: on hold; Function deploy and rollback moved from the Firebase CLI to gcloud; commands use `--full`.
+  - Worker README, DECISIONS #70, CODEMAP.
+  - Tests: +10 in the Worker suite. deploy-argv.test.js: `--confirm`/`--dry-run` cases name a variant, and the plan cases use six fake
+    settings with `--full`. Every earlier refusal is still tested.
+unchanged: functions/, rules, app, www/, package files, CI. The full (21 tools) and forward-fix (11 tools) Workers.
+note: the acceptance text "no request gets the review body cap" is built as "no review tool call gets it". The three learning writes keep the
+  same 60 KiB cap (TASK-089), because one session may be 40 KiB.
+tests: see TEST_REPORT.md "TASK-099". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (it decides what a production deploy turns on).
+
+## TASK-099 round 2 · 2026-12-23 · Fixes from the independent review (built by Claude, claude2)
+changed:
+  - M1 docs/LEARNING_RELEASE_RUNBOOK.md: pasted blocks stop at the first failure and leave the window open. Every run uses new folders. `prepare`
+    needs the full commit, on main; `ready` proves the folder to upload and the recorded settings right before gcloud; `live` downloads the live
+    source and compares it. The Worker is built from its own copy of the commit: tests and `--dry-run` first, then the plan, then `--confirm`
+    in its own block. The rollbacks and the corrected-source path use the same steps.
+  - M1 docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md: the Function, Worker, rules, rollback and forward-fix commands got the same protection.
+  - M2 runbook 5.6: both users ask for today's plan before anyone reconnects; roll back if either fails. Also in the Execution Review runbook.
+  - scripts/deploy.mjs: `--dry-run` with `--confirm` is refused; a `replace-with-` placeholder as the second subject is refused. +2 tests. The old
+    test case for both flags without a variant moved to the new test, because it now gets the clearer message.
+  - README and runbook: never run a bare `npx wrangler deploy`. TASK_029_HANDOFF.md R1: pointer to the current way to remove the second user.
+unchanged: functions/, rules, app, www/, wrangler.jsonc, package files, CI, tool lists. Follow-up, not here: bundling the new entry point in CI.
+tests: see TEST_REPORT.md "TASK-099 round 2". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.
+
+## TASK-099 round 3 · 2026-12-23 · Runbook nits 1 to 6 from the recheck (text only; built by Claude, claude2)
+changed:
+  - Nit 1: `<release commit>` and `<merged head>` are quoted in every `prepare` and `worker_prepare` line, so an unfilled one stops.
+  - Nit 2: Worker rollback in any window: `npx wrangler rollback <old version> --name chronasense-conversational-bridge`, only before the reconnect.
+  - Nit 3: `record` refuses to replace a recorded rollback point. For a new release its message gives the line that sets the old one aside.
+  - Nit 4: `ready` stops if the recorded revision is not the one that serves.
+  - Nit 5: what to do on `NOT READ` and on a gcloud `ERROR`. `record` now also downloads the current live source, so a missing permission shows first.
+  - Nit 6: TASK_029_HANDOFF.md R1 names the `STOP` that is expected after the second user is removed.
+  - Needed for nit 3: the settings check leaves out `allTrafficOnLatestRevision`. It changes when traffic is pinned, so a corrected deploy
+    needed a second `record`. Now the first notes stay valid. `live` still stops while traffic is pinned.
+  - The Execution Review runbook has the same fixes where it shares the blocks.
+unchanged: src/, scripts/, tests, functions/, rules, app, www/, wrangler.jsonc, package files, CI.
+tests: see TEST_REPORT.md "TASK-099 round 3". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.

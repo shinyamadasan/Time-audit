@@ -121,6 +121,10 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   `createReadServer`, `requestBodyLimit` and `handleMcpRequest` (hidden: no review or learning tool registered, 8 KiB cap always).
   Scopes are not part of the variant. `src/index.js`: `createWorker(variant)` (default export = `createWorker()`),
   `createOAuthWorker(OAuthProvider, variant)`. `src/forward-fix.js` (NEW): entry = `createWorker(REVIEW_TOOLS_HIDDEN)`.
+- TASK-099 (DECISIONS #70): `src/mcp.js` `LEARNING_ONLY` + `src/learning-only.js` (NEW entry) = learning on, review off, 16 tools.
+  `scripts/deploy.mjs`: `VARIANT_FLAGS` (`--learning-only` / `--forward-fix` / `--full`, no default), `LEARNING_ONLY_ENTRY`,
+  `LEARNING_ONLY_MESSAGE`, `secondSubjectProblem`, `deployPlan` (all checks before anything runs). Release and rollback:
+  `docs/LEARNING_RELEASE_RUNBOOK.md`.
 - `scripts/deploy.mjs`: `--forward-fix` → `FORWARD_FIX_ENTRY` + `FORWARD_FIX_MESSAGE` in `wranglerArgs`;
   `npm run check:bundle:forward-fix`. `argvProblem` (review N1): only `ACCEPTED_FLAGS`; unknown args and npm-swallowed
   flags (`NPM_SWALLOWED_ENV`) exit 2 before vars/wrangler; `main` exported. Tests: `test/forward-fix.test.js`,
@@ -139,7 +143,7 @@ file references it; zero startup cost). Data path (written by TASK-076 only): to
   whole-day correction, range, history, overnight, unplanned, unreviewed ≠ missed, 20 max-size revisions).
   Needs the Worker's node_modules (CI rules job installs them).
 - Docs: `docs/CHRONASENSE_ACTION_API_V1.md` §16, `docs/EXECUTION_REVIEW_CONVERSATION_PROTOCOL.md`,
-  `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md` (copy: D:/ChronaSenseResearch/EXECUTION_REVIEW_RELEASE_RUNBOOK.md),
+  `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md` (on hold, DECISIONS #70; the copy in D:/ChronaSenseResearch is outdated),
   Worker README (review tools, review.write step-up).
 
 ## TASK-065 self-recovering timer commands (M2)

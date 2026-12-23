@@ -6229,3 +6229,41 @@ result:
   - Hosted CI 51414355916 on 47fb1af: 16/16 on the first attempt.
 untested: the lock error on Linux; a normal desktop Chrome or Edge; teardown longer than 60 s, which fails with a named error.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task097-r2-claude1/BUILD_EVIDENCE.md
+
+## TASK-099 · 2026-12-23 · Learning-only Worker variant and safe deploy instructions (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- Worker 137/137 (127 before). Functions 418/418.
+- `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches.
+- Seven deliberate faults (wrong variant switch or entry, missing variant, two variants, missing second subject, ignored flag): the tests fail on each.
+- Plan-only runs of deploy.mjs with fake settings, all three variants: right entry point, six redacted names. Refused as intended: no
+  variant, two variants, a typo, five settings, and flags npm swallowed (real npm).
+- `--dry-run` with fake settings (compile only, nothing uploaded): all three variants bundle.
+- The runbook's settings check ran against a fake gcloud: same settings pass; a changed or blank setting, a failed read and a missing file stop.
+untested: any real deploy, `--confirm`, gcloud, live settings, the live Worker, ChatGPT. CI does not bundle the learning-only entry point.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/BUILD_EVIDENCE.md
+
+## TASK-099 round 2 · 2026-12-23 · Fixes from the independent review (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- Runbook blocks, taken word for word and pasted without heeding any STOP, against a fake gcloud, npm install and wrangler: 33/33 cases. Clean
+  first run, second run with leftovers (same and new window), mistyped, short and off-main commit, failed clone, failed tests, failed
+  shared-files check, setting lost before and by the deploy, wrong upload, rollbacks and the corrected deploy. Wrong or old source was never
+  uploaded by a block, and the window stayed open. With three guards removed one at a time, a case fails each time.
+- Worker 139/139 (137 before), also in a new clone. Functions 418/418. The two new script guards: a test fails without each.
+- `npm test` commands in a pool: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches.
+untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings. That `live` can read the uploaded source rests on Google's API reference.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round2/
+
+## TASK-099 round 3 · 2026-12-23 · Runbook nits 1 to 6 (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local: runbook blocks pasted word for word against fakes, ignoring every STOP: 44/44 cases. That is the round 2 set, adjusted where the text
+changed (one case dropped: the Worker rollback no longer needs a prepared folder), plus 12 new cases:
+- Nit 1 (3 cases, also in an interactive shell): prepared before, placeholder left unfilled. Function, learning-only and forward-fix: nothing is deployed.
+- Nit 3 (2): `record` pasted again after the deploy, same and new window: the rollback still goes to the revision from before the release.
+- Nit 4 (3): next release without `record`: nothing is uploaded. With it: the rollback goes back exactly one revision.
+- Nit 5 (4): unreadable source stops at `record`; `NOT READ` after the deploy, then `live` again; gcloud `ERROR`, then `serving`.
+control: on the round 2 text all 8 cases for nits 1, 3 and 4 fail, and in an interactive shell the three nit 1 cases deploy the earlier commit.
+not run locally: the test suites, because no code changed; hosted CI runs them.
+untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/

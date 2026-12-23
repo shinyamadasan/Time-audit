@@ -1,7 +1,8 @@
 // Runbook sec. 9.1 (owner decision R1, 2026-12-17): the forward-fix Worker. It is the full Worker with the five
 // Execution Review Log tools left out of tools/list and tools/call, while chronasense:review.write stays a known,
 // advertised scope that /authorize still accepts, so a grant holding it keeps working for every other tool.
-// Everything here runs the shipped entry points (src/forward-fix.js and src/index.js default exports) through the real
+// TASK-099: the learning-only Worker (review tools left out, learning tools kept) is tested at the end the same way.
+// Everything here runs the shipped entry points (the default exports of src/index.js and both variants) through the real
 // @cloudflare/workers-oauth-provider: /authorize consent, code exchange, refresh, bearer-checked /mcp, and the signed
 // Action API request. Only Access keys, CIMD documents and the Action API answer come from fixtures.
 import test from 'node:test';
@@ -12,7 +13,8 @@ import { exportJWK, SignJWT } from 'jose';
 
 import fullWorker, { createOAuthWorker, OAUTH_PROVIDER_CONFIG } from '../src/index.js';
 import forwardFixWorker from '../src/forward-fix.js';
-import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_READ_TOOLS, LEARNING_WRITE_TOOLS, MCP_MAX_REQUEST_BODY_BYTES, READ_TOOLS, RESOURCE, REVIEW_MAX_REQUEST_BODY_BYTES,
+import learningOnlyWorker from '../src/learning-only.js';
+import { FULL_WORKER, handleMcpRequest, ISSUER, KNOWN_SCOPES, LEARNING_ONLY, LEARNING_READ_TOOLS, LEARNING_WRITE_SCOPE, LEARNING_WRITE_TOOLS, MCP_MAX_REQUEST_BODY_BYTES, READ_TOOLS, RESOURCE, REVIEW_MAX_REQUEST_BODY_BYTES,
   REVIEW_READ_TOOLS, REVIEW_TOOLS_HIDDEN, REVIEW_WRITE_SCOPE, REVIEW_WRITE_TOOLS, WRITE_TOOLS, requestBodyLimit } from '../src/mcp.js';
 import { FORWARD_FIX_ENTRY, FORWARD_FIX_MESSAGE, redacted, wranglerArgs } from '../scripts/deploy.mjs';
 
@@ -360,4 +362,87 @@ test('deploy: --forward-fix only adds the forward-fix entry point and its versio
   for (const value of Object.values(vars)) assert.ok(!printed.includes(value), 'value redacted');
   // The forward-fix needs no binding of its own: the same five vars, the same gate.
   assert.equal(wranglerArgs(vars, { forwardFix: true }).filter(arg => arg === '--var').length, 5);
+});
+
+// ── the learning-only Worker (TASK-099) ─────────────────────────────────────
+
+const LEARNING_ONLY_TOOL_NAMES = [
+  'get_brain_dump', 'get_today', 'get_plan', 'get_item', 'get_intelligence',
+  'brain_dump_add', 'plan_create', 'plan_set_completion', 'plan_edit', 'plan_move', 'plan_delete',
+  'get_learning', 'get_learning_session', 'learning_plan_upsert', 'learning_session_prepare', 'learning_session_record_outcome',
+];
+const HIDDEN_REVIEW_TOOLS = ['execution_review_save', 'execution_review_correct', 'get_execution_review', 'get_execution_reviews', 'get_task_review_history'];
+/** A grant from the full Worker or after the release reconnect: both step-up scopes. */
+const RECONNECTED_SCOPES = [...STEP7_SCOPES, LEARNING_WRITE_SCOPE];
+
+test('learning-only tools/list is exactly these 16 tools, each defined byte for byte as on the full Worker', async t => {
+  const b = bridge(t, learningOnlyWorker);
+  const { tokens } = await b.connect(RECONNECTED_SCOPES);
+  const tools = await b.list(tokens.access_token);
+  assert.deepEqual(tools.map(tool => tool.name), LEARNING_ONLY_TOOL_NAMES);
+  assert.equal(sha256(tools.slice(0, 11)), EXISTING_TOOLS_SHA256, 'existing tool definitions changed');
+  t.mock.restoreAll();
+  const full = bridge(t, fullWorker);
+  const fullTools = await full.list((await full.connect(RECONNECTED_SCOPES)).tokens.access_token);
+  assert.equal(fullTools.length, 21);
+  assert.deepEqual(tools, fullTools.filter(tool => !HIDDEN_REVIEW_TOOLS.includes(tool.name)));
+});
+
+test('no review tool is callable on the learning-only Worker: each answers exactly like an unknown tool, before the backend', async t => {
+  assert.deepEqual([...HIDDEN_REVIEW_TOOLS].sort(), [...REVIEW_TOOL_NAMES].sort());
+  const b = bridge(t, learningOnlyWorker);
+  const { tokens } = await b.connect(RECONNECTED_SCOPES);
+  const normalize = (answer, name) => JSON.parse(JSON.stringify(answer).replaceAll(name, '<tool>'));
+  const unknown = normalize(await b.call(tokens.access_token, 'no_such_tool', {}), 'no_such_tool');
+  const args = { date: DATE, actionId: actionId(), capturedAt: CAPTURED };
+  for (const name of HIDDEN_REVIEW_TOOLS) assert.deepEqual(normalize(await b.call(tokens.access_token, name, args), name), unknown, name);
+  // The learning tools are known: the same arguments fail their schema instead.
+  for (const name of LEARNING_TOOL_NAMES) assert.notDeepEqual(normalize(await b.call(tokens.access_token, name, { ...args, extra: 1 }), name), unknown, name);
+  assert.equal(b.backend.length, 0);
+});
+
+test('learning-only keeps the scopes: OAuth config is the full Worker\'s, and grants holding review.write keep working and refresh', async t => {
+  const captured = {};
+  for (const [name, variant] of [['full', FULL_WORKER], ['learning-only', LEARNING_ONLY]]) {
+    createOAuthWorker(class { constructor(options) { captured[name] = options; } }, variant);
+  }
+  const { apiHandler: _fullApi, defaultHandler: fullDefault, ...fullConfig } = captured.full;
+  const { apiHandler: _api, defaultHandler, ...config } = captured['learning-only'];
+  assert.deepEqual(config, fullConfig);
+  assert.equal(defaultHandler.fetch, fullDefault.fetch, 'the same /authorize handler');
+  for (const scopes of [STEP7_SCOPES, RECONNECTED_SCOPES, [READ], [READ, BRAIN_DUMP_WRITE, PLAN_WRITE, REVIEW_WRITE, LEARNING_WRITE_SCOPE, 'offline_access']]) {
+    const b = bridge(t, learningOnlyWorker);
+    const { tokens } = await b.connect(scopes);
+    const refreshed = await b.refresh(tokens);
+    assert.deepEqual(refreshed.scope.split(' ').sort(), [...scopes].sort());
+    assertSuccess(await b.call(refreshed.access_token, 'get_today', {}), 'get_today');
+    t.mock.restoreAll();
+  }
+});
+
+test('all 11 existing tools succeed on the learning-only Worker, signing the same scopes as on the full Worker', async t => {
+  const signed = {};
+  for (const [name, worker] of [['full', fullWorker], ['learning-only', learningOnlyWorker]]) {
+    const b = bridge(t, worker);
+    const { tokens } = await b.connect([READ, BRAIN_DUMP_WRITE, PLAN_WRITE, REVIEW_WRITE, LEARNING_WRITE_SCOPE]);
+    const calls = EXISTING_CALLS();
+    for (const tool of EXISTING_TOOL_NAMES) assertSuccess(await b.call(tokens.access_token, tool, calls[tool]), tool);
+    signed[name] = b.backend;
+    t.mock.restoreAll();
+  }
+  assert.equal(signed['learning-only'].length, 11);
+  assert.deepEqual(signed['learning-only'], signed.full);
+});
+
+test('learning-only: no review tool call gets the 60 KiB body cap; only the three learning writes keep theirs', async () => {
+  assert.deepEqual(LEARNING_ONLY, { reviewTools: false, learningTools: true });
+  const request = name => new Request('https://localhost/mcp', { method: 'POST',
+    headers: { Host: 'localhost', Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: { pad: 'x'.repeat(20_000) } } }) });
+  for (const name of [...HIDDEN_REVIEW_TOOLS, ...EXISTING_TOOL_NAMES, ...Object.keys(LEARNING_READ_TOOLS), 'no_such_tool']) {
+    assert.equal(await requestBodyLimit(request(name), LEARNING_ONLY), MCP_MAX_REQUEST_BODY_BYTES, name);
+  }
+  for (const name of HIDDEN_REVIEW_TOOLS) assert.equal((await handleMcpRequest(request(name), {}, {}, {}, LEARNING_ONLY)).status, 413, name);
+  // TASK-089: one learning session may be 40 KiB, so these writes need the larger cap on every Worker that offers them.
+  for (const name of Object.keys(LEARNING_WRITE_TOOLS)) assert.equal(await requestBodyLimit(request(name), LEARNING_ONLY), REVIEW_MAX_REQUEST_BODY_BYTES, name);
 });

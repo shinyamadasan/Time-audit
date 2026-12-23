@@ -1972,3 +1972,21 @@ networks, and (c) word every result so that a model neither reports a false succ
 2. The panel is hidden during the Focus break. Time tracked on the task with the ordinary timer after a part began counts for that part. When every part is used up, Resume offers the current part again.
 3. A session longer than 240 minutes gets a 240-minute Focus run.
 4. Finishing a run does not tick the Learning Plan step or record an outcome (L4).
+
+## 70. Execution Review stays off; the learning tools ship in their own Worker variant, and no deploy has a default (TASK-099, December 23, 2026)
+
+**Context.** The learning tools and the Execution Review tools are on `main` together. The Worker had two variants: everything on (21 tools), or both off (11). A bare `--confirm` deployed the first. **Owner decision, 2026-12-23: release learning, keep Execution Review off.** Two ways of losing live settings were also found: a Function deploy with the Firebase CLI asks for every setting again and can blank them, and a Worker deploy without `CHRONASENSE_SECOND_SUBJECT` succeeds and removes the second user's access.
+
+**Decision.**
+- **A third variant, `LEARNING_ONLY`** (`src/learning-only.js`, 16 tools). It uses the existing switch; no tool, scope or OAuth code changed. `chronasense:review.write` stays known, so no grant breaks. The permission page may mention it, without effect.
+- **Every Worker deploy names its variant:** `--learning-only`, `--forward-fix` or `--full`. None is the default, and two together are refused. A bare run only checks the settings file.
+- **No variant deploys without the second subject.** The plan is refused too, so it shows before the deploy. The Worker code still treats the subject as optional. Removing that user on purpose now needs a reviewed change to the script.
+- **The Function is deployed only by a gcloud source-only update,** with the live settings compared by hash before and after (`docs/LEARNING_RELEASE_RUNBOOK.md`). Its Execution Review code goes live unused: only a request signed by the Worker reaches it, and no released Worker sends one.
+- **Worker rollback depends on the reconnect:** the old version before it, `--forward-fix` after it. An old Worker refuses every call of a grant with a scope it does not know (#60).
+
+**How to turn Execution Review on later.** A new, explicit owner decision, recorded here. Then `docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md`: its preconditions, `npm run deploy -- --full --confirm`, and a reconnect if the connection does not hold `chronasense:review.write` yet. Off again, keeping learning: `npm run deploy -- --learning-only --confirm`. Saved reviews are permanent either way.
+
+**Alternatives rejected.**
+- Removing the review code from the Function: it means editing reviewed security code to take out something nothing can reach.
+- Hiding `chronasense:review.write` in this variant: a grant that holds it would then fail on every tool.
+- Making learning-only the default: a default is what made the old command ambiguous.
