@@ -6285,6 +6285,10 @@ before (main 1f325a1) and after, same probes:
 - Above Focus, each takes the keyboard and a click: crash recovery, sign-in, check-in, log past, focus blocker, week share, partner view, Undo notice,
   Plan tomorrow, dialogs inside and outside My Day, the notice's own button.
 - Control: without the pointer rule the tapped text field case fails.
+- First hosted run (51445889033, a31be56) failed: both "run by keyboard" cases said "Open focus" was not in view after Hide. Cause: the test. The
+  button lands on the top edge of the window and rounding leaves it a fraction of a pixel past it (measured -0.36 px with the page shifted by 0.2 px), and
+  "in view" allowed 0 px. It now allows 1 px, as the notice check beside it does. With that shift the old check fails and the new one passes, both cases.
+  No served file changed.
 - `npm test`: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches. Pins recomputed with D:/t/pins.mjs.
 - Neighbouring specs locally: 42 failures, all in scripts/ci-known-failures.json (list unchanged).
 - Existing race, left alone: the tapped-heading cases of learning-my-day-focus.spec.js can meet a real save between two readings: 1 of 56 here, 2 of 56 on main.

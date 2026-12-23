@@ -124,12 +124,13 @@ const toBreak = async page => {
   await drain(page);
   await page.waitForFunction(() => pomodoroPhase === 'break');
 };
-/** Where the keyboard is: in Focus, on the notice, on My Day, or on neither (the browser's own controls come between the last and the first). */
+/** Where the keyboard is: in Focus, on the notice, on My Day, or on neither (the browser's own controls come between the last and the first).
+ *  A control that lands on the edge of the window can be a fraction of a pixel past it, so "in view" allows 1 px, as "clear" does. */
 const keyboard = page => page.evaluate(() => {
   const at = document.activeElement, box = at.getBoundingClientRect(), notice = document.getElementById('status-dock').getBoundingClientRect();
   return { on: at === document.body ? 'none' : at.closest('#focus-overlay') ? 'focus' : at.closest('#status-dock') ? 'notice' : at.closest('#desktop-layout, .nav') ? 'my-day' : `other: ${at.id || at.className}`,
     name: (at.getAttribute('aria-label') || at.textContent).trim().replace(/\s+/g, ' ').slice(0, 40), shown: getComputedStyle(at).visibility === 'visible',
-    inView: box.top >= 0 && box.bottom <= innerHeight, clear: box.bottom <= notice.top + 1 || box.top >= notice.bottom || !notice.height };
+    inView: box.top >= -1 && box.bottom <= innerHeight + 1, clear: box.bottom <= notice.top + 1 || box.top >= notice.bottom || !notice.height };
 });
 const inFocus = page => expect.poll(async () => (await keyboard(page)).on, { message: 'the keyboard is in Focus' }).toBe('focus');
 const onMyDay = async (page, name) => {
