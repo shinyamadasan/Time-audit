@@ -7558,4 +7558,17 @@ changed (tests and CI lists only):
   - scripts/ci-known-failures.json: "repeat logging stays intentional and separate from Away" removed (226 -> 225); it now blocks CI.
 unchanged: app files, playwright config, timeouts, every existing assertion. No skip or retry.
 tests: see TEST_REPORT.md "TASK-094". No merge, deployment, production or real account.
+
+## TASK-096 · 2026-12-23 · Learning-sync 'Error disconnect' flake (built by Claude)
+root cause: a race in the test. The case went offline as soon as device B showed A's session. The server can tell B before A has the
+  answer to its own transaction. Going offline in that gap makes the Firebase SDK end A's sent transaction with 'disconnect', because it
+  cannot know the outcome (`cancelSentTransactions_`, @firebase/database). The bridge rightly reports that, and the case expects no warnings.
+changed (learning-sync-emulator.test.js only):
+  - The session case waits until neither device has an unanswered transaction, then goes offline. The test counts them at the SDK ref. The
+    assertion is unchanged: any warning, 'Error disconnect' included, fails the case.
+  - New: the same case with A's answers 250 ms late (fails without the wait); a real `permission_denied` still fails the case; a
+    connection lost mid-upload is still reported, the edit stays on the device and arrives after reconnecting.
+unchanged: app files, rules, release pins, helpers, timeouts. No skip, retry or message filter.
+not a sync bug: after such a cut the app uploads again on reconnect (`pushAllLocal`, called by storage.js).
+tests: see TEST_REPORT.md "TASK-096". No merge, deployment, production or real account.
 → status `review`.

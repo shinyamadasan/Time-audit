@@ -6096,3 +6096,17 @@ local suites:
   separate output folders gave judge PASS, 1,119 ran, 0 outside the baseline.
 not proven: why the MV3 case fails; load is likely. Not covered: a Stop pressed while a ping is still in flight (TASK-093).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task094/BUILD_EVIDENCE.md
+
+## TASK-096 · 2026-12-23 · Learning-sync 'Error disconnect' flake
+tested code: aab2194 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51291203654 (workflow_dispatch) on aab2194: success, 16/16 jobs, first attempt.
+- The original case and the three new ones pass. Release pins match without a change.
+local, whole learning-sync-emulator.test.js against the real SDK, rules and emulator:
+- Before (193cd09): 32 runs, 3 failed, each with '[learning-sync] sessions: Error disconnect' on device A.
+- After: 60 runs, 60 passed, 0 skipped (six at a time).
+- Race repro (A's answers 250 ms late) with only the wait removed: 20 runs, 20 failed with that same warning.
+- `npm test`, all 114 commands in a pool: 2,969 tests, 2,968 passed, 1 skipped, 0 failed. Rules builder, functions-shared and www/
+  parity match.
+untested: browser suites locally (no app file changed; they ran hosted), production, physical devices. origin/main moved to ff0250d
+  during the work; the branch is not rebased onto it.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task096/BUILD_EVIDENCE.md
