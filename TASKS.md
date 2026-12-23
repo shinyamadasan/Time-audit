@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-104 - A partner's last plan stays visible after midnight until the next one
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-104 (owner approved 2026-12-23).
 priority: P1

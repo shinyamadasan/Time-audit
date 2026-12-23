@@ -1990,3 +1990,25 @@ networks, and (c) word every result so that a model neither reports a false succ
 - Removing the review code from the Function: it means editing reviewed security code to take out something nothing can reach.
 - Hiding `chronasense:review.write` in this variant: a grant that holds it would then fail on every tool.
 - Making learning-only the default: a default is what made the old command ambiguous.
+
+## 72. A partner's last plan stays after midnight, as its own state, until noon or the next plan (TASK-104, December 23, 2026)
+
+**Context.** The partner card showed tasks only while their date was the publisher's current day. Both people are awake at night and plan around 05:00 to 11:00, so the card emptied in the middle of their waking day. **Owner decision, 2026-12-23:** keep the previous day's plan, labelled with its day. (#71 is used by TASK-102.)
+
+**Decision.**
+- **A separate state, `previous`, never `ready`.** A reader of today's plan cannot take the old one for it by mistake. Only the partner card reads this state.
+- **The publisher's clock decides.** Kept from their midnight until their wall clock says 12:00. "The day before" is calendar arithmetic, so 23 and 25 hour days are right. The viewer's timezone is not used.
+- **The newest valid plan decides, from either source.** A plan update is newer than the app publish it is bound to (TASK-067, `basedOn`). An empty plan counts: for the new day it replaces the old one, and for the previous day it never lets older rows back.
+- **Sharing fails closed.** If the app publish beside a plan update does not share the list, the previous day is not kept.
+- **Rows say Done or Planned, and there is no completion count.** What was "In progress" yesterday is not progress now.
+- **Derived on every read, stored nowhere.** The card already re-checks every two seconds, so midnight and noon need no timer.
+- **The update's own gate is reused, not copied.** `isPlanUpdateCurrent` is asked with the day question taken out, so `partner-plan-update-model.js` and its Functions mirror did not change.
+
+**Known limits.**
+1. When the partner opens or uses their app after midnight, it publishes the new day, usually with an empty list. That replaces the kept plan at once, as the task asks. `/shared` holds one app publish, so the viewer has nothing older to show.
+2. Someone who plans after noon sees "no current-day shared update" from noon until then.
+
+**Alternatives rejected.**
+- Return `ready` with a flag: any reader that ignores the flag would show yesterday as today.
+- Keep a copy on the viewer's device: it would outlive a withdrawn permission.
+- Keep it for a fixed 12 hours: wrong on daylight-saving days.
