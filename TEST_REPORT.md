@@ -6037,3 +6037,22 @@ local:
 untested: production, live rules, deployed Functions, physical devices. That a PATCH needs no read is proven on the emulator only.
   Coverage not measured.
 evidence: D:/ChronaSenseQualificationEvidence/20261222-task091/BUILD_EVIDENCE.md
+
+## TASK-094 · 2026-12-23 · Clock-then-act cases, known-failure entry, MF6 ping-first
+tested code: 2f0c8d2 (the commit after it changes only CHANGELOG, TEST_REPORT and TASKS status).
+hosted: CI run 51268607219 (workflow_dispatch) on 2f0c8d2: success, 16/16 jobs, first attempt. Mandatory 833/833, startup 7/7, acceptance 18/18,
+  packaged 62/62, wider 1,119 with 0 outside the baseline.
+repeats on the final code, 0 failures: focus-authority, closure focus-skip, timeout-diagnostics and staged prior-Undo 60/60 each (30 per account);
+  packaged Break end 120/120 (web and Android bytes); MF6 existing and ping-first 30/30 each; repeat logging 30/30.
+control: the old cases with a 1.5 s wait after the clock change fail 12/12 at the listed action.
+found while repeating: closure focus-skip still failed 2 of 18 after the listed line was fixed. The app had correctly ended the Break at its own
+  end before the test pressed Skip. Fixed the same way; repeats restarted from zero.
+gate: with "Same as last" broken, the old known-failure list passes the judge and the new list fails it.
+mutation: a cancel that takes any held command is caught by the new MF6 case.
+local suites:
+- Mandatory judge PASS, 833/833, first run. `npm test` commands in a pool: 2,969 tests, 2,968 passed, 1 skipped, 0 failed. Lint 0 errors.
+- Wider: the judge failed twice on accounting-extension-mv3 "actual MV3 stop and upgrade ..." (alice and bob), the intermittent case recorded in
+  TASK-074 and TASK-078; nothing it loads changed here. It then passed 10/10 without other runs of mine beside it, and a full rerun of shard 1 with
+  separate output folders gave judge PASS, 1,119 ran, 0 outside the baseline.
+not proven: why the MV3 case fails; load is likely. Not covered: a Stop pressed while a ping is still in flight (TASK-093).
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task094/BUILD_EVIDENCE.md
