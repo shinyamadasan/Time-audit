@@ -5456,6 +5456,37 @@ constraints:
 verification:
   repro test; screenshots; npm test; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task098/BUILD_EVIDENCE.md
 
+### TASK-097 - MV3 extension "actual stop and upgrade" test is reliable under load
+status: approved
+review: round 2 APPROVE WITH NITS 2026-12-23 (claude2, head 5274016), held for the owner to merge. REVIEW.md "Review TASK-097 round 2".
+rework: (done in round 2) Claude review 2026-12-23, CHANGES REQUIRED. Must-fix items 1-5 in REVIEW.md "Review TASK-097". CI is no longer a blocker: run 51377309149 passed 16/16 on
+  attempt 2; attempt 1 failed only on learning-my-day-focus.spec.js:214, handled in TASK-098.
+owner: implementer allocated at dispatch; independent review by a different account/session (Claude)
+source: BQ-097 (owner approved 2026-12-23, "As long as there are no fragile parts. Go ahead").
+priority: P3 (release-gate reliability)
+depends-on: none. Branch task-097-mv3-flake from origin/main (33646c7).
+context:
+  tests/accounting-extension-mv3.spec.js "actual MV3 stop and upgrade" fails under CPU load at the same steps
+  (outbox still empty after 5 s, or the 60 s limit): main 19/32 with four copies in parallel; quiet 10/10. Hosted
+  first attempts failed in TASK-074 and TASK-078. Cause inside the test not yet investigated.
+files:
+  tests/accounting-extension-mv3.spec.js and its helpers; the extension (extension/ or equivalent) ONLY if the root
+  cause is a real extension bug — then report and stop before changing it (red zone: accounting/stop path);
+  CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  Find the root cause with evidence, then make the case deterministic under load without weakening what it proves.
+acceptance:
+  - [ ] Root cause shown (trace, injected delay or load repro), stated in CHANGELOG.
+  - [ ] The case waits on real conditions (outbox write, service-worker state, upgrade event), not longer sleeps.
+  - [ ] Under the same load (4 parallel copies), ≥30/30 pass with the fix; the load repro fails without it.
+  - [ ] Its assertions are unchanged or stronger; MANDATORY_COUNT / WIDER_COUNT unchanged unless deliberately documented.
+  - [ ] npm test green; hosted CI 16/16 (gh workflow run CI --ref task-097-mv3-flake).
+constraints:
+  - Never weaken tests: no skip/fixme/retries, no timeout-only change, no known-failure list entry.
+  - No app/extension change without stopping to report first. No deploy, no rules change.
+verification:
+  load repro + repeated runs; npm test; hosted CI. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task097/BUILD_EVIDENCE.md
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

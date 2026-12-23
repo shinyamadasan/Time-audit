@@ -6208,3 +6208,24 @@ hosted: CI run and result in the evidence file.
 untested: Safari, Firefox, physical phones, screen readers, production, real accounts. PC mouse click (same rule, no case of its own).
 noticed, not changed: after Start, the keyboard position is still in My Day behind the Focus screen, so Tab goes through My Day first (same on 780c932).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task098/BUILD_EVIDENCE.md ("Round 2") and round2/
+
+## TASK-097 · 2026-12-23
+suite: npm test (exit 0), Playwright accounting-extension-mv3 actual MV3 stop and upgrade, hosted CI 51377309149
+result: 6200 ms offline delay reproduced 8/8 failures before the fix. Intermediate load checks passed 25/32 and 31/32. Final four parallel processes passed 32/32 normally and 32/32 with the delay, zero retries. git diff --check passed. Hosted CI 51377309149 on 1f52fd5 passed both actual MV3 cases but finished 13/16. Wider shard 2 failed learning-my-day-focus.spec.js (PC keyboard position at 100% text, Do25 min), blocking both aggregate gates. Outside TASK-097 scope. Claude to triage before review.
+untested: local historical fixture unavailable (73739e9). Both historical cases failed hosted on the same missing commit and are already listed baseline failures. Coverage not measured. Evidence D:/ChronaSenseQualificationEvidence/20261223-task097/BUILD_EVIDENCE.md
+
+## TASK-097 round 2 · 2026-12-23
+suite: tests/accounting-extension-mv3.spec.js "actual MV3 stop and upgrade" on Windows, four workers, no retries; npm test; hosted CI
+result:
+  - With the fix: 120/120, then 200/200 (320 in a row, 0 failures). Smoke run before a small matching fix: 4/4.
+  - Control, old `process.kill(pid, 0)` check, instrumented copy that stops after the crash replay: 3 of 200 did not replay
+    (1 showed `LOCK: Access denied`, 2 showed no error text). One case, possibly one of the
+    same three, also hit the 120 s limit.
+  - Codex's uncommitted round 2 version: 87 passed, 17 failed. Its 60 s waits were real slow exits: in the same cases a normal
+    browser close before the kill took 10-42 s while other agents were running load on this PC.
+  - Nine deliberate extension breakages plus the review's m3b: every one that changes behaviour is caught; the ones that used
+    to hang now name the missing step. m3 and m7 change nothing and pass, as in the review.
+  - npm test: all 114 commands exit 0 (three at a time): 3003 passed, 0 failed, 1 skipped.
+  - Hosted CI 51414355916 on 47fb1af: 16/16 on the first attempt.
+untested: the lock error on Linux; a normal desktop Chrome or Edge; teardown longer than 60 s, which fails with a named error.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task097-r2-claude1/BUILD_EVIDENCE.md

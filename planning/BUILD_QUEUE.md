@@ -38,6 +38,10 @@
 - source: TASK-095 recheck nit 1 (D:/ChronaSenseQualificationEvidence/20261223-recheck-095/REVIEW_EVIDENCE.md, H1 sev 2) · priority: P3 (usability) · approved: 2026-12-23 (owner, "go ahead" on recommendations)
 - build: → TASK-098.
 
+### BQ-097 — accounting-extension-mv3 "actual MV3 stop and upgrade" load flake
+- source: TASK-094 review (D:/ChronaSenseQualificationEvidence/20261223-review-094/REVIEW_EVIDENCE.md: main 19/32 failed under load; hosted first-attempt failures in TASK-074/078) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "go ahead" on recommendations)
+- build: → TASK-097.
+
 ### BQ-096 — Learning-sync emulator 'Error disconnect' flake
 - source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")
 - build: → TASK-096.

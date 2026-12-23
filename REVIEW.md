@@ -2738,3 +2738,84 @@ On PC, click a heading and then press an arrow key or Shift: the browser then co
 Safari, Firefox, physical phones, on-screen keyboards, screen readers, production, a real account. Mandatory and wider suites ran hosted only.
 
 **Gate: `approved`, held for the owner** (focus-mode.js). Not merged or deployed. Recompute the pins if main moves before the merge.
+
+## Review TASK-097 - CHANGES REQUIRED (MV3 "actual stop and upgrade" test under load)
+
+Reviewer: claude1, independent of the builder (Codex). Head ae3d37e, tested code 1f52fd5, main 33646c7.
+Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-097/REVIEW_EVIDENCE.md
+
+The first cause is right and fixed: with a delayed offline reply, main's test fails 8/8 and the new one passes. The test is also stronger: it catches an
+extension that does not replay after a crash, which main's test misses. But it still hangs after the simulated crash: **31/32** for the unmodified spec
+under load, and 76/80 for an instrumented copy with the same waits. Passing runs take about 35 s or less; the failure used all 120 s.
+
+### Must fix
+1. **Wait for the killed browser to be gone.** "disconnected" fires while 4 to 6 of its child processes still run. Relaunching then can leave the worker
+   never started. Before relaunching, wait, with a limit, until every process id already returned by getProcessInfo has exited (0 of 184 runs with this wait
+   had that failure; 3 of 80 without it did).
+2. **Find the cause of the storage error, and stop if it is the extension.** Even with that wait, 9 of 184 runs hung: the extension gets
+   `LOCK: Access denied` from its storage at startup and stays paused, because `trackingFault` in background.js is never cleared. Find out who holds the
+   lock. If only an extension change can fix it, set this task `blocked` and report; do not retry around it in the test.
+3. **Remove the blank tab and its comment.** Extra tabs woke none of the stuck workers, so "crash restore can leave the worker dormant" is not the cause.
+4. **Give each new wait a limit and a named error.** The replies and the disconnect are bare promises, so a failure prints only "Test timeout" with no
+   line. That hid this problem.
+5. **Correct the CHANGELOG cause, and prove it with at least 100 runs under load, 0 failures.** At a 2 to 5% failure rate, 32 runs often pass by luck.
+
+### Checked
+- No assertion removed; no skips, retries or known-failure entries; MANDATORY_COUNT 833 and WIDER_COUNT 1158 unchanged; no app or extension change.
+- All 8 breakages that change behaviour were caught. npm test: 3003 passed, 0 failed, 1 skipped. Hosted CI 51377309149: 16/16 on attempt 2.
+
+### For the owner (not part of this fix)
+If the browser crashes and is reopened at once, the extension may stay off or paused until a later restart; time in that period would not be recorded. Time
+already saved is kept. Seen only in automated browsers under heavy load (7 of 193 immediate restarts), never in a normal Chrome window, which was not
+tested. Recommend a separate task so the extension retries after a storage error at startup.
+
+### Not verified
+Who holds the lock; a normal desktop Chrome or Edge; the storage error on Linux CI.
+
+**Gate: back to `codex`.** Not merged or deployed.
+
+## Review TASK-097 round 2 - APPROVE WITH NITS (MV3 "actual stop and upgrade" test under load)
+
+Reviewer: claude2, built neither round. Head 5274016, tested code 47fb1af (the later commit is records only), main 33646c7.
+Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-097-r2/REVIEW_EVIDENCE.md
+
+All five round 1 must-fix items are done. **120/120** passed under load (four workers, no retries, slowest 32.8 s). An earlier start of that run failed 120/120
+through my own setup error, before any browser started; it says nothing about the test.
+
+### Must fix
+None.
+
+### Checked
+- **Cause.** Supported. In the builder's 200 control cases, the 3 failures are the 3 in which the killed browser held the lock longest after the new worker was
+  found. Planting the same lock in the real test makes it fail: 0.4 s passes, 3 s gives `LOCK: Access denied`, 8 s and 15 s give another storage error.
+- **The wait.** Holds real handles, opened before the kill. It matched none of five look-alike profiles, covered children started after the scan, and left no
+  helper process behind. It never kills anything; the only kill is this test's own browser PID, as on main.
+- **Product faults still fail the test.** 13 breakages caught, including a wiped outbox, a duplicate entry, a write accepted on a 503 and a storage error after
+  the crash. The two that change nothing pass.
+- **Assertions.** None removed. No skips, retries, relaunch loops or known-failure entries; .github, scripts and browser-extension have no diff.
+- npm test: 3003 passed, 0 failed, 1 skipped. Hosted CI 51414355916: 16/16 on the first attempt, both cases passed on Linux.
+
+### Nits (optional, none block the merge)
+1. CHANGELOG.md:7628: add that only one of the three failures showed the LOCK text, as TEST_REPORT.md says; for the other two the lock is likely, not proven.
+2. tests/accounting-extension-mv3.spec.js:75: on Linux and macOS a failing `ps` is read as "all exited", so the wait is skipped silently. Reject on error.
+3. Same file, line 59: after a parent has exited, its start time is missing and the age check always passes. An unrelated Chrome process whose dead parent had
+   the same id could then be waited on. Very unlikely; the worst result is a named timeout.
+4. CHANGELOG.md:7635 "none removed or loosened": the badge check (line 270) now polls for up to 5 s instead of checking once. Reasonable, but say so.
+
+### For the owner (extension, not part of this task; both are already on main)
+1. **Tracking pauses after ordinary tab changes.** background.js:417 compares saved and re-read text, but Chrome returns the keys in a different order, so the
+   check always fails and tracking pauses until Chrome restarts the extension's worker. Reproduced on the unmodified extension with one tab, in Playwright's
+   Chromium 149. Not checked in an installed Chrome or Edge. Recommend a separate, urgent task: compare the values, not the text.
+2. **After a crash and quick reopen, tracking can stay paused.** Right as the builder described. A storage error at startup stays in `trackingFault`
+   (lines 23-30) and every tab event is ignored. It ends only when Chrome stops the worker, normally after about 30 s without events, and another event starts it.
+   Someone switching tabs often can stay paused. If the last heartbeat is over 5 minutes old, the gap is not recorded. If it is newer, the gap is added to
+   the site open before the crash. Saved entries are kept.
+   A retry is sound if it repeats only the first storage read in `init` (line 113), with a limit, before anything is changed: a prototype recovered in about 6 s
+   with one write. Do not just clear `trackingFault`. Other errors set it on purpose, and carrying on without `init` could overwrite the saved open session or
+   log time against the wrong start.
+
+### Not verified
+The lock error on Linux or macOS; a normal desktop Chrome or Edge; teardown longer than 60 s (fails with a named error); why round 1's worker sometimes never
+started (not seen again).
+
+**Gate: `approved`, held for the owner.** The change is test-only, but main is live production and only the owner merges. Not merged or deployed.

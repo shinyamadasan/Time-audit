@@ -5,7 +5,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
 import { computeClosure } from '../scripts/runtime-mirror.mjs';
 import { holdEvaluates } from './accounting-retained-action.js';
@@ -31,12 +31,102 @@ test.beforeAll(async () => {
   appUrl = `http://127.0.0.1:${appServer.address().port}/`;
 });
 test.afterAll(async () => { if (appServer) await new Promise(resolve => appServer.close(resolve)); emulator?.stop(); });
+// Every wait for an outside event ends with a named error instead of the bare test timeout.
+async function within(ms, what, promise) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`${typeof what === 'function' ? what() : what} (waited ${ms} ms)`)), ms);
+    })]);
+  } finally { clearTimeout(timer); }
+}
+// A killed browser keeps its extension-storage LOCK until its teardown finishes. process.kill(pid, 0) cannot see that: on
+// Windows it reports the process gone as soon as termination starts. A relaunch in between can fail with "LOCK: Access
+// denied", so wait for the real exit. Open the handles BEFORE the kill: the ids cannot be reused while they are held, and a
+// process that is being torn down can no longer be found by its command line. Only processes started with this test's own
+// --user-data-dir, and their children, are matched.
+const WATCH_PROFILE = `
+$ErrorActionPreference = 'Stop'
+$flag = '(?:^|\\s)' + [regex]::Escape($env:MV3_PROFILE_FLAG) + '(?:\\s|$)'
+$owned = @{}
+function Find-Owned {
+  $all = @(Get-CimInstance Win32_Process -Filter "Name='chrome.exe'")
+  $born = @{}; foreach ($p in $all) { $born[[int]$p.ProcessId] = $p.CreationDate }
+  $ids = @{}; foreach ($id in $owned.Keys) { $ids[[int]$id] = $true }
+  foreach ($p in $all) { if ($p.CommandLine -and $p.CommandLine.Replace('"', '') -match $flag) { $ids[[int]$p.ProcessId] = $true } }
+  do { $grew = $false
+    # Windows reuses parent ids, so a child must also be younger than its parent.
+    foreach ($p in $all) { if ($ids[[int]$p.ParentProcessId] -and -not $ids[[int]$p.ProcessId] -and $p.CreationDate -ge $born[[int]$p.ParentProcessId]) { $ids[[int]$p.ProcessId] = $true; $grew = $true } }
+  } while ($grew)
+  $fresh = 0
+  foreach ($id in $ids.Keys) { if (-not $owned.ContainsKey($id)) {
+    try { $process = [Diagnostics.Process]::GetProcessById($id); [void]$process.Handle; $owned[$id] = $process; $fresh++ } catch [ArgumentException], [InvalidOperationException] { }
+  } }
+  $fresh
+}
+[void](Find-Owned)
+[Console]::WriteLine('watching ' + ($owned.Keys -join ','))
+do { foreach ($id in @($owned.Keys)) { $owned[$id].WaitForExit(); [Console]::WriteLine("exited $id") } } while (Find-Owned)
+[Console]::WriteLine('all exited')
+`;
+async function watchProfileProcesses(profile) {
+  const flag = '--user-data-dir=' + profile;
+  if (process.platform !== 'win32') {
+    const ps = (...args) => new Promise(resolve => execFile('ps', args, { maxBuffer: 8 * 1024 * 1024 }, (_, stdout) => resolve(
+      stdout.trim().split('\n').filter(Boolean).map(line => line.trim().match(/^(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/)).filter(Boolean)
+        .map(([, id, parent, state, args]) => ({ id: Number(id), parent: Number(parent), state, args })))));
+    const owned = new Set();
+    // Zombies have already closed their files; everything else, including a process that lost its command line, still counts.
+    const running = async () => {
+      const all = (await ps('-axww', '-o', 'pid=,ppid=,stat=,args=')).filter(item => !item.state.startsWith('Z'));
+      for (const item of all) if (`${item.args} `.includes(`${flag} `)) owned.add(item.id);
+      for (let size = -1; size !== owned.size;) { size = owned.size; for (const item of all) if (owned.has(item.parent)) owned.add(item.id); }
+      return all.filter(item => owned.has(item.id)).map(item => item.id);
+    };
+    let left = await running();
+    return { pids: [...left], async exited(ms) {
+      const end = Date.now() + ms;
+      while ((left = await running()).length) {
+        if (Date.now() > end) throw new Error(`Killed Chromium did not exit: still running ${left.join(', ')} (waited ${ms} ms)`);
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    } };
+  }
+  const watcher = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WATCH_PROFILE],
+    { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, MV3_PROFILE_FLAG: flag } });
+  let output = '', errors = ''; const lines = () => output.split(/\r?\n/).slice(0, -1);
+  const line = test => new Promise((resolve, reject) => {
+    const look = () => { const found = lines().find(test); if (found) resolve(found); };
+    watcher.stdout.on('data', look); watcher.once('error', reject);
+    watcher.once('close', () => { look(); reject(new Error('Chromium process watcher stopped early: ' + errors)); }); look();
+  });
+  watcher.stdout.setEncoding('utf8').on('data', text => { output += text; }); watcher.stderr.setEncoding('utf8').on('data', text => { errors += text; });
+  const finished = line(text => text === 'all exited'); finished.catch(() => {});
+  try {
+    const first = await within(30000, 'Chromium process watcher did not start', line(text => text.startsWith('watching ')));
+    const pids = first.slice('watching '.length).split(',').filter(Boolean).map(Number);
+    return { pids, exited: async ms => {
+      try {
+        await within(ms, () => `Killed Chromium did not exit: still running ${pids.filter(id => !lines().includes('exited ' + id)).join(', ') || 'late child processes'}`, finished);
+      } finally { watcher.kill(); }
+    } };
+  } catch (error) { watcher.kill(); throw error; }
+}
 async function proofProxy(world) {
+  // Listen before launch. The worker can submit before Playwright attaches, and
+  // the transport can still be in flight when a default assertion would expire.
+  let nextReply;
+  function watchWrite() {
+    nextReply = Promise.withResolvers();
+    return nextReply.promise;
+  }
   const state = { offline: true, writes: [] };
   const server = http.createServer(async (request, response) => {
     try {
       let body = ''; for await (const chunk of request) body += chunk;
       if (['PUT', 'PATCH'].includes(request.method)) {
+        const reply = nextReply;
+        if (reply) response.once('finish', () => reply.resolve(response.statusCode));
         state.writes.push({ method: request.method, path: request.url.split('?')[0], bytes: body, etag: request.headers['if-match'] || null });
         if (state.offline) { response.writeHead(503, { 'content-type': 'application/json' }).end('{"error":"Injected local offline boundary"}'); return; }
       }
@@ -50,7 +140,7 @@ async function proofProxy(world) {
     } catch { response.writeHead(500).end('{"error":"Local proof transport failure"}'); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  return { ...state, state, server, base: `http://127.0.0.1:${server.address().port}` };
+  return { ...state, state, server, watchWrite, base: `http://127.0.0.1:${server.address().port}` };
 }
 function configure(directory, proxy, version, now) {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'browser-extension/manifest.json'), 'utf8'));
@@ -157,6 +247,8 @@ for (const uid of ['alice', 'bob']) {
     } finally { await context.close(); await new Promise(resolve => proxy.server.close(resolve)); }
   });
   test(`${uid}: actual MV3 stop and upgrade retain original pending bytes then app Delete Undo preserves one physical identity`, async ({}, info) => {
+    // Four persistent browser launches including crash recovery share this bound.
+    test.setTimeout(120000);
     const world = await emulator.fresh(rules); await world.seed(`rooms/uid_${uid}/settings/timezone`, 'America/Phoenix');
     const proxy = await proofProxy(world);
     const directory = fs.mkdtempSync(path.join(root, 'test-results/task039-mv3-')), extension = path.join(directory, 'extension');
@@ -164,16 +256,18 @@ for (const uid of ['alice', 'bob']) {
     const profile = path.join(directory, 'profile');
     let context = await launchProof(extension, profile, proxy);
     try {
-      let worker = await workerFor(context);
+      let worker = await within(30000, 'No extension worker after the first launch', workerFor(context));
       await worker.evaluate(async ({ uid, auth, start, end }) => chrome.storage.local.set({ uid, authToken: auth, lastHeartbeat: end,
         activeTab: { ownerUid: uid, domain: 'github.com', url: 'https://github.com/local-proof', title: 'Synthetic browser use', startedAt: start, sessionId: start } }), { uid, auth: token(uid), start: T0, end: END });
+      const offlineReply = proxy.watchWrite();
       // Relaunch the same isolated profile: command-line unpacked extensions do not reliably
       // survive runtime.reload in headless Chromium. This is an actual browser/worker process stop.
-      await context.close(); context = await launchProof(extension, profile, proxy); worker = await workerFor(context);
+      await context.close(); context = await launchProof(extension, profile, proxy); worker = await within(30000, 'No extension worker after the normal restart', workerFor(context));
+      expect(await within(30000, 'The extension sent no offline write after the normal restart', offlineReply)).toBe(503);
       await expect.poll(async () => (await outbox(worker, uid))?.queue[0]?.reason).toBe('server-status-503');
       const original = (await outbox(worker, uid)).queue[0];
       expect(original.entry).toMatchObject({ id: T0, tsStart: T0, ts: END, blockIntervalMin: 10 });
-      expect(await worker.evaluate(() => chrome.action.getBadgeText({}))).toBe('!');
+      await expect.poll(() => worker.evaluate(() => chrome.action.getBadgeText({}))).toBe('!');
       expect(await world.read(`rooms/uid_${uid}/entries`)).toBeNull();
       const browser = context.browser(), cdp = await browser.newBrowserCDPSession();
       const { processInfo } = await cdp.send('SystemInfo.getProcessInfo');
@@ -181,15 +275,25 @@ for (const uid of ['alice', 'bob']) {
       expect(browserProcess).toBeDefined(); expect(browserProcess.id).toBeGreaterThan(0); expect(browserProcess.id).not.toBe(process.pid);
       expect(path.resolve(profile).startsWith(path.join(root, 'test-results') + path.sep)).toBe(true);
       await info.attach('owned-browser-process-kill', { contentType: 'application/json', body: JSON.stringify({ profile, pid: browserProcess.id, method: 'SIGKILL of browser PID from this isolated browser CDP session' }) });
+      const watched = await watchProfileProcesses(profile);
+      expect(watched.pids).toContain(browserProcess.id);
+      const disconnected = new Promise(resolve => browser.once('disconnected', resolve));
       process.kill(browserProcess.id, 'SIGKILL');
-      await expect.poll(() => browser.isConnected()).toBe(false);
+      await within(30000, 'Playwright did not report the killed browser as disconnected', disconnected);
+      expect(browser.isConnected()).toBe(false);
+      await watched.exited(60000);
       await context.close().catch(() => {});
-      context = await launchProof(extension, profile, proxy); worker = await workerFor(context);
+      const replayReply = proxy.watchWrite();
+      context = await launchProof(extension, profile, proxy);
+      worker = await within(30000, 'No extension worker after the crash relaunch', workerFor(context));
+      expect(await within(30000, 'The extension did not replay its write after the crash relaunch', replayReply)).toBe(503);
       await expect.poll(async () => (await outbox(worker, uid))?.queue[0]?.reason).toBe('server-status-503');
       expect((await outbox(worker, uid)).queue[0].command).toEqual(original.command);
       await context.close();
+      const onlineReply = proxy.watchWrite();
       configure(extension, proxy, '1.1', END + 86400000); proxy.state.offline = false;
-      context = await launchProof(extension, profile, proxy); worker = await workerFor(context);
+      context = await launchProof(extension, profile, proxy); worker = await within(30000, 'No extension worker after the upgrade', workerFor(context));
+      expect(await within(30000, 'The upgraded extension did not send its kept write', onlineReply)).toBe(200);
       await expect.poll(async () => (await outbox(worker, uid))?.queue.length).toBe(0);
       expect(await worker.evaluate(() => chrome.runtime.getManifest().version)).toBe('1.1');
       const accepted = (await outbox(worker, uid)).history.find(item => item.id === original.id);
