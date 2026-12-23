@@ -2436,3 +2436,28 @@ records only); rules-only (3969b946 → 14031b8f), no functions/, workers/ or in
 - Merge TASK-090 first if both are ready (preferred, not required; docs-only conflict).
 
 **Gate: `approved` (red zone — RTDB rules, auth).** Held for the owner: merge + rules deploy.
+
+## TASK-093 review — CHANGES REQUIRED (2026-12-23, head 205c331 / code 6cd77d9)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; built by Codex). Report:
+D:/ChronaSenseQualificationEvidence/20261223-review-093/REVIEW_REPORT.md. The original fault is fixed (a frozen or
+moved-back wall clock no longer extends the wait). Focused 8/8 on head; 3 of 7 new tests fail on main; npm 2975/0
+(+1 skip); stale-command 150/150; cross-device 18/18; startup 7/7; pins recompute; Hard Rules intact; nothing weakened.
+
+### Must-fix
+- **M1 — a Stop can be logged hours late (regression).** `index.html:4665` and `:4667` (same in `www/index.html`). The
+  wait now checks only `performance.now()`, but the Stop is stamped with `Date.now()` afterwards; if the wall clock
+  jumps forward past 5 s during the wait, main refused the press and the head accepts it with no upper bound.
+  Reproduced in the real app: a simulated 8 h jump logged a 20-minute session as 8 h 20 min after a 0.6 s wait (main
+  refused and left the timer running). Plausible triggers: clock correction on reconnect; device sleep right after
+  Stop (`performance.now()` pauses during sleep outside Windows). The new test "even across a forward wall jump"
+  asserts this behaviour and must change. **Required:** refuse when EITHER clock passes 5 s (reviewer prototype
+  handled all nine clock cases; only that assertion failed). Tests for forward jump refusal plus the existing
+  back/frozen cases; re-pin; hosted CI 16/16.
+
+### Owner judgement
+- Press-instant vs settlement-time for Stop (with a normal clock a Stop can land up to 5 s late, same as main) —
+  ask the owner; not required for this task.
+
+Gate after recheck: `approved` (red zone — timer, accounting).
+

@@ -5274,7 +5274,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task092/BUILD_EVIDENCE.md
 
 ### TASK-093 - Press waits are bounded by elapsed time, not the wall clock
-status: review
+status: codex
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-093 (owner approved 2026-12-22, follow-up "Press-wait clock fix"), from the TASK-090 review.
 priority: P2 (time accuracy: a Stop can be recorded late; no lost time observed)
