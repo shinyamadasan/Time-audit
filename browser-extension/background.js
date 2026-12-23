@@ -100,6 +100,16 @@ const IDLE_THRESHOLD_SECONDS = 300;
 // an unobserved gap (idle, lock, sleep, a long-dead service worker) must not become
 // confirmed duration.
 let lastHeartbeat = Date.now();
+// The last time a session was closed for idle, lock or an unobserved gap. No entry is extended across it.
+let mergeFloor = 0;
+// Must stay below IDLE_THRESHOLD_SECONDS: the alarm renews the heartbeat, and a stopped worker woken by it would
+// otherwise find a heartbeat just past the threshold and drop the whole stay as an unobserved gap.
+const FLUSH_PERIOD_MINUTES = 4;
+// Creating an alarm restarts its countdown. Workers start far more often than the period, so keep a running one.
+async function ensureFlushAlarm() {
+  const running = await chrome.alarms.get('flush');
+  if (running?.periodInMinutes !== FLUSH_PERIOD_MINUTES) chrome.alarms.create('flush', { periodInMinutes: FLUSH_PERIOD_MINUTES });
+}
 
 // ── Startup ──
 // Called on install/update AND on every service worker restart (MV3 workers are killed after inactivity)
@@ -107,10 +117,25 @@ chrome.runtime.onStartup.addListener(() => transition(init));
 chrome.runtime.onInstalled.addListener(() => transition(init));
 transition(init); // also run immediately on every service worker start to restore uid/authToken
 
+// The first read of a new worker can fail for a few seconds (after a crash, the old browser still holds the
+// storage lock). Nothing has been read or changed yet, so asking again is safe. Only this read is retried: any
+// later failure, and a failure that outlasts these limits, still pauses tracking and shows its reason.
+const STARTUP_READ_TRIES = 20, STARTUP_READ_WAIT_MS = 1000, STARTUP_READ_LIMIT_MS = 25000;
+async function readAtStartup(keys) {
+  const began = performance.now();
+  for (let tries = 1; ; tries++) {
+    try { return await storageArea.get(keys); }
+    catch (error) {
+      if (tries >= STARTUP_READ_TRIES || performance.now() - began >= STARTUP_READ_LIMIT_MS) throw error;
+      await new Promise(resolve => setTimeout(resolve, STARTUP_READ_WAIT_MS));
+    }
+  }
+}
+
 async function init() {
   attachmentGeneration++;
   await authWrites;
-  const stored = await chrome.storage.local.get(['uid', 'authToken', 'customSites', 'removedSites', 'userTimezone', 'userTimezoneConfirmed', 'activeTab', 'lastSessionByDomain', 'lastHeartbeat', 'ta3-extension-device-id']);
+  const stored = await readAtStartup(['uid', 'authToken', 'customSites', 'removedSites', 'userTimezone', 'userTimezoneConfirmed', 'activeTab', 'lastSessionByDomain', 'lastHeartbeat', 'mergeFloor', 'ta3-extension-device-id']);
   extensionDeviceId = stored['ta3-extension-device-id'];
   if (extensionDeviceId == null) {
     extensionDeviceId = 'extdev_' + crypto.randomUUID().replaceAll('-', '');
@@ -122,7 +147,9 @@ async function init() {
   authToken    = stored.authToken    || null;
   userTimezone = stored.userTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   userTimezoneConfirmed = !!stored.userTimezoneConfirmed;
-  lastHeartbeat = stored.lastHeartbeat || Date.now();
+  // A saved session without any heartbeat (version 1.1 could leave one) has only its own start as proof of use.
+  lastHeartbeat = stored.lastHeartbeat || stored.activeTab?.startedAt || Date.now();
+  mergeFloor = stored.mergeFloor || 0;
   loadTrackedSites(stored.customSites || {}, stored.removedSites || []);
   // Old device-wide merge cursors have no account proof. Retain them; never adopt them as a base.
   lastSessionByDomain = uid ? (await storageArea.get([mergeSlot(uid)]))[mergeSlot(uid)] || {} : {};
@@ -160,13 +187,13 @@ async function init() {
       activeTab = null;
     } else {
       activeTab = stored.activeTab;
-      if (Date.now() - lastHeartbeat > IDLE_THRESHOLD_SECONDS * 1000) await closeSessionAtHeartbeat();
+      await closeIfUnobserved(Date.now());
     }
   }
 
   if (uid) {
     retryPending();
-    chrome.alarms.create('flush', { periodInMinutes: 5 });
+    ensureFlushAlarm();
     // Best-effort refresh so a timezone change made later in the web app eventually
     // reaches the extension without requiring an explicit sign-out/sign-in. Cheap
     // (one GET), fire-and-forget — never blocks startup or tracking.
@@ -180,7 +207,8 @@ async function init() {
         activeTab.title = tabs[0].title;
       } else {
         // Different site or no stored session — flush old and start fresh
-        switchTab(tabs[0].url, tabs[0].title);
+        const at = Date.now();
+        whenFocused(tabs[0], () => switchTab(tabs[0].url, tabs[0].title), () => transition(() => flushActiveTab(at)));
       }
     });
   }
@@ -196,15 +224,31 @@ function markHeartbeat() {
 // flush event (idle-state transition, periodic alarm finding idle, or a service-worker
 // restart after an unobserved gap). Never logs time past the heartbeat.
 async function closeSessionAtHeartbeat() {
-  if (!activeTab) return;
-  const endTs = Math.max(activeTab.startedAt, lastHeartbeat);
-  const durationMs = endTs - activeTab.startedAt;
-  const tab = activeTab;
-  if (durationMs >= MIN_SESSION_MS && trackedSites[tab.domain]) {
-    await logSession(tab.domain, tab.title, tab.sessionId, endTs, endTs - tab.sessionId);
+  if (activeTab) {
+    const endTs = Math.max(activeTab.startedAt, lastHeartbeat);
+    const tab = activeTab;
+    if (reachedMinimum(tab, endTs) && trackedSites[tab.domain]) {
+      await logSession(tab.domain, tab.title, tab.sessionId, endTs, endTs - tab.sessionId);
+    }
+    activeTab = null;
+    await chrome.storage.local.remove('activeTab');
   }
-  activeTab = null;
-  await chrome.storage.local.remove('activeTab');
+  mergeFloor = Date.now();
+  await storageArea.set({ mergeFloor });
+}
+
+// The same rule for a running worker as for a restarted one: a computer that slept while the worker was alive wakes
+// with no idle signal, only a heartbeat older than the threshold.
+async function closeIfUnobserved(at) {
+  if (!activeTab || at - lastHeartbeat <= IDLE_THRESHOLD_SECONDS * 1000) return false;
+  await closeSessionAtHeartbeat();
+  return true;
+}
+
+// The one-minute minimum is for the whole stay, not for the part since the last periodic flush: that part would
+// otherwise be cut from the end of a longer session. Nothing new since that flush means nothing to log.
+function reachedMinimum(tab, endTs) {
+  return endTs > tab.startedAt && endTs - tab.sessionId >= MIN_SESSION_MS;
 }
 
 // ── Tab listeners registered at top level so they survive service worker restarts ──
@@ -223,11 +267,7 @@ try {
   chrome.idle.onStateChanged.addListener((state) => transition(async () => {
     if (state === 'active') {
       markHeartbeat();
-      if (!activeTab) {
-        chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
-          if (tabs[0]) switchTab(tabs[0].url, tabs[0].title);
-        });
-      }
+      if (!activeTab) trackFocusedTab();
     } else {
       await closeSessionAtHeartbeat();
     }
@@ -374,21 +414,33 @@ async function refreshAuthToken() {
 
 // ── Tab tracking ──
 function startTracking() {
-  chrome.alarms.create('flush', { periodInMinutes: 5 });
+  ensureFlushAlarm();
   chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
     if (tabs[0]) switchTab(tabs[0].url, tabs[0].title);
   });
 }
 
+// Tabs also load, reload and switch in windows the user is not looking at, and the browser keeps a "last focused"
+// window while another program is in front. Only the focused window's tab is being used.
+function whenFocused(tab, use, otherwise = () => {}) {
+  chrome.windows.get(tab.windowId, (win) => (!chrome.runtime.lastError && win?.focused ? use : otherwise)());
+}
+
+function trackFocusedTab() {
+  chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabs) => {
+    if (tabs[0]) whenFocused(tabs[0], () => switchTab(tabs[0].url, tabs[0].title));
+  });
+}
+
 function onTabActivated(info) {
   chrome.tabs.get(info.tabId, (tab) => {
-    if (tab) switchTab(tab.url, tab.title);
+    if (tab) whenFocused(tab, () => switchTab(tab.url, tab.title));
   });
 }
 
 function onTabUpdated(tabId, changeInfo, tab) {
   if (changeInfo.status === 'complete' && tab.active) {
-    switchTab(tab.url, tab.title);
+    whenFocused(tab, () => switchTab(tab.url, tab.title));
   }
 }
 
@@ -403,29 +455,45 @@ function onFocusChanged(windowId) {
 }
 
 function switchTab(url, title) {
-  const at = Date.now();
-  return transition(async () => { await flushActiveTab(at); await recordStart(url, title, at); });
+  const observedAt = Date.now();
+  return transition(async () => {
+    await closeIfUnobserved(observedAt);
+    // Another page or tab of the same site: the stay goes on. Restarting it here would drop every part under a minute.
+    if (activeTab && activeTab.ownerUid === uid && activeTab.domain === getAnyDomain(url)) {
+      await saveActiveTab({ ...activeTab, url, title });
+      return;
+    }
+    const at = Math.max(observedAt, activeTab?.startedAt || 0); // a periodic flush may have run while this waited
+    await flushActiveTab(at); await recordStart(url, title, at);
+  });
+}
+
+async function saveActiveTab(tab) {
+  activeTab = tab;
+  await chrome.storage.local.set({ activeTab });
+  // Compare values, never JSON text: Chrome returns the keys of a stored object in sorted order.
+  const kept = (await storageArea.get(['activeTab'])).activeTab;
+  if (!kept || [...new Set([...Object.keys(tab), ...Object.keys(kept)])].some(key => kept[key] !== tab[key])) throw Error('Active session readback failed');
+  markHeartbeat();
 }
 
 async function recordStart(url, title, at = Date.now()) {
   if (!uid) return;
   const domain = getAnyDomain(url);
   if (!domain) { activeTab = null; await chrome.storage.local.remove('activeTab'); return; }
-  const now = at;
-  activeTab = { url, title, domain, startedAt: now, sessionId: now, ownerUid: uid };
-  await chrome.storage.local.set({ activeTab });
-  if (JSON.stringify((await storageArea.get(['activeTab'])).activeTab) !== JSON.stringify(activeTab)) throw Error('Active session readback failed');
-  markHeartbeat();
+  await saveActiveTab({ url, title, domain, startedAt: at, sessionId: at, ownerUid: uid });
 }
 
 async function flushActiveTab(at = Date.now()) {
-  if (!activeTab) return;
+  if (!activeTab || await closeIfUnobserved(at)) return;
   const now = at;
   const durationMs = now - activeTab.startedAt;
   const tab = activeTab;
-  if (durationMs >= MIN_SESSION_MS && trackedSites[tab.domain]) {
-    console.log('[Chronasense] flush:', tab.domain, Math.round(durationMs/1000)+'s → logging');
-    await logSession(tab.domain, tab.title, tab.sessionId, now, now - tab.sessionId);
+  if (trackedSites[tab.domain]) {
+    if (reachedMinimum(tab, now)) {
+      console.log('[Chronasense] flush:', tab.domain, Math.round((now - tab.sessionId)/1000)+'s → logging');
+      await logSession(tab.domain, tab.title, tab.sessionId, now, now - tab.sessionId);
+    }
   } else if (durationMs >= MIN_SESSION_MS) {
     maybeNotifyUnknown(tab.domain, durationMs);
   }
@@ -433,10 +501,10 @@ async function flushActiveTab(at = Date.now()) {
   await chrome.storage.local.remove('activeTab');
 }
 
-// Periodic 5-minute alarm for a still-open session. Time Truth V1: before trusting
+// Periodic alarm for a still-open session. Time Truth V1: before trusting
 // "now" as genuine continued use, reconfirm the user is actually active — this is the
 // one place a computer-sleep/long-AFK gap would otherwise silently bridge forward as
-// five more minutes of confirmed duration, repeated indefinitely.
+// a few more minutes of confirmed duration, repeated indefinitely.
 async function flushAndRestart() {
   if (!activeTab) return;
   let state = 'active';
@@ -445,10 +513,10 @@ async function flushAndRestart() {
     await closeSessionAtHeartbeat();
     return;
   }
+  if (await closeIfUnobserved(Date.now())) { trackFocusedTab(); return; }
   markHeartbeat();
   const now = Date.now();
-  const durationMs = now - activeTab.startedAt;
-  if (durationMs >= MIN_SESSION_MS && trackedSites[activeTab.domain]) {
+  if (reachedMinimum(activeTab, now) && trackedSites[activeTab.domain]) {
     await logSession(activeTab.domain, activeTab.title, activeTab.sessionId, now, now - activeTab.sessionId);
   }
   activeTab = { ...activeTab, startedAt: now };
@@ -499,10 +567,12 @@ async function logSession(domain, title, startTs, endTs, durationMs) {
   const appName = site.label || domain;
   const energy  = site.energy || 'waste';
 
-  // Merge with recent session for the same domain within the merge window
+  // Merge with recent session for the same domain within the merge window — but never across idle, or across
+  // time already logged to another site: the extended entry would count those minutes a second time.
   const last = lastSessionByDomain[domain];
   let entryStartTs = startTs;
-  if (last && (startTs - last.endTs) <= MERGE_WINDOW_MS) {
+  const loggedSince = last && Object.entries(lastSessionByDomain).some(([other, session]) => other !== domain && session.endTs > last.endTs);
+  if (last && (startTs - last.endTs) <= MERGE_WINDOW_MS && last.endTs >= mergeFloor && !loggedSince) {
     entryStartTs = last.startTs; // extend the existing entry
   }
 

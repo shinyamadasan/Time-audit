@@ -26,7 +26,7 @@ globalThis.chrome = {
   tabs: { query(_options, callback) { callback([]); }, onActivated: { addListener() {} }, onUpdated: { addListener() {} } },
   windows: { WINDOW_ID_NONE: -1, onFocusChanged: { addListener(callback) { focus = callback; } } },
   idle: { setDetectionInterval() {}, onStateChanged: { addListener() {} } },
-  alarms: { create() {}, onAlarm: { addListener() {} } }, notifications: { onButtonClicked: { addListener() {} } },
+  alarms: { create() {}, async get() {}, onAlarm: { addListener() {} } }, notifications: { onButtonClicked: { addListener() {} } },
 };
 globalThis.fetch = async url => { if (!String(url).includes('/settings/timezone.json')) throw Error('Unexpected external request'); return { json: async () => null }; };
 await import('../browser-extension/background.js');

@@ -49,6 +49,7 @@ function makeChromeMock({ now = 1_000_000_000_000, activeTabFixture = null, idle
     },
     alarms: {
       create: () => {},
+      get: async () => undefined,
       onAlarm: { addListener: (cb) => alarmListeners.push(cb) }
     },
     tabs: {
@@ -58,6 +59,7 @@ function makeChromeMock({ now = 1_000_000_000_000, activeTabFixture = null, idle
       onUpdated: { addListener: () => {} }
     },
     windows: {
+      get: (_id, cb) => cb({ focused: true }),
       onFocusChanged: { addListener: () => {} },
       WINDOW_ID_NONE: -1
     },
@@ -266,4 +268,77 @@ test('sign out then a different account sign in preserves listeners and partitio
     assert.equal(store.activeTab.ownerUid, 'bob'); assert.equal(store.activeTab.domain, 'youtube.com');
     assert.equal(a.queue[0].uid, 'alice'); assert.equal(b.queue[0].uid, 'bob');
   } finally { Date.now = realNow; }
+});
+
+// ── TASK-100: a storage error on the first read of a new worker ──
+// setTimeout runs at once and records what was asked for, so the real limits are exercised without waiting for them.
+async function startWithFailingStorage(failures, { elapsedPerTry = 0, failWhen = () => true } = {}) {
+  const now = Date.now(), session = { ownerUid: 'u1', domain: 'github.com', url: 'https://github.com/x', title: 'x', startedAt: now - 120000, sessionId: now - 120000 };
+  const mock = makeChromeMock({ activeTabFixture: { uid: 'u1', authToken: 'tok', lastHeartbeat: now - 60000, activeTab: session, 'ta3-extension-device-id': 'extdev_fixture' } });
+  const { chrome, store } = mock, before = structuredClone(store), local = chrome.storage.local, seen = { tries: 0, waits: [], writes: 0, writesWhileFailing: 0, title: '' };
+  const real = { get: local.get, set: local.set, remove: local.remove, setTimeout: globalThis.setTimeout, performanceNow: performance.now };
+  let left = failures, clock = 0;
+  local.get = async keys => {
+    if (failWhen(keys)) { seen.tries++; clock += elapsedPerTry; if (left-- > 0) throw Error('IO error: LOCK: Access denied'); }
+    return real.get(keys);
+  };
+  for (const name of ['set', 'remove']) local[name] = async value => { seen.writes++; if (left > 0) seen.writesWhileFailing++; return real[name](value); };
+  chrome.action = { setBadgeText: async () => {}, setTitle: async ({ title }) => { seen.title = title; } };
+  globalThis.setTimeout = (action, ms, ...rest) => { if (ms === 1000) { seen.waits.push(ms); clock += ms; return setImmediate(action); } return real.setTimeout(action, ms, ...rest); };
+  performance.now = () => clock;
+  const settle = () => new Promise(resolve => real.setTimeout(resolve, 60));
+  try { await importBackground(chrome); await settle(); } finally { globalThis.setTimeout = real.setTimeout; delete performance.now; }
+  return { ...mock, before, session, seen, settle };
+}
+
+test('a short storage failure at startup recovers by itself and keeps the saved session', async () => {
+  const { store, session, seen, fireTab, settle } = await startWithFailingStorage(6, { failWhen: keys => keys?.includes('lastHeartbeat') });
+  assert.equal(seen.tries, 7); assert.deepEqual(seen.waits, Array(6).fill(1000)); assert.equal(seen.writesWhileFailing, 0);
+  assert.deepEqual(store.activeTab, session, 'the saved session is resumed with its own start');
+  assert.equal(seen.title, 'Chronasense Tracker');
+  fireTab({ url: 'https://youtube.com/', title: 'next' }); await settle();
+  assert.equal(store.activeTab.domain, 'youtube.com');
+  const { queue } = JSON.parse(store['ta3-extension-writes-v1:u1']);
+  assert.equal(queue.length, 1); assert.equal(queue[0].entry.tsStart, session.startedAt); assert.equal(queue[0].entry.ts, store.activeTab.startedAt);
+});
+
+for (const [limit, options, tries] of [['20 tries', {}, 20], ['25 seconds', { elapsedPerTry: 9000 }, 3]]) {
+  test(`a lasting storage failure at startup pauses after ${limit}, shows why and changes nothing`, async () => {
+    const { store, before, seen, fireTab, settle } = await startWithFailingStorage(Infinity, options);
+    assert.equal(seen.waits.length, tries - 1); assert.equal(seen.writes, 0); assert.deepEqual(store, before);
+    assert.match(seen.title, /unreadable; original data retained/);
+    fireTab({ url: 'https://youtube.com/', title: 'next' }); await settle();
+    assert.equal(seen.writes, 0); assert.deepEqual(store, before);
+  });
+}
+
+test('only the first storage read is retried: a later read failure pauses at once', async () => {
+  const { store, session, seen, fireTab, settle } = await startWithFailingStorage(1, { failWhen: keys => String(keys).startsWith('ta3-extension-merge:') });
+  assert.equal(seen.tries, 1); assert.deepEqual(seen.waits, []); assert.match(seen.title, /LOCK: Access denied/);
+  fireTab({ url: 'https://youtube.com/', title: 'next' }); await settle();
+  assert.deepEqual(store.activeTab, session);
+});
+
+// ── TASK-100: the normal path behind the first tab change ──
+test('the end of a stay is kept when it comes less than a minute after a periodic flush', async () => {
+  const start = 4_000_000_000_000; let now = start; const realNow = Date.now; Date.now = () => now;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+  try {
+    const { chrome, store, fireTab, fireAlarm } = makeChromeMock({ activeTabFixture: { uid: 'u1', authToken: 'tok' } });
+    await importBackground(chrome); await settle();
+    fireTab({ url: 'https://github.com/x', title: 'x' }); await settle();
+    now += 240000; fireAlarm(); await settle();
+    now += 30000; fireTab({ url: 'https://youtube.com/', title: 'next' }); await settle();
+    const { queue } = JSON.parse(store['ta3-extension-writes-v1:u1']);
+    assert.deepEqual(queue.map(({ entry }) => [entry.id, entry.tsStart, entry.ts]), [[start, start, start + 240000], [start, start, start + 270000]]);
+    assert.equal(store.activeTab.startedAt, start + 270000);
+  } finally { Date.now = realNow; }
+});
+
+test('a saved session with no heartbeat at all is closed at its start, not counted up to now', async () => {
+  const startedAt = Date.now() - 3 * 3600000;
+  const { chrome, store } = makeChromeMock({ activeTabFixture: { uid: 'u1', authToken: 'tok',
+    activeTab: { ownerUid: 'u1', domain: 'github.com', url: 'https://github.com/x', title: 'x', startedAt, sessionId: startedAt } } });
+  await importBackground(chrome); await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(store.activeTab, undefined); assert.equal(store['ta3-extension-writes-v1:u1'], undefined);
 });
