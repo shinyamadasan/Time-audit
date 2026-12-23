@@ -7501,3 +7501,22 @@ unchanged: functions/, the Worker, app behaviour, timer, entries, accounting log
 release: rules only. Rollback: deploy the previous live rules file (3969b946…).
 tests: see TEST_REPORT.md "TASK-091". No merge, deployment, production or real account.
 → status `review`; red zone, gate `approved`.
+
+## TASK-095 · 2026-12-23 · My Day and Focus run a prepared learning session (built by Claude)
+changed:
+  - learning-ui.js, learning-ui.css (new): Activity chooser, readiness chip, session block with Unlink, Focus session panel.
+    A material check older than 7 days counts as not reachable (DECISIONS #69; one constant, the owner may change it).
+  - index.html: `#focus-learning-panel`, `learningBadgeHtml()` on timed and Anytime rows, module tag, governed ?v= 20261223-task095.
+  - household-my-day.js, daily-command-center.js: the chip on the My Day home and agenda cards. Start on a learning item opens its
+    session in Focus through the existing guarded `execute()`. Every other item keeps its Start, label and stored shape.
+  - focus-mode.js: three display-only calls to `renderFocusPanel()`. No timer, entry or Focus state change.
+  - planning-continuity-ui.js: chooser in the task form; session saved first, taken back if the item is refused.
+  - learning-sync.js: a synced session or plan refreshes the rows and the panel. sop-ui.js: `list`, `linkedTitle`, `link`; Unlink also
+    clears the item's SOP activity.
+  - Tests: learning-ui.test.js (20), tests/learning-my-day-focus.spec.js (20), one two-device case in tests/learning-sync.spec.js.
+    tests/daily-command-center.spec.js: its seeded item is a learning item, so one assertion now expects "Start session"; a regular
+    item is checked for "Start Focus". ci.yml: WIDER_COUNT 1119 -> 1140, web and bundle pins.
+  - DECISIONS #69, CODEMAP, SMOKETEST 12b.
+unchanged: rules (14031b8f…), functions/, Worker, storage.js, entry schema, learning-session-model.js.
+tests: see TEST_REPORT.md "TASK-095". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (it edits focus-mode.js and learning sync hooks).

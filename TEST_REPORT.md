@@ -6037,3 +6037,25 @@ local:
 untested: production, live rules, deployed Functions, physical devices. That a PATCH needs no read is proven on the emulator only.
   Coverage not measured.
 evidence: D:/ChronaSenseQualificationEvidence/20261222-task091/BUILD_EVIDENCE.md
+
+## TASK-095 · 2026-12-23 · My Day and Focus run a prepared learning session (tested by Claude, the builder)
+hosted: CI run 51284881181 (workflow_dispatch) on 927b6bb: success, 16/16 jobs, first attempt.
+- Mandatory 832/832. Startup 7/7. Acceptance 18/18. Packaged release 62/62; web, Android bundle and rules pins match.
+- Wider ran 1,140: 914 passed, 226 failed, 0 outside the recorded baseline.
+- The first run (51276071324, on 9bb2dbe) failed: daily-command-center.spec.js:225 expected "Start Focus" on an item seeded with
+  `activity: 'learn'`. The new name "Start session" is intended, so the assertion changed; a check that a regular item keeps "Start Focus" was added.
+the change:
+- learning-ui.test.js 20/20. tests/learning-my-day-focus.spec.js 20/20 (PC 1280, phone 360, plus 320, 390 and 768 wide).
+- Logged time: an early exit, a reload and a full run each log one entry of 12, 12 and 25 minutes, equal to the same runs of a regular task.
+- Two devices (emulator): a session prepared on one turns the other's row Ready; Unlink reaches the other and keeps the session.
+- Rendered UI: 25 screenshots, all looked at. Text contrast at least 4.5:1, controls at least 44 px, no sideways scroll at 320 px or 200% text.
+local:
+- `npm test` commands in a pool: 2,989 tests, 2,988 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity, rules builder and functions-shared match.
+- Startup 7/7, acceptance 18/18, tests/learning-sync.spec.js 8/8.
+- **Mandatory, local: 831/832, strict judge FAIL.** accounting-qualification-closure.spec.js:292 "alice: G1 ... after-capture" hit the 30 s
+  test timeout in `page.goto`, with seven other test processes running. Repeated alone 5/5. The shard was not rerun.
+- **Wider, local: 1,140 ran, 913 passed, 1 outside the baseline, judge FAIL.** It is the assertion above, run before it was changed; the
+  changed spec then gave the base's result (24 passed, the same 3 recorded failures). Shards 2 and 4 first crashed on a transform cache shared by
+  parallel shards and were rerun with their own.
+untested: packaged release locally (no Android SDK here; hosted only), production, real accounts, physical phones, screen readers, real slow networks.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task095/BUILD_EVIDENCE.md
