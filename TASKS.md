@@ -5422,7 +5422,8 @@ verification:
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
 ### TASK-097 - MV3 extension "actual stop and upgrade" test is reliable under load
-status: codex
+status: blocked
+blocker: Hosted CI 51377309149 on 1f52fd5 passed both actual MV3 cases but finished 13/16. Wider shard 2 failed learning-my-day-focus.spec.js (PC keyboard position at 100% text, Do25 min), blocking both aggregate gates. Outside TASK-097 scope. Claude to triage before review.
 owner: implementer allocated at dispatch; independent review by a different account/session (Claude)
 source: BQ-097 (owner approved 2026-12-23, "As long as there are no fragile parts. Go ahead").
 priority: P3 (release-gate reliability)

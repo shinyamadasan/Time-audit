@@ -7608,3 +7608,10 @@ changed:
 unchanged: timer, accounting, entry schema, heartbeat, doPing, rules (14031b8f…), and the four owner questions.
 tests: see TEST_REPORT.md "TASK-095 round 2". No merge to main, deployment, production or real account.
 → status `review`; suggested gate `approved`.
+
+## TASK-097 — blocked (branch: task-097-mv3-flake)
+changed:
+  - tests/accounting-extension-mv3.spec.js (proofProxy and actual MV3 stop and upgrade). The five-second assertion could expire before a valid offline reply. A crash restart could also wait indefinitely for worker discovery. Arm response observers before relaunch, await disconnect, activate a blank tab after SIGKILL, require offline replay and online acceptance, and poll the badge. Allow 120 s across four launches.
+tests: npm test passed. Four parallel copies passed 32/32 and another 32/32 with delayed 503 responses.
+blockers: Hosted CI 51377309149 on 1f52fd5 passed both actual MV3 cases but finished 13/16. Wider shard 2 failed learning-my-day-focus.spec.js (PC keyboard position at 100% text, Do25 min), blocking both aggregate gates. Outside TASK-097 scope. Claude to triage before review.
+deviations: status blocked pending the required green CI run. No product, rules or suite count changes.

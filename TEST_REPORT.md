@@ -6156,3 +6156,8 @@ local:
 - Mandatory and wider suites: hosted only this round.
 untested: production, real accounts, physical phones, screen readers, real slow networks.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task095/BUILD_EVIDENCE.md ("Round 2")
+
+## TASK-097 · 2026-12-23
+suite: npm test (exit 0), Playwright accounting-extension-mv3 actual MV3 stop and upgrade, hosted CI 51377309149
+result: 6200 ms offline delay reproduced 8/8 failures before the fix. Intermediate load checks passed 25/32 and 31/32. Final four parallel processes passed 32/32 normally and 32/32 with the delay, zero retries. git diff --check passed. Hosted CI 51377309149 on 1f52fd5 passed both actual MV3 cases but finished 13/16. Wider shard 2 failed learning-my-day-focus.spec.js (PC keyboard position at 100% text, Do25 min), blocking both aggregate gates. Outside TASK-097 scope. Claude to triage before review.
+untested: local historical fixture unavailable (73739e9). Both historical cases failed hosted on the same missing commit and are already listed baseline failures. Coverage not measured. Evidence D:/ChronaSenseQualificationEvidence/20261223-task097/BUILD_EVIDENCE.md
