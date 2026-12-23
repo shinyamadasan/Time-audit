@@ -7484,4 +7484,20 @@ changed (workers/chronasense-conversational-bridge):
 unchanged: functions/, rules (3969b946…), app files, release pins, connect-time scopes, existing tools.
 release order: rules, then Functions, then this Worker; clients reconnect for the new scope.
 tests: see TEST_REPORT.md "TASK-089". No merge, deployment, production or real account.
+
+## TASK-091 · 2026-12-22 · An action token reads only the child it conditionally writes (built by Claude)
+changed:
+  - scripts/firebase-rules-builder.mjs, firebase.rules.json: the eight broad read grants (room, pairs, public, shared, partnerUid,
+    pairCode, nudges, executionReviews) are for the ordinary token only. Two new bound grants open the one capture `brain_dump_add`
+    creates and the one plan item `plan_create` creates or `plan_move` locks. `learning` is unchanged. `execution_review` reads
+    nothing: its PATCH has no condition. 17 new named predicates. No write rule changed.
+  - Rules hash 3969b946… → 14031b8f…; accounting-capability.js rulesSha256 re-paired (root and www/), ci.yml web, bundle and rules pins.
+  - Tests: firebase-rules-emulator.test.js (+3: the read matrix, every other credential unchanged, each kept read needed),
+    firebase-rules-mutation.test.js (+17 mutants), firebase-rules.test.js (+2: byte-identical without the new clauses, no read grant
+    open to action tokens). TASK-075 AT11 asserted that the review token reads; it now asserts that it does not (DECISIONS #68).
+    The earlier "additive only" hash checks first take the new clauses out; their expected hashes are unchanged.
+  - DECISIONS #68, with pointers from #36 and #57. (#67 is TASK-089's.)
+unchanged: functions/, the Worker, app behaviour, timer, entries, accounting logic.
+release: rules only. Rollback: deploy the previous live rules file (3969b946…).
+tests: see TEST_REPORT.md "TASK-091". No merge, deployment, production or real account.
 → status `review`; red zone, gate `approved`.

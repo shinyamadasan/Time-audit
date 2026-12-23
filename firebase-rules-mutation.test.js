@@ -55,6 +55,16 @@ async function readsLearning(db, kind, auth) {
   await db.seed(learningPath(kind), learningDoc(kind));
   return (await fetch(`${emulator.base}/${learningPath(kind)}.json?ns=${db.name}&auth=${auth}`)).status === 200;
 }
+const readsAs = async (db, at, auth) => (await fetch(`${emulator.base}/${at}.json?ns=${db.name}&auth=${auth}`)).status === 200;
+const captureIdOf = actionId => `bdc1_${actionId.slice(5)}`;
+/** Every action kind the backend mints, each as alice's own token (TASK-091). */
+const ownActionTokens = () => [planActionToken(ACTION_A, { kind: null, target: null }), planActionToken(), moveToken(), reviewToken(), learningActionToken('plans'), learningActionToken('sessions')];
+/** True iff EVERY action kind reads `at` (all kinds must agree, so one mutant proves the grant for each of them). */
+async function everyActionKindReads(db, at) {
+  const reads = await Promise.all(ownActionTokens().map(auth => readsAs(db, at, auth)));
+  assert.equal(new Set(reads).size, 1, `the action kinds disagree at ${at}: ${reads}`);
+  return reads[0];
+}
 const learningActionToken = (target, { kind = 'learning', uid = 'alice' } = {}) => planActionToken(ACTION_A, { target, kind, uid });
 
 let emulator;
@@ -301,7 +311,40 @@ const ATTACKS = {
   async learningActionReadKind(db, kind) { return readsLearning(db, kind, learningActionToken(kind, { kind: 'plan_create' })); },
   async learningActionReadTarget(db, kind) { return readsLearning(db, kind, learningActionToken(kind === 'plans' ? 'sessions' : 'plans')); },
   async learningActionOnce(db, kind) { await db.seed(learningPath(kind), learningDocBy(kind)); return db.write(learningPath(kind), learningDocBy(kind, ACTION_A, 'again'), learningActionToken(kind)); },
+  // TASK-091 (DECISIONS #68): no broad read grant is an action token's ...
+  async roomReadNormalToken(db) { await db.seed(`${ROOM}/settings`, { x: 1 }); return everyActionKindReads(db, `${ROOM}/settings`); },
+  async pairsReadNormalToken(db) { await db.seed('pairs/p1', { creator: 'alice', partner: 'bob' }); return everyActionKindReads(db, 'pairs/p1'); },
+  async publicReadNormalToken(db) { return linkedReads(db, 'public'); },
+  async sharedReadNormalToken(db) { return linkedReads(db, 'shared'); },
+  async partnerUidReadNormalToken(db) { return everyActionKindReads(db, 'uid_alice/partnerUid'); },
+  async pairCodeReadNormalToken(db) { return everyActionKindReads(db, 'uid_alice/pairCode'); },
+  async nudgesReadNormalToken(db) { return everyActionKindReads(db, 'uid_alice/nudges'); },
+  async reviewReadNormalToken(db) { await seedReview(db); return everyActionKindReads(db, REVIEWS); },
+  // ... and the one child it conditionally writes is bound to the owner, the kind and the exact address.
+  async actionReadOwner(db) {
+    // Another account's token with exactly the claims that name alice's child, at each child an action token may read.
+    const reads = await Promise.all([[captureAt(captureIdOf(ACTION_A)), planActionToken(ACTION_A, { kind: null, target: null, uid: 'mallory' })],
+      [actionItemAt(), planActionToken(ACTION_A, { uid: 'mallory' })], [actionItemAt(), moveToken({ uid: 'mallory' })]].map(([at, auth]) => readsAs(db, at, auth)));
+    assert.equal(new Set(reads).size, 1, String(reads));
+    return reads[0];
+  },
+  async actionCaptureReadKind(db) { return readsAs(db, captureAt(captureIdOf(ACTION_A)), planActionToken()); }, // a plan_create token of the same action
+  async actionCaptureReadId(db) { return readsAs(db, captureAt(), planActionToken(ACTION_A, { kind: null, target: null })); }, // an unrelated capture
+  async actionItemReadKind(db) { return readsAs(db, actionItemAt(), planActionToken(ACTION_A, { kind: 'learning' })); },
+  async actionItemReadTarget(db) { return readsAs(db, actionItemAt(ACTION_A, ACTION_OTHER_PLAN), planActionToken()); }, // its item id under another plan
+  async actionItemReadId(db) { return readsAs(db, actionItemAt(ACTION_B), planActionToken()); }, // another item of its plan
+  async actionMoveReadKind(db) { return readsAs(db, actionItemAt(), moveToken({ kind: 'execution_review' })); },
+  async actionMoveReadSource(db) { return readsAs(db, actionItemAt(ACTION_A, ACTION_OTHER_PLAN), moveToken()); }, // the destination end
+  async actionMoveReadItem(db) { return readsAs(db, actionItemAt(ACTION_B), moveToken()); }, // another item of the source plan
 };
+/** Both grants of a partner-visible node: alice's own action tokens, and the linked partner's. */
+async function linkedReads(db, node) {
+  await db.seed('uid_alice/partnerUid', 'bob');
+  await db.seed('uid_bob/partnerUid', 'alice');
+  const own = await everyActionKindReads(db, `uid_alice/${node}`);
+  assert.equal(await everyActionKindReads(db, `uid_bob/${node}`), own, `the partner branch of ${node}`);
+  return own;
+}
 
 // MF-1 (TASK-075 rework): the immutable revision copy has the head's closed, bounded shape. Each attack leaves the head a
 // correct model head and tampers ONLY with the copy written beside it, so the shape predicates are proven on the copy too.

@@ -2408,3 +2408,31 @@ probe or API call. Reviewer mutations 20/21 caught (the missed one unreachable b
 - Release order: after merge, a Worker deploy from main lists 21 tools; deploy TASK-088 Functions first.
 
 **Gate: `approved` (red zone — auth scopes, outbound fetch, Worker).** Held for the owner. No deploy implied.
+
+## TASK-091 security review — APPROVED WITH NITS (2026-12-22, head effad88 / code e1904a5)
+
+Reviewer: independent Claude session (claudeAccount2, fresh; built by Claude account 1). Report:
+D:/ChronaSenseQualificationEvidence/20261222-review-091/REVIEW_REPORT.md. CI 51205154653 16/16 on e1904a5 (effad88
+records only); rules-only (3969b946 → 14031b8f), no functions/, workers/ or index.html change.
+- Inventory: action tokens are minted in six places, all writes (all 17 versions of user-scoped-rtdb.js on main). 15
+  command cases through the real handler with real token claims, a fault at every domain request plus two same-id
+  retries: 710 fault points, base vs new rules never differed; 464 PENDING_UNKNOWN all applied on the first retry.
+  Removing the two new child grants makes the harness fail (it would catch a missed path).
+- Narrowing real: room, executionReviews, pairCode and the partner's shared node are 401 for every action kind;
+  each token reads only its own child; execution_review reads nothing. 21,238 checks (child paths, queries,
+  shallow/orderBy, path tricks, streams, other accounts), 0 failures.
+- Ordinary token unchanged: 8 read clauses changed, 2 added; 1,204 owner/partner/stranger/signed-out comparisons
+  identical. AT11 reversal justified (stricter); no other test weakened.
+- npm 2967/0 (+1 skip); emulator 196/196; mutation 104/104; fence + planner SDK 23/23; builder --check and pins match.
+
+### Nits
+1. Rules `precheck` fails on a Windows CRLF checkout — precheck and deploy the LF copy.
+2. Release note: add the item-create check; a FORBIDDEN receipt is final (resend as a new command after rollback).
+3. `.github/workflows/ci.yml:182` cites a local-only script (`D:/t/pins.mjs`).
+
+### Owner judgement
+- Production check after the rules deploy (recommended): via the assistant create one item, move it, save one real
+  review; any FORBIDDEN → restore rules 3969b946 and resend as a new command.
+- Merge TASK-090 first if both are ready (preferred, not required; docs-only conflict).
+
+**Gate: `approved` (red zone — RTDB rules, auth).** Held for the owner: merge + rules deploy.

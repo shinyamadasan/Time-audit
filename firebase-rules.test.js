@@ -434,13 +434,44 @@ test('TASK-036 legacy completion writes: owner record/fence updates allowed; ref
   assert.equal(canWrite(fence, C, at(L.itemAt), undone), false, 'never another user');
 });
 
+// TASK-091 (DECISIONS #68): an action token reads only the child it conditionally writes. `withoutActionReadBoundary` takes
+// exactly those clauses out, so the additive checks below still compare with the rules released before it.
+const READ_CLOSED = " && auth.token.chronasenseActionId == null";
+function withoutActionReadBoundary(built) {
+  const { rooms, pairs, $userNode } = built.rules;
+  for (const node of [rooms.$roomId, pairs.$pairId, ...['public', 'shared', 'partnerUid', 'pairCode', 'nudges', 'executionReviews'].map(key => $userNode[key]).filter(Boolean)]) {
+    assert.ok(node['.read'].endsWith(READ_CLOSED), node['.read']);
+    node['.read'] = node['.read'].slice(0, -READ_CLOSED.length);
+  }
+  for (const node of [rooms.$roomId.brainDump.$captureId, rooms.$roomId.calendarPlanFences.$targetKey.$itemId]) {
+    assert.ok(node['.read'].startsWith("auth != null && $roomId === ('uid_' + auth.uid) && auth.token.chronasenseActionId != null && "), node['.read']);
+    delete node['.read'];
+  }
+  return built;
+}
+test('TASK-091 action-token reads: read clauses only — without them the rules are byte-identical to the released rules', async () => {
+  const { createHash } = await import('node:crypto');
+  const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
+  // 3969b946... = firebase.rules.json at 083613c (origin/main, live, the base of TASK-091).
+  assert.equal(createHash('sha256').update(serializeRules(withoutActionReadBoundary(buildRules()))).digest('hex'), '3969b94649ef299a1fe5734679eeb1c39e404f39b6322f81256fd0c23d086193');
+});
+
+test('TASK-091 action-token reads: every read grant in the rules is the ordinary token\'s, or one child bound to the action', () => {
+  const reads = (node, at = '') => Object.entries(node).flatMap(([key, child]) => (key === '.read' ? [[at, child]] : (child && typeof child === 'object' ? reads(child, `${at}/${key}`) : [])));
+  const granted = reads(rules.rules).filter(([, rule]) => rule !== false);
+  const bound = granted.filter(([, rule]) => rule.includes('auth.token.chronasenseActionId != null')).map(([at]) => at);
+  assert.deepEqual(bound, ['/rooms/$roomId/brainDump/$captureId', '/rooms/$roomId/calendarPlanFences/$targetKey/$itemId', '/$userNode/learning/plans', '/$userNode/learning/sessions']);
+  // A new node cannot ship with a read grant that forgets the token kind.
+  for (const [at, rule] of granted) if (!bound.includes(at)) assert.ok(rule.endsWith(READ_CLOSED), `${at} must be closed to action tokens`);
+});
+
 // TASK-075 (DECISIONS #57): the Durable Execution Review Log node. The write matrix, the revision compare-and-set and the
 // mutation proof of every named predicate run on the real emulator (firebase-rules-emulator.test.js,
 // firebase-rules-mutation.test.js); these are the static guarantees.
 test('TASK-075 executionReviews: additive only — without the new node the rules are byte-identical to the released rules', async () => {
   const { createHash } = await import('node:crypto');
   const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
-  const built = buildRules();
+  const built = withoutActionReadBoundary(buildRules());
   assert.ok(built.rules.$userNode.executionReviews, 'the node exists');
   delete built.rules.$userNode.executionReviews;
   delete built.rules.$userNode.learning; // TASK-084, a later additive node (its own check is below)
@@ -450,7 +481,7 @@ test('TASK-075 executionReviews: additive only — without the new node the rule
 
 test('TASK-075 executionReviews: owner-only read, no collection-level write, every write needs the execution_review token of the owner', () => {
   const node = rules.rules.$userNode.executionReviews;
-  assert.equal(node['.read'], "auth != null && $userNode === ('uid_' + auth.uid)");
+  assert.equal(node['.read'], "auth != null && $userNode === ('uid_' + auth.uid) && auth.token.chronasenseActionId == null");
   assert.equal(node['.write'], undefined, 'no grant on the node');
   const rulesOf = (value, kind, at = '') => Object.entries(value).flatMap(([key, child]) => (key === kind ? [[at, child]]
     : (child && typeof child === 'object' ? rulesOf(child, kind, `${at}/${key}`) : [])));
@@ -485,7 +516,7 @@ const LEARNING_DOC = kind => `{"v":1,"c":"${kind}","s":{"k":{}}}`;
 test('TASK-084 learning: additive only — without the new node the rules are byte-identical to the released rules', async () => {
   const { createHash } = await import('node:crypto');
   const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
-  const built = buildRules();
+  const built = withoutActionReadBoundary(buildRules());
   assert.ok(built.rules.$userNode.learning, 'the node exists');
   delete built.rules.$userNode.learning;
   // c06c20ce... = firebase.rules.json at d2e498b (origin/main, the base of TASK-084).
@@ -533,7 +564,7 @@ test('TASK-088 learning actions: one write and one read clause per collection; w
   const { createHash } = await import('node:crypto');
   const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
   // dd1408ef... = firebase.rules.json at ded5f80 (origin/main, the base of TASK-088).
-  assert.equal(createHash('sha256').update(serializeRules(withoutLearningActions(buildRules()))).digest('hex'), 'dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90');
+  assert.equal(createHash('sha256').update(serializeRules(withoutLearningActions(withoutActionReadBoundary(buildRules())))).digest('hex'), 'dd1408efed7701e33e1e4f02847686b3f5739ae10f0216076e3fe3579f1b6e90');
 });
 
 test('TASK-088 learning actions: one action token writes its own collection of its own account, once, attributed, and reads only that one', () => {
@@ -565,7 +596,7 @@ test('TASK-088 learning actions: one action token writes its own collection of i
 test('TASK-087 sessions are the only rules addition and inherit all L0 bounds', async () => {
   const { createHash } = await import('node:crypto');
   const { buildRules, serializeRules } = await import('./scripts/firebase-rules-builder.mjs');
-  const built = buildRules();
+  const built = withoutActionReadBoundary(buildRules());
   const learning = withoutLearningActions(built).rules.$userNode.learning;
   assert.deepEqual(learning.sessions, JSON.parse(JSON.stringify(learning.plans).replaceAll('plans', 'sessions')));
   delete learning.sessions;
