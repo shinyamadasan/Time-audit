@@ -2985,3 +2985,76 @@ the exact form of the live revision name (another form gives a false stop, not a
 
 **Gate: `approved`, held for the owner.** It decides what production turns on. This covers the merge only. **The Function and Worker deploys each need separate
 owner approval.** Nothing was merged or deployed. Merge notes for TASK-098: see round 2.
+
+## TASK-101 review — CHANGES REQUIRED (2026-12-23, head 2007852)
+
+Independent review by claude2 (builder: claude1). Base main 1f325a1. Own worktree, own runs and renders; local, synthetic data only.
+Most of the change is sound and the approach is right. Two acceptance criteria fail in ordinary use, and in both cases part of it is worse than on `main`.
+
+### Must fix
+**1. On short screens the notice covers Hide and Exit, for the whole Break and not only for a moment.** `index.html:1577-1578`.
+Criterion 1 says "fully visible" at 360 px, work and break. Pixels covered on arrival (not scrolled), with the app's own notices and no test line; Hide and Exit are 34 px high:
+
+| Screen | State | main: Hide and Exit / Skip break | branch: Hide and Exit / Skip break |
+|---|---|---|---|
+| 360x560 (a 360x640 phone with the browser's bars) | Break, no save running | 0 / 0 | **27** / 6 |
+| 360x560 | Break, "Saving…" | 0 / 0 (test line) | **27 / 45 of 45** |
+| 360x616 | Break, no save running | 0 / 22 | **6** / 0 |
+| 360x640 | Break, "Saving…" (test line) | 0 / 34 | **29** / 0 |
+| 360x640 | save not confirmed ("Accounting is unconfirmed…"), stays | 8 / - | **22** / - |
+| 1280x600 (small laptop) | Break, no save running | 0 / 14 | **6** / 0 |
+| 640x450 (1280x900 at 200% browser zoom) | Break, no save running | 0 / 0 | **26** / 0 |
+
+- At 27 px, and in the unconfirmed case, no part of the two labels can be seen, and nothing suggests scrolling (`shots/real-branch-360x560-steady.png`,
+  `shots/unconfirmed-branch-360x640-held.png`; main: `shots/real-main-360x560-steady.png`). The unconfirmed case is when the app itself tells people to use Hide.
+- The disclosed limit ("a Saving… line, briefly, below about 690 px") therefore **does not meet the criterion**, and is wider than disclosed: it needs no "Saving…" at 616 px and below.
+- Reproduce: 360x560, start Focus on a task, let the work part end. Hide and Exit are not on the screen for the whole Break.
+- Scrolled to the end, or reached with Tab, they are clear. The fixed 1280x900 and 360x740 cases are clear in every state measured, so the approach works where the content fits.
+- Suggested, not tested: keep the Hide/Exit row in view the way a learning run does (`learning-ui.css:46`, sticky), above the notice; or make the content smaller on short screens.
+- Tests: the first group of the new spec runs only at 1280x900 and 360x740. Add 360x640 and 360x560 (work, Break, one line more, unconfirmed) and one short PC height.
+
+**2. After Focus closes, the keyboard can stay inside the closed, invisible Focus screen.** `focus-mode.js:1430` (`usable`) and `1439-1449` (`leave`).
+Criterion 3 says Hide or Exit returns focus to a sensible visible control.
+- Cause: a control inside a closed `<details>` still has client rects and computed `visible`, so `usable()` accepts it (`checkVisibility()` is `false`). `focus()` on it does nothing, and
+  `leave()` stops there and never tries the next candidate. The agenda on My Day is closed by default.
+- Reproduce (a): start a planned task, reload the page, Exit. Same without a reload if the agenda is closed again. 4 of 4, keyboard and mouse. The keyboard stays on the invisible
+  Exit button: **Enter asks "Are you sure you want to be distracted?" with no Focus screen open.**
+- Reproduce (b): reload during a run, and the run ends without a press on Exit. The keyboard is on the closed `#focus-overlay`; Tab goes through the invisible Shuffle, Off, volume, Hide
+  and Exit. **On main the keyboard is on the page and Tab reaches My Day.**
+- Reproduce (c): open Plan tomorrow or a dialog over Focus, let the run end, then close it. It hands the keyboard back to the closed Focus screen, after the last `leave()` at 1 s.
+- Suggested, not tested: accept a candidate only if it is really shown (`checkVisibility()`, or check that it took the focus and go on to the next), and make the closed Focus screen
+  unreachable (`visibility: hidden` without `open`), which also covers (c) and removes its Tab stops behind My Day.
+- Tests: Exit after a reload with the agenda closed; the end of a run after a reload; a dialog closed after the run ended.
+
+### Acceptance
+| Criterion | Result |
+|---|---|
+| Hide, Exit, Skip break fully visible | **Fail** on short screens (must-fix 1). Pass at 360x690, 360x740, 412x915, 1280x900 |
+| My Day: Tab clear of the notice; tap, click, save never move the page | Pass |
+| Focus takes and holds the keyboard; My Day out of reach; focus returns; dialogs work | Holding, hiding and dialogs pass. **Return fails** (must-fix 2) |
+| Notice readable, its buttons usable, nothing removed or delayed | Pass |
+| No timer, accounting, heartbeat, doPing, restore, schema, sync or rules change | Pass |
+| Tests, screenshots, npm test, pins, CI | Pass, with the two gaps above |
+
+### Checked, no defect found
+- **My Day always comes back.** The hiding is CSS on the `open` class; nothing is stored, no `inert`. Hide, Exit no and yes, Escape, idle Exit, Hide and Exit in the Break, reload, a run started
+  and ended on another device, sign-out and sign-in again, and Plan tomorrow / log past / dialog / partner view open while the run ends: no hidden or inert part left, the navigation takes the click.
+  The hidden `.review-overlay` group is drawn below Focus (z-index 110 against 200), so hiding it loses nothing. Plan tomorrow is the exception and is given back.
+- **No stolen focus, no moved page.** Typing in Capture right after Exit and in a hidden run through the start of its Break; typing in a field above Focus while saves arrive and the Start button
+  changes; Hide and Exit by tap and by mouse, then reading further down through the redraws (0 px).
+- **Hard rules.** The served diff has no line that touches the heartbeat, `doPing`, `_todayRenderKey`, storage, entries or sync. `learning-my-day-focus.spec.js` 46/46, with its logged-time case.
+- **Tests.** New spec: 34/34 on the branch; with main's `index.html` and `focus-mode.js`, 16 fail and 18 pass, as claimed. The 1 px tolerance is justified (a fraction of a pixel from rounding, and the
+  notice check uses the same). No test weakened, known-failure list unchanged. The midnight fix fe87d5a is identical to 415775e and correct: noon plus about 3 hours stays in one UTC day.
+- `npm test` in four parallel parts: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors. `www/` parity OK. `integration-clean.json` absent. CODEMAP updated.
+  Nine neighbouring specs, 245 cases: 162 passed, 83 failed, all in `scripts/ci-known-failures.json` (unchanged). Hosted CI 51449834997: 16/16, checked by the orchestrator, not by me.
+
+### Nits (optional)
+1. The cut "Open focus" ring (disclosed limit 2) **meets the criterion**: the button is whole (top at 0.1 px) and three sides of the ring show. `scroll-margin` on the target would show the fourth.
+2. The 200% text cases change only `html{font-size}`. A regular Focus screen is sized in px, so they measure the same layout as 100%. A 640x450 window is the real 200% case on a PC.
+3. TEST_REPORT.md and the evidence file understate the short-screen limit; correct them with the fix.
+
+UI verification: Focus and My Day @ 2007852. Tool: Playwright, headless Chromium. Viewports 360x560/616/640/690/740, 412x915, 640x450, 1280x600, 1280x900, 1366x641; the app has only a dark theme.
+Not verified: Safari, Firefox, real phones and on-screen keyboards, screen readers, Android text scaling, contrast (colours unchanged), production, a real account.
+Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-101/ (geo-table.txt, real-*.txt, unconfirmed-*.txt, exit-*.txt, behaviour.txt, shots/, probes/).
+
+**Gate: status `codex`.** After the fix the gate stays `approved`, held for the owner: `focus-mode.js` and the Focus screen are red zone and `main` is production. Nothing was merged or deployed.
