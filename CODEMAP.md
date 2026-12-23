@@ -1082,6 +1082,17 @@ Variables: `focusModeOn`, `focusBlockCountdown`, `pomodoroPhase`, `pomodoroTimer
 Depends on: `entries`, `settings`, `running`, `ticker`, `blockStartTime`, `currentTask`, `intention`, `lastTaskForRepeat`, `timerStartedAt`, `totalSecs`, `remaining`, `dailyCommitment`, `persist()`, `syncEntries()`, `syncTimerState()`, `showToast()`, `resetTimer()`, `getTodayEntries()`, `getActivityColor()`, `toDateKey()`, `fmtDur()`, `getBucket()`, `renderToday()`, `updateRing()`, `doPing()`, `buildHeroSuggestions()`, `buildSugItem()`, `canonicalizeActivityInput()`, `_startHeartbeat()`, `_stopHeartbeat()`
 Source-truth (Phase 6G.1): `endWorkSession()` ends a completed work phase at its **planned endpoint** (phase start + configured work minutes), never `Date.now()` — a delayed `restoreFocusSession()` cannot inflate a short session to hours. `logFocusSession()` collapses a duplicate completion (same deterministic `id`/`tsStart`/`energy: deep`). Manual early exit (`saveActiveFocusSession()`) still uses real elapsed time. See `contracts/CHRONASENSE_EVIDENCE_CONTRACT_V1.md` "Expired Focus".
 
+### Focus: what it covers, the notice and the keyboard (TASK-101)
+Three small display-only pieces; none touches the timer or accounting:
+- the `<style>` just before `#focus-overlay` (index.html): while Focus has `open`, `#desktop-layout`, `.nav` and closed overlays are
+  `visibility: hidden`, so the Tab key and screen readers skip them. Not `inert`: the partner view, week share, the Undo notice and dialogs are
+  inside My Day but drawn above Focus, and take visibility back. **Anything new inside `#desktop-layout` that must show above Focus belongs in
+  that second rule** (an open `<dialog>` already is). A run without a session panel keeps a fixed room for the notice, at the bottom edge;
+- the status dock script (index.html): `keepClear()` moves a control reached with the keyboard clear of the notice, never after a tap or click.
+  Measure the notice only in its ResizeObserver;
+- "KEYBOARD POSITION" at the end of `focus-mode.js`: follows the `open` class, `enter()` moves the focus in and `leave()` moves it back.
+Tests: `tests/focus-my-day-controls.spec.js`.
+
 ### windows-hud-bridge.js
 Lines: external file (ES module; Phase 6B.1, extended by TASK-014)
 Purpose: One-way loopback projection of the ONE authoritative session (Focus first, else this device's normal tracking, else nothing) to the optional Windows HUD companion (`windows-hud/ChronaSenseHud.ps1`, documented in `windows-hud/README.md`). Owns no timer state; never reads a response.
@@ -1506,7 +1517,7 @@ Depends on: —
 Lines: 1813–1900
 Purpose: Focus block overlay (shows when user leaves focus mode) and focus overlay (Pomodoro timer UI, music controls, task input).
 Functions: —
-Key IDs: `focus-block-overlay`, `focus-overlay`, `focus-learning-panel` (filled by `learning-ui.js`), `focus-task-input`, `focus-suggestions`, `focus-countdown`, `focus-pomo-dots`, `focus-music` (audio element)
+Key IDs: `focus-block-overlay`, `focus-overlay`, `focus-learning-panel` (filled by `learning-ui.js`), `status-dock` and its script (`--status-dock-h`, `keepClear()`; TASK-098, TASK-101), `focus-task-input`, `focus-suggestions`, `focus-countdown`, `focus-pomo-dots`, `focus-music` (audio element)
 Depends on: focus-mode.js
 
 ## [HTML — Review, Sleep, Away, Break, Sync Modals]

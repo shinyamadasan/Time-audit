@@ -6267,3 +6267,28 @@ control: on the round 2 text all 8 cases for nits 1, 3 and 4 fail, and in an int
 not run locally: the test suites, because no code changed; hosted CI runs them.
 untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
+
+## TASK-101 · 2026-12-23 · Focus and My Day controls (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+before (main 1f325a1) and after, same probes:
+| | main | branch |
+|---|---|---|
+| Regular run, 360 px: Hide and Exit under the notice, work / with a "Saving…" line | 31 / 34 px of 34 | 0 / 0 |
+| Break, 360 px: Skip break / Hide and Exit | 17 / 17 px | 0 / 0 |
+| Break, PC, with a "Saving…" line: Hide and Exit | 23 px | 0 |
+| My Day, control reached with Tab, notice a line taller, PC / phone | 42 / 43 px covered | 0 (9 / 8 px clear) |
+| Tab presses from Start into Focus, PC / phone | 57-58 / 54-55 | 1 |
+- New spec: 34 of 34, twice (68 of 68). On main 16 of the 34 fail; the other 18 are guards that hold on both (things above Focus, taps, "no" to Exit).
+- My Day, every Tab stop with smooth scrolling and a line added 0, 60 or 150 ms later: 0 of 164 covered. A first version left the Capture field covered.
+- Open and close paths: Start (regular, learning, Focus mode without a task), Hide, Open focus, Exit yes and no, end of a run, Break, Skip break, end of
+  a Break, next run, reload, a run on another device that starts and ends while typing in My Day (text and place kept).
+- Above Focus, each takes the keyboard and a click: crash recovery, sign-in, check-in, log past, focus blocker, week share, partner view, Undo notice,
+  Plan tomorrow, dialogs inside and outside My Day, the notice's own button.
+- Control: without the pointer rule the tapped text field case fails.
+- `npm test`: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches. Pins recomputed with D:/t/pins.mjs.
+- Neighbouring specs locally: 42 failures, all in scripts/ci-known-failures.json (list unchanged).
+- Existing race, left alone: the tapped-heading cases of learning-my-day-focus.spec.js can meet a real save between two readings: 1 of 56 here, 2 of 56 on main.
+UI quick checks: pass, except on screens shorter than about 690 px, where the Break scrolls: there a "Saving…" line can cover Hide and Exit for a moment until
+the screen is scrolled; with the Tab key they are always clear.
+untested: Safari, Firefox, physical phones, on-screen keyboards, screen readers, production, a real account.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task101/ (sheet-phone.png, sheet-pc.png, sheet-my-day.png)

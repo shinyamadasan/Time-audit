@@ -7725,3 +7725,21 @@ changed:
 unchanged: src/, scripts/, tests, functions/, rules, app, www/, wrangler.jsonc, package files, CI.
 tests: see TEST_REPORT.md "TASK-099 round 3". Nothing deployed or merged.
 → status `review`; suggested gate `approved`.
+
+## TASK-101 · 2026-12-23 · Focus and My Day controls stay visible and reachable by keyboard (built by Claude)
+changed:
+  - index.html, `<style>` before `#focus-overlay`: a Focus run without a session panel shows the status notice at the bottom edge and keeps a fixed
+    room above it, so Hide, Exit and Skip break are never under it and nothing shifts when a save adds a line. If the content does not fit, it scrolls.
+    The content sits 56 px higher than before while a notice shows, on PC too. Learning runs are laid out as before.
+  - Same style: while Focus is open, My Day, the navigation and closed overlays are `visibility: hidden`: no Tab stop, nothing for a screen reader.
+    Not `inert`, because the partner view, week share, the Undo notice and dialogs live inside My Day but are drawn above Focus.
+  - index.html, status dock script: `keepClear()`. The TASK-098 rule now also holds on My Day. A tap or click never moves the page, also in a text
+    field, which is `:focus-visible` after a tap. A control reached with Tab is also cleared when the browser is still scrolling to it, or stopped
+    short, as it does for the Capture field (3 to 4 px under the notice on main before any save).
+  - focus-mode.js, new block at the end: the keyboard goes into Focus when it opens and back when it closes (Open focus after Hide; else the control
+    it came from, its row, or the navigation). It follows the screen's `open` class, so no start, stop or restore code changed.
+  - focus-mode.js ?v= 20261223-task101; www/ copies; ci.yml pins and WIDER_COUNT 1167 -> 1201; CODEMAP.
+  - tests/focus-my-day-controls.spec.js: new, 34 cases. Cherry-picked 415775e (test only): the logged-time case no longer crosses midnight.
+unchanged: timer, accounting, heartbeat, doPing, restore order, schema, sync, rules, functions, Worker, extension, learning-ui.js.
+tests: see TEST_REPORT.md "TASK-101". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (focus-mode.js).

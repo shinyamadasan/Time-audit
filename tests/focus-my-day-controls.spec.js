@@ -108,6 +108,12 @@ const button = (page, name) => screen(page).getByRole('button', { name, exact: t
 const learningItem = page => addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
 const textSize = (page, zoom) => page.addStyleTag({ content: `html{font-size:${zoom}%}` });
 const settled = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+/** Waits until the app's own "Saving…" is gone and keeps it away, so that only the line of the test changes the notice while it is measured. */
+const quiet = page => page.waitForFunction(() => {
+  if (/Saving/.test(document.getElementById('status-dock').innerText)) return false;
+  globalThis.renderTimeAckStatus = () => {};
+  return true;
+});
 async function shot(page, name) {
   if (process.env.FOCUS_CONTROLS_SHOTS) await page.screenshot({ path: path.join(process.env.FOCUS_CONTROLS_SHOTS, `${name}.png`), animations: 'disabled' });
 }
@@ -157,7 +163,7 @@ for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind
   for (const phase of ['work', 'break']) {
     if (phase === 'break') { await toBreak(page); await expect(button(page, 'Skip break')).toBeVisible(); }
     await savingLine(page, false);
-    await page.waitForFunction(() => !/Saving/.test(document.getElementById('status-dock').innerText)); // the app's own save is done
+    await quiet(page);
     const before = await controls(page);
     await shot(page, `${kind}-${device.name}-${zoom}-${phase}`);
     expect(before.notice, 'the notice is on the screen').toBeGreaterThan(0);
@@ -187,7 +193,7 @@ test('phone: a notice as tall as it gets still leaves every Focus control within
 test('a "Saving…" shorter than a frame leaves no room reserved when Focus changes in the same moment', async ({ page }) => {
   await openApp(page, { size: PHONE.size });
   await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
-  await page.waitForFunction(() => !/Saving/.test(document.getElementById('status-dock').innerText));
+  await quiet(page);
   const reserved = () => page.evaluate(async () => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const dock = document.getElementById('status-dock');
@@ -214,6 +220,7 @@ async function myDay(page, size) {
   await drain(page); await openAgenda(page);
   await page.addStyleTag({ content: 'html{scroll-behavior:auto!important}' });
   await page.waitForTimeout(1100);
+  await quiet(page);
   await savingLine(page, false);
 }
 const at = page => page.evaluate(() => ({ page: Math.round(scrollY), under: Math.round(document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top), keyboard: document.activeElement.matches(':focus-visible'), name: document.activeElement.textContent.trim().slice(0, 20) || document.activeElement.id }));
@@ -253,6 +260,7 @@ test('My Day, real Tab presses with smooth scrolling: the Capture field stops cl
   await expect(field).toBeFocused();
   await expect.poll(under, { message: 'clear once the page has scrolled' }).toBeLessThanOrEqual(1);
   await page.waitForTimeout(500);
+  await quiet(page);
   expect(await under()).toBeLessThanOrEqual(1);
   await savingLine(page, true);
   await expect.poll(under, { message: 'clear of the taller notice' }).toBeLessThanOrEqual(1);
