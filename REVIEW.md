@@ -2461,3 +2461,32 @@ moved-back wall clock no longer extends the wait). Focused 8/8 on head; 3 of 7 n
 
 Gate after recheck: `approved` (red zone — timer, accounting).
 
+## TASK-093 recheck — APPROVE WITH NITS (2026-12-23, head 647d5c8 / code 14724b8)
+
+Reviewer: independent Claude session (claude1, fresh; built by Codex, round 1 by another session). Evidence:
+D:/ChronaSenseQualificationEvidence/20261223-recheck-093/REVIEW_EVIDENCE.md.
+
+**M1 closed.** The wait refuses when either clock reaches 5 s. Real app, phone and PC, own ping in flight, 16 clock cases:
+32/32. Forward 5 s, 2 min and 8 h are refused, the timer keeps running, and the later Stop logs 20 minutes once (round 1
+logged 22 and 500). Frozen, moved-back and stalled-monotonic clocks are refused at about 5 s when the ping never settles.
+Prompt settlement, stamp and messages are as on main; a prompt Stop with the clock moved back is still held for review.
+
+- Tests: the new browser step fails on round-1 code (phone and PC, 490 minutes); eight altered guards all fail the unit file.
+- npm test commands 2976 passed, 0 failed, 1 skipped. Changed browser test 40/40, own-ping test 20/20, unit file 20/20,
+  whole stale-command spec 150/150 (once).
+- Web, bundle and rules pins recompute and match. Hard Rules untouched. CI 51285961169 at 14724b8: 16/16 on attempt 2;
+  attempt 1 was an emulator-startup hook timeout in an unrelated spec.
+
+### Nits (not blocking)
+Duplicate "pin" comment at index.html:4686-4688; mid-file imports in accounting-wall-observation.test.js; settlement-time
+rule not in DECISIONS.md; no committed test for a stalled monotonic clock or a ping that never settles over many polls.
+
+### Merge notes
+- main moved to ff0250d (TASK-092): docs conflicts only.
+- TASK-094: docs conflicts only; MANDATORY_COUNT 833 is right after both; pins unaffected.
+- TASK-095: ci.yml pins conflict. The second to merge recomputes web and bundle pins on the merged tree, keeps
+  WIDER_COUNT 1140, and reruns the packaged suite and full CI.
+
+Unverified: physical-device sleep. Open owner question: stamp Stop at the press or at settlement (up to 5 s later, as on main).
+
+**Gate: `approved` (red zone — timer, accounting).** Held for the owner to merge.
