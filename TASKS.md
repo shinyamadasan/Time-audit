@@ -3926,7 +3926,8 @@ acceptance:
   - [x] No rules change, no client-publisher change, no accounting/timer file touched.
   - Follow-up candidate (not this task): the pre-existing personal-day-boundary "today" issue, recorded in
     planning/PROPOSALS.md for owner triage.
-  - [ ] Owner deploy (web first or either order, then `firebase deploy --only functions:chronasenseActionApi`).
+  - [ ] Owner deploy (web first or either order, then the Function by `docs/LEARNING_RELEASE_RUNBOOK.md` sections 2 to 4: gcloud
+        source-only update, never the Firebase CLI).
 
 constraints:
   No change to accounting-command.js, timer-command.js, time-ack.js, accounting-capability.js, firebase rules, the
@@ -5422,7 +5423,7 @@ verification:
   parity; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task095/BUILD_EVIDENCE.md
 
 ### TASK-099 - Learning-only Worker variant and safe deploy instructions
-status: review
+status: codex
 owner: implementer allocated at dispatch; independent security-minded review by a different account/session (Claude)
 source: BQ-099 (owner approved 2026-12-23, "queue TASK-099 and keep Execution Review off").
 priority: P1 (unblocks the learning tools release)
@@ -5444,7 +5445,8 @@ objective:
   instruction leads to a deploy that wipes settings.
 acceptance:
   - [ ] Learning-only variant: tools/list is exactly the 16 expected names (list them in the test); each of the five
-        review tools answers as an unknown tool in tools/call; no request gets the review body cap.
+        review tools answers as an unknown tool in tools/call; no review tool call gets the 60 KiB body cap. The three
+        learning writes keep it: one session may be 40 KiB (TASK-089). (Corrected in review, 2026-12-23.)
   - [ ] Scopes unchanged: chronasense:review.write stays known and accepted, so existing grants keep working.
   - [ ] `--learning-only` selects src/learning-only.js. Combined with --forward-fix it is refused.
   - [ ] `--confirm` or `--dry-run` with no variant is refused with a message naming the choices; the full Worker needs
@@ -5462,6 +5464,16 @@ constraints:
 verification:
   Worker + functions tests; plan-only runs of deploy.mjs with fake vars; npm test; hosted CI 16/16.
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task099/BUILD_EVIDENCE.md
+rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the code passed):
+  - [ ] M1 docs/LEARNING_RELEASE_RUNBOOK.md section 3: new folders each time, every step chained, full SHA checked and on
+        origin/main, no deploy unless all passed. Section 5: check commit and clean state; `--confirm` in its own block after the plan.
+        Same check on the command lines of docs/EXECUTION_REVIEW_RELEASE_RUNBOOK.md.
+  - [ ] M1 proof: paste the new blocks with a fake gcloud: second use, new window, mistyped commit, failed functions-shared.
+        Wrong or old source is never deployed. Cases and a tested version: D:/ChronaSenseQualificationEvidence/20261223-review-099/
+        (stale.sh, fixed.sh).
+  - [ ] M2 section 5 step 4: the second user also asks for today's plan before anyone reconnects; if it fails, roll back.
+  - [ ] Recommended: nits 1, 2, 4 and 5 (refuse `--dry-run --confirm`; refuse `replace-with-` values; `--dry-run` step in the
+        runbook; pointer in TASK_029_HANDOFF.md). Any script change needs tests and a new hosted CI run.
 
 <!-- Paste new tasks above this line. -->
 

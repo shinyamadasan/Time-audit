@@ -2669,3 +2669,60 @@ Physical phones, screen readers, production, a real account. Mandatory and wider
 - Recompute the web and bundle pins on the merged tree: neither side's values are right. Rules stay 14031b8f. Then run a full hosted CI on it.
 
 **Gate: `approved`, held for the owner** (focus-mode.js and the learning sync hooks). Not merged or deployed.
+
+## TASK-099 review — CHANGES REQUIRED (2026-12-23, head 74b7702)
+
+Reviewer: independent Claude session (built by claude2). Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-099/.
+**The Worker code and the deploy script pass. Both must-fix items are in docs/LEARNING_RELEASE_RUNBOOK.md; no code change is required.**
+
+### Must-fix
+- **M1 — pasting the runbook can deploy the wrong code, and its checks still pass.** `docs/LEARNING_RELEASE_RUNBOOK.md:82-86` (section 3).
+  The lines do not depend on each other, so a failed step does not stop `gcloud functions deploy`. Reproduced by pasting the block with a fake
+  gcloud (`stale.sh`, `runbook-stale-source.txt`):
+  - **Second use** (section 7 says to repeat it for a corrected source): `~/ta` and `~/fn` still exist, because the Cloud Shell home is kept.
+    `mkdir` fails and the **old, faulty** source is deployed, in the same window and in a new one.
+  - **Mistyped commit:** the checkout fails and whatever is on `main` is deployed. A failed `functions-shared` check does not stop it either.
+
+  `SAME SETTINGS`, the 401 and "today's plan" all pass with the wrong source. The note about `mkdir` (line 91) comes after the deploy.
+  Section 5 has the same fault (`:117-119`): one block holds the tests, the plan and `--confirm`, so a paste deploys the Worker even if a test
+  fails, and before anyone reads the plan. **Required:** new folders each time; every step chained; the full SHA compared with
+  `git rev-parse HEAD` and proven to be on `origin/main`; the deploy impossible unless all of that passed; `--confirm` in its own block after the plan
+  check; the Worker folder's commit and clean state checked. `fixed.sh` holds a version of section 3 that passed six cases. The Execution Review
+  runbook uses these sections, so it gets the fix too; check its own command lines for the same fault.
+- **M2 — nothing checks the second user after the Worker deploy.** `docs/LEARNING_RELEASE_RUNBOOK.md:128-133` (section 5, "Verify"). The script refuses a
+  missing, blank or owner-equal second subject, but it cannot recognise a wrong one: a typo, or `replace-with-second-sub`, deploys. The dashboard then
+  still shows 8 bindings, and the second user is cut off unnoticed. Sections 4 and 7 check both users; this one checks one. **Required:** in step 4
+  the second user also asks for today's plan from their own account, before anyone reconnects; if it fails, roll back.
+
+### Nits (recommended in the same round, not blocking)
+1. `scripts/deploy.mjs:158`: `--dry-run --confirm` together deploy. It needs a named variant, but contradictory flags should be refused.
+2. `scripts/deploy.mjs`: refuse a value that starts with `replace-with-`, the placeholder of `deploy-vars.example.json`.
+3. A bare `npx wrangler deploy` still takes `src/index.js` (full Worker) from `wrangler.jsonc:4` and removes all six settings. It fails closed: no user
+   is allowed, so Execution Review is not usable, but both users are cut off. Already so before this task, and the file was out of scope. Follow-up:
+   point `main` at the learning-only entry.
+4. CI does not bundle `src/learning-only.js`. Follow-up, not a release blocker: it bundles here, and its imports are the ones CI bundles for the other
+   two. Until then, run `npm run deploy -- --learning-only --dry-run` before `--confirm`; the runbook should say so.
+5. `TASK_029_HANDOFF.md:165` (disable the second user) and `TASK_012_HANDOFF.md:62` give commands the script now refuses. That is safe. The README names the
+   other ways to remove a user; a pointer in the first file would help in a hurry.
+
+### Checked, no defect
+- **Tools:** learning-only lists exactly the 16 names. The review tools are not listed, and calling one answers like an unknown tool, before the backend.
+  No learning-only tool text or server text contains the word "review". `tools/list` of the full (21) and forward-fix (11) Workers is byte-identical to main.
+- **deploy.mjs:** 27 argument lists, 19 settings files and 5 npm cases against a fake wrangler (`defeat-deploy.txt`). Only `--full` runs the full Worker, no run
+  lacks the second subject, and no setting value was printed. `npm run deploy -- ...` also works from PowerShell.
+- **Request size (builder's question 1): the build is right and the entry was wrong.** A learning session may be 40 KiB, so the three learning writes need
+  the 60 KiB limit; without it three tests fail. No review tool gets it. The acceptance line in TASKS.md is corrected.
+- **gcloud:** every flag exists in the current reference. The source of gcloud 596.0.1 shows that an update sends only what a flag names, so a source-only
+  update keeps the env vars, secret, service account, memory, CPU, timeout, instance limits, concurrency, ingress, entry point and runtime, and leaves public
+  access alone. Pinned traffic stays pinned for later deploys, as section 7 says. The settings check caught a changed, blank and unread setting and
+  showed no value.
+- **Order and rollback:** Function, Worker, reconnect, test is right. So are the old version before the reconnect and `--forward-fix` after it.
+- **Mutations:** 13 guards broken one at a time; tests fail for each. **Own runs:** Worker 137/137, Functions 418/418, npm test 3,004: 3,003 passed,
+  1 skipped, 0 failed; lint and www/ parity pass. CI 51398215343: 16/16 on this head.
+- **Records:** CODEMAP, CHANGELOG, TEST_REPORT and DECISIONS #70 are accurate. No secret or account identifier was added.
+
+### Not verified
+Any real gcloud, Cloudflare or ChatGPT step; live settings, revision and Worker version; whether the live connection already holds a new permission.
+
+**Gate after recheck: `approved`, held for the owner** (it decides what production turns on, and holds the deploy instructions). An approval covers the merge
+only. **The Function and Worker deploys each need separate owner approval.** Nothing was merged or deployed.
