@@ -6295,7 +6295,7 @@ local:
 - tests/learning-finish.spec.js, learning-sync.spec.js and learning-my-day-focus.spec.js: 91/91 (32 + 13 + 46).
 - New cases: no room and offline, no room and a hanging connection, no room and refused; the sheet waits for Log past block, a native dialog and the recovery
   prompt; blocked microphone and late voice; default 3 on and off with a daily learning routine, also after a reload; history tried again; "Not now" in view.
-- The new tests on the reviewed code (1e4de14): 14 of 15 selected browser cases and 10 unit tests fail. The one that passes is default 3 off, the old behaviour.
+- The new tests on the reviewed code (1e4de14): 14 of 15 selected browser cases and 11 unit tests fail. The one that passes is default 3 off, the old behaviour.
 - Mutants: the reviewer's three survivors and four new ones are killed.
 found by the new tests, then fixed: the sheet did not open after Log past block closed, because the closed form still held the keyboard; a reflection recorded
   through an older try stayed "waiting" after an account change.
