@@ -184,8 +184,8 @@ env:
   # Release 2026-12-22 combines TASK-086 (End early: index.html, timer-command.js), TASK-089 and TASK-091; web and bundle
   # pins recomputed on the merged tree with the release builder (scripts/build-release-artifacts.mjs).
   # TASK-093 changed index.html and www/index.html.
-  RELEASE_WEB_TREE: dda1e220496a540b33c5ccbb399dc5061a8c1abd85233a1cceaaad3cfeed6c4c
-  RELEASE_BUNDLE_TREE: 134a98b0fe60d56df53c7e25894a8ef64802bb3372b80e8d133986f824bf678d
+  RELEASE_WEB_TREE: c024ff6f9a381d8f7a284a80c66b6a7577f577bfb4d1de6ae38fa1fcc2bc2aeb
+  RELEASE_BUNDLE_TREE: 138498a8e840c114b4f086c048d428ef9e5bb0e2341f143239d2cc52faeffc78
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
