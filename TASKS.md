@@ -5239,7 +5239,7 @@ verification:
   cross-device; hosted CI 16/16. Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task091/BUILD_EVIDENCE.md
 
 ### TASK-092 - TASK-089 pre-release fixes: request hash, prepare consent, probe nits
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session (Claude for security)
 source: BQ-092 (owner approved 2026-12-22, follow-up "TASK-089 pre-release fixes"). Must land before the first
   Functions + Worker deploy of the learning tools.
@@ -5274,7 +5274,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task092/BUILD_EVIDENCE.md
 
 ### TASK-093 - Press waits are bounded by elapsed time, not the wall clock
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-093 (owner approved 2026-12-22, follow-up "Press-wait clock fix"), from the TASK-090 review.
 priority: P2 (time accuracy: a Stop can be recorded late; no lost time observed)
@@ -5304,7 +5304,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task093/BUILD_EVIDENCE.md
 
 ### TASK-094 - Remaining clock-then-act test races and known-failure cleanup
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-094 (owner approved 2026-12-22, follow-up "More flaky-test cleanup"), from the TASK-090 build and review.
 priority: P3 (release-gate reliability)
@@ -5336,7 +5336,7 @@ verification:
   Evidence: D:/ChronaSenseQualificationEvidence/2026XXXX-task094/BUILD_EVIDENCE.md
 
 ### TASK-096 - Learning-sync emulator 'Error disconnect' flake
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-096 (owner approved 2026-12-23, "queue the learning-sync flaky test task").
 priority: P3 (release-gate reliability)
