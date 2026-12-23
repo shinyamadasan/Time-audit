@@ -88,7 +88,13 @@ const row = (page, id) => page.locator(`[data-plan-item-id="${id}"]`);
 async function openCard(page, id) {
   await openAgenda(page);
   await expect(row(page, id).locator('.command-card')).toHaveCount(1);
-  await row(page, id).locator('.command-card').evaluate(card => { card.open = true; });
+  // My Day knows the open card only from its toggle event, a moment after it opens; a redraw before that builds the card closed. So the
+  // card counts as open once My Day has marked it (aria-expanded): from then on every redraw keeps it open.
+  await page.waitForFunction(id => {
+    const card = document.querySelector(`[data-plan-item-id="${id}"] .command-card`);
+    if (card && !card.open) card.open = true;
+    return card?.querySelector(':scope > summary').getAttribute('aria-expanded') === 'true';
+  }, id);
 }
 const edit = async (page, id) => { await openCard(page, id); await row(page, id).getByRole('button', { name: /^Edit planned task/ }).click(); };
 const press = (page, id, name) => row(page, id).getByRole('button', { name, exact: true }).click();
@@ -714,35 +720,68 @@ test('a regular run opens at the top on a phone held sideways, where its screen 
   await atTop(page, 'a new run after Exit');
 });
 
-for (const device of [PC, PHONE]) test(`${device.name}: a control the keyboard is on moves clear when a background save makes the status notice taller`, async ({ page }) => {
-  await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
+/** Shows or takes away the line a background save adds to the status notice. It is the test's own, because the app takes its line away
+ *  as soon as the save is confirmed. */
+const savingLine = (page, shown) => page.evaluate(async shown => {
+  const line = document.getElementById('test-saving') || Object.assign(document.createElement('div'), { id: 'test-saving', className: 'time-ack-status', textContent: 'Saving…', style: 'position:static;transform:none;width:100%' });
+  document.getElementById('status-dock').prepend(line); line.hidden = !shown;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}, shown);
+/** The control with the focus, and how far the status notice covers it. */
+const focused = page => page.evaluate(() => {
+  const el = document.activeElement, at = el.getBoundingClientRect(), dock = document.getElementById('status-dock').getBoundingClientRect();
+  return { name: el.matches('summary') ? el.firstChild.textContent : el.tagName, keyboard: el.matches(':focus-visible'), under: Math.max(0, Math.round(at.bottom - dock.top)),
+    noticeTop: Math.round(dock.top), top: Math.round(document.getElementById('focus-overlay').scrollTop) };
+});
+/** Scrolls until the focused control ends just above the notice. */
+const scrollJustAboveNotice = page => page.evaluate(() => { document.getElementById('focus-overlay').scrollTop += document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top + 4; });
+async function startLearning(page, size) {
+  await openApp(page, { size, sessions: [prepared('s-ready', 1)] });
   const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
   await start(page, id, 'Start session');
   await noticeSettled(page);
-  const notice = shown => page.evaluate(async shown => {
-    // The same line a save shows. It is the test's own, because the app takes its line away as soon as the save is confirmed.
-    const line = document.getElementById('test-saving') || Object.assign(document.createElement('div'), { id: 'test-saving', className: 'time-ack-status', textContent: 'Saving…', style: 'position:static;transform:none;width:100%' });
-    document.getElementById('status-dock').prepend(line); line.hidden = !shown;
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  }, shown);
-  const row = () => page.evaluate(() => {
-    const at = document.activeElement.getBoundingClientRect(), dock = document.getElementById('status-dock').getBoundingClientRect();
-    return { name: document.activeElement.textContent.slice(0, 2), under: Math.max(0, Math.round(at.bottom - dock.top)), noticeTop: Math.round(dock.top) };
-  });
-  // The row ends just above the notice, as after a Tab to it.
-  await part(page, 'Do').locator('summary').focus();
-  await page.evaluate(() => { document.getElementById('focus-overlay').scrollTop += document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top + 4; });
-  const before = await row();
-  expect(before).toMatchObject({ name: 'Do', under: 0 });
-  await notice(true);
+}
+
+for (const device of [PC, PHONE]) test(`${device.name}: a control the keyboard is on moves clear when a background save makes the status notice taller`, async ({ page }) => {
+  await startLearning(page, device.size);
+  await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.tabIndex = -1; screen.focus(); });
+  for (let i = 0; i < 12 && (await focused(page)).name !== 'Do'; i++) await page.keyboard.press('Tab');
+  await scrollJustAboveNotice(page);
+  const before = await focused(page);
+  expect(before).toMatchObject({ name: 'Do', keyboard: true, under: 0 });
+  await savingLine(page, true);
   await shot(page, `notice-${device.name}`);
-  const after = await row();
+  const after = await focused(page);
+  console.log(`[TASK-098] ${device.name} Tab: page moved ${after.top - before.top} px`);
   expect(after.noticeTop, 'the notice grew').toBeLessThan(before.noticeTop);
   expect(after, 'the row the keyboard is on is clear of the notice').toMatchObject({ name: 'Do', under: 0 });
   // Someone who scrolled on, away from that row, is not pulled back to it.
-  await notice(false);
+  await savingLine(page, false);
   await scrollFocus(page, 0);
   const place0 = await scrollFocus(page, 10);
-  await notice(true);
+  await savingLine(page, true);
   expect((await place(page)).top).toBe(place0);
+});
+
+test.describe('touch', () => {
+  test.use({ hasTouch: true });
+  for (const zoom of [100, 200]) test(`phone, ${zoom}% text: a heading that was tapped does not move the page when a background save makes the status notice taller`, async ({ page }) => {
+    await startLearning(page, PHONE.size);
+    await page.addStyleTag({ content: `html{font-size:${zoom}%}` });
+    // Tap the heading where it is in reach, then read on until it is just above the notice.
+    await part(page, 'Do').locator('summary').evaluate(summary => { document.getElementById('focus-overlay').scrollTop += summary.getBoundingClientRect().bottom - 300; });
+    await part(page, 'Do').locator('summary').tap();
+    await expect(part(page, 'Do'), 'the tap opened the part').toHaveAttribute('open', '');
+    await noticeSettled(page);
+    await scrollJustAboveNotice(page);
+    const before = await focused(page);
+    expect(before).toMatchObject({ name: 'Do', keyboard: false, under: 0 });
+    await savingLine(page, true);
+    await shot(page, `notice-tap-${zoom}`);
+    const after = await focused(page);
+    console.log(`[TASK-098] tap ${zoom}%: page moved ${after.top - before.top} px`);
+    expect(after.noticeTop, 'the notice grew').toBeLessThan(before.noticeTop);
+    expect(after.top, 'the page did not move').toBe(before.top);
+    expect(after.under, 'the notice reaches the tapped heading, so this is the case where the page used to move').toBeGreaterThan(0);
+  });
 });
