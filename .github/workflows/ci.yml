@@ -177,9 +177,12 @@ env:
   # TASK-088: the learning action token (one write and one read clause on learning/plans and learning/sessions). Rules
   # dd1408ef... -> 3969b946...; the only served bytes that change are the paired constant in accounting-capability.js
   # (root and www/). Was web c2eeee51..., bundle d98cfd4d... at ded5f80. No ?v= change: the constant is not compared at runtime.
-  RELEASE_WEB_TREE: 580f181604ccda78f4ad3b5092b6fce6de5366af3f8ccf7dba5aec462638da4d
-  RELEASE_BUNDLE_TREE: acb625543f3131f6a0c795cfa6f37071161ed1a21c2cce2e41063fcc89b37828
-  RELEASE_RULES_SHA256: 3969b94649ef299a1fe5734679eeb1c39e404f39b6322f81256fd0c23d086193
+  # TASK-091 (f691b0a): action tokens read only the child they conditionally write (DECISIONS #68). Rules 3969b946... ->
+  # 14031b8f...; the only served bytes that change are the paired constant in accounting-capability.js (root and www/). Was web
+  # 580f1816..., bundle acb62554... at 083613c (D:/t/pins.mjs reproduces all three). No ?v= change: not compared at runtime.
+  RELEASE_WEB_TREE: 66dbdabc33bd6bb5a930c26b9f6b9f3f75657a459f2ae9e3b4d780c26bb38dc7
+  RELEASE_BUNDLE_TREE: 6852d76ca9979bc0d0a75036228de35b661838bd46ab4298609ad661b3c6749d
+  RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
   # ---------------------------------------------------------------- required ----------------------------------------------------------------
