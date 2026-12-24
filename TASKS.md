@@ -5875,7 +5875,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-112 - Saved text in My Day's "yesterday" banner is shown as text, never run as code
-status: approved
+status: done
 owner: Claude account allocated at dispatch; independent review by the other Claude account
 source: BQ-112 (old bug on main 9b61183, confirmed in the TASK-109 review; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1
@@ -5892,7 +5892,7 @@ rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 an
 constraints: display only; no stored text is changed. Gate `approved`, held for the owner.
 
 ### TASK-113 - The week around New Year keeps one name, so its plan and review do not disappear
-status: approved
+status: done
 owner: Claude account allocated at dispatch; independent review by the other Claude account
 source: BQ-113 (old bug on main 9b61183, found in the TASK-109 review and reproduced; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1, time-sensitive (starts 2026-12-25)
