@@ -5752,6 +5752,48 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   Built in round 2 (CHANGELOG.md "TASK-100 round 2"); ticks are the builder's, not an approval.
   Then an independent recheck. Gate after that: `approved`, owner merge.
   Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
+### TASK-108 - Brain Dump looks organised: a clear inbox, one-tap sorting, groups
+status: done
+owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
+source: BQ-108 (owner 2026-12-24: "i want the brain dump part of the app polished like right now its so chaotic there. Like i want you to make it
+  look organised. Probably change the look or something. Continue working until the app looks professionally made.")
+priority: P2
+depends-on: none (separate files from TASK-105/106/107 except the version tokens in index.html)
+files: brain-dump-ui.js, a new brain-dump.css (or brain-dump-tray.css), index.html (#view-braindump, the Brain Dump version tokens), sw.js if it
+  lists files, www/ mirrors by the existing script, the three tests/brain-dump-*.spec.js, docs
+context (rendered at 390 px with 12 sample items):
+  - 49 buttons, all under 44 px high. Each new item shows Yes/No twice plus "Save classification": three taps to sort one thing.
+  - All sections look the same; the main actions of unsorted items look disabled; "Triaged", "Delegate candidate" and
+    "Save classification" are jargon. The text field is a white browser default on a dark app.
+design brief (drawing: planning/mockups/task-108-brain-dump.html and task-108-now-and-proposed.png; a guide, not pixel law):
+  - Goal: get a thought out of my head fast, then see what to do with it. Primary action: the capture field with Add.
+  - Title "Brain Dump", one short line under it, capture field in the app's own style with a visible or programmatic label.
+  - "New" with a count. The first new item is open with four choices, each one tap: Do first (important and urgent), Plan it (important, can
+    wait), Hand off (urgent, not important), Maybe later (neither). One tap stores the same two answers and saves, as Save classification did.
+    Other new items show one Sort button that opens them. After a tap the next new item opens, and keyboard focus follows it.
+  - Sorted items sit in four groups in that order, with name, colour dot and count; empty groups are not shown.
+  - Each row has its text, ONE main action (Do today / Pick a day / Hand off / Archive), and a More button with the other actions,
+    including moving it to another group if the model allows it. If it does not, leave that out and report it.
+  - "Handled" is one closed row with a count; it opens to today's list with Edit, Reopen and Open in plan.
+  - States: first use, nothing new, everything handled, waiting for confirmation, expired-claim note, offline, 200 items, 1000-character text.
+  - Use existing tokens from style.css; no new colours or fonts. Styles go in CSS classes, not inline.
+  - The My Day tray uses the same four names, so the two places speak the same language. Its layout stays.
+acceptance:
+  - [x] Every action possible today is still possible, with the same stored result. No stored field, sync, claim, rules or server change.
+  - [x] No text is lost: typed capture text, an open edit, an open day picker, focus and scroll survive a sync update that redraws the list.
+  - [x] While an action is unconfirmed, a second Do today or Pick a day is still withheld.
+  - [x] All touch targets at least 44 px; text contrast at least 4.5:1; works by keyboard; screen readers hear names, groups and open/closed.
+  - [x] 320, 360, 390, 768 and 1280 px, 200% text, reduced motion: no sideways scroll, nothing hidden under the bottom bar.
+  - [x] Existing Brain Dump tests keep every behaviour they check; only selectors and wording that this design changes are updated, each listed.
+  - [x] New tests for one-tap sorting, More, Handled, and a redraw during typing. npm test; pins and counts; hosted CI 16/16; screenshots before and after.
+constraints:
+  - Brain Dump screen only (plus the four names in the tray). Vanilla JS, no library. Escape all captured text as now.
+  - brain-dump-model/-repository/-promotion/-sync.js stay unchanged; stop and report if the design needs them.
+  - Gate `approved`: held for the owner's merge. No deploy, no production data.
+review: 2026-12-24 (claude1, f941b5f): back to `codex`. Must-fix 1 and 2, should-fix 3 to 5, in REVIEW.md "TASK-108 review". Then an independent recheck.
+rework: 2026-12-24 (claude2, code 1f2bc23): items 1 to 5 and the nits done, see CHANGELOG.md "TASK-108 round 2". Ready for the recheck.
+recheck: 2026-12-24 (claude1, 06a6b41): `approved`, held for the owner's merge. Items 1 to 5 closed; one small should-fix and four nits in REVIEW.md "TASK-108 recheck (round 2)".
+
 ### TASK-106 - Small known bugs from the reviews of TASK-100 to 103
 status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA

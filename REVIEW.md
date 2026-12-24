@@ -3617,3 +3617,120 @@ A real phone, Android's own text size, the Android app, Safari, Firefox, a scree
 with a second signed-in browser. The other wider specs ran only in hosted CI.
 
 **Gate: `approved`, held for the owner.** Timer state and the Stop path are red zone (Hard Rule 9), and `main` is production. Nothing was merged or deployed.
+
+## TASK-108 review — BACK TO `codex`: two must-fix (2026-12-24, head f941b5f, code c17b944)
+Independent review by claude1; another account built it. Base main 9b61183. Own worktree, runs, probes and renders; stubbed Firebase and fake accounts only.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-108/` (shots, contact sheets, probes; main was served beside it for comparison).
+**The look is right: it is organised and professional. Two data-safety faults that main does not have must be fixed first. Both fixes are small.**
+
+### Must-fix
+1. **Saving an edit silently undoes what another device changed in the field you did not touch** (brain-dump-ui.js:882-886, `saveHandledEdit`). The open form is now kept through a sync, but Save sends every field, also the old ones.
+   - Repro: item "Call contractor", handed off to Alex. Open Edit here. The phone changes the text to "Call contractor: new number 555-0199, ask for Rey". Change only the name here to Sam and Save.
+   - Result: the text is "Call contractor" again, here and on the server, with no message. On main the phone's text is kept. The other way round is the same: change only the text, and the phone's new name goes back to "Alex".
+   - The row above the form does show the new text, but nothing says that Save will replace it. An unsaved edit can also stay open under a closed Handled for a long time.
+   - Fix: send only fields whose value differs from the value the form opened with (`editHandled` already accepts a missing field). Better still, let an untouched field follow the update. Test both directions.
+2. **When the item you are typing in leaves the list, your next keys act on a different item** (brain-dump-ui.js:547-549, `rememberFocus`). After a sync redraw, focus jumps to the first button of the neighbouring row, which is its main action.
+   - Repro: open Hand off, type "Ann"; another device archives the item; keep typing " Lee" and Enter. The space presses the neighbour's button. In Do first the neighbour is added to today's plan; in Maybe later it is
+     archived; in Hand off it is handed off to "Lee". Seen in all three groups. The typed name is gone without a message.
+   - Also with the day picker: another device adds the item to the plan while you are in the Minutes field, and focus lands on "Do first" of a new thought, so Enter sorts that one.
+   - The same happens without a form: with focus on "Archive: Mine", a remote archive moves focus to "Archive: NEIGHBOUR", so the Enter meant for the first hits the second.
+   - Fix: after a remote redraw (`anchored`), if the focused row is gone, focus something that does nothing (the section heading or the title) and say that the item changed on another device. Moving to the next row
+     after the user's own action is good; keep it. Test with a field and with a button.
+
+### Should-fix
+3. **After midnight the open day picker still offers yesterday** (brain-dump-ui.js:219-223). Open Pick a day at 23:58, return at 09:00, press Add to plan: "This item is already being added to your plan", then "that day had already
+   ended". Nothing is lost, but the form keeps the old day, so a second try fails too. On main the redraw offers the new day and the item is added. Fix: on redraw move `min`, and an untouched date, to the new today.
+4. **"Hand off" twice in More is not clear enough** (brain-dump-ui.js:166 and 196-200). The answer to the orchestrator's question is no. The top one finishes the item and sends it to Handled; the one under "Move to" only changes its
+   group. They look alike except for a small dot, and screen readers hear "Hand off: Book a dentist check-up" and "Hand off". Fix: name the action by what it does, for example "Give to someone", on the row, in More and on the
+   form's button; keep "Hand off" for the group. Give the Move buttons names such as "Move to Hand off: ...".
+5. **On a slow phone with a long list the double-tap guard ends before the screen changes** (brain-dump-ui.js:395-407). With 200 items and the processor slowed 6 times, a sort took 0.6 to 1.2 s to show. A second, impatient tap after
+   450 ms sorted the next thought, which had not been shown yet. With 12 to 60 items the screen changed in about 0.1 s and this does not happen. Fix: count the 350 ms from the end of the redraw, not from the first tap.
+
+### Nits
+6. The tray still says "2 to triage" (brain-dump-ui.js:1030, 1041), a word this task removes from the screen. "2 new to sort" fits. Its layout and CSS are unchanged, as asked.
+7. Enter saves in Hand off and, in Chromium, in the day picker, but does nothing in an edit of a handed-off item (two text fields and no submit button). Make the main button `type="submit"`.
+8. "Do today" and the More button are 4 px apart (brain-dump.css:79); the checklist asks for 8.
+9. After sign-out the typed draft stays in the page behind the opaque sign-in screen until someone signs in. Another account never sees it and it is never saved there: a submit in the next task after a switch saved nothing.
+   `submitCapture` could call `resetForAccount` first, so that this does not rest on timing alone.
+10. `sortInto` (brain-dump-ui.js:615) called for an item that is already in the plan changes its two answers and says "Moved to Do first." The screen no longer offers that button, so only a stale tab could do it. Refuse handled items.
+11. ci.yml has a stray blank line between the TASK-108 and TASK-105 count comments.
+
+### The double-tap guard
+- 5 taps on the same spot: at 380 ms and slower all 5 sort. At 250 to 340 ms 3 of 5 sort, and at 150 ms 2 of 5; the others are ignored without a word. Accept: each tap shows a new thought that has to be read first.
+- Keyboard and script clicks (detail 0) are never ignored: two in a row both sort. A held Enter sorts one. A tap elsewhere, or on the same button, is not affected.
+
+### Changed tests
+- All edits in the four existing files compared with main. **No behaviour check was lost or weakened.** Labels became "the item is in its group", a slightly stronger check; the stored fields, claims, plan items and messages are checked as before.
+- The 400 ms wait is fair: it stands for the time a person needs, and the new spec tests the double tap itself. The test without a browser prompt is fair too: it fills the new field and still checks status and name.
+- Missing: must-fix 1 and 2 are not covered. The new "open edit" case changes the text on both sides but never saves, and no case removes the focused row.
+
+### Verified
+- **Untouched**: model, repository, promotion and sync files equal main. The merge is clean: no line of the TASK-105/106 code or records is changed or lost. www/ equals the root files. All seven Brain Dump import-map and script entries and both
+  stylesheets carry `20261224-task108-brain-dump-v1`; the old token is only in the list of retired ones.
+- **Runs**: the four Brain Dump specs, 76 passed and 1 failed; the failure (old stuck claim) is in the known-failure list and fails on 9b61183 too. Version-token test 16/16. ESLint clean.
+- **Data safety that held**: typing, caret and an open Hand off survive a text change; a picker held back while pending keeps its time; second Do today, Pick a day and move are refused while pending; a claimed item refuses move,
+  archive and hand off and is unchanged; an item promoted elsewhere closes its form, and stale calls do not put it back; direct account switch and sign-out; HTML and quotes in text and names stay text.
+- **Rendered and looked at**: 12 states at 320, 360, 390, 768 and 1280 px, and at 320 and 390 px with 200% text; the tray at six sizes. No sideways scroll, no control under 44 px, lowest contrast 6.39, no cut text, no console or page errors.
+- **Keyboard and motion**: the order is logical, focus is visible, 18 Tab stops never end under the bottom bar, an open form fits a 360x640 screen, and no transitions run with reduced motion.
+- **Speed, 200 items**: a redraw takes about 20 ms (main about 45), and 6 times slowed about 300 ms (main about 570).
+
+### Look
+Clear order, one accent colour, one main action per row, calm empty states. A normal person can follow it without help, apart from "Hand off" (item 4). The floating "Saving…" bar in my pictures is the app's own time status, also on main;
+the builder's pictures hide it.
+
+### Not verified
+Real phones and their keyboards, Android's own text size (the tray and the bottom bar do not grow with the test's 200%), Safari, Firefox, a screen reader by ear, real accounts, real server rules for a move (read, not run). The pins in ci.yml
+were not recomputed; full `npm test` and hosted CI are the orchestrator's.
+
+**Gate: back to `codex`** for items 1 and 2; 3 to 5 are small and belong in the same round. After an approved recheck the gate is `approved`, held for the owner. Nothing was pushed, merged or deployed.
+
+## TASK-108 recheck (round 2) — `approved`, held for the owner's merge (2026-12-24, head 06a6b41, code 1f2bc23)
+Independent recheck by claude1; claude2 built it. Own worktree and own probes; stubbed Firebase and fake accounts only.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-108/round2/` (probes, logs, shots).
+**Both data faults and the three should-fix items are closed. No must-fix is left. One small should-fix and four nits remain; none can store a wrong value.**
+
+### Items from round 1
+1. **Closed: Save no longer undoes the other device's change.** 22 cases, checked in the local store and on the stub server.
+   - Name here and text there, and the other way round: both changes are kept, with Save and with Enter. A change that arrives before typing is followed.
+   - Same field on both sides, text and name: Save and Enter store nothing until a choice is made. "Keep mine" then stores mine, "Use the other one" leaves theirs.
+   - A third change before or after the choice asks again with the newest text. A change that was stored without a redraw is caught at Save.
+   - Reopened or added to the plan elsewhere: nothing is saved over it, the typed text stays readable with a note. Record gone: the form closes and stale calls store nothing.
+   - Also right: name cleared here, archived there, given to someone there, same new text on both sides, two-line text, Handled closed and opened again.
+2. **Closed: keys never reach another item.** 112 cases, 0 bad: 12 controls (main button, More, a button and a move under More, every field and button of both forms) in all four groups, with neighbours and
+   alone; the four choices and Sort; Edit, Reopen and every control of the edit form. Then real `l`, Space, Enter, Escape and letters: no other item changed, no window opened, and Tab goes on from there.
+   - Typing without a pause while the item leaves: neighbour unchanged in all four groups, and the message names the lost name.
+   - Item moved or reworded elsewhere while a name is typed: the form, the text and the caret stay, and it saves.
+   - Slow Add to plan: keys pressed while waiting do nothing. If it fails, the form, its values and the focus come back. If the user moved on, focus is not taken.
+3. **Closed: day picker after midnight.** The day moves to the new today and the first Add to plan stores it. An emptied date stays empty and is asked for.
+4. **Closed: "Give to someone"** on the row, under More and in the form. "Hand off" is only the group; the move is read as "Move to Hand off: ...".
+5. **Closed: slow phone.** 200 items, processor slowed 6 times: a second tap after 500 ms sorts nothing, a later one works.
+Round 1 nits 6 to 8, 10 and 11 are done. Nit 9: an Add around an account switch stores nothing; the draft that stays is judged below.
+
+### Risks of the new code
+- **Swallowed keys are not a trap.** Tab, Shift+Tab, Escape, arrows, Page Down, Home, F6 and Ctrl shortcuts pass. Typing in the capture field works at once. After a click elsewhere or in another view `l` opens Log again.
+- **The tap guard never stays closed.** Taps 600 ms apart all count, also by touch, offline, with reduced motion and after leaving the view. With painting stopped for 3 s, taps on that spot wait and work again 350 ms after painting resumes.
+- **Sign-out and account switch.** Rows, forms and names leave the open screen at sign-out; only the capture draft stays behind the sign-in screen. The same person finds it again. For another account it is gone when Brain Dump opens, and
+  nothing was saved there, also by an Add on the hidden form and by stale edit calls. If the first person signed out from My Day, old rows and the draft stay in the hidden page until Brain Dump is opened. Main does the same; it is never shown.
+
+### Should-fix (small, not blocking)
+1. **Keyboard focus is lost if the other text changes again while focus is on "Keep mine" or "Use the other one"** (brain-dump-ui.js:384 and 390, `followEdit`). The two buttons are replaced after the focus was put back, so focus falls to the page.
+   Repro: conflict in Text, Tab to "Keep mine", the other device changes the text again. Enter does nothing and `l` opens the Log window. It also happens when the other device takes the same text. Nothing is stored.
+   Fix: if the focus was inside the note, put it on that field.
+
+### Nits
+2. With a conflict in both fields, the choice opens above the field being typed in and pushes it down 134 px at 390 px width, so it can end under the bottom notice (`followEdit` runs after `keepPlace`, brain-dump-ui.js:636 and 646). Call it before.
+3. A heading that holds the focus after an item left has no visible focus mark (brain-dump.css:26). The message explains it, but a keyboard user cannot see where they are.
+4. `parked` is not cleared by a click on empty space (brain-dump-ui.js:478). A later click on that same heading still swallows `l`.
+5. While another device's changes arrive every 200 ms, some taps on the same spot are ignored without a word (3 of 7 worked). It ends with the burst.
+
+### Verified
+- Model, repository, promotion and sync files are identical to main; no stored-data change. www/ equals the root files. ESLint and `git diff --check` clean.
+- **Test edits in round 2: no check was weakened.** Changed: the new names, the form's button found by its form, and a wait that counts from the paint. The More test is stricter (accessible names). 11 cases are new.
+- Runs: the four Brain Dump specs, 87 passed and 1 failed. The failure (old stuck claim) is in scripts/ci-known-failures.json and failed on main 9b61183 too in round 1. Hosted CI 51578328199 read back: 16/16 on 06a6b41.
+- Rendered and looked at, 320, 390 and 1280 px and 320 and 390 px with 200% text: the choice for text, name, both and a long text; "can't hold a name"; reopened elsewhere; the message after an item left; More; Give to someone; Handled.
+  Clear and in the app's style. No sideways scroll, no control under 44 px, lowest contrast 6.39, no page errors.
+
+### Not verified
+Real phones and their keyboards, Safari, Firefox, a screen reader by ear, a real background tab (painting was stopped by a stub), real accounts and server rules. Full `npm test` was not run again here. The pins in ci.yml were not recomputed by hand; the CI job for them is green.
+
+**Gate: `approved`**, held for the owner's merge as TASKS.md asks. The should-fix and the nits can go into a later small-fix task. Nothing was pushed, merged or deployed.
