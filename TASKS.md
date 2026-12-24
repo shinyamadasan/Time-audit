@@ -5789,7 +5789,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-107 - Planning streak and action percentage for both people
-status: todo
+status: codex
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-107 (owner 2026-12-24 05:03 UTC: "i want to know our planning streak and also our action percentage. Meaning how many percent do we
   action on what we plan"). The one exception to "bug fixes only". Build after TASK-105 and TASK-106 are done; then HOLD.
