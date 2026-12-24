@@ -81,7 +81,7 @@ export const CDI_MODEL_V1 = Object.freeze({
   evaluableCoverageStates: Object.freeze(['active', 'no-events-yet']),
   domainLabels: Object.freeze({
     focus: 'Focus', learning: 'Learning', time: 'Logged activity',
-    workout: 'Workout', meal: 'Meals', capability: 'Capability & Career'
+    workout: 'Workout', meal: 'Meals', capability: 'Career & Skills'
   })
 });
 
@@ -98,11 +98,11 @@ const STALL_TYPE_ORDER = Object.freeze([
 
 const STALL_HUMAN = Object.freeze({
   'portfolio-stall': 'a portfolio stall',
-  'shipping-stall': 'a shipping stall',
-  'execution-stall': 'an execution stall',
+  'shipping-stall': 'a delivery stall',
+  'execution-stall': 'a real-work stall',
   'application-stall': 'an application stall',
-  'knowledge-stall': 'a knowledge stall',
-  'career-alignment-stall': 'a career-alignment stall'
+  'knowledge-stall': 'a learning stall',
+  'career-alignment-stall': 'a gap with the target'
 });
 
 const STRENGTH_RANK = Object.freeze({ HIGH: 0, MEDIUM: 1, LOW: 2, INSUFFICIENT: 3 });
@@ -304,7 +304,7 @@ function learningAlignment(activePlanId, planStepEventIds, capabilityProfile, an
     aligned: true,
     evidence: [{
       label: 'Plan → target link',
-      value: `${links.length} recent capability evidence record${links.length === 1 ? '' : 's'} tie past completed steps of this plan to ${quoted(analysis.target.title, 'the career target')}`,
+      value: `${links.length} recent proof record${links.length === 1 ? ' ties' : 's tie'} past completed steps of this plan to ${quoted(analysis.target.title, 'the career target')}`,
       source: 'Capability profile'
     }]
   };
@@ -396,15 +396,15 @@ function capabilityCandidate(analysisState, coverage) {
     sourceKind: 'capability-next-action',
     sourceId,
     domain: 'capability',
-    action: clean(nextAction.title, 'Advance a target capability'),
-    title: clean(nextAction.title, 'Advance a target capability'),
+    action: clean(nextAction.title, 'Advance a target skill'),
+    title: clean(nextAction.title, 'Advance a target skill'),
     context: effectiveAnchor ? [clean(effectiveAnchor.title)] : [],
     rationaleKind: nextAction.kind,
     priorityClass,
     evidenceStrength,
     alignment: {
       aligned: true,
-      evidence: [{ label: 'Career signal', value: 'the analyzer detected this on a target capability', source: 'Capability profile' }]
+      evidence: [{ label: 'Career signal', value: 'found on a skill your target needs', source: 'Capability profile' }]
     },
     homeView: 'career',
     _facts: {
@@ -473,7 +473,7 @@ function buildSignals(characterSheet, analysisState, coverage) {
       id: 'capability-unreadable',
       domain: 'capability',
       severity: 'info',
-      summary: 'The Capability profile could not be read, so career guidance is not evaluated.',
+      summary: 'The Career profile could not be read, so career steps are not looked at.',
       detail: '',
       evidence: []
     });
@@ -488,8 +488,8 @@ function buildSignals(characterSheet, analysisState, coverage) {
         summary: !analysis.target
           ? 'No active career target is set yet.'
           : (asArray(analysis.targetSkillIds).length === 0
-            ? 'The active career target has no capabilities mapped to it yet.'
-            : 'No current evidence supports the capabilities linked to the active career target.'),
+            ? 'The career target has no skills linked to it yet.'
+            : 'No current proof supports the skills linked to the career target.'),
         detail: nextAction ? `Suggested setup step: ${clean(nextAction.title)}.` : '',
         evidence: analysis.target
           ? [{ label: 'Career target', value: clean(analysis.target.title), source: 'Capability profile' }]
@@ -504,7 +504,7 @@ function buildSignals(characterSheet, analysisState, coverage) {
         severity: 'attention',
         summary: clean(stall.message),
         detail: clean(stall.reason),
-        evidence: [{ label: 'Career signal', value: stall.type, source: 'Capability profile' }]
+        evidence: [{ label: 'Career signal', value: STALL_HUMAN[stall.type] || clean(stall.type), source: 'Capability profile' }]
       });
     }
 
@@ -514,7 +514,7 @@ function buildSignals(characterSheet, analysisState, coverage) {
         id: 'capability-momentum-ok',
         domain: 'capability',
         severity: 'info',
-        summary: clean(nextAction.reason, 'Target skills have evidence across multiple dimensions and no conservative stall was detected.'),
+        summary: clean(nextAction.reason, 'Your target skills have several kinds of proof, and nothing looks stalled.'),
         detail: '',
         evidence: []
       });
@@ -562,7 +562,7 @@ function decorate(candidate, analysisState) {
     if (candidate.alignment.aligned) {
       // HIGH: only claim the PAST completed steps are target-linked — never the next step
       // itself, which has no direct evidence.
-      why.push(`Recent Capability evidence links past completed steps of this plan to the career target ${quoted(analysis && analysis.target && analysis.target.title, 'you set')} — not the next step itself.`);
+      why.push(`Recent proof links past completed steps of this plan to the career target ${quoted(analysis && analysis.target && analysis.target.title, 'you set')} — not the next step itself.`);
       evidence.push(...candidate.alignment.evidence);
     } else {
       // MEDIUM: actively tracked but not target-aligned — state factual tracking / progress only.
@@ -574,14 +574,14 @@ function decorate(candidate, analysisState) {
   } else if (candidate.sourceKind === 'capability-next-action') {
     if (candidate._facts.analyzerReason) why.push(candidate._facts.analyzerReason);
     if (candidate._facts.anchorTitle) {
-      why.push(`It points at ${quoted(candidate._facts.anchorTitle)}, which has work evidence but is not portfolio-ready.`);
+      why.push(`It points at ${quoted(candidate._facts.anchorTitle)}, which has real work but is not portfolio-ready.`);
       evidence.push({ label: 'Project', value: candidate._facts.anchorTitle, source: 'Capability profile' });
     }
     // the exact stall analyzeCapabilityCareer() acted on to produce this nextAction
     const stall = analysis ? drivingStall(analysis) : null;
     if (stall && STALL_HUMAN[stall.type]) {
-      why.push(`The Career profile currently flags ${STALL_HUMAN[stall.type]} on a target capability.`);
-      evidence.push({ label: 'Career signal', value: stall.type, source: 'analyzeCapabilityCareer' });
+      why.push(`The Career profile currently flags ${STALL_HUMAN[stall.type]} on a skill your target needs.`);
+      evidence.push({ label: 'Career signal', value: STALL_HUMAN[stall.type], source: 'analyzeCapabilityCareer' });
     }
     if (candidate._facts.targetTitle) {
       evidence.push({ label: 'Career target', value: candidate._facts.targetTitle, source: 'Capability profile' });
@@ -612,9 +612,9 @@ function outrankReason(winner, other) {
     return `${winner.priorityClassLabel} (tier ${winner.priorityClass}) outranks ${other.priorityClassLabel || 'tier ' + other.priorityClass} (tier ${other.priorityClass}).`;
   }
   if (STRENGTH_RANK[winner.evidenceStrength] !== STRENGTH_RANK[other.evidenceStrength]) {
-    return `Same priority tier, but the recommended action has ${winner.evidenceStrength} evidence strength vs ${other.evidenceStrength}.`;
+    return `Same priority, but the suggested step is more certain (${String(winner.evidenceStrength).toLowerCase()} against ${String(other.evidenceStrength).toLowerCase()}).`;
   }
-  return 'Same priority tier and evidence strength; ordered by a stable domain / identifier tie-break.';
+  return 'Same priority and just as certain; the order between them is fixed.';
 }
 
 // ── Public entry point ───────────────────────────────────────────────────────────────────

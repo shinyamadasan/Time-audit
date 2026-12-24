@@ -105,16 +105,16 @@ function capabilitySignal(evidenceScope, skill, options = {}) {
   const recentCounts = dimensionCounts(recent);
   const latest = latestEvidenceDate(evidence);
   let momentum = 'no-evidence';
-  let momentumReason = 'No explicit evidence has been linked yet.';
+  let momentumReason = 'No proof added yet.';
   if (recent.length >= 2 && (recentCounts.execution || recentCounts.shipping || recentCounts.portfolio)) {
     momentum = 'growing';
-    momentumReason = `${recent.length} evidence records in the last ${rules.recentDays} days, including execution/proof.`;
+    momentumReason = `${recent.length} proof records in the last ${rules.recentDays} days, including real work, delivery or portfolio.`;
   } else if (recent.length > 0) {
     momentum = 'active';
-    momentumReason = `${recent.length} evidence record${recent.length === 1 ? '' : 's'} in the last ${rules.recentDays} days.`;
+    momentumReason = `${recent.length} proof record${recent.length === 1 ? '' : 's'} in the last ${rules.recentDays} days.`;
   } else if (evidence.length > 0) {
     momentum = 'stale';
-    momentumReason = `Most recent evidence is ${daysBetween(now, latest)} days old.`;
+    momentumReason = `The newest proof is ${daysBetween(now, latest)} days old.`;
   }
   return {
     skillId: skill.id,
@@ -148,7 +148,7 @@ function detectSkillStalls(signal, isTargetSkill, options = {}) {
       type: 'knowledge-stall',
       skillId: signal.skillId,
       severity: 'medium',
-      message: `${signal.skillName} has no recent learning or practice evidence.`,
+      message: `${signal.skillName} has no recent learning or practice.`,
       reason: signal.momentumReason
     });
   }
@@ -157,8 +157,8 @@ function detectSkillStalls(signal, isTargetSkill, options = {}) {
       type: 'application-stall',
       skillId: signal.skillId,
       severity: 'medium',
-      message: `${signal.skillName} evidence is learning-focused; no execution evidence is linked yet.`,
-      reason: `${signal.counts.knowledge + signal.counts.practice} learning/practice records, 0 execution or shipping records.`
+      message: `${signal.skillName} is only learning so far; no real work is recorded yet.`,
+      reason: `${signal.counts.knowledge + signal.counts.practice} learning and practice records, none of real work or delivery.`
     });
   }
   if ((signal.counts.practice > 0 || signal.counts.knowledge > 0) && signal.counts.execution === 0 && signal.counts.shipping === 0) {
@@ -166,8 +166,8 @@ function detectSkillStalls(signal, isTargetSkill, options = {}) {
       type: 'execution-stall',
       skillId: signal.skillId,
       severity: 'medium',
-      message: `${signal.skillName} has practice/learning evidence but no real-work execution proof yet.`,
-      reason: 'Execution and shipping dimensions are both empty.'
+      message: `${signal.skillName} has learning and practice, but no real work yet.`,
+      reason: 'Nothing is recorded under Real work or Delivered.'
     });
   }
   if (signal.counts.execution >= 2 && signal.counts.shipping === 0) {
@@ -175,8 +175,8 @@ function detectSkillStalls(signal, isTargetSkill, options = {}) {
       type: 'shipping-stall',
       skillId: signal.skillId,
       severity: 'medium',
-      message: `${signal.skillName} has execution evidence but no shipping evidence.`,
-      reason: `${signal.counts.execution} execution records are linked without shipping evidence.`
+      message: `${signal.skillName} has real work, but nothing delivered yet.`,
+      reason: `${signal.counts.execution} records of real work, none of delivery.`
     });
   }
   if ((signal.counts.execution > 0 || signal.counts.shipping > 0) && signal.counts.portfolio === 0) {
@@ -184,8 +184,8 @@ function detectSkillStalls(signal, isTargetSkill, options = {}) {
       type: 'portfolio-stall',
       skillId: signal.skillId,
       severity: 'medium',
-      message: `${signal.skillName} has work evidence but no portfolio proof.`,
-      reason: 'Portfolio dimension is empty.'
+      message: `${signal.skillName} has real work, but no portfolio proof.`,
+      reason: 'Nothing is recorded under Portfolio.'
     });
   }
   if (hasRecentDimension(signal, 'execution') && !hasRecentDimension(signal, 'shipping') && signal.counts.shipping > 0) {
@@ -193,8 +193,8 @@ function detectSkillStalls(signal, isTargetSkill, options = {}) {
       type: 'shipping-stall',
       skillId: signal.skillId,
       severity: 'low',
-      message: `${signal.skillName} execution is recent; shipping evidence has not kept pace.`,
-      reason: `No shipping evidence in the last ${rules.recentDays} days.`
+      message: `${signal.skillName} has recent real work, but nothing delivered lately.`,
+      reason: `Nothing delivered in the last ${rules.recentDays} days.`
     });
   }
   return stalls;
@@ -232,8 +232,8 @@ function detectCareerAlignmentStall(evidenceScope, targetSkillIds, target, signa
   return [{
     type: 'career-alignment-stall',
     severity: 'medium',
-    message: 'Recent capability evidence is not connected to the active career target.',
-    reason: `${alignedEvidence} of ${allEvidence} evidence records support target capabilities.`
+    message: 'Your recent proof is not for the skills your career target needs.',
+    reason: `${alignedEvidence} of ${allEvidence} proof records are for skills the target needs.`
   }];
 }
 
@@ -245,7 +245,7 @@ function portfolioProjectStalls(projects) {
       projectId: project.projectId,
       severity: 'medium',
       message: `${project.title} has progress but is not portfolio-ready.`,
-      reason: `Portfolio status is ${project.portfolioStatus}; artifacts linked: ${project.artifactCount}.`
+      reason: `Portfolio status: ${project.portfolioStatus}. Portfolio pieces: ${project.artifactCount}.`
     }));
 }
 
@@ -268,24 +268,24 @@ function chooseNextAction(target, targetSkillIds, currentTargetEvidence, signals
   if (!target) {
     return {
       kind: 'setup-target',
-      title: 'Define one active career target',
-      reason: 'Career recommendations need an explicit target; ChronaSense will not infer one from activity history.',
+      title: 'Set one career target',
+      reason: 'Suggestions need a target. ChronaSense does not guess one from your activity.',
       confidence: 'low'
     };
   }
   if (targetSkillIds.size === 0) {
     return {
       kind: 'map-target-skills',
-      title: 'Map active capabilities to the career target',
-      reason: `${target.title} has no linked active capability map yet.`,
+      title: 'Link your skills to the career target',
+      reason: `${target.title} has no skills linked to it yet.`,
       confidence: 'low'
     };
   }
   if (currentTargetEvidence.length === 0) {
     return {
       kind: 'setup-evidence',
-      title: 'Add one explicit evidence record for a target skill',
-      reason: `No current evidence supports the active skills linked to ${target.title}.`,
+      title: 'Add one proof for a skill your target needs',
+      reason: `No current proof supports the skills linked to ${target.title}.`,
       confidence: 'low'
     };
   }
@@ -308,7 +308,7 @@ function chooseNextAction(target, targetSkillIds, currentTargetEvidence, signals
   if (chosenStall?.type === 'shipping-stall') {
     return {
       kind: 'ship-project',
-      title: `Ship or document completion for ${signals.find(s => s.skillId === chosenStall.skillId)?.skillName || 'a target capability'}`,
+      title: `Deliver or write up finished work for ${signals.find(s => s.skillId === chosenStall.skillId)?.skillName || 'a target skill'}`,
       reason: chosenStall.reason,
       confidence: 'medium'
     };
@@ -316,7 +316,7 @@ function chooseNextAction(target, targetSkillIds, currentTargetEvidence, signals
   if (chosenStall?.type === 'execution-stall' || chosenStall?.type === 'application-stall') {
     return {
       kind: 'execute-skill',
-      title: `Use ${signals.find(s => s.skillId === chosenStall.skillId)?.skillName || 'a target capability'} in a real project block`,
+      title: `Use ${signals.find(s => s.skillId === chosenStall.skillId)?.skillName || 'a target skill'} in a real project block`,
       reason: chosenStall.reason,
       confidence: 'medium'
     };
@@ -324,7 +324,7 @@ function chooseNextAction(target, targetSkillIds, currentTargetEvidence, signals
   if (chosenStall?.type === 'knowledge-stall') {
     return {
       kind: 'refresh-skill',
-      title: `Practice ${signals.find(s => s.skillId === chosenStall.skillId)?.skillName || 'a target capability'} again`,
+      title: `Practice ${signals.find(s => s.skillId === chosenStall.skillId)?.skillName || 'a target skill'} again`,
       reason: chosenStall.reason,
       confidence: 'medium'
     };
@@ -334,23 +334,23 @@ function chooseNextAction(target, targetSkillIds, currentTargetEvidence, signals
   if (weak && weak.counts.portfolio === 0 && (weak.counts.execution > 0 || weak.counts.shipping > 0)) {
     return {
       kind: 'portfolio-proof',
-      title: `Add portfolio evidence for ${weak.skillName}`,
-      reason: `${weak.skillName} has execution/shipping evidence but no portfolio dimension yet.`,
+      title: `Add portfolio proof for ${weak.skillName}`,
+      reason: `${weak.skillName} has real work or delivery, but no portfolio proof yet.`,
       confidence: 'medium'
     };
   }
   if (weak && weak.totalEvidence === 0) {
     return {
       kind: 'setup-evidence',
-      title: `Add first evidence for ${weak.skillName}`,
-      reason: `${weak.skillName} is linked to ${target.title}, but has no evidence yet.`,
+      title: `Add the first proof for ${weak.skillName}`,
+      reason: `${weak.skillName} is linked to ${target.title}, but has no proof yet.`,
       confidence: 'low'
     };
   }
   return {
     kind: 'continue',
-    title: 'Keep converting learning into shipped proof',
-    reason: 'Target skills have evidence across multiple dimensions and no conservative stall was detected.',
+    title: 'Keep turning learning into delivered work',
+    reason: 'Your target skills have several kinds of proof, and nothing looks stalled.',
     confidence: 'medium'
   };
 }

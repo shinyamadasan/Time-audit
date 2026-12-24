@@ -265,11 +265,11 @@ test('capability facts mirror the profile with no keyword inference', async ({ p
   await openLife(page);
   const root = page.locator('#life-character-sheet-root');
   await expect(root).toContainText('AI Automation Engineer');
-  await expect(root).toContainText('Tracked capabilities');
-  await expect(root).toContainText('Evidence records');
+  await expect(root).toContainText('Skills');
+  await expect(root).toContainText('Proof');
   // dimension tiles
   await expect(root.locator('.lcs-dim', { hasText: 'Knowledge' })).toContainText('1');
-  await expect(root.locator('.lcs-dim', { hasText: 'Execution' })).toContainText('1');
+  await expect(root.locator('.lcs-dim', { hasText: 'Real work' })).toContainText('1');
 });
 
 test('sub-navigation switches to the Timeline and back, keyboard operable', async ({ page }) => {

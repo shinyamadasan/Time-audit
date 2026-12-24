@@ -72,13 +72,13 @@ function loadProfile() {
     return true;
   } catch (err) {
     available = false;
-    setError(`Capability/Career storage could not be loaded: ${err.message}`);
+    setError(`Career data could not be loaded: ${err.message}`);
     profile = null;
     return false;
   }
 }
 
-function saveProfile(nextProfile, failure = 'Could not save Capability/Career changes. Nothing was changed.') {
+function saveProfile(nextProfile, failure = 'Could not save the Career changes. Nothing was changed.') {
   try {
     // A profile edited for one account must never be saved into another account's slot.
     if (ensureRepository().ownerRoomId() !== profileOwner) throw new Error('The signed-in account changed. Nothing was saved.');
@@ -217,7 +217,7 @@ function renderUnavailable() {
   if (dashboard) {
     dashboard.innerHTML = `
       <section class="tb-empty">
-        <p class="tb-empty-title">Capability/Career unavailable</p>
+        <p class="tb-empty-title">Career is unavailable</p>
         <p>Your stored data was left unchanged.</p>
       </section>
     `;
@@ -227,11 +227,11 @@ function renderUnavailable() {
 const DIMENSIONS = {
   knowledge: 'Knowledge',
   practice: 'Practice',
-  execution: 'Execution',
-  shipping: 'Shipping',
+  execution: 'Real work',
+  shipping: 'Delivered',
   portfolio: 'Portfolio'
 };
-const MOMENTUM_TEXT = { growing: 'Growing', active: 'Active', stale: 'Quiet lately', 'no-evidence': 'No evidence yet' };
+const MOMENTUM_TEXT = { growing: 'Growing', active: 'Active', stale: 'Quiet lately', 'no-evidence': 'No proof yet' };
 const PORTFOLIO_TEXT = { none: 'not for the portfolio', candidate: 'portfolio candidate', ready: 'portfolio ready', published: 'published' };
 
 function sentenceCase(word) {
@@ -287,7 +287,7 @@ function nextActionButton(analysis) {
   const project = action.kind === 'portfolio-proof' && analysis.stalls.find(stall => stall.type === 'portfolio-stall')?.projectId;
   return project
     ? `<button class="btn primary" type="button" data-cc-action="do-next" data-next-project="${escapeHtml(project)}">Add portfolio piece</button>`
-    : '<button class="btn primary" type="button" data-cc-action="do-next">Add evidence</button>';
+    : '<button class="btn primary" type="button" data-cc-action="do-next">Add proof</button>';
 }
 
 function renderNextAction(analysis) {
@@ -296,7 +296,7 @@ function renderNextAction(analysis) {
     <section class="cap-career-next tb-card" aria-labelledby="cap-career-next-title">
       <p class="cap-career-kicker">Suggested next step</p>
       <h3 id="cap-career-next-title">${escapeHtml(action.title)}</h3>
-      <p class="cap-career-quiet">${escapeHtml(action.reason)} ${escapeHtml(sentenceCase(action.confidence))} confidence.</p>
+      <p class="cap-career-quiet">${escapeHtml(action.reason)} How sure: ${escapeHtml(action.confidence)}.</p>
       ${nextActionButton(analysis)}
     </section>
   `;
@@ -309,27 +309,27 @@ function renderExcludedEvidenceNotice(analysis) {
   const passiveCount = analysis.excludedEvidence.filter(item => item.reason === 'life-ledger-unverified-presence').length;
   const futureCount = analysis.excludedEvidence.filter(item => item.reason === 'future').length;
   const parts = [];
-  if (ledgerCount) parts.push(`${ledgerCount} Life Ledger evidence link${ledgerCount === 1 ? '' : 's'} unavailable or deleted`);
-  if (scheduleCount) parts.push(`${scheduleCount} scheduled Life Ledger item${scheduleCount === 1 ? '' : 's'} not counted as confirmed evidence`);
-  if (passiveCount) parts.push(`${passiveCount} passively observed record${passiveCount === 1 ? '' : 's'} (browser/phone/PC-session) not counted as confirmed evidence`);
-  if (futureCount) parts.push(`${futureCount} future evidence record${futureCount === 1 ? '' : 's'}`);
+  if (ledgerCount) parts.push(`${ledgerCount} link${ledgerCount === 1 ? '' : 's'} to recorded activity unavailable or deleted`);
+  if (scheduleCount) parts.push(`${scheduleCount} scheduled item${scheduleCount === 1 ? '' : 's'} not counted as proof`);
+  if (passiveCount) parts.push(`${passiveCount} record${passiveCount === 1 ? '' : 's'} of browser, phone or PC use not counted as proof`);
+  if (futureCount) parts.push(`${futureCount} record${futureCount === 1 ? '' : 's'} with a date in the future`);
   return `
     <div class="cap-career-aside">
-      <p><b>Historical evidence held aside</b></p>
-      <p class="cap-career-quiet">${escapeHtml(parts.join('; '))}. These records stay stored, but they are not counted as current proof.</p>
+      <p><b>Older proof not counted</b></p>
+      <p class="cap-career-quiet">${escapeHtml(parts.join('; '))}. These records stay stored, but they do not count as proof now.</p>
     </div>
   `;
 }
 
 function renderEvidence(analysis) {
-  return sectionHtml('Evidence', `
+  return sectionHtml('Proof', `
     <div class="tb-card tb-pad">
       <dl class="cap-career-dimensions">
         ${Object.entries(DIMENSIONS).map(([key, label]) => `<div class="cap-career-dimension"><dt>${label}</dt><dd>${analysis.dimensionTotals[key] || 0}</dd></div>`).join('')}
       </dl>
     </div>
     ${renderExcludedEvidenceNotice(analysis)}
-  `, `<div class="cap-career-actions">${openButton('evidence', 'Add evidence', 'ghost')}</div>`);
+  `, `<div class="cap-career-actions">${openButton('evidence', 'Add proof', 'ghost')}</div>`);
 }
 
 function renderStalls(stalls) {
@@ -357,10 +357,10 @@ function renderSkills(signals) {
             <div class="cap-career-item-body">
               <p class="cap-career-name">${escapeHtml(skill.name)}</p>
               <p class="cap-career-quiet">${escapeHtml(sentenceCase(skill.category || skill.status))}${momentum === 'no-evidence' ? '' : ` · <span class="cap-career-momentum" data-momentum="${escapeHtml(momentum)}">${escapeHtml(MOMENTUM_TEXT[momentum] || momentum)}</span>`}</p>
-              <p class="cap-career-quiet">${escapeHtml(signal?.momentumReason || 'No evidence yet.')}</p>
+              <p class="cap-career-quiet">${escapeHtml(signal?.momentumReason || 'No proof yet.')}</p>
               ${evidence ? `<p class="cap-career-line">${evidence}</p>` : ''}
             </div>
-            <button class="btn" type="button" data-cc-action="open-evidence" data-skill-id="${escapeHtml(skill.id)}" aria-label="Add evidence for ${escapeHtml(skill.name)}">Add evidence</button>
+            <button class="btn" type="button" data-cc-action="open-evidence" data-skill-id="${escapeHtml(skill.id)}" aria-label="Add proof for ${escapeHtml(skill.name)}">Add proof</button>
           </li>
         `;
       }).join('')}
@@ -453,12 +453,12 @@ function renderSetupPanels() {
   const select = (form, name, label, options, extra = '') => field(form, name, label, attrs => `<select ${attrs} ${extra}>${options.map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select>`);
   setup.innerHTML = `
     ${panelHtml('import', 'Import starter profile', `
-        <p class="tb-note">${empty ? 'Fills this page in one go.' : '<b>Saving an import replaces everything on this page</b>, including your evidence.'} Paste the JSON, preview it, then save.</p>
+        <p class="tb-note">${empty ? 'Fills this page in one go. Paste the JSON, preview it, then save.' : 'An import can only be saved while this page is empty. You already have Career data, so here you can only preview one.'}</p>
         <div class="tb-field">
           <label for="cap-career-import-text">Paste JSON</label>
           <textarea id="cap-career-import-text" rows="8" spellcheck="false" placeholder='{"skills":[{"name":"JavaScript"}],"careerTargets":[{"title":"Automation developer","skills":["JavaScript"]}]}'></textarea>
         </div>
-        <div id="cap-career-import-preview" class="cap-career-preview" role="region" aria-label="Capability import preview" hidden></div>
+        <div id="cap-career-import-preview" class="cap-career-preview" role="region" aria-label="Import preview" hidden></div>
         <div class="tb-actions">
           <button class="btn" type="button" data-cc-import-action="preview">Preview</button>
           <button class="btn primary" type="submit" data-cc-import-action="save" disabled>Save import</button>
@@ -497,17 +497,17 @@ function renderSetupPanels() {
         ${text('artifact', 'label', 'Label', 160)}
         ${text('artifact', 'reference', 'Link or place', 1000, 'e.g. https://')}
         ${panelActions('Add portfolio piece', !!currentProject)}`)}
-    ${panelHtml('evidence', 'Add evidence', `
-        ${currentSkill ? '' : '<p class="cap-career-line">Add a skill first. Evidence belongs to a skill.</p>'}
+    ${panelHtml('evidence', 'Add proof', `
+        ${currentSkill ? '' : '<p class="cap-career-line">Add a skill first. Proof belongs to a skill.</p>'}
         ${field('evidence', 'skillId', 'Skill', attrs => `<select ${attrs}>${activeSkills().map(skill => `<option value="${escapeHtml(skill.id)}" ${currentSkill?.id === skill.id ? 'selected' : ''}>${escapeHtml(skill.name)}</option>`).join('')}</select>`)}
         ${text('evidence', 'summary', 'What happened', 240, 'e.g. Built the monthly report')}
         <div class="cap-career-two">
-          ${select('evidence', 'dimension', 'Kind of evidence', [['knowledge', 'Knowledge'], ['practice', 'Practice'], ['execution', 'Execution'], ['shipping', 'Shipping'], ['portfolio', 'Portfolio']])}
+          ${select('evidence', 'dimension', 'Kind of proof', Object.entries(DIMENSIONS))}
           ${select('evidence', 'source', 'Where it comes from', [['manual', 'My own note'], ['life-ledger', 'Recorded by ChronaSense'], ['project', 'A project']], 'data-cc-action="change-evidence-source"')}
         </div>
         ${field('evidence', 'observedDate', 'Date', attrs => `<input ${attrs} type="date">`)}
         <div id="cap-career-evidence-source-extra">${renderEvidenceSourceExtra('manual')}</div>
-        ${panelActions('Save evidence', !!currentSkill)}`)}
+        ${panelActions('Save proof', !!currentSkill)}`)}
     ${sectionHtml(empty ? 'Or start with' : 'Also add', `<div class="cap-career-actions tb-actions">
         ${hasTarget ? openButton('target', 'Target') : ''}
         ${empty ? openButton('skill', 'Skill') : ''}
@@ -568,7 +568,7 @@ function handleImportPreview() {
 
 function handleImportSubmit() {
   if (!profile || !isEmptyProfile(profile)) {
-    setError('Import is only available before manual Capability/Career data exists. Existing data was left unchanged.');
+    setError('Import is only available before you add Career data by hand. Existing data was left unchanged.');
     return;
   }
   if (!importPreview || importFingerprint() !== importPreviewFingerprint) {
@@ -583,7 +583,7 @@ function handleImportSubmit() {
     return;
   }
   const next = buildCapabilityProfileFromImportDraft(result.draft);
-  if (saveProfile(next, 'Could not import Capability/Career profile. Nothing was saved.')) {
+  if (saveProfile(next, 'Could not import the Career profile. Nothing was saved.')) {
     openPanel = '';
     clearImportPreview();
   }
@@ -742,7 +742,7 @@ function handleSubmit(event) {
     try {
       handleForm(form);
     } catch (err) {
-      setError(err.message || 'Capability/Career update failed. Nothing was changed.');
+      setError(err.message || 'The Career change failed. Nothing was changed.');
     }
   });
 }

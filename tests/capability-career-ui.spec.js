@@ -293,10 +293,10 @@ test('manual setup persists target, skill, and evidence through reload', async (
   await page.locator('.cap-career-actions [data-cc-action="open-panel"][data-panel="evidence"]').click();
   await page.locator('form[data-cc-form="evidence"] input[name="summary"]').fill('Built a small API client');
   await page.locator('form[data-cc-form="evidence"] select[name="dimension"]').selectOption('execution');
-  await page.locator('form[data-cc-form="evidence"]').getByRole('button', { name: 'Save evidence' }).click();
+  await page.locator('form[data-cc-form="evidence"]').getByRole('button', { name: 'Save proof' }).click();
 
   await expect(page.locator('#cap-career-dashboard')).toContainText('Automation developer');
-  await expect(page.locator('#cap-career-dashboard')).toContainText('Execution');
+  await expect(page.locator('#cap-career-dashboard')).toContainText('Real work');
   await page.reload();
   await page.waitForFunction(() => typeof window.renderCapabilityCareer === 'function');
   await openCareer(page);
@@ -314,7 +314,7 @@ test('quick import previews before persistence and escapes hostile text', async 
     careerTargets: [{ title: 'Builder', skills: ['<script>alert(1)</script>'] }]
   }));
   await page.getByRole('button', { name: 'Preview' }).click();
-  await expect(page.getByRole('region', { name: 'Capability import preview' })).toContainText('1 skills');
+  await expect(page.getByRole('region', { name: 'Import preview' })).toContainText('1 skills');
   expect(await page.evaluate(key => localStorage.getItem(key), `${CAPABILITY_CAREER_REPOSITORY_KEY}:uid_career-user`)).toBeNull();
 
   await page.getByRole('button', { name: 'Save import' }).click();
@@ -355,7 +355,7 @@ test('Life Ledger evidence picker stores only an explicit live reference and doe
   await page.locator('input[name="lifeLedgerEventId"]').check();
   await page.locator('form[data-cc-form="evidence"] select[name="dimension"]').selectOption('execution');
   await page.locator('form[data-cc-form="evidence"] input[name="summary"]').fill('Used focus session as API integration evidence');
-  await page.locator('form[data-cc-form="evidence"]').getByRole('button', { name: 'Save evidence' }).click();
+  await page.locator('form[data-cc-form="evidence"]').getByRole('button', { name: 'Save proof' }).click();
 
   const saved = await storedProfile(page);
   expect(saved.evidence[0]).toMatchObject({
@@ -373,24 +373,24 @@ test('tombstoned Life Ledger evidence is preserved, excluded, and restored when 
   await openApp(page, { capabilityRaw: profileEnvelope(profileWithLifeLedgerEvidence()), lifeLedgerRaw: liveLedgerRaw });
   await openCareer(page);
 
-  await expect(page.locator('#cap-career-dashboard')).toContainText('Add portfolio evidence for JavaScript');
+  await expect(page.locator('#cap-career-dashboard')).toContainText('Add portfolio proof for JavaScript');
   await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: LIFE_LEDGER_RUNTIME_KEY, raw: tombstonedLedgerRaw });
   await page.evaluate(() => window.renderCapabilityCareer());
-  await expect(page.locator('#cap-career-dashboard')).toContainText('Historical evidence held aside');
-  await expect(page.locator('#cap-career-dashboard')).toContainText('No current evidence supports the active skills');
+  await expect(page.locator('#cap-career-dashboard')).toContainText('Older proof not counted');
+  await expect(page.locator('#cap-career-dashboard')).toContainText('No current proof supports the skills');
   expect((await storedProfile(page)).evidence[0].lifeLedgerEventId).toBe('50505050-5050-4050-8050-505050505050');
 
   await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: LIFE_LEDGER_RUNTIME_KEY, raw: liveLedgerRaw });
   await page.evaluate(() => window.renderCapabilityCareer());
-  await expect(page.locator('#cap-career-dashboard')).not.toContainText('Historical evidence held aside');
-  await expect(page.locator('#cap-career-dashboard')).toContainText('Add portfolio evidence for JavaScript');
+  await expect(page.locator('#cap-career-dashboard')).not.toContainText('Older proof not counted');
+  await expect(page.locator('#cap-career-dashboard')).toContainText('Add portfolio proof for JavaScript');
 });
 
 test('learning without execution shows application stall and execution next action', async ({ page }) => {
   await openApp(page, { capabilityRaw: profileEnvelope(seededProfile({ withKnowledgeOnly: true })) });
   await openCareer(page);
 
-  await expect(page.locator('#cap-career-dashboard')).toContainText('evidence is learning-focused');
+  await expect(page.locator('#cap-career-dashboard')).toContainText('is only learning so far');
   await expect(page.locator('#cap-career-dashboard')).toContainText('Use JavaScript in a real project block');
   await expect(page.locator('#cap-career-dashboard')).not.toContainText('excellent');
 });
@@ -472,17 +472,17 @@ for (const counts of [
     await openCareer(page);
     const dashboard = page.locator('#cap-career-dashboard');
     if (counts.scheduled) {
-      await expect(dashboard).toContainText(`${counts.scheduled} scheduled Life Ledger item${counts.scheduled === 1 ? '' : 's'} not counted as confirmed evidence`);
+      await expect(dashboard).toContainText(`${counts.scheduled} scheduled item${counts.scheduled === 1 ? '' : 's'} not counted as proof`);
     } else {
-      await expect(dashboard).not.toContainText('not counted as confirmed evidence');
+      await expect(dashboard).not.toContainText('not counted as proof');
     }
     const missingCount = counts.unavailable + counts.tombstoned;
     if (missingCount) {
-      await expect(dashboard).toContainText(`${missingCount} Life Ledger evidence link${missingCount === 1 ? '' : 's'} unavailable or deleted`);
+      await expect(dashboard).toContainText(`${missingCount} link${missingCount === 1 ? '' : 's'} to recorded activity unavailable or deleted`);
     } else {
       await expect(dashboard).not.toContainText('unavailable or deleted');
     }
-    if (!index) await expect(dashboard).not.toContainText('Historical evidence held aside');
+    if (!index) await expect(dashboard).not.toContainText('Older proof not counted');
     expect(await storedProfile(page)).toEqual(profile);
     expect(await page.evaluate(key => localStorage.getItem(key), LIFE_LEDGER_RUNTIME_KEY)).toBe(lifeLedgerRaw);
   });

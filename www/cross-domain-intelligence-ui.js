@@ -74,16 +74,16 @@ function loadInputs() {
   try {
     capabilityProfile = createCapabilityCareerRepository().loadProfile();
   } catch (err) {
-    notes.push(`Capability profile could not be read (${err && err.message ? err.message : 'unknown error'}).`);
+    notes.push(`Career profile could not be read (${err && err.message ? err.message : 'unknown error'}).`);
   }
   return { ledgerEvents, learningPlans, capabilityProfile, notes };
 }
 
 const STRENGTH_TEXT = {
-  HIGH: 'confidence. It comes from your own plan or career record, and is linked to a target.',
-  MEDIUM: 'confidence. It comes from your own plan or a stalled item, with a weak link to a target or none.',
-  LOW: 'confidence. There is little to go on.',
-  INSUFFICIENT: 'evidence, so nothing is suggested.'
+  HIGH: 'It comes from your own plan or career record, and is linked to a target.',
+  MEDIUM: 'It comes from your own plan or a stalled item, with a weak link to a target or none.',
+  LOW: 'There is little to go on.',
+  INSUFFICIENT: 'Too little is known, so nothing is suggested.'
 };
 
 const HOME_VIEW_LABEL = {
@@ -138,7 +138,7 @@ function recommendationBlock(intel) {
       ${context}
       ${homeBtn}
       <p class="cdi-strength" data-strength="${escapeHtml(rec.evidenceStrength)}">
-        <span class="cdi-strength-tag">${escapeHtml(rec.evidenceStrength)}</span>
+        How sure: <span class="cdi-strength-tag">${escapeHtml(rec.evidenceStrength)}</span>.
         <span class="cdi-strength-text">${escapeHtml(STRENGTH_TEXT[rec.evidenceStrength] || '')}</span>
       </p>
       <h4 class="cdi-subhead">Why this</h4>
@@ -157,7 +157,7 @@ function alternativesBlock(intel) {
         ${alts.map(alt => `
           <li class="cdi-alt">
             <div class="cdi-alt-action">${escapeHtml(alt.action)}</div>
-            <div class="cdi-alt-meta">${escapeHtml(sentenceCase(alt.evidenceStrength))} confidence${alt.outrankedBy ? ` · ${escapeHtml(alt.outrankedBy.reason)}` : ''}</div>
+            <div class="cdi-alt-meta">How sure: ${escapeHtml(String(alt.evidenceStrength || '').toLowerCase())}${alt.outrankedBy ? ` · ${escapeHtml(alt.outrankedBy.reason)}` : ''}</div>
           </li>`).join('')}
       </ul>
     </section>`;

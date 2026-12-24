@@ -683,7 +683,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
 <div class="view tb-view" id="view-week">
   <div class="page-header">
     <div>
-      <h2 class="page-title" id="week-view-title">Week</h2>
+      <h2 class="page-title" id="week-view-title" tabindex="-1">Week</h2>
       <p class="tb-sub">Where your time went.</p>
     </div>
     <div class="tb-actions">
@@ -12275,6 +12275,7 @@ const TAB_ICON_PATHS = {
 function tabIcon(name) {
   return `<svg class="tb-i" viewBox="0 0 20 20" aria-hidden="true"><path d="${TAB_ICON_PATHS[name]}"/></svg>`;
 }
+// Week only. Trends rounds as insights.js does ((m/60).toFixed(1)): 69 minutes is 1.1h there and 1.2h here.
 function tabHours(mins) {
   return mins >= 60 ? (Math.round(mins / 6) / 10).toFixed(1) + 'h' : mins + 'm';
 }
@@ -12315,7 +12316,25 @@ function weekRelativeLabel(isMonth) {
   return ago === 0 ? `This ${unit}` : ago === 1 ? `Last ${unit}` : `${ago} ${unit}s ago`;
 }
 
-function renderWeek() { redrawKeepingFocus('view-week', drawWeek); }
+let _weekDrawnDay = 'week';
+// Opening or leaving a day removes the control that was pressed. The keyboard then goes to that day in the
+// day row, or to the page title when there is no such day.
+function renderWeek() {
+  const view = document.getElementById('view-week'), active = document.activeElement;
+  const inside = !!view && view.contains(active), key = inside ? active.getAttribute('data-tb') : '';
+  const byKeyboard = inside && active.matches(':focus-visible'), left = _weekDrawnDay;
+  redrawKeepingFocus('view-week', drawWeek);
+  _weekDrawnDay = weekSelectedDay;
+  if (!inside || view.contains(document.activeElement)) return;
+  const next = (key === 'later' && view.querySelector('[data-tb="earlier"]'))
+    || view.querySelector('.tb-days .tb-day[aria-pressed="true"]') || view.querySelector(`.tb-days [data-tb="day-${left}"]`)
+    || document.getElementById('week-view-title');
+  // Only someone on the keyboard is taken to it; a tap or a sync never scrolls the page. The page may still be
+  // gliding to the control that was pressed: that is stopped first, or it would carry the new place off the screen.
+  const go = byKeyboard && left !== weekSelectedDay;
+  if (go) window.scrollTo({ top: window.scrollY, behavior: 'instant' });
+  next.focus({ preventScroll: !go });
+}
 
 function drawWeek() {
   const isMonth = weekSelectedDay === 'month';
@@ -12424,7 +12443,7 @@ function renderMonthOverview(monthE, monthDate) {
   }
   const daysTracked = monthDays.filter(d=>d.hasData).length;
   const blanks = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
-  const hours = h => (Math.round(h*10)/10).toFixed(h < 9.95 ? 1 : 0);
+  const hours = h => (Math.round(h*10)/10).toFixed(1);
 
   const content = document.getElementById('week-content');
   content.innerHTML = `
@@ -12781,7 +12800,9 @@ function renderEntryList(el, entriesArr) {
     weekEntryRowHTML(e, e._synthetic ? null : e.id, e._synthetic ? null : e._pcSub ? String(e.id).replace('_pc','') : e.id)).join('')}</ul>`;
 }
 
-function weekWorkByDayHTML(displayDays) {
+// weekE: the same entries as the time split, so the totals agree also when a block crosses midnight (a bar
+// shows only the part on the day the block began, as the day's own page does).
+function weekWorkByDayHTML(displayDays, weekE) {
   // Only count deep, shallow/job work, and waste — ignore sleep/maintenance/errands
   const FOCUS = [{k:'deep',name:'Deep work'},{k:'nine5',name:'Job Work'},{k:'shallow',name:'Shallow work'},{k:'waste',name:'Waste'}];
   const focusKeys = new Set(FOCUS.map(f=>f.k));
@@ -12792,7 +12813,7 @@ function weekWorkByDayHTML(displayDays) {
     return { d, mins, focusH: sumEntryMinutes(focusEntries, null, d.key)/60 };
   });
   const maxFocusH = Math.max(...rows.map(r=>r.focusH), 0.5);
-  const legend = FOCUS.map(f => ({ ...f, total: rows.reduce((s, r) => s + r.mins[f.k], 0) }));
+  const legend = FOCUS.map(f => ({ ...f, total: sumEnergyMinutes(weekE, f.k) }));
   return `<div class="tb-card">
     ${rows.map(({ d, mins, focusH }) => {
       const label = focusH>=1?(Math.round(focusH*10)/10)+'h':Math.round(focusH*60)+'m';
@@ -12837,7 +12858,7 @@ function renderWeekOverview(days) {
   }
   content.innerHTML = `
     ${weekNumbersHTML(deepHrs, totalMins, onPlanPct, goal)}
-    ${weekSection('Work and waste by day', weekWorkByDayHTML(displayDays), 'Tap a day to see its details.')}
+    ${weekSection('Work and waste by day', weekWorkByDayHTML(displayDays, weekE), 'Tap a day to see its details.')}
     <div class="tb-pair">
       ${weekSection('Time split', '<div class="tb-card tb-rows" id="w-energy-split-week"></div>')}
       ${weekSection('Highlights', weekRowsHTML([
@@ -12923,7 +12944,7 @@ function renderDayDetail(day) {
     ${dayE.length ? `${weekSection('When I did deep work', weekRowsHTML([part('Morning','before noon',morning), part('Afternoon','noon to 5 pm',afternoon), part('Evening','from 5 pm',evening)]))}
     <div class="tb-pair">
       ${weekSection('Time split', '<div class="tb-card tb-rows" id="w-energy-split-day"></div>')}
-      ${weekSection('Day stats', weekRowsHTML([['Entries', dayE.length], ['Distraction time', distractionMins>0?tabHours(distractionMins):'None', distractionMins>0], ['Distraction cost', `$${distractionCost}`, distractionCost>0]]))}
+      ${weekSection('Day stats', weekRowsHTML([['Entries', dayE.length], ['Distraction time', distractionMins>0?distractionMins+'m':'None', distractionMins>0], ['Distraction cost', `$${distractionCost}`, distractionCost>0]]))}
     </div>
     ${weekSection('Activities', '<div class="tb-card tb-rows" id="w-top-acts-day"></div>')}
     ${weekSection('Entries', '<div class="tb-card" id="w-day-entries"></div>')}`
@@ -14246,14 +14267,16 @@ function renderReflectView() {
     insightsEl.innerHTML = '';
   } else {
     const deepGoalPct = Math.min(100, Math.round(ins.deepMin / getWeeklyGoalMins() * 100));
+    // Rounded as in the sentence and the comparison above, so one time never shows as two.
+    const fmtH = m => m >= 60 ? `${(m/60).toFixed(1)}h` : `${m}m`;
     const row = (name, value, sub, bad) => `<div class="tb-row"><dt>${name}</dt><dd class="${bad ? 'tb-bad' : ''}">${tabEsc(value)}${sub ? ` <span class="tb-note">· ${tabEsc(sub)}</span>` : ''}</dd></div>`;
     insightsEl.innerHTML = `<div class="tb-card">
       <div class="tb-measure"><div class="tb-measure-line tb-wrap"><b class="tb-name">Deep work goal</b><span class="tb-val">${ins.deepHrs}h of ${settings.deepGoal || 0}h <small>· ${deepGoalPct}%</small></span></div>
         <div class="tb-bar"><span style="width:${deepGoalPct}%"></span></div></div>
       <dl class="tb-rows tb-fold-list">
         ${row('Deep work share', ins.deepPct + '%', 'of tracked time')}
-        ${row('Lost to waste', tabHours(ins.wasteMin), ins.worstDist !== '—' ? 'mostly ' + ins.worstDist : '', ins.wasteMin > 0)}
-        ${row('Top activity', ins.topActivity, ins.topActivity === '—' ? '' : tabHours(ins.topActivityMin))}
+        ${row('Lost to waste', fmtH(ins.wasteMin), ins.worstDist !== '—' ? 'mostly ' + ins.worstDist : '', ins.wasteMin > 0)}
+        ${row('Top activity', ins.topActivity, ins.topActivity === '—' ? '' : fmtH(ins.topActivityMin))}
         ${row('Deep work usually starts', ins.peakHourLabel)}
         ${row('Best day', ins.bestDay)}
       </dl></div>`;

@@ -72,7 +72,7 @@ function loadInputs() {
   try {
     capabilityProfile = createCapabilityCareerRepository().loadProfile();
   } catch (err) {
-    notes.push(`Capability profile could not be read (${err && err.message ? err.message : 'unknown error'}).`);
+    notes.push(`Career profile could not be read (${err && err.message ? err.message : 'unknown error'}).`);
   }
   return { ledgerEvents, learningPlans, capabilityProfile, notes };
 }
@@ -223,13 +223,13 @@ function capabilityBlock(sheet) {
   const parts = [];
   parts.push(statLine('Career target', c.careerTarget ? c.careerTarget.title
     : (c.activeCareerTargetCount ? `${c.activeCareerTargetCount} active` : 'None set')));
-  parts.push(statLine('Tracked capabilities', String(c.trackedSkillCount)));
+  parts.push(statLine('Skills', String(c.trackedSkillCount)));
   const d = c.dimensionEvidence;
-  parts.push(statLine('Evidence records', String(c.totalEvidence)));
+  parts.push(statLine('Proof', String(c.totalEvidence)));
   parts.push(
     `<div class="lcs-dims">`
-    + ['knowledge', 'practice', 'execution', 'shipping', 'portfolio'].map(dim =>
-      `<span class="lcs-dim"><span class="lcs-dim-label">${dim[0].toUpperCase()}${dim.slice(1)}</span>`
+    + [['knowledge', 'Knowledge'], ['practice', 'Practice'], ['execution', 'Real work'], ['shipping', 'Delivered'], ['portfolio', 'Portfolio']].map(([dim, label]) =>
+      `<span class="lcs-dim"><span class="lcs-dim-label">${label}</span>`
       + `<span class="lcs-dim-count">${d[dim] || 0}</span></span>`).join('')
     + `</div>`
   );

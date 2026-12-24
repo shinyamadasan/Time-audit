@@ -237,15 +237,15 @@ test('Career: a form opens with the keyboard in it, and Cancel gives the keyboar
   await page.locator('#cap-career-target-panel').getByRole('button', { name: 'Cancel' }).click();
   await expect(page.locator('#cap-career-target-panel')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Add target' })).toBeFocused();
-  // The import form only warns when there is something to replace.
+  // An import is refused once there is Career data, so the form says so then.
   await page.getByRole('button', { name: 'Import starter profile' }).click();
-  await expect(page.locator('#cap-career-import-panel')).not.toContainText('replaces everything');
+  await expect(page.locator('#cap-career-import-panel')).not.toContainText('only be saved while this page is empty');
   await page.locator('#cap-career-import-panel').getByRole('button', { name: 'Cancel' }).click();
   await page.locator('[data-cc-action="open-panel"][data-panel="skill"]').click();
   await page.locator('#cap-career-skill-panel').getByLabel('Name').fill('Spreadsheets');
   await page.locator('#cap-career-skill-panel').getByRole('button', { name: 'Add skill' }).click();
   await page.getByRole('button', { name: 'Import starter profile' }).click();
-  await expect(page.locator('#cap-career-import-panel')).toContainText('replaces everything on this page');
+  await expect(page.locator('#cap-career-import-panel')).toContainText('only be saved while this page is empty');
 });
 
 for (const [name, width, font] of [['320 px', 320, ''], ['390 px with 200% text', 390, '200%']]) {
@@ -268,3 +268,157 @@ for (const [name, width, font] of [['320 px', 320, ''], ['390 px with 200% text'
     }
   });
 }
+
+// ── Review round 2 (109-1, 109-2, 109-3) ──
+
+const chartNumbers = page => page.evaluate(() => {
+  const text = el => el.textContent.trim();
+  const legend = Object.fromEntries([...document.querySelectorAll('#view-week .tb-legend li')].map(li => [text(li.children[1]), text(li.children[2])]));
+  const split = Object.fromEntries([...document.querySelectorAll('#w-energy-split-week .tb-measure')].map(row => [text(row.querySelector('.tb-name')), text(row.querySelector('.tb-val')).split(' ')[0]]));
+  return { legend, split, deep: text(document.querySelector('#view-week .tb-num-val')) };
+});
+const CHART_TYPES = ['Deep work', 'Job Work', 'Shallow work', 'Waste'];
+const sameAsSplit = ({ legend, split }) => expect(legend).toEqual(Object.fromEntries(CHART_TYPES.map(name => [name, split[name] || '0m'])));
+
+test('Week chart totals equal the time split when blocks cross midnight, for every type in the chart', async ({ page }) => {
+  await openApp(page);
+  await seedEntries(page, [
+    ['2026-12-22', '22:30', 'Edit video', 'deep', 150], ['2026-12-21', '23:00', 'Clinic shift', 'nine5', 180],
+    ['2026-12-22', '23:45', 'Email', 'shallow', 45], ['2026-12-23', '23:30', 'YouTube', 'waste', 75]
+  ]);
+  await page.evaluate(() => showView('week'));
+  const numbers = await chartNumbers(page);
+  expect(numbers.legend).toEqual({ 'Deep work': '2.5h', 'Job Work': '3.0h', 'Shallow work': '45m', Waste: '1.3h' });
+  expect(numbers.deep).toBe('2.5h');
+  sameAsSplit(numbers);
+  // The filter belongs to the list of entries only.
+  await page.getByLabel('Type', { exact: true }).selectOption('waste');
+  await page.evaluate(() => renderWeek());
+  expect(await chartNumbers(page)).toEqual(numbers);
+});
+
+test('Week chart totals: a block over the start or the end of the week counts once, in the week it began', async ({ page }) => {
+  await openApp(page);
+  await seedEntries(page, [['2026-12-20', '22:30', 'Edit video', 'deep', 150], ['2026-12-22', '09:00', 'Edit video', 'deep', 30], ['2026-12-13', '23:00', 'YouTube', 'waste', 120]]);
+  await page.evaluate(() => showView('week'));
+  const now = await chartNumbers(page);
+  expect(now.legend).toEqual({ 'Deep work': '30m', 'Job Work': '0m', 'Shallow work': '0m', Waste: '0m' });
+  sameAsSplit(now);
+  await page.getByRole('button', { name: 'Earlier week' }).click();
+  const before = await chartNumbers(page);
+  expect(before.legend).toEqual({ 'Deep work': '2.5h', 'Job Work': '0m', 'Shallow work': '0m', Waste: '0m' });
+  sameAsSplit(before);
+});
+
+test('Week chart totals: overlapping entries are counted once per type, also over midnight', async ({ page }) => {
+  await openApp(page);
+  await seedEntries(page, [
+    ['2026-12-22', '22:00', 'Edit video', 'deep', 180], ['2026-12-22', '23:00', 'Report', 'deep', 180],
+    ['2026-12-22', '23:30', 'YouTube', 'waste', 60], ['2026-12-23', '09:00', 'Email', 'shallow', 60], ['2026-12-23', '09:30', 'Messages', 'shallow', 60]
+  ]);
+  await page.evaluate(() => showView('week'));
+  const numbers = await chartNumbers(page);
+  expect(numbers.legend).toEqual({ 'Deep work': '4.0h', 'Job Work': '0m', 'Shallow work': '1.5h', Waste: '1.0h' });
+  sameAsSplit(numbers);
+});
+
+for (const [minutes, text] of [[69, '1.1h'], [87, '1.4h'], [117, '1.9h'], [45, '45m']]) {
+  test(`Trends shows ${minutes} minutes of waste as ${text} in every place`, async ({ page }) => {
+    await openApp(page);
+    await seedEntries(page, [['2026-12-22', '20:00', 'YouTube', 'waste', minutes]]);
+    await page.evaluate(() => { showView('reflect'); renderReflectView(); });
+    const row = name => page.locator('#reflect-insights .tb-row', { hasText: name }).locator('dd');
+    await expect(page.locator('#view-reflect .tb-say')).toContainText(`${text} lost to distractions`);
+    await expect(row('Lost to waste')).toHaveText(`${text} · mostly YouTube`);
+    await expect(row('Top activity')).toHaveText(`YouTube · ${text}`);
+    await expect(page.locator('#reflect-week-compare .tb-measure', { hasText: 'Waste' }).locator('.tb-val').first()).toHaveText(text);
+  });
+}
+
+test('a day keeps the exact minutes of distraction, and the month shows the same hours as the day', async ({ page }) => {
+  await openApp(page);
+  await seedEntries(page, [['2026-12-22', '08:00', 'Client website edits', 'deep', 570], ['2026-12-22', '18:00', 'YouTube', 'waste', 115]]);
+  await page.evaluate(() => { showView('week'); selectWeekDay('2026-12-22'); });
+  await expect(page.locator('#view-week .tb-row', { hasText: 'Distraction time' }).locator('dd')).toHaveText('115m');
+  await expect(page.locator('#view-week .tb-nums')).toContainText('11.4hLogged');
+  await page.evaluate(() => setWeekMode('month'));
+  await expect(page.locator('#view-week [data-tb="month-2026-12-22"] .tb-day-name')).toHaveText('11.4');
+});
+
+test('Week: opening and leaving a day by keyboard keeps the keyboard on that day', async ({ page }) => {
+  await openApp(page);
+  await seedEntries(page, [['2026-12-22', '09:00', 'Client website edits', 'deep', 90], ['2026-12-03', '09:00', 'Email', 'shallow', 30]]);
+  await page.evaluate(() => showView('week'));
+  const view = page.locator('#view-week');
+  const press = async locator => { await locator.focus(); await page.keyboard.press('Enter'); };
+  const tuesday = view.locator('.tb-days').getByRole('button', { name: 'Tuesday, December 22' });
+
+  await press(view.locator('[data-tb="chart-2026-12-22"]'));
+  await expect(tuesday).toHaveAttribute('aria-pressed', 'true');
+  await expect(tuesday).toBeFocused();
+  await expect(tuesday).toBeInViewport();
+
+  await press(view.getByRole('button', { name: 'Whole week' }));
+  await expect(tuesday).toHaveAttribute('aria-pressed', 'false');
+  await expect(tuesday).toBeFocused();
+
+  const seeDay = view.getByRole('button', { name: 'See this day' }).first();
+  await press(seeDay);
+  await expect(tuesday).toHaveAttribute('aria-pressed', 'true');
+  await expect(tuesday).toBeFocused();
+  await expect(tuesday).toBeInViewport();
+
+  await page.evaluate(() => setWeekMode('month'));
+  await press(view.locator('[data-tb="month-2026-12-03"]'));
+  const thursday = view.locator('.tb-days').getByRole('button', { name: 'Thursday, December 3' });
+  await expect(thursday).toHaveAttribute('aria-pressed', 'true');
+  await expect(thursday).toBeFocused();
+});
+
+test('Week: when the pressed control is gone or switched off, the keyboard goes to the nearest sensible place', async ({ page }) => {
+  await openApp(page);
+  await seedEntries(page, [['2026-12-22', '09:00', 'Client website edits', 'deep', 90]]);
+  await page.evaluate(() => { showView('week'); shiftRange(-1); });
+  // "Later" is switched off in the current week.
+  await page.getByRole('button', { name: 'Later week' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Later week' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Earlier week' })).toBeFocused();
+  // An entry that was removed, here or on another device.
+  await page.locator('#view-week').getByRole('button', { name: /^Delete Client website edits/ }).focus();
+  await page.evaluate(() => { entries.length = 0; renderWeek(); });
+  await expect(page.locator('#week-view-title')).toBeFocused();
+  // Nobody is moved who was not in Week.
+  await page.evaluate(() => { document.activeElement.blur(); renderWeek(); });
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+});
+
+test('Career and Life use plain words, and the same word for the same thing; stored values stay', async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(() => showView('career'));
+  const career = page.locator('#view-career');
+  await page.locator('[data-cc-action="open-panel"][data-panel="skill"]').click();
+  await page.locator('#cap-career-skill-panel').getByLabel('Name').fill('Spreadsheets');
+  await page.locator('#cap-career-skill-panel').getByRole('button', { name: 'Add skill' }).click();
+  await page.locator('[data-cc-action="open-panel"][data-panel="target"]').first().click();
+  await page.getByLabel('Target role or direction').fill('Bookkeeper');
+  await page.locator('#cap-career-target-panel').getByRole('button', { name: 'Save target' }).click();
+  await expect(career.locator('.cap-career-next')).toContainText('How sure: low');
+  for (const [kind, summary] of [['Real work', 'Built the monthly report'], ['Delivered', 'Sent it to the client']]) {
+    await career.getByRole('button', { name: 'Add proof for Spreadsheets' }).click();
+    const form = page.locator('form[data-cc-form="evidence"]');
+    await form.getByLabel('What happened').fill(summary);
+    await form.getByLabel('Kind of proof').selectOption({ label: kind });
+    await form.getByLabel('Date', { exact: true }).fill('2026-12-23');
+    await form.getByRole('button', { name: 'Save proof' }).click();
+  }
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ta3-capability-career-v1:uid_u')).profile.evidence.map(item => [item.dimension, item.source]));
+  expect(stored).toEqual([['execution', 'manual'], ['shipping', 'manual']]);
+  const jargon = /evidence|execution|shipping|confidence|capabilit|artifact|dimension|life ledger/i;
+  expect(await career.innerText()).not.toMatch(jargon);
+  await page.evaluate(() => { showView('life'); });
+  const life = page.locator('#life-character-sheet-root');
+  await expect(life).toContainText('Real work');
+  await expect(life.locator('dt, span').filter({ hasText: /^Skills$/ }).first()).toBeVisible();
+  expect(await life.innerText()).not.toMatch(jargon);
+});

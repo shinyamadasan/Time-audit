@@ -17,7 +17,7 @@
 .tb-view :where(h2, h3, h4, p, ul, ol, dl, dd, fieldset) { margin: 0; padding: 0; border: 0; min-width: 0; }
 .tb-view :where(ul, ol) { list-style: none; }
 .tb-view :is(button, input, select, textarea, summary, a) { scroll-margin: 16px 0 calc(96px + var(--safe-bottom) + var(--status-dock-h, 0px)); }
-.tb-view :is(button, input, select, textarea, summary, a):focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
+.tb-view :is(button, input, select, textarea, summary, a, .page-title):focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
 
 /* ── Title ── */
 .tb-view .page-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; margin: 0 0 18px; }
@@ -305,7 +305,6 @@
 #view-life .cdi-recommendation > .cdi-open { margin-top: 14px; }
 #view-life .cdi-strength { display: block; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--tb-line); font-size: .875rem; }
 #view-life .cdi-strength-tag { display: inline-block; padding: 0; border: 0; background: none; font: 600 .875rem/1.45 var(--ui); letter-spacing: 0; text-transform: lowercase; color: var(--text) !important; }
-#view-life .cdi-strength-tag::first-letter { text-transform: uppercase; }
 #view-life .cdi-strength-text { font-size: .875rem; line-height: 1.45; color: var(--tb-quiet); }
 #view-life .cdi-subhead { margin: 16px 0 6px; font: 600 .875rem/1.35 var(--ui); letter-spacing: 0; text-transform: none; color: var(--text); }
 #view-life .cdi-why { margin: 0; gap: 6px; }
