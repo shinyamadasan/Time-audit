@@ -4110,7 +4110,42 @@ A real phone, the Android app, a screen reader, real accounts, the real completi
 
 **Gate: back to `codex`.** After the fix a short recheck of storage.js is enough. Then the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.
 
-## TASK-107 combined with the five tabs — INTERIM, no verdict yet (2026-12-24, head e5b8378)
-Checked so far without a fault: the merge holds exactly the changes of both sides (storage.js and index.html line for line, apart from the token);
-npm test 3,170 / 0 failed; full-storage and sharing probes equal the approved TASK-107 record; New Year streak; marker; idle writes equal 6fcd830;
-the five tabs and Brain Dump are pixel-identical to 6fcd830 (56 of 56). Still running: weekly two-device probes, browser specs.
+## TASK-107 combined with the five tabs (TASK-109, 112, 113) — `approved`, HELD FOR THE OWNER (2026-12-24, head e5b8378)
+Reviewer: a different Claude account than the one that made the merge. Reviewed: the combination only, against both parents (6fcd830 and ed77f71). Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261224-review-streak-combined/`. Synthetic data only.
+Left out on purpose: tabs.css:116 (Month view at 768 px, 200% text), found in fc208d2 and fixed separately. **That fix must be in before a release.**
+
+No must-fix. The combination keeps both parts whole.
+
+### The merge
+- storage.js merged without a conflict and without a hand edit. Its change against each parent is, line for line, the other side's own change. The same holds for index.html, apart from the release token.
+- Every other code file that only one side changed is byte-equal to that side, except household-my-day.css. The hand-made choices are the token (one new token, both old candidate tokens retired), the unit test list (the full union, 116 commands), and the CI count and pins.
+- Read in storage.js: `_planningSync` is set before anything can answer; `weeklyOnServer = null` stands before the listeners that use it; settings are noted as arrived before the screen is drawn; no listener waits for another. No line of the DO-NOT-TOUCH sections, the timer or the entry code differs from 6fcd830.
+- 117027c is needed and harmless. Without it the heading of the streak card stays at 16 px when the reader enlarges the text. At normal size every text size and the card's height equal ed77f71 at 320, 390, 768 and 1280 px.
+
+### Behaviour, in the real app with the real rules (emulator)
+- Partner sharing: storage full (from the first start, while open, after reopening), slow or refused settings, offline start, reconnect, sign-out and in, change of account, sharing off and on elsewhere. The same results as the approved TASK-107 record. Numbers reached the partner's node in 9 of 9 timed starts.
+- Old-version partner (live main b9aba54): it shows the new node without an error; its own node shows here as "No numbers yet". With sharing off, list and numbers are gone in both.
+- Dec 26 to Jan 4 in one account: a task deleted before, exactly at and after the cutoff, the first deadline, a late completion, an unknown day ("At least 5-day planning streak"). A known device, a new device and the partner's node all equal the numbers counted by hand, also after a weekly review and plan were saved. Weeks read 2026-W53 and 2027-W01.
+- Weekly forms: all TASK-113 round 3 probes give the same results as 6fcd830 or the recorded run, apart from times and counts of random steps; the random walks have 0 violations.
+- Two devices and the partner's app together: 0 database writes in 30 idle minutes; after a reconnect exactly the writes of 6fcd830. One typed weekly text is one write; one added task is one plan write, its fence and one shared write.
+- A marker in every saved field and in the partner's data, also in the fields the spec leaves out (previous day, plan update, ids, times): ran 0 times, added nothing. The control ran.
+
+### Rendered at 320, 390, 768 and 1280 px, 100% and 200% text
+- Week, Month, Trends, Life, Learning, Career and Brain Dump: 56 of 56 full-page pictures, layouts and texts are identical to 6fcd830.
+- My Day with the streak card, the partner card and Settings: the card never sticks out. Where a page is wider than the screen (My Day at 200%: 28 px at 390, 98 px at 320; Settings), it is so by the same amount without TASK-107; for My Day at 320 px live main was measured too.
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 0 failed, 1 skipped. Lint 0 errors; www/ mirrors, rules and shared copies in order. Pins recomputed here: equal. Counts 905 and 1,489. Known-failures file unchanged. No test dropped; the only test edited beyond the two parents is start-saved-text.spec.js, which got stricter.
+- Browser specs of TASK-107, 109, 112, 113, partner sharing, plans, Brain Dump and completion: 255 of 259 passed in the first run. The other 4 were among the first to start on a fully loaded PC and hit the 30 s limit; alone they passed 3 of 3 (18 of 18).
+- Hosted CI 51658196358: 16 of 16 on e5b8378.
+
+### Nits (none new in this merge, none blocks)
+1. A weekly text typed while this device's storage is full is not sent and is gone after reopening (`probes/weekfull.mjs`). The weekly code is 6fcd830's.
+2. Settings › Partner still says "Only your deep hours today are shared — no task names, no categories", directly above the switch that shares the task list and now the numbers. Also on main, but more misleading now.
+3. After every reconnect each stored plan day is checked with two transactions (42 for 21 days). The same on 6fcd830.
+
+### Not verified
+A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators); the combination with the coming tabs.css fix.
+A trial merge with live main b9aba54 conflicts only in REVIEW.md and changes no code.
+
+Gate: `approved`, held. It touches sync and what the partner sees.
