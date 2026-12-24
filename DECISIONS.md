@@ -2164,6 +2164,8 @@ Number 71 belongs to TASK-102.
 - **A plan save also moves the record's `_savedAt`.** The old version compares only that field. Without it the old version keeps its earlier copy of an edited plan, and writes that copy back with its next review.
 - **A save changes only fields typed in on this device** (round 2; before, a changed form was held once and the next save replaced everything, and leaving the next field counted as that save). Every other field first takes in the text saved elsewhere. A field typed in here whose saved text another device changed meanwhile is held: the other text stays saved and in History, a message and "not all saved" say so, and pressing Tab or Save again changes nothing. Changing the field's text again releases it. The other fields are saved meanwhile. The same rule holds for the review and the plan.
 
+**With the look of TASK-109 (#77).** "History" above is the list "Saved reviews and plans", whose weeks are folded shut. A week that holds another version, or a text that holds back a save, is drawn open, because the messages send the reader there.
+
 **What a device on the old version sees.** From Dec 25 to 27 its "next week" form, and from Jan 1 to 3 its "this week" review and suggestions, are empty when the text is under `2026-W53`. Its History shows the text with the right dates all the time. From Dec 28 to 31, and from Jan 4, both versions use the same name. What it saves under `2027-W00` is read here as above.
 
 **Known limits.**

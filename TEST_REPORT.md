@@ -6655,3 +6655,20 @@ mistake, corrected: a clean-up of temporary probes also removed six existing zz-
   unchanged from 7643020 (count 1410 = 1392 + 18).
 untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox. Partner page text was only read in the code.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/round2/
+
+## TASK-109 with TASK-113 and TASK-112 · 2026-12-24 (tested by Claude, who merged them)
+npm test: 3,120 tests, 3,119 passed, 1 skipped (as on both branches), 0 failed.
+specs of both tasks together: tabs-look 26, week-names 27, my-day-saved-text 6, start-saved-text 2: all pass. Markup in every saved field runs 0 scripts.
+adapted in tests/week-names.spec.js, because the markup or wording it names moved; nothing is checked less:
+  - saved weeks are read from TASK-109's folding rows; the week title and dates in TASK-109's style, now with both years.
+  - "another version is in History" is "another version is below, in Saved reviews and plans".
+  - added: the other version, and the text that holds back a save, are visible without opening anything (five places).
+  - the phone case also runs at 320 px, and at 200% text at 320 and 390 px, and measures the "another version" heading too.
+  personal-day-boundary-web-runtime.test.js: the new token; the two branch tokens are retired.
+numbers beside main (the TASK-109 review's scripts, 9 accounts): 3,227 checks. Only Trends on Jan 1, 2027 differs, in the two New Year accounts: main counts Jan 1
+  alone as "this week", the merge counts from Dec 28. Every minute value 0 to 2,340: 146,752 checks, no difference from main.
+beside approved TASK-109: the HTML of the five tabs in 60 views is the same (whitespace between tags and the text of a hidden badge set aside).
+two devices, real Firebase SDK, real rules, emulator (the TASK-113 review's scenarios): same results as TASK-113 alone, apart from TASK-109's wording.
+looked at: weekly forms and saved weeks at 320, 390 and 1280 px, 100% and 200% text, with two versions and with a held save: nothing cut or sticking out.
+untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/

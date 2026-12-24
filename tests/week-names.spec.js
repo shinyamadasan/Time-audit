@@ -107,7 +107,11 @@ async function moveTo(page, now) {
   await page.reload();
   await ready(page);
 }
-const cards = page => page.evaluate(() => [...document.querySelectorAll('#reflect-history .reflect-week-card')].map(c => c.innerText.replace(/\s+/g, ' ').trim()));
+/** Every saved week with all its text, also of a week that is folded shut (TASK-109). */
+const cards = page => page.evaluate(() => [...document.querySelectorAll('#reflect-history .tb-fold')].map(c =>
+  [...c.querySelectorAll('summary b, summary .tb-note, h4, dt, dd')].map(el => el.textContent).join(' ').replace(/\s+/g, ' ').trim()));
+/** A text the messages point to can be read without opening anything. */
+const readable = (page, text) => expect(page.locator('#reflect-history dd').getByText(text, { exact: true })).toBeVisible();
 const count = (texts, needle) => texts.join('\n').split(needle).length - 1;
 const suggestions = page => page.evaluate(() => planTomorrowSuggestions({ store: 'legacy', dateKey: getDateInTZ(Date.now(), settings.timezone) }).filter(s => s.tag === 'this week').map(s => s.task));
 const stored = page => page.evaluate(room => ({ remote: __fb.get(`rooms/${room}/weeklyReviews`), local: JSON.parse(localStorage.getItem(`ta3-weekly-reviews:${room}`)) }), ROOM);
@@ -121,7 +125,7 @@ for (const name of ['2026-W53', '2027-W00']) {
       const shown = await cards(page), current = day >= '2026-12-28' && day <= '2027-01-03';
       expect(count(shown, 'Ship the report'), day).toBe(1);
       expect(count(shown, 'Finished the draft'), day).toBe(1);
-      expect(shown.filter(c => /Ship the report/.test(c))[0], day).toMatch(current ? /^THIS WEEK/i : /^DEC 28 – JAN 3/i);
+      expect(shown.filter(c => /Ship the report/.test(c))[0], day).toMatch(current ? /^This week/ : /^Dec 28, 2026 – Jan 3, 2027/);
       expect(await page.locator('#wp-p1').inputValue(), day).toBe(day < '2026-12-28' ? 'Ship the report' : '');
       expect(await page.locator('#wr-overall').inputValue(), day).toBe(current ? 'Finished the draft' : '');
       expect(await suggestions(page), day).toEqual(current ? ['Ship the report'] : []);
@@ -135,6 +139,7 @@ test('last New Year: reviews saved as 2025-W53 and 2026-W01 are one week, both t
   const shown = await cards(page);
   expect(shown).toHaveLength(1);
   expect(shown[0]).toMatch(/After midnight.*another version, saved Dec 30.*Before midnight/i);
+  await readable(page, 'After midnight'); await readable(page, 'Before midnight');
   await expect(page.locator('#wr-overall')).toHaveValue('After midnight');
 });
 
@@ -142,8 +147,9 @@ test('both names hold a plan: the right name is in the form, the other is announ
   const weekly = { '2026-W53': plan('Right name', at('2026-12-24')), '2027-W00': plan('Old name', at('2026-12-25')) };
   await openApp(page, at('2026-12-26'), { weekly });
   await expect(page.locator('#wp-p1')).toHaveValue('Right name');
-  await expect(page.locator('#weekly-plan-saved')).toContainText('another version is in History');
+  await expect(page.locator('#weekly-plan-saved')).toContainText('another version is below, in Saved reviews and plans');
   expect((await cards(page))[0]).toMatch(/Right name.*another version, saved Dec 25.*Old name/i);
+  await readable(page, 'Right name'); await readable(page, 'Old name');
   await page.locator('#wp-p1').fill('Right name, edited');
   await page.locator('#view-reflect').getByRole('button', { name: 'Save plan' }).click();
   const after = await stored(page);
@@ -215,6 +221,7 @@ test('a text that arrived while the form was open is shown before a save can rep
   await page.locator('#wr-overall').blur();
   await expect(page.locator('#toast')).toContainText('Not saved: another device changed this too');
   expect((await cards(page))[0]).toContain('Third');
+  await readable(page, 'Third');
   await expect(page.locator('#wr-overall')).toHaveValue('Typed here');
   for (let i = 0; i < 3; i++) {
     expect((await stored(page)).remote['2026-W53'].overall).toBe('Third');
@@ -355,6 +362,7 @@ test('plan: Save changes only what was typed here; a priority typed on both devi
     expect((await stored(page)).remote[W].plan.p1).toBe('P1 again');
   }
   expect((await cards(page))[0]).toContain('P1 again');
+  await readable(page, 'P1 again');
   await page.locator('#wp-p1').fill('P1 both');
   await savePlan(page);
   await expect(page.locator('#toast')).toContainText('Plan saved');
@@ -393,16 +401,21 @@ test('week labels show the right dates on any device clock', async ({ browser })
     const context = await browser.newContext({ timezoneId }), page = await context.newPage();
     await openApp(page, at('2026-12-24'));
     expect(await page.evaluate(() => ['2026-W15', '2026-W30', '2026-W53', '2027-W00', '2025-W53', '2026-W01', '2027-W01'].map(formatWeekLabel)), timezoneId)
-      .toEqual(['Apr 6 – Apr 12, 2026', 'Jul 20 – Jul 26, 2026', 'Dec 28 – Jan 3', 'Dec 28 – Jan 3', 'Dec 29 – Jan 4', 'Dec 29 – Jan 4', 'Jan 4 – Jan 10, 2027']);
+      .toEqual(['Apr 6 – 12, 2026', 'Jul 20 – 26, 2026', 'Dec 28, 2026 – Jan 3, 2027', 'Dec 28, 2026 – Jan 3, 2027', 'Dec 29, 2025 – Jan 4, 2026', 'Dec 29, 2025 – Jan 4, 2026', 'Jan 4 – 10, 2027']);
     await context.close();
   }
 });
 
-test('phone width: the "another version" note stays inside the page', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 780 });
+test('phone width: the "another version" note and card stay inside the page, also at 200% text', async ({ page }) => {
   await openApp(page, at('2026-12-26'), { weekly: { '2026-W53': plan('Right name', at('2026-12-24')), '2027-W00': plan('Old name', at('2026-12-25')) } });
-  const box = await page.locator('#weekly-plan-saved').boundingBox();
-  expect(box.x).toBeGreaterThanOrEqual(0);
-  expect(box.x + box.width).toBeLessThanOrEqual(360);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  for (const [width, text] of [[360, 100], [320, 100], [320, 200], [390, 200]]) {
+    await page.setViewportSize({ width, height: 780 });
+    await page.evaluate(text => { document.documentElement.style.fontSize = `${text}%`; }, text);
+    for (const part of [page.locator('#weekly-plan-saved'), page.locator('#reflect-history h4 .tb-note')]) {
+      const box = await part.boundingBox();
+      expect(box.x, `${width} ${text}`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${width} ${text}`).toBeLessThanOrEqual(width);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} ${text}`).toBeLessThanOrEqual(width);
+  }
 });

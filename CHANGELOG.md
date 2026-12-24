@@ -8106,3 +8106,18 @@ left open (nits): an empty review with a stats line under an old name is not sho
 files: storage.js, index.html, www/ copies, week-names.test.js, tests/week-names.spec.js, tests/my-day-saved-text.spec.js, tests/start-saved-text.spec.js (new),
   ci.yml (counts, pins). Tokens unchanged: 20261224-task113 was never shipped.
 → both tasks `review`; suggested gate `approved`.
+
+## TASK-109 with TASK-113 and TASK-112 · 2026-12-24 · The two finished branches together (merged by Claude)
+base: 945c95e (TASK-109, approved) merged with afe21ca (TASK-113 and TASK-112, in recheck); both on main a5634ee.
+rule used: TASK-109's look, wording and numbers; TASK-113's week names and saving. Records keep both sides.
+code conflicts in index.html:
+  - Week lists, project list, "This week's numbers", daily reflections, honest summary: TASK-109's markup, which already escapes these texts. One `tabEsc`.
+  - `formatWeekLabel`: TASK-109's date style ("Dec 28, 2026 – Jan 3, 2027") on TASK-113's `weekKeyMonday`, so an old name gets the right dates too.
+  - Weekly forms: TASK-113's `fillWeeklyForm` replaces the plain fill; it also writes TASK-109's dates above each form.
+  - Saved reviews and plans: TASK-109's folding weeks, filled from TASK-113's `weeklyVersions`. The other version has its own heading, "Review · another version, saved ...".
+contradictions, and the choice that hides no text:
+  - TASK-113's messages point to "History", a heading TASK-109 renamed. They now say "below, in Saved reviews and plans".
+  - TASK-109 draws the saved weeks shut, TASK-113 promises the other text is visible there. A week with two versions, or with a text that holds back a save,
+    is drawn open. Every other week stays shut, and a week the owner opened or closed stays that way.
+also: tabs.css gives the note in such a heading a note's weight. One release token, 20261224-tabs-weeks; task109 and task113 are retired (published with other bytes).
+files: index.html, tabs.css, www/ copies, personal-day-boundary-web-runtime.test.js, tests/week-names.spec.js, ci.yml, records. Task statuses unchanged.
