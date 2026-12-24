@@ -446,3 +446,19 @@ test('answers that arrive late and in the wrong order do not reorder tab changes
   assert.equal(answers.length, 3); assert.deepEqual(t.logged(), [['GitHub', 0, 90000], ['YouTube', 90000, 180000]]);
   assert.equal(t.store.activeTab.domain, 'reddit.com'); assert.equal(t.store.activeTab.startedAt, START + 180000);
 }));
+
+test('an answer that never comes counts as "not there" after a few seconds, and the events behind it go on (TASK-106)', () => atClock(async t => {
+  const realTimeout = globalThis.setTimeout, limits = [];
+  // The worker's own time limit passes at once here; its length is checked below.
+  globalThis.setTimeout = (run, ms, ...rest) => { if (ms >= 1000) limits.push(ms); return realTimeout(run, ms >= 1000 ? 5 : ms, ...rest); };
+  try {
+    await t.page('https://github.com/x'); t.pass(120000); await t.page('https://github.com/y');
+    const query = t.chrome.idle.queryState; t.chrome.idle.queryState = () => new Promise(() => {});
+    t.pass(120000); await t.page('https://youtube.com/'); await t.settle();
+    assert.equal(t.store.activeTab, undefined); assert.deepEqual(t.logged(), [['GitHub', 0, 120000]]);
+    assert.doesNotMatch(t.title(), /paused/);
+    t.chrome.idle.queryState = query; t.pass(60000); await t.page('https://reddit.com/');
+    assert.equal(t.store.activeTab?.domain, 'reddit.com'); assert.equal(t.store.activeTab.startedAt, START + 300000);
+    assert.ok(limits.length && limits.every(ms => ms <= 5000), `limits ${limits}`);
+  } finally { globalThis.setTimeout = realTimeout; }
+}));

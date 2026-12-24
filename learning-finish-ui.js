@@ -378,7 +378,12 @@ export function createLearningFinish({
   /** The browser gives the keyboard back to the button that opened the sheet, but My Day draws that row again, now or a moment later. */
   function giveKeyboardBack(id, tries) {
     if (typeof document === 'undefined' || dialog?.open || document.getElementById('focus-overlay')?.classList.contains('open')) return;
-    if (document.activeElement === document.body) openers(id)[opener]?.focus({ preventScroll: true });
+    if (document.activeElement === document.body) {
+      const button = openers(id)[opener];
+      button?.focus({ preventScroll: true });
+      // TASK-106: after a run that ended elsewhere the page can be anywhere. Never after a tap or a click.
+      if (button?.matches(':focus-visible')) button.scrollIntoView({ block: 'nearest' });
+    }
     if (tries) setTimeout(() => giveKeyboardBack(id, tries - 1), 60);
   }
   function copy() {
@@ -470,7 +475,7 @@ export function createLearningFinish({
 
   if (typeof document !== 'undefined') {
     // While the sheet is open, keys belong to it: the page's own shortcuts (Esc leaves Focus, L opens the log) must not run behind it.
-    globalThis.addEventListener('keydown', event => { if (dialog?.open) event.stopPropagation(); }, true);
+    globalThis.addEventListener('keydown', event => { if (dialog?.open || shown) event.stopPropagation(); }, true); // `shown`: also in the moment before a sheet the browser closed is back
   }
   return { open, runEnded, refreshFromSync, sendWaiting, reset,
     /** 'open' | 'sending' | 'refused' | null, for the row. */
