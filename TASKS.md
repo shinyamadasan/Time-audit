@@ -6023,6 +6023,45 @@ acceptance:
   - [ ] Failing test first, with the example above and with the two choices saved on two devices; npm test, pins, CI 16/16.
 constraints: no stored history is rewritten or deleted; records of older app versions stay readable. Gate `approved`, held for the owner.
 
+### TASK-115 - The app opens faster and stops freezing: three small fixes
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-115 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise")
+priority: P1
+depends-on: the pending releases (the version of e5b8378) are on main
+files: household-my-day.js, accounting-command.js, index.html (ordinaryProvisionalState, renderSettings), calendar-plan-sync.js, www/, tests, records
+context: measured 2026-12-24 with made-up data, main b9aba54 and e5b8378 side by side (they do not differ beyond noise, and the version of Dec 7 is as
+  slow). 2,500 entries, 60 plan days. Report, raw numbers and what-if copies: D:/ChronaSenseQualificationEvidence/20261224-speed/REPORT.md.
+  Today -> with these three fixes tried in a served copy: reopen until My Day answers a tap, PC 2.5 -> 1.5 s, slowed phone 12.6 -> 9.1 s; longest
+  freeze, PC 1.7 -> 0.7 s, phone 9.6 -> 6.3 s; mark a task done, phone 4.4 -> 1.8 s; first sign-in on a new device, longest freeze on PC 21-47 s -> about 1 s.
+  Line numbers are those of e5b8378.
+  A. The whole accounting record (2.5 million characters) is read and parsed once per planned task on every My Day refresh, also every 2 seconds:
+     household-my-day.js:278 -> timerRunsForPlanItem (index.html:8783) -> ordinaryProvisionalState (index.html:4562) -> load (accounting-command.js:155).
+     30 % of the busy time of a reopen. Fix: ask once per refresh which plan item runs; answer "nothing waits" without parsing while the stored text
+     is identical to one already found to have an empty queue (the rule validatedRaw already uses).
+  B. Settings, although hidden, goes through all entries again for every day of history (index.html:13139). 12 % of a reopen and most of the wait
+     when Settings opens. Fix: count the entries per day in one pass.
+  C. On a new device each downloaded plan day redraws every surface (calendar-plan-sync.js hydrateAll -> announce -> onRemoteChange:488). Fix: merge
+     all days of one download first, then call onRemoteChange once, in the same turn.
+acceptance:
+  - [ ] Same run, main and branch interleaved, 7 runs, computer below 60 % busy (scripts/speed-profile.mjs, size m6): `launch` reopen median usable at
+        least 35 % lower on PC and 20 % lower on phone; longest freeze at least 50 % lower on PC and 25 % lower on phone.
+  - [ ] `use --done-only`, phone: marking a task done at most half of main's median. Settings opens in at most 150 ms on PC (main about 550 ms).
+  - [ ] `first`, PC: longest freeze after sign-in at most 1.5 s (main 21 s or more). Counts of one reopen (`trace`): accounting `load` at most 80
+        (main 190-231), `getDateInTZ` at most 150,000 (main about 540,000).
+  - [ ] A: the row of a running task still shows Stop, and Mark done still stops it: online, with an offline Start, after a reload, with a page-held
+        capture, in Focus, Away and Break, and after an account switch. An unreadable record still fails closed. Failing test first: one refresh with
+        ten tasks parses the record at most once, and a queued Start written by another tab is seen at the next refresh.
+  - [ ] B: the list "clear a day" has the same days, order, labels and counts as before, with deleted entries and across midnight in Asia/Manila.
+  - [ ] C: after one download every day holds the same stored bytes as before, internal subscribers still hear every day, the app-level redraw runs
+        once, an unreadable day or a redraw that throws never blocks the rest, an account switch in between writes nothing to the other account, and
+        a single day that changes later still redraws at once.
+  - [ ] npm test, SMOKETEST.md, pins, version tokens and www/ mirror, CI 16/16. The startup marks keep their meaning.
+constraints: red zone (accounting reads, plan sync). Reads and redraws only: no stored format, sync write, restore order (Hard Rule 8), heartbeat or
+  '__FORCE__' change. Hidden tabs are still drawn at sign-in: skipping them could leave another account's text behind. No new cache of entries, no
+  framework, no build step. The three parts are separate commits so one can be reverted alone. Not in this task: saving, starting and stopping (2 to 4 s
+  on PC), the storage limit of a new device, offline opening. Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
