@@ -4109,3 +4109,8 @@ The new numbers use these times, so the wrong choice now also affects the percen
 A real phone, the Android app, a screen reader, real accounts, the real completion service, a full year of plans in a browser, tests/household-my-day.spec.js (Meal Prep emulators), and round 1 nit 4 (hidden old text after signing out).
 
 **Gate: back to `codex`.** After the fix a short recheck of storage.js is enough. Then the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
+## TASK-107 combined with the five tabs — INTERIM, no verdict yet (2026-12-24, head e5b8378)
+Checked so far without a fault: the merge holds exactly the changes of both sides (storage.js and index.html line for line, apart from the token);
+npm test 3,170 / 0 failed; full-storage and sharing probes equal the approved TASK-107 record; New Year streak; marker; idle writes equal 6fcd830;
+the five tabs and Brain Dump are pixel-identical to 6fcd830 (56 of 56). Still running: weekly two-device probes, browser specs.
