@@ -46,6 +46,10 @@
 - source: D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md (conditions C3, C5; risks 1–3, 9) · priority: P1 (unblocks the learning tools release) · approved: 2026-12-23 (owner, "queue TASK-099 and keep Execution Review off")
 - build: → TASK-099. Owner decision: Execution Review tools stay off until the owner says otherwise.
 
+### BQ-105 — An empty new day does not erase the partner's plan from the night before
+- source: TASK-104 review, known limit; approved 2026-12-24 UTC (owner, "yes to both"; build only, no merge or deploy)
+- build: → TASK-105, after TASK-104 is on main
+
 ### BQ-104 — A partner's last plan stays visible after midnight until the next one
 - source: owner 2026-12-23 ("on alyssas task, icant see them anymore"; both plan around 05:00-11:00 before sleeping); approved 2026-12-23 (owner, "yes to both")
 - build: → TASK-104
