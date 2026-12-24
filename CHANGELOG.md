@@ -7832,3 +7832,61 @@ changed:
 unchanged: timer, accounting, heartbeat, doPing, restore order, schema, sync, rules, functions, Worker, extension, learning-ui.js, the known-failure list.
 tests: see TEST_REPORT.md "TASK-101 round 2". No merge, deployment, production or real account.
 → status `review`; suggested gate `approved` (focus-mode.js).
+
+## TASK-100 · 2026-12-23 · Extension keeps tracking after a tab change and after a storage error at startup (built by Claude)
+the defect: the check after saving the current session compared JSON text. Chrome returns stored keys sorted, so it failed on every tab change.
+changed, browser-extension/background.js (version 1.2):
+  - The check compares each value. A missing or different value still pauses tracking.
+  - The first storage read of a new worker is tried up to 20 times, 1 s apart, for at most 25 s, before anything changes. A failure that lasts
+    still pauses and shows its reason. No other read is retried, and `trackingFault` is never cleared.
+  - A second way into the same pause, also on main: at worker start `init` edited the current session in place while a tab event was reading it
+    back, so the values differed. It now makes a copy.
+found behind the pause and fixed, because each one lost time or logged it wrongly on the normal path:
+  - A stay longer than 5 minutes could be lost. Every worker start restarted the alarm, so a page that changes its title kept it from ever
+    ringing. A running alarm is now kept, and its period is 4 minutes, below the 5-minute gap rule.
+  - Page loads on one site less than a minute apart were all dropped. They are now one stay.
+  - The last part of a stay was dropped when it came under a minute after the alarm.
+  - Going back to a site within 10 minutes stretched its entry over another logged site, or over idle time. It is now a new entry.
+  - With another program in front, the last browser tab could be recorded. Only the focused window counts now.
+  - A computer that slept while the worker was running could count the sleep. The 5-minute gap rule now applies there too.
+  - A site opened while the alarm was still being handled could start a moment before the previous site's logged end. It now starts at that end.
+  - A saved session without a heartbeat, which 1.1 could leave, would have been counted up to the update.
+also on this branch: 415775e cherry-picked, a test-only fix for learning-my-day-focus.spec.js (its clock crossed midnight). Not part of TASK-100.
+other readbacks checked, none has the mistake: the device id and the unbound session are single strings; pending-writes.js stores and compares
+  one JSON string (outbox, captures) and compares objects through `EntryPhysicalKeys.same`, which sorts keys. The popup has no readback.
+also: SETUP.md, how to update without losing waiting time. CODEMAP. ci.yml WIDER_COUNT 1167 -> 1177. The test mocks know `alarms.get` and `windows.get`.
+unchanged: entry fields, outbox, sync, rules, functions, Worker, app, www/. The release pins do not cover these files. No past record is touched.
+NOT fixed, needs an owner decision: the shipped extension sends nothing to ChronaSense. It keeps every entry in its own storage as
+  `physical-fence-unproven`, because the switch for sending (`__chronasenseExtensionAccountingCapability`) is set only in tests. On main since 1.1.
+  Waiting entries are never removed. At 782 bytes per update (measured in review), Chrome's 10 MB limit is reached after about 13,400
+  updates; saving then fails and tracking pauses. The old pause hid this too.
+tests: see TEST_REPORT.md "TASK-100". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (logged time).
+
+## TASK-100 round 2 · 2026-12-23 · No browser time while the user is away or the computer sleeps (built by Claude)
+review: CHANGES REQUIRED on d875b3a (REVIEW.md "TASK-100 review", record 6e5b694). A page or advert that reloads by itself logged 48 of 60 idle
+  minutes, and waking from sleep could log the whole sleep.
+changed, browser-extension/background.js (still version 1.2, not released):
+  - Nothing starts or continues a stay, or renews the heartbeat, unless `chrome.idle.queryState` says "active" (new `userIsActive`). This covers page
+    loads, tab changes, window focus, worker start, account change (all through `switchTab`), the alarm and the `active` event. If the user is not
+    there, an open stay ends at its last heartbeat; the `active` event starts the new one.
+  - The question is asked when the event is seen. The answer is awaited inside the event queue, so tab changes keep their order.
+  - A failed or missing `queryState` counts as "not there". The alarm used to assume "active". Time can be lost then, never invented, and tracking
+    does not pause.
+  - The `active` event applies the 5-minute gap rule before it renews the heartbeat.
+  - The alarm now looks at the tab in front when no stay is open. Without this, a stay ended by a query just before Chrome itself reports "idle"
+    could stay closed until the next tab change, because no `active` event follows.
+unchanged on purpose: reading or watching without input ends after 5 minutes, at the last heartbeat. Leaving the browser and signing out still end
+  a stay at that moment, under the gap rule only: Windows may report the lost focus before the lock, and that time was real use.
+also: SETUP.md no longer says usage reaches the account. Sending stays off and pending-writes.js is untouched. ci.yml WIDER_COUNT 1177 -> 1180.
+known limits of the logged time (not changed here):
+  too little: a visit under a minute is not logged. Up to about 4 minutes before idle or lock are missing, because the last heartbeat is
+    the end. Reading or watching for more than 5 minutes without input is not counted. A blank new tab ends the stay, so
+    parts under a minute around it are dropped. A return missed by Chrome's idle event waits for the next alarm, up to 4 minutes.
+  too much: a return to the same site within 10 minutes joins the two stays, and counts the time between them in another program, on a site that is
+    not logged, or signed out (5 minutes each time in review; the same on main). Closing and reopening the browser within 5 minutes can count
+    the gap. Up to 5 minutes without input count as use, as before.
+  shifted: tab events carry no time, so a worker that Chrome starts late logs a site change late (21 s seen once on a busy PC).
+  The spec case "leaving the browser ends the site..." has two separate entries only because it also sends an idle event. Without one, they join.
+tests: see TEST_REPORT.md "TASK-100 round 2". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (logged time).

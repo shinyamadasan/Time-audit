@@ -5675,6 +5675,41 @@ acceptance:
 constraints:
   - Smallest change; no redesign. Don't weaken tests. Gate `approved`, owner merge.
 
+### TASK-100 - Extension keeps tracking after a tab change and after a failed storage read at startup
+status: done
+owner: implementer allocated at dispatch; independent review by a different account/session
+source: BQ-100 (owner approved 2026-12-23, "yes to all", to "Fix the extension tracking bug (TASK-100)?").
+priority: P0 (logged time can be missed)
+depends-on: TASK-097 (merged 2026-12-23, main 1f325a1). Branch task-100-extension-tracking-pause.
+context:
+  (a) browser-extension/background.js:417 compares JSON text after a chrome.storage round trip. Chrome returns keys sorted,
+  so the text always differs, recordStart throws, trackingFault stays set and every later tab event is refused until the
+  worker restarts. On main since 2188764 (2026-11-03, version 1.1). Reproduced twice on the unmodified extension,
+  Chromium 149. (b) A storage error on the first read in init (line 113) sets trackingFault the same way.
+files:
+  browser-extension/background.js; browser-extension/manifest.json (version 1.2); a real-Chromium test for tab changes
+  (tests/, extension spec) and a unit test; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  Ordinary tab changes never pause tracking, and a short storage failure at startup recovers by itself.
+acceptance:
+  - [ ] The readback compares values field by field; a value that is really missing or different still pauses as today.
+  - [ ] Only the first storage read in init is retried: bounded count and time, before any state changes. A lasting
+        failure still pauses and shows the reason. trackingFault is never simply cleared.
+  - [ ] Real Chromium: several tab changes in a row, each tracked site logged once with the right start and end; no
+        duplicate, no overlap, none missing; also across a worker restart and across idle.
+  - [ ] Every other readback in the extension checked for the same key-order mistake, and the result recorded.
+  - [ ] Tests fail on main's background.js and pass after. A mock that keeps key order is not enough.
+  - [ ] No entry schema, sync, rules, app or outbox change. No past record is changed or back-filled.
+  - [ ] npm test; hosted CI 16/16.
+constraints:
+  - Red zone (logged time): gate `approved`, owner merge. The owner must reload or update the installed extension after it.
+rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
+  - [x] 1. No stay starts, continues or renews the heartbeat while the user is idle (background.js:458, from onTabUpdated :442): an iframe refresh logged 48 of 60 idle minutes.
+  - [x] 2. The `active` event applies the 5-minute gap rule before it renews the heartbeat (background.js:268-270): 8 h of sleep were logged.
+  - [x] 3. A test for each, failing on d875b3a; item 1 in real Chromium.
+  Built in round 2 (CHANGELOG.md "TASK-100 round 2"); ticks are the builder's, not an approval.
+  Then an independent recheck. Gate after that: `approved`, owner merge.
+  Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

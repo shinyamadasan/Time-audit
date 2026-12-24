@@ -108,7 +108,10 @@ env:
   # TASK-104: 1167 -> 1179 (12 cases in the new tests/partner-plan-after-midnight.spec.js).
   # TASK-101: 1167 -> 1243 (76 cases in the new tests/focus-my-day-controls.spec.js).
   # Release 2026-12-24 (TASK-101, 102, 103, 104 combined): 1301 (1167 + 76 + 46 + 12; playwright --list).
-  WIDER_COUNT: 1301
+  # TASK-100: 1167 -> 1177 (ten cases in the new tests/extension-tab-tracking.spec.js).
+  # TASK-100 round 2: 1177 -> 1180 (a page and an advert frame that reload while the user is away, and waking from sleep).
+  # Release 2026-12-24, all five tasks: 1314 (1301 + 13; playwright --list).
+  WIDER_COUNT: 1314
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.

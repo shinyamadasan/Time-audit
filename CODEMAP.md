@@ -486,7 +486,7 @@ are preserved. Complete historical `_csWrite` stamps remain recognized; malforme
 is refused by the resolver, TimeAck and coordinator. Extension status includes generic device-held
 unbound facts without ownership adoption. Shared resolver packaging has one exact-path exception;
 the other extension files remain excluded. Local `www/` parity: 101 files; governed generation
-`20261030-task039-o1-provisional-v1`, extension version 1.1. Capability remains disabled by default.
+`20261030-task039-o1-provisional-v1`, extension version 1.2 (TASK-100). Capability remains disabled by default.
 These newer facts supersede the corresponding earlier checkpoint counts/packaging notes below.
 
 - `accounting-command.js` is a new classic-script coordinator after `time-ack.js`. Immutable
@@ -523,6 +523,12 @@ These newer facts supersede the corresponding earlier checkpoint counts/packagin
   badge/status and fences credential refresh/cache commits without blocking the producer on itself.
   Bounded independent review PASS; affected65/65 and actual MV3 process-kill/profile-version plus
   app SDK Delete/Undo2/2 pass. Historical-code upgrade, full kill points and all gates remain incomplete.
+- Extension `background.js` sessions (TASK-100): `readAtStartup` retries only the first storage read of `init`; `saveActiveTab` writes and
+  reads back the current session by value (Chrome returns stored keys sorted, never compare JSON text); `whenFocused` / `trackFocusedTab`
+  use only the focused window's tab; `ensureFlushAlarm` keeps a running 4-minute alarm (below the 5-minute gap rule); `closeIfUnobserved`
+  applies that rule in a running worker too; `userIsActive` asks `chrome.idle.queryState`, and without "active" no tab event, alarm or
+  `active` event may start or continue a stay or renew the heartbeat (a failed query counts as not active); `reachedMinimum` is the one-minute minimum for the whole stay. `mergeFloor` (device storage)
+  stops an entry from being extended across idle. Tests: `tests/extension-tab-tracking.spec.js`, `browser-extension/time-truth-idle.test.js`.
 - `tests/accounting-staged-effects.spec.js` uses actual runtime sources, SDK and a loopback emulator.
   G2 boundary regressions cover the authorized Switch/Break cursor corrections. Detailed status, all nine
   incomplete gates and independent boundary review: `TASK_039_ACCOUNTING_INTEGRATION.md`.

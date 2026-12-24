@@ -6422,3 +6422,50 @@ doubled text the Hide/Exit row takes two lines and its box reaches 10 px under S
 until it fades; the clock is wider than a phone with doubled text, as on main.
 untested: Safari, Firefox, physical phones, Android's own text size setting, on-screen keyboards, screen readers, production, a real account.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task101/round2/
+
+## TASK-100 · 2026-12-23 · Extension tab tracking (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+real Chromium 149, new tests/extension-tab-tracking.spec.js, 10 cases: on main's extension 9 fail and 1 passes (a really different value still
+  pauses, which must not change). With only the comparison fixed, 7 still fail. On this branch 200/200: 20 times each, four workers, no retries (code 667c106).
+unit, browser-extension/time-truth-idle.test.js: 10 -> 18. On main's background.js 7 of the 8 new ones fail; the other (a later read failure is
+  not retried) must hold on both.
+real clock, no debugger on the worker, 11.5 minutes on one site: with only the comparison fixed, a page that changes its title every 45 s lost
+  the whole stay. On this branch the stay is logged from start to end, with and without title changes.
+npm test: 114 commands, 3,012 tests, 3,011 passed, 1 skipped, 0 failed (main: 3,004 and 3,003).
+each fix removed on its own (13 variants): at least one test fails every time.
+real storage lock at startup: 6 s recovers by itself; 60 s pauses and shows the reason. Main pauses at once.
+update from 1.1 to 1.2 with the refresh icon's own call: same extension id, waiting entries kept.
+found by the first two repeat runs, then fixed: the second way into the pause (about 1 in 20 under load) and the start before a logged end. The
+  other failures in those runs came from the new spec: reading an entry too early, forced worker stops during an alarm, too little time to spare.
+simulated in the spec: faster time in the worker, the computer's idle state, and the event for leaving the browser.
+untested: desktop Chrome or Edge, the installed extension, a real Google sign-in, real sleep or lock, macOS.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/BUILD_EVIDENCE.md
+
+## TASK-100 round 2 · 2026-12-23 · No time while the user is away or the computer sleeps (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+review reproductions, with a copy of the reviewer's rig, real Chromium 149:
+  | case | d875b3a | this code |
+  |---|---|---|
+  | advert frame every 45 s, idle for 60 min | 15 entries, 48 min | none |
+  | whole page every 45 s, idle for 60 min | 15 entries, 49 min | none |
+  | whole page every 90 s, idle for 60 min | 15 entries, 37 min | none |
+  | idle, one reload, 8 h of sleep, `active` | one entry of 8 h | only the 1.2 min after waking |
+  The 2 minutes before idle are missing in all of them: the only proof of use was the page load at the start (known limit, as on main).
+  The reviewer's 15 other cases (tab changes, restarts, sleep, clock set back, midnight, sign-out) ran too: no overlap, no pause.
+  One reading of the 12-minute case ended 3.3 min early while about nine browsers were running. It did not come back in 31 later runs, 16 of them
+  under load and read twice. Probably the rig read the entry before the last event was handled; not proven.
+real Chromium, tests/extension-tab-tracking.spec.js: 10 -> 13 cases. The 3 new ones fail on d875b3a. On this branch 78/78: 6 times each, five workers, no
+  retries.
+unit, browser-extension/time-truth-idle.test.js: 18 -> 26. All 8 new ones fail on d875b3a.
+each round 2 guard removed or changed on its own (8 variants): at least one unit test fails every time.
+npm test: 114 commands, 3,020 tests, 3,018 passed, 1 skipped, 1 failed: "Finding 3: two concurrent contenders racing the same stale lock"
+  (scripts/life-ledger-sync-worker.test.js). That is the known race of TASK-049, in files this branch does not change. Afterwards the whole
+  file passed 3 of 3 and that test alone 60 of 60. Lint: 0 errors.
+update from 1.1 to 1.2 with the refresh icon's own call: same extension id and device, waiting entries kept.
+the real `chrome.idle.queryState`, not replaced: it answered "locked" (this PC was locked) and nothing was recorded.
+found in the spec while repeating it, and fixed: the periodic alarm could ring in the short "no activity" part of the idle, locked and sleep cases,
+  which is proof of use, so the stay rightly ended later (this may also explain the "locked" failure of round 1). One wait for a worker start was
+  5 s; Chrome once took 6 s. The alarm case now runs slower, with 20 s to spare for a late alarm instead of 10 s. What it checks is the same.
+simulated: the idle state and its events, faster time, sleep (a jump of the clock).
+untested: desktop Chrome or Edge, the installed extension, real idle, lock, sleep and sign-in, macOS, a `queryState` that never answers.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/round2/

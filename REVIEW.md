@@ -3391,3 +3391,128 @@ Not verified: Safari, Firefox, real phones and their keyboards, Android's own te
 Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-101/round2/ (geo2-*.txt, enter-*.txt, sideways.txt, misc.txt, exit-branch.txt, round1-probes.txt, shots/, probes/).
 
 **Gate: `approved`, held for the owner.** `focus-mode.js` and the Focus screen are red zone and `main` is production. This covers the merge only. Nothing was merged or deployed.
+
+## TASK-100 review — CHANGES REQUIRED (2026-12-23, head d875b3a, code 667c106)
+Independent review by claude2; claude1 built it. My own rig in real Chromium with the unpacked extension, plus the builder's tests. Evidence:
+`D:/ChronaSenseQualificationEvidence/20261223-review-100/` (`tools/`, `logs/`). "Minimal fix" below means main with only line 417 corrected.
+
+**The reported bug is fixed.** Tab changes no longer pause tracking, and a short storage failure at startup recovers. One area blocks approval: time while the user
+is away is logged as use.
+
+### Must fix
+1. **`browser-extension/background.js:458` (`switchTab`), called from `onTabUpdated` (:442): a page that loads by itself starts or extends a stay while the user is idle.**
+   The idle event closes the stay once. The next page load then opens a new one and renews the heartbeat, without asking whether the user is active. An advert
+   iframe that refreshes is enough: Chrome reports it as `status: complete`.
+   Reproduction: `node acct.mjs head idleIframeHour`. Open github.com, go idle for 60 minutes, let only an iframe reload every 45 s.
+
+   | Self-reload while idle for about 60 min | Minimal fix | This branch |
+   |---|---|---|
+   | iframe every 45 s | 0 min logged | **48 min, 15 entries** |
+   | whole page every 45 s | 0 min | **49 min** |
+   | whole page every 90 s | 58 min | 37 min |
+
+   Under a minute this is new here: each load used to be dropped as too short, and now they are one stay. From a minute up, the design on main had it already. It fails
+   the acceptance criterion "also across idle", and the case is common on sites with adverts. Expected: nothing starts, continues or renews the heartbeat unless
+   `chrome.idle.queryState` says `active`; the `active` event then starts the new stay.
+2. **`browser-extension/background.js:268-270` (`active` handler): it renews the heartbeat before the 5-minute gap rule is applied.** With a stay still open, the whole gap is
+   then counted. Reproduction: `node acct.mjs head idleReloadSleep`. Idle, one page reload, 8 h of sleep, Chrome reports `idle` to `active`: **one GitHub entry of 8 h**. The
+   minimal fix does the same, so this is not new, but the task claims this rule for a running worker. Expected: `closeIfUnobserved(Date.now())` before `markHeartbeat()`.
+3. **A test for each**, in real Chromium for item 1, failing on d875b3a. The present idle and sleep cases pass only because no page loads while the user is away.
+
+Both fixes are small. With one guard line in each place (rig only, variant `guard`), item 1 logs 0 minutes, item 2 logs only the time after waking, and the ordinary
+idle and tab-change cases stay right.
+
+### Nits (not blocking)
+1. A return to the same site within 10 minutes still joins the stays over time in another program, on an unlogged site or signed out: 5 minutes away were counted each
+   time. Main does the same (`MERGE_WINDOW_MS`). But the spec case "leaving the browser ends the site, and nothing is recorded until..." holds only because it also sends an idle
+   event. Say this in CHANGELOG, with the other known over- and undercounts, which are not in the repository now.
+2. The alarm case of the new spec failed once in my first run, on a PC at 97% CPU: the alarm came 12.6 s late, more than the one minute (10 s at that speed) it has.
+   It passed alone and 6 of 6 times later. The extension did what its rule says. A slower scale would give more room.
+3. SETUP.md:45 says usage "logs to their own Chronasense account automatically". It does not while sending is off.
+4. Storage figures: I measured 782 bytes per update and room for 13,408, not about 813 and 12,900.
+
+### Checked and accepted
+- **Comparison:** 29 cases on the real line. Only key order, and a field that is `undefined` and so not stored, pass. Missing, stale, extra, null, NaN and wrong-type values pause. Nested
+  objects and arrays would pause even when equal; no field is one. Titles with half an emoji, NUL or 200,000 characters do not pause.
+- **Second race:** 12 forced worker stops, each with navigation and a tab change at once: no pause. The unit test fails on main.
+- **Startup retry:** reads failing for 4 s and 12 s with two tab changes meanwhile: three stays, back to back, none lost or doubled. A lasting failure pauses and shows the reason.
+  Main pauses at once.
+- **Scope:** the 4-minute alarm is needed; at 5 minutes it meets the 5-minute gap rule and a long stay is lost. It costs up to 25% more updates. Not joining across idle
+  or another logged site is needed too: the minimal fix gave GitHub and YouTube 5.7 minutes of overlap in one tab-change run, this branch none. The other fixes serve the same criteria.
+- **Time:** tab changes, same-site pages, title changes, lock, sleep with a running worker, worker restart, midnight (one entry, dated by its start, as on main), clock set
+  back, sign-out and account switch: no overlap.
+- **Update 1.1 to 1.2 in place**, from the paused state with an active session: same ID and device, waiting entry kept, nothing invented. The pause is only in memory, so
+  1.1 leaves no stored `trackingFault`. The time of the stay open during the pause cannot be proved and is not logged. SETUP.md's steps are safe.
+  I replaced the files and restarted the browser; the refresh icon itself I did not see working in my rig, so for that I rely on the builder's log.
+- **Tests:** unit 18/18, and 7 of the 8 new ones fail on main. New spec 60/60 (6 times, 4 workers, no retries); on main's extension 9 fail, 1 passes. Idle and locked cases another
+  20/20: I could not reproduce the builder's unexplained failure. `npm test`: 114 commands, 3,011 passed, 1 skipped, 0 failed. The mock change only answers `alarms.get`. The count
+  1177 is right (+10). CI 51453309487: 16/16, attempt 1.
+- **`learning-my-day-focus.spec.js`** differs only by 415775e (same patch id). At 23:30 UTC main's version fails. The branch's version failed once in 13 for another reason ("Execution
+  context was destroyed" at :499), cause unknown. This branch changes no app file.
+
+### The extension sends nothing (owner decision, not part of this task)
+Confirmed, with two additions.
+- **Nothing is sent.** `pending-writes.js:148` stops each entry as `physical-fence-unproven`, because the shipped code never sets the capability. Test: 13 waiting, 0 writes.
+- **Waiting entries are never removed**, and storage fills at 13,408 updates of this size. After that every stay is refused and tracking pauses, also after a restart. The
+  waiting entries stay intact.
+- **Addition 1: sending does not free space.** `accept()` moves an entry to `history`, which is never trimmed, and a sent entry takes about 2,220 bytes, nearly three times as much. By
+  calculation, storage then fills after about 4,700 sent updates, so a longer waiting list could not be sent completely.
+- **Addition 2: switching sending on later sends everything that is waiting**, with the original times. Tested: each account's entries went only to that account, when it was signed in,
+  with one entry per stay. Time the user has also logged by hand is not recognised, so it is there twice. From the code: one entry that cannot be confirmed blocks all
+  entries behind it, and each update first downloads all entries of the account.
+
+### Not tested
+Desktop Chrome or Edge, the installed extension, macOS, a real sign-in, real idle, lock or sleep (simulated signals), and whether Windows reports a browser window as focused while locked.
+
+**Gate: `codex` (rework).** After the fix, `approved` with an owner merge, not `done`: this is logged time. Nothing was merged, deployed or changed in the code.
+
+## TASK-100 recheck (round 2) — APPROVED WITH NITS (2026-12-23, head 732c0d5)
+Independent recheck by claude2; claude1 built it. Scope: the diff 6e5b694..732c0d5 and what it can affect. Evidence:
+`D:/ChronaSenseQualificationEvidence/20261223-review-100/round2/`. **No must-fix is open.**
+
+### Must-fix items: closed, on my own rig in real Chromium
+| Case | d875b3a | 732c0d5 |
+|---|---|---|
+| idle 60 min, advert iframe every 45 s | 48 min logged | **0** |
+| idle 60 min, whole page every 45 s / every 90 s | 49 / 37 min (round 1) | **0 / 0** |
+| idle, one reload, 8 h of sleep, only `active` | 481 min | **1.2 min, all after waking** |
+
+Item 3: all 8 new unit tests and all 3 new browser cases fail on d875b3a, because a stay starts or goes on without the user; everything older passes there.
+
+### The `queryState` question inside the event queue
+- **An answer that never comes does stop tracking, without a notice, until the worker restarts. Not a must-fix.** Real clock, no debugger: the queue hung, Chrome stopped the worker
+  in the next quiet period, and the next tab change was tracked. While tab changes came every 12 s nothing was tracked; it recovered at the first change after a pause, 125 s after the hang. That time went to the site that was
+  open before; the 5-minute gap rule limits this. It is not blocking because Chrome computes this answer at once in the browser process (`IdleQueryStateFunction::Run` ends in
+  `RespondNow`). 400 real calls on a busy PC: median 0.2 ms, longest 22 ms. Main already awaited the same call in the same queue, in the alarm. See nit 1.
+- **Late answers:** 3 and 7 minutes late, with tab changes behind them: every start and end was right. Random delays up to 1.5 s over 40 fast tab changes, and 12 forced worker stops with
+  delayed answers: order kept, no overlap, no pause.
+- **No under-counting for an active user:** 20 tab changes, twice: 43.30 of 43.30 minutes logged and 44.65 of 44.64. Twelve minutes in another program and back: the two stays
+  are right. If one answer says "idle" just before Chrome reports it, the alarm restarts the stay, at most 4 minutes later. CHANGELOG says so.
+
+### The alarm with no stay open
+Nothing started in two alarm periods each: window minimised, window reported as not focused, another window in front, signed out. The extension cannot see a private window
+(`isAllowedIncognitoAccess` is false; it got neither the window nor its tab). A normal window behind it is excluded by `focused`, which is `IsActive()` in Chrome's source; headless
+Chromium reports every window as focused, so I could not show that part live.
+
+### The reading that ended 3.3 minutes early
+Very likely the rig read too early; no time was lost. In 10 runs of that case, a read right after the last change showed an old end 7 times, and 0.7 s and 4.7 s later all 10 were right, within
+0.02 min. With the last answer delayed by 2.5 s, a read 1 s later still showed the old end, and the right one followed. I did not reproduce the 3.3 minutes themselves.
+
+### Tests and records
+- Unit 26/26. Browser spec 39/39 (3 times, 3 workers, no retries). The other test files that use the extension pass. CI 51499597396: 16/16, attempt 1.
+- **The slower alarm case is not weaker.** Its checks are unchanged, and it still fails when a worker start restarts the alarm and when the gap rule drops the stay.
+- Ordinary cases again right: tab changes, midnight, sleep, restart, clock set back, odd titles, sign-out, startup reads failing for 4 s and for good.
+- Count 1180 is right (+3). Leaving the pins alone is right: no packaged file changed, and the `www/` parity check passes.
+- `pending-writes.js` is untouched and nothing outside tests sets the sending switch. CHANGELOG's limits, SETUP.md and the storage figures match what I measured.
+- **The local `npm test` failure** is "Finding 3" in `scripts/life-ledger-sync-worker.test.js`. This branch changes nothing in `scripts/`. Here it passed 25 of 25 alone, and the whole file 3 of 3. I did
+  not see the race myself.
+
+### Nits (optional, not blocking)
+1. Give the `queryState` answer a time limit, for example 5 s, and treat no answer as "not there", as the comment in `userIsActive` already promises for a failed one.
+2. `scripts/life-ledger-sync-worker.test.js` fails 9 of 24 when TEMP is a short `DEVLAB~1` path. Not from this branch; worth its own small task.
+
+### Not tested
+Desktop Chrome or Edge, the installed extension, macOS, real idle, lock, sleep and sign-in, a private window in front on a real desktop. I did not repeat the full `npm test`; CI ran it.
+
+**Gate: `approved`, held for the owner.** Logged time is red zone. After the merge the installed extension must be updated as SETUP.md describes. Sending stays off; what to do about
+waiting entries is still an owner decision (round 1). Nothing was merged or deployed.
