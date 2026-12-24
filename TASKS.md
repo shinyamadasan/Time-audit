@@ -5753,7 +5753,7 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   Then an independent recheck. Gate after that: `approved`, owner merge.
   Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 ### TASK-108 - Brain Dump looks organised: a clear inbox, one-tap sorting, groups
-status: codex
+status: review
 owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
 source: BQ-108 (owner 2026-12-24: "i want the brain dump part of the app polished like right now its so chaotic there. Like i want you to make it
   look organised. Probably change the look or something. Continue working until the app looks professionally made.")
@@ -5791,6 +5791,7 @@ constraints:
   - brain-dump-model/-repository/-promotion/-sync.js stay unchanged; stop and report if the design needs them.
   - Gate `approved`: held for the owner's merge. No deploy, no production data.
 review: 2026-12-24 (claude1, f941b5f): back to `codex`. Must-fix 1 and 2, should-fix 3 to 5, in REVIEW.md "TASK-108 review". Then an independent recheck.
+rework: 2026-12-24 (claude2, code 1f2bc23): items 1 to 5 and the nits done, see CHANGELOG.md "TASK-108 round 2". Ready for the recheck.
 
 ### TASK-106 - Small known bugs from the reviews of TASK-100 to 103
 status: done

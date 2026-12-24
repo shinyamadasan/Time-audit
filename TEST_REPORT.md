@@ -6536,3 +6536,26 @@ screenshots looked at by the builder: refused Stop at 180 px and PC Time end ste
 untested: a real phone and its status bar, the Android app, real Chrome with a hung idle answer, a real failed Android build, a screen reader, 200% text on a
   very low, wide screen (Skip break could then meet Hide).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task106/BUILD_EVIDENCE.md
+
+## TASK-108 round 2 · 2026-12-24 · Brain Dump review fixes (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+npm test on 1f2bc23: 114 commands, 3,113 tests, 3,112 passed, 1 skipped, 0 failed. ESLint on brain-dump-ui.js: clean.
+Brain Dump specs on 1f2bc23, local Chromium: 88 cases, 87 passed, 1 failed (the old stuck claim, in scripts/ci-known-failures.json, fails on main too).
+  The new and timing-sensitive cases four times each, six workers, no retries: 52 of 52.
+new in tests/brain-dump-organised.spec.js (24 -> 35 cases). All of them, and the changed More case, failed on the reviewed code first:
+  | review item | case |
+  |---|---|
+  | 1 | "Save writes only the field that was changed here", "both devices changed the same field" (also archived elsewhere while a name is typed) |
+  | 2 | "the item leaves while a name is typed" in Do first, Hand off and Maybe later; "the item leaves while its button, More, day picker or edit has focus"; "after your own Archive ... after a slow Do today"; "items that arrive above" |
+  | 3 | "after midnight an open day picker offers the new day" |
+  | 4 | "More holds the other actions" (visible text and accessible names) |
+  | 5 | "slow device: a second tap made before the next thought was painted" |
+  | 7, 10 | Enter in the edit form inside the first case; "a handled item is never sorted again" |
+  Nit 9 is checked in that last case too, but nothing was stored on the reviewed code either, so it proves no change there.
+the reviewer's probes, run again on this code: B2 the neighbour is untouched in all three groups; B4 the item is added on the first try after midnight; five
+  taps every 450 ms sort all five, every 380 ms four; 200 items, processor slowed 6 times: a second tap after 450 or 700 ms sorts nothing.
+rendered QA (91 screenshots; the changed states looked at in contact sheets at all seven sizes): new state "both changed", new names, row spacing. Measured: no
+  sideways scroll, no control under 44 px, lowest contrast 6.39, no page errors. Found and fixed on the way: More fell onto its own line beside "Give to
+  someone" at 320 px with 200% text, and the page jumped after a sort.
+untested: as in round 1 (real phones, screen readers by ear, Safari, Firefox, a real account, production).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task108/round2/

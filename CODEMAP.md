@@ -741,10 +741,15 @@ sync and rules still holds. Brain Dump generation: `20261224-task108-brain-dump-
   the My Day tray uses the same names). State: `openNewId`, `openPanel {id, kind}`, `handledOpen`, `expandedSections`.
   - Built once by `mountShell()`, then patched: `render()` -> `patchList()` -> `rowNode()` / `patchRow()`. Row nodes live in `rowNodes`;
     a form that is open is never replaced (DECISIONS #75). `rememberFocus()` / `rememberPlace()` keep focus, caret and reading position.
+  - `render({ next: true })` only after the user's own finished action: focus goes to the next row. In every other redraw a control that is gone
+    leaves the focus on the same item's More, or parked on a heading that does nothing (`park()`; the keydown handler in `mountShell()` swallows keys
+    typed there). `shownAs`, `describeChange()` and `unsavedWords()` say what happened.
+  - Open forms follow the stored item: `followEdit()` (untouched fields take the new value, a field changed on both sides shows `.bd-conflict` until
+    `settleConflict()`; `saveHandledEdit()` sends only changed fields) and `followDay()` (the day picker after midnight).
   - Rows: `newRow()`, `sortedRow()`, `handledRow()`; forms: `scheduleFormHtml()`, `handoffFormHtml()`, `handledEditFormHtml()`.
   - Actions: `sortInto(id, group)` (one tap = both answers through `triageCapture`; also moves a sorted item), `openNew()`, `toggleMore()`,
-    `toggleHandoff()`, `toggleSchedule()`, `toggleHandled()`, `showAll()` (10 rows a section, 20 in Handled). `guardDoubleTap()` ignores a second
-    tap on a different control at the same spot within 350 ms, and a held Enter.
+    `toggleHandoff()`, `toggleSchedule()`, `toggleHandled()`, `showAll()` (10 rows a section, 20 in Handled). `guardDoubleTap()` ignores a
+    second tap on a different control at the same spot until 350 ms after the last change was painted (`quietAfterPaint()`).
 - Removed: `setTriageAnswer()`, `saveTriage()`, `QUADRANT_LABEL`, `TRAY_CHIP`.
 - Tests: `tests/brain-dump-organised.spec.js` (new), plus the three older `tests/brain-dump-*.spec.js`.
 

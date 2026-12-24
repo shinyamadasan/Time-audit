@@ -7965,3 +7965,29 @@ other:
 unchanged: at or under 4 hours; entry schema, sync, pending-writes.js, extension sending, rules, Functions, Worker.
 tests: see TEST_REPORT.md "TASK-106". Nothing merged or deployed.
 → status `review`; suggested gate `approved` (timer state).
+
+## TASK-108 round 2 · 2026-12-24 · Two data faults and the smaller points from the review (built by Claude)
+review: back to codex on f941b5f (REVIEW.md "TASK-108 review"). Main 9b61183 is merged in.
+changed:
+  - 1 Edit under Handled: Save writes only the fields changed here. A field nobody touched follows the other device. If both changed the same field, both
+    texts are shown with "Keep mine" and "Use the other one", and Save writes nothing before one is chosen.
+  - 2 An item that leaves the list while it is in use: focus waits on the group's heading, never on another item. Keys typed there do nothing, also not
+    the app's "l" for Log. A message says what happened and names what was not saved. Checked for the name field, day picker, More, edit, main button,
+    Reopen, the four choices, an emptied group, and a row pushed out of a shortened list (it now stays while it has the focus).
+    After your own Archive, Give to someone or sort, focus still goes to the next row. After Do today or Add to plan it goes to the heading, because the
+    answer comes later.
+  - 3 Day picker after midnight: the day moves to the new today; a later day that was chosen stays. If midnight passed with no redraw, Add to plan first
+    shows the new day and adds nothing yet.
+  - 4 The action is "Give to someone" on the row, under More and in the form; "Hand off" is only the group. Messages and Handled say "Given to Alex".
+    Screen readers hear "Move to Hand off: ..." for the move.
+  - 5 Double-tap guard: counts from the moment the change was painted. Keyboard and assistive clicks (detail 0) are never held back.
+  - nits: 6 tray says "2 new to sort"; 7 Enter saves in every form; 8 row buttons are 8 px apart; 9 an Add in the moment after an account switch stores
+    nothing; 10 a handled item is not sorted again; 11 the blank line in ci.yml.
+  - also found: the room for the status notice was counted twice, so the page jumped after a sort. Fixed in brain-dump.css.
+left: the typed draft still stays behind the sign-in screen after sign-out (part of nit 9), so the same person finds it again after signing in. It is
+  removed when another account signs in.
+files: brain-dump-ui.js, brain-dump.css, www/ copies. Version token unchanged (never shipped). ci.yml: WIDER_COUNT 1364 -> 1375, web and bundle pins.
+unchanged: brain-dump-model/-repository/-promotion/-sync.js equal main.
+existing tests changed (wording and selectors only): brain-dump-eisenhower and -production-ux: "Handed off to" -> "Given to", the form's main button is found
+  by its form, the wait after a sort counts from the paint. brain-dump-plan-tray: "12 to triage" -> "12 new to sort". brain-dump-organised: the new names.
+→ status `review`; gate `approved` (held for the owner's merge).
