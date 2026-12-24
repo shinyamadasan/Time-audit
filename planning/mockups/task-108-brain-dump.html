@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf8><meta name=viewport content="width=device-width"><style>
+:root{--bg:#0d0d0f;--bg2:#161618;--bg3:#1e1e21;--border:rgba(255,255,255,.07);--text:#eeecea;--mut:#9b9896;--deep:#4cc7f0;--warn:#f9c74f;--err:#ff6b6b;--away:#94a3b8;--ok:#34d399}
+*{box-sizing:border-box;margin:0}body{background:var(--bg);color:var(--text);font:15px/1.4 -apple-system,'Segoe UI',Roboto,sans-serif;width:390px;padding:22px 16px 40px}
+h1{font-size:24px;letter-spacing:-.01em}.sub{color:var(--mut);font-size:14px;margin:2px 0 16px}
+.cap{display:flex;align-items:center;background:var(--bg2);border:1px solid rgba(255,255,255,.16);border-radius:14px;padding:5px 5px 5px 14px;margin-bottom:26px}.cap span{flex:1;color:var(--mut)}
+.b{height:44px;border-radius:10px;border:0;padding:0 16px;font:600 14px 'Segoe UI';background:var(--bg3);color:var(--text)}.p{background:var(--deep);color:#0b0b0c}
+h2{font-size:15px;display:flex;align-items:center;gap:8px;margin:24px 2px 8px}h2 i{width:8px;height:8px;border-radius:50%;background:var(--c)}h2 em{font-style:normal;color:var(--mut);font-weight:500}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.r{display:flex;align-items:center;gap:8px;min-height:60px;padding:8px 6px 8px 14px}.r+.r,.open+.r{border-top:1px solid var(--border)}.r div{flex:1}
+.m{width:44px;height:44px;border:0;background:none;color:var(--mut);font-size:18px}
+.open{padding:14px;background:rgba(76,199,240,.06)}.open p{font-weight:600;margin-bottom:12px}.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.q{min-height:62px;text-align:left;background:var(--bg3);border:1px solid var(--border);border-left:3px solid var(--c);border-radius:10px;color:var(--text);padding:9px 12px;font:600 14px 'Segoe UI'}.q small{display:block;font-weight:400;font-size:12.5px;color:var(--mut);margin-top:1px}
+</style><h1>Brain Dump</h1><p class=sub>Write it down now. Sort it later.</p>
+<div class=cap><span>What's on your mind?</span><button class="b p">Add</button></div>
+<h2 style="--c:var(--deep)"><i></i>New <em>4</em></h2><div class=card>
+<div class=open><p>Renew the car registration before the end of the month</p><div class=g>
+<button class=q style="--c:var(--err)">Do first<small>Important and urgent</small></button><button class=q style="--c:var(--warn)">Plan it<small>Important, can wait</small></button>
+<button class=q style="--c:#6fb3f2">Hand off<small>Urgent, not important</small></button><button class=q style="--c:var(--away)">Maybe later<small>Neither</small></button></div></div>
+<div class=r><div>Gift for mama</div><button class=b>Sort</button></div><div class=r><div>Idea: a short video about the budget tracker</div><button class=b>Sort</button></div><div class=r><div>Check why the laptop fan is loud</div><button class=b>Sort</button></div></div>
+<h2 style="--c:var(--err)"><i></i>Do first <em>2</em></h2><div class=card><div class=r><div>Pay the internet bill</div><button class=b>Do today</button><button class=m>•••</button></div><div class=r><div>Send the client the revised proposal</div><button class=b>Do today</button><button class=m>•••</button></div></div>
+<h2 style="--c:var(--warn)"><i></i>Plan it <em>2</em></h2><div class=card><div class=r><div>Book a dentist check-up</div><button class=b>Pick a day</button><button class=m>•••</button></div><div class=r><div>Plan the January budget together</div><button class=b>Pick a day</button><button class=m>•••</button></div></div>
+<h2 style="--c:#6fb3f2"><i></i>Hand off <em>1</em></h2><div class=card><div class=r><div>Ask the plumber about the kitchen sink</div><button class=b>Hand off</button><button class=m>•••</button></div></div>
+<h2 style="--c:var(--away)"><i></i>Maybe later <em>1</em></h2><div class=card><div class=r><div>Look for a new desk lamp</div><button class=b>Archive</button><button class=m>•••</button></div></div>
+<div class=card style="margin-top:24px"><div class=r><div>Handled <span style="color:var(--mut)">2</span></div><button class=m>▸</button></div></div>
