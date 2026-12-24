@@ -2101,8 +2101,8 @@ body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16p
 <script type="module" src="coarse-life-evidence-ui.js?v=20261223-task102"></script>
 <script type="module" src="coarse-life-evidence-sync.js?v=20261223-task102"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-view-model.js?v=20261125-household-v1b"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261223-task102"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261224-task105"></script>
+<script type="module" src="partner-view-model.js?v=20261224-task105"></script>
 <script type="module" src="personal-day-boundary-live.js?v=20261223-task102"></script>
 <script type="module" src="personal-day-boundary-ui.js?v=20261223-task102"></script>
 <script type="module" src="plan-by-deadline-ui.js?v=20261120-storage-recovery-v2"></script>
@@ -14708,8 +14708,24 @@ function buildPartnerViewProjectionForPublish() {
 
   return PV.buildPartnerViewProjection({
     dateKey: todayKey, priorities, soFar: health, timelineItems,
-    tomorrowDateKey: tomorrowKey, tomorrowPriorities, dailyTasks
+    tomorrowDateKey: tomorrowKey, tomorrowPriorities, dailyTasks,
+    previousDay: dailyTasks && !dailyTasks.length ? partnerPreviousDay(currentTarget, tz) : undefined
   });
+}
+
+/** TASK-105: while the current day has no task yet, and only before noon, the
+ *  previous calendar date's own plan, so opening the app after midnight does
+ *  not erase it from the partner's card. Read from the plan authority like
+ *  today's list, never back from `/shared`. A previous day that is still
+ *  running (a personal day that ends after midnight) IS the current one. */
+function partnerPreviousDay(currentTarget, tz) {
+  const dateKey = globalThis.PartnerPlanUpdateModel?.keptPreviousDateKey(Date.now(), tz);
+  if (!dateKey) return undefined;
+  try {
+    const target = globalThis.PlanAuthority ? globalThis.PlanAuthority.dayForCalendarDate(dateKey) : legacyPlanTarget(dateKey);
+    if (target.id === currentTarget.id) return undefined;
+    return { dateKey, items: planItemsFor(target).map(it => ({ id: it.id, title: it.task, when: it.when || null, done: it.done === true })) };
+  } catch (err) { console.warn('Previous day not shared', err); return undefined; }
 }
 
 function findTemplateById(templateId) {
@@ -17336,9 +17352,9 @@ initPhoneUsageTracking();
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
 <script defer src="daily-command-center.js?v=20261223-task102"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261223-task102"></script>
+<script defer src="household-my-day-model.js?v=20261224-task105"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261223-task102"></script>
+<script defer src="household-my-day.js?v=20261224-task105"></script>
 </body>
 </html>

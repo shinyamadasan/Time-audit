@@ -487,7 +487,7 @@
     if (!mounted) return;
     foodSource?.bind(owner(), ownerEmail());
     const root = byId('household-dashboard'); root.hidden = !isViewingToday();
-    if (root.hidden) return;
+    if (root.hidden) { partnerTasks(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
     captureAccount(); planningAndTimer(); ownTasks(); partnerTasks(); remember(); food();
     const nudge = byId('partner-card')?.querySelector('[onclick="sendNudge()"]');
     if (nudge) { nudge.textContent = 'Nudge · live encouragement'; nudge.title = 'Short-lived in-app encouragement, not a task reminder or reliable offline delivery.'; }

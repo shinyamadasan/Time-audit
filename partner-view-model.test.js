@@ -173,3 +173,25 @@ test('read side: a hostile node without the consent marker never exposes a list;
     dailyTasks: [{ id: 'a', title: 'Ok', done: 'yes' }, { title: 'no id' }, null, { id: 'b', title: '' }] } });
   assert.deepEqual(v.today.dailyTasks, [{ id: 'a', title: 'Ok', done: false, statusLabel: 'Not started' }]);
 });
+
+// ── TASK-105: the previous day's list, beside an EMPTY shared day only ──────
+const previousDay = { dateKey: '2026-11-24', items: [{ id: 'y1', title: 'Yesterday', when: '08:00', done: true, statusLabel: 'Done', secret: 'x' }] };
+
+test('previous day: sent only beside a shared, empty today; allowlisted; a change makes a new signature', () => {
+  const build = overrides => buildPartnerViewProjection({ dateKey: '2026-11-25', priorities: [], dailyTasks: [], previousDay, ...overrides });
+  assert.deepEqual(build().previousDay, { dateKey: '2026-11-24', tasks: [{ id: 'y1', title: 'Yesterday', done: true, when: '08:00' }] });
+  assert.deepEqual(validatePartnerViewProjection(JSON.parse(JSON.stringify(build()))).previousDay, build().previousDay);
+  for (const overrides of [{ dailyTasks: undefined }, { dailyTasks: [{ id: 't', title: 'Today' }] }, { previousDay: undefined },
+    { previousDay: { ...previousDay, dateKey: '2026-11-23' } }, { previousDay: { ...previousDay, items: [] } }]) {
+    assert.equal('previousDay' in build(overrides), false, JSON.stringify(overrides));
+  }
+  assert.equal(partnerViewSignature(build()), partnerViewSignature(build()));
+  assert.notEqual(partnerViewSignature(build()), partnerViewSignature(build({ previousDay: undefined })), 'gone at the first publish from noon on');
+});
+
+test('previous day: bounded like today, and month and year edges are calendar days', () => {
+  const items = Array.from({ length: 130 }, (_, i) => ({ id: `y${i}`, title: `Y${i}` }));
+  for (const [dateKey, before] of [['2027-01-01', '2026-12-31'], ['2028-03-01', '2028-02-29'], ['2027-03-14', '2027-03-13']]) {
+    assert.equal(buildPartnerViewProjection({ dateKey, dailyTasks: [], previousDay: { dateKey: before, items } }).previousDay.tasks.length, 100);
+  }
+});
