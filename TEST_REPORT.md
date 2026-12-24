@@ -6774,8 +6774,8 @@ local, on 117027c with these pins: npm test chain 116 commands, 3,170 tests, 3,1
   functions/shared and rules checks pass. Counts: 905 mandatory, 1,489 wider.
 browser, on the merged code: tasks 107, 109, 112, 113 (planning-numbers 21, week-names and brain-dump-organised 94, tabs-look, saved text and four neighbours 66), partner sharing
   and storage-full message (7 files, 53), plans, extended day and task completion (4 files, 63): all passed. planning-numbers, start-saved-text and tabs-look passed again on 117027c.
-  Career, Learning and Brain Dump neighbours (5 files): 2 failures, both in scripts/ci-known-failures.json, which is unchanged from main:
-  brain-dump-production-ux "an old stuck claim..." (5 of 5 also alone) and learning-plan-ui "generic Focus work completion...".
+  Career, Learning and Brain Dump neighbours (5 files, 145): 119 passed, 26 failed. All 26 are in scripts/ci-known-failures.json, which is unchanged from main (compared by title):
+  1 in brain-dump-production-ux ("an old stuck claim...", 5 of 5 also alone) and 25 in learning-plan-ui (the Focus outcome cases).
 adapted tests: personal-day-boundary-web-runtime.test.js (new token, two retired ones added); tests/start-saved-text.spec.js (a linked partner added, nothing removed). No test was
   weakened, dropped or skipped.
 full storage, the reviewer's round 3 probes of TASK-107 (full3, full3s, full4, full5, newdevice, switch, stuck, loop): the same results as for TASK-107 alone. The day is shared, and
