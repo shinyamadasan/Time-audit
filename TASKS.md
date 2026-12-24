@@ -5753,7 +5753,7 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   Then an independent recheck. Gate after that: `approved`, owner merge.
   Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 ### TASK-108 - Brain Dump looks organised: a clear inbox, one-tap sorting, groups
-status: review
+status: codex
 owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
 source: BQ-108 (owner 2026-12-24: "i want the brain dump part of the app polished like right now its so chaotic there. Like i want you to make it
   look organised. Probably change the look or something. Continue working until the app looks professionally made.")
@@ -5779,8 +5779,8 @@ design brief (drawing: planning/mockups/task-108-brain-dump.html and task-108-no
   - Use existing tokens from style.css; no new colours or fonts. Styles go in CSS classes, not inline.
   - The My Day tray uses the same four names, so the two places speak the same language. Its layout stays.
 acceptance:
-  - [x] Every action possible today is still possible, with the same stored result. No stored field, sync, claim, rules or server change.
-  - [x] No text is lost: typed capture text, an open edit, an open day picker, focus and scroll survive a sync update that redraws the list.
+  - [ ] (review must-fix 1) Every action possible today is still possible, with the same stored result. No stored field, sync, claim, rules or server change.
+  - [ ] (review must-fix 2, should-fix 3) No text is lost: typed capture text, an open edit, an open day picker, focus and scroll survive a sync update that redraws the list.
   - [x] While an action is unconfirmed, a second Do today or Pick a day is still withheld.
   - [x] All touch targets at least 44 px; text contrast at least 4.5:1; works by keyboard; screen readers hear names, groups and open/closed.
   - [x] 320, 360, 390, 768 and 1280 px, 200% text, reduced motion: no sideways scroll, nothing hidden under the bottom bar.
@@ -5790,6 +5790,7 @@ constraints:
   - Brain Dump screen only (plus the four names in the tray). Vanilla JS, no library. Escape all captured text as now.
   - brain-dump-model/-repository/-promotion/-sync.js stay unchanged; stop and report if the design needs them.
   - Gate `approved`: held for the owner's merge. No deploy, no production data.
+review: 2026-12-24 (claude1, f941b5f): back to `codex`. Must-fix 1 and 2, should-fix 3 to 5, in REVIEW.md "TASK-108 review". Then an independent recheck.
 
 ### TASK-106 - Small known bugs from the reviews of TASK-100 to 103
 status: done
