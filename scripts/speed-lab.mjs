@@ -27,6 +27,7 @@ export const PROFILES = {
 export const SIZES = {
   new: { entries: 0, planDays: 0, items: 0, captures: 0, commitments: 0, reviews: 0 },
   m6: { entries: 2500, planDays: 60, items: 330, captures: 60, commitments: 25, reviews: 60 },
+  large: { entries: 3200, planDays: 180, items: 1080, captures: 400, commitments: 80, reviews: 150 }, // about the most this data shape lets browser storage hold
   heavy: { entries: 5200, planDays: 180, items: 1080, captures: 400, commitments: 80, reviews: 150 },
 };
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/', DAY = 86400000;
