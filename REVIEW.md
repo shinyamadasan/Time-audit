@@ -3059,3 +3059,54 @@ Confirmed, with two additions.
 Desktop Chrome or Edge, the installed extension, macOS, a real sign-in, real idle, lock or sleep (simulated signals), and whether Windows reports a browser window as focused while locked.
 
 **Gate: `codex` (rework).** After the fix, `approved` with an owner merge, not `done`: this is logged time. Nothing was merged, deployed or changed in the code.
+
+## TASK-100 recheck (round 2) — APPROVED WITH NITS (2026-12-23, head 732c0d5)
+Independent recheck by claude2; claude1 built it. Scope: the diff 6e5b694..732c0d5 and what it can affect. Evidence:
+`D:/ChronaSenseQualificationEvidence/20261223-review-100/round2/`. **No must-fix is open.**
+
+### Must-fix items: closed, on my own rig in real Chromium
+| Case | d875b3a | 732c0d5 |
+|---|---|---|
+| idle 60 min, advert iframe every 45 s | 48 min logged | **0** |
+| idle 60 min, whole page every 45 s / every 90 s | 49 / 37 min (round 1) | **0 / 0** |
+| idle, one reload, 8 h of sleep, only `active` | 481 min | **1.2 min, all after waking** |
+
+Item 3: all 8 new unit tests and all 3 new browser cases fail on d875b3a, because a stay starts or goes on without the user; everything older passes there.
+
+### The `queryState` question inside the event queue
+- **An answer that never comes does stop tracking, without a notice, until the worker restarts. Not a must-fix.** Real clock, no debugger: the queue hung, Chrome stopped the worker
+  in the next quiet period, and the next tab change was tracked. While tab changes came every 12 s nothing was tracked; it recovered at the first change after a pause, 125 s after the hang. That time went to the site that was
+  open before; the 5-minute gap rule limits this. It is not blocking because Chrome computes this answer at once in the browser process (`IdleQueryStateFunction::Run` ends in
+  `RespondNow`). 400 real calls on a busy PC: median 0.2 ms, longest 22 ms. Main already awaited the same call in the same queue, in the alarm. See nit 1.
+- **Late answers:** 3 and 7 minutes late, with tab changes behind them: every start and end was right. Random delays up to 1.5 s over 40 fast tab changes, and 12 forced worker stops with
+  delayed answers: order kept, no overlap, no pause.
+- **No under-counting for an active user:** 20 tab changes, twice: 43.30 of 43.30 minutes logged and 44.65 of 44.64. Twelve minutes in another program and back: the two stays
+  are right. If one answer says "idle" just before Chrome reports it, the alarm restarts the stay, at most 4 minutes later. CHANGELOG says so.
+
+### The alarm with no stay open
+Nothing started in two alarm periods each: window minimised, window reported as not focused, another window in front, signed out. The extension cannot see a private window
+(`isAllowedIncognitoAccess` is false; it got neither the window nor its tab). A normal window behind it is excluded by `focused`, which is `IsActive()` in Chrome's source; headless
+Chromium reports every window as focused, so I could not show that part live.
+
+### The reading that ended 3.3 minutes early
+Very likely the rig read too early; no time was lost. In 10 runs of that case, a read right after the last change showed an old end 7 times, and 0.7 s and 4.7 s later all 10 were right, within
+0.02 min. With the last answer delayed by 2.5 s, a read 1 s later still showed the old end, and the right one followed. I did not reproduce the 3.3 minutes themselves.
+
+### Tests and records
+- Unit 26/26. Browser spec 39/39 (3 times, 3 workers, no retries). The other test files that use the extension pass. CI 51499597396: 16/16, attempt 1.
+- **The slower alarm case is not weaker.** Its checks are unchanged, and it still fails when a worker start restarts the alarm and when the gap rule drops the stay.
+- Ordinary cases again right: tab changes, midnight, sleep, restart, clock set back, odd titles, sign-out, startup reads failing for 4 s and for good.
+- Count 1180 is right (+3). Leaving the pins alone is right: no packaged file changed, and the `www/` parity check passes.
+- `pending-writes.js` is untouched and nothing outside tests sets the sending switch. CHANGELOG's limits, SETUP.md and the storage figures match what I measured.
+- **The local `npm test` failure** is "Finding 3" in `scripts/life-ledger-sync-worker.test.js`. This branch changes nothing in `scripts/`. Here it passed 25 of 25 alone, and the whole file 3 of 3. I did
+  not see the race myself.
+
+### Nits (optional, not blocking)
+1. Give the `queryState` answer a time limit, for example 5 s, and treat no answer as "not there", as the comment in `userIsActive` already promises for a failed one.
+2. `scripts/life-ledger-sync-worker.test.js` fails 9 of 24 when TEMP is a short `DEVLAB~1` path. Not from this branch; worth its own small task.
+
+### Not tested
+Desktop Chrome or Edge, the installed extension, macOS, real idle, lock, sleep and sign-in, a private window in front on a real desktop. I did not repeat the full `npm test`; CI ran it.
+
+**Gate: `approved`, held for the owner.** Logged time is red zone. After the merge the installed extension must be updated as SETUP.md describes. Sending stays off; what to do about
+waiting entries is still an owner decision (round 1). Nothing was merged or deployed.

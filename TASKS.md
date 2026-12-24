@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-100 - Extension keeps tracking after a tab change and after a failed storage read at startup
-status: review
+status: approved
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-100 (owner approved 2026-12-23, "yes to all", to "Fix the extension tracking bug (TASK-100)?").
 priority: P0 (logged time can be missed)
@@ -5578,6 +5578,7 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   - [x] 3. A test for each, failing on d875b3a; item 1 in real Chromium.
   Built in round 2 (CHANGELOG.md "TASK-100 round 2"); ticks are the builder's, not an approval.
   Then an independent recheck. Gate after that: `approved`, owner merge.
+  Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
