@@ -1605,6 +1605,19 @@ body:has(#focus-overlay.open) :is(#desktop-layout, .nav, .review-overlay:not(.op
 .focus-overlay:not(.has-learning) > :has(> #focus-hide-btn)::before { content: ''; position: absolute; inset: -8px 0 0; background: var(--bg); z-index: -1; }
 .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) + :has(> #focus-hide-btn)::before { top: calc(-46px - 1.34em); font-size: 15px; }
 body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16px + var(--safe-bottom)) !important; }
+/* TASK-106. The short message stands at the top, not over the notice's buttons, nor over Skip break, Hide and Exit above them. */
+body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-top) + 8px); bottom: auto; }
+/* Neither the clock, as wide as its digits, nor the full-width Hide/Exit bar of a learning run makes the screen scroll sideways. */
+.focus-overlay { overflow-x: hidden; }
+@media (max-width: 359px) { .focus-overlay:not(.has-learning) > #focus-countdown { font-size: 88px; } }
+/* A screen this low has no room for two rows of controls: Skip break stands beside Hide and Exit, so the clock above them stays in view. */
+@media (max-height: 380px) and (min-width: 30em) {
+  .focus-overlay:not(.has-learning) { gap: 4px; padding-top: 4px; --focus-actions: calc(16px + 3em); }
+  .focus-overlay:not(.has-learning) > #focus-start-btn { bottom: 0; }
+  .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) { align-self: flex-start; }
+  .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) + :has(> #focus-hide-btn) { justify-content: flex-end; align-items: center; min-height: 45px; margin-top: -49px !important; }
+  .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) + :has(> #focus-hide-btn)::before { top: -4px; }
+}
 </style>
 <div class="focus-overlay" id="focus-overlay" tabindex="-1" aria-label="Focus">
   <div class="focus-label" id="focus-phase-label">POMODORO</div>

@@ -1101,16 +1101,20 @@ function _effectiveVolume() {
   return _focusMusicVolume;
 }
 
-function startFocusMusic() {
+// `failed`: how many files in a row did not load. When none loads (offline), look again after a pause instead of at once (TASK-106).
+const _MUSIC_RETRY_MS = 30000;
+function startFocusMusic(failed = 0) {
   const mp3 = document.getElementById('focus-music');
   mp3.onended = null;
   mp3.onerror = null;
   mp3.loop = false;
   mp3.src = _LOFI_TRACKS[_lofiTrackIdx];
   mp3.volume = _effectiveVolume();
-  mp3.onerror = () => {
-    _lofiTrackIdx = _nextTrackIdx();
-    startFocusMusic();
+  const next = count => { _lofiTrackIdx = _nextTrackIdx(); startFocusMusic(count); };
+  const failedHere = mp3.onerror = () => {
+    if (failed + 1 < _LOFI_TRACKS.length) { next(failed + 1); return; }
+    // Off, the end of a run and a new start take or replace `onerror`; the Break and the last minutes have their own files.
+    setTimeout(() => { if (mp3.onerror === failedHere && !_inBreakMode && !_outroActive) next(0); }, _MUSIC_RETRY_MS);
   };
   mp3.onended = () => {
     // If < 3 min left in session, loop current track until outro takes over

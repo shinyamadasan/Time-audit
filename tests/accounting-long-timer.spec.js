@@ -278,8 +278,8 @@ test.describe('TASK-103', () => {
       await untouched(page, world, uid);
     }
     await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0); // at once: past the limit the check-in, which looks every 5 s, may come next
     expect(await answered(page)).toBe(false);
-    await expect(dialog(page)).toHaveCount(0);
     await untouched(page, world, uid);
     await press(page, 'stopAndLog()');
     await btn(page, 'Cancel').click();

@@ -359,6 +359,16 @@ jobs:
         run: npx cap add android
       - name: Build the web and debug APK release bytes
         run: node scripts/build-release-artifacts.mjs --gradle-online --out .release-artifacts/ci
+      # TASK-106: the build's own error is only in this file. A folder that starts with a dot counts as hidden.
+      - name: Keep the Gradle log of a failed build
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log-attempt-${{ github.run_attempt }}
+          path: .release-artifacts/ci/gradle.log.txt
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Release bytes equal the reviewed candidate
         run: |
           node -e '
