@@ -5649,6 +5649,32 @@ constraints:
   - Privacy: no new data is published, stored or cached on the viewer's device. No rules, Function or Worker change.
   - Gate `approved`, owner merge.
 
+### TASK-101 - Focus and My Day controls stay visible and reachable by keyboard
+status: approved
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-101 (owner approved 2026-12-23, "yes to all"; started early the same day when the owner asked for non-blocking work).
+priority: P2 (usability, accessibility)
+depends-on: TASK-098 (merged 2026-12-23, main 1f325a1). Branch task-101-focus-myday-controls. No file overlap with TASK-100.
+context:
+  Found in the TASK-098 review, all on main: (1) in a regular Focus run at 360 px the status notice covers Hide and Exit
+  and part of Skip break for the whole run; (2) on My Day it covers the control the keyboard is on (20 px PC, 32 px phone);
+  (3) after Start, keyboard focus stays in My Day behind Focus: 54-57 Tab presses, past hidden controls such as Delete.
+files:
+  the status dock script and Focus overlay in index.html; focus-mode.js; their www/ copies; a focused browser test; ci.yml
+  pins and counts; CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  No status notice hides a Focus control or the control the keyboard is on, and Focus holds the keyboard while it is open.
+acceptance:
+  - [ ] Regular and learning runs, work and break, 360 px and PC, 100% and 200% text: Hide, Exit and Skip break are fully visible.
+  - [ ] My Day: a control reached with Tab is clear of the notice; a tap, click or background save never moves the page.
+  - [ ] Opening Focus moves keyboard focus into it; Tab and Shift+Tab stay in it; screen readers do not reach My Day behind
+        it. Hide or Exit returns focus to a sensible visible control. Dialogs opened from Focus still work.
+  - [ ] The notice stays readable and its own buttons usable. No status or warning is removed or delayed.
+  - [ ] No timer, accounting, heartbeat, doPing, restore-order, schema, sync or rules change; logged time unchanged.
+  - [ ] Tests fail before and pass after; screenshots; npm test; pins match; hosted CI 16/16.
+constraints:
+  - Smallest change; no redesign. Don't weaken tests. Gate `approved`, owner merge.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

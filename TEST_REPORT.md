@@ -6352,3 +6352,73 @@ seen, not changed:
 - A "View day" screen left open past midnight keeps showing "Today's priorities" of the old day until its next update. Same on the base commit.
 untested: real phones, real accounts, production data, Safari and Firefox, a screen reader.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task104/BUILD_EVIDENCE.md
+
+## TASK-101 · 2026-12-23 · Focus and My Day controls (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+before (main 1f325a1) and after, same probes:
+| | main | branch |
+|---|---|---|
+| Regular run, 360 px: Hide and Exit under the notice, work / with a "Saving…" line | 31 / 34 px of 34 | 0 / 0 |
+| Break, 360 px: Skip break / Hide and Exit | 17 / 17 px | 0 / 0 |
+| Break, PC, with a "Saving…" line: Hide and Exit | 23 px | 0 |
+| My Day, control reached with Tab, notice a line taller, PC / phone | 42 / 43 px covered | 0 (9 / 8 px clear) |
+| Tab presses from Start into Focus, PC / phone | 57-58 / 54-55 | 1 |
+- New spec: 34 of 34, twice (68 of 68). On main 16 of the 34 fail; the other 18 are guards that hold on both (things above Focus, taps, "no" to Exit).
+- My Day, every Tab stop with smooth scrolling and a line added 0, 60 or 150 ms later: 0 of 164 covered. A first version left the Capture field covered.
+- Open and close paths: Start (regular, learning, Focus mode without a task), Hide, Open focus, Exit yes and no, end of a run, Break, Skip break, end of
+  a Break, next run, reload, a run on another device that starts and ends while typing in My Day (text and place kept).
+- Above Focus, each takes the keyboard and a click: crash recovery, sign-in, check-in, log past, focus blocker, week share, partner view, Undo notice,
+  Plan tomorrow, dialogs inside and outside My Day, the notice's own button.
+- Control: without the pointer rule the tapped text field case fails.
+- First hosted run (51445889033, a31be56) failed: both "run by keyboard" cases said "Open focus" was not in view after Hide. Cause: the test. The
+  button lands on the top edge of the window and rounding leaves it a fraction of a pixel past it (measured -0.36 px with the page shifted by 0.2 px), and
+  "in view" allowed 0 px. It now allows 1 px, as the notice check beside it does. With that shift the old check fails and the new one passes, both cases.
+  No served file changed.
+- `npm test`: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches. Pins recomputed with D:/t/pins.mjs.
+- Neighbouring specs locally: 42 failures, all in scripts/ci-known-failures.json (list unchanged).
+- Existing race, left alone: the tapped-heading cases of learning-my-day-focus.spec.js can meet a real save between two readings: 1 of 56 here, 2 of 56 on main.
+UI quick checks: fail on short screens. CORRECTED in round 2; this entry first said that only a "Saving…" line could cover Hide and Exit, for a moment, below
+about 690 px. The independent review measured more, without any "Saving…" line and for the whole Break: 27 of 34 px at 360x560, 6 px at 360x616 and 1280x600,
+26 px at 640x450; and 22 px at 360x640 for as long as a save is unconfirmed. Main covered less at these sizes. The "200% text" cases also only changed the html
+font size, which a regular run does not follow. Both are fixed in round 2, below.
+untested: Safari, Firefox, physical phones, on-screen keyboards, screen readers, production, a real account.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task101/ (sheet-phone.png, sheet-pc.png, sheet-my-day.png)
+
+## TASK-101 round 2 · 2026-12-23 · Short screens, and the keyboard after Focus closes (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+Pixels under the notice as the screen opens, not scrolled (Hide and Exit are 34 px high, Skip break 45). Same probe on all three versions:
+| Screen | State | main 1f325a1: Hide, Exit / Skip | 2007852: Hide, Exit / Skip | now |
+|---|---|---|---|---|
+| 360x560 | Break; with "Saving…" | 0 / 0; 0 / 0 | 27 / 6; 27 / 45 | 0 |
+| 360x560 | work, "Saving…"; unconfirmed | 0; 0 | 26; 34 | 0 |
+| 360x616 | Break; with "Saving…" | 0 / 22; 0 / 22 | 6 / 0; 34 / 0 | 0 |
+| 360x616 | unconfirmed | 0 | 34 | 0 |
+| 360x640 | Break; with "Saving…" | 0 / 34; 0 / 34 | 0 / 0; 29 / 0 | 0 |
+| 360x640 | unconfirmed | 8 | 22 | 0 |
+| 1280x600 | Break; with "Saving…" | 0 / 14; 0 / 14 | 6 / 0; 34 / 0 | 0 |
+| 1280x600 | unconfirmed | 0 | 3 | 0 |
+| 640x450 | Break; with "Saving…" | 0 / 0; 0 / 0 | 26 / 0; 34 / 23 | 0 |
+| 640x450 | unconfirmed | 16 | 30 | 0 |
+Also 0 now at 360x740, 1280x900, 320x480 and 568x320, for regular and learning runs. With the text itself doubled, regular run: 0 at 360x740, 360x560, 1280x900 and 640x450.
+Where the keyboard is after Focus closed:
+| Path | 2007852 | now |
+|---|---|---|
+| Exit after a reload; Exit with the agenda closed | closed Focus, on Exit | My Day |
+| the run ends after a reload, no Exit | closed Focus, 5 of 8 Tab presses inside it | My Day, 0 |
+| Plan tomorrow or a dialog closed after the run ended | closed Focus, on Exit | My Day |
+| Hide after a reload; Exit with the agenda open | My Day | My Day |
+- New spec: 76 of 76. The same spec with the index.html and focus-mode.js of 2007852: 40 to 42 fail. Two ("regular run by keyboard" and
+  "a run on another device") fail there only when the machine is fast enough to press Tab within the 150 ms in which hidden buttons stayed reachable.
+- Closing paths covered: Hide and Exit by keyboard and mouse after a reload, Exit with the agenda closed, in the Break, before any Start; the end of a run after
+  a reload, here and on another device; Plan tomorrow, a dialog, a dialog removed by a script, log past and crash recovery closed after the end. Each checks that
+  the control is really shown and sensible, that no Focus control takes the keyboard, and 12 Tab and 12 Shift+Tab presses. A reload with Exit also presses Enter
+  a second time, which asks nothing and starts nothing.
+- `npm test`: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches. Pins recomputed with D:/t/pins.mjs.
+- learning-my-day-focus.spec.js: 45 of 46; the other lost its reply ("Execution context was destroyed") and passed 10 of 10 alone. The page did not navigate (logged
+  in a repeat): it is the Chromium reply loss described in tests/accounting-retained-action.js. It also hit the old code. The new spec now uses that helper.
+- Ten neighbouring specs, 161 cases: 113 passed, 48 failed, all in scripts/ci-known-failures.json (unchanged).
+UI quick checks: pass at the sizes above. Limits: on a phone held sideways (568x320) the Break clock is partly behind Skip break until scrolled; on 320 px with
+doubled text the Hide/Exit row takes two lines and its box reaches 10 px under Skip break; the short "Accounting retained" toast can lie over the notice's buttons
+until it fades; the clock is wider than a phone with doubled text, as on main.
+untested: Safari, Firefox, physical phones, Android's own text size setting, on-screen keyboards, screen readers, production, a real account.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task101/round2/
