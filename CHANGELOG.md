@@ -7891,6 +7891,36 @@ known limits of the logged time (not changed here):
 tests: see TEST_REPORT.md "TASK-100 round 2". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (logged time).
 
+## TASK-108 · 2026-12-24 · The Brain Dump screen is organised (built by Claude)
+owner: "i want the brain dump part of the app polished like right now its so chaotic there."
+changed on screen:
+  - Title, one short line and a capture field in the app's own style (it was a white browser box).
+  - "New" with a count. The first new thought is open with four choices: Do first, Plan it, Hand off, Maybe later. One tap sorts it and opens
+    the next. It took three taps. The other new thoughts show one Sort button.
+  - Sorted thoughts sit in those four groups. Each row has its text, one main action (Do today, Pick a day, Hand off, Archive) and a More button
+    with the other actions and "Move to".
+  - "Handled" is one closed row with a count. It holds Edit, Reopen and Open in plan.
+  - Sections show 10 rows, then "Show all". Long text shows three lines until its row is opened.
+  - First use, nothing new, all handled, offline and waiting for confirmation each have their own look. The My Day tray uses the same four names.
+changed in behaviour:
+  - Hand off asks "Who takes this? (optional)" in the row instead of a browser prompt. Cancel now cancels; cancelling the prompt still handed the item off.
+  - A sorted item can move to another group, except while an action is unconfirmed or claimed.
+  - An open edit or day picker is no longer rebuilt when another device changes something (DECISIONS #75).
+files: brain-dump-ui.js, new brain-dump.css, index.html, www/ copies. Brain Dump version token 20261222-task085-brain-dump-clock-v1 ->
+  20261224-task108-brain-dump-v1. ci.yml: WIDER_COUNT 1314 -> 1338, web and bundle pins. CODEMAP, DECISIONS #75.
+unchanged: brain-dump-model/-repository/-promotion/-sync.js (byte-identical), stored fields, sync, rules, Functions, Worker.
+existing tests changed (selectors and wording; each still checks the same behaviour):
+  - brain-dump-eisenhower.spec.js: the `triage()` helper taps one group, then waits 400 ms for the double-tap guard. "To triage (n)" -> New count. The
+    four quadrant labels and "Triaged (4)" -> the item is in its group. Handled is opened before its rows are read. "Recently handled" -> Handled
+    count. The delegate prompt -> the field in the row, "Delegated — Alex" -> "Handed off to Alex". Two titles reworded.
+  - brain-dump-production-ux.spec.js: the same helper, Handled opened first, delegate through More, "Triaged (1)" + "Schedule — important, not
+    urgent" -> Plan it 1 with the item in it, "Archive candidate" -> Maybe later, "Moved back to triage." -> "Moved back to Plan it.".
+  - brain-dump-plan-tray.spec.js: the four names, Handled opened first, "To triage (12)" -> New 12, the "tray has no triage controls" check looks for
+    the new controls. One title word.
+  - personal-day-boundary-web-runtime.test.js: the new version token; the old one joins the list of previous ones.
+tests: see TEST_REPORT.md "TASK-108". Nothing deployed or merged.
+→ status `review`; gate `approved` (held for the owner's merge).
+
 ## TASK-105 · 2026-12-23 · An empty new day keeps last night's plan on the partner card (built by Claude, claude1)
 base: 94d3872 (main 3f0160b plus the task entry).
 rule changed (owner decision, DECISIONS #74, supersedes that part of #73): an EMPTY new-day plan no longer replaces the kept plan.
@@ -7960,3 +7990,29 @@ found, not changed (outside this task or a calculation):
   - Month "Distraction cost" counts only the old type `distraction`, so it reads $0 beside hours of waste. The week's cost counts entries, not minutes.
 tests: see TEST_REPORT.md "TASK-109". Nothing merged or deployed.
 → status `review`; suggested gate `approved` (held for the owner, as the task says).
+
+## TASK-108 round 2 · 2026-12-24 · Two data faults and the smaller points from the review (built by Claude)
+review: back to codex on f941b5f (REVIEW.md "TASK-108 review"). Main 9b61183 is merged in.
+changed:
+  - 1 Edit under Handled: Save writes only the fields changed here. A field nobody touched follows the other device. If both changed the same field, both
+    texts are shown with "Keep mine" and "Use the other one", and Save writes nothing before one is chosen.
+  - 2 An item that leaves the list while it is in use: focus waits on the group's heading, never on another item. Keys typed there do nothing, also not
+    the app's "l" for Log. A message says what happened and names what was not saved. Checked for the name field, day picker, More, edit, main button,
+    Reopen, the four choices, an emptied group, and a row pushed out of a shortened list (it now stays while it has the focus).
+    After your own Archive, Give to someone or sort, focus still goes to the next row. After Do today or Add to plan it goes to the heading, because the
+    answer comes later.
+  - 3 Day picker after midnight: the day moves to the new today; a later day that was chosen stays. If midnight passed with no redraw, Add to plan first
+    shows the new day and adds nothing yet.
+  - 4 The action is "Give to someone" on the row, under More and in the form; "Hand off" is only the group. Messages and Handled say "Given to Alex".
+    Screen readers hear "Move to Hand off: ..." for the move.
+  - 5 Double-tap guard: counts from the moment the change was painted. Keyboard and assistive clicks (detail 0) are never held back.
+  - nits: 6 tray says "2 new to sort"; 7 Enter saves in every form; 8 row buttons are 8 px apart; 9 an Add in the moment after an account switch stores
+    nothing; 10 a handled item is not sorted again; 11 the blank line in ci.yml.
+  - also found: the room for the status notice was counted twice, so the page jumped after a sort. Fixed in brain-dump.css.
+left: the typed draft still stays behind the sign-in screen after sign-out (part of nit 9), so the same person finds it again after signing in. It is
+  removed when another account signs in.
+files: brain-dump-ui.js, brain-dump.css, www/ copies. Version token unchanged (never shipped). ci.yml: WIDER_COUNT 1364 -> 1375, web and bundle pins.
+unchanged: brain-dump-model/-repository/-promotion/-sync.js equal main.
+existing tests changed (wording and selectors only): brain-dump-eisenhower and -production-ux: "Handed off to" -> "Given to", the form's main button is found
+  by its form, the wait after a sort counts from the paint. brain-dump-plan-tray: "12 to triage" -> "12 new to sort". brain-dump-organised: the new names.
+→ status `review`; gate `approved` (held for the owner's merge).

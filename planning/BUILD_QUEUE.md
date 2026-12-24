@@ -18,6 +18,10 @@
 - source: owner 2026-12-24 ("Also look at other tabs look and improve and polish it"); look only; held for merge approval
 - build: → TASK-109 (Week, Trends, Life, Learning, Career), then TASK-110 (Settings, My Day tools)
 
+### BQ-108 — Brain Dump looks organised and professional
+- source: owner 2026-12-24 ("i want the brain dump part of the app polished"); an owner-requested exception to bug fixes only; held for merge approval
+- build: → TASK-108
+
 ### BQ-095 — Learning L3: My Day + Focus learning session (from the approved learning plan)
 - source: learning plan L3 (D:/ChronaSenseResearch/LEARNING_WORKFLOW_AUDIT_20261210.md §4; owner "approve learning plan" 2026-12-11) · priority: P1 · approved: 2026-12-11 (plan); unblocked 2026-12-23 when TASK-086 (Focus/timer overlap) merged
 - build: → TASK-095. Includes the TASK-088 review requirement (an unlink control) and the TASK-089 review suggestion (reachability maximum age, default 7 days, owner may change).

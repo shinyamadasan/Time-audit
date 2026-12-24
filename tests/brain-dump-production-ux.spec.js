@@ -151,16 +151,26 @@ async function captureOne(page, text) {
   return Object.values(captures).find(c => c.text === text).id;
 }
 
+// TASK-108: one tap on a group stores the same two answers.
 async function triage(page, id, important, urgent) {
-  await page.locator(`button[onclick="window.BrainDumpUI.setTriageAnswer('${id}','important',${important})"]`).click();
-  await page.locator(`button[onclick="window.BrainDumpUI.setTriageAnswer('${id}','urgent',${urgent})"]`).click();
-  await page.locator(`button[onclick="window.BrainDumpUI.saveTriage('${id}')"]`).click();
+  const group = important ? (urgent ? 'do-first' : 'schedule') : (urgent ? 'delegate-candidate' : 'archive-candidate');
+  await page.locator(`button[onclick="window.BrainDumpUI.sortInto('${id}','${group}')"]`).click();
+  // The next button may sit where this one was; the view ignores a tap there until 350 ms after it was painted.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400)))));
 }
+
+/** The Handled list is one closed row until it is opened (TASK-108). */
+async function openHandled(page) {
+  const head = page.locator('#bd-h-handled');
+  if (await head.getAttribute('aria-expanded') === 'false') await head.click();
+  await expect(head).toHaveAttribute('aria-expanded', 'true');
+}
+const group = (page, section) => page.locator(`#bd-root [data-bd-section="${section}"]`);
 
 async function schedule(page, id, dateKey) {
   await page.locator(`button[onclick="window.BrainDumpUI.toggleSchedule('${id}')"]`).click();
   await page.locator(`#bd-sched-date-${id}`).fill(dateKey);
-  await page.locator(`button[onclick="window.BrainDumpUI.confirmSchedule('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="confirmSchedule('${id}')"] button[type="submit"]`).click();
 }
 
 const FALSE_CONFLICT = /elsewhere|another device/i;
@@ -217,6 +227,7 @@ test('A+B. fresh capture A schedules with a plain success; fresh capture B right
   expect((await planItemsNamed(page, 'Capture A')).length).toBe(1);
   expect((await planItemsNamed(page, 'Capture B')).length).toBe(1);
   expect((await page.evaluate(() => window.__bdRemote()))[a].status).toBe('promoted');
+  await openHandled(page);
   await expect(root(page)).toContainText('Scheduled · Sat, Oct 10');
 });
 
@@ -230,6 +241,7 @@ test('C. fresh capture -> Do Today: one plan item and a normal success message',
   expect(told).toContain('Added to today\'s plan.');
   expect(told.some(m => FALSE_CONFLICT.test(m))).toBe(false);
   expect((await planItemsNamed(page, 'Do it today')).length).toBe(1);
+  await openHandled(page);
   await expect(root(page)).toContainText('Added to plan · Thu, Oct 1');
 });
 
@@ -266,28 +278,31 @@ test('G+H+I. delegated: edit text and person keeps it delegated; Reopen returns 
   await openApp(page, { now: at('2026-10-01', '09:00') });
   const id = await captureOne(page, 'Call contractor');
   await triage(page, id, true, false);
-  page.once('dialog', dialog => dialog.accept('Alex'));
-  await page.locator(`button[onclick="window.BrainDumpUI.delegate('${id}')"]`).click();
-  await expect(root(page)).toContainText('Delegated — Alex');
+  await page.locator(`button[onclick="window.BrainDumpUI.toggleMore('${id}')"]`).click();
+  await page.locator(`button[onclick="window.BrainDumpUI.toggleHandoff('${id}')"]`).first().click();
+  await page.locator(`#bd-handoff-to-${id}`).fill('Alex');
+  await page.locator(`form[onsubmit*="delegate('${id}')"] button[type="submit"]`).click();
+  await openHandled(page);
+  await expect(root(page)).toContainText('Given to Alex');
 
   await page.locator(`button[onclick="window.BrainDumpUI.toggleHandledEdit('${id}')"]`).click();
   await page.locator(`#bd-edit-text-${id}`).fill('Call roofing contractor');
   await page.locator(`#bd-edit-delegated-${id}`).fill('Sam');
-  await page.locator(`button[onclick="window.BrainDumpUI.saveHandledEdit('${id}')"]`).click();
-  await expect(root(page)).toContainText('Delegated — Sam');
+  await page.locator(`form[onsubmit*="saveHandledEdit('${id}')"] button[type="submit"]`).click();
+  await expect(root(page)).toContainText('Given to Sam');
   let record = (await storage(page))[id];
   expect(record.status).toBe('delegated');
   expect(record.text).toBe('Call roofing contractor');
   expect(record.delegatedTo).toBe('Sam');
 
   await page.locator(`button[onclick="window.BrainDumpUI.reopen('${id}')"]`).click();
-  await expect(root(page)).toContainText('Triaged (1)');
-  await expect(root(page)).toContainText('Schedule — important, not urgent');
+  await expect(group(page, 'schedule').locator('h3')).toContainText('Plan it 1');
+  await expect(group(page, 'schedule')).toContainText('Call roofing contractor');
   record = (await storage(page))[id];
   expect(record.status).toBe('triaged');
   expect(record.delegatedTo).toBe(null);
   expect(Object.keys(await storage(page))).toEqual([id]);
-  expect(await toasts(page)).toContain('Moved back to triage.');
+  expect(await toasts(page)).toContain('Moved back to Plan it.');
 
   await schedule(page, id, '2026-10-12');
   await expect.poll(async () => (await storage(page))[id].status).toBe('promoted');
@@ -299,16 +314,17 @@ test('J+K. archived: edit keeps it archived; Reopen returns it to triage', async
   const id = await captureOne(page, 'Old idea');
   await triage(page, id, false, false);
   await page.locator(`button[onclick="window.BrainDumpUI.archive('${id}')"]`).click();
+  await openHandled(page);
   await expect(root(page)).toContainText('Archived');
   await page.locator(`button[onclick="window.BrainDumpUI.toggleHandledEdit('${id}')"]`).click();
   await expect(page.locator(`#bd-edit-delegated-${id}`)).toHaveCount(0);
   await page.locator(`#bd-edit-text-${id}`).fill('Old idea, reworded');
-  await page.locator(`button[onclick="window.BrainDumpUI.saveHandledEdit('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="saveHandledEdit('${id}')"] button[type="submit"]`).click();
   await expect(root(page)).toContainText('Old idea, reworded');
   expect((await storage(page))[id].status).toBe('archived');
 
   await page.locator(`button[onclick="window.BrainDumpUI.reopen('${id}')"]`).click();
-  await expect(root(page)).toContainText('Archive candidate');
+  await expect(group(page, 'archive-candidate')).toContainText('Old idea, reworded');
   expect((await storage(page))[id].status).toBe('triaged');
   expect((await page.evaluate(() => window.__bdRemote()))[id].status).toBe('triaged');
 });
@@ -320,7 +336,8 @@ test('M. a promoted item shows where it went and offers Open in plan, never Edit
   await page.locator(`button[onclick="window.BrainDumpUI.toggleSchedule('${id}')"]`).click();
   await page.locator(`#bd-sched-date-${id}`).fill('2026-10-12');
   await page.locator(`#bd-sched-time-${id}`).fill('14:30');
-  await page.locator(`button[onclick="window.BrainDumpUI.confirmSchedule('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="confirmSchedule('${id}')"] button[type="submit"]`).click();
+  await openHandled(page);
   await expect(root(page)).toContainText('Scheduled · Mon, Oct 12 at 14:30');
   const row = page.locator(`[data-bd-handled="${id}"]`);
   await expect(row.locator('button', { hasText: 'Reopen' })).toHaveCount(0);

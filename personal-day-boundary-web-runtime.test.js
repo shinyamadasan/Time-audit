@@ -298,11 +298,11 @@ test('every entry tag for the group, and storage.js, carries the SAME release to
 // TASK-106 changes learning-finish-ui.js. '20261223-task102' was shipped (3f0160b) and no URL keeps it, so it is retired.
 // TASK-109 changes learning-plan-ui.js and capability-career-ui.js (look and wording). '20261224-task106' was shipped and no URL keeps it, so it is retired.
 const CURRENT_RELEASE = '20261224-task109';
-const BRAIN_DUMP_RELEASE = '20261222-task085-brain-dump-clock-v1';
+const BRAIN_DUMP_RELEASE = '20261224-task108-brain-dump-v1';
 // Brain Dump entry tokens that were published (on main or a candidate branch) and must never be reused.
 // (Its round-1 entries also used '20261002-brain-dump-eisenhower-v1-fix1', which is still the governed
 // token, so it is checked as "not the Brain Dump token" instead of "absent from index.html".)
-const PREVIOUS_BRAIN_DUMP_RELEASES = ['20261001-brain-dump-eisenhower-v1', '20261002-brain-dump-eisenhower-v1-fix2', '20261002-brain-dump-eisenhower-v1-fix3', '20261003-brain-dump-production-ux-v1', '20261003-brain-dump-production-ux-fix1', '20261003-brain-dump-production-ux-fix2', '20261003-brain-dump-production-ux-fix3', '20261003-brain-dump-production-ux-fix4', '20261012-brain-dump-action-attribution-v1', '20261026-task031-source-guard-v1', '20261111-my-day-capture-v1'];
+const PREVIOUS_BRAIN_DUMP_RELEASES = ['20261001-brain-dump-eisenhower-v1', '20261002-brain-dump-eisenhower-v1-fix2', '20261002-brain-dump-eisenhower-v1-fix3', '20261003-brain-dump-production-ux-v1', '20261003-brain-dump-production-ux-fix1', '20261003-brain-dump-production-ux-fix2', '20261003-brain-dump-production-ux-fix3', '20261003-brain-dump-production-ux-fix4', '20261012-brain-dump-action-attribution-v1', '20261026-task031-source-guard-v1', '20261111-my-day-capture-v1', '20261222-task085-brain-dump-clock-v1'];
 
 test('Brain Dump is ONE coherent generation: every brain-dump-*.js module any Brain Dump entry reaches is import-mapped to the entry tags\' token', () => {
   const entries = moduleEntries.filter(entry => isBrainDump(entry.file));

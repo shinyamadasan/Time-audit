@@ -2111,6 +2111,26 @@ Number 71 belongs to TASK-102.
 - Copying the old list from `/shared`: it would keep tasks that were since deleted, and outlive a withdrawn permission.
 - Keeping a copy on the viewer's device: rejected in #73.
 
+## 75. The Brain Dump screen is built once and patched row by row; one tap sorts (TASK-108, December 24, 2026)
+
+**Context.** Sync can redraw the Brain Dump screen at any moment. The old view replaced its whole HTML each time and then tried to put typed text back. Sorting one thought took three taps (two Yes/No answers and "Save classification"). (#74 is used on another branch.)
+
+**Decision.**
+- **The frame is built once and rows are keyed by capture id.** A redraw changes only the parts of a row that differ, and never replaces an open form. Typed text, the day picker, focus, caret and reading position survive because their elements survive.
+- **One tap stores both answers.** Do first, Plan it, Hand off and Maybe later are the four combinations of important and urgent. They go through the same `triageCapture` as before. No stored field or rule changed.
+- **A sorted item can be moved.** The model and the rules already accept new answers for a triaged capture that has no claim. The move is withheld while an action is unconfirmed or a claim is outstanding, so a claimed item never changes under its promotion.
+- **A second tap at the same spot is ignored if a different control has moved there, until 350 ms after that change was painted.** Counting from the first tap ended too early on a slow phone (round 2). After a tap the next item opens in the same place, so a double tap would sort a thought nobody has read. A held Enter is ignored for the same reason.
+- **The hand-off action asks for a name in the row, not in a browser prompt.** Cancel now cancels. Cancelling the old prompt still handed the item off. The action is called "Give to someone"; "Hand off" is only the group's name (round 2).
+- **An edit saves only the fields that were changed here (round 2).** A form that stays open through a sync can hold old values, so sending all fields undid another device's change. A field nobody touched follows the update. If both devices changed the same field, both texts are shown and Save waits for a choice.
+- **When an item leaves the list by itself, focus never goes to another item's control (round 2).** The next keys were meant for the old one. Focus waits on the group's heading, and letters, Space and Enter do nothing there; the app opens its Log on a plain "l". Focus moves on to the next row only after the user's own Archive, Give to someone or sort. After Do today and Add to plan it does not, because the answer comes later.
+
+**Known limits.** An edit whose capture was reopened on another device cannot be saved, because it is no longer handled. It stays visible with a note, so the text can be copied. If this device has not yet heard of the other device's change when Save is pressed, the newer whole record wins, as before this task: sync compares records, not fields.
+
+**Alternatives rejected.**
+- Keep replacing the HTML and restore values: every new field needs its own restore code, and an open native date picker closes anyway.
+- Skip redraws while something is focused: the list would show old state, and withheld actions could stay available.
+- An Undo after each sort: moving the item does the same with no new state.
+
 ## 77. The five tabs get their look from one scoped layer, not from the shared classes (TASK-109, December 24, 2026)
 
 **Context.** `.card`, `.btn`, `.page-title` and `.page-header` in `style.css` are also used by My Day, Settings and the dialogs, which had to stay as they are.
