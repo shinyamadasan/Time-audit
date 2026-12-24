@@ -7890,3 +7890,33 @@ known limits of the logged time (not changed here):
   The spec case "leaving the browser ends the site..." has two separate entries only because it also sends an idle event. Without one, they join.
 tests: see TEST_REPORT.md "TASK-100 round 2". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (logged time).
+
+## TASK-108 · 2026-12-24 · The Brain Dump screen is organised (built by Claude)
+owner: "i want the brain dump part of the app polished like right now its so chaotic there."
+changed on screen:
+  - Title, one short line and a capture field in the app's own style (it was a white browser box).
+  - "New" with a count. The first new thought is open with four choices: Do first, Plan it, Hand off, Maybe later. One tap sorts it and opens
+    the next. It took three taps. The other new thoughts show one Sort button.
+  - Sorted thoughts sit in those four groups. Each row has its text, one main action (Do today, Pick a day, Hand off, Archive) and a More button
+    with the other actions and "Move to".
+  - "Handled" is one closed row with a count. It holds Edit, Reopen and Open in plan.
+  - Sections show 10 rows, then "Show all". Long text shows three lines until its row is opened.
+  - First use, nothing new, all handled, offline and waiting for confirmation each have their own look. The My Day tray uses the same four names.
+changed in behaviour:
+  - Hand off asks "Who takes this? (optional)" in the row instead of a browser prompt. Cancel now cancels; cancelling the prompt still handed the item off.
+  - A sorted item can move to another group, except while an action is unconfirmed or claimed.
+  - An open edit or day picker is no longer rebuilt when another device changes something (DECISIONS #75).
+files: brain-dump-ui.js, new brain-dump.css, index.html, www/ copies. Brain Dump version token 20261222-task085-brain-dump-clock-v1 ->
+  20261224-task108-brain-dump-v1. ci.yml: WIDER_COUNT 1314 -> 1338, web and bundle pins. CODEMAP, DECISIONS #75.
+unchanged: brain-dump-model/-repository/-promotion/-sync.js (byte-identical), stored fields, sync, rules, Functions, Worker.
+existing tests changed (selectors and wording; each still checks the same behaviour):
+  - brain-dump-eisenhower.spec.js: the `triage()` helper taps one group, then waits 400 ms for the double-tap guard. "To triage (n)" -> New count. The
+    four quadrant labels and "Triaged (4)" -> the item is in its group. Handled is opened before its rows are read. "Recently handled" -> Handled
+    count. The delegate prompt -> the field in the row, "Delegated — Alex" -> "Handed off to Alex". Two titles reworded.
+  - brain-dump-production-ux.spec.js: the same helper, Handled opened first, delegate through More, "Triaged (1)" + "Schedule — important, not
+    urgent" -> Plan it 1 with the item in it, "Archive candidate" -> Maybe later, "Moved back to triage." -> "Moved back to Plan it.".
+  - brain-dump-plan-tray.spec.js: the four names, Handled opened first, "To triage (12)" -> New 12, the "tray has no triage controls" check looks for
+    the new controls. One title word.
+  - personal-day-boundary-web-runtime.test.js: the new version token; the old one joins the list of previous ones.
+tests: see TEST_REPORT.md "TASK-108". Nothing deployed or merged.
+→ status `review`; gate `approved` (held for the owner's merge).

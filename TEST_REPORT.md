@@ -6477,3 +6477,26 @@ evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/round2/
   because the TASK-102 reflection sheet opens over the Break when a learning run ends (intended). Both task branches passed alone.
 - Test-only change: these cases first check that the sheet opens, close it with "Not now", check that the keyboard is back in Focus, then run every
   original check unchanged. 5 of 5 pass locally. No app file changed; web, bundle and rules pins are the same.
+
+## TASK-108 · 2026-12-24 · Brain Dump screen (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+npm test on c17b944: 114 commands, 3,083 tests, 3,082 passed, 1 skipped, 0 failed. ESLint on brain-dump-ui.js: clean.
+Playwright on c17b944, local Chromium: 114 passed, 4 failed. All 4 are listed in scripts/ci-known-failures.json; none was changed here.
+  - brain-dump-organised (new, 24) + brain-dump-eisenhower: 39 passed. brain-dump-plan-tray: 28 passed.
+  - brain-dump-production-ux + my-day-command-center + my-day-daily-workflow: 18 passed, 1 failed (an old stuck claim for a day that has ended; it
+    failed 8 of 8 times on the unchanged base too).
+  - daily-command-center + stabilization-nav-focus: 29 passed, 3 failed (deleting a planned task, selected canonical item, asynchronous launch).
+new cases: one-tap sorting and focus, double tap and held Enter, More and move, withheld while pending, Hand off, Handled, redraw during typing, a failed
+  save keeps the text, open day picker and open edit survive a sync update, reading position, account switch, escaping, 200 items, offline, seven sizes.
+rendered QA (screenshots looked at by the builder; 84 after, 70 before): 320, 360, 390, 768, 1280 px, and 320 and 390 px with 200% text. States: first use, 12 items,
+  nothing new, More, day picker, Hand off, Handled with an edit, waiting, 1000 characters, 200 items, all handled, offline.
+  | measured by script | before | after |
+  |---|---|---|
+  | pages with sideways scroll | 7 of 70 | 0 of 84 |
+  | controls under 44 px, all pages added up | 8,113 | 0 |
+  | lowest text contrast | 4.42 | 6.39 |
+  | page errors | 0 | 0 |
+  The before set has no Hand off or offline page, because Hand off was a browser prompt.
+noticed, not changed: `globalThis.syncedDeviceId` is not set, so captures are stamped `unknown-device`, as on main.
+untested: real phones and their keyboards, Android's own text size, screen readers by ear, Safari, Firefox, a real account, production.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task108/ (before, after, sheets, logs)
