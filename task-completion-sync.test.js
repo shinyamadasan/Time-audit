@@ -22,10 +22,11 @@ function setup() {
     if (fault) return fault(input, result);
     return { json: async () => result.body };
   };
-  const sync = createTaskCompletionSync({ context, storage, fetchImpl });
+  let finished = 0; // every ended inspection reports a change, failed ones too
+  const sync = createTaskCompletionSync({ context, storage, fetchImpl, changed: () => { finished++; } });
   const entry = { target: { store: f.identity.store, id: f.identity.targetId }, item: f.item };
   sync.ensure([entry]);
-  return { ...f, io, data, listeners, sync, entry, storage, context, fetchImpl, calls,
+  return { ...f, io, data, listeners, sync, entry, storage, context, fetchImpl, calls, finished: () => finished,
     owner: value => { uid = value; sync.reset(); }, hold: value => { hold = value; }, fault: value => { fault = value; } };
 }
 async function ready(w) { await w.sync.refresh(); await tick(); assert.equal(w.sync.view(w.entry)?.state, 'unfinished'); }
@@ -84,13 +85,17 @@ test('TASK-107: a failed check is repeated by itself, and an account change stop
   const w = setup(); await ready(w);
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const flush = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); };
+  // A check hashes on another thread, so its end is waited for and not guessed.
+  const tickUntilChecked = async ms => { const before = w.finished(); t.mock.timers.tick(ms);
+    for (let i = 0; i < 100_000 && w.finished() === before; i++) await new Promise(resolve => setImmediate(resolve));
+    assert.equal(w.finished(), before + 1, 'one more check has ended'); };
   w.fault(() => { throw new Error('offline'); });
   await w.sync.refresh();
   const calls = () => w.calls.length; let start = calls();
   t.mock.timers.tick(29_000); await flush(); assert.equal(calls(), start);
-  t.mock.timers.tick(1_000); await flush(); assert.equal(calls(), start + 1);
+  await tickUntilChecked(1_000); assert.equal(calls(), start + 1);
   t.mock.timers.tick(30_000); await flush(); assert.equal(calls(), start + 1, 'slower the second time');
-  w.fault(null); t.mock.timers.tick(30_000); await flush(); assert.equal(calls(), start + 2);
+  w.fault(null); await tickUntilChecked(30_000); assert.equal(calls(), start + 2);
   assert.equal(w.sync.checked([w.entry]), true);
   w.fault(() => { throw new Error('offline'); }); await w.sync.refresh(); start = calls();
   w.owner('bob'); t.mock.timers.tick(700_000); await flush();
