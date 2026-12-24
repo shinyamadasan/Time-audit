@@ -118,6 +118,17 @@ export function groups({ lab, report, NAMES, SIZE, PROFILE, RUNS, EXPECT, order,
           if (i % 20 === 0) { await quiet(page); await look(i); } } }));
       for (const r of report.rows) console.log(JSON.stringify(r));
     },
+    /** CPU profile of each accounting action, unthrottled: what a start, a stop and a saved entry make the page do. */
+    async actions() {
+      const ctx = await open(false);
+      for (const n of NAMES) { const { page, cdp } = ctx[n]; await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+        const profile = async (name, act, until) => { await quiet(page); await cdp.send('Profiler.start'); const t0 = Date.now(); await page.evaluate(act); await page.waitForFunction(until, null, { timeout: 40000 }); const shown = Date.now() - t0; await quiet(page); await sleep(1500);
+          const { profile: p } = await cdp.send('Profiler.stop'); writeFileSync(path.join(OUT, `cpu-${n}-${name}-${SIZE}-${PROFILE}${LABEL}.cpuprofile`), JSON.stringify(p)); const cpu = digest(p); report.rows.push({ build: n, name, shown, cpu }); console.log(n, name, 'shown', shown, 'busy ms', cpu.total, JSON.stringify(Object.entries(cpu.self).slice(0, 12))); };
+        await profile('start', () => { _startTimer('Profile check'); }, () => running); await sleep(2000);
+        await profile('stop', () => { stopAndLog(); }, () => !running); await sleep(2000);
+        await page.evaluate(() => { openRetroLog(); setRetroEnergy('deep'); const hm = m => tzHHMM(Date.now() - m * 60000); document.getElementById('retro-start').value = hm(50); document.getElementById('retro-end').value = hm(46); document.getElementById('retro-activity').value = 'Profile entry'; }); await sleep(500);
+        await profile('save', () => { document.querySelector('#retro-overlay button[onclick*="saveRetroEntry"]').click(); }, () => entries.some(e => e.activity === 'Profile entry')); }
+    },
     /** CPU profile and timeline of one reopen per build (unthrottled, so the profile is about shares), and call counts of another one. */
     async trace() {
       const local = await lab.seed(SIZE);
