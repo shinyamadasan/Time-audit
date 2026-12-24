@@ -55,7 +55,8 @@
   `PartnerViewModel.buildPartnerPlanning()` (send and read) → `HouseholdMyDayModel.partnerNumbers()`. Late completions:
   `TaskCompletions.settled()` / `settledVersion()` / `checked()` (repeats a failed check itself). **When they may be sent:** storage.js `planStoresLoaded()`,
   `planningMayBeSent()`, `planningHistoryState()` (own card: loaded / cached / loading), `planningSourcesChanged()` (called by the settings/plans/planFences
-  listeners and by `historyLoaded()` of the calendar, operational and deadline sync bridges); until then `PartnerViewModel.sharedUpdateKeepingPlanning()`. Tests: `planning-numbers.test.js`, `tests/planning-numbers.spec.js` (runs in hosted CI; `watchDatabase()` there lists every write to `/shared` and can hold back the plans).
+  listeners and by `historyLoaded()` of the calendar, operational and deadline sync bridges). Full storage: `keepRemoteCopy()` (storage.js), `isStorageFull()`
+  (personal-day-boundary-repository.js), `historyKept()` (calendar and boundary bridges); until then `PartnerViewModel.sharedUpdateKeepingPlanning()`. Tests: `planning-numbers.test.js`, `tests/planning-numbers.spec.js` (runs in hosted CI; `watchDatabase()` there lists every write to `/shared` and can hold back the plans).
 
 ## TASK-074 Execution Review Log (P0) — shared model
 

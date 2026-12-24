@@ -8041,3 +8041,16 @@ existing tests changed:
   - tests/planning-numbers.spec.js, "no extra writes": after logged time the same numbers are sent with a newer time, so the time is compared separately.
 unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker, release token. ci.yml: WIDER_COUNT 1347 -> 1355, web and bundle pins.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-107 round 3 · 2026-12-24 · Full storage (built by Claude)
+base: 8b342f4 (recheck). Main is still a5634ee.
+  - Must-fix, nothing shared when storage is full: a failed save of arrived settings or plans no longer stops what follows. storage.js `keepRemoteCopy()` writes the copy, or
+    logs a console warning; the values stay in memory. Used for settings, timezone, plans, fenced plan items and replayed plans.
+  - An error while the screen is drawn after settings or plans arrive no longer stops the sharing (try/finally, the error is still reported).
+  - No false number as a result: the fix alone would have sent numbers without a plan that could not be saved. Now the calendar, personal-day and deadline bridges say that
+    their history is not complete, and the boundary and activation facts report it too (`historyKept()`). The rest of the day is sent; the last good numbers stay.
+  - Nit: a failed first read of the plans is repeated by the existing 60-second tick, also for personal-day plans (calendar plans already did this).
+  - Recorded, not built: TASK-114 / BQ-114 (an older deadline that has not started yet can win over a newer one; also on main).
+unchanged: the existing full-storage messages, stored plans, entries, totals, timer state, rules, Functions, Worker, release token.
+open, from the recheck: an old app version overwrites the shared node; the partner's text during a deadline conflict; hidden old streak text after sign-out.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.

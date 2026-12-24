@@ -5831,7 +5831,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-107 - Planning streak and action percentage for both people
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-107 (owner 2026-12-24 05:03 UTC: "i want to know our planning streak and also our action percentage. Meaning how many percent do we
   action on what we plan"). The one exception to "bug fixes only". Build after TASK-105 and TASK-106 are done; then HOLD.
@@ -5917,6 +5917,21 @@ acceptance:
   - [ ] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
   - [ ] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
 constraints: relocation order rules in plan-item-relocation.js and the server's move rules stay compatible. Gate `approved`, held for the owner.
+
+### TASK-114 - A new planning deadline can lose to an older one that has not started yet
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-114 (old bug found in the TASK-107 recheck, also on main; bug fixes are allowed in the freeze; held for merge approval)
+priority: P2
+depends-on: TASK-107 (planCutoffMs and the Settings text read the same deadline records)
+context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantForCalendarDate. A deadline saved before the previous choice has started
+  can lose to that older choice. Example: save 20:00 at 05:00, then 07:00 at 06:00 on the same day. That day uses 07:00, every later day 20:00.
+  The person sees a deadline they did not choose last. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/probes/oldbug.mjs.
+acceptance:
+  - [ ] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
+  - [ ] Finished days are not judged again.
+  - [ ] Failing test first, with the example above and with the two choices saved on two devices; npm test, pins, CI 16/16.
+constraints: no stored history is rewritten or deleted; records of older app versions stay readable. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->
 

@@ -1,0 +1,184 @@
+{
+ "E": 2489,
+ "mode": "off",
+ "tree": "C:\\t\\b107",
+ "steps": [
+  {
+   "step": "established",
+   "queue": [],
+   "total": 1935382,
+   "sizes": [
+    [
+     "ta3-accounting-state-v1:uid_X",
+     1462475
+    ],
+    [
+     "ta3-entries:uid_X",
+     471695
+    ],
+    [
+     "ta3-settings:uid_X",
+     790
+    ],
+    [
+     "ta3-commitment",
+     61
+    ],
+    [
+     "ta3-timer-updated-at:uid_X",
+     48
+    ],
+    [
+     "ta3-focus-redemptions:uid_X",
+     38
+    ],
+    [
+     "ta3-planning-history:uid_X",
+     36
+    ],
+    [
+     "ta3-tz:uid_X",
+     36
+    ],
+    [
+     "ta3-weekly-reviews:uid_X",
+     35
+    ],
+    [
+     "ta3-lv:uid_X",
+     34
+    ],
+    [
+     "ta3-device-id",
+     31
+    ],
+    [
+     "ta3-reviews:uid_X",
+     28
+    ]
+   ],
+   "envelope": {
+    "total": 1462437,
+    "fields": {
+     "v": 1,
+     "owner": 16,
+     "generation": 1,
+     "committed": 966712,
+     "queue": 2,
+     "history": 495643
+    },
+    "history": [
+     {
+      "name": "hydrate-accounting",
+      "phase": "local-applied",
+      "chars": 495641,
+      "fields": {
+       "v": 1,
+       "owner": 16,
+       "uid": 12,
+       "device": 20,
+       "generation": 1,
+       "id": 37,
+       "at": 13,
+       "eventKey": 4,
+       "dependsOn": 4,
+       "input": 495149,
+       "local": 4,
+       "phase": 15,
+       "authority": 23,
+       "settledWrites": 164,
+       "evidence": 4,
+       "appliedGeneration": 1
+      },
+      "input": {
+       "name": 20,
+       "confirmedOnly": 5,
+       "frame": 494915,
+       "sourceCaches": 158
+      },
+      "source": {}
+     }
+    ],
+    "queue": [],
+    "entries": 2489
+   },
+   "writes": [
+    {
+     "key": "ta3-accounting-capture-v1:uid_X:<id>",
+     "len": 495381,
+     "prev": null,
+     "ok": true
+    },
+    {
+     "key": "ta3-accounting-state-v1:uid_X",
+     "len": 495469,
+     "prev": null,
+     "ok": true
+    },
+    {
+     "key": "ta3-accounting-state-v1:uid_X",
+     "len": 1462437,
+     "prev": 495469,
+     "ok": true
+    }
+   ]
+  }
+ ],
+ "slimProbe": null,
+ "result": {
+  "queue": [],
+  "freshSubmit": {
+   "status": "storage-full",
+   "ownApplied": true
+  },
+  "before": {
+   "entries": 2489,
+   "digest": "cfbeef45574ab5a7f27a3a031ebd330c9f8d451b63c0c5cb1bdbac53c386781b"
+  },
+  "after": {
+   "entries": 2489,
+   "digest": "cfbeef45574ab5a7f27a3a031ebd330c9f8d451b63c0c5cb1bdbac53c386781b",
+   "slots": [
+    [
+     "e99e44bb",
+     966944
+    ]
+   ],
+   "stuck": [
+    {
+     "id": "op_95770a28896e25c1351b0527e99e44bb",
+     "name": "legacy-accounting-caches",
+     "chars": 966944
+    }
+   ]
+  },
+  "quotaFailures": 8,
+  "total": 4812082,
+  "envelope": {
+   "total": 1464132,
+   "history": [
+    [
+     "hydrate-accounting",
+     "local-applied",
+     495641
+    ],
+    [
+     "hydrate-accounting",
+     "local-applied",
+     575
+    ],
+    [
+     "hydrate-accounting",
+     "local-applied",
+     542
+    ],
+    [
+     "hydrate-accounting",
+     "local-applied",
+     575
+    ]
+   ]
+  },
+  "toasts": []
+ }
+}

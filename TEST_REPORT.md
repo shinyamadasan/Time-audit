@@ -6606,3 +6606,17 @@ browser, on the merged code: tests/planning-numbers.spec.js 15 of 15 (one case n
   neighbours, 7 files, 115 of 115.
 hosted run 51587433226 (3c7f20e) failed in one unit case, the new retry test. The app was right; the test did not wait for the end of the check. Repeated locally with a slowed hash, then fixed.
 speed was not measured again after the change for deleted tasks.
+
+## TASK-107 round 3 · 2026-12-24 · Full storage (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on 61ad738: npm test chain 3,163 tests, 3,162 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass. Counts: 905 mandatory, 1,396 wider.
+fails first, tests/planning-numbers.spec.js with storage really filled in the browser:
+  - daily list never chosen: nothing was shared. Daily list on: the numbers were never sent. Both failed on the round 2 code, both pass now.
+  - a changed plan that cannot be saved: with only the first fix, wrong numbers were sent (10 of 10, without the changed plan). Now none are sent, and the last good ones stay.
+  - account with the older plans: all ten days are counted although neither settings nor plans can be saved (first run after the fix; not shown to fail before).
+  - first read of the plans fails: "Loading your plans" stayed on the old code. Now the numbers come within a minute.
+  - an error on the screen while settings arrive: also passed on the old code, so it guards the behaviour but proves no fix.
+unit: 5 new cases for the four sync bridges failed before the change (plans of both kinds, deadlines and off-days, day boundary, activation facts), and one for the repeated read is new.
+browser neighbours: 7 files, 74 of 74, including the storage-full message in tests/zz-owner-stall.spec.js.
+reviewer's probes full3.mjs and full3s.mjs against this code: the day is shared, and with the daily list on the list and the numbers are sent.
+not covered: linking a partner for the first time on a device whose storage is already full. The link itself cannot be saved, the same as on main.

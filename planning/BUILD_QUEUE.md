@@ -62,6 +62,10 @@
 - source: TASK-107 review 2026-12-24, confirmed on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-111
 
+### BQ-114 — A new planning deadline can lose to an older one that has not started yet
+- source: TASK-107 recheck 2026-12-24, an old bug, also on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-114
+
 ### BQ-107 — Planning streak and action percentage for both people
 - source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold
 - build: → TASK-107
