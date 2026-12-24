@@ -5,8 +5,12 @@
 //
 // Capture first, triage later: the add form collects text ONLY (no time, date,
 // duration, category, priority or Eisenhower answers) — see brain-dump-model.js's
-// file banner for why. Triage asks exactly two yes/no questions. Promotion always
+// file banner for why. Sorting is one tap on one of four groups (TASK-108); each
+// group is one pair of the model's two answers (important, urgent). Promotion always
 // goes through Plan Authority (brain-dump-promotion.js), never around it.
+//
+// The view is built once and then patched row by row (DECISIONS #75): a sync event
+// redraws at any moment, so it must never replace a field someone is typing in.
 //
 // Side-effect import: guarantees window.PlanAuthority exists before this module's
 // own top-level code runs, independent of <script> tag order — the same reasoning
@@ -26,6 +30,9 @@ function deviceId() {
 }
 
 function notify(msg) {
+  // The app's toast is visual only; this line says the same to a screen reader.
+  const live = document.getElementById('bd-live');
+  if (live) live.textContent = msg;
   if (typeof window.showToast === 'function') window.showToast(msg);
 }
 
@@ -46,23 +53,29 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
-const QUADRANT_LABEL = {
-  'do-first': 'Do first — important & urgent',
-  schedule: 'Schedule — important, not urgent',
-  'delegate-candidate': 'Delegate candidate — urgent, not important',
-  'archive-candidate': 'Archive candidate — neither',
-};
+// The four groups, in the order they are shown. `key` is the model's quadrantOf()
+// value; `important`/`urgent` are the answers one tap stores. The My Day tray uses
+// the same names.
+const GROUPS = [
+  { key: 'do-first', name: 'Do first', hint: 'Important and urgent', important: true, urgent: true, main: 'today' },
+  { key: 'schedule', name: 'Plan it', hint: 'Important, can wait', important: true, urgent: false, main: 'schedule' },
+  { key: 'delegate-candidate', name: 'Hand off', hint: 'Urgent, not important', important: false, urgent: true, main: 'handoff' },
+  { key: 'archive-candidate', name: 'Maybe later', hint: 'Neither', important: false, urgent: false, main: 'archive' },
+];
+const groupOf = key => GROUPS.find(group => group.key === key) || null;
 
-// In-memory only (per browser tab): which Important/Urgent buttons are currently
-// pressed for an untriaged item THIS SESSION, before "Save classification" commits
-// them. Keyed by capture id, so it survives a re-render (e.g. a remote sync update
-// arriving mid-triage) without losing the owner's in-progress answer.
-const pendingTriage = new Map();
-
-// Which triaged item currently has its inline Schedule form expanded. At most one
-// at a time, to keep the list readable — not a product requirement, purely a
-// rendering simplification.
-let openScheduleId = null;
+// View state, in memory only (per browser tab).
+// The new item whose four choices are showing. Kept on the same item while it is
+// still new, so a sync update never swaps the item under someone's finger.
+let openNewId = null;
+// The one open panel: { id, kind }, kind = 'more' | 'schedule' | 'handoff'.
+let openPanel = null;
+let handledOpen = false;
+// Sections the owner expanded past the first LIST_ROWS rows.
+const expandedSections = new Set();
+const LIST_ROWS = 10;
+const HANDLED_ROWS = 20;
+const panelOpen = (id, kind) => openPanel?.id === id && openPanel.kind === kind;
 
 // FIX FIRST round 3. A capture id lands here while a promotion attempt's
 // outcome is genuinely UNKNOWN (claimPromotionRemote returned 'pending') —
@@ -87,96 +100,147 @@ const promotionPending = id => pendingPromotionIds.has(id) || inFlightPromotionI
 // authoritative.
 const reconciling = new Set();
 
-function pendingFor(id) {
-  if (!pendingTriage.has(id)) pendingTriage.set(id, { important: null, urgent: null });
-  return pendingTriage.get(id);
+// ── The view's parts ────────────────────────────────────────────────────────
+// Every text that came from a capture goes through escapeHtml, in accessible names
+// and attributes too. Ids are [A-Za-z0-9_-] (validBrainDumpId), safe in onclick.
+
+/** An accessible name says which item a button is for, but not all 1,000 characters. */
+function shortText(text) {
+  const chars = [...String(text)];
+  return escapeHtml(chars.length > 60 ? `${chars.slice(0, 60).join('')}…` : chars.join(''));
 }
 
-function captureFormHtml() {
+const CHEVRON = '<svg class="bd-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+
+function shellHtml() {
+  const section = (key, name) => `
+    <section class="bd-section" data-bd-section="${key}" aria-labelledby="bd-h-${key}" hidden>
+      <h3 class="bd-heading" id="bd-h-${key}" tabindex="-1"><span class="bd-dot" aria-hidden="true"></span>${name} <span class="bd-count"></span></h3>
+      <ul class="bd-card" role="list"></ul>
+      <button type="button" class="bd-btn bd-quiet bd-show-all" hidden onclick="window.BrainDumpUI.showAll('${key}')"></button>
+    </section>`;
   return `
-    <div class="page-header">
-      <div class="page-title">Brain Dump</div>
-    </div>
-    <form id="bd-capture-form" class="bd-capture-form" style="display:flex;gap:8px;margin-bottom:18px">
-      <input type="text" id="bd-capture-text" placeholder="What do I need to remember/do?" maxlength="1000" autocomplete="off" style="flex:1" />
-      <button type="submit" class="btn primary">Add</button>
+    <header class="bd-head">
+      <h2 class="bd-title" id="bd-title" tabindex="-1">Brain Dump</h2>
+      <p class="bd-sub">Write it down now. Sort it later.</p>
+    </header>
+    <form id="bd-capture-form" class="bd-capture">
+      <label class="bd-sr" for="bd-capture-text">Write down a thought</label>
+      <input type="text" id="bd-capture-text" placeholder="What's on your mind?" maxlength="1000" autocomplete="off" enterkeyhint="done" />
+      <button type="submit" class="bd-btn bd-primary">Add</button>
+    </form>
+    <p class="bd-offline" data-bd-offline hidden>You're offline. New thoughts are saved on this device. Adding to your plan needs a connection.</p>
+    <p class="bd-sr" id="bd-live" role="status"></p>
+    <div class="bd-empty" data-bd-empty hidden></div>
+    ${section('new', 'New')}
+    ${GROUPS.map(group => section(group.key, group.name)).join('')}
+    <section class="bd-section bd-handled" data-bd-section="handled" aria-labelledby="bd-h-handled" hidden>
+      <h3 class="bd-handled-head"><button type="button" id="bd-h-handled" aria-expanded="false" aria-controls="bd-handled-list" onclick="window.BrainDumpUI.toggleHandled()"><span>Handled <span class="bd-count"></span></span>${CHEVRON}</button></h3>
+      <ul class="bd-card" id="bd-handled-list" role="list" hidden></ul>
+      <p class="bd-list-note" hidden></p>
+    </section>`;
+}
+
+/** `act` names the button within its row, so focus can return to it after a redraw. */
+function buttonHtml({ act, call, label, name = '', cls = '', attrs = '' }) {
+  return `<button type="button" class="bd-btn ${cls}" data-bd-act="${act}" ${name ? `aria-label="${name}"` : ''} ${attrs} onclick="window.BrainDumpUI.${call}">${label}</button>`;
+}
+
+// Past this many characters an open row gives the text the full width, with its
+// buttons under it instead of beside it.
+const LONG_TEXT = 140;
+const rowClass = (item, open) => `bd-row${open ? ' bd-row-open' : ''}${item.text.length > LONG_TEXT ? ' bd-row-long' : ''}`;
+
+const textHtml = item => `<p class="bd-text" id="bd-text-${item.id}">${escapeHtml(item.text)}</p>`;
+
+/** The actions a sorted item offers, by kind. `withPlan` is false while a promotion's
+ *  outcome is unknown: never launch a SECOND, possibly-incompatible promotion before
+ *  the first's authority is known. Archive/Hand off stay available on purpose: the
+ *  authoritative remote ordering (never which local toast appeared first) is what
+ *  decides that race, and a user is allowed to try (see brain-dump-sync.js's file
+ *  banner, "Archive wins before the late transaction runs"). */
+function actionHtml(kind, item, cls = '') {
+  const name = label => `${label}: ${shortText(item.text)}`;
+  if (kind === 'today') return buttonHtml({ act: 'today', call: `doToday('${item.id}')`, label: 'Do today', name: name('Do today'), cls });
+  if (kind === 'schedule') return buttonHtml({ act: 'schedule', call: `toggleSchedule('${item.id}')`, label: 'Pick a day', name: name('Pick a day'), cls, attrs: `aria-expanded="${panelOpen(item.id, 'schedule')}"` });
+  if (kind === 'handoff') return buttonHtml({ act: 'handoff', call: `toggleHandoff('${item.id}')`, label: 'Hand off', name: name('Hand off'), cls, attrs: `aria-expanded="${panelOpen(item.id, 'handoff')}"` });
+  return buttonHtml({ act: 'archive', call: `archive('${item.id}')`, label: 'Archive', name: name('Archive'), cls });
+}
+const PLAN_ACTIONS = new Set(['today', 'schedule']);
+
+function choicesHtml(item) {
+  return `<div class="bd-choices" role="group" aria-labelledby="bd-text-${item.id}">${GROUPS.map(group => `
+    <button type="button" class="bd-choice" data-bd-group="${group.key}" data-bd-act="sort-${group.key}" onclick="window.BrainDumpUI.sortInto('${item.id}','${group.key}')"><span class="bd-choice-name">${group.name}</span> <span class="bd-choice-hint">${group.hint}</span></button>`).join('')}</div>`;
+}
+
+function newRow(item) {
+  const open = item.id === openNewId;
+  return {
+    id: item.id, cls: rowClass(item, open),
+    main: `<div class="bd-body">${textHtml(item)}${expiredClaimNote(item)}</div>${open ? '' : `
+      <div class="bd-actions">${buttonHtml({ act: 'sort', call: `openNew('${item.id}')`, label: 'Sort', name: `Sort: ${shortText(item.text)}`, attrs: 'aria-expanded="false"' })}</div>`}`,
+    panel: open ? { key: 'choices', html: choicesHtml(item) } : null,
+  };
+}
+
+function sortedRow(item, group) {
+  const pending = promotionPending(item.id);
+  // A claim that is still settling owns this item: moving it would only make the
+  // server refuse that claim as "changed".
+  const movable = !pending && !item.promotionClaim;
+  const kinds = ['today', 'schedule', 'handoff', 'archive'].filter(kind => !(pending && PLAN_ACTIONS.has(kind)));
+  const main = kinds.includes(group.main) ? group.main : null;
+  const more = panelOpen(item.id, 'more');
+  let panel = null;
+  if (more) {
+    panel = { key: 'more', live: true, html: `
+      <div class="bd-more" role="group" aria-label="More for: ${shortText(item.text)}">
+        <div class="bd-more-row">${kinds.filter(kind => kind !== main).map(kind => actionHtml(kind, item)).join('')}</div>
+        ${movable ? `<p class="bd-more-label" id="bd-move-${item.id}">Move to</p>
+        <div class="bd-more-row" role="group" aria-labelledby="bd-move-${item.id}">${GROUPS.filter(other => other.key !== group.key).map(other =>
+          buttonHtml({ act: `move-${other.key}`, call: `sortInto('${item.id}','${other.key}')`, label: `<span class="bd-dot" aria-hidden="true"></span>${other.name}`, attrs: `data-bd-group="${other.key}"` })).join('')}</div>` : ''}
+      </div>` };
+  } else if (panelOpen(item.id, 'schedule')) {
+    // Held back while pending, like the button that opens it; the filled-in form
+    // itself is kept and comes back if the promotion did not go through.
+    panel = { key: 'schedule', held: pending, html: scheduleFormHtml(item) };
+  } else if (panelOpen(item.id, 'handoff')) {
+    panel = { key: 'handoff', html: handoffFormHtml(item) };
+  }
+  return {
+    id: item.id, cls: rowClass(item, !!panel),
+    main: `<div class="bd-body">${textHtml(item)}${expiredClaimNote(item)}${pending ? '<p class="bd-meta">Still confirming a previous action…</p>' : ''}</div>
+      <div class="bd-actions">${main ? actionHtml(main, item) : ''}${buttonHtml({ act: 'more', call: `toggleMore('${item.id}')`, cls: 'bd-icon', name: `More for: ${shortText(item.text)}`, attrs: `aria-expanded="${more}"`,
+        label: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/></svg>' })}</div>`,
+    panel,
+  };
+}
+
+function scheduleFormHtml(item) {
+  const id = item.id;
+  const today = localPlanDate(Date.now(), resolveAccountingTimezone());
+  return `
+    <form class="bd-form" aria-label="Pick a day for: ${shortText(item.text)}" onsubmit="event.preventDefault();window.BrainDumpUI.confirmSchedule('${id}')">
+      <label class="bd-field bd-field-date"><span>Day</span><input type="date" id="bd-sched-date-${id}" data-bd-act="field-date" value="${today}" min="${today}" /></label>
+      <label class="bd-field"><span>Time (optional)</span><input type="time" id="bd-sched-time-${id}" data-bd-act="field-time" /></label>
+      <label class="bd-field"><span>Minutes (optional)</span><input type="number" id="bd-sched-duration-${id}" data-bd-act="field-duration" min="1" max="720" inputmode="numeric" /></label>
+      <div class="bd-form-actions">
+        <button type="button" class="bd-btn bd-primary" data-bd-act="confirm" onclick="window.BrainDumpUI.confirmSchedule('${id}')">Add to plan</button>
+        <button type="button" class="bd-btn bd-quiet" data-bd-act="cancel" onclick="window.BrainDumpUI.toggleSchedule('${id}')">Cancel</button>
+      </div>
     </form>`;
 }
 
-function triageControlsHtml(id) {
-  const pending = pendingFor(id);
-  const btn = (field, value, label) => {
-    const active = pending[field] === value;
-    return `<button type="button" class="btn sm ${active ? 'primary' : 'ghost'}" onclick="window.BrainDumpUI.setTriageAnswer('${id}','${field}',${value})">${label}</button>`;
-  };
-  const ready = pending.important !== null && pending.urgent !== null;
+function handoffFormHtml(item) {
+  const id = item.id;
   return `
-    <div class="bd-triage-row" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">
-      <span style="font-size:12px;opacity:.7">Important?</span>
-      ${btn('important', true, 'Yes')}${btn('important', false, 'No')}
-      <span style="font-size:12px;opacity:.7;margin-left:10px">Urgent?</span>
-      ${btn('urgent', true, 'Yes')}${btn('urgent', false, 'No')}
-      <button type="button" class="btn sm ${ready ? 'primary' : 'ghost'}" ${ready ? '' : 'disabled'} style="margin-left:10px" onclick="window.BrainDumpUI.saveTriage('${id}')">Save classification</button>
-    </div>`;
-}
-
-function untriagedSectionHtml(items) {
-  if (!items.length) return '';
-  const rows = items.map(item => `
-    <div class="bd-item" style="padding:10px 0;border-bottom:1px solid var(--border,#2a2a2a)">
-      <div>${escapeHtml(item.text)}</div>
-      ${expiredClaimNote(item)}
-      ${triageControlsHtml(item.id)}
-    </div>`).join('');
-  return `
-    <div class="page-header" style="margin-top:8px"><div class="page-title">To triage (${items.length})</div></div>
-    <div class="bd-list">${rows}</div>`;
-}
-
-function scheduleFormHtml(id) {
-  const tz = resolveAccountingTimezone();
-  const today = localPlanDate(Date.now(), tz);
-  return `
-    <div class="bd-schedule-form" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px">
-      <input type="date" id="bd-sched-date-${id}" value="${today}" min="${today}" />
-      <input type="time" id="bd-sched-time-${id}" placeholder="Optional time" />
-      <input type="number" id="bd-sched-duration-${id}" placeholder="Minutes" min="1" max="720" style="width:90px" />
-      <button type="button" class="btn sm primary" onclick="window.BrainDumpUI.confirmSchedule('${id}')">Confirm</button>
-      <button type="button" class="btn sm ghost" onclick="window.BrainDumpUI.toggleSchedule('${id}')">Cancel</button>
-    </div>`;
-}
-
-function triagedSectionHtml(items) {
-  if (!items.length) return '';
-  const rows = items.map(item => {
-    const quadrant = quadrantOf(item);
-    // A promotion attempt with a genuinely UNKNOWN outcome: Do Today/Schedule
-    // are withheld here — never launch a SECOND, possibly-incompatible
-    // promotion attempt before the first's authority is known (requirement
-    // 5). Archive/Delegate stay available on purpose: the authoritative
-    // remote ordering (never which local toast appeared first) is what
-    // decides that race, and a user is allowed to try (see
-    // brain-dump-sync.js's file banner, "Archive wins before the late
-        // transaction runs").
-    const pending = promotionPending(item.id);
-    return `
-    <div class="bd-item" style="padding:10px 0;border-bottom:1px solid var(--border,#2a2a2a)">
-      <div>${escapeHtml(item.text)}</div>
-      ${expiredClaimNote(item)}
-      <div style="font-size:12px;opacity:.7;margin-top:2px">${pending ? 'Still confirming a previous action…' : (QUADRANT_LABEL[quadrant] || '')}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
-        ${pending ? '' : `
-        <button type="button" class="btn sm" onclick="window.BrainDumpUI.doToday('${item.id}')">Do today</button>
-        <button type="button" class="btn sm" onclick="window.BrainDumpUI.toggleSchedule('${item.id}')">Schedule</button>`}
-        <button type="button" class="btn sm ghost" onclick="window.BrainDumpUI.archive('${item.id}')">Archive</button>
-        <button type="button" class="btn sm ghost" onclick="window.BrainDumpUI.delegate('${item.id}')">Delegate</button>
+    <form class="bd-form" aria-label="Hand off: ${shortText(item.text)}" onsubmit="event.preventDefault();window.BrainDumpUI.delegate('${id}')">
+      <label class="bd-field bd-field-wide"><span>Who takes this? (optional)</span><input type="text" id="bd-handoff-to-${id}" data-bd-act="field-to" maxlength="200" autocomplete="off" /></label>
+      <div class="bd-form-actions">
+        <button type="button" class="bd-btn bd-primary" data-bd-act="confirm" onclick="window.BrainDumpUI.delegate('${id}')">Hand off</button>
+        <button type="button" class="bd-btn bd-quiet" data-bd-act="cancel" onclick="window.BrainDumpUI.toggleHandoff('${id}')">Cancel</button>
       </div>
-      ${!pending && openScheduleId === item.id ? scheduleFormHtml(item.id) : ''}
-    </div>`;
-  }).join('');
-  return `
-    <div class="page-header" style="margin-top:8px"><div class="page-title">Triaged (${items.length})</div></div>
-    <div class="bd-list">${rows}</div>`;
+    </form>`;
 }
 
 function formatDateKey(dateKey) {
@@ -216,71 +280,302 @@ function dispositionLabel(item) {
     return label;
   }
   if (item.status === 'archived') return 'Archived';
-  if (item.status === 'delegated') return item.delegatedTo ? `Delegated — ${escapeHtml(item.delegatedTo)}` : 'Delegated';
+  if (item.status === 'delegated') return item.delegatedTo ? `Handed off to ${escapeHtml(item.delegatedTo)}` : 'Handed off';
   return '';
 }
 
 // Which handled (archived/delegated) item currently has its inline edit form
-// open. At most one at a time, same simplification as openScheduleId.
+// open. At most one at a time, same simplification as openPanel.
 let editingHandledId = null;
 
 function handledEditFormHtml(item) {
+  const id = item.id;
   const delegated = item.status === 'delegated';
   return `
-    <div class="bd-edit-form" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px">
-      <input type="text" id="bd-edit-text-${item.id}" value="${escapeHtml(item.text)}" maxlength="1000" style="flex:1;min-width:160px" />
-      ${delegated ? `<input type="text" id="bd-edit-delegated-${item.id}" value="${escapeHtml(item.delegatedTo || '')}" placeholder="Delegated to" maxlength="200" style="width:140px" />` : ''}
-      <button type="button" class="btn sm primary" onclick="window.BrainDumpUI.saveHandledEdit('${item.id}')">Save</button>
-      <button type="button" class="btn sm ghost" onclick="window.BrainDumpUI.toggleHandledEdit('${item.id}')">Cancel</button>
-    </div>`;
+    <form class="bd-form" aria-label="Edit: ${shortText(item.text)}" onsubmit="event.preventDefault();window.BrainDumpUI.saveHandledEdit('${id}')">
+      <label class="bd-field bd-field-wide"><span>Text</span><input type="text" id="bd-edit-text-${id}" data-bd-act="field-text" value="${escapeHtml(item.text)}" maxlength="1000" autocomplete="off" /></label>
+      ${delegated ? `<label class="bd-field bd-field-wide"><span>Handed off to (optional)</span><input type="text" id="bd-edit-delegated-${id}" data-bd-act="field-to" value="${escapeHtml(item.delegatedTo || '')}" maxlength="200" autocomplete="off" /></label>` : ''}
+      <div class="bd-form-actions">
+        <button type="button" class="bd-btn bd-primary" data-bd-act="confirm" onclick="window.BrainDumpUI.saveHandledEdit('${id}')">Save</button>
+        <button type="button" class="bd-btn bd-quiet" data-bd-act="cancel" onclick="window.BrainDumpUI.toggleHandledEdit('${id}')">Cancel</button>
+      </div>
+    </form>`;
 }
 
 function handledActionsHtml(item) {
+  const button = (act, call, label) => buttonHtml({ act, call: `${call}('${item.id}')`, label, name: `${label}: ${shortText(item.text)}`, cls: 'bd-quiet' });
   if (item.status === 'promoted') {
     // No Reopen/Edit here: the plan item is live and is the thing to edit.
     const { openDateKey } = destinationOf(item);
     if (!openDateKey || typeof globalThis.jumpTimelineToDate !== 'function') return '';
-    return `<button type="button" class="btn sm ghost" onclick="window.BrainDumpUI.openInPlan('${item.id}')">Open in plan</button>`;
+    return button('open', 'openInPlan', 'Open in plan');
   }
   if (editingHandledId === item.id) return '';
-  return `
-    <button type="button" class="btn sm ghost" onclick="window.BrainDumpUI.toggleHandledEdit('${item.id}')">Edit</button>
-    <button type="button" class="btn sm ghost" onclick="window.BrainDumpUI.reopen('${item.id}')">Reopen</button>`;
+  return button('edit', 'toggleHandledEdit', 'Edit') + button('reopen', 'reopen', 'Reopen');
 }
 
-function disposedSectionHtml(items) {
-  if (!items.length) return '';
-  const recent = items.slice(0, 20);
-  const rows = recent.map(item => `
-    <div class="bd-item" data-bd-handled="${item.id}" style="padding:8px 0;border-bottom:1px solid var(--border,#2a2a2a)">
-      <div style="opacity:.8">${escapeHtml(item.text)}</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px">
-        <span style="font-size:12px;opacity:.7">${dispositionLabel(item)}</span>
-        ${handledActionsHtml(item)}
-      </div>
-      ${editingHandledId === item.id && item.status !== 'promoted' ? handledEditFormHtml(item) : ''}
-    </div>`).join('');
-  return `
-    <div class="page-header" style="margin-top:8px"><div class="page-title">Recently handled</div></div>
-    <div class="bd-list">${rows}</div>`;
+const isEditable = item => item.status === 'archived' || item.status === 'delegated';
+
+function handledRow(item) {
+  const editing = editingHandledId === item.id;
+  // Kept only for typed text that can no longer be saved here (see handledItems).
+  const stranded = editing && !isEditable(item);
+  const actions = handledActionsHtml(item);
+  return {
+    id: item.id, handled: true, cls: rowClass(item, editing),
+    main: `<div class="bd-body"><p class="bd-text">${escapeHtml(item.text)}</p><p class="bd-meta">${stranded ? 'This item changed on another device. Copy your text if you still need it, then press Cancel.' : dispositionLabel(item)}</p></div>
+      ${actions && !stranded ? `<div class="bd-actions">${actions}</div>` : ''}`,
+    // Same key while it is open: neither a changed text nor a changed status from
+    // another device replaces what is being typed.
+    panel: editing ? { key: 'edit', html: handledEditFormHtml(item) } : null,
+  };
 }
 
-export function render() {
+/** Handled items, most recently captured first, at most HANDLED_ROWS. An item whose
+ *  edit form holds unsaved text stays in the list even when another device reopened
+ *  it or put it in the plan, so the text is never thrown away. */
+function handledItems(disposed, all) {
+  const items = disposed.slice(0, HANDLED_ROWS);
+  if (!editingHandledId || items.some(item => item.id === editingHandledId && isEditable(item))) return items;
+  const item = normalizeCapture(all[editingHandledId]);
+  if (!item || !editHasUnsavedText(editingHandledId)) { editingHandledId = null; return items; }
+  return items.some(other => other.id === item.id) ? items : [item, ...items];
+}
+
+function editHasUnsavedText(id) {
+  return [`bd-edit-text-${id}`, `bd-edit-delegated-${id}`].some(field => {
+    const input = document.getElementById(field);
+    return !!input && input.value !== input.defaultValue;
+  });
+}
+
+// ── Drawing: build the shell once, then patch rows ──────────────────────────
+
+let rowNodes = new Map(); // `${id}` or `handled:${id}` -> its <li>
+let lastOwner = null;
+
+function currentOwner() {
+  try { return repository().ownerRoomId?.() || null; } catch { return null; }
+}
+
+/** Another account's cache became active: nothing typed or opened under the previous
+ *  account may stay on screen, or be saved into this one. A moment with no account
+ *  (the app is starting, or signed out behind the sign-in screen) decides nothing. */
+function resetForAccount(root) {
+  const owner = currentOwner();
+  if (!owner || owner === lastOwner) return;
+  if (lastOwner) {
+    root.replaceChildren();
+    rowNodes = new Map();
+    openNewId = openPanel = editingHandledId = null;
+    handledOpen = false;
+    expandedSections.clear();
+  }
+  lastOwner = owner;
+}
+
+function mountShell(root) {
+  if (root.querySelector('#bd-capture-form')) return;
+  root.innerHTML = shellHtml();
+  root.querySelector('#bd-capture-form').addEventListener('submit', e => { e.preventDefault(); submitCapture(); });
+  if (root.dataset.bdGuarded) return;
+  root.dataset.bdGuarded = '1';
+  root.addEventListener('click', guardDoubleTap, true);
+  // A held Enter key repeats its click; focus moves on after each action, so the
+  // repeats would run through the whole list.
+  root.addEventListener('keydown', e => {
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) e.preventDefault();
+  }, true);
+}
+
+// Rows move up when one is sorted or handled, so the second half of a double tap
+// lands on a different item's button. Ignore a tap in the same spot, on a different
+// button, right after another one. (event.timeStamp: not affected by the wall clock.)
+let lastTap = null;
+function guardDoubleTap(event) {
+  const button = event.target.closest?.('button');
+  if (!button || event.detail === 0) return; // detail 0: keyboard or a script
+  const control = button.getAttribute('onclick') || button.className;
+  const tap = { x: event.clientX, y: event.clientY, at: event.timeStamp, control };
+  if (lastTap && tap.at - lastTap.at < 350 && control !== lastTap.control && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 24) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  lastTap = tap;
+}
+
+/** Applies one row to its <li>, touching only the parts that changed. */
+function patchRow(li, row) {
+  if (li.className !== row.cls) li.className = row.cls;
+  if (li._bdMain !== row.main) { li.firstElementChild.innerHTML = row.main; li._bdMain = row.main; }
+  const old = li._bdPanel;
+  let panel = old;
+  if (!row.panel) panel = null;
+  else if (!old || old.key !== row.panel.key || (row.panel.live && old.html !== row.panel.html)) {
+    const node = document.createElement('div');
+    node.className = 'bd-panel';
+    node.innerHTML = row.panel.html;
+    panel = { key: row.panel.key, html: row.panel.html, node };
+  }
+  if (old && old !== panel) old.node.remove();
+  if (panel) {
+    if (row.panel.held) panel.node.remove();
+    else if (!panel.node.isConnected || panel.node.parentNode !== li) li.append(panel.node);
+  }
+  li._bdPanel = panel;
+}
+
+function rowNode(key, row) {
+  let li = rowNodes.get(key);
+  if (!li) {
+    li = document.createElement('li');
+    li.dataset.bdRow = row.id;
+    if (row.handled) li.dataset.bdHandled = row.id;
+    li.append(document.createElement('div'));
+    li.firstElementChild.className = 'bd-main';
+    rowNodes.set(key, li);
+  }
+  patchRow(li, row);
+  return li;
+}
+
+/** Puts `nodes` in `list`, in order, without moving a node that is already in place:
+ *  a moved node loses its focus, its caret and an open native date picker. */
+function patchList(list, nodes) {
+  const wanted = new Set(nodes);
+  for (const child of [...list.children]) if (!wanted.has(child)) child.remove();
+  nodes.forEach((node, n) => { if (list.children[n] !== node) list.insertBefore(node, list.children[n] || null); });
+}
+
+function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
+
+const EMPTY_FIRST_USE = '<p class="bd-empty-title">Nothing here yet</p><p>Type whatever is on your mind and press Add. You can sort it into Do first, Plan it, Hand off or Maybe later whenever you like.</p>';
+const EMPTY_ALL_HANDLED = '<p class="bd-empty-title">All clear</p><p>Everything you wrote down is handled.</p>';
+const EMPTY_NOTHING_NEW = '<p>Nothing new to sort.</p>';
+
+export function render({ anchored = false } = {}) {
   // Every Brain Dump state change already ends in render(); refreshing the My Day
   // tray here keeps both surfaces showing the same pending/promoted truth.
   renderTray();
   const root = document.getElementById('bd-root');
   if (!root) return;
+  resetForAccount(root);
+  mountShell(root);
   const all = repository().listAllRaw();
   const untriaged = untriagedCaptures(all);
   const triaged = triagedCaptures(all);
-  // Most-recently-disposed first for the "Recently handled" strip — createdAt
-  // order is the canonical order everywhere else; this one view alone reverses it
-  // for display, over an already-deterministic list.
+  // Newest first for the Handled list only — createdAt order is the canonical order
+  // everywhere else; this one list reverses it for display, over an already-
+  // deterministic list.
   const disposed = disposedCaptures(all).slice().reverse();
-  root.innerHTML = captureFormHtml() + untriagedSectionHtml(untriaged) + triagedSectionHtml(triaged) + disposedSectionHtml(disposed);
-  const form = document.getElementById('bd-capture-form');
-  if (form) form.addEventListener('submit', e => { e.preventDefault(); submitCapture(); });
+
+  if (!untriaged.some(item => item.id === openNewId)) openNewId = untriaged[0]?.id || null;
+  if (openPanel && !triaged.some(item => item.id === openPanel.id)) openPanel = null;
+
+  const keepFocus = rememberFocus(root);
+  const keepPlace = anchored ? rememberPlace(root) : null;
+
+  const lists = [{ key: 'new', rows: untriaged.map(newRow), count: untriaged.length }];
+  for (const group of GROUPS) {
+    const items = triaged.filter(item => quadrantOf(item) === group.key);
+    lists.push({ key: group.key, rows: items.map(item => sortedRow(item, group)), count: items.length });
+  }
+  const handled = handledItems(disposed, all);
+  if (!disposed.length && !handled.length) handledOpen = false;
+  lists.push({ key: 'handled', rows: handledOpen || editingHandledId ? handled.map(handledRow) : [], count: disposed.length });
+
+  const used = new Set();
+  const placed = lists.map(({ key, rows, count }) => {
+    // The open row is always drawn, so a long list never hides what is being worked on.
+    const open = key === 'new' ? openNewId : openPanel?.id;
+    const capped = key !== 'handled' && !expandedSections.has(key) && rows.length > LIST_ROWS + 2;
+    const shown = capped ? rows.filter((row, n) => n < LIST_ROWS || row.id === open) : rows;
+    const nodes = shown.map(row => {
+      const nodeKey = key === 'handled' ? `handled:${row.id}` : row.id;
+      used.add(nodeKey);
+      return rowNode(nodeKey, row);
+    });
+    return { key, nodes, count, capped };
+  });
+  for (const nodeKey of [...rowNodes.keys()]) if (!used.has(nodeKey)) rowNodes.delete(nodeKey);
+  for (const { key, nodes, count, capped } of placed) {
+    const section = root.querySelector(`[data-bd-section="${key}"]`);
+    patchList(section.querySelector('ul'), nodes);
+    setText(section.querySelector('.bd-count'), String(count));
+    section.hidden = key === 'handled' ? !handled.length : !nodes.length;
+    const showAll = section.querySelector('.bd-show-all');
+    if (showAll) { showAll.hidden = !capped; setText(showAll, `Show all ${count}`); }
+  }
+  const handledSection = root.querySelector('[data-bd-section="handled"]');
+  handledSection.querySelector('button').setAttribute('aria-expanded', String(handledOpen));
+  handledSection.querySelector('ul').hidden = !handledOpen;
+  const note = handledSection.querySelector('.bd-list-note');
+  note.hidden = !handledOpen || disposed.length <= HANDLED_ROWS;
+  setText(note, `Showing the latest ${HANDLED_ROWS} of ${disposed.length}.`);
+
+  root.querySelector('[data-bd-offline]').hidden = globalThis.navigator?.onLine !== false;
+  const empty = root.querySelector('[data-bd-empty]');
+  const message = untriaged.length ? '' : triaged.length ? EMPTY_NOTHING_NEW : disposed.length ? EMPTY_ALL_HANDLED : EMPTY_FIRST_USE;
+  if (empty._bdHtml !== message) { empty.innerHTML = message; empty._bdHtml = message; }
+  empty.hidden = !message;
+  empty.classList.toggle('bd-empty-big', message === EMPTY_FIRST_USE || message === EMPTY_ALL_HANDLED);
+
+  keepFocus();
+  keepPlace?.();
+}
+
+/** Focus and caret, before a redraw. The returned function puts them back: on the
+ *  same field or button; else the same row; else the row that took its place; else
+ *  the title. Does nothing when focus was elsewhere or is still where it was. */
+function rememberFocus(root) {
+  const el = document.activeElement;
+  if (!el || el === document.body || !root.contains(el)) return () => {};
+  let caret = null;
+  try { if (el.selectionStart !== null && el.selectionStart !== undefined) caret = [el.selectionStart, el.selectionEnd, el.selectionDirection]; } catch { /* no caret in this input type */ }
+  const row = el.closest('[data-bd-row]');
+  const rows = row ? [...root.querySelectorAll('[data-bd-row]')] : [];
+  const at = rows.indexOf(row);
+  return () => {
+    if (document.activeElement === el) return;
+    if (el.isConnected && !el.closest('[hidden]')) {
+      el.focus({ preventScroll: true });
+      if (caret) try { el.setSelectionRange(...caret); } catch { /* the field changed type */ }
+      return;
+    }
+    const visible = node => node?.isConnected && !node.closest('[hidden]');
+    const near = visible(row) ? row : [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse()].find(visible);
+    const target = near && ((near === row && el.dataset.bdAct && near.querySelector(`[data-bd-act="${el.dataset.bdAct}"]`)) || near.querySelector('button'));
+    (target || root.querySelector('#bd-title')).focus({ preventScroll: true });
+  };
+}
+
+/** A sync update may add or remove rows above what someone is reading. Keeps the
+ *  first visible thing that survives the redraw where it was on screen. (Safari has
+ *  no scroll anchoring; brain-dump.css turns the browser's own off to avoid both.) */
+function rememberPlace(root) {
+  if (!root.getClientRects().length) return null;
+  const seen = [];
+  for (const node of root.querySelectorAll('.bd-head, .bd-capture, .bd-heading, .bd-handled-head, [data-bd-row]')) {
+    const box = node.getBoundingClientRect();
+    if (box.height && box.bottom > 0 && box.top < window.innerHeight) seen.push([node, box.top]);
+  }
+  return () => {
+    const kept = seen.find(([node]) => node.isConnected && node.getClientRects().length);
+    if (!kept) return;
+    const moved = kept[0].getBoundingClientRect().top - kept[1];
+    if (Math.abs(moved) >= 1) window.scrollBy({ top: moved, behavior: 'instant' });
+  };
+}
+
+/** Moves focus into a row the owner just opened, and brings it into view. */
+function focusIn(id, selector) {
+  const row = document.querySelector(`#bd-root [data-bd-row="${id}"]`);
+  const target = row?.querySelector(selector);
+  if (!target) return;
+  target.focus({ preventScroll: true });
+  row.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
 // The one capture path, shared by the Brain Dump view and My Day's inline capture
@@ -295,29 +590,72 @@ export function capture(text) {
 
 function submitCapture() {
   const input = document.getElementById('bd-capture-text');
-  const text = input ? input.value : '';
-  if (!capture(text).ok) {
-    if (input) input.focus();
-    return;
-  }
-  const freshInput = document.getElementById('bd-capture-text');
-  if (freshInput) freshInput.focus();
+  if (!input) return;
+  const text = input.value;
+  input.focus();
+  if (!text.trim()) return;
+  let result;
+  try { result = capture(text); } catch { result = { ok: false }; }
+  // The text leaves the field only once it is stored.
+  if (!result.ok) { notify('Couldn\'t add that. Your text is still here, so try again.'); return; }
+  input.value = '';
+  const newest = untriagedCaptures(repository().listAllRaw());
+  const last = newest[newest.length - 1];
+  if (last && !rowNodes.has(last.id)) notify(`Added. ${newest.length} new to sort.`);
 }
 
-function setTriageAnswer(id, field, value) {
-  const pending = pendingFor(id);
-  pending[field] = value;
+function openNew(id) {
+  openNewId = id;
   render();
-  // Re-focus nothing in particular: triage is button-driven, not keyboard-driven.
+  focusIn(id, '.bd-choice');
 }
 
-function saveTriage(id) {
-  const pending = pendingFor(id);
-  if (pending.important === null || pending.urgent === null) return;
-  const result = repository().triage(id, { important: pending.important, urgent: pending.urgent, now: Date.now(), updatedBy: deviceId() });
-  if (!result.ok) { notify('Could not save that classification.'); return; }
-  pendingTriage.delete(id);
+/** One tap on a group: stores that group's two answers through the same triage write
+ *  the old "Save classification" used. Also moves an already sorted item. */
+function sortInto(id, key) {
+  const group = groupOf(key);
+  if (!group) return;
+  const before = repository().read(id);
+  const wasNew = before?.status === 'untriaged';
+  // An outstanding promotion owns a sorted item until it settles (see sortedRow).
+  if (!wasNew && (promotionPending(id) || before?.promotionClaim)) { notify('This item is being added to your plan, so it can\'t be moved.'); render(); return; }
+  const waiting = untriagedCaptures(repository().listAllRaw()).map(item => item.id);
+  const result = repository().triage(id, { important: group.important, urgent: group.urgent, now: Date.now(), updatedBy: deviceId() });
+  if (!result.ok) { notify('Could not sort that item. Try again.'); return; }
+  if (openPanel?.id === id) openPanel = null;
+  // The next new item opens: the one that followed, else the first one left.
+  if (wasNew && openNewId === id) openNewId = waiting[waiting.indexOf(id) + 1] || null;
   if (window.BrainDumpSync) window.BrainDumpSync.syncCapture(id);
+  notify(`Moved to ${group.name}.`);
+  render();
+  if (!wasNew) focusIn(id, 'button');
+  else if (openNewId) focusIn(openNewId, '.bd-choice');
+  else document.getElementById('bd-title')?.focus({ preventScroll: true });
+}
+
+function togglePanel(id, kind, firstField) {
+  const opening = !panelOpen(id, kind);
+  openPanel = opening ? { id, kind } : null;
+  render();
+  if (opening) focusIn(id, firstField);
+  else focusIn(id, `[data-bd-act="${kind}"], [data-bd-act="more"]`);
+}
+
+function toggleMore(id) { togglePanel(id, 'more', '.bd-more button'); }
+function toggleHandoff(id) { togglePanel(id, 'handoff', '.bd-form input'); }
+
+function showAll(key) {
+  const list = document.querySelector(`#bd-root [data-bd-section="${key}"] ul`);
+  const shown = list ? list.children.length : 0;
+  expandedSections.add(key);
+  render();
+  list?.children[shown]?.querySelector('button')?.focus({ preventScroll: true });
+}
+
+function toggleHandled() {
+  handledOpen = !handledOpen;
+  // An edit with unsaved text stays (hidden) and is there again on re-opening.
+  if (!handledOpen && editingHandledId && !editHasUnsavedText(editingHandledId)) editingHandledId = null;
   render();
 }
 
@@ -333,7 +671,7 @@ function claimPromotionRemote(id, promotion) {
 function alreadyHandledMessage(record) {
   if (record?.status === 'promoted') return 'Already added to your plan.';
   if (record?.status === 'archived') return 'This item was already archived.';
-  if (record?.status === 'delegated') return 'This item was already delegated.';
+  if (record?.status === 'delegated') return 'This item was already handed off.';
   return 'Already handled.';
 }
 
@@ -405,8 +743,7 @@ async function doToday(id) {
 
 function toggleSchedule(id) {
   if (promotionPending(id)) return;
-  openScheduleId = openScheduleId === id ? null : id;
-  render();
+  togglePanel(id, 'schedule', '.bd-form input');
 }
 
 async function confirmSchedule(id) {
@@ -419,7 +756,7 @@ async function confirmSchedule(id) {
   const when = timeInput && timeInput.value ? timeInput.value : '';
   const durationMinutes = durationInput && durationInput.value ? Number(durationInput.value) : undefined;
   const result = await scheduleTo(id, { dateKey, when, durationMinutes });
-  if (result.ok) openScheduleId = null;
+  if (result.ok && panelOpen(id, 'schedule')) openPanel = null;
   reportPromotionOutcome(result, 'Added to your plan.', id);
 }
 
@@ -509,7 +846,7 @@ function expiredClaimNote(item) {
   const e = item.expiredClaim;
   if (!e || item.updatedAt !== e.expiredAt) return '';
   const day = expiredClaimDay(e);
-  return `<div style="font-size:12px;opacity:.7;margin-top:2px">${day ? `Couldn't be added to ${escapeHtml(day)}: that day had ended.` : 'Couldn\'t be added: that day had ended.'}</div>`;
+  return `<p class="bd-meta">${day ? `Couldn't be added to ${escapeHtml(day)}: that day had ended.` : 'Couldn\'t be added: that day had ended.'}</p>`;
 }
 
 function archive(id) {
@@ -517,21 +854,29 @@ function archive(id) {
   if (!result.ok && result.reason === 'promotion-claimed') { notify('This item is being added to your plan, so it can\'t be archived.'); render(); return; }
   if (!result.ok && result.reason !== 'already-disposed') { notify('Could not archive that item.'); return; }
   if (window.BrainDumpSync) window.BrainDumpSync.syncCapture(id);
+  if (result.ok) notify('Archived. You can reopen it under Handled.');
   render();
 }
 
+/** Hands the item off to whoever is named in the row's Hand off form ('' = nobody named). */
 function delegate(id) {
-  const delegatedTo = typeof window.prompt === 'function' ? window.prompt('Delegated to (optional):', '') : null;
+  const input = document.getElementById(`bd-handoff-to-${id}`);
+  const delegatedTo = input ? input.value : null;
   const result = repository().delegate(id, { delegatedTo, now: Date.now(), updatedBy: deviceId() });
-  if (!result.ok && result.reason === 'promotion-claimed') { notify('This item is being added to your plan, so it can\'t be delegated.'); render(); return; }
-  if (!result.ok && result.reason !== 'already-disposed') { notify('Could not delegate that item.'); return; }
+  if (!result.ok && result.reason === 'promotion-claimed') { notify('This item is being added to your plan, so it can\'t be handed off.'); render(); return; }
+  if (!result.ok && result.reason !== 'already-disposed') { notify('Could not hand off that item.'); return; }
   if (window.BrainDumpSync) window.BrainDumpSync.syncCapture(id);
+  if (result.ok) notify(result.record.delegatedTo ? `Handed off to ${result.record.delegatedTo}.` : 'Handed off. You can reopen it under Handled.');
   render();
 }
 
 function toggleHandledEdit(id) {
-  editingHandledId = editingHandledId === id ? null : id;
+  const opening = editingHandledId !== id;
+  editingHandledId = opening ? id : null;
   render();
+  const row = document.querySelector(`#bd-root [data-bd-handled="${id}"]`);
+  row?.querySelector(opening ? 'input' : 'button')?.focus({ preventScroll: true });
+  if (opening) row?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
 function saveHandledEdit(id) {
@@ -568,7 +913,7 @@ async function reopen(id) {
   const after = repository().read(id);
   if (after?.status === 'promoted') notify('This item was already added to your plan.');
   else if (after?.promotionClaim) notify('This item is already being added to your plan.');
-  else notify('Moved back to triage.');
+  else notify(after ? `Moved back to ${groupOf(quadrantOf(after))?.name || 'New'}.` : 'Moved back to your list.');
   render();
 }
 
@@ -586,8 +931,7 @@ function openInPlan(id) {
 // and the one promotion path with the Brain Dump view. Deliberately narrow: no
 // triage, archive, delegate, timed scheduling or capture here.
 
-const TRAY_ORDER = ['do-first', 'schedule', 'delegate-candidate', 'archive-candidate'];
-const TRAY_CHIP = { 'do-first': 'Do first', schedule: 'Schedule', 'delegate-candidate': 'Delegate?', 'archive-candidate': 'Archive?' };
+const TRAY_ORDER = GROUPS.map(group => group.key);
 const TRAY_ROWS = 5;
 const TRAY_PREVIEW = 3;
 const TRAY_OPEN_KEY = 'ta3-bd-tray-open'; // per device, not per account: it is a view preference
@@ -660,7 +1004,7 @@ function trayRowHtml(item, days) {
   return `
     <li class="bdt-row" data-bdt-row="${escapeHtml(item.id)}">
       <div class="bdt-text">${escapeHtml(item.text)}</div>
-      <div class="bdt-meta"><span class="bdt-chip">${escapeHtml(TRAY_CHIP[quadrant] || '')}</span>${actions}</div>
+      <div class="bdt-meta"><span class="bdt-chip">${escapeHtml(groupOf(quadrant)?.name || '')}</span>${actions}</div>
     </li>`;
 }
 
@@ -730,7 +1074,7 @@ async function trayPlace(button, kind) {
 }
 
 if (typeof window !== 'undefined') {
-  window.BrainDumpUI = { render, capture, setTriageAnswer, saveTriage, doToday, toggleSchedule, confirmSchedule, archive, delegate, toggleHandledEdit, saveHandledEdit, reopen, openInPlan, renderTray, toggleTray, showAllTray, trayPlace };
+  window.BrainDumpUI = { render, capture, openNew, sortInto, showAll, toggleMore, toggleHandoff, toggleHandled, doToday, toggleSchedule, confirmSchedule, archive, delegate, toggleHandledEdit, saveHandledEdit, reopen, openInPlan, renderTray, toggleTray, showAllTray, trayPlace };
   // My Day's plan surfaces refresh on every authoritative plan change; the tray's
   // day labels and Tomorrow availability depend on that same state.
   globalThis.refreshBrainDumpTray = renderTray;
@@ -744,10 +1088,11 @@ if (typeof window !== 'undefined') {
   globalThis.refreshBrainDumpSurfaces = (id, record) => {
     if (id) maybeReconcile(id, record);
     else settleAllOutstandingClaims(); // a (re)bind: the account's cache just became active
-    if (document.getElementById('view-braindump')?.classList.contains('active')) render();
+    if (document.getElementById('view-braindump')?.classList.contains('active')) render({ anchored: true });
     else renderTray(); // the tray is on My Day: a remote change or account switch must reach it too
   };
   window.addEventListener('online', () => globalThis.refreshBrainDumpSurfaces());
+  window.addEventListener('offline', () => { if (document.getElementById('view-braindump')?.classList.contains('active')) render({ anchored: true }); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') globalThis.refreshBrainDumpSurfaces();
   });

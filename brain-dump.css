@@ -1,0 +1,141 @@
+/* brain-dump.css
+   TASK-108 — the Brain Dump view (#view-braindump), rendered by brain-dump-ui.js.
+   Every selector is scoped to the view (.bd-*). Colours, radii and fonts are the
+   app's tokens (style.css); sizes are in rem so the reader's text size is respected.
+   The My Day tray has its own file (brain-dump-tray.css). */
+
+#view-braindump {
+  /* Quiet text that still reads at 4.5:1 on every surface here (--muted does not). */
+  --bd-quiet: color-mix(in srgb, var(--text) 66%, var(--bg));
+  --bd-line: var(--border2);
+  font-family: var(--ui);
+  /* brain-dump-ui.js keeps the reading position itself on a sync update. */
+  overflow-anchor: none;
+}
+#view-braindump [hidden] { display: none; }
+#view-braindump :is(p, h2, h3, ul) { margin: 0; padding: 0; }
+#view-braindump :is(button, input, [data-bd-row]) { scroll-margin: 16px 0 calc(96px + var(--safe-bottom) + var(--status-dock-h, 0px)); }
+
+.bd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Title and capture ── */
+.bd-title { font: 700 1.625rem/1.2 var(--head); letter-spacing: -.01em; }
+.bd-sub { font-size: .9375rem; line-height: 1.45; color: var(--bd-quiet); }
+#view-braindump .bd-sub { margin-top: 4px; }
+.bd-title:focus, .bd-heading:focus { outline: none; }
+.bd-capture {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; margin-top: 18px; padding: 5px;
+  background: var(--bg2); border: 1px solid var(--border3); border-radius: var(--r);
+  transition: border-color .15s ease;
+}
+.bd-capture:focus-within { border-color: var(--deep); box-shadow: 0 0 0 1px var(--deep); }
+.bd-capture input {
+  flex: 1 1 10rem; min-width: 0; min-height: 44px; padding: 8px 10px; background: none; border: 0; outline: none;
+  color: var(--text); font: 400 1rem/1.4 var(--ui);
+}
+/* Capped by the screen width, so the hint is not cut off at 200% text on a 320 px phone. */
+.bd-capture input::placeholder { color: var(--bd-quiet); opacity: 1; font-size: min(1rem, 7.8vw); }
+
+/* ── Buttons ── */
+.bd-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px;
+  padding: 8px 14px; border: 1px solid var(--bd-line); border-radius: 10px; background: var(--bg4); color: var(--text);
+  font: 600 .875rem/1.25 var(--ui); cursor: pointer; transition: background .15s ease, border-color .15s ease;
+}
+.bd-btn:hover { border-color: var(--border3); background: color-mix(in srgb, var(--text) 9%, var(--bg4)); }
+.bd-btn:active { transform: scale(.97); }
+.bd-primary { padding-inline: 18px; background: var(--deep); border-color: var(--deep); color: var(--bg); font-weight: 700; }
+.bd-primary:hover { background: color-mix(in srgb, var(--deep) 72%, white); border-color: transparent; }
+.bd-quiet { background: none; border-color: transparent; color: var(--bd-quiet); }
+.bd-quiet:hover { background: var(--bg3); color: var(--text); border-color: transparent; }
+.bd-icon { padding: 0; background: none; border-color: transparent; color: var(--bd-quiet); }
+.bd-icon svg { width: 20px; height: 20px; fill: currentColor; }
+.bd-icon:hover, .bd-icon[aria-expanded="true"] { background: var(--bg4); color: var(--text); border-color: transparent; }
+#view-braindump :is(button, .bd-field input):focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }
+
+/* ── Sections ── */
+.bd-section { margin-top: 28px; }
+.bd-heading { display: flex; align-items: center; gap: 8px; font: 700 1rem/1.3 var(--head); }
+#view-braindump .bd-heading { margin: 0 2px 10px; }
+.bd-count { color: var(--bd-quiet); font: 500 .9375rem/1.3 var(--ui); font-variant-numeric: tabular-nums; }
+.bd-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bd-group); }
+[data-bd-section="new"] { --bd-group: var(--deep); }
+[data-bd-section="do-first"], [data-bd-group="do-first"] { --bd-group: var(--distraction); }
+[data-bd-section="schedule"], [data-bd-group="schedule"] { --bd-group: var(--admin); }
+[data-bd-section="delegate-candidate"], [data-bd-group="delegate-candidate"] { --bd-group: var(--shallow); }
+[data-bd-section="archive-candidate"], [data-bd-group="archive-candidate"] { --bd-group: var(--away); }
+
+.bd-card { list-style: none; background: var(--bg2); border: 1px solid var(--bd-line); border-radius: var(--r); overflow: hidden; overflow: clip; }
+.bd-row + .bd-row { border-top: 1px solid var(--bd-line); }
+.bd-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 60px; padding: 7px 8px 7px 14px; }
+.bd-body { flex: 1 1 9rem; min-width: 0; padding: 5px 0; }
+.bd-text {
+  font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+/* The whole text shows once the row is open, and always under Handled. */
+.bd-row-open .bd-text, .bd-handled .bd-text { display: block; }
+#view-braindump .bd-meta { margin-top: 2px; font-size: .8125rem; line-height: 1.45; color: var(--bd-quiet); overflow-wrap: anywhere; }
+.bd-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.bd-row-open .bd-main { align-items: flex-start; }
+.bd-row-open.bd-row-long .bd-body { flex-basis: 100%; }
+.bd-panel { padding: 0 14px 14px; }
+#view-braindump .bd-show-all { width: 100%; margin-top: 6px; }
+
+/* ── New: the open item and its four choices ── */
+[data-bd-section="new"] .bd-row-open { background: var(--deep-dim2); }
+[data-bd-section="new"] .bd-row-open .bd-main { min-height: 0; padding: 10px 14px 8px; }
+[data-bd-section="new"] .bd-row-open .bd-text { font-size: 1rem; font-weight: 600; }
+.bd-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(max(7.5rem, 34%), 100%), 1fr)); gap: 8px; } /* two columns, or one for large text */
+@media (min-width: 1000px) { .bd-choices { grid-template-columns: repeat(4, 1fr); } }
+.bd-choice {
+  position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 62px; padding: 9px 10px 9px 15px; overflow: hidden; text-align: left; cursor: pointer;
+  background: var(--bg3); border: 1px solid var(--bd-line); border-radius: 10px; color: var(--text); font-family: var(--ui);
+  transition: background .15s ease, border-color .15s ease;
+}
+.bd-choice::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--bd-group); }
+.bd-choice:hover { background: var(--bg4); border-color: var(--border3); }
+.bd-choice:active { transform: scale(.98); }
+.bd-choice-name { display: block; font-size: .9375rem; font-weight: 600; line-height: 1.35; }
+.bd-choice-hint { display: block; margin-top: 1px; font-size: .8125rem; line-height: 1.35; color: var(--bd-quiet); }
+
+/* ── More, Pick a day, Hand off, Edit ── */
+.bd-more-row { display: flex; flex-wrap: wrap; gap: 8px; }
+#view-braindump .bd-more-label { margin: 12px 0 6px; font-size: .8125rem; color: var(--bd-quiet); }
+.bd-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr)); gap: 12px 8px; }
+.bd-field { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-width: 0; }
+.bd-field > span { font-size: .8125rem; line-height: 1.35; color: var(--bd-quiet); }
+.bd-field input {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; background: var(--bg3); border: 1px solid var(--border3);
+  border-radius: 10px; color: var(--text); font: 400 1rem/1.4 var(--ui); color-scheme: dark; appearance: none;
+}
+.bd-field-date, .bd-field-wide, .bd-form-actions { grid-column: 1 / -1; }
+.bd-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (min-width: 600px) { .bd-field-date { grid-column: auto; } }
+
+/* ── Handled ── */
+.bd-handled { background: var(--bg2); border: 1px solid var(--bd-line); border-radius: var(--r); overflow: hidden; overflow: clip; }
+.bd-handled-head button {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 18px 8px 14px;
+  background: none; border: 0; color: var(--text); font: 600 .9375rem/1.3 var(--ui); text-align: left; cursor: pointer;
+}
+.bd-handled-head button:hover { background: var(--bg3); }
+#view-braindump .bd-handled-head button:focus-visible { outline-offset: -3px; border-radius: var(--r); }
+.bd-chevron { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--bd-quiet); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s ease; }
+[aria-expanded="true"] > .bd-chevron { transform: rotate(180deg); }
+.bd-handled .bd-card { background: none; border: 0; border-top: 1px solid var(--bd-line); border-radius: 0; }
+.bd-handled .bd-text { color: color-mix(in srgb, var(--text) 82%, var(--bg)); }
+#view-braindump .bd-list-note { padding: 10px 14px 14px; font-size: .8125rem; color: var(--bd-quiet); }
+
+/* ── Messages ── */
+#view-braindump .bd-offline { margin-top: 10px; padding: 10px 14px; border-radius: 10px; background: var(--admin-dim); font-size: .875rem; line-height: 1.45; }
+.bd-empty { margin-top: 18px; font-size: .9375rem; line-height: 1.5; color: var(--bd-quiet); }
+#view-braindump .bd-empty:not(.bd-empty-big) { margin-inline: 2px; }
+.bd-empty-big { margin-top: 24px; padding: 28px 20px; text-align: center; border: 1px dashed var(--border3); border-radius: var(--r); }
+#view-braindump .bd-empty-big p { max-width: 42ch; margin-inline: auto; }
+#view-braindump .bd-empty-title { margin-bottom: 4px; font: 700 1.0625rem/1.35 var(--head); color: var(--text); }
+
+@media (prefers-reduced-motion: reduce) {
+  #view-braindump * { transition: none; }
+  #view-braindump button:active { transform: none; }
+}

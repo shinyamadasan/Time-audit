@@ -490,7 +490,7 @@ test('F1. Today: expand + Today = 2 taps on My Day; bdp1|<id> lands in items(cur
 // F2 — Tomorrow (owner refinement 2)
 // ═══════════════════════════════════════════════════════════════════════
 
-test('F2. Tomorrow: 2 taps put bdp1|<id> on next(current()) only; label date = that target\'s date; next-day timeline and Recently handled agree', async ({ page }) => {
+test('F2. Tomorrow: 2 taps put bdp1|<id> on next(current()) only; label date = that target\'s date; next-day timeline and Handled agree', async ({ page }) => {
   await openApp(page, { now: at('2026-10-01', '09:00') });
   const [id] = await seed(page, [{ text: 'Renew passport', important: true, urgent: false }]);
   await expand(page); // tap 1
@@ -523,6 +523,7 @@ test('F2. Tomorrow: 2 taps put bdp1|<id> on next(current()) only; label date = t
   await expect(page.locator('#timeline-anytime')).toContainText('Renew passport');
 
   await page.evaluate(() => showView('braindump'));
+  await page.locator('#bd-h-handled').click();
   await expect(page.locator(`[data-bd-handled="${id}"]`)).toContainText('Scheduled · Fri, Oct 2');
 });
 
@@ -665,18 +666,18 @@ test('F4. 150 triaged + 12 untriaged: 5 rows + "Show all (150)", 3 preview rows,
   await page.locator('#bd-plan-tray button', { hasText: 'Show all (150)' }).click();
   await expect(page.locator('#bd-plan-tray .bdt-row')).toHaveCount(150);
   const chips = await page.locator('#bd-plan-tray .bdt-chip').allTextContents();
-  const order = ['Do first', 'Schedule', 'Delegate?', 'Archive?'];
+  const order = ['Do first', 'Plan it', 'Hand off', 'Maybe later'];
   expect(chips.map(c => order.indexOf(c))).toEqual(chips.map(c => order.indexOf(c)).slice().sort((a, b) => a - b));
   // No nested scroll container.
   const scrollers = await page.evaluate(() => [...document.querySelectorAll('#bd-plan-tray *')].filter(el => ['auto', 'scroll'].includes(getComputedStyle(el).overflowY)).length);
   expect(scrollers).toBe(0);
 
   // The untriaged link opens the Brain Dump view; the tray has no triage controls.
-  await expect(page.locator('#bd-plan-tray [onclick*="setTriageAnswer"], #bd-plan-tray [onclick*="saveTriage"]')).toHaveCount(0);
+  await expect(page.locator('#bd-plan-tray [onclick*="sortInto"], #bd-plan-tray [onclick*="openNew"]')).toHaveCount(0);
   await expect(page.locator('#bd-plan-tray .bdt-untriaged button')).toHaveText('12 to triage');
   await page.locator('#bd-plan-tray .bdt-untriaged button').click();
   await expect(page.locator('#view-braindump')).toHaveClass(/active/);
-  await expect(page.locator('#bd-root')).toContainText('To triage (12)');
+  await expect(page.locator('#bd-root [data-bd-section="new"] h3')).toContainText('New 12');
 });
 
 test('expanded/collapsed is remembered on this device across a reload', async ({ page }) => {
