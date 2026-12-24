@@ -7890,3 +7890,26 @@ known limits of the logged time (not changed here):
   The spec case "leaving the browser ends the site..." has two separate entries only because it also sends an idle event. Without one, they join.
 tests: see TEST_REPORT.md "TASK-100 round 2". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (logged time).
+
+## TASK-106 · 2026-12-24 · Small known bugs from the reviews of TASK-100 to 103 (built by Claude, claude2)
+base: 56445db on main 3f0160b.
+logged time (index.html, Long Timer):
+  - 103-7: past 4 h, a Stop on this device that would be refused keeps the prompt and the chosen end, and says what to do. A ping still being sent gets
+    the same short wait as an ordinary Stop. The same for "It is right as it is" and "Yes, save nothing".
+  - 103-1, 103-3: the check-in does not open while a Stop would be refused, nor over the recovery prompt, the sleep reminder or the sleep setup.
+  - 103-5: "Use <time>" keeps its exact moment until the day or time is edited (clocks going back).
+  - 103-6: in PC Time the end step says until when time is already saved, and to edit that entry if it ended before then.
+  - 103-2: a unit test finds every staged accounting command and requires it to be under the 4-hour question or on a short list of exceptions.
+  - 103 display: after a save with an earlier end, the total on this device starts where the timer went on. Device-local and display only: the session,
+    its start, entries and sync are unchanged. Undo shows the whole session again.
+other:
+  - 102-1, 101-5 (learning-finish-ui.js): keys stay in the sheet in the moment before it reopens; a button that gets the keyboard back is scrolled into view
+    only when the browser shows a keyboard focus ring.
+  - 100-1 (browser-extension/background.js): an idle answer that takes more than 5 seconds counts as "not there". Manifest version unchanged (1.2).
+  - 101-1, 101-2, 101-4 (index.html styles): on very low, wide screens Skip break stands beside Hide and Exit; in a regular run the short message stands at
+    the top; no sideways scroll, and a smaller clock below 360 px.
+  - Focus music (focus-mode.js): after every file failed once in a row, one new try after 30 seconds, not without end.
+  - ci.yml: a failed Android build keeps gradle.log.txt for 14 days. Counts 905 and 1329, web and bundle pins. `?v=` 20261224-task106.
+unchanged: at or under 4 hours; entry schema, sync, pending-writes.js, extension sending, rules, Functions, Worker.
+tests: see TEST_REPORT.md "TASK-106". Nothing merged or deployed.
+→ status `review`; suggested gate `approved` (timer state).

@@ -5711,7 +5711,7 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   Then an independent recheck. Gate after that: `approved`, owner merge.
   Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 ### TASK-106 - Small known bugs from the reviews of TASK-100 to 103
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-106 (owner decision 2026-12-24 UTC: after the release only bug fixes; known small bugs may be fixed and reviewed, then held).
 priority: P2
@@ -5722,19 +5722,24 @@ context:
 files:
   index.html; focus-mode.js; learning-finish-ui.js; browser-extension/background.js; www/ copies; tests; .github/workflows/ci.yml;
   CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (status).
-acceptance:
-  - [ ] 103-1: offline with a ping waiting, the long-timer check-in does not reopen by itself while a Stop would be refused.
-  - [ ] 103-2: a test fails when a command that logs the running block is not covered by the 4-hour question.
-  - [ ] 103-3: the check-in never opens over the recovery prompt, the sleep reminder or the sleep setup; it opens when they close.
-  - [ ] 103-5: when clocks go back, "Use <time>" saves the exact moment it offers, not the first of the two equal clock times.
-  - [ ] 103-6: in PC Time, "No, it ended earlier" says that the time already saved is corrected by editing the entry.
-  - [ ] 103 display: after a quick log or past block with an earlier end, the main timer total no longer shows the whole old span.
-  - [ ] 102-1: Escapes in the moment before the sheet reopens never reach the page behind it.
-  - [ ] 101-1: the Break clock is visible without scrolling at 568x320, with Skip break, Hide and Exit still clear of the notice.
-  - [ ] 101-2: the short "Accounting retained" message does not cover the notice's buttons in a regular Focus run.
-  - [ ] 101-4: no sideways scroll at 320 px.
-  - [ ] 100-1: an idle-state answer that does not come within a few seconds counts as "not there" and cannot stop the queue.
-  - [ ] CI keeps the Gradle log when the Android build fails.
+acceptance (ticks are the builder's, for the reviewer to check; the last one stays open here, its result is in the evidence file):
+  - [x] 103-1: offline with a ping waiting, the long-timer check-in does not reopen by itself while a Stop would be refused.
+  - [x] 103-2: a test fails when a command that logs the running block is not covered by the 4-hour question.
+  - [x] 103-3: the check-in never opens over the recovery prompt, the sleep reminder or the sleep setup; it opens when they close.
+  - [x] 103-5: when clocks go back, "Use <time>" saves the exact moment it offers, not the first of the two equal clock times.
+  - [x] 103-6: in PC Time, "No, it ended earlier" says that the time already saved is corrected by editing the entry.
+  - [x] 103 display: after a quick log or past block with an earlier end, the main timer total no longer shows the whole old span.
+  - [x] 102-1: Escapes in the moment before the sheet reopens never reach the page behind it.
+  - [x] 101-1: the Break clock is visible without scrolling at 568x320, with Skip break, Hide and Exit still clear of the notice.
+  - [x] 101-2: the short "Accounting retained" message does not cover the notice's buttons in a regular Focus run.
+  - [x] 101-4: no sideways scroll at 320 px.
+  - [x] 100-1: an idle-state answer that does not come within a few seconds counts as "not there" and cannot stop the queue.
+  - [x] 103-7 (added 2026-12-24 with the build order): with a ping waiting offline, a refused Stop past 4 h keeps the chosen end and says what to do;
+        the "offline: the chosen end" case is steady and no weaker.
+  - [x] 101-5 (added): when Focus ends elsewhere while the reflection sheet is open, the focused task button comes into view, for keyboard users only.
+  - [x] 101-6 (added): the learning cases that measure the Break close the reflection sheet first.
+  - [x] Focus music (added): when no music file loads, Focus pauses before it looks again.
+  - [x] CI keeps the Gradle log when the Android build fails.
   - [ ] Each fix has a test that fails before it; npm test; pins and counts; hosted CI 16/16; screenshots for the visible ones.
 constraints:
   - Fixes only: no new option, wording beyond the items above, or refactoring. An item that needs a larger change is left out and reported.

@@ -6477,3 +6477,20 @@ evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/round2/
   because the TASK-102 reflection sheet opens over the Break when a learning run ends (intended). Both task branches passed alone.
 - Test-only change: these cases first check that the sheet opens, close it with "Not now", check that the keyboard is back in Focus, then run every
   original check unchanged. 5 of 5 pass locally. No app file changed; web, bundle and rules pins are the same.
+
+## TASK-106 · 2026-12-24 · Small known bugs from the reviews of TASK-100 to 103 (tested by Claude, claude2, the builder)
+hosted: CI run and result, and the full local runs, in the evidence file, because the run is on this commit.
+red before, on the files of 3f0160b:
+- tests/accounting-long-timer.spec.js: 14 of the 15 new or extended cases fail. The one that passes is a control (the total after "It is right as it is").
+- tests/focus-my-day-controls.spec.js: 13 of the 14 new cases fail. The one that passes is a control (after a click the page does not move).
+- tests/learning-finish.spec.js: the new case fails. npm-test-wiring.test.js: the Gradle log test fails.
+- time-truth-idle.test.js: the new test fails with the old background.js. accounting-wall-observation.test.js: the new test fails when a command gets an unlisted name.
+tests changed without weakening: "offline: the chosen end" holds back the page's own ping, which raced with the press (new cases
+  cover the other order, ping first; every check is kept); one Esc/Cancel case checks that the prompt is
+  gone directly after Escape; the size and zoom cases of a learning run first close the reflection sheet.
+failures met: the Esc/Cancel case failed once in a full run and once in six repeats (3f0160b: 0 of 6). After a cancelled Stop past the limit the check-in may
+  open within 5 seconds, and the case then counted that second prompt. Nothing on main prevents this either, but there it was not seen to fail.
+screenshots looked at by the builder: refused Stop at 180 px and PC Time end step, Break clock at 568x320, short message at 360x640 and 568x320.
+untested: a real phone and its status bar, the Android app, real Chrome with a hung idle answer, a real failed Android build, a screen reader, 200% text on a
+  very low, wide screen (Skip break could then meet Hide).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task106/BUILD_EVIDENCE.md
