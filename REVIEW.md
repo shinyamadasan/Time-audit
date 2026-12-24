@@ -3944,3 +3944,44 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r2/` (r1 to r
 Real accounts and live data, real phones, the installed Android app, Safari, Firefox, screen readers. The full browser suite was not rerun here; that is the CI run.
 
 **Gate:** both tasks are on one branch, so nothing is merged until TASK-113 passes its recheck; then `approved` for both, held for the owner's merge. The recheck needs only this must-fix and a regression run. Nothing was pushed, merged or deployed.
+
+## TASK-113 round 3 — `approved`, held · TASK-112 round 3 — `approved`, held (2026-12-24, head bb1432e)
+Independent recheck by one Claude account; the other built it. `git diff a121d7d bb1432e`, own worktree. Two-device checks: real pages of this branch, of round 2 (a121d7d) and of live main a5634ee, real Firebase SDK, real rules, local emulator.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r3/` (f1, r1 to r7, p1, p2, p4b with results, specs-*, static, npm-test).
+**No must-fix. The must-fix of round 2 is corrected: a text saved on another device is not replaced before the message was given, in any case tried.**
+
+### Should-fix (not blocking, for a later small task)
+- **The message can pass unseen.** It stays 2.2 seconds and counts as shown even when nobody can see it. `weeklyFormToSave`, index.html:14554.
+  - Leaving a review field by locking the phone or opening another app shows it at that moment. Back in the app, typing on replaces the other text (r5 K; the browser's hidden state was simulated).
+  - Going from a held review field straight to "Save plan": "Plan saved" takes its place at once (r5 L).
+  - Until the user types on, "not all saved" stays beside the save time, and the other text is in History. Round 2 did the same. Main replaces the text at once, with no message at all (r5 K-main), so this is better than main.
+  - Idea: count it as shown only while the page is visible, and do not let "Plan saved" cover it.
+
+### Nits
+- The other device empties the field while this one is held: the message still says its text is in History, and the user has to change a letter before the own text is saved (r5 D). Nothing is lost.
+- The week changes at midnight while a field is held and the form is open: the first save in the new week says "Not saved", although nothing is in the way (r5 J). Last week's text of the other device stays.
+- Emptying a field after the message and opening Trends again puts the other text in, with the cursor at its end; letters typed next are added to it (r5 G). Nothing is lost, and the form is not redrawn while someone types: only opening Trends or an account change draws it.
+- Nits of rounds 1 and 2 that the CHANGELOG lists as open are still open.
+
+### Old limit, also on main
+- Both devices change the same field and one has no signal: the save that reaches the server last wins, also over a newer text (r5 C).
+- Words typed before Sunday midnight and saved after it, with the form still open, go to the new week (r5 J; round 1 listed the same for main, T13).
+
+### Verified
+- **States, random:** 6,000 random walks (about 63,000 saves) through the real form code, both forms, all 8 fields, two week names, texts and deletes from another device, with an own judge that does not read the builder's states: 0 texts replaced before they were shown or without typing afterwards,
+  0 typed words taken away, 0 users stuck, old-name records never changed. The same walks find the fault in the round 2 code in all four set-ups. Empty right-name records that bring back the old-name text are known limit 3 and were left out of the judgement.
+- **States, two real devices:** the round 2 repros (now all correct, also with an old-version phone); a newer text between message and save, twice; typing without signal, then reconnect; two fields held at once; other text emptied, or the whole week deleted; slow server answer with a change in between;
+  account switch while held, told and typed; week change with the form open; old-version phone writing under 2027-W00. No page error, nothing crosses accounts.
+- **Giving way:** own words removed or put back bring the other text into the field, and no old or empty value is saved over it. Emptying or replacing on purpose afterwards works.
+- **Earlier probes repeated:** p1, p4b and r1 give the results of round 2 (clock values aside), p2 too (one loop counter differs), r2 differs only in the five corrected cases, r4 only in the numbers of the History card.
+  One click case in p4b (apostrophe and backslash) stops on an error of the probe itself, as it did in round 2, so it proves nothing.
+- **TASK-112:** marker in all three numbers, and in the older `distMin`: 0 runs at start and in every tab and window (main 83 at start). Escaped once; ordinary text is not double-escaped.
+- **DECISIONS #78:** the save rule and limits 6 and 7 match what was measured (r1 C, r2 R7).
+- **Tests:** npm test 3,119 passed, 1 skipped, 0 failed. New specs 67 of 67. On the round 2 code 29 of the new cases fail and the 2 the builder named pass (the 2 reload cases were not rerun there). device-local-account-isolation and analytics-truth 41 passed, 3 failed, all three in ci-known-failures.json, which equals main.
+  One test line changed: the marker now also fills the three numbers. Nothing weakened.
+- **Release data:** pins recomputed and equal; count 1442 = 1410 + 32; www/ equal; rules, functions and workers equal main; lint 0 errors. Hosted CI 51643358760 read back: 16/16 on bb1432e.
+
+### Not verified
+Real accounts and live data, real phones (including what a phone does with the message when it is locked), the installed Android app, Safari, Firefox, screen readers. The full browser suite was not rerun here; that is the CI run.
+
+**Gate: `approved` for both (red zone: stored keys and sync), held for the owner's merge.** Main is still a5634ee. Live main starts hiding the texts on 2026-12-25. Nothing was pushed, merged or deployed.
