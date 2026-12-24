@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-102 - Finish a learning session: reflection, evidence and Done or Continue (L4a)
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-102, milestone L4 of the learning plan the owner approved 2026-12-11. The four defaults below are the
   orchestrator's proposals; the owner confirms or changes them before the merge.
@@ -5584,10 +5584,10 @@ rework (review 2026-12-23, REVIEW.md "TASK-102 review"):
   - [x] Default 3 is on now: nit 2, with a test of both positions.
   - [x] Nits 3 to 7.
 rework 2 (review 2026-12-23, REVIEW.md "TASK-102 review, round 2"):
-  - [ ] Must fix: with no room to keep the text, a second Escape never closes the sheet after the owner answers Cancel. Test it in the form
+  - [x] Must fix: with no room to keep the text, a second Escape never closes the sheet after the owner answers Cancel. Test it in the form
         and while sending.
-  - [ ] Nits 1 to 3: fix them, or name them as known limits in DECISIONS 71.
-before the merge: the owner confirms default 3 (Done also writes to Life history). Told, not yet confirmed.
+  - [x] Nit 1: test added. Nit 2: honest wording, and known limit 6. Nit 3: known limit 7 (DECISIONS 71).
+default 3 (Done also writes the step to Life history): confirmed by the owner on 2026-12-24 (UTC). This is not a merge approval.
 
 <!-- Paste new tasks above this line. -->
 

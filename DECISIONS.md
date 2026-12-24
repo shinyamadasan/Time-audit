@@ -2016,7 +2016,7 @@ writes it: once, final, `{ gaps, difficulties?, evidence?, summary?, recordedAt,
   in the form, while it is being sent, and after a refusal.
 - **Many long objectives.** If their labels alone pass the 14 KB limit (non-Latin text), the labels are shortened further. What the owner typed never is.
 
-**Four defaults, not yet confirmed by the owner** (proposed by the orchestrator; default 3 changed after the review). Each is one switch in `LEARNING_FINISH_DEFAULTS` (`learning-finish-ui.js`):
+**Four defaults** (proposed by the orchestrator; default 3 changed after the review). The owner confirmed default 3 on 2026-12-24 (UTC); defaults 1, 2 and 4 are not confirmed yet. Each is one switch in `LEARNING_FINISH_DEFAULTS` (`learning-finish-ui.js`):
 1. `opensAfterRun: true`: the sheet opens when the run reaches its end, or from "Finish session" on the row. Never on Exit.
 2. `canSkip: true`: "Not now" and Esc close it. The row says "Reflection waiting" and the step stays open.
 3. `recordsStepHistory: true`: Done also writes the existing `plan_step_completed` event, the one a tick in Learning Plans writes: same fields, same key, so it exists once
@@ -2033,3 +2033,9 @@ writes it: once, final, `{ gaps, difficulties?, evidence?, summary?, recordedAt,
 3. The run's end opens the sheet even if an earlier part is still marked as current.
 4. Clearing the browser data deletes text that is not recorded yet. So does an account change while the device has no room to keep it.
 5. The event has the time of the tick. A reflection written offline and recorded the next day closes that day's routine, not the earlier one.
+6. If the device has no room even for the small note that the event is still to be written, that note is only in memory. The message then says to leave the app open;
+   a reload loses it. The step stays done, but Life history never gets the event.
+7. If both devices press Done at the same moment with the same content (for example nothing typed), each writes the event in its own Life history. The key is the same,
+   so each device has it once. With different text only the first device writes it.
+8. With no room to keep the text, repeated Escapes make the sheet close and come back at once after "Cancel": a browser lets a page stop Escape only once or twice in a row.
+   Text, caret and scroll position stay; a screen reader may announce the sheet again.

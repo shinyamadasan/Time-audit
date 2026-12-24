@@ -689,9 +689,13 @@ test('no room and refused: Escape again and again keeps the text on screen; the 
   await page.evaluate(() => { LearningSync.recordOutcome = () => new Promise(resolve => { window.__answer = resolve; }); });
   await sheet(page).getByRole('button', { name: /^Done/ }).click();
   await escapes(page, 1, asked, LOSE_SENDING);
-  // The second Escape closes the dialog; the account refuses in the moment before the sheet is back.
-  await page.evaluate(() => { const el = document.getElementById('learning-finish'); el.addEventListener('cancel', () => { window.__answer({ status: 'exists' }); }, { once: true }); });
-  await page.keyboard.press('Escape');
+  // One of the next Escapes closes the dialog (a click before allows one more to be stopped); the account refuses in the moment before the sheet is back.
+  await page.evaluate(() => {
+    const el = document.getElementById('learning-finish');
+    new MutationObserver((_, observer) => { if (!el.open) { observer.disconnect(); window.__closed = true; window.__answer({ status: 'exists' }); } }).observe(el, { attributes: true, attributeFilter: ['open'] });
+  });
+  for (let i = 0; i < 4 && !await page.evaluate(() => window.__closed); i++) { await page.keyboard.press('Escape'); await page.waitForTimeout(200); }
+  expect(await page.evaluate(() => window.__closed), 'the browser closed it').toBe(true);
   await expect(sheet(page).getByRole('heading', { name: 'Your text was not recorded' })).toBeVisible();
   await expect(sheet(page)).toContainText('Precious text');
   asked.length = 0;

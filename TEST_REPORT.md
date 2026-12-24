@@ -6302,3 +6302,20 @@ found by the new tests, then fixed: the sheet did not open after Log past block 
 not run locally: the other browser suites; hosted CI runs them.
 untested: a real phone, a screen reader, real speech, the live account, the real sign-in prompt. Merging with TASK-101.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/
+
+## TASK-102 round 3 · 2026-12-24 · Repeated Escape without room (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,043 tests, 3,042 passed, 1 skipped, 0 failed. Lint 0 errors, 173 warnings. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js, learning-sync.spec.js and learning-my-day-focus.spec.js: 101/101 (42 + 13 + 46). One test was made stricter after that run
+  (the answer that arrives in between) and then passed 3 of 3.
+- Ten new browser cases, without room: four more Escapes with Cancel, then OK, in the form (PC and 360 px), with text, caret, selection and scroll; the same while sending,
+  then recorded when the connection is back; OK while sending; a refusal, also one that arrives while the browser has the sheet closed; Done, Continue, Not now and
+  an account change after Escapes close it for good. With room, one Escape closes it and keeps the text. A close request by the browser (`requestClose()`) acts like Escape.
+- The new cases on the reviewed code (b54c585): 8 of 10 fail, among them the form and sending cases. The two that pass cover OK while sending, and an Escape with room.
+- Unit: the app stops right after the tick is saved, and the next start writes the event once. It fails when the line that keeps `tickedAt` first is removed (nit 1).
+- Mutants killed: that line; focus not restored; scroll not restored; the sheet always comes back; an answer in between treated as not on screen (survived at first,
+  so that test was made stricter).
+not run locally: the other browser suites; hosted CI runs them.
+untested: a real phone and its Back button (only approximated with `requestClose()`), a screen reader, real speech, the live account, merging with TASK-101.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/

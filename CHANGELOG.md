@@ -7758,3 +7758,14 @@ unchanged: entry schema, timer, Focus accounting, sync format, rules, functions,
 decisions: DECISIONS #71 updated. The owner still has to confirm the four defaults.
 tests: see TEST_REPORT.md "TASK-102 round 2". Nothing deployed or merged.
 → status `review`; suggested gate `approved`.
+
+## TASK-102 round 3 · 2026-12-24 · A repeated Escape no longer loses text that has no room (built by Claude, claude1)
+- `learning-finish-ui.js`: a browser lets a page stop Escape only once or twice in a row, then closes the dialog itself, whatever the owner answered. When that happens
+  while the sheet still has something to show, it comes back at once with the text, the keyboard focus, the selection and the scroll position (`comeBack`). In the form, while
+  sending and after a refusal. Every close of our own (Done, Continue, Not now, OK, an account change) still closes it for good. An answer from the account
+  that arrives in that moment is still shown in the sheet.
+- If the device has no room even to remember that the Life history event is still to be written, the message says to leave the app open instead of promising a retry.
+- DECISIONS #71: the owner confirmed default 3 on 2026-12-24 (UTC); known limits 6 to 8 added.
+- ci.yml: wider count 1213, web and bundle pins. Rules unchanged.
+tests: see TEST_REPORT.md "TASK-102 round 3". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.
