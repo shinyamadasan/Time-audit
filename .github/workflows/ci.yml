@@ -258,8 +258,9 @@ env:
   # Was web 60c34adb..., bundle 63c5932a... at 9dc2139 (D:/t/pins.mjs). Rules unchanged.
   # TASK-109 with TASK-112 and TASK-113 on main a5634ee: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-weeks. Rules unchanged.
   # With TASK-113 round 3 (bb1432e): index.html only, root and www/; token unchanged (never shipped). Was web 62d429f7..., bundle e7ec3ba7... at a359d1d. Rules unchanged.
-  RELEASE_WEB_TREE: 80ea5cf1213c06eb97a9ea76964c1661a71837bd2861f912620b2638fb5b60d2
-  RELEASE_BUNDLE_TREE: c993aa2003d7a791e763ec3f242f0112682cde2de9ba7c8a6a1335bbb6d9085f
+  # Review fixes of the combined tabs: index.html, tabs.css, storage.js (a comment), root and www/; token unchanged (never shipped). Was web 80ea5cf1..., bundle c993aa20... at 6fcd830. Rules unchanged.
+  RELEASE_WEB_TREE: c9e674ff2435120296d419e8c55c1e2cda377be74071f65a5d18dfd882066f8c
+  RELEASE_BUNDLE_TREE: 3f64b6a4c2b9ec5a93c44ba1b871eb921463cd99a676e7d8f3a13d87e1396ad8
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
