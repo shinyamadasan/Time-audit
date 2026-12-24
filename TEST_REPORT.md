@@ -6799,3 +6799,14 @@ browser specs of the three tasks: tabs-look 31, week-names 62, my-day-saved-text
 looked at: Month and Week at 700 to 1280 px, 175% and 200% text.
 untested: a real account, live Firebase, a real phone or tablet, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked in the tests).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/round4/
+
+## TASK-107 with the five tabs, second merge · 2026-12-24 (tested by Claude, who merged)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+local, on 0f78e7e: npm test chain 116 commands, 3,170 tests, 3,169 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser: planning-numbers 21, tabs-look 31, week-names 62, my-day-saved-text 6, start-saved-text 2, partner sharing and the storage-full message 53 (7 files), life and
+  cross-domain neighbours 32 (3 files): 207 of 207 pass.
+Month range: in tabs-look, at 700, 768, 820, 900 and 1280 px with 100%, 175% and 200% text, 12 months and 53 weeks each: nothing off the screen or cut off.
+adapted tests: none in this merge.
+not repeated locally: the full-storage and two-device probes, the renders, and the Brain Dump, plan, Career and Learning specs. They ran on the first merge; the specs also run in CI.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/

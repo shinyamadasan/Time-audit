@@ -8240,3 +8240,11 @@ changed:
 left open, from the review: a press on another, lower saved week is lost while a held week opens above it (a second press works); the message does not grow with the text size
   (old, also on main); the nits and should-fix of the TASK-109 and TASK-113 reviews that were open before.
 files: tabs.css, index.html, storage.js, www/ copies, tests/tabs-look.spec.js, tests/week-names.spec.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md. Token unchanged (never shipped).
+
+## TASK-107 with the five tabs, second merge · 2026-12-24 · The Month range and saved week fixes, and main b9aba54 (merged by Claude)
+base: e5b8378, approved in 3578f8f (REVIEW.md only), merged with 2850683 (the tabs version with its review fixes and main b9aba54).
+conflicts: none in app code. ci.yml (comments of both sides, one count, new pins), CHANGELOG, REVIEW and TEST_REPORT keep both sides.
+code: the change of 2850683 to index.html, storage.js, tabs.css and their www/ copies came in line for line; nothing else changed.
+token: 20261224-tabs-streak stays for the whole group (never shipped). The tabs version ships first with 20261224-tabs-weeks, which is on the retired list.
+statuses: as on each side; TASK-112 and TASK-113 are `done`, from main.
+count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deployed.
