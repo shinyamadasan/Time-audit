@@ -3944,3 +3944,9 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r2/` (r1 to r
 Real accounts and live data, real phones, the installed Android app, Safari, Firefox, screen readers. The full browser suite was not rerun here; that is the CI run.
 
 **Gate:** both tasks are on one branch, so nothing is merged until TASK-113 passes its recheck; then `approved` for both, held for the owner's merge. The recheck needs only this must-fix and a regression run. Nothing was pushed, merged or deployed.
+
+## TASK-109 with TASK-112 and TASK-113, combined — review in progress (2026-12-24, head 6fcd830)
+Interim notes, replaced by the verdict below when the review ends. Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined/`.
+- Done: hand resolutions read against both parents; npm test 3,119 passed, 1 skipped, 0 failed; pins, counts, token, www/, lint and hosted CI 51650385615 (16/16) confirmed; device probes r1, r2, r3, r5, p1, p2 save the same as the approved round 3.
+- Found (should-fix): a saved week the user opened and closed earlier in the session stays shut when the message or the "another version" note sends them there (`tabRestoreFolds`, index.html:12558, wins over the `open` rule at index.html:14471).
+- Open: numbers, start-up markup, rendered pages, browser specs.
