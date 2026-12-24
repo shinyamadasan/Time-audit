@@ -117,6 +117,7 @@ test('sync keeps the newest review and the newest plan of a week, each on its ow
   assert.equal(merge(undefined, review('theirs', 1)).overall, 'theirs');
   const local = { ...review('mine', 5), ...plan('p', 5) };
   assert.equal(mergeWeeklyRecord(local, { ...review('older', 1), ...plan('older', 1) }), local, 'nothing newer: the same record');
+  assert.equal(merge(review('mine', 5), { plan: { p1: 'no save time' } }).plan.p1, 'no save time', 'a plan without a save time still arrives where there is none');
 });
 
 test('focus wallet: a redemption stored under an old name counts once, in its own week, and is not rewritten', () => {
