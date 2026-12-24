@@ -495,6 +495,51 @@ for (const part of ['review', 'plan']) {
   });
 }
 
+// ── Review of the combined tabs ── a week closed earlier in the session opens when a message sends the user there.
+const savedWeek = page => page.locator(`#reflect-history [data-tb-fold="history-${W}"]`);
+const closeWeek = async page => { await savedWeek(page).locator('summary').click(); await expect(savedWeek(page)).not.toHaveAttribute('open'); };
+
+for (const part of ['review', 'plan']) {
+  test(`${part}: a saved week closed before opens with the message, and can be closed again`, async ({ page }) => {
+    const field = Object.keys(FIELDS[part])[0];
+    await openApp(page, NOW[part], { weekly: { [W]: record(part, 'start', NOW[part] - 864e5, field) } });
+    await savedWeek(page).locator('summary').click();
+    await closeWeek(page);
+    await box(page, part, field).fill('Finish');
+    await arrive(page, record(part, 'theirs', NOW[part] - 36e5, field));
+    expect(await save(page, part, field)).toContain(HELD);
+    await readable(page, 'Finish the tax form');
+    // Closed again after the message: it stays closed, also when Trends is opened again.
+    await closeWeek(page);
+    await reopen(page, part);
+    await expect(savedWeek(page)).not.toHaveAttribute('open');
+    if (part === 'review') { // leaving the field shows the message during the press on the week: the press must not shut it again
+      await box(page, part, field).focus();
+      await savedWeek(page).locator('summary').click();
+      await expect(page.locator('#toast')).toContainText(HELD);
+      await readable(page, 'Finish the tax form');
+      await closeWeek(page);
+    }
+    // The next message sends the user there again.
+    expect(await save(page, part, field)).toContain(HELD);
+    await readable(page, 'Finish the tax form');
+    await closeWeek(page);
+  });
+}
+
+test('another version: a saved week closed before opens when the note about it appears, and can be closed again', async ({ page }) => {
+  await openApp(page, DEC(24), { weekly: { [W]: plan('Right name', DEC(23)) } });
+  await savedWeek(page).locator('summary').click();
+  await closeWeek(page);
+  await arrive(page, plan('Old name', DEC(22)), '2027-W00');
+  await reopen(page, 'plan');
+  await expect(page.locator('#weekly-plan-saved')).toContainText('another version is below');
+  await readable(page, 'Old name');
+  await closeWeek(page);
+  await reopen(page, 'plan');
+  await expect(savedWeek(page)).not.toHaveAttribute('open');
+});
+
 test('two names: a field filled elsewhere under the right name is taken in while the old text is on screen', async ({ page }) => {
   const old = plan('Old name', DEC(25));
   await openApp(page, DEC(26), { weekly: { '2027-W00': old } });

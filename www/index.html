@@ -12559,6 +12559,15 @@ function tabRestoreFolds(el) {
     fold.querySelector('summary').addEventListener('click', () => _tabFolds.set(key, !fold.open));
   });
 }
+/** A message sends the user to this saved week: renderReflectHistory, always next, draws it open even if they closed it
+ *  before. The row is made anew, so a press that is under way on it cannot shut it at once. */
+function openSavedWeek(weekKey) {
+  const key = `history-${weekKey}`;
+  if (_tabFolds.get(key) !== false) return;
+  _tabFolds.delete(key);
+  const fold = document.querySelector(`#reflect-history [data-tb-fold="${key}"]`);
+  if (fold) fold._savedHtml = '';
+}
 
 function renderUnloggedHours(el, days) {
   if (!days || !days.length) { el.innerHTML = ''; return; }
@@ -14383,6 +14392,8 @@ function showWeeklySaved(part, weekKey) {
   const [saved, ...others] = weeklyVersions(weekKey, part);
   const badge = document.getElementById(`weekly-${part}-saved`);
   const note = heldWeeklyFields(part).length ? ' · not all saved' : others.length ? ' · another version is below, in Saved reviews and plans' : '';
+  if (note && note !== _weeklyFormShown[part].note) openSavedWeek(weekKey);
+  _weeklyFormShown[part].note = note;
   badge.textContent = saved?.savedAt ? '✓ Saved ' + formatSavedAt(saved.savedAt) + note : '';
   badge.style.display = saved?.savedAt ? 'inline' : 'none';
 }
@@ -14394,7 +14405,10 @@ function weeklyFormToSave(part, weekKey) {
   const held = heldWeeklyFields(part);
   const typed = Object.keys(form).some(field => !held.includes(field) && form[field] !== shown.form[field]);
   held.forEach(field => { form[field] = shown.saved[field]; shown.clash[field] = 'told'; });
-  if (held.length) showToast('Not saved: another device changed this too. Its text is below, in Saved reviews and plans. Change yours to replace it.');
+  if (held.length) {
+    openSavedWeek(weekKey);
+    showToast('Not saved: another device changed this too. Its text is below, in Saved reviews and plans. Change yours to replace it.');
+  }
   if (typed || !(tookIn || held.length)) return form;
   showWeeklySaved(part, weekKey);
   renderReflectHistory();

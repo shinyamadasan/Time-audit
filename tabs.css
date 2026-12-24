@@ -113,8 +113,10 @@
 .tb-range-sub { display: block; font-size: .8125rem; color: var(--tb-quiet); }
 .tb-range .tb-icon svg.tb-i { width: 1.25rem; height: 1.25rem; }
 @media (min-width: 700px) {
-  .tb-when { display: grid; grid-template-columns: 15rem 1fr; align-items: center; gap: 16px; }
-  .tb-range { margin-top: 0; }
+  /* Side by side while both fit; at large text the range takes its own row. */
+  .tb-when { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+  .tb-when > .tb-seg { flex: 1 1 15rem; }
+  .tb-range { flex: 99999 1 16rem; margin-top: 0; }
 }
 /* Seven days in one row; at large text they take more rows instead of being cut off. */
 .tb-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(44px, 2.5rem), 1fr)); margin-top: 8px; }
