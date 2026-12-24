@@ -351,7 +351,7 @@ function renderSkills(signals) {
         const signal = byId.get(skill.id);
         const counts = signal?.counts || {};
         const momentum = signal?.momentum || 'no-evidence';
-        const evidence = Object.entries(DIMENSIONS).filter(([key]) => counts[key]).map(([key, label]) => `${label} ${counts[key]}`).join(' · ');
+        const evidence = Object.entries(DIMENSIONS).filter(([key]) => counts[key]).map(([key, label]) => `${label} ${counts[key]}`.replaceAll(' ', '\u00a0')).join(' · ');
         return `
           <li class="cap-career-item cap-career-item-row">
             <div class="cap-career-item-body">
