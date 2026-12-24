@@ -3,6 +3,7 @@
 //   My Day task form   what kind of activity this is (task / learn / SOP), offered only while none is set
 //   My Day plan row    a readiness chip, what is missing, what to use instead, and Unlink
 //   Focus              the session panel: Learn, Do, Verify, Teach with their time, materials and checks
+//   Finish session     from the row, or when the run reaches its end: the sheet in learning-finish-ui.js (TASK-102)
 //
 // The Focus panel is DERIVED. Focus already persists the plan item it runs (activeFocusPlanItemId); the panel follows
 // item -> learningSessionId -> session. So hiding, reloading and resuming bring it back without any Focus state of its
@@ -15,6 +16,8 @@ import { createLearningSessionRepository } from './learning-session-repository.j
 import { createLearningPlanRepository } from './learning-plan-repository.js';
 import { findNextLearningPlanStep } from './learning-plan-next-action.js';
 import { planItemActivity } from './plan-tomorrow-model.js';
+import { createLearningFinish } from './learning-finish-ui.js';
+import { previousGaps } from './learning-outcome.js';
 
 /** A reachability check older than this no longer counts (TASK-089 review; the owner may change it). */
 export const MATERIAL_CHECK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -127,8 +130,13 @@ export function sessionView({ session, item = {}, plans = [], now = Date.now(), 
   const spentMs = progress?.phase ? loggedInPart(entries, item, progress.resumeAt) : 0;
   const after = phases.slice(at + 1).reduce((sum, phase) => sum + phase.minutes, 0), current = phases[at]?.minutes || 0;
   const left = Math.ceil(Math.max(0, current - spentMs / 60000) + after) || current;
+  const planned = phases.reduce((sum, phase) => sum + phase.minutes, 0), loggedMs = loggedInPart(entries, item, 0);
   return { title, planTitle: stepOfSession(session, plans)?.planTitle || '', readiness, chip: chipOf(readiness), basic, phases, at,
-    resumed: !!progress?.phase, spentMs,
+    resumed: !!progress?.phase, spentMs, loggedMs,
+    // The time of the current part and of every part after it is used up.
+    timeUp: !!progress?.phase && current + after > 0 && spentMs >= (current + after) * 60000,
+    // A session longer than one Focus run (240 minutes) has parts left when a run ends.
+    moreRuns: planned > MAX_FOCUS_MINUTES && loggedMs < planned * 60000 - 1000,
     reasons: readiness.status === 'blocked' ? readinessReasons(readiness).map(([, sentence]) => sentence) : [],
     // Only a missing material has something to use instead: what needs no fresh check, a login or offline copy.
     fallback: readiness.reasons.includes('missing_reachable_material') ? materials.filter(material => material.access !== 'open') : null,
@@ -179,12 +187,18 @@ export function learnChoices({ sessions, plans, now = Date.now(), usedBy = () =>
 
 // ── the app ──────────────────────────────────────────────────────────────────
 
-/* global pomodoroPhase, pomodoroPhaseStartedAt, activeFocusPlanItemId, entries, setAccountLocal, accountLocalKey, Element, localStorage, queueMicrotask, MutationObserver */
+/* global pomodoroPhase, pomodoroPhaseStartedAt, activeFocusPlanItemId, activeFocusLearningPlan, running, currentTaskPlanItemId, entries, setAccountLocal, accountLocalKey, Element, localStorage, queueMicrotask, MutationObserver, setTimeout */
 /** Focus's own state, read only. These are top-level bindings of the classic focus-mode.js script. */
 function focusRun() {
   if (typeof pomodoroPhase === 'undefined' || pomodoroPhase !== 'work' || !activeFocusPlanItemId) return null;
   return { itemId: activeFocusPlanItemId, startedAt: pomodoroPhaseStartedAt };
 }
+/** Focus went from work to its break, so the run reached its planned end. An Exit goes to 'idle'. */
+const focusOnBreak = () => typeof pomodoroPhase !== 'undefined' && pomodoroPhase === 'break';
+/** A run that Learning Plans or a routine started asks its own Done or Continue there (learning-plan-ui.js). */
+const focusAsksItself = () => typeof activeFocusLearningPlan !== 'undefined' && !!activeFocusLearningPlan;
+/** The plan item whose time is running now, in Focus or in the ordinary timer. */
+const itemBeingTimed = () => focusRun()?.itemId ?? (typeof running !== 'undefined' && running && typeof currentTaskPlanItemId !== 'undefined' ? currentTaskPlanItemId : null);
 const loggedEntries = () => (typeof entries === 'undefined' ? [] : entries);
 /** The place in a session that is not on this device (yet): one per account, on this device only. */
 const POSITION_KEY = 'ta3-learning-position';
@@ -197,6 +211,7 @@ const newId = () => `ls_${(globalThis.crypto?.randomUUID?.() || `${Date.now().to
 export function createLearningUi({
   sessions = createLearningSessionRepository(), plans = createLearningPlanRepository(),
   authority = () => globalThis.PlanAuthority, sops = () => globalThis.SopUI, getRun = focusRun, getEntries = loggedEntries, position = devicePosition,
+  onBreak = focusOnBreak, asksItself = focusAsksItself, timedItem = itemBeingTimed, createFinish = createLearningFinish,
   stamp = (item, at) => globalThis.stampPlanItemMutation(item, at), now = () => Date.now(),
   refreshPlans = () => globalThis.refreshAuthoritativePlanSurfaces?.(), refreshMyDay = () => globalThis.refreshMyDayTimeline?.(),
   toast = text => globalThis.showToast?.(text), panel = () => document.getElementById('focus-learning-panel'),
@@ -204,6 +219,7 @@ export function createLearningUi({
   let shown = false;      // My Day currently has a learning row
   let panelHtml = '';
   let ticker = null;
+  let lastRun = null;     // the work run last seen on this device, to notice when it reaches its end
   let lent = null;        // { field, own, given }: the Work length while a session borrows it
 
   // A store that cannot be read must not take My Day or Focus down with it: the item then shows as not prepared.
@@ -231,6 +247,55 @@ export function createLearningUi({
     const here = session?.progress?.phase ? null : position.get();
     const progress = here?.itemId === item.id ? here : session?.progress;
     return { session, progress, view: sessionView({ session, item, plans: readPlans(), now: now(), progress, entries: getEntries() }) };
+  }
+
+  // ── finishing (TASK-102) ──
+  const itemsOf = sessionId => {
+    const layer = authority();
+    try { const current = layer?.current(); return current ? [current, layer.previous(current), layer.next(current)].filter(Boolean).flatMap(day => layer.items(day)).filter(item => isLearn(item) && item.learningSessionId === sessionId) : []; } catch { return []; }
+  };
+  const finish = createFinish({ sessions, plans, safeUrl: materialUrl, toast, now, titleOf: session => sessionTitle(session, readPlans()),
+    refresh: () => { try { refreshMyDay(); globalThis.HouseholdMyDay?.refresh?.(); } catch (error) { console.warn('[learning-ui] My Day was not redrawn', error); } },
+    isTiming: id => itemsOf(id).some(item => item.id === timedItem()),
+    minutesLogged: id => Math.round(Math.max(0, ...itemsOf(id).map(item => loggedInPart(getEntries(), item, 0))) / 60000) });
+  /** The run that was on screen has ended by itself: open the sheet, but only once Focus has logged its time. */
+  function noticeRunEnd() {
+    const run = getRun();
+    if (run) { lastRun = asksItself() ? null : run; return; }
+    const ended = lastRun;
+    lastRun = null;
+    if (ended && onBreak()) afterLogged(ended, 20);
+  }
+  function afterLogged(run, tries) {
+    try {
+      const item = find(run.itemId)?.item;
+      if (!isLearn(item)) return;
+      if (getEntries().some(entry => !entry.deleted && entry.planItemId === run.itemId && entry.ts > run.startedAt)) {
+        if (!viewOf(item).view.moreRuns) finish.runEnded(item.learningSessionId);
+      } else if (tries) setTimeout(() => afterLogged(run, tries - 1), 500);
+    } catch (error) { console.warn('[learning-ui] the finish sheet could not be shown', error); }
+  }
+  /** Where this session stands for its row: 'finished', 'waiting' (for its reflection), 'begun', or null before any time. */
+  function stageOf(session, view) {
+    if (!session) return null;
+    if (session.outcome) return 'finished';
+    return finish.stateOf(session.id) || view.timeUp ? 'waiting' : view.resumed || view.loggedMs ? 'begun' : null;
+  }
+  const STAGE_CHIPS = { finished: { status: 'ready', icon: '✓', text: 'Session finished' }, waiting: { status: 'waiting', icon: '…', text: 'Reflection waiting' } };
+  const FINISH_NOTES = { sending: 'Your reflection is kept on this device until it can be recorded.', refused: 'Your text on this device was not recorded.' };
+  function finishHtml(item, session, view) {
+    const stage = stageOf(session, view), kept = finish.stateOf(item.learningSessionId);
+    if (!stage && kept !== 'refused') return '';
+    const label = kept === 'refused' ? 'See your text' : kept === 'sending' ? 'See reflection' : stage === 'finished' ? 'See what you recorded' : 'Finish session';
+    return `${FINISH_NOTES[kept] ? `<p class="learning-line">${FINISH_NOTES[kept]}</p>` : ''}<button type="button" class="btn sm" data-learning-finish="${escape(item.learningSessionId)}">${label}</button>`;
+  }
+  /** What the plan's last session left open. `most` keeps a My Day row short; Focus shows everything. */
+  function gapsHtml(session, most = Infinity) {
+    let gaps = [];
+    try { gaps = previousGaps(session, sessions.listSessions()); } catch { /* unreadable store: nothing to carry over */ }
+    if (!gaps.length) return '';
+    const more = gaps.length - most, short = gap => (most < Infinity && gap.length > 140 ? `${gap.slice(0, 139)}…` : gap);
+    return `<div class="learning-gaps"><p>Still open from your last session:</p><ul>${gaps.slice(0, most).map(gap => `<li>${escape(short(gap))}</li>`).join('')}</ul>${more > 0 ? `<p>and ${more} more, shown in Focus</p>` : ''}</div>`;
   }
 
   // ── plan item writes ──
@@ -324,10 +389,13 @@ export function createLearningUi({
       : `<p>No fallback is saved. Work from the step: ${escape(view.title)}.</p>`;
     return `<div class="learning-blocked"><p>${view.reasons.map(escape).join(' ')} You can still start.</p>${instead}</div>`;
   }
-  /** Whether the session is ready, for a row that is still open; '' for every other item. */
+  /** Whether the session is ready, or where it stands once it has run; '' for a done task without a reflection to give, and for
+   *  every other item. */
   function chipHtml(item) {
-    if (!isLearn(item) || item.done) return '';
-    const { chip } = viewOf(item).view;
+    if (!isLearn(item)) return '';
+    const { session, view } = viewOf(item), stage = STAGE_CHIPS[stageOf(session, view)];
+    if (item.done && !stage) return '';
+    const chip = stage || view.chip;
     return `<span class="learning-chip" data-status="${chip.status}"><span aria-hidden="true">${chip.icon}</span> <span class="sr-only">Learning session </span>${escape(chip.text)}</span>`;
   }
   /** One plan row's session block, or '' for every other activity (those rows stay exactly as they were). */
@@ -335,16 +403,19 @@ export function createLearningUi({
     const item = find(row.itemId, row.dayId)?.item;
     if (!isLearn(item)) return '';
     shown = true;
-    const { view } = viewOf(item);
+    const { session, view } = viewOf(item), finished = !!session?.outcome;
     return `<div class="learning-badge">${chipHtml(item)}`
       + `<p class="learning-line">Learning session: ${escape(view.title)}${view.planTitle ? ` · ${escape(view.planTitle)}` : ''}</p>`
-      + (item.done ? '' : view.basic ? '<p class="learning-line">This session is not prepared yet. Start opens a basic one.</p>' : blockedHtml(view))
+      + (item.done || finished ? '' : view.basic ? '<p class="learning-line">This session is not prepared yet. Start opens a basic one.</p>' : blockedHtml(view))
+      + (item.done || finished ? '' : gapsHtml(session, 3)) + finishHtml(item, session, view)
       + (editable ? `<button type="button" class="btn sm ghost" data-learning-unlink="${escape(item.id)}" data-learning-day="${escape(row.dayId)}">Unlink session</button>` : '')
       + '</div>';
   }
   /** The Start button's name on a learning row, or null. */
   function startLabel(item) {
-    return isLearn(item) ? (viewOf(item).view.resumed ? 'Resume session' : 'Start session') : null;
+    if (!isLearn(item)) return null;
+    const { session, view } = viewOf(item);
+    return session?.outcome ? 'Start again' : view.resumed ? 'Resume session' : 'Start session';
   }
   /** enterFocusMode() leaves the length it was given in the Work field. The owner's own value goes back as soon as the run
    *  has started or the Focus screen is closed, so also after a refused or failed start. While a refused start is still on
@@ -407,6 +478,7 @@ export function createLearningUi({
   /** Called by focus-mode.js whenever it shows, changes or ends a Focus phase, and by every change here. Display only: an
    *  error takes away the panel, never the Focus run or the time it logs. */
   function renderFocusPanel() {
+    try { noticeRunEnd(); } catch (error) { console.warn('[learning-ui] the end of the run was not noticed', error); }
     try { drawFocusPanel(); } catch (error) {
       console.warn('[learning-ui] the session panel could not be shown', error);
       clearInterval(ticker); ticker = null; panelHtml = '';
@@ -422,11 +494,11 @@ export function createLearningUi({
     el.hidden = !active;
     el.closest('.focus-overlay')?.classList.toggle('has-learning', active);
     if (!active) { clearInterval(ticker); ticker = null; el.innerHTML = panelHtml = ''; return; }
-    const { view, progress } = viewOf(item);
+    const { session, view, progress } = viewOf(item);
     if (!progress?.phase) savePlaceOfNewRun(run, item, view);
     el.dataset.resumeAt = progress?.resumeAt || ''; el.dataset.spentMs = view.spentMs;
     const heading = view.basic ? '<p class="learning-line"><strong>Not prepared: basic session</strong></p>' : '';
-    const html = `<h2>${escape(view.title)}</h2>${view.planTitle ? `<p class="learning-line">${escape(view.planTitle)}</p>` : ''}${heading}${blockedHtml(view)}`
+    const html = `<h2>${escape(view.title)}</h2>${view.planTitle ? `<p class="learning-line">${escape(view.planTitle)}</p>` : ''}${heading}${blockedHtml(view)}${gapsHtml(session)}`
       + view.phases.map((phase, index) => phaseHtml(phase, index, view)).join('');
     // Focus re-renders often. Unchanged content is left alone, so an open part and the keyboard position survive.
     if (html !== panelHtml) el.innerHTML = panelHtml = html;
@@ -438,6 +510,8 @@ export function createLearningUi({
     const target = event.target instanceof Element ? event.target : null;
     const unlinkButton = target?.closest('[data-learning-unlink]');
     if (unlinkButton) { event.preventDefault(); unlink(unlinkButton.dataset.learningDay, unlinkButton.dataset.learningUnlink); return; }
+    const finishButton = target?.closest('[data-learning-finish]');
+    if (finishButton) { event.preventDefault(); try { finish.open(finishButton.dataset.learningFinish); } catch (error) { console.warn('[learning-ui] the finish sheet could not be opened', error); toast('The sheet could not be opened. Your logged time is safe.'); } return; }
     const phaseButton = target?.closest('[data-learning-phase]');
     if (phaseButton) goTo(phaseButton.dataset.learningPhase);
   }
@@ -448,7 +522,7 @@ export function createLearningUi({
   }
 
   return {
-    formHtml, takeActivity, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
+    finish, formHtml, takeActivity, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
     /** Another device or tab changed a session or a plan. The task form is left alone, so nothing being typed is lost. */
     refreshFromSync() { if (shown) refreshMyDay(); renderFocusPanel(); },
     attach(doc = document) {
@@ -463,6 +537,7 @@ if (typeof document !== 'undefined' && !globalThis.LearningUI) {
   const ui = createLearningUi();
   ui.attach();
   globalThis.LearningUI = ui;
+  globalThis.LearningFinish = ui.finish;
   // My Day and a restored Focus session were drawn before this deferred module ran. Only an account that uses learning
   // items pays for a second My Day render.
   try {
@@ -470,4 +545,5 @@ if (typeof document !== 'undefined' && !globalThis.LearningUI) {
     if (target && layer.items(target).some(item => planItemActivity(item) === 'learn')) globalThis.refreshMyDayTimeline?.();
   } catch { /* the plan is still loading; its own render draws the rows */ }
   ui.renderFocusPanel();
+  ui.finish.sendWaiting();
 }

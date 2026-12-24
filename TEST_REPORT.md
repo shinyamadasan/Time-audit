@@ -6267,3 +6267,55 @@ control: on the round 2 text all 8 cases for nits 1, 3 and 4 fail, and in an int
 not run locally: the test suites, because no code changed; hosted CI runs them.
 untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
+
+## TASK-102 · 2026-12-23 · Finish a learning session (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,031 tests, 3,030 passed, 1 skipped, 0 failed. Lint 0 errors, 173 warnings as before. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js 22/22: the whole flow on PC and phone (proof, Done, Continue, Not now, reload, gaps in the next session), 100% and
+  200% text, contrast, keyboard only, refused save, account change, untrusted text and links, a Learning Plans run asked once, voice (faked).
+- Logged time: a sheet that cannot open, throws when the run ends, or cannot read its store leaves the same entry (3 cases). The existing case "logged time is identical to an
+  ordinary Focus run" passes with the sheet opening in it.
+- tests/learning-sync.spec.js 12/12, two devices on the real SDK and the database emulator. New: both finish, the first stays, the second keeps its
+  text and changes no step; finished offline, reloaded, recorded once; finished elsewhere while typing here.
+- The app's outcome goes through the real Action API code: accepted, the same one again is a no-op, a different one is refused.
+- tests/learning-my-day-focus.spec.js all pass (68/68 together with the 22 above).
+- Neighbouring suites (smoke, command center, Learning Plans, routines, account isolation): not one complete run. A 218-case run was cut by its time limit
+  at 122, then four of the seven files ran in full. Every failure but one is in ci-known-failures.json. That one ("active scheduled Focus has a compact
+  scrollable landscape surface") read the font size too early on a loaded PC and passed alone. Hosted CI runs all of them.
+found by looking at the screenshots, then fixed: a refused save showed its message below the visible part of the sheet; on a PC the sheet seemed
+  to end before Done and Continue. Earlier: the sheet was too wide at 360 px with 200% text; the microphone's contrast was too low.
+untested: a real phone, a screen reader, real speech, the live account. Merging with TASK-101 (both change index.html).
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/ (DESIGN.md, shots/, CI.md)
+
+## TASK-102 round 2 · 2026-12-23 · Fixes from the independent review (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,042 tests, 3,041 passed, 1 skipped, 0 failed. Lint 0 errors. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js, learning-sync.spec.js and learning-my-day-focus.spec.js: 91/91 (32 + 13 + 46).
+- New cases: no room and offline, no room and a hanging connection, no room and refused; the sheet waits for Log past block, a native dialog and the recovery
+  prompt; blocked microphone and late voice; default 3 on and off with a daily learning routine, also after a reload; history tried again; "Not now" in view.
+- The new tests on the reviewed code (1e4de14): 14 of 15 selected browser cases and 11 unit tests fail. The one that passes is default 3 off, the old behaviour.
+- Mutants: the reviewer's three survivors and four new ones are killed.
+found by the new tests, then fixed: the sheet did not open after Log past block closed, because the closed form still held the keyboard; a reflection recorded
+  through an older try stayed "waiting" after an account change.
+not run locally: the other browser suites; hosted CI runs them.
+untested: a real phone, a screen reader, real speech, the live account, the real sign-in prompt. Merging with TASK-101.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/
+
+## TASK-102 round 3 · 2026-12-24 · Repeated Escape without room (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,043 tests, 3,042 passed, 1 skipped, 0 failed. Lint 0 errors, 173 warnings. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js, learning-sync.spec.js and learning-my-day-focus.spec.js: 101/101 (42 + 13 + 46). One test was made stricter after that run
+  (the answer that arrives in between) and then passed 3 of 3.
+- Ten new browser cases, without room: four more Escapes with Cancel, then OK, in the form (PC and 360 px), with text, caret, selection and scroll; the same while sending,
+  then recorded when the connection is back; OK while sending; a refusal, also one that arrives while the browser has the sheet closed; Done, Continue, Not now and
+  an account change after Escapes close it for good. With room, one Escape closes it and keeps the text. A close request by the browser (`requestClose()`) acts like Escape.
+- The new cases on the reviewed code (b54c585): 8 of 10 fail, among them the form and sending cases. The two that pass cover OK while sending, and an Escape with room.
+- Unit: the app stops right after the tick is saved, and the next start writes the event once. It fails when the line that keeps `tickedAt` first is removed (nit 1).
+- Mutants killed: that line; focus not restored; scroll not restored; the sheet always comes back; an answer in between treated as not on screen (survived at first,
+  so that test was made stricter).
+not run locally: the other browser suites; hosted CI runs them.
+untested: a real phone and its Back button (only approximated with `requestClose()`), a screen reader, real speech, the live account, merging with TASK-101.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/

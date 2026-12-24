@@ -1990,3 +1990,52 @@ networks, and (c) word every result so that a model neither reports a false succ
 - Removing the review code from the Function: it means editing reviewed security code to take out something nothing can reach.
 - Hiding `chronasense:review.write` in this variant: a grant that holds it would then fail on every tool.
 - Making learning-only the default: a default is what made the old command ambiguous.
+
+## 71. Finishing a session: one outcome per account, written with a compare-and-set; the plan step follows it (TASK-102, L4a, December 23, 2026)
+
+**Context.** A learning run ended without a question (#69, known limit 4). The session already has an `outcome`, and the Action API already
+writes it: once, final, `{ gaps, difficulties?, evidence?, summary?, recordedAt, recordedBy }`.
+
+**Decision.**
+- **One outcome shape, no functions change.** Nested objects do not survive the session model, so proof per objective is one evidence line,
+  `<objective>: <proof>`. An objective without proof is a gap, `Not shown yet: <objective>`. The Action API's carried gaps and the app's next
+  session both show it. `learning-outcome.test.js` runs the app's outcome through the real Action API code.
+- **An outcome is never saved locally first.** The sync merge (#62) keeps one of two writers, so a local save could replace the first device's
+  outcome later. `LearningSync.recordOutcome()` writes it in a transaction on the same document, with the same format and merge, and stops if
+  the account already has one. The same facts again are a no-op. This is the Action API's rule.
+- **The plan step changes only after the outcome is recorded.** Done uses `completeStep()`. The device that comes second changes no step.
+- **What is typed stays on this device, in this account's slot** (`ta3-learning-finish:<room>`, at most 20 sessions), saved while typing. It goes away once the
+  outcome is recorded. Written offline, it is sent on the next connection, also after a reload. If another device was first, both texts are
+  shown and this one stays until the owner discards it.
+- **Time first.** The sheet opens after Focus went from work to break and the run's entry exists. It writes no entry, timer, plan item or
+  accounting operation, and Focus calls it guarded.
+- **Never asked twice.** A run started in Learning Plans or a learning routine keeps its own Done / Continue, and the sheet stays closed.
+- **It does not interrupt.** While a form, dialog or prompt of the app is on screen, the sheet waits and opens when that is closed. If the owner is typing on the
+  page itself, it does not open; the row says "Reflection waiting".
+- **"Kept" is said only of text that was read back from this device's storage.** When there is no room, the sheet says so, stays open with the text, and asks before it is closed:
+  in the form, while it is being sent, and after a refusal.
+- **Many long objectives.** If their labels alone pass the 14 KB limit (non-Latin text), the labels are shortened further. What the owner typed never is.
+
+**Four defaults** (proposed by the orchestrator; default 3 changed after the review). The owner confirmed default 3 on 2026-12-24 (UTC); defaults 1, 2 and 4 are not confirmed yet. Each is one switch in `LEARNING_FINISH_DEFAULTS` (`learning-finish-ui.js`):
+1. `opensAfterRun: true`: the sheet opens when the run reaches its end, or from "Finish session" on the row. Never on Exit.
+2. `canSkip: true`: "Not now" and Esc close it. The row says "Reflection waiting" and the step stays open.
+3. `recordsStepHistory: true`: Done also writes the existing `plan_step_completed` event, the one a tick in Learning Plans writes: same fields, same key, so it exists once
+   whoever writes it. It holds nothing of the reflection (that is L4b). The step then shows in Life and in the Obsidian export, and the daily learning routine for that step
+   closes, because routines count only this event. No minutes are given, as for a tick, so the routine is complete whatever its target. Continue writes nothing.
+   If the event cannot be saved, the step stays done and the event is tried again on every connection and start, or from "See what you recorded". The time of the tick is
+   kept first, so an event is written only for this device's own tick, never for one made elsewhere.
+   With `false`, Done only ticks the step: no Life entry, and the daily learning routine stays open that day.
+4. `voice: true`: a microphone at each box uses the app's voice input. The owner edits before saving; no audio is stored.
+
+**Known limits.**
+1. Offline, the outcome and the step change only on the next connection of the device it was written on.
+2. "Reflection waiting" after a skip shows only on the device where it was skipped. Other devices show it once the session's time is used up.
+3. The run's end opens the sheet even if an earlier part is still marked as current.
+4. Clearing the browser data deletes text that is not recorded yet. So does an account change while the device has no room to keep it.
+5. The event has the time of the tick. A reflection written offline and recorded the next day closes that day's routine, not the earlier one.
+6. If the device has no room even for the small note that the event is still to be written, that note is only in memory. The message then says to leave the app open;
+   a reload loses it. The step stays done, but Life history never gets the event.
+7. If both devices press Done at the same moment with the same content (for example nothing typed), each writes the event in its own Life history. The key is the same,
+   so each device has it once. With different text only the first device writes it.
+8. With no room to keep the text, repeated Escapes make the sheet close and come back at once after "Cancel": a browser lets a page stop Escape only once or twice in a row.
+   Text, caret and scroll position stay; a screen reader may announce the sheet again.

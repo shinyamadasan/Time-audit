@@ -358,3 +358,102 @@ test('TASK-095: a session left during its first part on one device is resumed on
     expect(await phone.page.evaluate(() => pomodoroWorkMin)).toBe(47);
   });
 });
+
+// ── TASK-102: a session is finished once for the account ──
+const KEPT = `ta3-learning-finish:${ROOM}`, SESSIONS = `ta3-learning-sessions-v1:${ROOM}`;
+const outcomeOn = async device => ((await slot(device, SESSIONS))?.sessions || []).find(session => session.id === 'lesson')?.outcome ?? null;
+const keptState = async device => (await slot(device, KEPT))?.records?.lesson?.state ?? null;
+const finishSheet = device => device.page.locator('#learning-finish');
+/** One session on both devices, and its task in My Day. */
+async function sharedLesson(phone, pc) {
+  const id = await phone.page.evaluate(async () => {
+    const { createLearningSessionRepository } = await import('./learning-session-repository.js');
+    createLearningSessionRepository().saveSession({ id: 'lesson', learningPlanId: 'p', stepId: 'p-s1', objectives: ['Explain'], timebox: { learn: 20, do: 25, verify: 10, teach: 5 } });
+    const item = { ...createPlanItem('Practice'), activity: 'learn', learningSessionId: 'lesson' };
+    PlanAuthority.addItem({ destination: PlanAuthority.current(), item });
+    return item.id;
+  });
+  await eventually(async () => !!(await slot(pc, SESSIONS))?.sessions?.length && pc.page.evaluate(id => PlanAuthority.items(PlanAuthority.current()).some(item => item.id === id), id), 'the session and its task arrive').toBe(true);
+  return id;
+}
+async function write(device, proof) {
+  await device.page.evaluate(() => LearningFinish.open('lesson'));
+  await finishSheet(device).getByLabel('Proof for: Explain').fill(proof);
+}
+const pressIn = (device, name) => finishSheet(device).getByRole('button', { name }).click();
+
+test('TASK-102: both devices finish the same session: the first one stays, the second keeps its text and changes no step', async ({ browser }) => {
+  await withPair(browser, { phone: plansSlot(planOf('p', 'Course', ['one', 'two'])) }, async ({ phone, pc }) => {
+    await sharedLesson(phone, pc);
+    await write(phone, 'From the phone'); await write(pc, 'From the PC');
+    // The PC does not hear of the phone's outcome before it saves its own.
+    await offline(pc);
+    await pressIn(phone, /^Continue/);
+    await expect(finishSheet(phone)).toBeHidden();
+    await pressIn(pc, /^Done/);
+    await expect(finishSheet(pc)).toContainText('recorded when you are back online', { timeout: 10000 });
+    expect([await outcomeOn(pc), stepsOf((await plans(pc))[0]).map(step => step.completed)]).toEqual([null, [false, false]]);
+    await online(pc);
+    await expect(finishSheet(pc)).toContainText('already finished on another device', { timeout: SYNC_MS });
+    await expect(finishSheet(pc)).toContainText('From the phone');
+    await expect(finishSheet(pc)).toContainText('From the PC');
+    await expectSame(phone, pc, 'plans');
+    for (const device of [phone, pc]) {
+      expect((await outcomeOn(device)).evidence).toEqual(['Explain: From the phone']);
+      expect([stepsOf((await plans(device))[0]).map(step => step.completed), await ledger(device)]).toEqual([[false, false], []]);
+    }
+    expect([await keptState(phone), await keptState(pc)]).toEqual([null, 'refused']);
+    await pc.page.reload(); await ready(pc);
+    await pc.page.evaluate(() => LearningFinish.open('lesson'));
+    await expect(finishSheet(pc), 'still there after a reload').toContainText('From the PC');
+    await pressIn(pc, 'Discard my text');
+    await expect(finishSheet(pc)).toBeHidden();
+    expect(await keptState(pc)).toBeNull();
+  });
+});
+
+test('TASK-102: finished offline and reloaded, it is recorded once on the next connection, and only then the step is done', async ({ browser }) => {
+  await withPair(browser, { phone: plansSlot(planOf('p', 'Course', ['one', 'two'])) }, async ({ phone, pc }) => {
+    await sharedLesson(phone, pc);
+    await write(pc, 'Written offline');
+    await pc.page.evaluate(() => firebase.database().goOffline());
+    await pressIn(pc, /^Done/);
+    await expect(finishSheet(pc)).toContainText('recorded when you are back online', { timeout: 10000 });
+    await pressIn(pc, 'Close');
+    expect([await keptState(pc), await outcomeOn(pc), stepsOf((await plans(pc))[0])[0].completed]).toEqual(['sending', null, false]);
+    await pc.page.reload(); await ready(pc);
+    await eventually(async () => [(await outcomeOn(phone))?.evidence, stepsOf((await plans(phone))[0])[0].completed], 'the other device has both').toEqual([['Explain: Written offline'], true]);
+    expect([await keptState(pc), (await outcomeOn(pc)).evidence]).toEqual([null, ['Explain: Written offline']]);
+    await expectSame(phone, pc, 'one completion');
+    expect([await ledger(phone), (await ledger(pc)).map(event => event.type)], 'the event is on the device that finished it, as for a tick in Learning Plans').toEqual([[], ['plan_step_completed']]);
+  });
+});
+
+test('TASK-102: a session finished on the other device closes the form here, and keeps what was typed', async ({ browser }) => {
+  await withPair(browser, { phone: plansSlot(planOf('p', 'Course', ['one', 'two'])) }, async ({ phone, pc }) => {
+    await sharedLesson(phone, pc);
+    await write(pc, 'Half written'); await write(phone, 'Finished here');
+    await pressIn(phone, /^Done/);
+    await expect(finishSheet(pc)).toContainText('already finished on another device', { timeout: SYNC_MS });
+    await expect(finishSheet(pc)).toContainText('Half written');
+    await expect(finishSheet(pc).locator('textarea')).toHaveCount(0);
+    await eventually(async () => stepsOf((await plans(pc))[0])[0].completed, 'the step from the other device').toBe(true);
+    expect(await keptState(pc)).toBe('refused');
+  });
+});
+
+test('TASK-102: queued offline, another account comes and goes: the next connection records it, without a reload', async ({ browser }) => {
+  await withPair(browser, { phone: plansSlot(planOf('p', 'Course', ['one', 'two'])) }, async ({ phone, pc }) => {
+    await sharedLesson(phone, pc);
+    await write(pc, 'Before the switch');
+    await pc.page.evaluate(() => firebase.database().goOffline());
+    await pressIn(pc, /^Done/);
+    await expect(finishSheet(pc)).toContainText('recorded when you are back online', { timeout: 10000 });
+    await pressIn(pc, 'Close');
+    const switchTo = room => pc.page.evaluate(room => { roomCode = room; LearningSync.attach(); rebindAccountLocalState(); }, room);
+    await switchTo('uid_other'); await switchTo(ROOM);
+    await pc.page.evaluate(() => firebase.database().goOnline());
+    await eventually(async () => [(await outcomeOn(phone))?.evidence, await keptState(pc)], 'recorded once').toEqual([['Explain: Before the switch'], null]);
+    expect(await slot(pc, 'ta3-learning-finish:uid_other')).toBeNull();
+  });
+});

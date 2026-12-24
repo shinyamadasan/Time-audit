@@ -1247,12 +1247,22 @@ Pure exports (tested in `learning-ui.test.js`): `MATERIAL_CHECK_MAX_AGE_MS` (7 d
 - `startLabel(item)` / `startFocus(itemOrId)`: null for every other item; else the ordinary `enterFocusMode()` as long as the session
 - `renderFocusPanel()`: `#focus-learning-panel`, derived from Focus's own `activeFocusPlanItemId`; called by `focus-mode.js` `renderFocusLearningPanel()` (guarded), display only; saves the place of a new run in a microtask
 - `clearSop(itemId, dayId)` (from `sop-ui.js` Unlink), `refreshFromSync()` (from `learning-sync.js`), `attach()`
+- `finish`: the finish sheet below. This module notices the end of a session run (work → break, and the run's entry is logged), draws the "Finish session" button, its chips and the gaps of the plan's last session
 Tests: `learning-ui.test.js`, `tests/learning-my-day-focus.spec.js`, the TASK-095 case in `tests/learning-sync.spec.js`.
+
+### learning-outcome.js and learning-finish-ui.js
+Finishing a session (TASK-102, DECISIONS #71). ES modules; instance `globalThis.LearningFinish`, created by `learning-ui.js`. Styles in `learning-ui.css`.
+`learning-outcome.js` (pure): `OUTCOME_LIMITS`, `FIELD_LIMITS`, `NOT_SHOWN`, `buildOutcome`, `outcomeProblem`, `sameOutcome`, `previousGaps`. Same shape and limits as `functions/src/envelope.js`.
+`learning-finish-ui.js`: `LEARNING_FINISH_DEFAULTS` (**the four product defaults**), `FINISH_KEY`, `MAX_KEPT`, `hasText`, `createFinishStore(storage)`, `createLearningFinish(deps)` returns:
+- `open(sessionId)`, `runEnded(sessionId)`: the `<dialog id="learning-finish">`, after a run (it waits until every other dialog and `*-overlay` is closed) or from the row
+- `stateOf(sessionId)`: what the row shows; `refreshFromSync()`, `sendWaiting()` (from `learning-sync.js`), `reset()` (from the account change in `storage.js`)
+**Never writes an entry, a timer, a plan item or an accounting operation.** Done also writes the step's `plan_step_completed` event (`recordLearningPlanStepCompleted()`, default 3). Text not recorded yet: `ta3-learning-finish:<room>`.
+Tests: `learning-outcome.test.js`, `learning-finish-ui.test.js`, `tests/learning-finish.spec.js`, the TASK-102 cases in `tests/learning-sync.spec.js`.
 
 ### learning-sync.js
 Lines: external file
 Purpose: Keeps one account's Learning Plans, SOPs and sessions the same on every device through `uid_<uid>/learning/{plans,sops,sessions}` (one RTDB transaction per collection). The repositories stay the app's source; the checkpoint is `ta3-learning-sync-v1:<room>:<kind>`. **Never completes a step, calls Focus outcome code or writes the Life Ledger.**
-Functions: `createLearningSyncBridge()` → `attach()`, `detach()`, `pushAllLocal()`, `notifyLocalChange(kind)`; `learningSyncKeyForRoom()`. App instance: `window.LearningSync`
+Functions: `createLearningSyncBridge()` → `attach()`, `detach()`, `pushAllLocal()`, `notifyLocalChange(kind)`, `recordOutcome(sessionId, outcome)` (once per account, never over another outcome; #71); `learningSyncKeyForRoom()`. App instance: `window.LearningSync`
 Wiring: `storage.js` calls `attach()` in `startSync()`, `pushAllLocal()` when `.info/connected` comes online and `detach()` in `teardownRoomListeners()`. `learning-plan-repository.js` / `sop-repository.js` call `notifyLocalChange()` after a save. A remote change calls `refreshLearningPlansFromSync()` (learning-plan-ui.js) or `SopUI.refreshFromSync()`; both keep a title or SOP being typed.
 Rules: `learningRules()` in `scripts/firebase-rules-builder.mjs`
 Tests: `learning-sync-model.test.js`, `learning-sync.test.js`, `learning-sync-emulator.test.js`, `tests/learning-sync.spec.js` (two devices in the app)
@@ -1795,7 +1805,7 @@ when those existing surfaces change; the gate also prevents invoking the native 
 ## [Voice Input]
 Lines: 7229–7270
 Purpose: Voice-recognition entry logging (Web Speech API → parse activity + energy keywords).
-Functions: `startVoiceLog()`
+Functions: `startVoiceLog(sink = null)` (a sink `{ button, say, text }` gets the words instead of the log; used by `learning-finish-ui.js`)
 Variables: `VOICE_ENERGY_KEYWORDS`
 Depends on: Entry logging section, `saveRetroEntry()`
 

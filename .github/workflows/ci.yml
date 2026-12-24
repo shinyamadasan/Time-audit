@@ -100,7 +100,10 @@ env:
   # TASK-098: 1158 -> 1163 (five scroll-position cases in learning-my-day-focus.spec.js).
   # TASK-098, status notice: 1163 -> 1165 (PC and phone, a taller notice under keyboard focus).
   # TASK-098 round 2: 1165 -> 1167 (a tapped heading and a taller notice, 100% and 200% text).
-  WIDER_COUNT: 1167
+  # TASK-102: 1167 -> 1192 (22 cases in the new tests/learning-finish.spec.js, three two-device cases in learning-sync.spec.js).
+  # TASK-102 round 2: 1192 -> 1203 (ten more in learning-finish.spec.js, one more two-device case).
+  # TASK-102 round 3: 1203 -> 1213 (ten more in learning-finish.spec.js).
+  WIDER_COUNT: 1213
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -202,8 +205,14 @@ env:
   # 5e5ac989... at 2c4dae2 (D:/t/pins.mjs). Rules unchanged.
   # TASK-098, status notice (6c76a3b): index.html only, root and www/. Was web 2a617abb..., bundle f50e51d6... at 95af14a.
   # TASK-098 round 2 (d4d7ebf): index.html only, root and www/. Was web 207bdedf..., bundle 94dac3bd... at 6c76a3b.
-  RELEASE_WEB_TREE: fec210d12c578cb8296cab1083f1706ee2534216ac8612ed9c5d01aa1654f6d9
-  RELEASE_BUNDLE_TREE: d4892416f33e2b8773f566d26461f42c79f2bf5f08d64d020f40358a8eeb74c9
+  # TASK-102 (3c99adc): learning-outcome.js, learning-finish-ui.js added; learning-ui.js/.css, learning-sync.js, storage.js, index.html
+  # (+ governed ?v= 20261223-task102) changed, root and www/; was web fec210d1..., bundle d4892416... at 1f325a1 (same method reproduces both).
+  # Rules unchanged.
+  # TASK-102 round 2 (20a2e1b): learning-finish-ui.js, learning-outcome.js, learning-ui.css, index.html, root and www/; token unchanged (never shipped).
+  # Was web e07eda09..., bundle 3a2017ab... at 3c99adc. Rules unchanged.
+  # TASK-102 round 3 (e6b321f): learning-finish-ui.js only, root and www/. Was web 8035d9ef..., bundle 9368d115... at 20a2e1b. Rules unchanged.
+  RELEASE_WEB_TREE: d7bb9817455457ffd86b9fa66ac0b545997aca215c8dc059b5b85daa72cda172
+  RELEASE_BUNDLE_TREE: 86f347e7fe7bdd1aeb85849fd918f44198155eee52e89b8902bcacc4f0fed545
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

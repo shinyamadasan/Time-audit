@@ -5544,6 +5544,52 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   - [x] Follow-up before the release (runbook text): recheck nits 1 to 6 in REVIEW.md "TASK-099 recheck (round 2)".
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
+### TASK-102 - Finish a learning session: reflection, evidence and Done or Continue (L4a)
+status: approved
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-102, milestone L4 of the learning plan the owner approved 2026-12-11. The four defaults below are the
+  orchestrator's proposals; the owner confirms or changes them before the merge.
+priority: P1 (Plan, Do, Teach)
+depends-on: TASK-095 and TASK-098 (on main 1f325a1). Branch task-102-learning-finish. TASK-101 edits the status dock and the
+  Focus overlay at the same time: keep this work in learning-ui.js / a new module and touch focus-mode.js and index.html minimally.
+context:
+  A learning run ends today without asking anything: no outcome, no evidence, no plan step (DECISIONS 69, known limit 4).
+  The session already has an `outcome` field, and the Action API already writes it (learning_session_record_outcome). There
+  a recorded outcome is final: the same one again is a no-op, a different one is refused.
+defaults (owner may change):
+  1. The sheet opens after the last part ends, or from "Finish session" on the row. Never on a plain Exit.
+  2. It can be skipped. The row then shows "Reflection waiting" and the plan step stays open.
+  3. Done also writes the existing `plan_step_completed` event, as a tick in Learning Plans does, so Life and the daily learning routine agree
+     (changed after the review; one switch). No reflection text goes to the Life Ledger or Obsidian in this task (that is L4b).
+  4. The existing voice input can fill the text boxes; the owner edits before saving. No audio is stored.
+objective:
+  The owner closes a session in about a minute, with proof per objective, and the next session starts from the gaps.
+acceptance:
+  - [ ] The time entry is logged first by today's code. A sheet that fails, closes or is skipped never touches logged time.
+  - [ ] An objective counts as achieved only with evidence text or a link; otherwise it is saved as not shown yet.
+  - [ ] Done uses the existing completeStep(); Continue leaves the step open; nothing ticks a step by itself. Existing Learning
+        Plan Done/Continue keeps working and no step or history event is recorded twice.
+  - [ ] The app and the Action API write one outcome shape, with the same limits and the same final-once rule, across two devices.
+  - [ ] Typed text survives Hide, reload, crash and a failed save, stays on this account only, and is removed once saved.
+  - [ ] The next session for the same plan shows the previous gaps. Ready is still computed, never claimed.
+  - [ ] PC and 360 px, 100% and 200% text, keyboard and screen-reader names. ui-design skill used; screenshots.
+  - [ ] No entry schema, timer, rules, functions or Worker change. Tests; npm test; pins match; hosted CI 16/16.
+constraints:
+  - Red zone (synced learning data): gate `approved`, owner merge. Record the decision in DECISIONS.md and update CODEMAP.md.
+rework (review 2026-12-23, REVIEW.md "TASK-102 review"):
+  - [x] Must fix 1: text this device could not keep is never called kept, and is never closed over without asking, also while
+        sending and after a refusal. Tests: no room + offline; no room + refused by the account.
+  - [x] Must fix 2: the sheet does not open over the app's own open overlays (`.overlay.open`), as DECISIONS 71 says. Test with a real one.
+  - [x] DECISIONS 71, default 3: also name the effect on daily learning routines (nit 1).
+  - [x] Default 3 is on now: nit 2, with a test of both positions.
+  - [x] Nits 3 to 7.
+rework 2 (review 2026-12-23, REVIEW.md "TASK-102 review, round 2"):
+  - [x] Must fix: with no room to keep the text, a second Escape never closes the sheet after the owner answers Cancel. Test it in the form
+        and while sending.
+  - [x] Nit 1: test added. Nit 2: honest wording, and known limit 6. Nit 3: known limit 7 (DECISIONS 71).
+default 3 (Done also writes the step to Life history): confirmed by the owner on 2026-12-24 (UTC). This is not a merge approval.
+  Recheck 2026-12-24 UTC (84597f0): approved with two nits (REVIEW.md, round 3); held for the owner, who merges.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

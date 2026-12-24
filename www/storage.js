@@ -479,7 +479,7 @@ function rebindAccountLocalState() {
   // NOT an app-wide DOM guarantee: e.g. the Life view still renders the device-global Life Ledger.
   [globalThis.HouseholdMyDay?.refresh, renderToday, typeof renderWeek === 'function' && document.getElementById('view-week')?.classList.contains('active') && renderWeek,
    typeof renderSettings === 'function' && renderSettings, globalThis.refreshTomorrowView,
-   globalThis.resetLearningPlansForAccount, globalThis.resetCapabilityCareerForAccount, globalThis.resetDailyRoutinesForAccount,
+   globalThis.resetLearningPlansForAccount, globalThis.LearningFinish?.reset, globalThis.resetCapabilityCareerForAccount, globalThis.resetDailyRoutinesForAccount,
    typeof renderReflectView === 'function' && renderReflectView, globalThis.renderLifeView]
     .forEach(fn => { if (typeof fn === 'function') { try { fn(); } catch (err) { console.warn('Account rebind render failed', err); } } });
 }

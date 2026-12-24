@@ -7725,3 +7725,47 @@ changed:
 unchanged: src/, scripts/, tests, functions/, rules, app, www/, wrangler.jsonc, package files, CI.
 tests: see TEST_REPORT.md "TASK-099 round 3". Nothing deployed or merged.
 → status `review`; suggested gate `approved`.
+
+## TASK-102 · 2026-12-23 · Finish a learning session: proof, what was hard, what is unclear, then Done or Continue (L4a; built by Claude, claude1)
+changed:
+  - learning-outcome.js (new): the outcome's shape, limits and final-once rule, the same as the Action API's; the gaps of the plan's last session.
+  - learning-finish-ui.js (new): the finish sheet, its drafts per account, and sending. `LEARNING_FINISH_DEFAULTS` holds the four product defaults.
+  - learning-sync.js: `recordOutcome()`, a transaction that never replaces a recorded outcome. Same document, format, merge and path.
+  - learning-ui.js/.css: notices the end of a session run once its entry is logged; "Finish session", "Reflection waiting", "Session finished",
+    "Start again"; "Still open from your last session" in the row and in Focus.
+  - index.html: `startVoiceLog(sink)` can give the words to a text box; two import-map names; release token 20261223-task102.
+  - storage.js: the account change also closes the sheet (one name in the list).
+  - tests/ack-room.js: opt-in `learning: true`. tests/learning-my-day-focus.spec.js: the full learning run now closes the sheet; no assertion removed.
+  - Cherry-picked 415775e (test only): the logged-time case starts at noon, so it does not cross midnight.
+  - CI: count 1167 -> 1192, web and bundle pins. Rules pin unchanged.
+unchanged: entry schema, timer, accounting, heartbeat, doPing, restore order, sync format, rules, functions, Worker, extension, focus-mode.js.
+decisions: DECISIONS #71, with the four defaults the owner has not confirmed yet.
+tests: see TEST_REPORT.md "TASK-102". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (synced learning data).
+
+## TASK-102 round 2 · 2026-12-23 · Fixes from the independent review, and default 3 changed (built by Claude, claude1)
+changed:
+  - Must fix 1 (learning-finish-ui.js): text is called kept only after it was read back from storage. Without room, the sheet says so, stays open with the text and
+    asks before closing: in the form, while sending, and after a refusal. An unkept one is sent from the screen when the connection is back.
+  - Must fix 2: the sheet waits while any native dialog or `*-overlay` of the app is on screen (sign-in and recovery prompts too), then opens once.
+    A form that was closed but still holds the keyboard does not count as writing.
+  - Default 3 is now `recordsStepHistory: true`: Done writes the `plan_step_completed` event of a tick in Learning Plans, and the daily learning routine closes.
+    Nit 2: a failed write is tried again on every connection and start and from "See what you recorded", also after a crash; never for a tick made elsewhere.
+  - Nit 3: the heading with "Not now" stays in view. Nit 4: a blocked microphone is named, and a late voice answer never replaces "Saving…" (index.html: one handler).
+  - Nit 5: labels of many long objectives are shortened further when they alone pass 14 KB. Nit 6: a queued reflection is sent after an account change and back.
+  - Nit 7: tests for the account check in the transaction, Learning Plans runs, and the wait for the entry.
+unchanged: entry schema, timer, Focus accounting, sync format, rules, functions, Worker, extension, focus-mode.js, learning-sync.js, learning-ui.js.
+decisions: DECISIONS #71 updated. The owner still has to confirm the four defaults.
+tests: see TEST_REPORT.md "TASK-102 round 2". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.
+
+## TASK-102 round 3 · 2026-12-24 · A repeated Escape no longer loses text that has no room (built by Claude, claude1)
+- `learning-finish-ui.js`: a browser lets a page stop Escape only once or twice in a row, then closes the dialog itself, whatever the owner answered. When that happens
+  while the sheet still has something to show, it comes back at once with the text, the keyboard focus, the selection and the scroll position (`comeBack`). In the form, while
+  sending and after a refusal. Every close of our own (Done, Continue, Not now, OK, an account change) still closes it for good. An answer from the account
+  that arrives in that moment is still shown in the sheet.
+- If the device has no room even to remember that the Life history event is still to be written, the message says to leave the app open instead of promising a retry.
+- DECISIONS #71: the owner confirmed default 3 on 2026-12-24 (UTC); known limits 6 to 8 added.
+- ci.yml: wider count 1213, web and bundle pins. Rules unchanged.
+tests: see TEST_REPORT.md "TASK-102 round 3". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.
