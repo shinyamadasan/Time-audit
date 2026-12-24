@@ -6487,7 +6487,7 @@ red before, on the files of 3f0160b:
 - time-truth-idle.test.js: the new test fails with the old background.js. accounting-wall-observation.test.js: the new test fails when a command gets an unlisted name.
 tests changed without weakening: "offline: the chosen end" holds back the page's own ping, which raced with the press (new cases
   cover the other order, ping first; every check is kept); one Esc/Cancel case checks that the prompt is
-  gone directly after Escape; the size and zoom cases of a learning run first close the reflection sheet.
+  gone directly after Escape; entry-validation.test.js loads the new `longTimerShowFrom` with the other shipped functions (no assertion changed); the size and zoom cases of a learning run first close the reflection sheet.
 failures met: the Esc/Cancel case failed once in a full run and once in six repeats (3f0160b: 0 of 6). After a cancelled Stop past the limit the check-in may
   open within 5 seconds, and the case then counted that second prompt. Nothing on main prevents this either, but there it was not seen to fail.
 screenshots looked at by the builder: refused Stop at 180 px and PC Time end step, Break clock at 568x320, short message at 360x640 and 568x320.
