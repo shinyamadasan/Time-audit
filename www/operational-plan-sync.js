@@ -41,7 +41,7 @@
 //     the slot is new). Same room/owner guard as PULL.
 
 import { createOperationalPlanRepository } from './operational-plan-repository.js';
-import { appRoomOwner } from './personal-day-boundary-repository.js';
+import { appRoomOwner, isStorageFull } from './personal-day-boundary-repository.js';
 import { mergeOperationalPlanRecords } from './operational-plan-model.js';
 import { parseOperationalDayId } from './personal-day-boundary-model.js';
 import { FENCE_REMOTE_PATHS, fencedItemsOf, partitionOutboundItems, splitFencedItems } from './plan-item-origin.js';
@@ -86,10 +86,16 @@ export function createOperationalPlanSyncBridge(deps = {}) {
   let listenerToken = 0;
   let hydratedRoomId = null;
   let historyRoomId = null; // the room whose whole plan history has been read AND merged here (TASK-107)
+  let unkeptRoomId = null; // the room with a record that could not be saved here: the history is not complete until the next binding
 
   function activeRoomId() {
     const roomId = getRoomId();
     return typeof roomId === 'string' && roomId ? roomId : null;
+  }
+
+  /** Merges into the cache. If this device's storage is full, the record is missing or old here, and that is remembered. */
+  function keep(roomId, merge) {
+    try { return merge(); } catch (error) { if (isStorageFull(error)) unkeptRoomId = roomId; throw error; }
   }
 
   /** Whose cache is active in the repository (null for a plain/unscoped repository). */
@@ -157,7 +163,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
           // The committed room value is merged back only into THAT room's cache, and only while it is active.
           if (roomOwnsCache(roomId)) {
             const committed = mergeOperationalPlanRecords(null, result.snapshot.val(), operationalDayIdValue);
-            const { changed, record } = repository.mergeRemote(operationalDayIdValue, committed);
+            const { changed, record } = keep(roomId, () => repository.mergeRemote(operationalDayIdValue, committed));
             if (changed) onRemoteChange(operationalDayIdValue, record);
           }
           return { committed: true, outcome: 'committed' };
@@ -168,7 +174,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
       if (!fenced.length) return recordResult;
       const pushed = await pushFencedItems({ roomRef, store: 'operational', targetKey: key, items: fenced, choose, stillOwned: () => roomOwnsCache(roomId) });
       if (roomOwnsCache(roomId) && pushed.items.length) {
-        const { changed, record } = repository.mergeRemoteFenced(operationalDayIdValue, fencedItemsOf(Object.fromEntries(pushed.items.map(item => [item.id, item]))));
+        const { changed, record } = keep(roomId, () => repository.mergeRemoteFenced(operationalDayIdValue, fencedItemsOf(Object.fromEntries(pushed.items.map(item => [item.id, item])))));
         if (changed) onRemoteChange(operationalDayIdValue, record);
       }
       if (!recordResult.committed) return recordResult;
@@ -199,7 +205,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
   function handleRemoteDaySnapshot(operationalDayIdValue, val, roomId = activeRoomId()) {
     if (!roomOwnsCache(roomId)) return false;
     if (!val) return true;
-    const { changed, record } = repository.mergeRemote(operationalDayIdValue, val);
+    const { changed, record } = keep(roomId, () => repository.mergeRemote(operationalDayIdValue, val));
     if (changed) onRemoteChange(operationalDayIdValue, record);
     return true;
   }
@@ -210,7 +216,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
     if (!roomOwnsCache(roomId)) return false;
     const items = fencedItemsOf(val);
     if (!items.length) return true;
-    const { changed, record } = repository.mergeRemoteFenced(operationalDayIdValue, items);
+    const { changed, record } = keep(roomId, () => repository.mergeRemoteFenced(operationalDayIdValue, items));
     if (changed) onRemoteChange(operationalDayIdValue, record);
     return true;
   }
@@ -260,7 +266,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
       })
       .catch(() => { if (hydratedRoomId === roomId) hydratedRoomId = null; return false; })
       .then(read => {
-        if (read && hydratedRoomId === roomId && roomOwnsCache(roomId)) { historyRoomId = roomId; onHistoryLoaded(); }
+        if (read && hydratedRoomId === roomId && roomOwnsCache(roomId)) { historyRoomId = roomId; if (historyLoaded()) onHistoryLoaded(); }
         return read;
       });
   }
@@ -268,7 +274,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
   /** True once every stored plan of the joined room is in this device's cache. An account without plans gets there too. */
   function historyLoaded() {
     const roomId = activeRoomId();
-    return !!roomId && historyRoomId === roomId && roomOwnsCache(roomId);
+    return !!roomId && historyRoomId === roomId && unkeptRoomId !== roomId && roomOwnsCache(roomId);
   }
 
   /** Attaches a live listener for ONE operational day. Unlike the legacy store
@@ -312,6 +318,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
     for (const id of [...listeners.keys()]) detachDay(id);
     hydratedRoomId = null; // the next binding hydrates again
     historyRoomId = null;
+    unkeptRoomId = null;
   }
 
   /** ONE authoritative read of a day's remote record (Brain Dump promotion fence:

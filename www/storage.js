@@ -104,6 +104,13 @@ function setAccountLocal(base, value) {
   return true;
 }
 
+/** Keeps a local copy of what the server just sent. When that is not possible (this device's storage is full) the values still
+ *  count: they are in memory, and the server sends them again at the next start. So this never throws (TASK-107). */
+function keepRemoteCopy(base, value) {
+  try { return setAccountLocal(base, value); }
+  catch (error) { console.warn(`Received, but not saved on this device: ${base}`, error); return false; }
+}
+
 /** Removes only the active account's scoped slot. Unowned pre-scoping keys remain quarantined. */
 function removeAccountLocal(base) {
   const key = _localStateOwner && _localStateOwner === roomCode ? accountLocalKey(base) : null;
@@ -1087,8 +1094,8 @@ function applyRemoteSettings(remoteSettings) {
   }
 
   if (changed) {
-    setAccountLocal('ta3-settings', JSON.stringify(settings));
-    if (val.timezone) setAccountLocal('ta3-tz', val.timezone);
+    keepRemoteCopy('ta3-settings', JSON.stringify(settings));
+    if (val.timezone) keepRemoteCopy('ta3-tz', val.timezone);
   }
   if (pushLocalTemplates) syncSettings();
   return changed;
@@ -1466,12 +1473,15 @@ function startSync() {
     const first = !_planningSync?.heard.has('settings');
     const changed = applyRemoteSettings(snap.val());
     _planningSync?.heard.add('settings');
-    if (changed) {
-      renderToday();
-      renderSettings();
+    try {
+      if (changed) {
+        renderToday();
+        renderSettings();
+      }
+    } finally { // an error on the screen must not stop the sharing with the partner
+      if (changed || first) publishSharedAccountability(); // account timezone may have changed on another device
+      planningSourcesChanged();
     }
-    if (changed || first) publishSharedAccountability(); // account timezone may have changed on another device
-    planningSourcesChanged();
   });
 
   fbDb.ref(`rooms/${roomCode}/templates`).on('value', snap => {
@@ -1525,14 +1535,15 @@ function startSync() {
       if (JSON.stringify(local || null) !== JSON.stringify(merged)) changed = true;
       plans[date] = merged;
     });
-    if (changed) {
-      setAccountLocal('ta3-plans', JSON.stringify(plans));
-      globalThis.PlanAuthority?.invalidate();
-      if (typeof syncCommitmentFromPlan === 'function') syncCommitmentFromPlan();
-      renderToday();
-      publishSharedAccountability(); // cross-device plan change (add/edit/delete/done/prepare-tomorrow)
-    }
-    notePlanningSource('plans');
+    if (changed) keepRemoteCopy('ta3-plans', JSON.stringify(plans));
+    try {
+      if (changed) {
+        globalThis.PlanAuthority?.invalidate();
+        if (typeof syncCommitmentFromPlan === 'function') syncCommitmentFromPlan();
+        renderToday();
+        publishSharedAccountability(); // cross-device plan change (add/edit/delete/done/prepare-tomorrow)
+      }
+    } finally { notePlanningSource('plans'); }
   });
 
   // Brain Dump promotion fence: a fenced item lives at its own stable child of planFences/<dateKey>, never
@@ -1541,8 +1552,8 @@ function startSync() {
   fbDb.ref(`rooms/${roomCode}/planFences`).on('value', snap => {
     if (!isCurrentSync()) return;
     const val = snap.val();
-    if (val && typeof val === 'object') applyRemoteFencedLegacyItems(val);
-    notePlanningSource('planFences');
+    try { if (val && typeof val === 'object') applyRemoteFencedLegacyItems(val); }
+    finally { notePlanningSource('planFences'); }
   });
 
   fbDb.ref(`rooms/${roomCode}/weeklyReviews`).on('value', snap => {
@@ -1960,6 +1971,7 @@ function planStoresLoaded() {
   if (!sync || sync.room !== roomCode || sync.room !== _localStateOwner) return false;
   if (!['settings', 'plans', 'planFences', 'live'].every(source => sync.heard.has(source))) return false;
   if (pendingPlanRemoteByDate.size || pendingFenceRemoteByDate.size) return false;
+  if ([globalThis.PersonalDayBoundarySync, globalThis.CalendarPlanSync].some(source => source?.historyKept?.() === false)) return false; // storage full
   const authority = globalThis.PlanAuthority?.authorityState?.();
   return globalThis.PersonalDayBoundaryLive?.syncState?.() === 'synced'
     && !!globalThis.OperationalPlanSync?.historyLoaded() && !!globalThis.PlanByDeadlineSync?.historyLoaded()
@@ -2394,13 +2406,13 @@ function replayPendingPlanRemotes() {
     replayedDates.push(date);
   });
 
+  replayedDates.forEach(date => pendingPlanRemoteByDate.delete(date)); // merged in memory: done, also when what follows fails
   if (changed) {
-    setAccountLocal('ta3-plans', JSON.stringify(plans));
+    keepRemoteCopy('ta3-plans', JSON.stringify(plans));
     globalThis.PlanAuthority?.invalidate();
     if (typeof syncCommitmentFromPlan === 'function') syncCommitmentFromPlan();
     renderToday();
   }
-  replayedDates.forEach(date => pendingPlanRemoteByDate.delete(date));
   if (pendingFenceRemoteByDate.size && globalThis.PlanItemOrigin) {
     const deferred = Object.fromEntries(pendingFenceRemoteByDate);
     pendingFenceRemoteByDate.clear();
@@ -2438,7 +2450,7 @@ function applyRemoteFencedLegacyItems(byDate) {
     changed = true;
   });
   if (changed) {
-    setAccountLocal('ta3-plans', JSON.stringify(plans));
+    keepRemoteCopy('ta3-plans', JSON.stringify(plans));
     globalThis.PlanAuthority?.invalidate();
     if (typeof syncCommitmentFromPlan === 'function') syncCommitmentFromPlan();
     renderToday();

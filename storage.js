@@ -1971,6 +1971,7 @@ function planStoresLoaded() {
   if (!sync || sync.room !== roomCode || sync.room !== _localStateOwner) return false;
   if (!['settings', 'plans', 'planFences', 'live'].every(source => sync.heard.has(source))) return false;
   if (pendingPlanRemoteByDate.size || pendingFenceRemoteByDate.size) return false;
+  if ([globalThis.PersonalDayBoundarySync, globalThis.CalendarPlanSync].some(source => source?.historyKept?.() === false)) return false; // storage full
   const authority = globalThis.PlanAuthority?.authorityState?.();
   return globalThis.PersonalDayBoundaryLive?.syncState?.() === 'synced'
     && !!globalThis.OperationalPlanSync?.historyLoaded() && !!globalThis.PlanByDeadlineSync?.historyLoaded()

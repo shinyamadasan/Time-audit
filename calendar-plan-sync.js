@@ -29,7 +29,7 @@
 //     under the same room/owner check.
 
 import { createCalendarPlanRepository } from './calendar-plan-repository.js';
-import { appRoomOwner } from './personal-day-boundary-repository.js';
+import { appRoomOwner, isStorageFull } from './personal-day-boundary-repository.js';
 import { mergeCalendarPlanRecords, parseCalendarPlanId, validateActivationFact } from './calendar-plan-model.js';
 import { FENCE_REMOTE_PATHS, fencedItemsOf, partitionOutboundItems, splitFencedItems } from './plan-item-origin.js';
 import { pushFencedItems, readFencedValue } from './plan-fence-sync.js';
@@ -65,13 +65,20 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   let authorityHydratedRoomId = null;
   let authorityRemoteRoomId = null;
   let authorityRemoteFacts = null;
+  let factsUnkeptRoomId = null; // the room whose latest activation facts could not be saved here (TASK-107)
   let listenerToken = 0;
   let hydratedRoomId = null;
   let historyRoomId = null; // the room whose whole plan history has been read AND merged here (TASK-107)
+  let unkeptRoomId = null; // the room with a record that could not be saved here: the history is not complete until the next binding
 
   function activeRoomId() {
     const roomId = getRoomId();
     return typeof roomId === 'string' && roomId ? roomId : null;
+  }
+
+  /** Merges into the cache. If this device's storage is full, the record is missing or old here, and that is remembered. */
+  function keep(roomId, merge) {
+    try { return merge(); } catch (error) { if (isStorageFull(error)) unkeptRoomId = roomId; throw error; }
   }
 
   function cacheOwner() {
@@ -143,7 +150,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
           if (!result?.committed || !result.snapshot) return { committed: false, outcome: 'aborted' };
           if (roomOwnsCache(roomId)) {
             const committed = mergeCalendarPlanRecords(null, result.snapshot.val(), planId);
-            const { changed, record } = repository.mergeRemote(planId, committed);
+            const { changed, record } = keep(roomId, () => repository.mergeRemote(planId, committed));
             if (changed) announce('plan', planId, record);
           }
           return { committed: true, outcome: 'committed' };
@@ -154,7 +161,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
       if (!fenced.length) return recordResult;
       const pushed = await pushFencedItems({ roomRef, store: 'calendar', targetKey: planId, items: fenced, choose, stillOwned: () => roomOwnsCache(roomId) });
       if (roomOwnsCache(roomId) && pushed.items.length) {
-        const { changed, record } = repository.mergeRemoteFenced(planId, fencedItemsOf(Object.fromEntries(pushed.items.map(item => [item.id, item]))));
+        const { changed, record } = keep(roomId, () => repository.mergeRemoteFenced(planId, fencedItemsOf(Object.fromEntries(pushed.items.map(item => [item.id, item])))));
         if (changed) announce('plan', planId, record);
       }
       if (!recordResult.committed) return recordResult;
@@ -205,7 +212,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
     if (!roomOwnsCache(roomId)) return false;
     const items = fencedItemsOf(val);
     if (!items.length) return true;
-    const { changed, record } = repository.mergeRemoteFenced(planId, items);
+    const { changed, record } = keep(roomId, () => repository.mergeRemoteFenced(planId, items));
     if (changed) announce('plan', planId, record);
     return true;
   }
@@ -215,7 +222,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   function handleRemotePlanSnapshot(planId, val, roomId = activeRoomId()) {
     if (!roomOwnsCache(roomId)) return false;
     if (!val) return true;
-    const { changed, record } = repository.mergeRemote(planId, val);
+    const { changed, record } = keep(roomId, () => repository.mergeRemote(planId, val));
     if (changed) announce('plan', planId, record);
     return true;
   }
@@ -256,7 +263,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
       })
       .catch(() => { if (hydratedRoomId === roomId) hydratedRoomId = null; return false; })
       .then(read => {
-        if (read && hydratedRoomId === roomId && roomOwnsCache(roomId)) { historyRoomId = roomId; onHistoryLoaded(); }
+        if (read && hydratedRoomId === roomId && roomOwnsCache(roomId)) { historyRoomId = roomId; if (historyLoaded()) onHistoryLoaded(); }
         return read;
       });
   }
@@ -264,8 +271,11 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   /** True once every stored plan of the joined room is in this device's cache. An account without plans gets there too. */
   function historyLoaded() {
     const roomId = activeRoomId();
-    return !!roomId && historyRoomId === roomId && roomOwnsCache(roomId);
+    return !!roomId && historyRoomId === roomId && unkeptRoomId !== roomId && roomOwnsCache(roomId);
   }
+
+  /** False while the latest activation facts could not be saved here: which plans count is then not certain. */
+  function historyKept() { return factsUnkeptRoomId === null || factsUnkeptRoomId !== activeRoomId(); }
 
   function attachPlan(planId) {
     if (!parseCalendarPlanId(planId)) return;
@@ -299,6 +309,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
     for (const id of [...planListeners.keys()]) detachPlan(id);
     hydratedRoomId = null; // the next binding hydrates again
     historyRoomId = null;
+    unkeptRoomId = null;
   }
 
   // ── authority activation facts ──────────────────────────────────────────
@@ -386,7 +397,9 @@ export function createCalendarPlanSyncBridge(deps = {}) {
     const entries = Object.entries(remote);
     const validCount = entries.filter(([id, fact]) => fact?.id === id && validateActivationFact(fact)).length;
     const invalidCount = entries.length - validCount;
+    factsUnkeptRoomId = roomId; // until this merge is saved
     const result = repository.mergeRemoteActivations(remote);
+    factsUnkeptRoomId = null;
     // Empty is a trustworthy negative. Any valid fact is a trustworthy positive.
     // An invalid-only snapshot proves neither and must stay fail-closed.
     const hydrated = entries.length === 0 || validCount > 0;
@@ -449,7 +462,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   }
 
   return {
-    pushPlan, syncPlan, readRemotePlan, readRemoteFencedItem, handleRemotePlanSnapshot, handleRemoteFenceSnapshot, hydrateAll, historyLoaded, attachPlan, detachPlan, detachPlans,
+    pushPlan, syncPlan, readRemotePlan, readRemoteFencedItem, handleRemotePlanSnapshot, handleRemoteFenceSnapshot, hydrateAll, historyLoaded, historyKept, attachPlan, detachPlan, detachPlans,
     pushActivations, handleRemoteActivationSnapshot, attachAuthority, detachAuthority, authorityHydrationState,
     detachAll, onRemote, repository,
   };

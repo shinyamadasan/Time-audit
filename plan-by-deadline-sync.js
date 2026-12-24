@@ -79,6 +79,11 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
     if (historyLoaded()) onHistoryLoaded();
   }
 
+  /** An answer that could not be saved here (storage full) does not count as one. The next answer holds everything again. */
+  function keep(collection, merge) {
+    try { return merge(); } catch (error) { answered[collection] = null; throw error; }
+  }
+
   /** True once the joined room's deadlines AND off-days have both arrived. */
   function historyLoaded() {
     const roomId = activeRoomId();
@@ -112,7 +117,7 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
   function handleRemoteDeadlineSnapshot(val, roomId = activeRoomId()) {
     if (!roomOwnsCache(roomId)) return false;
     if (!val || typeof val !== 'object') return true;
-    const result = repository.mergeRemoteDeadlines(val);
+    const result = keep('deadlines', () => repository.mergeRemoteDeadlines(val));
     if (result.changed) onRemoteChange('deadlines', result);
     return true;
   }
@@ -161,7 +166,7 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
   function handleRemoteOffDaySnapshot(val, roomId = activeRoomId()) {
     if (!roomOwnsCache(roomId)) return false;
     if (!val || typeof val !== 'object') return true;
-    const result = repository.mergeRemoteOffDays(val);
+    const result = keep('offDays', () => repository.mergeRemoteOffDays(val));
     if (result.changed) onRemoteChange('offDays', result);
     return true;
   }

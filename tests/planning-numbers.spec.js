@@ -527,6 +527,21 @@ test('storage is full in an account with the older plans: they are counted altho
   } finally { await her.context.close(); }
 });
 
+test('an error on the screen when the settings arrive does not stop the sharing', async ({browser}) => {
+  await setup({hers: {[`cal1:${back(0)}`]: calendarDay(back(0), [byAi(back(0))])}, sharing: null});
+  const her = await open(browser, 'alyssa', {newDevice: true, before: page => page.addInitScript(() => {
+    const ready = setInterval(() => {
+      if (typeof fbDb === 'undefined' || !fbDb || typeof renderSettings !== 'function') return;
+      clearInterval(ready);
+      window.__failed = 0; window.renderSettings = () => { window.__failed++; throw Error('screen'); };
+    }, 2);
+  })});
+  try {
+    await expect.poll(async () => (await shared())?.publisher?.dateKey, {timeout: 20000}).toBe(back(0));
+    expect(await her.page.evaluate(() => window.__failed)).toBeGreaterThan(0);
+  } finally { await her.context.close(); }
+});
+
 test('the first read of the stored plans fails: it is asked again within a minute, without a restart', async ({browser}) => {
   await setup({hers: manyDays(10)}); await sentYesterday();
   const her = await open(browser, 'alyssa', {newDevice: true, before: page => page.addInitScript(() => {
