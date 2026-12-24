@@ -6706,3 +6706,14 @@ two devices, real Firebase SDK, real rules, emulator: the recheck's repro (type 
 looked at: weekly forms, saved weeks and the held message at 320, 390 and 1280 px, 100% and 200% text: nothing cut or sticking out.
 untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox, screen readers.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/round3/
+
+## TASK-109 with TASK-112 and TASK-113, review fixes · 2026-12-24 (tested by Claude, the builder)
+npm test: 3,120 tests, 3,119 passed, 1 skipped (as before), 0 failed.
+new, each failing before its fix: tabs-look.spec.js, five cases (700, 768, 820, 900, 1280 px): 12 months and 53 weeks at 100%, 175% and 200% text: no sideways scroll, arrows
+  inside and at least 44 px, in the order earlier, name, later, no name cut off, and at 100% the old positions. week-names.spec.js, three cases: a week closed before opens with
+  the message (review, plan) and with the note about another version, stays closed when closed again, and opens again with the next message.
+browser specs of the three tasks: tabs-look 31, week-names 62, my-day-saved-text 6, start-saved-text 2: 101 of 101 pass.
+100% text, before and after: 234 full-page pictures of Month and Week (320 to 1280 px, 12 months, 14 weeks), 0 different. The passing toast and status line are hidden in them.
+looked at: Month and Week at 700 to 1280 px, 175% and 200% text.
+untested: a real account, live Firebase, a real phone or tablet, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked in the tests).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/round4/

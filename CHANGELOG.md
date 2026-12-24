@@ -8146,3 +8146,16 @@ code conflicts in index.html (three):
 adapted without a conflict: the rule that draws a week open read the old `held` list. It now reads `clash`, so the week with the other device's text stays open
   until the clash is settled, also while the user types the replacement. It hides no text.
 token: 20261224-tabs-weeks stays, because it was never shipped. files: index.html, www/index.html, tests/week-names.spec.js, ci.yml (count, pins), records. Task statuses are those of bb1432e.
+
+## TASK-109 with TASK-112 and TASK-113, review fixes · 2026-12-24 · Month range at large text; a message opens the week it names (built by Claude)
+base: 6fcd830 with main b9aba54 (REVIEW.md and TASKS.md only) and the review fc208d2 (REVIEW.md only) merged in.
+changed:
+  - tabs.css, from 700 px: Week/Month and the range stand side by side while both fit, and the range takes its own row when the text is large. Before, "Later month"
+    went off the screen up to 820 px, and stuck out of its box up to 1280 px. At the normal text size nothing moves.
+  - index.html, new `openSavedWeek` (called by `showWeeklySaved` and `weeklyFormToSave`): a saved week the user closed earlier opens when "Not saved ..." is shown, or when
+    the note beside the save time first says that something is not saved or that another version is below. Closed again after that, it stays closed until the next message.
+    The row is made anew, so a press on it that also leaves the held field does not shut it at once.
+  - storage.js: a comment said "History"; it now says "Saved reviews and plans".
+left open, from the review: a press on another, lower saved week is lost while a held week opens above it (a second press works); the message does not grow with the text size
+  (old, also on main); the nits and should-fix of the TASK-109 and TASK-113 reviews that were open before.
+files: tabs.css, index.html, storage.js, www/ copies, tests/tabs-look.spec.js, tests/week-names.spec.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md. Token unchanged (never shipped).
