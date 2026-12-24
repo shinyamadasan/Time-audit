@@ -8016,3 +8016,28 @@ unchanged: brain-dump-model/-repository/-promotion/-sync.js equal main.
 existing tests changed (wording and selectors only): brain-dump-eisenhower and -production-ux: "Handed off to" -> "Given to", the form's main button is found
   by its form, the wait after a sort counts from the paint. brain-dump-plan-tray: "12 to triage" -> "12 new to sort". brain-dump-organised: the new names.
 → status `review`; gate `approved` (held for the owner's merge).
+
+## TASK-109 round 2 · 2026-12-24 · Three faults and the small points from the review (built by Claude, claude2)
+review: changes required on 4e3650d (REVIEW.md "TASK-109 review"). The design is unchanged. Main a5634ee (TASK-108, live) is merged in as 5fe68bb; its Brain Dump code and token are kept exactly.
+fixed:
+  - 109-1 Week, chart totals: they now come from the same entries and sum as the Time split (sumEnergyMinutes over the week). Tue 22:30 to Wed 01:00 read 1.5h under the chart
+    and 2.5h everywhere else. A bar still shows the part of a block on the day it began, as main and the day page do, so the bars can add up to less than the totals.
+  - 109-2 Trends, "Lost to waste" and "Top activity": rounded as the sentence above them and as main. 69 minutes is 1.1h in all three places (was 1.1h and 1.2h).
+  - 109-3 Week, keyboard: opening or leaving a day (chart, "Whole week", "See this day", a day in the month) puts the focus on that day in the day row, and the page stays there. When the
+    pressed control is gone the focus goes to "Earlier" or the page title. Taps and sync never move the page.
+  - Month: a day of 10 hours or more shows one decimal, as its own page does (was a whole number).
+  - Career import: the form said that an import replaces the page. It never did: import is refused once there is Career data. The form now says that. The same wrong line stands in the round 1
+    entry above ("The Career import replaces the whole profile"); this entry corrects it.
+round 1 changes that the entry above did not list:
+  - A day's "Distraction time" was shown in hours (1.9h). It is in exact minutes again, as on main (115m).
+  - The filters of "All entries" stay on when you go to another week: the type always, the activity when that week has it. Main cleared both. This stays, and the filter shows it.
+words (display only; stored values, ids, kinds and rules are unchanged):
+  - Career: Evidence -> Proof, Execution -> Real work, Shipping -> Delivered, "Low confidence" -> "How sure: low", "Historical evidence held aside" -> "Older proof not counted", and the
+    suggestions and warnings that used these words.
+  - Life: "Tracked capabilities" -> Skills, "Evidence records" -> Proof, and the same names for the five kinds. "What this looks at" and "Other valid options" use the same words.
+files: index.html, tabs.css, capability-career-ui.js, -import.js, -analytics.js, life-character-sheet-ui.js, cross-domain-intelligence-ui.js, -model.js, www/ copies, tests. Token unchanged (never
+  shipped). ci.yml: WIDER_COUNT 1401 (main 1375 + 26 in tests/tabs-look.spec.js), web and bundle pins.
+found, not changed: "Deep work" at the top of Week and the Time split round differently, so 69 minutes reads 1.1h and 1.2h. Main shows the same two numbers.
+not here: the "yesterday" banner (TASK-112) and the week name around New Year (TASK-113).
+tests: see TEST_REPORT.md "TASK-109 round 2". Nothing merged to main or deployed.
+→ status `review`; gate `approved` (held for the owner's merge).

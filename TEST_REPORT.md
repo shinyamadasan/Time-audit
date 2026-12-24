@@ -6582,3 +6582,31 @@ rendered QA (91 screenshots; the changed states looked at in contact sheets at a
   someone" at 320 px with 200% text, and the page jumped after a sort.
 untested: as in round 1 (real phones, screen readers by ear, Safari, Firefox, a real account, production).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task108/round2/
+
+## TASK-109 round 2 · 2026-12-24 · Review fixes, on top of main a5634ee (tested by Claude, claude2, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+npm test on 4878be6 (main merged in): 114 commands, 3,113 tests, 3,112 passed, 1 skipped, 0 failed. Lint 0 errors. www/ matches.
+new in tests/tabs-look.spec.js (15 -> 26 cases). 10 of the 11 failed on the reviewed code first; the 45-minute case is a control and passed before and after:
+  | review item | case |
+  |---|---|
+  | 109-1 | chart totals equal the Time split: past midnight for every type and with a filter; over the start and the end of the week; overlapping entries |
+  | 109-2 | 69, 87, 117 and 45 minutes read the same in every place in Trends |
+  | 109-3 | chart day, "Whole week", "See this day", a day in the month; "Later" switched off; a removed entry; nobody outside Week is moved |
+  | nits | "115m" on the day page and "11.4" in the month; plain words in Career and Life with the stored values unchanged |
+  The keyboard cases 24 of 24 (six times each, four workers). They also found that Enter during the page's smooth scroll carried the new place off the screen; fixed.
+browser specs on the merged tree: 23 files that touch these views or Brain Dump, 543 run, 488 passed, 55 failures all in scripts/ci-known-failures.json, 0 new. After the last small edit:
+  analytics-truth, capability-career-ui and tabs-look, 72 run, 69 passed, 3 known, 0 new.
+the same entries in main and here, shown numbers side by side (past midnight, over the week start, 69 minutes of deep work, 69 and 115 of waste): every number main shows is the same here.
+Brain Dump against live main a5634ee: 7 states at 7 sizes, 49 of 49 pictures identical, same measurements. Its code and token are main's.
+My Day, its tools, Settings and the edit, log and review dialogs against main: identical at 320, 390, 1280 px and 390 at 200% text. The share dialog differs in Week behind it and the date line.
+correction to "TASK-109" above: it said that the review dialog was the same pixel by pixel. The reviewer found that the stored before and after pictures of it (full, 390 px) were not. The
+  pictures were taken again, for main and for this branch, after the dialog had finished opening: 8 of 8 are identical (round2/parity-main, round2/parity-branch).
+tests edited, wording only, no check removed:
+  - capability-career-ui: evidence -> proof in button, section and message texts, Execution -> Real work, "Import preview", and the texts for links and scheduled items.
+  - life-character-sheet-ui: Tracked capabilities -> Skills, Evidence records -> Proof, Execution -> Real work.
+  - tabs-look: the import form's line, which was wrong in round 1.
+  - personal-day-boundary-web-runtime.test.js: takes main's Brain Dump token.
+rendered: 308 pictures again (11 screens, 4 accounts, 7 sizes): no sideways scroll, no control under 44 px, no text under 12 px, nothing cut off. Contrast at least 4.5:1; the script still
+  misreads the selected day of Week (9.9:1). Looked at: every changed screen at 390 px, and the month at 320 px with 200% text.
+untested: as in round 1 (a real phone, the Android app, a real screen reader, Safari and Firefox, real accounts).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task109/ (round2/, after/, owner/; the round 1 pictures are in after-round1/ and owner-round1/)

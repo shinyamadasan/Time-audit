@@ -5875,7 +5875,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-109 - One professional look for Week, Trends, Life, Learning and Career
-status: codex
+status: review
 owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
 source: BQ-109 (owner 2026-12-24, after seeing the new Brain Dump (TASK-108): "This is good for now. Also look at other tabs look and improve and polish it")
 priority: P2
