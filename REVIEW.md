@@ -3985,3 +3985,45 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r3/` (f1, r1 
 Real accounts and live data, real phones (including what a phone does with the message when it is locked), the installed Android app, Safari, Firefox, screen readers. The full browser suite was not rerun here; that is the CI run.
 
 **Gate: `approved` for both (red zone: stored keys and sync), held for the owner's merge.** Main is still a5634ee. Live main starts hiding the texts on 2026-12-25. Nothing was pushed, merged or deployed.
+
+## TASK-109 with TASK-112 and TASK-113, combined — changes required, one small must-fix (2026-12-24, head 6fcd830)
+Independent review of the merge by one Claude account; the other made it. Only the combination was reviewed: 945c95e (TASK-109) with bb1432e (TASK-113, TASK-112).
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined/` (devices/, numbers/, specs-*, sheet-*).
+**The merge itself is sound: nothing from either part was lost, and saving behaves as in the approved round 3. The must-fix comes from TASK-109 alone, was missed in its two reviews, and is worse than live main.**
+
+### Must-fix
+1. **Month view at 768 px with 200% text scrolls sideways, and "Later month" is off the screen.** tabs.css:116 (`.tb-when` puts Week/Month and the range side by side from 700 px, with a fixed 15rem first column).
+   - Steps: browser font size 32 px (or root 200%), window 768 px, Week, Month. December 2026 is 46 px too wide, September 58 px. Without scrolling sideways the arrow cannot be reached.
+   - Also 80 to 92 px at 700, 20 to 32 px at 820, and 10 px at 700 with 175%. No overflow at 900 and up, or at 150% and below. The Week view fits.
+   - Main (b9aba54) fits in every one of these cases. 945c95e measures the same as the merge at 200%, so the merge did not cause it.
+   - TASK-109 acceptance: "320, 360, 390, 768, 1280 px and 200% text: no sideways scroll, nothing cut off". The earlier review tried 200% only at 320 and 390 px.
+   - Tried in a scratch page: `display: flex; flex-wrap: wrap`, with 20rem and 16rem as flex bases. No overflow in any size measured. Add 768 px with 200% text to the Month test. (`numbers/month-range.mjs`, `month-768-200.png`)
+
+### Should-fix (does not block; same round if convenient)
+- **A saved week the user opened and closed before stays shut when a message sends them there.** `tabRestoreFolds` (index.html:12558) puts the remembered state back over the `open` rule (index.html:14468).
+  - Steps: open and close "This week" under Saved reviews and plans, type in a review field while another device saves the same field, leave the field. "Not saved ... Its text is below, in Saved reviews and plans", but the week is shut. The same for the plan, and for "another version is below".
+  - The message, the note and the week's row are visible, one press opens it, and reloading the app forgets it. So nothing is hidden without a sign, but DECISIONS #78 says such a week is drawn open. No test covers it.
+  - Idea: forget the remembered state of a week when it starts to hold another text.
+
+### Nits
+- Leaving a held review field with a press on another, lower saved week: that press is lost. "This week" opens above it during the press and moves it down (index.html:14468, c1-folds E). A second press works. Caused by the combination; TASK-109 alone keeps such a press.
+- Comments still say "History" for that list (storage.js:737). No text the user sees does.
+- At 320 px with 200% text the message stays small, because the toast does not follow the text size. Old, also on main.
+- The nits and should-fix of the TASK-109 and TASK-113 reviews are still open.
+
+### Verified
+- **Both parents:** the automatic merge was made again and every hand resolution read. App code differs from it only in the release token, `formatWeekLabel` (TASK-109's format on TASK-113's week name), the dates above the forms, the wording, the saved weeks in folds and one style line. storage.js, insights.js and focus-wallet.js equal bb1432e. Every escape of TASK-112 is there or is done by TASK-109's code.
+- **Weekly forms, two real devices** (real SDK and rules, emulator): r1, r2, r3, r5, r6, p1 and p2 save and hold the same as round 3, also beside a device on the old main. Two counters differ only because of timing. 16,000 random walks: 0 texts replaced unseen, 0 users stuck.
+- **Open rule:** a week with two versions or a held text opens by itself, for review and plan, also when Trends is opened again; it folds when settled. Leaving a held field with one press on Save plan works.
+- **Numbers:** 3,227 values against a5634ee: only the New Year week differs, as intended. 146,752 time displays equal. 60 views of the five tabs have the same HTML as 945c95e. Stored data equals main, except the plan's `_savedAt` that TASK-113 added.
+- **Saved text as code:** 0 runs at start, in every tab and window (a5634ee: 79 at start). Nothing double-escaped.
+- **Rendered:** Trends normal, with two versions and with a held message; the other four tabs with four kinds of accounts; 320, 390, 768 and 1280 px, each at 100% and 200%. The must-fix is the only fault measured.
+- **Other screens** against b9aba54 at 390 and 1280: My Day, Brain Dump, Settings, log, review and Focus are pixel-equal. The edit dialog differs in 9 dimmed pixels behind it and the share text in its date, both known from TASK-109.
+- **Keyboard:** same landings and visible ring as 945c95e once the page is still.
+- **Tests:** npm test 3,119 passed, 1 skipped, 0 failed. Specs: 224 passed, 28 failed, all 28 on the known list, which equals main. In the adaptation only week-names.spec.js changed: new card selectors, date format and wording, plus added visibility checks and more sizes. Nothing dropped or weakened.
+- **Release data:** pins recomputed and equal; WIDER_COUNT 1468 = 1375 + 26 + 67; one token; www/ equal; rules, functions and workers equal main; lint 0 errors. Hosted CI 51650385615 read back: 16/16 on 6fcd830.
+
+### Not verified
+Real accounts and live data, real phones and tablets, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked here). The full browser suite was not rerun here; that is the CI run. The later candidate e5b8378 (with TASK-107) was not reviewed; its tabs.css still has the same rule.
+
+**Gate:** not ready to release. After the fix: new pins, CI, and a recheck of this item only; then `approved`, held for the owner's merge (red zone: stored keys and sync). Nothing was pushed, merged or deployed.
