@@ -3794,3 +3794,49 @@ The sync change is inside the task: "a second device loses nothing" needs it. Pa
 Real accounts and live data, real phones, the installed Android app, Safari, Firefox, screen readers, the AI route through the real Action API (read in code). The full browser suite was not rerun here; that is the CI run.
 
 **Gate after an approved recheck: `approved` for both, held for the owner's merge.** Nothing was pushed, merged or deployed.
+
+## TASK-113 round 2 — back to `codex`, one must-fix · TASK-112 round 2 — `approved`, held (2026-12-24, head afe21ca)
+Independent recheck by one Claude account; the other built it. `git diff 7643020 afe21ca`, own worktree. Two-device checks: real pages of this branch and of live main a5634ee, real Firebase SDK, real rules, local emulator.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r2/` (r1 to r4, p1, p2, p4b with results, fix-try/).
+**The three round 1 items are fixed as they were reported. The new "typed words are kept" behaviour opens one new way to overwrite the other device's plan without a message.**
+
+### TASK-113 must-fix
+1. **A held plan field is released by typing on, before anyone was told it is held.** `syncWeeklyForm`, index.html:14522-14525; called from `fillWeeklyForm`, 14501, when Trends opens.
+   - Repro (r3-return.mjs, "no plan yet"): no plan for next week. PC: type "Finish" in priority 1, do not save, open My Day. Phone: save priority 1 "Finish the tax form, call Ana first". PC: open Trends again, type " report" after "Finish", Save plan.
+     Result: "Plan saved", and the phone's text is gone from the server, from both devices and from History. No message was shown, only the small "not all saved" beside the save time. The same with an old-version phone, and when the week already had a plan.
+   - Main: opening Trends shows the phone's text in the field, so typing adds to it and nothing of it is lost. (Main drops the PC's unsaved word instead. Where the week already had a plan, main overwrites the server too, but the phone keeps its text.)
+   - Cause: opening Trends marks the field held without the message, and the first key press removes the mark.
+   - Fix: let typing release a field only after the message was shown for the current other text. Test it through My Day and back, not only with Save.
+   - Do in the same place (r2-form.mjs R2): after the message, the user gives way by removing their own words, so the field is again what it was before they typed. The form then treats it as not typed in, but saves that old or empty value over the other device's text, which is lost everywhere.
+     By DECISIONS #78 such a field should take in the other text. A purposely emptied field that had text before may stay a replacement, as the message says.
+   - A trial of both (six changed lines, fix-try/patch.txt, not in this branch) corrects every repro, and week-names.spec.js stays 27 of 27.
+
+### Should-fix (not blocking)
+- The second send waits for the server's answer. If the app is closed before that, the unsent plan stays on the phone until its next save for that week. Main sends both in one message (r1-send.mjs C, answer delayed 1.5 s). Nothing is lost from the phone. Add it to DECISIONS #78 limit 2.
+- DECISIONS #78 says a save changes only fields typed in here. Without signal this is not so: the save writes the whole review or plan, so a field filled elsewhere meanwhile is emptied when the phone reconnects (r2 R7). Main does the same. Write it under the limits.
+- `stats.deepHrs` and `stats.deepPct` in the History card are not escaped (index.html:14631). A marker there runs 4 times at start. The app computes these numbers and nobody types them, so it does not block TASK-112. Escape them while the file is open.
+
+### Nits
+- Equal save time with different text: the server keeps its plan and the phone shows its own (r1 Q), until one is saved again.
+- The message says "Not saved" also when the other typed fields were saved.
+- Round 1 nits that the CHANGELOG lists as open are still open.
+
+### Old bugs, also on main
+- A phone whose clock is ahead sends its older plan over a later edit with its next review (r1 K, same result on main). Connecting alone still sends nothing.
+- Same field changed on two offline devices: the save that arrives last wins.
+
+### Verified
+- **Second send:** plan then review and review then plan, after a restart; server copy not loaded yet, with none and with a newer plan; save never confirmed; server older, newer, equal, without a save time; old and right week name; old-version device before, between and after; sign-out, account switch, and switch and back before the answer.
+  No newer text overwritten (by save time), nothing sent to another account, no page error. Nothing is written on opening. Three devices after their saves: 2, 2 and 0 writes, the same after 3 s idle.
+- **Forms:** Tab after Tab, click away, both fields changed, other device changes twice, typing the same text, reload while held, emptying on purpose, plan Save three times, week change with the form open (last week's words are no longer saved as this week's). A held user is never stuck. Typed words never appear for another account or after sign-out.
+- **TASK-112:** the round 1 probe that ran 11 times runs 0 times (main 48). A wider one, also with names of devices, presets and templates (partner records were stored too, but not confirmed on screen): 0 at start, in every tab, the Week pages, the reflections list and with a timer running, apart from the two numbers above (main 76 at start). Quotes add nothing. Ordinary text with & < > and quotes reads as typed, not double-escaped, in My Day, Week, Trends and Settings.
+- **Tests:** the six zz-*.spec.js files are identical to main. No test file of main is deleted; only the version pin in personal-day-boundary-web-runtime.test.js differs. On the round 1 code 14 of the 29 cases in week-names and start-saved-text fail, as the builder reported. The one changed step (a second Tab) follows the new rule.
+- **Runs:** npm test 3,119 passed, 1 skipped, 0 failed. New specs 35 of 35. device-local-account-isolation and analytics-truth 41 passed, 3 failed, all three already in ci-known-failures.json, which is unchanged. ESLint 0 errors.
+  Pins recomputed and equal; count 1410 = 1392 + 18; www/ equal; rules, functions and workers equal main. Hosted CI 51627780278 read back: 16/16 on afe21ca, attempt 2.
+- **CI attempt 1, accounting-stale-command.spec.js:419:** not caused by this branch. It stopped at line 462, the second click of "Keep server version", while the page ran the pinned build 7e86d4a. That build forgets the first click whenever it redraws the button (its index.html, `armed`), so a redraw between the two clicks is the likely reason; the trace was not opened.
+  Repeated here: 8 of 8 on this branch and 8 of 8 with main's runtime.
+
+### Not verified
+Real accounts and live data, real phones, the installed Android app, Safari, Firefox, screen readers. The full browser suite was not rerun here; that is the CI run.
+
+**Gate:** both tasks are on one branch, so nothing is merged until TASK-113 passes its recheck; then `approved` for both, held for the owner's merge. The recheck needs only this must-fix and a regression run. Nothing was pushed, merged or deployed.
