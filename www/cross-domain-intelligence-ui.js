@@ -80,27 +80,31 @@ function loadInputs() {
 }
 
 const STRENGTH_TEXT = {
-  HIGH: 'High confidence — explicit plan / analyzer output plus an explicit target link',
-  MEDIUM: 'Medium confidence — an explicit plan or stall, with weak or no target link',
-  LOW: 'Low confidence — limited supporting evidence',
-  INSUFFICIENT: 'Insufficient evidence to recommend'
+  HIGH: 'confidence. It comes from your own plan or career record, and is linked to a target.',
+  MEDIUM: 'confidence. It comes from your own plan or a stalled item, with a weak link to a target or none.',
+  LOW: 'confidence. There is little to go on.',
+  INSUFFICIENT: 'evidence, so nothing is suggested.'
 };
 
 const HOME_VIEW_LABEL = {
-  learning: 'Open in Learning Plans',
-  career: 'Open in Career'
+  learning: 'Open Learning plans',
+  career: 'Open Career'
 };
 
+function sentenceCase(word) {
+  const text = String(word || '').toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function noteLine(text) {
-  return `<p class="cdi-note">${escapeHtml(text)}</p>`;
+  return `<p class="cdi-note tb-row">${escapeHtml(text)}</p>`;
 }
 
 function evidenceList(evidence) {
   if (!Array.isArray(evidence) || !evidence.length) return '';
-  return `<ul class="cdi-evidence">${evidence.map(ref =>
+  return `<h4 class="cdi-subhead">Based on</h4><ul class="cdi-evidence">${evidence.map(ref =>
     `<li><span class="cdi-evidence-label">${escapeHtml(ref.label)}</span>`
     + `<span class="cdi-evidence-value">${escapeHtml(ref.value)}</span>`
-    + (ref.source ? `<span class="cdi-evidence-source">${escapeHtml(ref.source)}</span>` : '')
     + `</li>`).join('')}</ul>`;
 }
 
@@ -114,23 +118,25 @@ function recommendationBlock(intel) {
   const rec = intel.recommendedAction;
   if (!rec) {
     return `
-      <section class="cdi-recommendation cdi-recommendation-none" aria-labelledby="cdi-next-heading">
-        <div class="cdi-kicker">Guidance</div>
-        <h3 id="cdi-next-heading" class="cdi-headline">No cross-domain recommendation yet</h3>
+      <section class="cdi-recommendation cdi-recommendation-none tb-empty" aria-labelledby="cdi-next-heading">
+        <h3 id="cdi-next-heading" class="cdi-headline tb-empty-title">No suggestion yet</h3>
         <p class="cdi-abstain">${escapeHtml(intel.abstentionReason || 'Not enough explicit signal to recommend a single next action.')}</p>
+        <div class="tb-actions"><button type="button" class="tb-btn cdi-open" data-cdi-open="learning">${HOME_VIEW_LABEL.learning}</button>
+        <button type="button" class="tb-btn cdi-open" data-cdi-open="career">${HOME_VIEW_LABEL.career}</button></div>
       </section>`;
   }
   const context = Array.isArray(rec.context) && rec.context.length
     ? `<p class="cdi-context">${escapeHtml(rec.context.join(' · '))}</p>`
     : '';
   const homeBtn = rec.homeView && HOME_VIEW_LABEL[rec.homeView]
-    ? `<button type="button" class="btn sm cdi-open" data-cdi-open="${escapeHtml(rec.homeView)}">${escapeHtml(HOME_VIEW_LABEL[rec.homeView])} &rarr;</button>`
+    ? `<button type="button" class="btn primary cdi-open" data-cdi-open="${escapeHtml(rec.homeView)}">${escapeHtml(HOME_VIEW_LABEL[rec.homeView])}</button>`
     : '';
   return `
-    <section class="cdi-recommendation" aria-labelledby="cdi-next-heading">
-      <div class="cdi-kicker">Guidance</div>
+    <section class="cdi-recommendation tb-card tb-pad" aria-labelledby="cdi-next-heading">
+      <div class="cdi-kicker">Suggested next step</div>
       <h3 id="cdi-next-heading" class="cdi-headline">${escapeHtml(rec.action)}</h3>
       ${context}
+      ${homeBtn}
       <p class="cdi-strength" data-strength="${escapeHtml(rec.evidenceStrength)}">
         <span class="cdi-strength-tag">${escapeHtml(rec.evidenceStrength)}</span>
         <span class="cdi-strength-text">${escapeHtml(STRENGTH_TEXT[rec.evidenceStrength] || '')}</span>
@@ -138,7 +144,6 @@ function recommendationBlock(intel) {
       <h4 class="cdi-subhead">Why this</h4>
       ${reasonList(rec.why)}
       ${evidenceList(rec.evidence)}
-      ${homeBtn}
     </section>`;
 }
 
@@ -146,13 +151,13 @@ function alternativesBlock(intel) {
   const alts = Array.isArray(intel.alternatives) ? intel.alternatives : [];
   if (!alts.length) return '';
   return `
-    <section class="cdi-section" aria-labelledby="cdi-alts-heading">
-      <h3 id="cdi-alts-heading" class="cdi-section-title">Other valid options</h3>
-      <ul class="cdi-alt-list">
+    <section class="cdi-section tb-section" aria-labelledby="cdi-alts-heading">
+      <div class="tb-heading"><h3 id="cdi-alts-heading" class="cdi-section-title tb-h">Other valid options</h3></div>
+      <ul class="cdi-alt-list tb-card tb-rows">
         ${alts.map(alt => `
           <li class="cdi-alt">
             <div class="cdi-alt-action">${escapeHtml(alt.action)}</div>
-            <div class="cdi-alt-meta">${escapeHtml(alt.evidenceStrength)} confidence${alt.outrankedBy ? ` · ${escapeHtml(alt.outrankedBy.reason)}` : ''}</div>
+            <div class="cdi-alt-meta">${escapeHtml(sentenceCase(alt.evidenceStrength))} confidence${alt.outrankedBy ? ` · ${escapeHtml(alt.outrankedBy.reason)}` : ''}</div>
           </li>`).join('')}
       </ul>
     </section>`;
@@ -162,12 +167,12 @@ function signalsBlock(intel) {
   const signals = Array.isArray(intel.signals) ? intel.signals : [];
   if (!signals.length) return '';
   return `
-    <section class="cdi-section" aria-labelledby="cdi-signals-heading">
-      <h3 id="cdi-signals-heading" class="cdi-section-title">What's driving attention</h3>
-      <ul class="cdi-signal-list">
+    <section class="cdi-section tb-section" aria-labelledby="cdi-signals-heading">
+      <div class="tb-heading"><h3 id="cdi-signals-heading" class="cdi-section-title tb-h">What this looks at</h3></div>
+      <ul class="cdi-signal-list tb-card tb-rows">
         ${signals.map(signal => `
           <li class="cdi-signal" data-severity="${escapeHtml(signal.severity)}">
-            <span class="cdi-signal-severity">${signal.severity === 'attention' ? 'Attention' : 'Context'}</span>
+            <span class="cdi-signal-severity">${signal.severity === 'attention' ? 'Needs attention' : 'Good to know'}</span>
             <div class="cdi-signal-body">
               <div class="cdi-signal-summary">${escapeHtml(signal.summary)}</div>
               ${signal.detail ? `<div class="cdi-signal-detail">${escapeHtml(signal.detail)}</div>` : ''}
@@ -181,11 +186,10 @@ function notEvaluatedBlock(intel) {
   const blocked = Array.isArray(intel.blockedDomains) ? intel.blockedDomains : [];
   if (!blocked.length) return '';
   return `
-    <section class="cdi-section cdi-not-evaluated" aria-labelledby="cdi-blocked-heading">
-      <h3 id="cdi-blocked-heading" class="cdi-section-title">Data not evaluated</h3>
-      <p class="cdi-blocked-names">${blocked.map(d => escapeHtml(d.label)).join(' · ')}</p>
-      <ul class="cdi-blocked-list">
-        ${blocked.map(d => `<li>${escapeHtml(d.label)}: ${escapeHtml(d.note)}</li>`).join('')}
+    <section class="cdi-section cdi-not-evaluated tb-section" aria-labelledby="cdi-blocked-heading">
+      <div class="tb-heading"><h3 id="cdi-blocked-heading" class="cdi-section-title tb-h">Data not evaluated</h3></div>
+      <ul class="cdi-blocked-list tb-card tb-rows">
+        ${blocked.map(d => `<li class="tb-row"><span class="tb-name">${escapeHtml(d.label)}</span><span class="tb-note">${escapeHtml(d.note)}</span></li>`).join('')}
       </ul>
     </section>`;
 }
@@ -211,13 +215,12 @@ function render() {
       capabilityProfile
     });
   } catch (err) {
-    root.innerHTML = `<p class="cdi-error" role="alert">Could not build the attention view: ${escapeHtml(err && err.message ? err.message : 'unknown error')}</p>`;
+    root.innerHTML = `<p class="cdi-error" role="alert">This page could not be shown: ${escapeHtml(err && err.message ? err.message : 'unknown error')}</p>`;
     return;
   }
 
   const parts = [
-    `<p class="cdi-generated">What deserves attention · ${escapeHtml(intel.todayKey || '')} · ${escapeHtml(intel.referenceTimeZone)}</p>`,
-    notes.map(noteLine).join(''),
+    notes.length ? `<div class="tb-card tb-rows lcs-notes" role="status">${notes.map(noteLine).join('')}</div>` : '',
     recommendationBlock(intel),
     alternativesBlock(intel),
     signalsBlock(intel),

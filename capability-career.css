@@ -1,227 +1,50 @@
-.cap-career-error {
-  background: var(--bg3);
-  border: 1px solid var(--distraction);
-  border-radius: 8px;
-  color: var(--text);
-  font-size: 12px;
-  line-height: 1.45;
-  margin-bottom: 12px;
-  padding: 10px 12px;
-}
+/* capability-career.css
+   The Career view (#view-career), rendered by capability-career-ui.js. The shared look of the
+   page (cards, rows, buttons, fields, empty states) is in tabs.css. */
 
-.cap-career-actions,
-.cap-career-form-actions,
-.cap-career-section-head,
-.cap-career-card-top {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-}
+.cap-career-error { margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--distraction); border-radius: var(--r); background: var(--distraction-dim); font-size: .9375rem; line-height: 1.45; overflow-wrap: anywhere; }
+.cap-career-quiet { font-size: .875rem; line-height: 1.45; color: var(--tb-quiet); overflow-wrap: anywhere; }
+.cap-career-line { font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
+.cap-career-heading { align-items: center; }
+#view-career .cap-career-heading .btn { margin-block: -10px; }
 
-.cap-career-actions {
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  margin-bottom: 12px;
-}
+/* The one suggested step */
+.cap-career-next { padding: 18px 16px; border-color: color-mix(in srgb, var(--deep) 45%, var(--bg)); }
+.cap-career-kicker { font-size: .8125rem; font-weight: 600; line-height: 1.35; color: var(--deep); }
+#view-career .cap-career-next h3 { margin: 4px 0; font: 700 1.25rem/1.35 var(--head); overflow-wrap: anywhere; }
+.cap-career-next .btn { margin-top: 14px; }
+#view-career .tb-empty .cap-career-actions { justify-content: center; }
+#view-career .cap-career-target { font-size: 1.0625rem; font-weight: 600; overflow-wrap: anywhere; }
+.cap-career-target ~ .cap-career-line { margin-top: 8px; }
 
-.cap-career-hero,
-.cap-career-next,
-.cap-career-section,
-.cap-career-empty {
-  background: var(--bg3);
-  border: 1px solid var(--border2);
-  border-radius: 8px;
-  margin-bottom: 12px;
-  padding: 14px;
-}
+.cap-career-dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(5.25rem, 100%), 1fr)); gap: 12px; }
+.cap-career-dimension { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.cap-career-dimension dt { font-size: .8125rem; line-height: 1.35; color: var(--tb-quiet); }
+.cap-career-dimension dd { font-size: 1.25rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.cap-career-aside { margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: var(--admin-dim); }
+.cap-career-aside b { font-weight: 600; }
 
-.cap-career-hero h2,
-.cap-career-next h3 {
-  color: var(--text);
-  font-size: 20px;
-  letter-spacing: 0;
-  line-height: 1.15;
-  margin: 4px 0 8px;
-  overflow-wrap: anywhere;
-}
+/* Skills, projects, things that need attention */
+.cap-career-item { padding: 12px 14px; overflow-wrap: anywhere; }
+.cap-career-item-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.cap-career-item-body { flex: 1 1 12rem; min-width: 0; }
+.cap-career-name { font-weight: 600; }
+.cap-career-name ~ .cap-career-line { margin-top: 4px; }
+.cap-career-momentum[data-momentum="growing"] { color: var(--learning); }
+.cap-career-momentum[data-momentum="active"] { color: var(--deep); }
+.cap-career-momentum[data-momentum="stale"] { color: var(--admin); }
+#view-career .cap-career-item-actions { margin-top: 10px; }
 
-.cap-career-next h3 {
-  font-size: 17px;
-}
-
-.cap-career-hero p,
-.cap-career-next p,
-.cap-career-card-note {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.5;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.cap-career-kicker {
-  color: var(--deep);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.cap-career-linked-line,
-.cap-career-muted,
-.cap-career-preview-list {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.cap-career-linked-line {
-  margin-top: 8px;
-}
-
-.cap-career-confidence,
-.cap-career-pill {
-  background: var(--bg4);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  color: var(--muted);
-  flex-shrink: 0;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 4px 8px;
-  text-transform: uppercase;
-}
-
-.cap-career-dimensions,
-.cap-career-card-grid {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
-}
-
-.cap-career-dimension,
-.cap-career-card,
-.cap-career-preview,
-.cap-career-signal,
-.cap-career-ledger-item {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px;
-}
-
-.cap-career-dimension {
-  display: flex;
-  justify-content: space-between;
-}
-
-.cap-career-dimension span,
-.cap-career-dimension strong {
-  font-size: 12px;
-}
-
-.cap-career-dimension strong {
-  color: var(--text);
-  font-family: var(--mono);
-}
-
-.cap-career-card {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  min-width: 0;
-}
-
-.cap-career-card-title,
-.cap-career-empty-title,
-.cap-career-preview-title {
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 800;
-  overflow-wrap: anywhere;
-}
-
-.cap-career-mini-dims,
-.cap-career-card-actions,
-.cap-career-signal-list,
-.cap-career-ledger-list,
-.cap-career-checks {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.cap-career-card-actions,
-.cap-career-mini-dims {
-  flex-direction: row;
-  flex-wrap: wrap;
-}
-
-.cap-career-mini-dims span {
-  background: var(--bg4);
-  border-radius: 6px;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 10px;
-  padding: 3px 6px;
-}
-
-.cap-career-signal strong,
-.cap-career-ledger-item strong,
-.cap-career-ledger-item small {
-  display: block;
-  overflow-wrap: anywhere;
-}
-
-.cap-career-signal strong,
-.cap-career-ledger-item strong {
-  color: var(--text);
-  font-size: 12px;
-  margin-bottom: 4px;
-}
-
-.cap-career-signal span,
-.cap-career-ledger-item small {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
-}
-
-.cap-career-checks label,
-.cap-career-ledger-item {
-  align-items: flex-start;
-  color: var(--text);
-  cursor: pointer;
-  display: flex;
-  font-size: 12px;
-  gap: 8px;
-}
-
-.cap-career-ledger-list {
-  max-height: 240px;
-  overflow-y: auto;
-}
-
-.cap-career-panel input,
-.cap-career-panel select,
-.cap-career-panel textarea {
-  font-size: 16px;
-}
-
-@media (max-width: 768px) {
-  .cap-career-actions,
-  .cap-career-form-actions,
-  .cap-career-section-head,
-  .cap-career-card-top,
-  .cap-career-next {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .cap-career-actions .btn,
-  .cap-career-form-actions .btn {
-    width: 100%;
-  }
-}
+/* Forms */
+.cap-career-panel { scroll-margin-top: 16px; }
+.cap-career-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr)); gap: 14px 8px; }
+#view-career .cap-career-panel textarea { min-height: 11rem; padding: 10px 12px; line-height: 1.5; }
+.cap-career-choices legend { padding: 0 0 4px; font-size: .8125rem; line-height: 1.35; color: var(--tb-quiet); }
+.cap-career-choices label, .cap-career-ledger-item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; cursor: pointer; overflow-wrap: anywhere; }
+#view-career :is(.cap-career-choices, .cap-career-ledger-item) input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--deep); }
+.cap-career-ledger-list { max-height: 20rem; padding: 0 12px; overflow-y: auto; background: var(--bg3); border: 1px solid var(--border3); border-radius: 10px; }
+.cap-career-ledger-item + .cap-career-ledger-item { border-top: 1px solid var(--tb-line); }
+.cap-career-ledger-item strong { display: block; font-size: .9375rem; font-weight: 600; line-height: 1.45; }
+.cap-career-ledger-item small { display: block; font-size: .8125rem; line-height: 1.45; color: var(--tb-quiet); }
+.cap-career-preview { padding: 14px; border: 1px solid var(--tb-line); border-radius: 10px; background: var(--bg3); font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere; }
+.cap-career-preview-title { margin-bottom: 4px; font-size: .9375rem; font-weight: 600; }

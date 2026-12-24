@@ -48,6 +48,8 @@ function setError(message) {
   if (!el) return;
   el.hidden = !message;
   el.textContent = message || '';
+  // The forms stand lower on the page than this message.
+  if (message) el.scrollIntoView({ block: 'nearest' });
 }
 
 function runExclusive(fn) {
@@ -160,9 +162,9 @@ function ledgerEventLabel(event) {
 
 function ledgerEventContext(event) {
   const payload = event?.payload || {};
-  const bits = [event.type, payload.source?.planTitle, payload.source?.lessonTitle].filter(Boolean);
-  if (event.tombstone?.active) bits.push('tombstoned');
-  return bits.join(' / ');
+  const bits = [sentenceCase(String(event.type || '').replace(/_/g, ' ')), payload.source?.planTitle, payload.source?.lessonTitle].filter(Boolean);
+  if (event.tombstone?.active) bits.push('deleted');
+  return bits.join(' · ');
 }
 
 function importInput() {
@@ -214,65 +216,88 @@ function renderUnavailable() {
   if (setup) setup.hidden = true;
   if (dashboard) {
     dashboard.innerHTML = `
-      <section class="cap-career-empty">
-        <div class="cap-career-empty-title">Capability/Career unavailable</div>
-        <div class="cap-career-muted">Your stored data was left unchanged.</div>
+      <section class="tb-empty">
+        <p class="tb-empty-title">Capability/Career unavailable</p>
+        <p>Your stored data was left unchanged.</p>
       </section>
     `;
   }
 }
 
-function renderDimensionStrip(totals) {
-  const labels = {
-    knowledge: 'Knowledge',
-    practice: 'Practice',
-    execution: 'Execution',
-    shipping: 'Shipping',
-    portfolio: 'Portfolio'
-  };
-  return `
-    <div class="cap-career-dimensions">
-      ${Object.keys(labels).map(key => `
-        <div class="cap-career-dimension">
-          <span>${labels[key]}</span>
-          <strong>${totals[key] || 0}</strong>
-        </div>
-      `).join('')}
-    </div>
-  `;
+const DIMENSIONS = {
+  knowledge: 'Knowledge',
+  practice: 'Practice',
+  execution: 'Execution',
+  shipping: 'Shipping',
+  portfolio: 'Portfolio'
+};
+const MOMENTUM_TEXT = { growing: 'Growing', active: 'Active', stale: 'Quiet lately', 'no-evidence': 'No evidence yet' };
+const PORTFOLIO_TEXT = { none: 'not for the portfolio', candidate: 'portfolio candidate', ready: 'portfolio ready', published: 'published' };
+
+function sentenceCase(word) {
+  const text = String(word || '');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function renderTargetCard(analysis) {
-  const target = analysis.target;
-  if (!target) {
-    return `
-      <section class="cap-career-hero">
-        <div class="cap-career-kicker">Career target</div>
-        <h2>No active target yet</h2>
-        <p>Set the role or direction you are aiming at before interpreting evidence.</p>
-        <button class="btn primary" type="button" data-cc-action="open-panel" data-panel="target">Add target</button>
-      </section>
-    `;
-  }
+function countLabel(count, one, many) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function sectionHtml(title, body, action = '') {
   return `
-    <section class="cap-career-hero">
-      <div class="cap-career-kicker">Career target</div>
-      <h2>${escapeHtml(target.title)}</h2>
-      <p>${escapeHtml(target.objective || 'No objective notes yet.')}</p>
-      <div class="cap-career-linked-line">${target.skillIds.length ? target.skillIds.map(skillName).map(escapeHtml).join(' / ') : 'No linked target skills yet'}</div>
+    <section class="tb-section">
+      <div class="tb-heading cap-career-heading"><h3 class="tb-h">${title}</h3>${action}</div>
+      ${body}
     </section>
   `;
 }
 
-function renderNextAction(action) {
+function openButton(panel, label, extraClass = '') {
+  return `<button class="btn ${extraClass}" type="button" data-cc-action="open-panel" data-panel="${panel}" aria-expanded="${openPanel === panel}">${label}</button>`;
+}
+
+function renderNoTarget() {
+  const empty = isEmptyProfile(profile);
   return `
-    <section class="cap-career-next">
-      <div>
-        <div class="cap-career-kicker">Career next step</div>
-        <h3>${escapeHtml(action.title)}</h3>
-        <p>${escapeHtml(action.reason)}</p>
+    <section class="tb-empty">
+      <h3 class="tb-empty-title">No active target yet</h3>
+      <p>Set the role or direction you are aiming at. ChronaSense does not guess it from your activity.</p>
+      <div class="cap-career-actions tb-actions">
+        ${openButton('target', 'Add target', 'primary')}
+        ${empty ? openButton('import', 'Import starter profile') : ''}
       </div>
-      <span class="cap-career-confidence">${escapeHtml(action.confidence)} confidence</span>
+    </section>
+  `;
+}
+
+function renderTargetCard(target) {
+  return sectionHtml('Career target', `
+    <div class="tb-card tb-pad">
+      <p class="cap-career-target">${escapeHtml(target.title)}</p>
+      <p class="cap-career-quiet">${escapeHtml(target.objective || 'No objective notes yet.')}</p>
+      <p class="cap-career-line">${target.skillIds.length ? `<span class="cap-career-quiet">Skills it needs:</span> ${target.skillIds.map(skillName).map(escapeHtml).join(', ')}` : 'No linked target skills yet'}</p>
+    </div>
+  `);
+}
+
+// The button does what the suggestion asks for, where this page has a form for it.
+function nextActionButton(analysis) {
+  const action = analysis.nextAction;
+  if (action.kind === 'map-target-skills') return '';
+  const project = action.kind === 'portfolio-proof' && analysis.stalls.find(stall => stall.type === 'portfolio-stall')?.projectId;
+  return project
+    ? `<button class="btn primary" type="button" data-cc-action="do-next" data-next-project="${escapeHtml(project)}">Add portfolio piece</button>`
+    : '<button class="btn primary" type="button" data-cc-action="do-next">Add evidence</button>';
+}
+
+function renderNextAction(analysis) {
+  const action = analysis.nextAction;
+  return `
+    <section class="cap-career-next tb-card" aria-labelledby="cap-career-next-title">
+      <p class="cap-career-kicker">Suggested next step</p>
+      <h3 id="cap-career-next-title">${escapeHtml(action.title)}</h3>
+      <p class="cap-career-quiet">${escapeHtml(action.reason)} ${escapeHtml(sentenceCase(action.confidence))} confidence.</p>
+      ${nextActionButton(analysis)}
     </section>
   `;
 }
@@ -284,248 +309,211 @@ function renderExcludedEvidenceNotice(analysis) {
   const passiveCount = analysis.excludedEvidence.filter(item => item.reason === 'life-ledger-unverified-presence').length;
   const futureCount = analysis.excludedEvidence.filter(item => item.reason === 'future').length;
   const parts = [];
-  if (ledgerCount) parts.push(`${ledgerCount} Life Ledger evidence link${ledgerCount === 1 ? '' : 's'} unavailable or tombstoned`);
+  if (ledgerCount) parts.push(`${ledgerCount} Life Ledger evidence link${ledgerCount === 1 ? '' : 's'} unavailable or deleted`);
   if (scheduleCount) parts.push(`${scheduleCount} scheduled Life Ledger item${scheduleCount === 1 ? '' : 's'} not counted as confirmed evidence`);
   if (passiveCount) parts.push(`${passiveCount} passively observed record${passiveCount === 1 ? '' : 's'} (browser/phone/PC-session) not counted as confirmed evidence`);
   if (futureCount) parts.push(`${futureCount} future evidence record${futureCount === 1 ? '' : 's'}`);
   return `
-    <section class="cap-career-section cap-career-subtle">
-      <div class="settings-title">Historical evidence held aside</div>
-      <div class="cap-career-muted">${escapeHtml(parts.join('; '))}. These records stay stored, but they are not counted as current proof.</div>
-    </section>
+    <div class="cap-career-aside">
+      <p><b>Historical evidence held aside</b></p>
+      <p class="cap-career-quiet">${escapeHtml(parts.join('; '))}. These records stay stored, but they are not counted as current proof.</p>
+    </div>
   `;
+}
+
+function renderEvidence(analysis) {
+  return sectionHtml('Evidence', `
+    <div class="tb-card tb-pad">
+      <dl class="cap-career-dimensions">
+        ${Object.entries(DIMENSIONS).map(([key, label]) => `<div class="cap-career-dimension"><dt>${label}</dt><dd>${analysis.dimensionTotals[key] || 0}</dd></div>`).join('')}
+      </dl>
+    </div>
+    ${renderExcludedEvidenceNotice(analysis)}
+  `, `<div class="cap-career-actions">${openButton('evidence', 'Add evidence', 'ghost')}</div>`);
 }
 
 function renderStalls(stalls) {
-  if (!stalls.length) {
-    return `
-      <section class="cap-career-section">
-        <div class="settings-title">Signals</div>
-        <div class="cap-career-muted">No conservative stall signal yet.</div>
-      </section>
-    `;
-  }
-  return `
-    <section class="cap-career-section">
-      <div class="settings-title">Signals</div>
-      <div class="cap-career-signal-list">
-        ${stalls.slice(0, 6).map(stall => `
-          <div class="cap-career-signal">
-            <strong>${escapeHtml(stall.message)}</strong>
-            <span>${escapeHtml(stall.reason)}</span>
-          </div>
-        `).join('')}
-      </div>
-    </section>
-  `;
+  if (!stalls.length) return sectionHtml('Needs attention', '<p class="tb-card tb-pad cap-career-quiet">No signs of a stall so far.</p>');
+  return sectionHtml('Needs attention', `
+    <ul class="tb-card tb-rows">
+      ${stalls.slice(0, 6).map(stall => `<li class="cap-career-item"><p>${escapeHtml(stall.message)}</p><p class="cap-career-quiet">${escapeHtml(stall.reason)}</p></li>`).join('')}
+    </ul>
+  `);
 }
 
 function renderSkills(signals) {
-  if (!profile.skills.length) {
-    return `<div class="cap-career-muted">No skills yet. Add target skills or import a starter profile.</div>`;
-  }
+  const skills = profile.skills.filter(skill => skill.status !== 'archived');
+  if (!skills.length) return '<div class="tb-empty"><p>No skills yet. Add the skills your target needs.</p></div>';
   const byId = new Map(signals.map(signal => [signal.skillId, signal]));
   return `
-    <div class="cap-career-card-grid">
-      ${profile.skills.filter(skill => skill.status !== 'archived').map(skill => {
+    <ul class="tb-card tb-rows">
+      ${skills.map(skill => {
         const signal = byId.get(skill.id);
         const counts = signal?.counts || {};
+        const momentum = signal?.momentum || 'no-evidence';
+        const evidence = Object.entries(DIMENSIONS).filter(([key]) => counts[key]).map(([key, label]) => `${label} ${counts[key]}`).join(' · ');
         return `
-          <article class="cap-career-card">
-            <div class="cap-career-card-top">
-              <div>
-                <div class="cap-career-card-title">${escapeHtml(skill.name)}</div>
-                <div class="cap-career-muted">${escapeHtml(skill.category || skill.status)}</div>
-              </div>
-              <span class="cap-career-pill">${escapeHtml(signal?.momentum || 'no-evidence')}</span>
+          <li class="cap-career-item cap-career-item-row">
+            <div class="cap-career-item-body">
+              <p class="cap-career-name">${escapeHtml(skill.name)}</p>
+              <p class="cap-career-quiet">${escapeHtml(sentenceCase(skill.category || skill.status))}${momentum === 'no-evidence' ? '' : ` · <span class="cap-career-momentum" data-momentum="${escapeHtml(momentum)}">${escapeHtml(MOMENTUM_TEXT[momentum] || momentum)}</span>`}</p>
+              <p class="cap-career-quiet">${escapeHtml(signal?.momentumReason || 'No evidence yet.')}</p>
+              ${evidence ? `<p class="cap-career-line">${evidence}</p>` : ''}
             </div>
-            <div class="cap-career-card-note">${escapeHtml(signal?.momentumReason || 'No evidence yet.')}</div>
-            <div class="cap-career-mini-dims">
-              ${['knowledge', 'practice', 'execution', 'shipping', 'portfolio'].map(key => `<span>${key.slice(0, 1).toUpperCase()}${counts[key] || 0}</span>`).join('')}
-            </div>
-            <button class="btn sm" type="button" data-cc-action="open-evidence" data-skill-id="${escapeHtml(skill.id)}">Add evidence</button>
-          </article>
+            <button class="btn" type="button" data-cc-action="open-evidence" data-skill-id="${escapeHtml(skill.id)}" aria-label="Add evidence for ${escapeHtml(skill.name)}">Add evidence</button>
+          </li>
         `;
       }).join('')}
-    </div>
+    </ul>
   `;
 }
 
 function renderProjects(projects) {
-  if (!profile.projects.length) return `<div class="cap-career-muted">No projects yet.</div>`;
+  const shown = profile.projects.filter(project => project.status !== 'archived');
+  if (!shown.length) return '<div class="tb-empty"><p>No projects yet. A project shows what you can do.</p></div>';
   const byId = new Map(projects.map(project => [project.projectId, project]));
   return `
-    <div class="cap-career-card-grid">
-      ${profile.projects.filter(project => project.status !== 'archived').map(project => {
+    <ul class="tb-card tb-rows">
+      ${shown.map(project => {
         const signal = byId.get(project.id);
         return `
-          <article class="cap-career-card">
-            <div class="cap-career-card-top">
-              <div>
-                <div class="cap-career-card-title">${escapeHtml(project.title)}</div>
-                <div class="cap-career-muted">${escapeHtml(project.status)} / portfolio: ${escapeHtml(project.portfolioStatus)}</div>
-              </div>
-              <span class="cap-career-pill">${signal?.artifactCount || 0} artifacts</span>
-            </div>
-            <div class="cap-career-card-note">${escapeHtml(project.summary || 'No summary yet.')}</div>
-            <div class="cap-career-linked-line">${project.skillIds.map(skillName).map(escapeHtml).join(' / ') || 'No linked skills'}</div>
-            <div class="cap-career-linked-line">${project.toolIds.map(toolName).map(escapeHtml).join(' / ') || 'No linked tools'}</div>
-            <div class="cap-career-card-actions">
-              <button class="btn sm" type="button" data-cc-action="open-artifact" data-project-id="${escapeHtml(project.id)}">Add artifact</button>
+          <li class="cap-career-item">
+            <p class="cap-career-name">${escapeHtml(project.title)}</p>
+            <p class="cap-career-quiet">${escapeHtml(sentenceCase(project.status))} · ${escapeHtml(PORTFOLIO_TEXT[project.portfolioStatus] || project.portfolioStatus)} · ${countLabel(signal?.artifactCount || 0, 'portfolio piece', 'portfolio pieces')}</p>
+            <p class="cap-career-line">${escapeHtml(project.summary || 'No summary yet.')}</p>
+            <p class="cap-career-line"><span class="cap-career-quiet">Skills:</span> ${project.skillIds.map(skillName).map(escapeHtml).join(', ') || 'none linked'}</p>
+            <p class="cap-career-line"><span class="cap-career-quiet">Tools:</span> ${project.toolIds.map(toolName).map(escapeHtml).join(', ') || 'none linked'}</p>
+            <div class="tb-actions cap-career-item-actions">
+              <button class="btn" type="button" data-cc-action="open-artifact" data-project-id="${escapeHtml(project.id)}" aria-label="Add portfolio piece to ${escapeHtml(project.title)}">Add portfolio piece</button>
               ${signal?.actionable && ['none', 'candidate'].includes(project.portfolioStatus)
-                ? `<button class="btn sm" type="button" data-cc-action="mark-portfolio-ready" data-project-id="${escapeHtml(project.id)}">Mark portfolio ready</button>`
+                ? `<button class="btn ghost" type="button" data-cc-action="mark-portfolio-ready" data-project-id="${escapeHtml(project.id)}">Mark portfolio ready</button>`
                 : ''}
             </div>
-          </article>
+          </li>
         `;
       }).join('')}
-    </div>
+    </ul>
   `;
 }
 
 function renderDashboard() {
   const dashboard = document.getElementById('cap-career-dashboard');
   if (!dashboard || !profile) return;
+  if (isEmptyProfile(profile)) {
+    // Nothing is recorded at all: one place to start, no wall of zeros.
+    dashboard.innerHTML = renderNoTarget();
+    return;
+  }
   const analysis = analyzeCapabilityCareer(profile, { now: new Date().toISOString(), lifeLedgerEvents: readLedgerEvents({ includeUnavailable: true }) });
   dashboard.innerHTML = `
-    ${renderTargetCard(analysis)}
-    ${renderNextAction(analysis.nextAction)}
-    ${renderExcludedEvidenceNotice(analysis)}
-    <section class="cap-career-section">
-      <div class="settings-title">Evidence shape</div>
-      ${renderDimensionStrip(analysis.dimensionTotals)}
-    </section>
+    ${analysis.target ? renderNextAction(analysis) + renderTargetCard(analysis.target) : renderNoTarget()}
+    ${renderEvidence(analysis)}
     ${renderStalls(analysis.stalls)}
-    <section class="cap-career-section">
-      <div class="cap-career-section-head">
-        <div class="settings-title">Important skills</div>
-        <button class="btn sm" type="button" data-cc-action="open-panel" data-panel="skill">Add skill</button>
-      </div>
-      ${renderSkills(analysis.skills)}
-    </section>
-    <section class="cap-career-section">
-      <div class="cap-career-section-head">
-        <div class="settings-title">Projects and proof</div>
-        <button class="btn sm" type="button" data-cc-action="open-panel" data-panel="project">Add project</button>
-      </div>
-      ${renderProjects(analysis.projects)}
+    ${sectionHtml('Skills', renderSkills(analysis.skills), openButton('skill', 'Add skill', 'ghost'))}
+    ${sectionHtml('Projects and proof', renderProjects(analysis.projects), openButton('project', 'Add project', 'ghost'))}
+  `;
+}
+
+function renderChoices(legend, items, name, labelFn, none) {
+  return `
+    <fieldset class="cap-career-choices">
+      <legend>${legend}</legend>
+      ${items.length ? items.map(item => `
+        <label><input type="checkbox" name="${escapeHtml(name)}" value="${escapeHtml(item.id)}"> <span>${escapeHtml(labelFn(item))}</span></label>
+      `).join('') : `<p class="cap-career-quiet">${none}</p>`}
+    </fieldset>
+  `;
+}
+
+function panelHtml(kind, title, body) {
+  return `
+    <section class="tb-section cap-career-panel" id="cap-career-${kind}-panel" aria-labelledby="cap-career-${kind}-title" ${openPanel === kind ? '' : 'hidden'}>
+      <div class="tb-heading"><h3 class="tb-h" id="cap-career-${kind}-title">${title}</h3></div>
+      <form class="tb-card tb-pad tb-form" data-cc-form="${kind}">${body}</form>
     </section>
   `;
 }
 
-function renderChoiceList(items, name, labelFn) {
-  if (!items.length) return `<div class="cap-career-muted">No choices yet.</div>`;
-  return `
-    <div class="cap-career-checks">
-      ${items.map(item => `
-        <label><input type="checkbox" name="${escapeHtml(name)}" value="${escapeHtml(item.id)}"> ${escapeHtml(labelFn(item))}</label>
-      `).join('')}
-    </div>
-  `;
+function panelActions(submitLabel, enabled = true) {
+  return `<div class="tb-actions"><button class="btn primary" type="submit" ${enabled ? '' : 'disabled'}>${submitLabel}</button>
+    <button class="btn ghost" type="button" data-cc-action="close-panel">Cancel</button></div>`;
 }
 
 function renderSetupPanels() {
   const setup = document.getElementById('cap-career-setup');
   if (!setup || !profile) return;
   setup.hidden = false;
+  const empty = isEmptyProfile(profile);
+  const hasTarget = profile.careerTargets.length > 0;
   const currentSkill = findSkill(selectedSkillId);
   const currentProject = findProject(selectedProjectId);
+  // The label of a field is tied to it by id: cc-<form>-<name>.
+  const field = (form, name, label, control) => `<div class="tb-field"><label for="cc-${form}-${name}">${label}</label>${control(`id="cc-${form}-${name}" name="${name}"`)}</div>`;
+  const text = (form, name, label, max, placeholder = '') => field(form, name, label, attrs => `<input ${attrs} maxlength="${max}" autocomplete="off"${placeholder ? ` placeholder="${placeholder}"` : ''}>`);
+  const select = (form, name, label, options, extra = '') => field(form, name, label, attrs => `<select ${attrs} ${extra}>${options.map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select>`);
   setup.innerHTML = `
-    <div class="cap-career-actions">
-      <button class="btn primary" type="button" data-cc-action="open-panel" data-panel="import" aria-expanded="${openPanel === 'import'}">Import starter profile</button>
-      <button class="btn" type="button" data-cc-action="open-panel" data-panel="target" aria-expanded="${openPanel === 'target'}">Target</button>
-      <button class="btn" type="button" data-cc-action="open-panel" data-panel="skill" aria-expanded="${openPanel === 'skill'}">Skill</button>
-      <button class="btn" type="button" data-cc-action="open-panel" data-panel="tool" aria-expanded="${openPanel === 'tool'}">Tool</button>
-      <button class="btn" type="button" data-cc-action="open-panel" data-panel="project" aria-expanded="${openPanel === 'project'}">Project</button>
-      <button class="btn" type="button" data-cc-action="open-panel" data-panel="evidence" aria-expanded="${openPanel === 'evidence'}">Evidence</button>
-    </div>
-    <section id="cap-career-import-panel" class="settings-section cap-career-panel" ${openPanel === 'import' ? '' : 'hidden'}>
-      <div class="settings-title">Import starter profile</div>
-      <form data-cc-form="import">
-        <div class="field">
+    ${panelHtml('import', 'Import starter profile', `
+        <p class="tb-note">${empty ? 'Fills this page in one go.' : '<b>Saving an import replaces everything on this page</b>, including your evidence.'} Paste the JSON, preview it, then save.</p>
+        <div class="tb-field">
           <label for="cap-career-import-text">Paste JSON</label>
-          <textarea id="cap-career-import-text" rows="10" spellcheck="false" placeholder='{"skills":[{"name":"JavaScript"}],"careerTargets":[{"title":"Automation developer","skills":["JavaScript"]}]}'></textarea>
+          <textarea id="cap-career-import-text" rows="8" spellcheck="false" placeholder='{"skills":[{"name":"JavaScript"}],"careerTargets":[{"title":"Automation developer","skills":["JavaScript"]}]}'></textarea>
         </div>
-        <div class="cap-career-form-actions">
+        <div id="cap-career-import-preview" class="cap-career-preview" role="region" aria-label="Capability import preview" hidden></div>
+        <div class="tb-actions">
           <button class="btn" type="button" data-cc-import-action="preview">Preview</button>
           <button class="btn primary" type="submit" data-cc-import-action="save" disabled>Save import</button>
           <button class="btn ghost" type="button" data-cc-action="close-panel">Cancel</button>
+        </div>`)}
+    ${panelHtml('target', 'Career target', `
+        ${text('target', 'title', 'Target role or direction', 160, 'e.g. Automation developer')}
+        ${text('target', 'objective', 'Objective', 500, 'What you want to do there')}
+        ${renderChoices('Skills it needs', activeSkills(), 'skillIds', item => item.name, 'No skills to choose yet. You can add them first.')}
+        ${panelActions('Save target')}`)}
+    ${panelHtml('skill', 'Add a skill', `
+        ${text('skill', 'name', 'Name', 160, 'e.g. JavaScript')}
+        ${text('skill', 'category', 'Category', 120, 'e.g. Engineering')}
+        <div class="cap-career-two">${text('skill', 'currentLevel', 'Where you are now', 120)}${text('skill', 'targetLevel', 'Where you want to be', 120)}</div>
+        ${panelActions('Add skill')}`)}
+    ${panelHtml('tool', 'Add a tool', `
+        ${text('tool', 'name', 'Name', 160, 'e.g. Google Sheets')}
+        ${text('tool', 'category', 'Category', 120)}
+        ${renderChoices('Related skills', activeSkills(), 'skillIds', item => item.name, 'No skills to choose yet.')}
+        ${panelActions('Add tool')}`)}
+    ${panelHtml('project', 'Add a project', `
+        ${text('project', 'title', 'Title', 160)}
+        ${text('project', 'summary', 'Summary', 500, 'What it does, in one sentence')}
+        <div class="cap-career-two">
+          ${select('project', 'status', 'Status', [['active', 'Active'], ['idea', 'Idea'], ['paused', 'Paused'], ['shipped', 'Shipped']])}
+          ${select('project', 'portfolioStatus', 'Portfolio status', [['none', 'Not portfolio material'], ['candidate', 'Candidate'], ['ready', 'Ready'], ['published', 'Published']])}
         </div>
-        <div id="cap-career-import-preview" class="cap-career-preview" role="region" aria-label="Capability import preview" hidden></div>
-      </form>
-    </section>
-    <section class="settings-section cap-career-panel" ${openPanel === 'target' ? '' : 'hidden'}>
-      <div class="settings-title">Career target</div>
-      <form data-cc-form="target">
-        <div class="field"><label>Target role or direction</label><input name="title" maxlength="160" autocomplete="off"></div>
-        <div class="field"><label>Objective</label><input name="objective" maxlength="500" autocomplete="off"></div>
-        <div class="field"><label>Target capabilities</label>${renderChoiceList(activeSkills(), 'skillIds', item => item.name)}</div>
-        <button class="btn primary" type="submit">Save target</button>
-      </form>
-    </section>
-    <section class="settings-section cap-career-panel" ${openPanel === 'skill' ? '' : 'hidden'}>
-      <div class="settings-title">Skill</div>
-      <form data-cc-form="skill">
-        <div class="field"><label>Name</label><input name="name" maxlength="160" autocomplete="off"></div>
-        <div class="field-row">
-          <div class="field"><label>Category</label><input name="category" maxlength="120" autocomplete="off"></div>
-          <div class="field"><label>Current state</label><input name="currentLevel" maxlength="120" autocomplete="off"></div>
-        </div>
-        <div class="field"><label>Target state</label><input name="targetLevel" maxlength="120" autocomplete="off"></div>
-        <button class="btn primary" type="submit">Add skill</button>
-      </form>
-    </section>
-    <section class="settings-section cap-career-panel" ${openPanel === 'tool' ? '' : 'hidden'}>
-      <div class="settings-title">Tool</div>
-      <form data-cc-form="tool">
-        <div class="field"><label>Name</label><input name="name" maxlength="160" autocomplete="off"></div>
-        <div class="field"><label>Category</label><input name="category" maxlength="120" autocomplete="off"></div>
-        <div class="field"><label>Related skills</label>${renderChoiceList(activeSkills(), 'skillIds', item => item.name)}</div>
-        <button class="btn primary" type="submit">Add tool</button>
-      </form>
-    </section>
-    <section class="settings-section cap-career-panel" ${openPanel === 'project' ? '' : 'hidden'}>
-      <div class="settings-title">Project</div>
-      <form data-cc-form="project">
-        <div class="field"><label>Title</label><input name="title" maxlength="160" autocomplete="off"></div>
-        <div class="field"><label>Summary</label><input name="summary" maxlength="500" autocomplete="off"></div>
-        <div class="field-row">
-          <div class="field"><label>Status</label><select name="status"><option value="active">Active</option><option value="idea">Idea</option><option value="paused">Paused</option><option value="shipped">Shipped</option></select></div>
-          <div class="field"><label>Portfolio status</label><select name="portfolioStatus"><option value="none">Not portfolio material</option><option value="candidate">Candidate</option><option value="ready">Ready</option><option value="published">Published</option></select></div>
-        </div>
-        <div class="field"><label>Skills demonstrated</label>${renderChoiceList(activeSkills(), 'skillIds', item => item.name)}</div>
-        <div class="field"><label>Tools used</label>${renderChoiceList(profile.tools, 'toolIds', item => item.name)}</div>
-        <div class="field"><label>Career targets</label>${renderChoiceList(profile.careerTargets, 'careerTargetIds', item => item.title)}</div>
-        <button class="btn primary" type="submit">Add project</button>
-      </form>
-    </section>
-    <section class="settings-section cap-career-panel" ${openPanel === 'artifact' ? '' : 'hidden'}>
-      <div class="settings-title">Portfolio artifact</div>
-      <form data-cc-form="artifact">
+        ${renderChoices('Skills it shows', activeSkills(), 'skillIds', item => item.name, 'No skills to choose yet.')}
+        ${renderChoices('Tools used', profile.tools, 'toolIds', item => item.name, 'No tools to choose yet.')}
+        ${renderChoices('Career targets', profile.careerTargets, 'careerTargetIds', item => item.title, 'No targets to choose yet.')}
+        ${panelActions('Add project')}`)}
+    ${panelHtml('artifact', 'Add a portfolio piece', `
         <input type="hidden" name="projectId" value="${escapeHtml(currentProject?.id || '')}">
-        <div class="cap-career-muted">Project: ${escapeHtml(currentProject?.title || 'Add a project first')}</div>
-        <div class="field-row">
-          <div class="field"><label>Type</label><select name="type"><option value="link">Link</option><option value="repository">Repository</option><option value="deployment">Deployment</option><option value="screenshot">Screenshot</option><option value="document">Document</option><option value="case-study">Case study</option><option value="note">Note</option></select></div>
-          <div class="field"><label>Label</label><input name="label" maxlength="160" autocomplete="off"></div>
+        <p class="cap-career-line"><span class="cap-career-quiet">Project:</span> ${escapeHtml(currentProject?.title || 'Add a project first')}</p>
+        ${select('artifact', 'type', 'Type', [['link', 'Link'], ['repository', 'Repository'], ['deployment', 'Deployment'], ['screenshot', 'Screenshot'], ['document', 'Document'], ['case-study', 'Case study'], ['note', 'Note']])}
+        ${text('artifact', 'label', 'Label', 160)}
+        ${text('artifact', 'reference', 'Link or place', 1000, 'e.g. https://')}
+        ${panelActions('Add portfolio piece', !!currentProject)}`)}
+    ${panelHtml('evidence', 'Add evidence', `
+        ${currentSkill ? '' : '<p class="cap-career-line">Add a skill first. Evidence belongs to a skill.</p>'}
+        ${field('evidence', 'skillId', 'Skill', attrs => `<select ${attrs}>${activeSkills().map(skill => `<option value="${escapeHtml(skill.id)}" ${currentSkill?.id === skill.id ? 'selected' : ''}>${escapeHtml(skill.name)}</option>`).join('')}</select>`)}
+        ${text('evidence', 'summary', 'What happened', 240, 'e.g. Built the monthly report')}
+        <div class="cap-career-two">
+          ${select('evidence', 'dimension', 'Kind of evidence', [['knowledge', 'Knowledge'], ['practice', 'Practice'], ['execution', 'Execution'], ['shipping', 'Shipping'], ['portfolio', 'Portfolio']])}
+          ${select('evidence', 'source', 'Where it comes from', [['manual', 'My own note'], ['life-ledger', 'Recorded by ChronaSense'], ['project', 'A project']], 'data-cc-action="change-evidence-source"')}
         </div>
-        <div class="field"><label>Reference</label><input name="reference" maxlength="1000" autocomplete="off"></div>
-        <button class="btn primary" type="submit" ${currentProject ? '' : 'disabled'}>Add artifact</button>
-      </form>
-    </section>
-    <section class="settings-section cap-career-panel" ${openPanel === 'evidence' ? '' : 'hidden'}>
-      <div class="settings-title">Evidence</div>
-      <form data-cc-form="evidence">
-        <div class="field"><label>Capability</label><select name="skillId">${activeSkills().map(skill => `<option value="${escapeHtml(skill.id)}" ${currentSkill?.id === skill.id ? 'selected' : ''}>${escapeHtml(skill.name)}</option>`).join('')}</select></div>
-        <div class="field-row">
-          <div class="field"><label>Dimension</label><select name="dimension"><option value="knowledge">Knowledge</option><option value="practice">Practice</option><option value="execution">Execution</option><option value="shipping">Shipping</option><option value="portfolio">Portfolio</option></select></div>
-          <div class="field"><label>Source</label><select name="source" data-cc-action="change-evidence-source"><option value="manual">Manual</option><option value="life-ledger">Life Ledger event</option><option value="project">Project / artifact</option></select></div>
-        </div>
-        <div class="field"><label>Summary</label><input name="summary" maxlength="240" autocomplete="off"></div>
-        <div class="field"><label>Observed date</label><input name="observedDate" type="date"></div>
+        ${field('evidence', 'observedDate', 'Date', attrs => `<input ${attrs} type="date">`)}
         <div id="cap-career-evidence-source-extra">${renderEvidenceSourceExtra('manual')}</div>
-        <button class="btn primary" type="submit" ${currentSkill ? '' : 'disabled'}>Save evidence</button>
-      </form>
-    </section>
+        ${panelActions('Save evidence', !!currentSkill)}`)}
+    ${sectionHtml(empty ? 'Or start with' : 'Also add', `<div class="cap-career-actions tb-actions">
+        ${hasTarget ? openButton('target', 'Target') : ''}
+        ${empty ? openButton('skill', 'Skill') : ''}
+        ${openButton('tool', 'Tool')}
+        ${empty ? openButton('project', 'Project') : openButton('import', 'Import starter profile')}
+      </div>`)}
   `;
   renderImportPreview();
 }
@@ -533,15 +521,15 @@ function renderSetupPanels() {
 function renderEvidenceSourceExtra(source) {
   if (source === 'life-ledger') {
     const events = readLedgerEvents();
-    if (!events.length) return '<div class="cap-career-muted">No Life Ledger events available locally.</div>';
+    if (!events.length) return '<p class="cap-career-quiet">Nothing recorded on this device yet.</p>';
     return `
-      <div class="cap-career-ledger-list" role="radiogroup" aria-label="Life Ledger events">
+      <div class="cap-career-ledger-list" role="radiogroup" aria-label="Recorded by ChronaSense">
         ${events.map(event => `
           <label class="cap-career-ledger-item">
             <input type="radio" name="lifeLedgerEventId" value="${escapeHtml(event.eventId)}" data-ledger-key="${escapeHtml(`${event.sourceApp}:${event.sourceEntityId}:${event.type}`)}" ${selectedLedgerEventId === event.eventId ? 'checked' : ''}>
             <span>
-              <strong>${escapeHtml(formatLedgerDate(ledgerEventDate(event)))} - ${escapeHtml(ledgerEventLabel(event))}</strong>
-              <small>${escapeHtml(ledgerEventContext(event))}</small>
+              <strong>${escapeHtml(ledgerEventLabel(event))}</strong>
+              <small>${escapeHtml(formatLedgerDate(ledgerEventDate(event)))} · ${escapeHtml(ledgerEventContext(event))}</small>
             </span>
           </label>
         `).join('')}
@@ -550,10 +538,10 @@ function renderEvidenceSourceExtra(source) {
   }
   if (source === 'project') {
     return `
-      <div class="field"><label>Project</label><select name="projectId">${projectOptions().map(project => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join('')}</select></div>
+      <div class="tb-field"><label for="cc-evidence-projectId">Project</label><select id="cc-evidence-projectId" name="projectId">${projectOptions().map(project => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.title)}</option>`).join('')}</select></div>
     `;
   }
-  return '<div class="cap-career-muted">Manual evidence is your explicit note. It does not claim objective proof by itself.</div>';
+  return '<p class="cap-career-quiet">This is your own note. It does not prove anything by itself.</p>';
 }
 
 function renderCapabilityCareerState() {
@@ -666,7 +654,30 @@ function handleForm(form) {
       projectId: formValue(form, 'projectId') || undefined
     });
   }
-  saveProfile(next);
+  // The new item shows higher on the page, so say here that it is saved.
+  if (saveProfile(next) && typeof globalThis.showToast === 'function') globalThis.showToast('Saved ✓');
+}
+
+// A redraw replaces the button that was pressed: keep which one it was, to give the keyboard back.
+let panelOpener = null;
+
+function openPanelFrom(target, panel) {
+  panelOpener = { action: target.dataset.ccAction, panel: target.dataset.panel || '', skillId: target.dataset.skillId || '', projectId: target.dataset.projectId || '' };
+  openPanel = panel;
+  renderCapabilityCareerState();
+  const section = document.getElementById(`cap-career-${panel}-panel`);
+  if (!section) return;
+  section.querySelector('input:not([type="hidden"]), select, textarea')?.focus({ preventScroll: true });
+  section.scrollIntoView({ block: 'start' });
+}
+
+function closePanel() {
+  openPanel = '';
+  renderCapabilityCareerState();
+  const opener = panelOpener && Array.from(document.querySelectorAll('#view-career [data-cc-action]')).find(el =>
+    el.dataset.ccAction === panelOpener.action && (el.dataset.panel || '') === panelOpener.panel
+    && (el.dataset.skillId || '') === panelOpener.skillId && (el.dataset.projectId || '') === panelOpener.projectId);
+  opener?.focus();
 }
 
 function handleClick(event) {
@@ -679,25 +690,26 @@ function handleClick(event) {
   }
   const action = target.dataset.ccAction;
   if (action === 'open-panel') {
-    openPanel = target.dataset.panel || '';
-    renderCapabilityCareerState();
+    openPanelFrom(target, target.dataset.panel || '');
     return;
   }
   if (action === 'close-panel') {
-    openPanel = '';
-    renderCapabilityCareerState();
+    closePanel();
+    return;
+  }
+  if (action === 'do-next') {
+    if (target.dataset.nextProject) selectedProjectId = target.dataset.nextProject;
+    openPanelFrom(target, target.dataset.nextProject ? 'artifact' : 'evidence');
     return;
   }
   if (action === 'open-evidence') {
     selectedSkillId = target.dataset.skillId || '';
-    openPanel = 'evidence';
-    renderCapabilityCareerState();
+    openPanelFrom(target, 'evidence');
     return;
   }
   if (action === 'open-artifact') {
     selectedProjectId = target.dataset.projectId || '';
-    openPanel = 'artifact';
-    renderCapabilityCareerState();
+    openPanelFrom(target, 'artifact');
     return;
   }
   if (action === 'mark-portfolio-ready') {
@@ -765,6 +777,7 @@ function resetCapabilityCareerForAccount() {
   selectedSkillId = '';
   selectedProjectId = '';
   selectedLedgerEventId = '';
+  panelOpener = null;
   importPreview = null;
   importPreviewFingerprint = '';
   renderCapabilityCareer();

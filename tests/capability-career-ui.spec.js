@@ -403,7 +403,7 @@ test('project execution without portfolio proof recommends documenting proof', a
   await page.locator('[data-cc-action="open-artifact"][data-project-id="project-adapter"]').click();
   await page.locator('form[data-cc-form="artifact"] input[name="label"]').fill('Case study draft');
   await page.locator('form[data-cc-form="artifact"] input[name="reference"]').fill('https://example.test/case-study');
-  await page.locator('form[data-cc-form="artifact"]').getByRole('button', { name: 'Add artifact' }).click();
+  await page.locator('form[data-cc-form="artifact"]').getByRole('button', { name: 'Add portfolio piece' }).click();
   const saved = await storedProfile(page);
   expect(saved.artifacts[0]).toMatchObject({
     projectId: 'project-adapter',
@@ -478,9 +478,9 @@ for (const counts of [
     }
     const missingCount = counts.unavailable + counts.tombstoned;
     if (missingCount) {
-      await expect(dashboard).toContainText(`${missingCount} Life Ledger evidence link${missingCount === 1 ? '' : 's'} unavailable or tombstoned`);
+      await expect(dashboard).toContainText(`${missingCount} Life Ledger evidence link${missingCount === 1 ? '' : 's'} unavailable or deleted`);
     } else {
-      await expect(dashboard).not.toContainText('unavailable or tombstoned');
+      await expect(dashboard).not.toContainText('unavailable or deleted');
     }
     if (!index) await expect(dashboard).not.toContainText('Historical evidence held aside');
     expect(await storedProfile(page)).toEqual(profile);

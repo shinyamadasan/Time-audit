@@ -117,6 +117,10 @@ function applyCreationPanelVisibility() {
   if (actions) actions.hidden = !showControls;
   if (create) create.hidden = !showControls || openCreationPanel !== 'manual';
   if (importSection) importSection.hidden = !showControls || openCreationPanel !== 'import';
+  // Importing is the one main action only while there is no plan; after that it is the next step.
+  const empty = showControls && !learningPlans.length;
+  document.querySelector('.learning-plan-box')?.classList.toggle('is-empty', empty);
+  document.querySelector('[data-lp-action="show-import"]')?.classList.toggle('primary', empty && !openCreationPanel);
   document.querySelector('[data-lp-action="show-import"]')?.setAttribute('aria-expanded', openCreationPanel === 'import' ? 'true' : 'false');
   document.querySelector('[data-lp-action="show-create"]')?.setAttribute('aria-expanded', openCreationPanel === 'manual' ? 'true' : 'false');
 }
@@ -143,9 +147,9 @@ function renderLearningPlansUnavailable(message) {
     main.innerHTML = `
       ${renderLearningPlanFocusOutcome()}
       ${renderLearningPlanLedgerRetry()}
-      <div class="learning-plan-unavailable">
-        <div class="learning-plan-unavailable-title">Learning Plans unavailable</div>
-        <div class="learning-plan-muted">${escapeHtml(message || "We couldn't load your saved Learning Plans. Your stored data was left unchanged.")}</div>
+      <div class="learning-plan-unavailable tb-empty">
+        <p class="learning-plan-unavailable-title tb-empty-title">Learning Plans unavailable</p>
+        <p>${escapeHtml(message || "We couldn't load your saved Learning Plans. Your stored data was left unchanged.")}</p>
       </div>
     `;
   }
@@ -170,7 +174,7 @@ function importInputFingerprint(values = importInputValues()) {
 }
 
 function formatImportCounts(counts) {
-  return `${counts.phases} ${counts.phases === 1 ? 'phase' : 'phases'} - ${counts.lessons} ${counts.lessons === 1 ? 'lesson' : 'lessons'} - ${counts.steps} ${counts.steps === 1 ? 'step' : 'steps'}`;
+  return `${counts.phases} ${counts.phases === 1 ? 'phase' : 'phases'} · ${counts.lessons} ${counts.lessons === 1 ? 'lesson' : 'lessons'} · ${counts.steps} ${counts.steps === 1 ? 'step' : 'steps'}`;
 }
 
 function clearImportPreview() {
@@ -323,16 +327,16 @@ function renderLearningPlanLedgerRetry() {
   if (retries.length === 0) return '';
   const countLabel = retries.length === 1 ? '1 pending write' : `${retries.length} pending writes`;
   return `
-    <section class="learning-plan-ledger-retry" aria-label="Life Ledger retry" aria-live="polite">
+    <section class="learning-plan-ledger-retry" aria-label="History not saved yet" aria-live="polite">
       <div class="learning-plan-ledger-retry-body">
-        <div class="learning-plan-ledger-retry-text">Life Ledger history has ${escapeHtml(countLabel)}.</div>
+        <div class="learning-plan-ledger-retry-text">Your plan is saved. Its history has ${escapeHtml(countLabel)}.</div>
         <div class="learning-plan-ledger-retry-list">
           ${retries.map(([retryKey, retry]) => `
             <div class="learning-plan-ledger-retry-item" data-ledger-retry-key="${escapeHtml(retryKey)}">${escapeHtml(retry.message)}</div>
           `).join('')}
         </div>
       </div>
-      <button type="button" class="btn sm" data-lp-action="retry-ledger">Retry history</button>
+      <button type="button" class="btn" data-lp-action="retry-ledger">Retry history</button>
     </section>
   `;
 }
@@ -416,7 +420,7 @@ function removeLearningPlan(planId) {
 
 function progressLabel(plan) {
   const progress = getLearningPlanProgress(plan);
-  return `${progress.completedSteps} / ${progress.totalSteps} steps - ${progress.completionPercent}%`;
+  return `${progress.completedSteps} / ${progress.totalSteps} steps · ${progress.completionPercent}%`;
 }
 
 function sectionKey(kind, id) {
@@ -642,16 +646,16 @@ function renderLearningPlanFocusOutcome() {
   if (!pendingFocusOutcome) return '';
   const ledgerStatus = focusOutcomeLedgerStatus();
   return `
-    <section class="learning-plan-focus-outcome" aria-label="Focus outcome" aria-live="polite">
+    <section class="learning-plan-focus-outcome tb-card" aria-label="Focus outcome" aria-live="polite">
       <div class="learning-plan-focus-outcome-kicker">Focus complete</div>
       <div class="learning-plan-focus-outcome-question">Did you finish this step?</div>
       <div class="learning-plan-focus-outcome-step">${escapeHtml(pendingFocusOutcome.stepTitle)}</div>
       <div class="learning-plan-focus-outcome-context">${escapeHtml(learningPlanFocusContext(pendingFocusOutcome))}</div>
       ${ledgerStatus ? `<div class="learning-plan-focus-outcome-warning">${escapeHtml(ledgerStatus)}</div>` : ''}
       <div class="learning-plan-focus-outcome-actions">
-        <button type="button" class="btn primary sm" data-lp-action="focus-outcome-done"
+        <button type="button" class="btn primary" data-lp-action="focus-outcome-done"
           data-outcome-id="${escapeHtml(pendingFocusOutcome.outcomeId)}">Done</button>
-        <button type="button" class="btn sm" data-lp-action="focus-outcome-continue"
+        <button type="button" class="btn" data-lp-action="focus-outcome-continue"
           data-outcome-id="${escapeHtml(pendingFocusOutcome.outcomeId)}">Continue</button>
       </div>
     </section>
@@ -837,15 +841,14 @@ function renderNextActionCard(plan, progress) {
     if (progress.totalSteps === 0) {
       return `
         <section class="learning-plan-next-card empty" aria-label="Learning Plan next action" aria-live="polite">
-          <div class="learning-plan-next-label">NEXT ACTION</div>
+          <div class="learning-plan-next-label">Next step</div>
           <div class="learning-plan-next-title">No steps yet</div>
-          <div class="learning-plan-next-context">Add a step to begin.</div>
+          <div class="learning-plan-next-context">Add a step to begin. A step goes inside a lesson, and a lesson inside a phase.</div>
         </section>
       `;
     }
     return `
       <section class="learning-plan-next-card complete" aria-label="Learning Plan complete" aria-live="polite">
-        <div class="learning-plan-next-label">PLAN COMPLETE</div>
         <div class="learning-plan-next-title">Plan complete</div>
         <div class="learning-plan-next-context">All ${progress.totalSteps} steps finished.</div>
       </section>
@@ -854,15 +857,15 @@ function renderNextActionCard(plan, progress) {
 
   return `
     <section class="learning-plan-next-card" aria-labelledby="learning-plan-next-title">
-      <div class="learning-plan-next-label">NEXT ACTION</div>
+      <div class="learning-plan-next-label">Next step</div>
       <div class="learning-plan-next-title" id="learning-plan-next-title">${escapeHtml(nextAction.stepTitle)}</div>
-      <div class="learning-plan-next-context">${escapeHtml(nextAction.phaseTitle)} - ${escapeHtml(nextAction.lessonTitle)}</div>
+      <div class="learning-plan-next-context">${escapeHtml(nextAction.phaseTitle)} · ${escapeHtml(nextAction.lessonTitle)}</div>
       <div class="learning-plan-next-actions">
-        <button type="button" class="btn primary sm learning-plan-next-focus" data-lp-action="start-next-focus"
+        <button type="button" class="btn primary learning-plan-next-focus" data-lp-action="start-next-focus"
           data-plan-id="${escapeHtml(plan.id)}" data-phase-id="${escapeHtml(nextAction.phaseId)}"
           data-lesson-id="${escapeHtml(nextAction.lessonId)}" data-step-id="${escapeHtml(nextAction.stepId)}"
           aria-label="Start Focus: ${escapeHtml(nextAction.stepTitle)}">Start Focus</button>
-        <button type="button" class="btn sm learning-plan-next-open" data-lp-action="open-next-step"
+        <button type="button" class="btn ghost learning-plan-next-open" data-lp-action="open-next-step"
           data-plan-id="${escapeHtml(plan.id)}" data-phase-id="${escapeHtml(nextAction.phaseId)}"
           data-lesson-id="${escapeHtml(nextAction.lessonId)}" data-step-id="${escapeHtml(nextAction.stepId)}"
           aria-label="Open next step: ${escapeHtml(nextAction.stepTitle)}">Open step</button>
@@ -875,7 +878,7 @@ function renderPlanList() {
   const list = document.getElementById('learning-plan-list');
   if (!list) return;
   if (!learningPlans.length) {
-    list.innerHTML = '<div class="empty learning-plan-empty">No Learning Plans yet.</div>';
+    list.innerHTML = '<p class="tb-empty-title">No Learning Plans yet.</p><p>Import a plan or create one manually to start a checklist.</p>';
     return;
   }
   list.innerHTML = learningPlans.map(plan => `
@@ -887,7 +890,25 @@ function renderPlanList() {
   `).join('');
 }
 
+// A redraw replaces the markup: the keyboard stays on the same control of the same row.
+const LP_CONTROL_KEYS = ['lpAction', 'planId', 'phaseId', 'lessonId', 'stepId', 'addKey', 'renameKey'];
+function lpControlKey(el) {
+  return el?.dataset?.lpAction ? LP_CONTROL_KEYS.map(name => el.dataset[name] || '').join('|') : '';
+}
+
 function renderLearningPlanState() {
+  const view = document.getElementById('view-learning');
+  const key = view?.contains(document.activeElement) ? lpControlKey(document.activeElement) : '';
+  drawLearningPlanState();
+  if (!key || view.contains(document.activeElement)) return;
+  Array.from(view.querySelectorAll('[data-lp-action]')).find(el => lpControlKey(el) === key)?.focus({ preventScroll: true });
+}
+
+function focusLearningPlanEditor() {
+  document.querySelector('#learning-plan-main :is(.learning-plan-add-row, .learning-plan-rename-row) input')?.focus();
+}
+
+function drawLearningPlanState() {
   applyCreationPanelVisibility();
   renderPlanList();
   const main = document.getElementById('learning-plan-main');
@@ -895,30 +916,33 @@ function renderLearningPlanState() {
   const plan = selectedPlan();
   ensureExpansionForPlan(plan);
   if (!plan) {
-    main.innerHTML = `${renderLearningPlanFocusOutcome()}${renderLearningPlanLedgerRetry()}<div class="empty learning-plan-empty">Import a plan or create one manually to start a checklist.</div>`;
+    main.innerHTML = `${renderLearningPlanFocusOutcome()}${renderLearningPlanLedgerRetry()}`;
     return;
   }
   const progress = getLearningPlanProgress(plan);
   main.innerHTML = `
     ${renderLearningPlanFocusOutcome()}
     ${renderLearningPlanLedgerRetry()}
-    <div class="learning-plan-detail">
+    <section class="learning-plan-detail tb-section" aria-label="${escapeHtml(plan.title)}">
       <div class="learning-plan-detail-head">
         <div class="learning-plan-title-block">
           ${renderTitleDisplay('plan', plan, plan.title)}
         </div>
-        <button type="button" class="btn sm danger" data-lp-action="remove-plan" data-plan-id="${escapeHtml(plan.id)}">Delete</button>
       </div>
-      <div class="learning-plan-progress" aria-live="polite">
-        <span>${progress.completedSteps} / ${progress.totalSteps} steps</span>
-        <strong>${progress.completionPercent}%</strong>
+      <div class="learning-plan-progress">
+        <div class="tb-goal-line" aria-live="polite"><span>${progress.completedSteps} / ${progress.totalSteps} steps</span>
+        <strong>${progress.completionPercent}%</strong></div>
+        <div class="tb-bar"><span style="width:${progress.completionPercent}%"></span></div>
       </div>
       ${renderNextActionCard(plan, progress)}
       <div class="learning-plan-phases">
-        ${plan.phases.length ? plan.phases.map(phase => renderPhase(plan, phase)).join('') : '<div class="learning-plan-muted">No phases yet.</div>'}
+        ${plan.phases.length ? plan.phases.map(phase => renderPhase(plan, phase)).join('') : '<p class="learning-plan-muted">No phases yet. A plan has phases, phases have lessons, lessons have steps.</p>'}
       </div>
-      ${renderAddControl('phase', plan.id, { planId: plan.id })}
-    </div>
+      <div class="learning-plan-foot">
+        ${renderAddControl('phase', plan.id, { planId: plan.id })}
+        <button type="button" class="btn danger" data-lp-action="remove-plan" data-plan-id="${escapeHtml(plan.id)}" aria-label="Delete plan ${escapeHtml(plan.title)}">Delete plan</button>
+      </div>
+    </section>
   `;
 }
 
@@ -936,43 +960,48 @@ function renderTitleDisplay(kind, plan, title, ids = {}) {
       <form class="learning-plan-rename-row" data-lp-action="rename-${kind}" ${dataset}>
         <label class="sr-only" for="learning-plan-rename-${escapeHtml(id)}">${kind} title</label>
         <input id="learning-plan-rename-${escapeHtml(id)}" type="text" name="title" maxlength="${kind === 'step' ? '140' : '120'}" value="${escapeHtml(title)}">
-        <button type="submit" class="btn sm">Save</button>
-        <button type="button" class="btn sm" data-lp-action="cancel-rename">Cancel</button>
+        <button type="submit" class="btn">Save</button>
+        <button type="button" class="btn ghost" data-lp-action="cancel-rename">Cancel</button>
       </form>
     `;
   }
   return `
     <div class="learning-plan-title-display learning-plan-${escapeHtml(kind)}-title-display">
-      <span class="learning-plan-title-text">${escapeHtml(title)}</span>
-      <button type="button" class="btn sm subtle" data-lp-action="open-rename" data-rename-key="${escapeHtml(key)}" ${dataset}>Edit</button>
+      <${kind === 'plan' ? 'h3' : 'span'} class="learning-plan-title-text">${escapeHtml(title)}</${kind === 'plan' ? 'h3' : 'span'}>
+      ${renderRenameButton(kind, title, key, dataset)}
     </div>
   `;
 }
+
+function renderRenameButton(kind, title, key, dataset) {
+  return `<button type="button" class="btn tb-icon" data-lp-action="open-rename" data-rename-key="${escapeHtml(key)}" ${dataset}
+    aria-label="Edit ${kind} ${escapeHtml(title)}"><svg class="tb-i" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5l3 3L7 16H4v-3z"/></svg></button>`;
+}
+
+const TOGGLE_MARK = '<svg class="tb-i learning-plan-toggle-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 7.5 10 13l5.5-5.5"/></svg>';
 
 function renderPhase(plan, phase) {
   const expanded = expandedPhaseIds.has(phase.id);
   const progress = phaseProgress(phase);
   const contentId = `learning-plan-phase-content-${escapeHtml(phase.id)}`;
   return `
-    <section class="learning-plan-phase" aria-labelledby="learning-plan-phase-title-${escapeHtml(phase.id)}">
+    <section class="learning-plan-phase tb-card" aria-labelledby="learning-plan-phase-title-${escapeHtml(phase.id)}">
       <div class="learning-plan-section-summary learning-plan-phase-summary">
         <button type="button" class="learning-plan-toggle" data-lp-action="toggle-phase"
           data-plan-id="${escapeHtml(plan.id)}" data-phase-id="${escapeHtml(phase.id)}"
           aria-expanded="${expanded ? 'true' : 'false'}" aria-controls="${contentId}"
           aria-label="${expanded ? 'Collapse' : 'Expand'} phase ${escapeHtml(phase.title)}">
-          <span class="learning-plan-toggle-mark" aria-hidden="true">${expanded ? 'v' : '>'}</span>
           <span class="learning-plan-section-title" id="learning-plan-phase-title-${escapeHtml(phase.id)}">${escapeHtml(phase.title)}</span>
           <span class="learning-plan-section-progress">${shortProgressLabel(progress)}</span>
+          ${TOGGLE_MARK}
         </button>
-        <button type="button" class="btn sm subtle" data-lp-action="open-rename"
-          data-rename-key="${escapeHtml(sectionKey('phase', phase.id))}" data-plan-id="${escapeHtml(plan.id)}"
-          data-phase-id="${escapeHtml(phase.id)}">Edit</button>
+        ${renderRenameButton('phase', phase.title, sectionKey('phase', phase.id), `data-plan-id="${escapeHtml(plan.id)}" data-phase-id="${escapeHtml(phase.id)}"`)}
       </div>
       ${activeRenameEditor === sectionKey('phase', phase.id) ? renderTitleDisplay('phase', plan, phase.title, { phaseId: phase.id }) : ''}
       <div id="${contentId}" class="learning-plan-section-content learning-plan-phase-content" ${expanded ? '' : 'hidden'}>
         ${expanded ? `
           <div class="learning-plan-lessons">
-            ${phase.lessons.length ? phase.lessons.map(lesson => renderLesson(plan, phase, lesson)).join('') : '<div class="learning-plan-muted">No lessons yet.</div>'}
+            ${phase.lessons.length ? phase.lessons.map(lesson => renderLesson(plan, phase, lesson)).join('') : '<p class="learning-plan-muted">No lessons yet.</p>'}
           </div>
           ${renderAddControl('lesson', phase.id, { planId: plan.id, phaseId: phase.id })}
         ` : ''}
@@ -992,19 +1021,17 @@ function renderLesson(plan, phase, lesson) {
           data-plan-id="${escapeHtml(plan.id)}" data-phase-id="${escapeHtml(phase.id)}"
           data-lesson-id="${escapeHtml(lesson.id)}" aria-expanded="${expanded ? 'true' : 'false'}"
           aria-controls="${contentId}" aria-label="${expanded ? 'Collapse' : 'Expand'} lesson ${escapeHtml(lesson.title)}">
-          <span class="learning-plan-toggle-mark" aria-hidden="true">${expanded ? 'v' : '>'}</span>
           <span class="learning-plan-section-title" id="learning-plan-lesson-title-${escapeHtml(lesson.id)}">${escapeHtml(lesson.title)}</span>
           <span class="learning-plan-section-progress">${shortProgressLabel(progress)}</span>
+          ${TOGGLE_MARK}
         </button>
-        <button type="button" class="btn sm subtle" data-lp-action="open-rename"
-          data-rename-key="${escapeHtml(sectionKey('lesson', lesson.id))}" data-plan-id="${escapeHtml(plan.id)}"
-          data-phase-id="${escapeHtml(phase.id)}" data-lesson-id="${escapeHtml(lesson.id)}">Edit</button>
+        ${renderRenameButton('lesson', lesson.title, sectionKey('lesson', lesson.id), `data-plan-id="${escapeHtml(plan.id)}" data-phase-id="${escapeHtml(phase.id)}" data-lesson-id="${escapeHtml(lesson.id)}"`)}
       </div>
       ${activeRenameEditor === sectionKey('lesson', lesson.id) ? renderTitleDisplay('lesson', plan, lesson.title, { phaseId: phase.id, lessonId: lesson.id }) : ''}
       <div id="${contentId}" class="learning-plan-section-content learning-plan-lesson-content" ${expanded ? '' : 'hidden'}>
         ${expanded ? `
           <div class="learning-plan-steps">
-            ${lesson.steps.length ? lesson.steps.map(step => renderStep(plan, lesson, step)).join('') : '<div class="learning-plan-muted">No steps yet.</div>'}
+            ${lesson.steps.length ? lesson.steps.map(step => renderStep(plan, lesson, step)).join('') : '<p class="learning-plan-muted">No steps yet.</p>'}
           </div>
           ${renderAddControl('step', lesson.id, { planId: plan.id, phaseId: phase.id, lessonId: lesson.id })}
         ` : ''}
@@ -1040,7 +1067,7 @@ function renderAddControl(kind, ownerId, ids) {
   ].filter(Boolean).join(' ');
   if (activeAddEditor !== key) {
     return `
-      <button type="button" class="btn sm learning-plan-add-trigger" data-lp-action="open-add"
+      <button type="button" class="btn ghost learning-plan-add-trigger" data-lp-action="open-add"
         data-add-key="${escapeHtml(key)}" data-add-kind="${escapeHtml(kind)}" ${dataset}>+ Add ${label}</button>
     `;
   }
@@ -1048,8 +1075,8 @@ function renderAddControl(kind, ownerId, ids) {
     <form class="learning-plan-add-row${kind === 'phase' ? '' : ' learning-plan-add-nested'}" data-lp-action="add-${kind}" ${dataset}>
       <label class="sr-only" for="learning-plan-new-${escapeHtml(label)}-${escapeHtml(ownerId)}">${label} title</label>
       <input id="learning-plan-new-${escapeHtml(label)}-${escapeHtml(ownerId)}" type="text" name="title" maxlength="${maxLength}" placeholder="New ${escapeHtml(label)}">
-      <button type="submit" class="btn sm">Add ${label}</button>
-      <button type="button" class="btn sm" data-lp-action="cancel-add">Cancel</button>
+      <button type="submit" class="btn">Add ${label}</button>
+      <button type="button" class="btn ghost" data-lp-action="cancel-add">Cancel</button>
     </form>
   `;
 }
@@ -1279,11 +1306,14 @@ function handleClick(event) {
   if (action === 'show-import' || action === 'show-create') {
     openCreationPanel = action === 'show-import' ? 'import' : 'manual';
     applyCreationPanelVisibility();
+    document.getElementById(openCreationPanel === 'import' ? 'learning-plan-import-title-input' : 'learning-plan-title-input')?.focus();
     return;
   }
   if (action === 'cancel-creation') {
+    const opener = openCreationPanel === 'manual' ? 'show-create' : 'show-import';
     openCreationPanel = null;
     applyCreationPanelVisibility();
+    document.querySelector(`[data-lp-action="${opener}"]`)?.focus();
     return;
   }
   if (action === 'select-plan') {
@@ -1343,6 +1373,7 @@ function handleClick(event) {
     if (target.dataset.phaseId) expandedPhaseIds.add(target.dataset.phaseId);
     if (target.dataset.lessonId) expandAroundLesson(currentPlanFromDataset(target), target.dataset.lessonId);
     renderLearningPlanState();
+    focusLearningPlanEditor();
     return;
   }
   if (action === 'cancel-add') {
@@ -1354,6 +1385,7 @@ function handleClick(event) {
     activeRenameEditor = target.dataset.renameKey;
     activeAddEditor = null;
     renderLearningPlanState();
+    focusLearningPlanEditor();
     return;
   }
   if (action === 'cancel-rename') {

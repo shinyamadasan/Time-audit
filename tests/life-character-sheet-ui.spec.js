@@ -223,9 +223,9 @@ test('empty state is intentional and honest — zero is never faked for unconnec
   const root = page.locator('#life-character-sheet-root');
   await expect(root).toContainText('No focus sessions logged yet');
   await expect(root).toContainText('No learning plan yet');
-  await expect(root).toContainText('No Workout data in the Life Ledger yet');
-  await expect(root).toContainText('No Meal data in the Life Ledger yet');
-  await expect(root).toContainText('Not connected to the Life Ledger yet');
+  await expect(root).toContainText('No workouts recorded here yet');
+  await expect(root).toContainText('No meals recorded here yet');
+  await expect(root).toContainText('Not connected to ChronaSense yet');
   // must NOT assert behavioural zeros for the unconnected domains
   await expect(root).not.toContainText('0 workouts');
   await expect(root).not.toContainText('0 meals');

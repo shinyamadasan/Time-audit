@@ -186,7 +186,7 @@ function blockedDomains(coverage) {
         ? 'Loaded from an import — not updating live, so it does not drive a current recommendation.'
         : cov.state === 'unreadable'
           ? 'Stored data could not be read — not evaluated.'
-          : 'Not connected to the Life Ledger — not evaluated.'
+          : 'Not connected yet, so it is not looked at.'
     });
   }
   return out.sort((a, b) => a.domain.localeCompare(b.domain));
@@ -486,7 +486,7 @@ function buildSignals(characterSheet, analysisState, coverage) {
         domain: 'capability',
         severity: 'attention',
         summary: !analysis.target
-          ? 'No active career target is set — career guidance stays factual only until one exists.'
+          ? 'No active career target is set yet.'
           : (asArray(analysis.targetSkillIds).length === 0
             ? 'The active career target has no capabilities mapped to it yet.'
             : 'No current evidence supports the capabilities linked to the active career target.'),
@@ -530,7 +530,7 @@ function buildSignals(characterSheet, analysisState, coverage) {
       id: 'focus-context',
       domain: 'focus',
       severity: 'info',
-      summary: `${week.sessions || 0} focus ${(week.sessions || 0) === 1 ? 'session' : 'sessions'} recorded in the last 7 days (ChronaSense).`,
+      summary: `${week.sessions || 0} focus ${(week.sessions || 0) === 1 ? 'session' : 'sessions'} recorded in the last 7 days.`,
       detail: (focus.today && focus.today.sessions)
         ? `${focus.today.sessions} today.`
         : 'No ChronaSense focus session recorded today — this is context only, not a judgement.',
@@ -566,7 +566,7 @@ function decorate(candidate, analysisState) {
       evidence.push(...candidate.alignment.evidence);
     } else {
       // MEDIUM: actively tracked but not target-aligned — state factual tracking / progress only.
-      why.push('A current Ledger plan-step completion maps to this plan, so it is treated as the actively tracked plan.');
+      why.push('You finished a step of this plan recently, so it counts as your actively tracked plan.');
       if (analysis && !analysis.target) {
         why.push('No active career target is set, so this is ranked as plan progress, not target-aligned work.');
       }
@@ -688,9 +688,9 @@ export function buildCrossDomainIntelligence(input = {}) {
     const attentionSignals = signals.filter(s => s.severity === 'attention');
     const hasHeuristicPlan = signals.some(s => s.id.startsWith('learning-plan-incomplete::'));
     abstentionReason = hasHeuristicPlan
-      ? 'A learning plan has unfinished steps, but no recent Ledger completion maps to it and it is not tied to a career target — it was picked only by recency, so it stays an attention area rather than a recommendation. Nothing is being invented to fill the slot.'
+      ? 'A learning plan has unfinished steps, but none was finished recently and it is not tied to a career target. It was picked only by recency, so it is listed below and not suggested.'
       : attentionSignals.length
-        ? 'There are attention areas below, but none rises to a confident, bounded next action yet. Nothing is being invented to fill the slot.'
+        ? 'There are attention areas below, but none is clear enough to suggest as the one next step.'
         : 'No active learning plan step and no explicit career action are available, so there is no cross-domain recommendation yet.';
   }
 

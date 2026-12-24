@@ -90,34 +90,35 @@ function itemHtml(item) {
   const timeText = item.displayTimeRange || item.displayTime || '';
   const timeHtml = timeText
     ? `<span class="life-feed-time">${escapeHtml(timeText)}</span>`
-    : '<span class="life-feed-time life-feed-time-none" aria-hidden="true">·</span>';
+    : '<span class="life-feed-time life-feed-time-none" aria-hidden="true"></span>';
   const detailHtml = item.detail
     ? `<div class="life-feed-detail">${escapeHtml(item.detail)}</div>`
     : '';
   return `<li class="life-feed-item life-feed-domain-${item.domain}">`
-    + `<span class="life-feed-domain-tag">${escapeHtml(item.domainLabel)}</span>`
     + `<div class="life-feed-body">`
-    + `<div class="life-feed-line">${timeHtml}<span class="life-feed-title">${escapeHtml(item.title)}</span></div>`
+    + `<div class="life-feed-title">${escapeHtml(item.title)}</div>`
     + detailHtml
+    + `<div class="life-feed-line">${timeHtml}<span class="life-feed-domain-tag">${escapeHtml(item.domainLabel)}</span></div>`
     + `</div></li>`;
 }
 
 function dayHtml(day) {
-  return `<section class="life-feed-day" aria-label="${escapeHtml(day.label)}">`
-    + `<h2 class="life-feed-day-header">${escapeHtml(day.label)}`
-    + (day.isToday || day.isYesterday ? ` <span class="life-feed-day-date">${escapeHtml(day.absoluteDate)}</span>` : '')
-    + `</h2>`
-    + `<ol class="life-feed-list">${day.items.map(itemHtml).join('')}</ol>`
+  return `<section class="life-feed-day tb-section" aria-label="${escapeHtml(day.label)}">`
+    + `<div class="tb-heading life-feed-day-header"><h3 class="tb-h">${escapeHtml(day.label)}</h3>`
+    + (day.isToday || day.isYesterday ? ` <span class="life-feed-day-date tb-note">${escapeHtml(day.absoluteDate)}</span>` : '')
+    + `</div>`
+    + `<ol class="life-feed-list tb-card tb-rows">${day.items.map(itemHtml).join('')}</ol>`
     + `</section>`;
 }
 
 function emptyStateHtml(view) {
   if (view.activeDomain && view.activeDomain !== 'all') {
     const label = LIFE_FEED_DOMAIN_LABELS[view.activeDomain];
-    return `<p class="life-feed-empty">No ${escapeHtml(label)} events in your Life Ledger yet.</p>`;
+    return `<div class="life-feed-empty tb-empty"><p>No ${escapeHtml(label)} events yet.</p></div>`;
   }
-  return '<p class="life-feed-empty">Nothing here yet. Finish a learning step or a focus session '
-    + 'and it shows up on your timeline.</p>';
+  return '<div class="life-feed-empty tb-empty"><p class="tb-empty-title">Nothing here yet</p>'
+    + '<p>Finish a learning step or a focus session and it shows up on your timeline.</p>'
+    + '<button type="button" class="tb-btn primary" data-life-open="today">Open My Day</button></div>';
 }
 
 function render() {
@@ -126,7 +127,7 @@ function render() {
   const result = loadFeed();
 
   if (result.error) {
-    root.innerHTML = `<p class="life-feed-error" role="alert">Could not load your Life Ledger: ${escapeHtml(result.error)}</p>`;
+    root.innerHTML = `<p class="life-feed-error" role="alert">Your timeline could not be shown: ${escapeHtml(result.error)}</p>`;
     return;
   }
 
@@ -141,7 +142,7 @@ function render() {
   }
 
   if (feed.skipped.length) {
-    parts.push(`<p class="life-feed-skipped">${feed.skipped.length} Ledger `
+    parts.push(`<p class="life-feed-skipped tb-note">${feed.skipped.length} saved `
       + `${feed.skipped.length === 1 ? 'event' : 'events'} could not be displayed.</p>`);
   }
 

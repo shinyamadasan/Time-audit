@@ -6513,3 +6513,26 @@ screenshots looked at by the builder: refused Stop at 180 px and PC Time end ste
 untested: a real phone and its status bar, the Android app, real Chrome with a hung idle answer, a real failed Android build, a screen reader, 200% text on a
   very low, wide screen (Skip break could then meet Hide).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task106/BUILD_EVIDENCE.md
+
+## TASK-109 · 2026-12-24 · One look for five tabs (tested by Claude, claude2, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local (Windows):
+- `npm test` commands: 3,113 tests, 3,112 passed, 1 skipped, 0 failed. Lint 0 errors. www/ matches.
+- New tests/tabs-look.spec.js 15/15: ranges within a month, across months and years, leap day, no formatRange; Week row, share text and saved weeks; month day; zero and unknown;
+  folds, focus and typed text over a redraw; escaping; empty account; Career forms; 320 px and 390 px at 200% text.
+- The 23 browser specs that touch these views: 605 run, 518 passed, 82 failures all in scripts/ci-known-failures.json, 5 new. Four of the five were the renamed "Life Ledger retry"
+  region (test edited, passes). The fifth, learning-my-day-focus "phone, 200% text: a heading that was tapped...", failed once with five workers on a busy PC, then 8 of 8 passed. It is
+  on the Focus screen, which this task does not change.
+tests edited, wording or place only, no check removed:
+  - learning-plan-ui: empty text now in the list; "·" instead of "-" (three places); "NEXT ACTION" -> "Next step"; region "Life Ledger retry" -> "History not saved yet".
+  - life-character-sheet-ui: three empty-state texts. cross-domain-intelligence-ui: "No cross-domain recommendation yet" -> "No suggestion yet" (2).
+  - capability-career-ui: "Add artifact" -> "Add portfolio piece"; "unavailable or tombstoned" -> "unavailable or deleted" (2).
+  - personal-day-boundary-web-runtime.test.js: the release token.
+rendered (11 screens; full, empty, one entry, long names; 320, 360, 390, 768, 1280 px, 320 and 390 at 200% text; 308 pictures): no sideways scroll, no control under 44 px, no text
+  under 12 px, nothing cut off, no control without a name. Contrast at least 4.5:1; the script reads the selected day of Week as low because it cannot see its blue
+  background (dark on --deep is 9.9:1). Looked at by the builder: all screens at 390 and 1280 px, and samples at 320 px and 200%.
+keyboard (390 px, full account): every stop has a visible outline and is clear of the bottom bar once the page's smooth scroll ends.
+same as before, pixel by pixel at 390 and 1280 px: My Day, its tools, Brain Dump, Settings, and the edit, log and review dialogs. The share dialog differs only in the fixed date
+  line and in Week behind it.
+untested: a real phone, the Android app, a real screen reader, Safari and Firefox, real accounts.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task109/ (sheets/ has one before/after sheet per tab)

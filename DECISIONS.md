@@ -2110,3 +2110,17 @@ Number 71 belongs to TASK-102.
 - Not publishing an empty new day: logged time and priorities would go stale, and an emptied day could not be told from an unopened app.
 - Copying the old list from `/shared`: it would keep tasks that were since deleted, and outlive a withdrawn permission.
 - Keeping a copy on the viewer's device: rejected in #73.
+
+## 77. The five tabs get their look from one scoped layer, not from the shared classes (TASK-109, December 24, 2026)
+
+**Context.** `.card`, `.btn`, `.page-title` and `.page-header` in `style.css` are also used by My Day, Settings and the dialogs, which had to stay as they are.
+
+**Decision.** `tabs.css` loads after `style.css`. Every rule starts at `.tb-view` (a class only Week, Trends, Life, Learning and Career carry), at a `tb-` class, or at one of those views' ids.
+`DESIGN.md` describes the tokens and the parts. A later tab (TASK-110) joins by taking the class.
+
+**Consequences.**
+- The older rules for these views in `style.css` stay, unused or overridden. Remove them when no other view needs them.
+- Week and Trends take calendar dates (`YYYY-MM-DD`) and format them in UTC (`formatDateRange`), so a device in another timezone cannot show another day.
+- Shown words changed; stored values, ids, handlers and the sums behind the numbers did not.
+
+**Rejected.** Changing the shared classes (it would restyle My Day, Settings and the dialogs in the same step), and a separate stylesheet per tab (five copies of the same parts).

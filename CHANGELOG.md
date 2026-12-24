@@ -7935,3 +7935,28 @@ other:
 unchanged: at or under 4 hours; entry schema, sync, pending-writes.js, extension sending, rules, Functions, Worker.
 tests: see TEST_REPORT.md "TASK-106". Nothing merged or deployed.
 → status `review`; suggested gate `approved` (timer state).
+
+## TASK-109 · 2026-12-24 · One professional look for Week, Trends, Life, Learning and Career (built by Claude, claude2)
+base: 93ffcdb on main 9b61183.
+bug fixed: the date range read "Dec 21 - 2026 (day: 27)". Now "Dec 21 – 27, 2026", "Nov 30 – Dec 6, 2026", "Dec 28, 2026 – Jan 3, 2027" in Week, the share text and
+  the saved weeks in Trends (formatDateRange).
+new files: DESIGN.md (tokens, sizes, parts, rules), tabs.css (the shared look, scoped to the five views; DECISIONS #77), tests/tabs-look.spec.js (15).
+changed on each tab:
+  - Week: title, range and arrows in one row; Share and Export quiet; key numbers, then the chart, then details. The chart has patterns and numbers, not only colours. The
+    month is a calendar. Activities and older days fold. No data: one line and "Open My Day" instead of empty cards and a red $0.
+  - Trends: what the week says first; review and plan are two separate forms, each with its dates; saved weeks fold.
+  - Life: Overview, Timeline, Next step. Technical words replaced ("Not connected to ChronaSense yet"); empty lines have the button that fills them.
+  - Learning: one empty message instead of two; next step first; edit buttons are small icons with names; "Delete plan" stands apart at the bottom.
+  - Career: next step first with its button; skills and projects as lists in words instead of K1 P0 chips; add buttons beside their heading; every form has Cancel.
+also fixed in these views:
+  - Tapping a day of another week in the month reset the selection (setWeekMode2). It now opens that day in its own week (openMonthDay).
+  - Activity and project names, review and plan answers were put into Week and Trends without escaping. They are escaped now.
+  - The filters of "All entries", open folds and the keyboard position survive a redraw.
+  - The Career import replaces the whole profile (as before). The form now says so when there is something to replace.
+unchanged: calculations, stored data, ids and handlers in use, sync, rules, Function, Worker, timer, entries, streak code, My Day, Brain Dump, Settings, Focus, dialogs.
+tokens: ?v= 20261224-task109 for the governed group and the changed files; 20261224-task106 is retired. ci.yml: WIDER_COUNT 1340 -> 1355, web and bundle pins.
+found, not changed (outside this task or a calculation):
+  - My Day, "yesterday" banner (renderYesterdayPromise): the saved waste and avoid texts are not escaped, so markup typed there runs.
+  - Month "Distraction cost" counts only the old type `distraction`, so it reads $0 beside hours of waste. The week's cost counts entries, not minutes.
+tests: see TEST_REPORT.md "TASK-109". Nothing merged or deployed.
+→ status `review`; suggested gate `approved` (held for the owner, as the task says).
