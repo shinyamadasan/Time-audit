@@ -2144,3 +2144,35 @@ Number 71 belongs to TASK-102.
 - Shown words changed; stored values, ids, handlers and the sums behind the numbers did not.
 
 **Rejected.** Changing the shared classes (it would restyle My Day, Settings and the dialogs in the same step), and a separate stylesheet per tab (five copies of the same parts).
+
+
+## 78. One week has one name; an old name is translated when read and never rewritten (TASK-113, December 24, 2026)
+
+(#76 and #77 are used by TASK-107 and TASK-109.)
+
+**Context.** `getWeekKey` took the year from the calendar date. The week of Dec 28, 2026 to Jan 3, 2027 was `2026-W53` until Dec 31 and `2027-W00` from Jan 1; the week of Dec 29, 2025 was `2025-W53` and then `2026-W01`. A plan or review saved under one name was missing while the app looked for the other. Records under both kinds of name exist, and a device on the old version keeps writing them for a while.
+
+**Decision.**
+- **The ISO name.** The year is the year of the week's Thursday. Only days around New Year change name.
+- **An old name means exactly one week.** `Y-W00` is the last week of the year before. `Y-W53`, in a year without 53 weeks, is `W01` of the next. `canonicalWeekKey` translates on every read. No stored record is rewritten, moved or deleted, and new saves use only the right name.
+- **When both names hold a review (or a plan), each part is decided on its own:**
+  1. The copy under the right name is in effect: it fills the form and gives the "this week" suggestions. An empty copy never hides text, so then the old-name text is in effect.
+  2. A different text under the old name stays in History, in the same week card, as "another version, saved <date>". The form's saved line says so.
+  3. The same text under both names is shown once.
+- **Not "the newest wins".** The old version shows an empty form when it looks under its other name, and leaving a field there saves that empty or partial text with a newer time. It would hide the full text. Also, a save writes the right name, so if the form showed the old-name copy instead, saving it would destroy the right-name copy.
+- **A save writes its own part** (the review fields, or `plan`) **and then what the server lacks.** When the server has confirmed the save, its copy is compared with this device's: a part the server has not, or has with an older save time, is sent too (`sendUnsentWeekly`). This covers a plan saved without signal before the app was closed. An unknown server copy is never taken as empty, and equal times send nothing. Connecting alone sends nothing: a device whose clock is ahead would overwrite newer edits. A record under an old name is only completed, never replaced. Incoming records are merged part by part, newest save time first. Writing the whole record replaced the other part with whatever this device remembered.
+- **A plan save also moves the record's `_savedAt`.** The old version compares only that field. Without it the old version keeps its earlier copy of an edited plan, and writes that copy back with its next review.
+- **A save changes only fields typed in on this device** (round 2; before, a changed form was held once and the next save replaced everything, and leaving the next field counted as that save). Every other field first takes in the text saved elsewhere. A field typed in here whose saved text another device changed meanwhile is held: the other text stays saved and in History, a message and "not all saved" say so, and pressing Tab or Save again changes nothing. Changing the field's text again releases it. The other fields are saved meanwhile. The same rule holds for the review and the plan.
+
+**What a device on the old version sees.** From Dec 25 to 27 its "next week" form, and from Jan 1 to 3 its "this week" review and suggestions, are empty when the text is under `2026-W53`. Its History shows the text with the right dates all the time. From Dec 28 to 31, and from Jan 4, both versions use the same name. What it saves under `2027-W00` is read here as above.
+
+**Known limits.**
+1. An old version that was offline can still write its whole record over a newer plan on the server. A device on this version keeps the newer plan and sends it with its next save for that week.
+2. A part saved offline and then lost from the send queue by a reload stays on that device until the next save for that week there, of either part. (Corrected in round 2: the first text here described only a review followed by a plan. The usual order is the reverse, because a week's plan is written the week before.) If a save from another device arrives first, a device on the old version replaces its unsent part, as before.
+3. In a week with two names, text cleared under the right name comes back from the old name.
+4. A stats line stored under an old name covers only the days of that name. It stays as it was saved.
+5. History shows the newest 12 weeks, as before.
+
+**Alternatives rejected.**
+- Copying old records to the right name: a second device on the old version would write the old one again, and red-zone data would be rewritten.
+- Looking under both names only around New Year: more special cases, and last year's records would stay split.

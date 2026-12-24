@@ -120,7 +120,10 @@ env:
   # TASK-108 round 2: 1364 -> 1375 (11 more in tests/brain-dump-organised.spec.js).
   # TASK-109: 1340 -> 1355 (15 cases in the new tests/tabs-look.spec.js; playwright --list).
   # TASK-109 round 2 on top of TASK-108: 1401 (1375 + 26 in tests/tabs-look.spec.js; playwright --list).
-  WIDER_COUNT: 1401
+  # TASK-112 and TASK-113: 1375 -> 1392 (6 in the new tests/my-day-saved-text.spec.js, 11 in the new tests/week-names.spec.js).
+  # TASK-112 and TASK-113 round 2: 1392 -> 1410 (16 more in tests/week-names.spec.js, 2 in the new tests/start-saved-text.spec.js).
+  # TASK-109 with TASK-112 and TASK-113: 1436 (1375 + 26 + 35; playwright --list).
+  WIDER_COUNT: 1436
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -246,6 +249,11 @@ env:
   # TASK-109 (799e0df): index.html, tabs.css (new), capability-career.css and the UI scripts of five tabs (+ ?v= 20261224-task109), root and www/.
   # Was web 686d4c7e..., bundle d332b2fe... at 9b61183 (D:/t/pins.mjs). Rules unchanged.
   # TASK-109 round 2 (4878be6) merged with main a5634ee (TASK-108): recomputed on the merged tree (D:/t/pins.mjs). Token unchanged (never shipped). Rules unchanged.
+  # TASK-113 and TASK-112 (9dc2139): storage.js, focus-wallet.js, insights.js, index.html (+ ?v= 20261224-task113 on the governed group and
+  # these three), root and www/. Was web 6079e2d1..., bundle 93817527... at a5634ee (D:/t/pins.mjs). Rules unchanged.
+  # TASK-113 and TASK-112 round 2 (68aba81): storage.js and index.html, root and www/; tokens unchanged (never shipped).
+  # Was web 60c34adb..., bundle 63c5932a... at 9dc2139 (D:/t/pins.mjs). Rules unchanged.
+  # TASK-109 with TASK-112 and TASK-113 on main a5634ee: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-weeks. Rules unchanged.
   RELEASE_WEB_TREE: b6a20d7e143247bb0c8a94720183318d875f7aa15743073e06094b15ffafa448
   RELEASE_BUNDLE_TREE: 49d4c65ce6fed76b77b9fbfe37161cc44bd9807313155fd97b63a54c9acab99d
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8

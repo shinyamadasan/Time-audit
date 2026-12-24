@@ -1034,6 +1034,7 @@ local-only remains true for Daily Routines and Capability/Career.
 ### storage.js
 Lines: external file
 Purpose: All localStorage/Firebase persistence, data loading, debounced Today rendering, and cross-device sync helpers with throttled sync-failure feedback, timer sync visibility, and periodic timer/away reconciliation.
+Week names and weekly records (TASK-113, DECISIONS #78): `getWeekKey()` (ISO), `currentWeekKey()`, `weekKeyOffsetFromToday()`, `weekKeyMonday()`, `canonicalWeekKey()`, `weeklyText()`, `weeklyVersions(weekKey, part)`, `weeklyPartTime()`, `mergeWeeklyRecord()`, `sendUnsentWeekly()`; constant `WEEKLY_TEXT_FIELDS`; variable `weeklyOnServer`.
 Functions: `persist()`, `normalizeTemplates()`, `templateSyncStamp()`, `ensureTemplateSyncStamp()`, `syncSettings()`, `syncTemplates()`, `applyRemoteTemplates()`, `applyRemoteSettings()`, `scheduleRenderToday()`, `numberFromStorage()`, `rememberTimerSyncStamp()`, `currentTimerSyncStamp()`, `remoteTimerSyncStamp()`, `isStaleRemoteTimerState()`, `rememberAwaySyncStamp()`, `currentAwaySyncStamp()`, `remoteAwaySyncStamp()`, `isStaleRemoteAwayState()`, `loadSyncEventLog()`, `syncEventWriterId()`, `syncEventCloudAt()`, `recordSyncEvent()`, `syncEventEscape()`, `renderSyncEventLog()`, `forceSyncNow()`, `reconcileRemoteActiveState()`, `syncDeviceLabel()`, `syncAgeLabel()`, `updateTimerSyncDetail()`, `renderTimerSyncDetail()`, `startSyncDetailAgeTicker()`, `stopSyncDetailAgeTicker()`, `startSyncReconcileTicker()`, `stopSyncReconcileTicker()`, `isLocalFocusTimerActive()`, `syncLocalActiveTimerState()`, `buildTimerPublication()`, `applyRemoteTimerState()`, `applyRemoteAwayState()`, `notifySyncWriteFailed()`, `resolveEntrySync()`, `syncEntries()`, `syncFocusRedemptions()`, `syncPlans()`, `normalizePlanItems()`, `getEntriesForDate()`, `_buildEntriesByDate()`, `getDateInTZ()`, `toDateKey()`, `getWeekKey()`, `tzDow()`, `tzHour()`, `tzParseTime()`
 Variables: `_renderTodayPending`, `_lastSyncErrorToastAt`, `_lastTimerSyncDetail`, `_syncDetailAgeTicker`, `_syncReconcileTicker`, `_syncReconcileInFlight`, `_syncEventLog`, `TIMER_SYNC_STAMP_KEY`, `AWAY_SYNC_STAMP_KEY`, `SYNC_EVENT_LOG_KEY`, `SYNC_EVENT_LOG_LIMIT`, `SYNC_RECONCILE_MS`
 Depends on: Firebase SDK globals, `focusRedemptions` global, `sumEnergyMinutes()`
@@ -1068,7 +1069,7 @@ Purpose: Per-entry feedback flash, escalation check, Awareness Signal ("Today's 
 pulse summary, weekly insight computation, and the Phase 11.8 review "Attention today" block.
 Functions: `analyzeBehavior()`, `renderFeedbackFlash()`, `dismissFeedbackFlash()`,
 `checkEscalation()`, `generateInsights()`, `renderAwarenessSignal()`, `getDailySummaryInsight()`,
-`buildDailySummaryHTML()`, `computeInsights(weekKey)`, `renderReviewAttention(dateKey, selfRating)`
+`buildDailySummaryHTML()`, `_insightText()` (escapes quoted names, TASK-112), `computeInsights(weekKey)`, `renderReviewAttention(dateKey, selfRating)`
 Variables: (managed internally)
 Depends on: `entries` / `settings` / `reviews` globals, `storage.js` helpers, `sumEntryMinutes()`,
 `sumEnergyMinutes()`, `getEntriesForDateWindow()`, `getPlanItems()`, `deriveAttentionSignals()`,
@@ -1102,7 +1103,7 @@ idle gap is unlogged time, not established drift.
 ### focus-wallet.js
 Lines: external file
 Purpose: Pure Focus Wallet scoring rules: compute weekly earned points, waste/sports costs, reward redemption spend, carried negative debt, and current balance.
-Functions: `getFocusWalletSettings()`, `getFocusWalletWeekKey()`, `getFocusWalletEntryDurationMin()`, `isFocusWalletSportsEntry()`, `computeFocusWallet()`
+Functions: `getFocusWalletSettings()`, `getFocusWalletWeekKey()`, `readStoredWeekKey()` (old New Year names, read only), `getFocusWalletEntryDurationMin()`, `isFocusWalletSportsEntry()`, `computeFocusWallet()`
 Variables: `DEFAULT_FOCUS_WALLET_SETTINGS`
 Depends on: no app globals; attaches helpers to `globalThis`; reads
 `hasConfirmedEnergyClassification()` from `globalThis` when present (falls back to
@@ -1795,7 +1796,7 @@ Lines: ~6665–7335
 Purpose: Open and save the end-of-day reflection for any date; render yesterday's waste-trap
 accountability banner; format week labels and save timestamps. `checkReviewPrompt()` refreshes
 passive CTAs using `settings.reviewTime`; it never opens Review automatically.
-Functions: `openReview()`, `saveReview()`, `setReviewFocusRating()`, `renderYesterdayPromise()`, `formatWeekLabel()`, `formatSavedAt()`, `computeDailySummary()`, `renderDailySummary()`, `checkReviewPrompt()`
+Functions: `openReview()`, `saveReview()`, `setReviewFocusRating()`, `renderYesterdayPromise()`, `formatWeekLabel()` (UTC; reads old names too), `formatSavedAt()`, `computeDailySummary()`, `renderDailySummary()`, `checkReviewPrompt()`
 Variables: `_reviewDateKey`, `_reviewUnloggedOk`, `_reviewFocusRating`
 Depends on: `reviews`, `plans`, `entries`, `persist()`, `renderToday()`, Plan Tomorrow link, Statistics section, `renderReviewAttention()` (insights.js)
 
@@ -1819,7 +1820,7 @@ Depends on: existing date plans, entries, Plan Tomorrow projections, date-window
 ## [Reflect View]
 Lines: ~14020–14425
 Purpose: Reflect tab render — honest summary card, week-over-week comparison, streak calendar (60-day heatmap), focus heatmap (hour×day), daily reflection cards, reflections history modal.
-Functions: `renderReflectView()`, `renderHonestSummary()`, `renderWeekComparison()`, `renderStreakCalendar()`, `renderFocusHeatmap()`, `renderDailyReflections()`, `openReflectionsHistory()`, `renderProjectBreakdown()`, `savedAnswersHTML()`, `renderReflectHistory()` (replaces only the saved weeks whose text changed), `saveWeeklyReview()`, `saveWeeklyPlan()`
+Functions: `renderReflectView()`, `renderHonestSummary()`, `renderWeekComparison()`, `renderStreakCalendar()`, `renderFocusHeatmap()`, `renderDailyReflections()`, `openReflectionsHistory()`, `renderProjectBreakdown()`, `savedAnswersHTML()`, `renderReflectHistory()` (replaces only the saved weeks whose text changed), `readWeeklyForm()`, `fillWeeklyForm()` (also the dates above the form), `syncWeeklyForm()`, `showWeeklySaved()`, `weeklyFormToSave()`, `storeWeekly()` (TASK-113, DECISIONS #78), `saveWeeklyReview()`, `saveWeeklyPlan()`
 Variables: —
 Depends on: `entries`, `reviews`, `weeklyReviews`, Statistics section, `computeInsights()`, `getDateInTZ()`, `tzDow()`, `tzHour()`
 

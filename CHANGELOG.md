@@ -8041,3 +8041,68 @@ found, not changed: "Deep work" at the top of Week and the Time split round diff
 not here: the "yesterday" banner (TASK-112) and the week name around New Year (TASK-113).
 tests: see TEST_REPORT.md "TASK-109 round 2". Nothing merged to main or deployed.
 → status `review`; gate `approved` (held for the owner's merge).
+
+
+## TASK-113 · 2026-12-24 · The week around New Year has one name (built by Claude)
+base: main a5634ee (TASK-108) merged into the branch as 0f6fcbf, before any code.
+changed:
+  - storage.js: `getWeekKey` gives the ISO week, so Dec 28 to Jan 3 is 2026-W53 on all seven days. `canonicalWeekKey` reads an old name (2027-W00,
+    2025-W53) as the week it was written in. No stored record is rewritten, moved or deleted (DECISIONS #78 has the full rule).
+  - Weekly review and plan: the copy under the right name is in the form; a different text under the old name is in History, in the same week card, as
+    "another version, saved ...". The same text under both names is shown once.
+  - Each save writes only its own part of the week's record, and incoming records are merged part by part. Before, a save wrote the whole record with
+    whatever this device remembered of the other part.
+  - The reported plan bug is fixed, because "a second device loses nothing" needs it: a plan save set only `plan.savedAt`, and sync compared only the
+    record's `_savedAt`, so an edited plan did not reach a second device, and that device could write its old plan back. Confirmed by a failing test.
+  - A save is held once when another device changed the text after the form was filled: an untouched form is filled again; typed words stay in the form, the
+    other text is shown in History, and the next save goes through.
+  - Week labels are counted in UTC. In a timezone with southern summer time, winter weeks were labelled one day early.
+  - "This week" suggestions in Plan your next day use the calendar date itself. In UTC+13 and +14 every Monday took the week before, in UTC-12 every
+    Sunday the week after.
+  - focus-wallet.js (dormant): ISO weeks, and a stored old name is read as its week, so a redemption counts once.
+other users of a week key: `computeInsights`, `getEntriesForWeekKey`, week comparison, honest summary, wallet bridge: all go through `getWeekKey`. The Week
+  view, week share, planning streak and Functions do not use week names.
+files: storage.js, focus-wallet.js, index.html, www/ copies, week-names.test.js, tests/week-names.spec.js, package.json, ci.yml (counts, pins). Tokens:
+  governed group, storage.js and focus-wallet.js -> 20261224-task113. Brain Dump code and its token equal main.
+→ status `review`; suggested gate `approved` (stored keys and sync).
+
+## TASK-112 · 2026-12-24 · Saved text on My Day is shown as text (built by Claude)
+changed:
+  - index.html: the "Yesterday's accountability" banner escapes the waste text, the avoid text and the activity names.
+  - Same mistake elsewhere on My Day, all one-line fixes: the day bar's hover text, the project label on a timeline row, the activity suggestions (three
+    fields) with their click code, the "Pattern trap" hint, the recent tasks in the log windows, and the window after a crash. In insights.js the feedback
+    message and Today's Signal, which quote activity names.
+  - Weekly History in Reflect is escaped too, because TASK-113 rewrote that function.
+the route (now traced): an AI action's task title is only trimmed and limited to 200 characters (functions/src/envelope.js) and is stored as the plan item's
+  `task` (plan-create-action.js; plan_edit is the same). Start (`startPlanItem`, or Start on a My Day row) passes it to `_startTimer` / `switchToTask`, which
+  keep every character, and the logged entry's `activity` is that text. If the entry is marked Waste, the banner shows it the next morning. So yes, an AI
+  title could reach the banner and run. A partner's text cannot: the rules let a partner write only nudges into the owner's data, never plans or entries.
+found outside My Day, not changed (reported): Reflect's daily reflections (`renderDailyReflections`: win, waste, avoid, tomorrow), the reflections history
+  window (a saved snippet), the honest summary and "This week's numbers" (names of the top waste and top activity). Also `renderLeftPanel`'s "Now" text,
+  but its element is not in the page.
+files: index.html, insights.js (+ ?v= 20261224-task113), www/ copies, tests/my-day-saved-text.spec.js. No stored text is changed.
+→ status `review`; suggested gate `approved`, as the task says.
+
+## TASK-113 and TASK-112 round 2 · 2026-12-24 · Fixes after the review of eb968d7 (built by Claude)
+base: review commit 7643020 merged into the branch (REVIEW.md and TASKS.md only). main is still a5634ee.
+changed:
+  - TASK-113-1 (storage.js `sendUnsentWeekly`, index.html `storeWeekly`): when the server has confirmed a save of a review or a plan, this device compares the
+    server's copy of that week and also sends the other part if the server has none or an older one. A plan saved without signal before the app was closed
+    now goes out with that week's review, and a review with its plan. Connecting alone sends nothing. An unknown server copy is never taken as empty.
+    An old-name record is only completed, never replaced.
+  - TASK-113-2 (index.html `syncWeeklyForm`, `weeklyFormToSave`): a save changes only fields typed in here; every other field takes in the text saved on
+    another device. A field typed in on both devices is held until its text is changed again, however often Tab or Save is pressed. A message and "not all
+    saved" beside the save time say so, and the other text is in History. Same rule for the plan form. Opening Trends again keeps typed, unsaved words.
+  - TASK-112-1 (index.html, storage.js): the hidden Reflect page, drawn at every start, shows its text escaped: daily reflections, honest summary, top waste,
+    top activity, project list. Also the reflections history snippet and the preset names in Settings. The helper is `tabEsc`, the same as in TASK-109.
+  - The new start-up test found three more places of the same kind, fixed because "0 runs in every tab" needs them: the name of a connected device in Settings
+    (it ran at start), and the entry names in the two lists of the Week tab.
+  - Nit fixed: a plan without a save time is taken from the server when this device has a record without a plan.
+corrects: the round 1 text above said "a save is held once ... and the next save goes through", and DECISIONS #78 limit 2 described only a review followed by
+  a plan. The usual order is the reverse. Both are rewritten in DECISIONS #78.
+left open (nits): an empty review with a stats line under an old name is not shown when the right name holds only a plan; the "another device" message after a
+  form was left open over Sunday midnight; the saved line touches the title at 320 px with 200% text; `#yesterday-promise` is hidden by style.css. Old bugs
+  that are also on main stay as the review lists them.
+files: storage.js, index.html, www/ copies, week-names.test.js, tests/week-names.spec.js, tests/my-day-saved-text.spec.js, tests/start-saved-text.spec.js (new),
+  ci.yml (counts, pins). Tokens unchanged: 20261224-task113 was never shipped.
+→ both tasks `review`; suggested gate `approved`.

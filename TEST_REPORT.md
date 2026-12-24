@@ -6610,3 +6610,48 @@ rendered: 308 pictures again (11 screens, 4 accounts, 7 sizes): no sideways scro
   misreads the selected day of Week (9.9:1). Looked at: every changed screen at 390 px, and the month at 320 px with 200% text.
 untested: as in round 1 (a real phone, the Android app, a real screen reader, Safari and Firefox, real accounts).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task109/ (round2/, after/, owner/; the round 1 pictures are in after-round1/ and owner-round1/)
+
+
+## TASK-113 and TASK-112 · 2026-12-24 · New Year week names; saved text on My Day (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+npm test on 9dc2139: 115 commands, 3,120 tests, 3,119 passed, 1 skipped, 0 failed. ESLint on storage.js, focus-wallet.js, insights.js: no errors.
+failing first: all 7 cases of week-names.test.js fail on the real old build 9b61183 (4 on wrong week names, 3 on functions that did not exist), and all 6 of
+  my-day-saved-text.spec.js failed before the fix (the hostile text added 14 elements and its script ran). week-names.spec.js was written after the code and
+  then run against the old build: 10 of 11 fail there. The 360 px case passes there, because the old build has no "another version" note.
+new:
+  - week-names.test.js (in npm test): every day 2019 to 2041 against a second, independent ISO calculation; Dec 24, 25, 27, 28, 31, Jan 1, 3, 4; six account
+    timezones from UTC-12 to UTC+14; every old name; both names; merging; wallet.
+  - tests/week-names.spec.js, 11 cases, real page, account in Manila, device in Phoenix: a plan and a review under either name on seven dates; last New Year;
+    both names; an edit of old-name text; a second device; text that arrives while the form is open; totals; labels in Sydney and Kiritimati; 360 px.
+  - tests/my-day-saved-text.spec.js, 6 cases: hostile, quoted and ordinary text in the banner and in nine other places on My Day.
+old and new version together: the real page of live main 9b61183 and this branch on one fake room, Dec 24 to Jan 4, each saving plans and reviews. Every text
+  was still stored and visible on both at the end (mixed-versions.txt).
+existing browser specs run here: device-local-account-isolation 12 of 12; plan.spec.js 26 of 27 passed, one not reached; analytics-truth and smoke in part, every failure is in
+  scripts/ci-known-failures.json. The full browser suite is the CI run.
+looked at: History with two versions at 1000 px and at 360 px (screenshots).
+untested: a real account, real Firebase, a real phone, the installed Android app, Safari and Firefox. The AI route was traced in the code, not run through the
+  real Action API.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/
+
+## TASK-113 and TASK-112 round 2 · 2026-12-24 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI-round2.txt), because the run is on this commit.
+npm test: 3,120 tests, 3,119 passed, 1 skipped, 0 failed (run on b244238; the runtime files have not changed since, only specs, records and ci.yml).
+failing first: the final specs against the code of eb968d7: 14 fail (12 in week-names.spec.js, both in start-saved-text.spec.js), and all pass now. The two
+  "newer plan" / "same moment" cases, "neither has a save time" and "nothing is sent without a save" pass on both: they guard against sending too much.
+new or changed:
+  - tests/week-names.spec.js, 27 cases (11 before): plan then review with seven server states (none, older, newer, same moment, missing save times), review then
+    plan, server copy not loaded yet, no save, old-name week; Tab after Tab, a click away, typing while a change arrives, emptying a field here and elsewhere,
+    the plan form with Save pressed three times, two names. One round 1 step changed with the rule: a second Tab no longer replaces the other text.
+  - tests/start-saved-text.spec.js, 2 cases: markup and quotes in every saved text field of 12 stores; start on My Day, then all eight tabs, the Week pages,
+    the reflections list and the Settings lists: nothing runs, no element is added, and each tab does show the text.
+  - tests/my-day-saved-text.spec.js: one case read a field in a second step and failed once in this round when My Day was redrawn in between. It now reads at once.
+two devices with the real Firebase SDK, the real rules and the emulator (the reviewer's harness, round2/devices.mjs and devices.txt, 22 scenarios): offline plan then
+  review, reopened online and offline; several fields saved at once; a newer plan on the server stays; a fast clock sends nothing by connecting; the old-name
+  record arrives unchanged; reverse order; both held cases; the plan form; an old phone's overwrite is put right by the next save; one save is one write.
+  This harness found two faults that the fake server had hidden, in earlier versions of the fix; both are fixed.
+existing: device-local-account-isolation 12 of 12.
+looked at: the held field at 360 px (round2/held-phone-360.png).
+mistake, corrected: a clean-up of temporary probes also removed six existing zz-*.spec.js files in a local commit. The test count showed it; they are restored
+  unchanged from 7643020 (count 1410 = 1392 + 18).
+untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox. Partner page text was only read in the code.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/round2/

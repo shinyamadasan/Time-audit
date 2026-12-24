@@ -5924,6 +5924,44 @@ context: Settings is one 5,300 px page with 434 controls; the older "Personal da
   tracking, planning and other tools" area holds an unstyled "New SOP" form and a long evidence list in technical words.
 acceptance: written before dispatch, after TASK-107 and TASK-109 are on main.
 
+### TASK-112 - Saved text in My Day's "yesterday" banner is shown as text, never run as code
+status: review
+owner: Claude account allocated at dispatch; independent review by the other Claude account
+source: BQ-112 (old bug on main 9b61183, confirmed in the TASK-109 review; bug fixes are allowed in the freeze; held for merge approval)
+priority: P1
+depends-on: none
+files: index.html (renderYesterdayPromise), www/, tests, records
+context: renderYesterdayPromise puts yesterday's saved waste and avoid text, and the activity names of yesterday's waste entries, into innerHTML
+  without escaping. Not traced yet: whether a plan title from the partner or an AI action can reach it when the owner times that task as waste.
+acceptance:
+  - [x] Hostile text in waste, avoid and an activity name adds no element and runs nothing; ordinary text, including & < > and quotes, reads as typed.
+  - [x] The untraced route is traced and written down. My Day is searched for the same mistake; any other place found is fixed if it is the same
+        one-line kind, otherwise reported.
+  - [x] Failing test first; the banner looks the same for ordinary text; npm test, pins, CI 16/16 (hosted result: evidence folder CI.txt).
+rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 and TASK-112 round 2" (hosted result: evidence folder CI-round2.txt). Ready for the recheck.
+constraints: display only; no stored text is changed. Gate `approved`, held for the owner.
+
+### TASK-113 - The week around New Year keeps one name, so its plan and review do not disappear
+status: review
+owner: Claude account allocated at dispatch; independent review by the other Claude account
+source: BQ-113 (old bug on main 9b61183, found in the TASK-109 review and reproduced; bug fixes are allowed in the freeze; held for merge approval)
+priority: P1, time-sensitive (starts 2026-12-25)
+depends-on: none
+files: storage.js (getWeekKey and week helpers), index.html (weekly review and plan reads, formatWeekLabel), www/, tests, records
+context: getWeekKey uses the calendar year instead of the ISO week year. Mon Dec 28 2026 to Thu Dec 31 is 2026-W53, but Fri Jan 1 to Sun Jan 3 is
+  2027-W00. A plan saved by Dec 24 for that week is hidden Dec 25-27, back Dec 28-31 and hidden again Jan 1-3; one saved Dec 25-27 is hidden Dec 28-31.
+  Last year Dec 29-31 2025 was 2025-W53 and Jan 1-4 2026 was 2026-W01, one week under two names. Nothing is deleted.
+acceptance:
+  - [x] Every day of one Monday-to-Sunday week gives one key, the ISO one, for every date 2020-2040 and in any account timezone; other weeks keep their key.
+  - [x] Plans and reviews already saved under an old name (such as 2027-W00 or 2025-W53) are still shown, once, under the right week. No stored record is
+        rewritten, moved or deleted; if both names hold something, neither text is hidden without a sign, and the rule is written down.
+  - [x] Saving, reloading and a second device, including one still on the old version, lose nothing. Totals, last-week comparison and history count each
+        day once; labels show the right dates.
+  - [x] Every other user of a week key is checked (focus wallet scores and redemptions included) and none changes a stored value or counts twice.
+  - [x] Failing test first with a fixed clock on Dec 24, 25, 28, 31, Jan 1, 3 and 4; npm test, pins, CI 16/16 (hosted result: evidence folder CI.txt).
+rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 and TASK-112 round 2" (hosted result: evidence folder CI-round2.txt). Ready for the recheck.
+constraints: red zone (stored keys and sync): read old names, never migrate. No rules or server change. Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

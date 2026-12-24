@@ -701,15 +701,87 @@ function getWeekDays(offset=0) {
 }
 
 function getWeekKey(d) {
-  // Returns e.g. "2026-W15". Uses UTC getters, never device-local ones — callers
+  // Returns the ISO week, e.g. "2026-W15". Uses UTC getters, never device-local ones — callers
   // are expected to pass a noon-UTC Date built from an account-timezone dateKey
   // (see currentWeekKey()/getEntriesForWeekKey()), so device OS timezone can never
   // shift which calendar day (and therefore which week) this resolves to.
-  const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
-  const startOfW1 = new Date(jan4);
-  startOfW1.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7));
-  const weekNum = Math.floor((d - startOfW1) / 604800000) + 1;
-  return `${d.getUTCFullYear()}-W${String(weekNum).padStart(2,'0')}`;
+  // The week belongs to the year of its Thursday, so Dec 28 - Jan 3 has one name (TASK-113).
+  const thursday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7));
+  const weekNum = Math.floor((thursday - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / 604800000) + 1;
+  return `${thursday.getUTCFullYear()}-W${String(weekNum).padStart(2,'0')}`;
+}
+
+/** @returns {Date|null} noon UTC on the Monday of a named week; also right for the old names W00 and W53 */
+function weekKeyMonday(weekKey) {
+  const m = /^(\d{4})-W(\d{2})$/.exec(weekKey);
+  if (!m) return null;
+  const jan4 = new Date(Date.UTC(Number(m[1]), 0, 4, 12));
+  return new Date(jan4.getTime() + ((Number(m[2]) - 1) * 7 - (jan4.getUTCDay() + 6) % 7) * 86400000);
+}
+
+/** Before TASK-113 the days around New Year were saved as "2027-W00" or "2025-W53". Each such name means exactly
+ *  one week. Stored names are translated when read and never rewritten (DECISIONS #78). */
+function canonicalWeekKey(weekKey) {
+  return /^\d{4}-W(00|53)$/.test(weekKey) ? getWeekKey(weekKeyMonday(weekKey)) : weekKey;
+}
+
+const WEEKLY_TEXT_FIELDS = { review: ['overall', 'priorities', 'drain', 'nextweek'], plan: ['p1', 'p2', 'p3', 'deepgoal', 'avoid'] };
+
+/** The typed text of a saved review or plan as one comparable string; '' when nothing was typed. */
+function weeklyText(saved, part) {
+  const texts = WEEKLY_TEXT_FIELDS[part].map(field => String(saved?.[field] ?? '').trim());
+  return texts.some(Boolean) ? JSON.stringify(texts) : '';
+}
+
+/** Every different saved review (or plan) of one week. [0] is in effect: the right name first, then an old name
+ *  (DECISIONS #78). The others must stay visible in History. */
+function weeklyVersions(weekKey, part) {
+  const saved = Object.keys(weeklyReviews).filter(name => canonicalWeekKey(name) === weekKey)
+    .sort((a, b) => Number(b === weekKey) - Number(a === weekKey))
+    .map(name => part === 'plan' ? weeklyReviews[name]?.plan : weeklyReviews[name]).filter(Boolean);
+  const texts = saved.map(version => weeklyText(version, part));
+  const typed = saved.filter((_, i) => texts[i] && texts.indexOf(texts[i]) === i);
+  return typed.length ? typed : saved.slice(0, 1);
+}
+
+/** When a record's review or plan was saved: 0 = it has none, 1 = it has one without a usable time. */
+function weeklyPartTime(record, part) {
+  if (part === 'plan') return record?.plan ? record.plan.savedAt || 1 : 0;
+  return record?.savedAt || (weeklyText(record, 'review') ? record._savedAt || 1 : 0);
+}
+
+/** The newest review and the newest plan, each by its own save time: a device that saves one of them may carry an
+ *  older copy of the other. Returns `local` itself when `remote` has nothing newer. */
+function mergeWeeklyRecord(local, remote) {
+  if (!local || !remote) return local || remote;
+  const [newReview, newPlan] = ['review', 'plan'].map(part => weeklyPartTime(remote, part) > weeklyPartTime(local, part));
+  if (!newReview && !newPlan) return local;
+  const merged = { ...(newReview ? remote : local), _savedAt: Math.max(local._savedAt || 0, remote._savedAt || 0) };
+  delete merged.plan;
+  const plan = newPlan ? remote.plan : local.plan;
+  return plan ? { ...merged, plan } : merged;
+}
+
+let weeklyOnServer = null; // the joined room's weeklyReviews as last reported by Firebase; null = not known yet
+
+/** Second half of a save, run when the server has confirmed it: sends what else this device holds for that week when
+ *  the server has none or an older one, for example a plan saved without signal before the app was closed. Firebase
+ *  answers in order, so by then weeklyOnServer is the server's current copy, also after a time without signal.
+ *  Only a save leads here: connecting alone sends nothing (a device whose clock is ahead would overwrite newer edits).
+ *  A record under an old name is only completed, never replaced (DECISIONS #78). */
+function sendUnsentWeekly(weekKey) {
+  const update = {};
+  if (!weeklyOnServer) return;
+  Object.keys(weeklyReviews).filter(name => canonicalWeekKey(name) === weekKey).forEach(name => {
+    const { plan, ...review } = weeklyReviews[name], server = weeklyOnServer[name];
+    const lacks = part => weeklyPartTime(weeklyReviews[name], part) > weeklyPartTime(server, part) && (name === weekKey || !weeklyPartTime(server, part));
+    const fields = { ...(lacks('review') && { overall: null, priorities: null, drain: null, nextweek: null, stats: null, ...review }), ...(lacks('plan') && { plan }) };
+    if (!Object.keys(fields).length) return;
+    // An older version takes a record only when this field moved.
+    fields._savedAt = server ? Math.max(review._savedAt || 0, server._savedAt || 0) + 1 : review._savedAt ?? null;
+    Object.entries(fields).forEach(([field, value]) => { update[`weeklyReviews/${name}/${field}`] = value; });
+  });
+  if (Object.keys(update).length) ownedRoomRef()?.update(update);
 }
 
 /** @returns {string} the ISO week key ("2026-W15") for "today" in the account timezone */
@@ -1372,6 +1444,7 @@ function startSync() {
   // TASK-084 — Learning Plans and SOPs at uid_<uid>/learning (outside the room; learning-sync.js).
   if (globalThis.LearningSync) globalThis.LearningSync.attach();
 
+  weeklyOnServer = null;
   fbDb.ref('.info/connected').on('value', snap => {
     if (!isCurrentSync()) return;
     const online = snap.val();
@@ -1535,11 +1608,13 @@ function startSync() {
   fbDb.ref(`rooms/${roomCode}/weeklyReviews`).on('value', snap => {
     if (!isCurrentSync()) return;
     const val = snap.val();
+    weeklyOnServer = val || {};
     if (!val) return;
     let changed = false;
     Object.entries(val).forEach(([week, review]) => {
-      if (!weeklyReviews[week] || (review._savedAt || 0) > (weeklyReviews[week]._savedAt || 0)) {
-        weeklyReviews[week] = review;
+      const merged = mergeWeeklyRecord(weeklyReviews[week], review);
+      if (merged !== weeklyReviews[week]) {
+        weeklyReviews[week] = merged;
         changed = true;
       }
     });
@@ -2501,7 +2576,7 @@ function updateSyncUI() {
   if (deviceEntries.length > 0) {
     devicesEl.innerHTML =
       `<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;margin-top:8px">Connected devices</div>` +
-      deviceEntries.map(([id,d])=>`<div class="sync-device-row"><div class="sync-device-dot"></div>${d.name||'Device'} ${id===syncedDeviceId?'<span style="color:var(--deep)">(this device)</span>':''}</div>`).join('');
+      deviceEntries.map(([id,d])=>`<div class="sync-device-row"><div class="sync-device-dot"></div>${tabEsc(d.name||'Device')} ${id===syncedDeviceId?'<span style="color:var(--deep)">(this device)</span>':''}</div>`).join('');
   } else { devicesEl.innerHTML = ''; }
   renderSyncEventLog();
 }

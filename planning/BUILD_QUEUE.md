@@ -62,6 +62,14 @@
 - source: approved reviews of 2026-12-23; approved 2026-12-24 UTC (owner, bug fixes only after the release; held for merge approval)
 - build: → TASK-106
 
+### BQ-112 — My Day's "yesterday" banner runs saved text as code
+- source: TASK-109 review 2026-12-24, confirmed on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-112
+
+### BQ-113 — The week around New Year has two names, so its plan and review disappear for some days
+- source: TASK-109 review 2026-12-24, reproduced on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-113
+
 ### BQ-107 — Planning streak and action percentage for both people
 - source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold
 - build: → TASK-107

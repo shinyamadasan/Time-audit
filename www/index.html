@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261224-task109">
+<meta name="pdb-release" content="20261224-tabs-weeks">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -156,16 +156,16 @@
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261224-task109">
+<link rel="stylesheet" href="capability-career.css?v=20261224-tabs-weeks">
 <link rel="stylesheet" href="partner-view.css?v=20260912-partner-view-v1">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
 <link rel="stylesheet" href="planning-continuity.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261224-task109">
+<link rel="stylesheet" href="learning-ui.css?v=20261224-tabs-weeks">
 <link rel="stylesheet" href="household-my-day.css?v=20261207-task065-m2r">
-<link rel="stylesheet" href="tabs.css?v=20261224-task109">
+<link rel="stylesheet" href="tabs.css?v=20261224-tabs-weeks">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2005,7 +2005,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261224-task109
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261224-tabs-weeks
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2024,49 +2024,49 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261224-task109",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261224-task109",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261224-task109",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261224-task109",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261224-task109",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261224-task109",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261224-task109",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261224-task109",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261224-task109",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261224-task109",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261224-task109",
-    "./plan-authority.js": "./plan-authority.js?v=20261224-task109",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261224-task109",
-    "./commitments-model.js": "./commitments-model.js?v=20261224-task109",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261224-task109",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261224-task109",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261224-task109",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261224-task109",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261224-task109",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261224-task109",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261224-task109",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261224-task109",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261224-task109",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261224-task109",
-    "./learning-sync.js": "./learning-sync.js?v=20261224-task109",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261224-task109",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261224-task109",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261224-task109",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261224-task109",
-    "./sop-model.js": "./sop-model.js?v=20261224-task109",
-    "./sop-repository.js": "./sop-repository.js?v=20261224-task109",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261224-task109",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261224-task109",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261224-task109",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261224-task109",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261224-task109",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261224-task109",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261224-task109",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261224-task109",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261224-task109",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261224-task109",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261224-task109",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261224-task109",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261224-tabs-weeks",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261224-tabs-weeks",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261224-tabs-weeks",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261224-tabs-weeks",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261224-tabs-weeks",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261224-tabs-weeks",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261224-tabs-weeks",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261224-tabs-weeks",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261224-tabs-weeks",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261224-tabs-weeks",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261224-tabs-weeks",
+    "./plan-authority.js": "./plan-authority.js?v=20261224-tabs-weeks",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261224-tabs-weeks",
+    "./commitments-model.js": "./commitments-model.js?v=20261224-tabs-weeks",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261224-tabs-weeks",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261224-tabs-weeks",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261224-tabs-weeks",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261224-tabs-weeks",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261224-tabs-weeks",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261224-tabs-weeks",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261224-tabs-weeks",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261224-tabs-weeks",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261224-tabs-weeks",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261224-tabs-weeks",
+    "./learning-sync.js": "./learning-sync.js?v=20261224-tabs-weeks",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261224-tabs-weeks",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261224-tabs-weeks",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261224-tabs-weeks",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261224-tabs-weeks",
+    "./sop-model.js": "./sop-model.js?v=20261224-tabs-weeks",
+    "./sop-repository.js": "./sop-repository.js?v=20261224-tabs-weeks",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261224-tabs-weeks",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261224-tabs-weeks",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261224-tabs-weeks",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261224-tabs-weeks",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261224-tabs-weeks",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261224-tabs-weeks",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261224-tabs-weeks",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261224-tabs-weeks",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261224-tabs-weeks",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261224-tabs-weeks",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261224-tabs-weeks",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261224-tabs-weeks",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2075,47 +2075,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261224-task109"></script>
+<script src="storage.js?v=20261224-tabs-weeks"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
 <script src="timer-command.js?v=20261222-task086r2"></script>
-<script src="accounting-capability.js?v=20261224-task109"></script>
+<script src="accounting-capability.js?v=20261224-tabs-weeks"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20260719-template-sync-doctor-2"></script>
-<script src="focus-wallet.js?v=20260719-template-sync-doctor-2"></script>
+<script src="insights.js?v=20261224-tabs-weeks"></script>
+<script src="focus-wallet.js?v=20261224-tabs-weeks"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261224-task109"></script>
-<script type="module" src="sop-ui.js?v=20261224-task109"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261224-task109"></script>
+<script type="module" src="daily-routines-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="sop-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261224-tabs-weeks"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261224-task109"></script>
-<script type="module" src="learning-sync.js?v=20261224-task109"></script>
-<script type="module" src="capability-career-ui.js?v=20261224-task109"></script>
-<script type="module" src="life-feed-ui.js?v=20261224-task109"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261224-task109"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261224-task109"></script>
+<script type="module" src="learning-plan-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="learning-sync.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="capability-career-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="life-feed-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261224-tabs-weeks"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261224-task109"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261224-task109"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261224-tabs-weeks"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261224-task109"></script>
-<script type="module" src="partner-view-model.js?v=20261224-task109"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261224-task109"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261224-task109"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="partner-view-model.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261224-tabs-weeks"></script>
 <script type="module" src="plan-by-deadline-ui.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261224-task109"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261224-tabs-weeks"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261224-task109'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261224-tabs-weeks'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261224-task109"></script>
-<script type="module" src="commitments-sync.js?v=20261224-task109"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261224-task109"></script>
-<script type="module" src="learning-ui.js?v=20261224-task109"></script>
+<script type="module" src="operational-plan-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="commitments-sync.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261224-tabs-weeks"></script>
+<script type="module" src="learning-ui.js?v=20261224-tabs-weeks"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -6833,7 +6833,7 @@ function showRecoveryModal(s = window._timerRecoveryState) {
   const agoStr = ago < 60 ? `${ago}m ago` : `${Math.round(ago/60)}h ago`;
   const expiredNote = s.timerExpired ? `<br><br><span style="color:var(--muted);font-size:12px">The ping timer also expired while you were away.</span>` : '';
   document.getElementById('recovery-msg').innerHTML =
-    `<strong style="color:#EAF2FF">${s.task}</strong> was tracking when the app closed at <strong style="color:#EAF2FF">${timeStr}</strong> (${agoStr}).<br><br>` +
+    `<strong style="color:#EAF2FF">${timelineRowEscape(s.task)}</strong> was tracking when the app closed at <strong style="color:#EAF2FF">${timeStr}</strong> (${agoStr}).<br><br>` +
     `Session logged so far: <strong style="color:#00E5FF">${dur >= 1 ? dur + ' min' : 'under 1 min'}</strong>.${expiredNote}`;
   const el = document.getElementById('recovery-overlay');
   el.style.display = 'flex';
@@ -7323,7 +7323,7 @@ function renderRecentTaskGrid(containerId, wrapId, clickHandler) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'recent-task-btn';
-    btn.innerHTML = `<span class="rt-title">${item.activity}</span><span class="rt-meta">${formatEnergyLabel(item.energy)}</span>`;
+    btn.innerHTML = `<span class="rt-title">${timelineRowEscape(item.activity)}</span><span class="rt-meta">${formatEnergyLabel(item.energy)}</span>`;
     btn.addEventListener('click', () => clickHandler(item, idx));
     el.appendChild(btn);
   });
@@ -8656,7 +8656,7 @@ function renderEntryRow(item) {
   }
 
   const projectPill = item.project
-    ? ` · <span style="font-size:10px;padding:1px 5px;border-radius:3px;background:var(--bg3);color:var(--muted)">${item.project}</span>`
+    ? ` · <span style="font-size:10px;padding:1px 5px;border-radius:3px;background:var(--bg3);color:var(--muted)">${esc(item.project)}</span>`
     : '';
   const contextPill = item._coverageContext
     ? ` · <span style="font-size:10px;color:var(--muted2)">during ${esc(item._coverageContext)}</span>`
@@ -9816,7 +9816,7 @@ function renderDayBar(todayE, el) {
     if (w < 0.15) return '';
     const bg = seg.gap ? 'var(--bg3)' : seg.color;
     const title = seg.gap ? 'Untracked' : seg.label;
-    return `<div title="${title}" style="position:absolute;left:${left.toFixed(2)}%;width:${w.toFixed(2)}%;top:0;bottom:0;background:${bg};${seg.gap ? '' : 'opacity:0.88'}"></div>`;
+    return `<div title="${timelineRowEscape(title)}" style="position:absolute;left:${left.toFixed(2)}%;width:${w.toFixed(2)}%;top:0;bottom:0;background:${bg};${seg.gap ? '' : 'opacity:0.88'}"></div>`;
   }).join('');
 
   // Now marker
@@ -10518,10 +10518,10 @@ function buildSugItem(task, selectCall) {
   const wasteBadge = (learned === 'waste' || learned === 'distraction')
     ? `<span style="font-size:9px;color:var(--distraction);font-weight:700;flex-shrink:0" title="Pattern trap">⚠</span>`
     : '';
-  return `<div class="hero-sug-item" style="display:flex;align-items:center;gap:4px" onmousedown="${selectCall}">
-    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${task}</span>
+  return `<div class="hero-sug-item" style="display:flex;align-items:center;gap:4px" onmousedown="${timelineRowEscape(selectCall)}">
+    <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${timelineRowEscape(task)}</span>
     ${wasteBadge}
-    <span onmousedown="event.stopPropagation();hideActivitySuggestion('${safe}')"
+    <span onmousedown="event.stopPropagation();hideActivitySuggestion('${timelineRowEscape(safe)}')"
       style="font-size:10px;color:var(--muted2);padding:2px 6px;border-radius:4px;flex-shrink:0;cursor:pointer;line-height:1"
       title="Remove from suggestions">✕</span>
   </div>`;
@@ -10686,7 +10686,7 @@ function showQuickRetroSuggestions(filter) {
     const typed = normalizeActivity((filter || '').trim());
     const learned = typed ? (settings.learnedEnergy || {})[typed] : null;
     if (learned) {
-      hint.innerHTML = `<div style="display:flex;align-items:center;gap:8px;background:var(--distraction-dim);border:1px solid rgba(255,107,107,0.25);border-radius:var(--r);padding:8px 12px;margin-top:6px"><span style="font-size:14px;flex-shrink:0">⚠️</span><span style="font-size:12px;font-weight:600;color:var(--distraction)">Pattern trap · <strong>${typed}</strong> is usually ${learned} for you — will auto-tag</span></div>`;
+      hint.innerHTML = `<div style="display:flex;align-items:center;gap:8px;background:var(--distraction-dim);border:1px solid rgba(255,107,107,0.25);border-radius:var(--r);padding:8px 12px;margin-top:6px"><span style="font-size:14px;flex-shrink:0">⚠️</span><span style="font-size:12px;font-weight:600;color:var(--distraction)">Pattern trap · <strong>${timelineRowEscape(typed)}</strong> is usually ${learned} for you — will auto-tag</span></div>`;
       hint.style.display = 'block';
     } else {
       hint.style.display = 'none';
@@ -11322,8 +11322,8 @@ function planTomorrowSuggestions(target) {
   // The week a target belongs to comes from the day it actually starts on —
   // for a personal day that is its own start instant, not a bare date string.
   const weekDateKey = target.store !== 'operational' ? target.dateKey : getDateInTZ(target.startMs, tz);
-  const weekKey = getWeekKey(new Date(tzParseTime(weekDateKey, '12:00')));
-  const weeklyPlan = (weeklyReviews[weekKey] || {}).plan || {};
+  const weekKey = getWeekKey(new Date(weekDateKey + 'T12:00:00Z'));
+  const weeklyPlan = weeklyVersions(weekKey, 'plan')[0] || {};
   [weeklyPlan.p1, weeklyPlan.p2, weeklyPlan.p3].forEach(item => { if (item && item.trim()) push(item.trim(), 'this week'); });
   (buildHeroSuggestions().recent || []).filter(isPlannableTask).slice(0, 4).forEach(item => push(item, 'recent'));
   return out.slice(0, 8);
@@ -13149,7 +13149,7 @@ function renderSettings() {
     : '<option value="">No entries</option>';
   const pe=document.getElementById('presets-editor');
   pe.innerHTML=settings.presets.map((p,i)=>`<div class="preset-edit-row">
-    <input type="text" value="${p.label}" onchange="settings.presets[${i}].label=this.value;persist()">
+    <input type="text" value="${tabEsc(p.label)}" onchange="settings.presets[${i}].label=this.value;persist()">
     <select onchange="settings.presets[${i}].energy=this.value;persist()">
       <option value="deep" ${p.energy==='deep'?'selected':''}>Deep work</option>
       <option value="shallow" ${p.energy==='shallow'?'selected':''}>Shallow work</option>
@@ -13273,6 +13273,11 @@ let _reviewGapDetour = false; // bounded return from the Review gap editor; fiel
 let _reviewDateKey = null; // which date is currently open in the review modal
 let _reviewOwner = null;   // the account whose review the modal was filled from (Device-Local Account Isolation V1)
 let _weeklyFormOwner = null; // the account the Reflect weekly review/plan forms were pre-filled from
+const WEEKLY_FORM = {
+  review: { overall: 'wr-overall', drain: 'wr-drain', nextweek: 'wr-nextweek' },
+  plan: { p1: 'wp-p1', p2: 'wp-p2', p3: 'wp-p3', deepgoal: 'wp-deepgoal', avoid: 'wp-avoid' }
+};
+const _weeklyFormShown = {}; // per part: the owner and week, and per field the saved text last seen, the untyped form value, and whether it is held
 let _reviewUnloggedOk = false;    // true when missing time was seen and intentionally left blank
 let _reviewFocusRating = null;    // Phase 11.8 optional subjective rating: 'focused' | 'mixed' | 'distracted'
 let _reviewReconciliation = null; // Phase 6I/J whole-day reconciliation acknowledgment: null | 'reviewed_ok' | 'left_unknown' — separate from unloggedOk (§18/19: distinct concept, not gap-size-gated)
@@ -13425,7 +13430,7 @@ function openReflectionsHistory() {
           </div>
           <button class="btn sm ghost" onmousedown="closeModal('reflections-history-overlay');setTimeout(()=>openReview('${key}'),120)">Edit</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);font-style:italic">${snippet}</div>
+        <div style="font-size:12px;color:var(--muted);font-style:italic">${tabEsc(snippet)}</div>
       </div>`;
     }).filter(Boolean).join('');
   }
@@ -13816,13 +13821,13 @@ function renderYesterdayPromise() {
   const wasteRow = wasteContent ? `
     <div class="promise-row waste">
       <span class="promise-row-label">⚠ Pattern traps from yesterday — watch these today</span>
-      <span class="promise-row-value">${wasteContent}</span>
+      <span class="promise-row-value">${timelineRowEscape(wasteContent)}</span>
     </div>` : '';
 
   const avoidRow = avoid ? `
     <div class="promise-row avoid">
       <span class="promise-row-label">How you said you'd avoid it</span>
-      <span class="promise-row-value">${avoid}</span>
+      <span class="promise-row-value">${timelineRowEscape(avoid)}</span>
     </div>` : '';
 
   el.style.display = 'block';
@@ -13845,11 +13850,10 @@ function renderYesterdayPromise() {
 // getWeekKey — moved to storage.js
 
 function formatWeekLabel(weekKey) {
-  // "2026-W53" → "Dec 28, 2026 – Jan 3, 2027"
-  const [, year, week] = /^(\d{4})-W(\d{1,2})$/.exec(weekKey) || [];
-  if (!year) return weekKey;
-  const jan4 = new Date(Date.UTC(Number(year), 0, 4, 12));
-  const day = offset => new Date(jan4.getTime() + (offset - (jan4.getUTCDay() + 6) % 7 + (Number(week) - 1) * 7) * 86400000).toISOString().slice(0, 10);
+  // "2026-W53" → "Dec 28, 2026 – Jan 3, 2027", also for an old New Year name (UTC, so no device timezone shifts a day)
+  const monday = weekKeyMonday(weekKey);
+  if (!monday) return weekKey;
+  const day = offset => new Date(monday.getTime() + offset * 86400000).toISOString().slice(0, 10);
   return formatDateRange(day(0), day(6));
 }
 
@@ -14283,37 +14287,10 @@ function renderReflectView() {
       </dl></div>`;
   }
 
-  // ── Pre-fill review form ──
+  // ── Pre-fill review form, and the plan form (next week's key) ──
   _weeklyFormOwner = _localStateOwner;
-  const wr = weeklyReviews[weekKey] || {};
-  document.getElementById('weekly-review-range').textContent = formatWeekLabel(weekKey);
-  document.getElementById('wr-overall').value = wr.overall || '';
-  document.getElementById('wr-drain').value = wr.drain || '';
-  document.getElementById('wr-nextweek').value = wr.nextweek || '';
-  const reviewBadge = document.getElementById('weekly-review-saved');
-  if (wr.savedAt) {
-    reviewBadge.textContent = '✓ Saved ' + formatSavedAt(wr.savedAt);
-    reviewBadge.style.display = 'inline';
-  } else {
-    reviewBadge.style.display = 'none';
-  }
-
-  // ── Pre-fill plan form (next week's key) ──
-  const nextWeekKey = weekKeyOffsetFromToday(1);
-  const wp = (weeklyReviews[nextWeekKey] || {}).plan || {};
-  document.getElementById('weekly-plan-range').textContent = formatWeekLabel(nextWeekKey);
-  document.getElementById('wp-p1').value = wp.p1 || '';
-  document.getElementById('wp-p2').value = wp.p2 || '';
-  document.getElementById('wp-p3').value = wp.p3 || '';
-  document.getElementById('wp-deepgoal').value = wp.deepgoal || '';
-  document.getElementById('wp-avoid').value = wp.avoid || '';
-  const planBadge = document.getElementById('weekly-plan-saved');
-  if (wp.savedAt) {
-    planBadge.textContent = '✓ Saved ' + formatSavedAt(wp.savedAt);
-    planBadge.style.display = 'inline';
-  } else {
-    planBadge.style.display = 'none';
-  }
+  fillWeeklyForm('review', weekKey);
+  fillWeeklyForm('plan', weekKeyOffsetFromToday(1));
 
   renderDailyReflections();
   renderReflectHistory();
@@ -14358,71 +14335,132 @@ function renderDailyReflections() {
   tabRestoreFolds(el);
 }
 
+function readWeeklyForm(part) {
+  return Object.fromEntries(Object.entries(WEEKLY_FORM[part]).map(([field, id]) => [field, document.getElementById(id).value.trim()]));
+}
+
+function fillWeeklyForm(part, weekKey) {
+  const shown = _weeklyFormShown[part];
+  if (shown && (shown.owner !== _weeklyFormOwner || shown.weekKey !== weekKey)) delete _weeklyFormShown[part];
+  document.getElementById(`weekly-${part}-range`).textContent = formatWeekLabel(weekKey);
+  syncWeeklyForm(part, weekKey);
+  showWeeklySaved(part, weekKey);
+}
+
+/** Takes the saved text into every field that was not typed in here, so a save can change only what was typed on this
+ *  device. A field typed in here while another device changed its saved text is held: it is not saved until its text
+ *  is changed again (DECISIONS #78). Returns true when a field took in another text. */
+function syncWeeklyForm(part, weekKey) {
+  const shown = _weeklyFormShown[part] ||= { owner: _weeklyFormOwner, saved: {}, form: null, held: {} };
+  const [record] = weeklyVersions(weekKey, part), form = readWeeklyForm(part), first = !shown.form;
+  let tookIn = false;
+  shown.form ||= {};
+  shown.weekKey = weekKey;
+  Object.entries(WEEKLY_FORM[part]).forEach(([field, id]) => {
+    const saved = String(record?.[field] ?? '').trim(), el = document.getElementById(id);
+    if (first || form[field] === shown.form[field] || form[field] === saved) {
+      if (first || (saved !== shown.saved[field] && form[field] !== saved)) { el.value = saved; tookIn = true; }
+      shown.form[field] = el.value.trim();
+      delete shown.held[field];
+    } else if (saved && saved !== shown.saved[field]) {
+      shown.held[field] = true;
+      el.oninput = () => { delete shown.held[field]; };
+    }
+    shown.saved[field] = saved;
+  });
+  return tookIn;
+}
+
+function showWeeklySaved(part, weekKey) {
+  const [saved, ...others] = weeklyVersions(weekKey, part);
+  const badge = document.getElementById(`weekly-${part}-saved`);
+  const note = Object.keys(_weeklyFormShown[part].held).length ? ' · not all saved' : others.length ? ' · another version is below, in Saved reviews and plans' : '';
+  badge.textContent = saved?.savedAt ? '✓ Saved ' + formatSavedAt(saved.savedAt) + note : '';
+  badge.style.display = saved?.savedAt ? 'inline' : 'none';
+}
+
+/** The form's fields to save, a held field with its saved text; null when another device's text came in or is in the
+ *  way and nothing else was typed here. */
+function weeklyFormToSave(part, weekKey) {
+  const tookIn = syncWeeklyForm(part, weekKey), shown = _weeklyFormShown[part], form = readWeeklyForm(part);
+  const held = Object.keys(shown.held);
+  const typed = Object.keys(form).some(field => !shown.held[field] && form[field] !== shown.form[field]);
+  held.forEach(field => { form[field] = shown.saved[field]; });
+  if (held.length) showToast('Not saved: another device changed this too. Its text is below, in Saved reviews and plans. Change yours to replace it.');
+  if (typed || !(tookIn || held.length)) return form;
+  showWeeklySaved(part, weekKey);
+  renderReflectHistory();
+  return null;
+}
+
+/** Writes only the given fields, so the other half of the week's record (the plan or the review) is never
+ *  replaced by an older copy this device remembers. */
+function storeWeekly(part, weekKey, fields) {
+  weeklyReviews[weekKey] = { ...weeklyReviews[weekKey], ...fields };
+  persist();
+  const room = ownedRoomRef();
+  room?.update(Object.fromEntries(Object.entries(fields).map(([field, value]) => [`weeklyReviews/${weekKey}/${field}`, value])))
+    .then(() => { if (room === ownedRoomRef()) sendUnsentWeekly(weekKey); });
+  const shown = _weeklyFormShown[part], [record] = weeklyVersions(weekKey, part);
+  Object.entries(readWeeklyForm(part)).forEach(([field, text]) => {
+    shown.saved[field] = String(record?.[field] ?? '').trim();
+    if (!shown.held[field]) shown.form[field] = text;
+  });
+  showWeeklySaved(part, weekKey);
+  renderReflectHistory();
+}
+
 function saveWeeklyReview() {
   if (!reflectionOwnerCurrent(_weeklyFormOwner)) return;
   const weekKey = weekKeyOffsetFromToday(0);
-  if (!weeklyReviews[weekKey]) weeklyReviews[weekKey] = {};
-  weeklyReviews[weekKey].overall  = document.getElementById('wr-overall').value.trim();
-  weeklyReviews[weekKey].drain    = document.getElementById('wr-drain').value.trim();
-  weeklyReviews[weekKey].nextweek = document.getElementById('wr-nextweek').value.trim();
-  weeklyReviews[weekKey].savedAt    = Date.now();
-  weeklyReviews[weekKey]._savedAt   = Date.now();
+  const form = weeklyFormToSave('review', weekKey);
+  if (!form) return;
+  const now = Date.now();
+  const fields = { ...form, savedAt: now, _savedAt: now };
   // Snapshot the week's key stats alongside the reflection
   const ins = computeInsights(weekKey);
-  if (ins) weeklyReviews[weekKey].stats = { deepHrs: ins.deepHrs, deepPct: ins.deepPct, wasteMin: ins.wasteMin, worstDist: ins.worstDist, topActivity: ins.topActivity };
-  persist();
-  ownedRoomRef()?.update({ [`weeklyReviews/${weekKey}`]: weeklyReviews[weekKey] });
-  const reviewBadge = document.getElementById('weekly-review-saved');
-  reviewBadge.textContent = '✓ Saved ' + formatSavedAt(weeklyReviews[weekKey].savedAt);
-  reviewBadge.style.display = 'inline';
-  renderReflectHistory();
+  if (ins) fields.stats = { deepHrs: ins.deepHrs, deepPct: ins.deepPct, wasteMin: ins.wasteMin, worstDist: ins.worstDist, topActivity: ins.topActivity };
+  storeWeekly('review', weekKey, fields);
 }
 
 function saveWeeklyPlan() {
   if (!reflectionOwnerCurrent(_weeklyFormOwner)) return;
   const nextWeekKey = weekKeyOffsetFromToday(1);
-  if (!weeklyReviews[nextWeekKey]) weeklyReviews[nextWeekKey] = {};
-  weeklyReviews[nextWeekKey].plan = {
-    p1:       document.getElementById('wp-p1').value.trim(),
-    p2:       document.getElementById('wp-p2').value.trim(),
-    p3:       document.getElementById('wp-p3').value.trim(),
-    deepgoal: document.getElementById('wp-deepgoal').value.trim(),
-    avoid:    document.getElementById('wp-avoid').value.trim(),
-    savedAt:  Date.now(),
-    _savedAt: Date.now()
-  };
-  persist();
-  ownedRoomRef()?.update({ [`weeklyReviews/${nextWeekKey}`]: weeklyReviews[nextWeekKey] });
-  const planBadge = document.getElementById('weekly-plan-saved');
-  planBadge.textContent = '✓ Saved ' + formatSavedAt(weeklyReviews[nextWeekKey].plan.savedAt);
-  planBadge.style.display = 'inline';
-  showToast('Plan saved ✓');
-  renderReflectHistory();
+  const form = weeklyFormToSave('plan', nextWeekKey);
+  if (!form) return;
+  const now = Date.now();
+  // The record's own _savedAt moves too: a device on an older version takes an edited plan only then, and would
+  // otherwise write its old copy back with its next review.
+  storeWeekly('plan', nextWeekKey, { plan: { ...form, savedAt: now, _savedAt: now }, _savedAt: now });
+  if (!Object.keys(_weeklyFormShown.plan.held).length) showToast('Plan saved ✓');
 }
 
 function renderReflectHistory() {
   const histEl = document.getElementById('reflect-history');
   const weekSet = new Set();
   for (let i = 0; i < 12; i++) weekSet.add(weekKeyOffsetFromToday(-i));
-  Object.keys(weeklyReviews).forEach(k => weekSet.add(k));
+  Object.keys(weeklyReviews).forEach(k => weekSet.add(canonicalWeekKey(k)));
 
   const weeks = Array.from(weekSet).sort().reverse().slice(0, 12);
   const currentWeek = weekKeyOffsetFromToday(0);
+  // The first version is in effect; any other was saved for the same week under its old New Year name (DECISIONS #78).
+  const versionHtml = (name, pairs) => (version, i) =>
+    `<h4>${name}${i ? ` <span class="tb-note">· another version, saved ${formatSavedAt(version.savedAt)}</span>` : ''}</h4>${savedAnswersHTML(pairs(version))}`;
+  const reviewHtml = versionHtml('Review', wr => [['What went well', wr.overall], ["What didn't go well", wr.priorities], ['Biggest waste', wr.drain], ['One change', wr.nextweek]]);
+  const planHtml = versionHtml('Plan', plan => [['First priority', plan.p1], ['Second priority', plan.p2], ['Third priority', plan.p3], ['Deep work goal', plan.deepgoal ? plan.deepgoal + 'h' : ''], ['Avoid', plan.avoid]]);
+  // A message above sends the reader here for another text: that week is drawn open.
+  const holdsText = wk => Object.values(_weeklyFormShown).some(shown => shown.weekKey === wk && Object.keys(shown.held).length);
 
   const cards = weeks.map(wk => {
-    const wr = weeklyReviews[wk] || {};
-    const plan = wr.plan;
-    const hasReview = wr.savedAt;
-    const hasPlan = plan && plan.savedAt;
-    if (!hasReview && !hasPlan) return '';
+    const reviews = weeklyVersions(wk, 'review').filter(v => v.savedAt), plans = weeklyVersions(wk, 'plan').filter(v => v.savedAt);
+    if (!reviews.length && !plans.length) return '';
 
-    const stats = wr.stats;
-    const statsText = stats ? `${stats.deepHrs}h deep (${stats.deepPct}%) · ${stats.wasteMin != null ? stats.wasteMin : (stats.distMin || 0)}m wasted` : hasReview ? '' : 'Plan only';
-    return `<details class="tb-fold" data-tb-fold="history-${tabEsc(wk)}">
+    const stats = reviews[0]?.stats;
+    const statsText = stats ? `${stats.deepHrs}h deep (${stats.deepPct}%) · ${stats.wasteMin != null ? stats.wasteMin : (stats.distMin || 0)}m wasted` : reviews.length ? '' : 'Plan only';
+    return `<details class="tb-fold" data-tb-fold="history-${tabEsc(wk)}" ${reviews.length > 1 || plans.length > 1 || holdsText(wk) ? 'open' : ''}>
       <summary><div class="tb-fold-body tb-day-sum"><b>${wk === currentWeek ? 'This week' : tabEsc(formatWeekLabel(wk))}</b><span class="tb-note">${tabEsc(statsText)}</span></div>${tabIcon('down')}</summary>
       <div class="tb-fold-in">
-        ${hasReview ? `<h4>Review</h4>${savedAnswersHTML([['What went well', wr.overall], ["What didn't go well", wr.priorities], ['Biggest waste', wr.drain], ['One change', wr.nextweek]]) }` : ''}
-        ${hasPlan ? `<h4>Plan</h4>${savedAnswersHTML([['First priority', plan.p1], ['Second priority', plan.p2], ['Third priority', plan.p3], ['Deep work goal', plan.deepgoal ? plan.deepgoal + 'h' : ''], ['Avoid', plan.avoid]])}` : ''}
+        ${[...reviews.map(reviewHtml), ...plans.map(planHtml)].join('')}
       </div></details>`;
   }).filter(Boolean);
 
@@ -16928,7 +16966,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261224-task109"></script>
+<script src="focus-mode.js?v=20261224-tabs-weeks"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -17249,11 +17287,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261224-task109"></script>
+<script defer src="daily-command-center.js?v=20261224-tabs-weeks"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261224-task109"></script>
+<script defer src="household-my-day-model.js?v=20261224-tabs-weeks"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261224-task109"></script>
+<script defer src="household-my-day.js?v=20261224-tabs-weeks"></script>
 </body>
 </html>

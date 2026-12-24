@@ -56,7 +56,7 @@
 .tb-row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; padding: 12px 14px; }
 .tb-row dt, .tb-row .tb-name { min-width: 0; overflow-wrap: anywhere; }
 .tb-row dd, .tb-val { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.tb-row dd .tb-note { font-weight: 400; }
+.tb-row dd .tb-note, .tb-fold-in h4 .tb-note { font-weight: 400; }
 .tb-bad { color: var(--distraction); }
 @media (min-width: 700px) {
   .tb-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
