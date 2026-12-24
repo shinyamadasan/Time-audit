@@ -3103,3 +3103,43 @@ A real phone and its Back button (Chrome on Android may treat it like Escape), a
 The wider suite ran only in hosted CI.
 
 **Gate: status `codex`.** When fixed, the gate is `approved` (synced learning data; the owner merges). Nothing was merged or deployed.
+
+## TASK-102 review, round 3 — APPROVED WITH NITS (2026-12-24 UTC, head 84597f0)
+
+Reviewer: independent Claude session (claude2; built by claude1). Diff 20425c1..84597f0 only. Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-102/round3/.
+The must-fix of round 2 is fixed: after "Cancel", repeated Escapes no longer lose anything. Nothing is left to fix before the merge.
+
+### Nits
+1. **Escapes can reach the page behind in the moment before the sheet is back** (`learning-finish-ui.js:473`). The guard that keeps keys inside the sheet looks at `dialog.open`, which is false in that
+   moment. A machine-made burst of 25 queued Escapes ended the Focus break behind the sheet; its entry was already logged. At human speeds it did not happen: 40 Escapes in a row without a pause, held
+   at 33 ms, and every 120 ms let no key through. It is no step back: before this fix every key after the unwanted close reached the page. Fix: `if (dialog?.open || shown)`. Tried
+   locally and removed again: the burst then let no key through either.
+2. Defaults 1, 2 and 4 are still marked as not confirmed in DECISIONS 71. The owner can confirm them with the merge.
+
+### Checked
+- **Escape with full storage**, in the installed Chrome (headless), at PC size and 360 px, in the form, while sending, while waiting for a connection, after a refusal by the account and in the result
+  with refused text: 7 slow Escapes and then about 30 fast ones. The sheet stayed open with the same text, caret, focused control and scroll position, and nothing was sent again.
+- **It still closes**: after Escapes, OK closes it for good, the keyboard returns to "Finish session", Tab moves on, and later Escapes do not bring it back. Done, Continue, Not now and an account
+  change close it once (the builder's tests, passed here). An account change in the very moment between close and reopen also leaves it closed and empty.
+- **Around it**: a dialog opened on top takes its own Escape and leaves the sheet alone. The sheet also kept its text after a change of view and after midnight. No reopen loop. Sign-out was checked by code only:
+  it takes the same `reset()` as an account change.
+- **Normal storage is unchanged**: one Escape closes without a question, the text is there again, and the keyboard goes back to the button.
+- **Known limit 8 is acceptable**: in every run not one drawn frame showed the sheet closed, so nothing flickers. Only a screen reader may announce it again. Limits 6 and 7 say what the code does.
+- **Round 2 nits**: the new unit test catches the mutant that survived then. "Leave the app open" appears only when the device cannot even keep the note.
+- **Records**: DECISIONS 71 and TASKS give the owner's confirmation of default 3 (2026-12-24 UTC); TASKS says that it is not a merge approval.
+
+### Tests
+learning-finish 42/42 and the four learning unit test files 78/78, run here. www/, rules and shared copies match; web, bundle and rules pins reproduced. The count 1213 is 1203 plus the ten new cases. On the
+app file of b54c585, 8 of the 10 new browser cases fail because the sheet closed, and so does the changed wording test. The other two browser cases and the tick-time test guard behaviour that was
+already right. No assertion was weakened. Mutants: 6 of 6 killed.
+Hosted CI 51490091370: 16/16 on this head, attempt 2. Attempt 1 failed in "Build the web and debug APK release bytes" and the gate that depends on it. Nothing in the diff explains it: apart from tests, texts
+and the CI count and pins, only `learning-finish-ui.js` changed, no Gradle or Android file did, and the same commit then passed. The cause stays unknown.
+
+### Merge with TASK-101 (tried with 013743b, nothing written)
+Conflicts in `.github/workflows/ci.yml`, CHANGELOG, REVIEW, TASKS and TEST_REPORT; no app file. TASK-101 now counts 1243, so the combined count should be 1243 + 46 = 1289 (list it to confirm).
+Compute the web and bundle pins again and run both test files on the merged tree.
+
+### Not verified
+A real phone and its Back button, a screen reader, real speech, the live account, and the merged tree with TASK-101. The full `npm test`, learning-sync and the wider suite ran for this head only in hosted CI.
+
+**Gate: `approved`, held for the owner** (synced learning data). The owner merges. The confirmation of default 3 is not a merge approval. Nothing was merged or deployed.
