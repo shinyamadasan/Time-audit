@@ -6144,8 +6144,8 @@ context (measured on e5b8378; pictures: pair-119.png):
   - End of day: 14 to 20 small controls, 15 to 16 weak texts. Yesterday's review asks "How did today feel?" and says "Prepare tomorrow (2026-12-25, relative to today)".
   - 200% text: My Day with tools open is 418 px wide on a 390 px screen; closed it is 330 px on a 320 px screen. Causes: logo, bottom bar, "Nudge" button, End time field.
   - Most My Day text is in px, so it does not follow a reader who sets larger text in the browser.
-  - Brain Dump, open follow-ups from the TASK-108 recheck in REVIEW.md: focus after "Keep mine", the conflict note pushing the field 134 px, no visible focus on group headings, and the tap kept
-    waiting ("parked"). Read in the code, not rendered again.
+  - Brain Dump, open follow-ups from REVIEW.md "TASK-108 recheck (round 2)", read in the code, not rendered again: focus falls to the page when the other text changes again while focus
+    is on "Keep mine" or "Use the other one"; the conflict note pushes the field 134 px down; a focused group heading shows no focus mark; after a click on empty space that heading still swallows `l`.
 design brief: same dialogs, same fields and order. Sentence-case labels, two columns of categories on a phone, DESIGN.md sizes. One main button per dialog.
 acceptance:
   - [ ] In the three dialogs: controls at least 44 px, text at least 12 px in rem, contrast at least 4.5:1, a visible label for each field.
