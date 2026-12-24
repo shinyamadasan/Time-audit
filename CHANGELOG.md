@@ -8137,3 +8137,12 @@ records: DECISIONS #78 limits 6 (app closed between the two sends) and 7 (a save
 left open: the nits listed in round 2; from the recheck: an equal save time with different text, and "Not saved" also when other typed fields were saved.
 files: index.html, www/index.html, tests/week-names.spec.js, tests/start-saved-text.spec.js, ci.yml (count, pins).
 → TASK-113 `review`; TASK-112 stays `approved`, with the escaped numbers to be looked at in the same recheck.
+
+## TASK-109 with TASK-113 round 3 · 2026-12-24 · The fix for held weekly fields joins the five tabs (merged by Claude)
+base: a359d1d merged with bb1432e (TASK-113 round 3, in its final recheck). main is still a5634ee.
+code conflicts in index.html (three):
+  - `showWeeklySaved`, `weeklyFormToSave`: round 3's code ('held', 'told', 'typed'), with this branch's words "below, in Saved reviews and plans".
+  - `renderReflectHistory`: TASK-109's folding weeks. Its line with deep hours, deep percent and wasted minutes was already escaped as one text; it is not escaped twice.
+adapted without a conflict: the rule that draws a week open read the old `held` list. It now reads `clash`, so the week with the other device's text stays open
+  until the clash is settled, also while the user types the replacement. It hides no text.
+token: 20261224-tabs-weeks stays, because it was never shipped. files: index.html, www/index.html, tests/week-names.spec.js, ci.yml (count, pins), records. Task statuses are those of bb1432e.

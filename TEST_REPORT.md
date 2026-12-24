@@ -6692,3 +6692,17 @@ two devices with the real Firebase SDK, the real rules and the emulator (the rev
   see DECISIONS #78 limit 7.
 untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/round3/
+
+## TASK-109 with TASK-113 round 3 · 2026-12-24 (tested by Claude, who merged them)
+npm test: 3,120 tests, 3,119 passed, 1 skipped (as before), 0 failed.
+specs of the three tasks together: tabs-look 26, week-names 59 (all 32 new cases), my-day-saved-text 6, start-saved-text 2: 93 of 93 pass. Markup in every saved field,
+  now also in the three numbers, runs 0 scripts.
+adapted: none of the 32 new cases had to change. Added in the two cases per form that read the other text: it is visible without opening anything.
+numbers beside main: 3,227 checks, only Trends on Jan 1, 2027 differs, as before; minutes 146,752 checks, 0 differences; totals 19,488 checks, the same 24 lines of the
+  New York clock change. The HTML of the five tabs in 60 views is the same as approved TASK-109.
+two devices, real Firebase SDK, real rules, emulator: the recheck's repro (type in the plan, leave Trends, other device saves, come back, type on, Save plan) now keeps the
+  other text and shows the message, also beside a device on main. r2-form: same results as TASK-113 round 3 alone, apart from TASK-109's wording and folds.
+  p4b: its last scenario (a text with apostrophe and backslash) stops in the script itself, as in every earlier run of it.
+looked at: weekly forms, saved weeks and the held message at 320, 390 and 1280 px, 100% and 200% text: nothing cut or sticking out.
+untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox, screen readers.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/round3/

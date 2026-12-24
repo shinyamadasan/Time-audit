@@ -419,7 +419,7 @@ for (const part of ['review', 'plan']) for (const [state, before, name] of [['no
       expect(await save(page, part, field)).toContain(HELD);
       expect(await onServer(page, field)).toBe(text('theirs', field));
       expect((await cards(page))[0]).toContain(text('theirs', field));
-      await readable(page, text('theirs', field) + (field === 'deepgoal' ? 'h' : ''));
+      await expect(page.locator('#reflect-history dd').getByText(text('theirs', field) + (field === 'deepgoal' ? 'h' : ''), { exact: true }).first()).toBeVisible(); // the week is open
       // Shown: typing now replaces it, also when Trends is opened again first.
       await reopen(page, part);
       await typeOn(page, part, field, '2');
@@ -440,7 +440,7 @@ for (const part of ['review', 'plan']) for (const [state, before, name] of [['no
       expect(await save(page, part, field)).toContain(HELD);
       expect(await onServer(page, field)).toBe(text('later', field));
       expect((await cards(page))[0]).toContain(text('later', field));
-      await readable(page, text('later', field) + (field === 'deepgoal' ? 'h' : ''));
+      await expect(page.locator('#reflect-history dd').getByText(text('later', field) + (field === 'deepgoal' ? 'h' : ''), { exact: true }).first()).toBeVisible(); // the week is open
       await typeOn(page, part, field, '4');
       expect(await save(page, part, field)).not.toContain(HELD);
       expect(await onServer(page, field, W)).toBe(text('mine', field) + '234');
