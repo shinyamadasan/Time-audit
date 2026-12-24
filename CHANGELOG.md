@@ -7769,3 +7769,17 @@ tests: see TEST_REPORT.md "TASK-102 round 2". Nothing deployed or merged.
 - ci.yml: wider count 1213, web and bundle pins. Rules unchanged.
 tests: see TEST_REPORT.md "TASK-102 round 3". Nothing deployed or merged.
 → status `review`; suggested gate `approved`.
+
+## TASK-103 · 2026-12-23 · A forgotten ordinary timer asks before it saves (built by Claude)
+changed:
+  - index.html, new "Long Timer" section: one limit (`LONG_TIMER_LIMIT_MS`, 4 h of unlogged time), one dialog with a check-in and a "when did it end" step.
+  - Every path that logs the running block asks past the limit: Stop (online, offline, from another device), Mark done, Switch, Break, Away, Start Focus,
+    quick log and log form, the four past-block forms when they cut the session, and "closed intentionally" in the recovery prompt.
+  - PC Time ticker: writes nothing past the limit with nobody present, and stops growing one entry at 4 h until someone answers. The start stays.
+  - Past the limit the check-in replaces the recovery prompt after a reload. Under the limit nothing changed.
+  - "Save nothing" from another device is `remoteStop` v 2. A chosen end there uses the press time as the entry id (`entryId`).
+  - accounting-wall-observation.test.js: its extracted Stop now includes the shipped gate and limit. No assertion changed.
+  - DECISIONS #72, CODEMAP, ci.yml (new mandatory spec, 833 -> 891; web and bundle pins).
+unchanged: entry schema, rules, functions, Worker, extension, focus-mode.js, storage.js, past records.
+tests: see TEST_REPORT.md "TASK-103". Nothing merged or deployed.
+→ status `review`; suggested gate `approved` (timer state).

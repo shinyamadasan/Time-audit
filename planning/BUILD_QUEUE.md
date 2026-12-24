@@ -50,6 +50,10 @@
 - source: learning plan milestone L4, approved 2026-12-11 (owner). Split: L4a app (this item), L4b Life Ledger event (later, evidence contract). Four defaults await the owner's confirmation before merge.
 - build: → TASK-102
 
+### BQ-103 — An ordinary timer left running asks before it logs a very long block
+- source: owner report 2026-12-23 ("why did we track this long? i thought we fixed this already?", timer at 116 h 25 min); approved 2026-12-23 (owner, "yes to 2 quiestions"; limit 4 hours)
+- build: → TASK-103
+
 ### BQ-096 — Learning-sync emulator 'Error disconnect' flake
 - source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")
 - build: → TASK-096.

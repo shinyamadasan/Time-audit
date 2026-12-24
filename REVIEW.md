@@ -3143,3 +3143,71 @@ Compute the web and bundle pins again and run both test files on the merged tree
 A real phone and its Back button, a screen reader, real speech, the live account, and the merged tree with TASK-101. The full `npm test`, learning-sync and the wider suite ran for this head only in hosted CI.
 
 **Gate: `approved`, held for the owner** (synced learning data). The owner merges. The confirmation of default 3 is not a merge approval. Nothing was merged or deployed.
+
+## TASK-103 review — APPROVE WITH NITS (2026-12-23, head f14355b)
+
+Independent review by Claude (claude2); the builder was claude1. Base `main` 1f325a1. Own worktree, own runs, own rendered checks.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261223-review-103/` (probe results in `probe-notes.txt`, my probe specs in `probe-specs/`, screenshots). **No must-fix.**
+
+### Runs
+- `npm test`: 3003 pass, 0 fail, 1 skipped. Web, bundle and rules pins recomputed and equal; 891 mandatory cases listed; root and `www/` index.html identical.
+- New spec: 58 of 58 here; on 1f325a1 55 fail and 3 pass (239 min, 240 min and the ordinary recovery prompt, which must not change).
+- `accounting-stale-command` 151 of 151; T3 and "mixed builds and rollback" 8 more times each, 16 of 16. `accounting-partial-log-anchor` 37, `accounting-undo-cut-log-past` 25, the changed learning case 1: all pass.
+- Hosted CI 51458436403, 16/16 on this head: checked by the orchestrator, not again by me.
+
+### Paths
+I listed every `stageAccountingChange`, `stageAccountingObservation` and `captureOrdinaryTimer` call. Every one that logs the running block asks past 4 h. I found no missed path.
+Ping, Break end, scheduled log, sleep log and Reset do not log the running block. The PC Time ticker stops at 4 h. At or under 4 h the gate returns null and nothing is awaited.
+
+### My probes (real emulator)
+- One entry or none, never two, and the start is kept: double tap; both devices answering at once with different ends; takeover while the prompt is open; account switch; crash with the prompt open, reopened the next day.
+- Offline "Save nothing", also for a timer started offline and after a reload: no entry, timer stopped, nothing left in the queue.
+- Undo gives the time back to the timer after a quick log or a cut past block. After Stop or Switch it removes the entry, as on `main`.
+- A chosen end or "Save nothing" when the log extends an older entry: that entry keeps its own time.
+- 12 h of real overnight work: asked twice, then saved whole with one press.
+- **Hard Rules 4, 6, 7, 8, 9 hold.** The heartbeat is off after an answer, and the next open shows no recovery prompt. The crash-detection block, `doPing` guard and restore order are unchanged.
+
+### "Save nothing" from another device, read by an older build (tested, not only read)
+Queued offline on this build, then loaded in 1f325a1: held as `remote-stop-unreadable`. The timer kept running, nothing was logged, nothing was lost. See nit 4.
+A chosen end queued the same way is sent correctly by 1f325a1, as one entry [0, 180 min].
+
+### The single T3 failure
+Not reproduced. Under 4 h the change builds the same command: no wait, no `entryId`, `v: 1`, and `prepareRemoteStop` returns the same input. The diff adds no capture, refresh or reload.
+I see no way for it to leave a queued item. The builder's explanation (the app's own refresh still queued when the test looks) fits, but is not proven. Same for "mixed builds": it failed before any changed code ran.
+
+### Tests
+accounting-wall-observation.test.js changed only its harness: it extracts the real gate and throws if it asks under the limit. No assertion was weakened. learning-my-day-focus.spec.js differs only by 415775e.
+
+### Rendered UI (ui-design, tier 2)
+1366x900, 360x740 and 360x560, 100% and 200% text, long task name: no sideways scroll, all targets at least 44 px, focus visible, keyboard order logical, dialog scrolls. The wording is
+clear, says what will be saved before it is saved, and pushes nobody towards the long block.
+
+### Nits (none can save, lose or double time without a press)
+1. **Offline with a ping waiting, an answer is refused and the check-in returns** (index.html:6972). Repro: go offline, let one ping fall due, pass 4 h, answer "No, it ended earlier" and save.
+   After about 5 s: "Changing time waits for your retained accounting operation", then the check-in opens again. The refusal is the same on `main`; the repeated question is new. "Ask me later"
+   gets out of it, and it works after reconnecting. DESIGN.md's "captured like any offline Stop" is too broad. Fix this one first: do not open the check-in while a Stop would be refused.
+2. **A future logging command that is not in `LONG_TIMER_CHANGES` saves past 4 h unasked, and no test catches it** (index.html:6847). Shown with a made-up command: 10 h saved, no prompt.
+   Every command shipped today is covered. Better: check every name and list the exceptions, or add a test that fails on an unlisted name.
+3. **The check-in can open over a prompt that is already open** (index.html:6952). `recovery-overlay`, `sleep-reminder-overlay` and `sleep-setup-overlay` are shown by `style.display`, so the
+   `.open` test misses them. Shown for the first two. Only one is visible, and every answer also closes the recovery prompt correctly.
+4. After a rollback, a held "Save nothing" can offer "Log this time" for time the person chose not to save, once the timer has stopped. It is never logged by itself. It stays after going back to this build.
+5. When clocks go back, "Use 1:30 AM" for the second 1:30 saves the first one, 60 min early (index.html:7098, 7120). The button should pass its exact time. When clocks go forward, 3:30 AM reads as
+   4:30 AM; the preview shows it. Zones without clock changes are not affected.
+6. PC Time: after 4 h is saved, "No, it ended earlier" accepts only times after that point. Say that the saved part can be corrected by editing the entry.
+7. "Save nothing" sent late from another device also drops time worked after the press, with no notice on the owning device. `main` drops the same later time with a normal remote Stop.
+
+### Default choices
+I found no numbered list of five, so these are the choices in DESIGN.md and DECISIONS #72.
+- Saving asks again after "Yes": **keep.** "Yes" does not confirm a length.
+- "Ask me later" is 30 min, and a reload asks again: **keep.** Owner may change the number.
+- Only the owning device checks in, and "Yes" stays on it: **keep.** Sharing it needs a schema change.
+- PC Time stops growing at 4 h until answered: **owner should know**, because unattended PC Time past 4 h is no longer logged by itself. It fits the rule, so I would keep it.
+- From another device an end that overlaps logged time is refused: **keep.** The prompt says what to do.
+- The main timer total after a quick log, a past block or a mid-block switch with an earlier end still shows the whole span ("10h"): **should be changed, not blocking.** Display only: the next save starts
+  at the right time (checked). Break already restarts its total, so the two differ.
+
+### Not tested
+A real phone, the Android app, a real PC sleep, a screen reader, production data. I did not rerun the wider suite locally; hosted CI did.
+
+**Gate: `approved`, held for the owner's merge.** It changes timer state, the remote Stop command and what is written to logged time (Hard Rule 9), which cannot be reconstructed if wrong.
+Nothing was merged or deployed.

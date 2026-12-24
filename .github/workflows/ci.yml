@@ -76,12 +76,14 @@ env:
     tests/accounting-partial-log-anchor.spec.js
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
+    tests/accounting-long-timer.spec.js
   # TASK-083 adds 13 absolute-time scenarios per device role.
   # TASK-086 adds nine two-device End early, seven offline reconnect and five refresh race cases.
   # Eight more cases cover timer-only delivery after Stop, another Break, Away or Reset.
   # TASK-094: +1 in accounting-stale-command (MF6 with a check-in ping held ahead of the Stop: Keep server version is
   # refused, nothing is cancelled, and the uncovered time is logged once).
-  MANDATORY_COUNT: 833
+  # TASK-103: 833 -> 891 (58 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
+  MANDATORY_COUNT: 891
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -211,8 +213,9 @@ env:
   # TASK-102 round 2 (20a2e1b): learning-finish-ui.js, learning-outcome.js, learning-ui.css, index.html, root and www/; token unchanged (never shipped).
   # Was web e07eda09..., bundle 3a2017ab... at 3c99adc. Rules unchanged.
   # TASK-102 round 3 (e6b321f): learning-finish-ui.js only, root and www/. Was web 8035d9ef..., bundle 9368d115... at 20a2e1b. Rules unchanged.
-  RELEASE_WEB_TREE: d7bb9817455457ffd86b9fa66ac0b545997aca215c8dc059b5b85daa72cda172
-  RELEASE_BUNDLE_TREE: 86f347e7fe7bdd1aeb85849fd918f44198155eee52e89b8902bcacc4f0fed545
+  # TASK-103 (f34d6d6): index.html only, root and www/. Was web fec210d1..., bundle d4892416... at 1f325a1 (D:/t/pins.mjs). Rules unchanged.
+  RELEASE_WEB_TREE: c23d8138792203ea71b1a2b82a275afc5f39f5986ba48836cdca7e6cdea33cf4
+  RELEASE_BUNDLE_TREE: 59deee5deb154d6b612866853e09a1279be2b16f91a39b8673770e24997dfa99
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
