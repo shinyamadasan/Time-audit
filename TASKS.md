@@ -5831,12 +5831,12 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-107 - Planning streak and action percentage for both people
-status: todo
+status: approved
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-107 (owner 2026-12-24 05:03 UTC: "i want to know our planning streak and also our action percentage. Meaning how many percent do we
   action on what we plan"). The one exception to "bug fixes only". Build after TASK-105 and TASK-106 are done; then HOLD.
 priority: P2
-depends-on: TASK-105, TASK-106, and the owner's answers below
+depends-on: TASK-105, TASK-106 (both must be on main before the code starts)
 context (checked in the code at 3f0160b):
   - A streak exists (planningStreak, PlanAuthority.streak, and a deadline variant), shown in My Day for the signed-in person only.
   - It counts a day only when its plan was confirmed in the app BEFORE that calendar date (`preparation.firstPreparedAt`).
@@ -5853,23 +5853,54 @@ objective:
 confirmed definition (owner, relayed by the Orchestrator chat 2026-12-24, "Yes go ahead"):
   - Action percentage = tasks done / tasks planned before the day started, for the last 7 and 30 days, for each person.
   - Tasks added during the day are shown separately. Removed tasks still count as planned.
-suggested, NOT confirmed:
-  - The counts stand next to the percentage, for example "14 of 20". Days without a plan, Open Days and today are left out.
-  - Unknown data shows as unknown, never 0%.
-questions for the owner (answer all at once; the recommendation is first):
-  1. When does "the day" start for planning? AI and app plans count the same (decided). (a) At noon: a plan made by noon counts, because you both plan
-     05:00-11:00 before sleeping. (b) At midnight: most of your planning would then count as late.
-  2. Which tasks count in the percentage? (a) Every planned task. (b) Only the top priorities.
-  3. Does a planned task done one day late count as done? (a) No, but show it as "done late". (b) Yes.
-  4. A task moved to another day (removed tasks count as planned, decided): (a) counts on its new day only, shown as moved. (b) Also counts against the old day.
-  5. Do routines count? (a) Not in the first version. (b) Yes.
-  6. What does your partner see? (a) Streak, percentage and counts, only while daily task sharing is on. (b) Nothing until each of you turns it on separately.
-acceptance (final after the answers):
-  - [ ] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
-  - [ ] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
-  - [ ] The partner's numbers follow the sharing setting, disappear when it is off, and never contain task text.
-  - [ ] No existing streak, total, plan or entry changes. No new write for logged time.
-  - [ ] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
+    Changed by the owner, 2026-12-24 ("deleted tasks don't count", answering "Should a task you delete before your deadline count as planned?"; relayed by the
+    Orchestrator): a task removed BEFORE that day's cutoff does not count, and a day whose only tasks were all removed by then has no plan. Removed after the cutoff,
+    it still counts. No removal time stored: the day is unknown. Moves keep rule 4.
+confirmed rules (owner, 2026-12-24 10:16 UTC, "Yes to both" to these six rules in the Orchestrator chat; read at the source):
+  1. A plan made by noon of its date counts for that day, by hand or by AI.
+     Owner, 2026-12-24, in the ChronaSense engineering chat: "the deadline can be around 12nn but i would want it as adjustable". So the cutoff is the
+     person's own Plan-by deadline (Settings, plan-by-deadline-*.js); noon where none was set.
+  2. Every planned task counts, not only the top priorities.
+  3. A task finished a day late shows as "done late", not done.
+  4. A task moved to another day counts only on its new day.
+  5. Routines are left out of the first version.
+  6. The partner sees numbers only, and only while daily task sharing is on.
+data facts (checked in the code at 9b61183):
+  - A hand-made item id is 'p' + base36 creation time + 4 random characters, so its creation time survives every later edit.
+  - An AI item (`api1_<uuid>`) has NO own creation time. Its `updatedAt` equals it only until the first edit or tick; plan_set_completion
+    overwrites it. The receipt keeps the time, but the app cannot read it. `carry:` and `bdp1|` ids carry no time either.
+  - TRAP: judging AI items by `updatedAt` keeps the unfinished ones and loses the finished ones, so the percentage would fall towards 0%.
+    Never decide by `updatedAt` whether an item was planned.
+  - A calendar plan record has `createdAt` + `timezone`, frozen at the earliest writer. An AI create freezes it too, before its item exists,
+    so a record with no item is not proof of a plan.
+  - A move leaves a source tombstone (`deleted`, `movedToDayId`) and `relocationRevision` (toDayId, updatedAt) on the live copy.
+  - `/uid_<uid>/shared` has read and write rules but no `.validate`, so a new allowlisted field needs no rules deploy. storage.js writes the
+    whole node with one `.set()`; the publisher's app must run for the numbers to refresh (AI changes alone do not refresh them).
+Tech Lead defaults (report to the owner with the result; not owner decisions):
+  - Time an item was planned, first match: its relocation to this day; the time in a hand-made id; `firstPreparedAt` or `lastPreparedAt` when
+    the preparation lists it (the earliest that proves noon). Otherwise the DAY decides, the same for done and not done items: if the day's
+    plan was made by noon, the item counts as planned. So an AI task added in the afternoon to a day already planned counts as planned.
+    Show this limit in the help text. If the day has no proof either, the item is unknown and the day is left out of the percentage.
+  - The day runs noon to noon, in the plan's own timezone: done before the next noon is done, later is "done late" (both people are awake
+    past midnight). Done early counts as done.
+  - The counts stand next to the percentage ("14 of 20"). Left out: today until the next noon, days without a plan, Open Days.
+    An Open Day set by noon keeps the streak. Unknown shows as unknown, never 0%.
+  - Reuse the existing deadline, never a second setting. planningDeadlineStreak() already counts by it, but qualifyingPreparedAtMs() reads
+    only `preparation`, so an AI-made plan reads as missed: that is the gap to close. Each date uses the deadline revision that governed it;
+    dates before the first revision use noon. "Noon" in every rule here means this cutoff. A deadline conflict still shows as paused.
+  - Settings suggests 08:00 when no deadline is set; suggest 12:00 instead, and say that noon applies until one is saved.
+  - One planning streak on every screen (My Day, Settings, partner card). planningStreak() and PlanAuthority.streak() stay as functions.
+acceptance:
+  - [x] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
+  - [x] Test for the trap: an AI item planned at 09:00 and ticked at 20:00 is planned and done; the same item unticked is planned and not done.
+  - [x] Tests at 11:59 and 12:00 for making a plan and for finishing; moved, removed, carried, Brain Dump, legacy and empty-record items.
+  - [x] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
+  - [x] The partner's numbers follow the sharing setting, disappear when it is off, never contain task text, and say when they were updated.
+        An old partner app ignores the new field; malformed or impossible numbers are refused on read.
+  - [x] Tasks added during the day are shown separately. Tasks removed after the cutoff still count as planned; removed before it, they do not.
+  - [x] Changing the deadline changes the cutoff from then on and never re-judges earlier days.
+  - [x] No stored plan, entry or total changes. No new write for logged time.
+  - [x] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
 constraints:
   - Derive from existing data first. A new stored or shared field needs a DECISIONS entry. No rules, Function or Worker deploy without separate approval.
   - Gate `approved`, held for the owner.
@@ -5963,6 +5994,34 @@ rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 an
   Round 3 (2026-12-24, claude1): the must-fix of the recheck of afe21ca is done, see CHANGELOG.md "TASK-113 round 3" (hosted result: evidence folder CI-round3.txt).
   Ready for the recheck.
 constraints: red zone (stored keys and sync): read old names, never migrate. No rules or server change. Gate `approved`, held for the owner.
+
+### TASK-111 - A task moved to tomorrow and then back to today disappears from both days
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-111 (bug found in the TASK-107 review, confirmed on main 9b61183; bug fixes are allowed in the freeze; held for merge approval)
+priority: P1
+depends-on: TASK-107 (same file, plan-authority.js)
+context: rescheduleStaleItem: move an unfinished task to tomorrow, then change it to today. The app reports success, but the task is in neither
+  day and returns to Unfinished. Nothing is lost. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107/.
+acceptance:
+  - [ ] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
+  - [ ] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
+constraints: relocation order rules in plan-item-relocation.js and the server's move rules stay compatible. Gate `approved`, held for the owner.
+
+### TASK-114 - A new planning deadline can lose to an older one that has not started yet
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-114 (old bug found in the TASK-107 recheck, also on main; bug fixes are allowed in the freeze; held for merge approval)
+priority: P2
+depends-on: TASK-107 (planCutoffMs and the Settings text read the same deadline records)
+context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantForCalendarDate. A deadline saved before the previous choice has started
+  can lose to that older choice. Example: save 20:00 at 05:00, then 07:00 at 06:00 on the same day. That day uses 07:00, every later day 20:00.
+  The person sees a deadline they did not choose last. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/probes/oldbug.mjs.
+acceptance:
+  - [ ] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
+  - [ ] Finished days are not judged again.
+  - [ ] Failing test first, with the example above and with the two choices saved on two devices; npm test, pins, CI 16/16.
+constraints: no stored history is rewritten or deleted; records of older app versions stay readable. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->
 

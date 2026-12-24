@@ -810,6 +810,19 @@ test('tick() refreshes listeners before onTick, and never throws on an invalid h
   assert.deepEqual(calls, ['onTick'], 'invalid history attaches nothing, and the re-render still runs');
 });
 
+test('TASK-107: tick() asks for the stored plans again (the bridge answers only when its first read failed)', () => {
+  let asked = 0;
+  const live = createPersonalDayBoundaryLiveWiring({
+    boundaryRepository: createPersonalDayBoundaryRepository({ storage: memory() }),
+    planRepository: createOperationalPlanRepository({ storage: memory() }),
+    planSync: { attachDay: () => {}, detachDay: () => {}, syncDay: () => {}, hydrateAll: () => { asked++; throw new Error('no room'); } },
+    now: () => manila(D, '18:00'),
+    fallbackTimezone: () => MANILA,
+  });
+  assert.doesNotThrow(() => live.tick());
+  assert.equal(asked, 1);
+});
+
 test('index.html\'s 60s interval drives the live tick (rollover is not left to render-only code)', () => {
   const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
   const start = html.search(/setInterval\(\(\) => \{\r?\n\s*if \(!running && !breakActive\) renderTodayOnDateChange\(\);/);

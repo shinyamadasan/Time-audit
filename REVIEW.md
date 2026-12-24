@@ -3944,3 +3944,168 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r2/` (r1 to r
 Real accounts and live data, real phones, the installed Android app, Safari, Firefox, screen readers. The full browser suite was not rerun here; that is the CI run.
 
 **Gate:** both tasks are on one branch, so nothing is merged until TASK-113 passes its recheck; then `approved` for both, held for the owner's merge. The recheck needs only this must-fix and a regression run. Nothing was pushed, merged or deployed.
+
+## TASK-107 short recheck, round 3 — `approved`, HELD FOR THE OWNER (2026-12-24, head ac57694)
+Reviewer: a different Claude account than the builder. Reviewed: `git diff 8b342f4 ac57694`. Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-107-r3/`. Synthetic data only.
+
+The must-fix of round 2 is closed, no wrong number was sent in any case I tried, and local and server data are as safe as on main. No must-fix.
+
+### The must-fix (storage really full, branch and main a5634ee side by side: `probes/full3.mjs`, `full3s.mjs`, `full4.mjs`)
+- Daily list never chosen: the day is shared, the same as main. Daily list on: the list and the numbers are sent.
+- New device with full storage, reconnect after changes elsewhere, storage freed later, signing out and in: what the partner gets is the same as on main, or better. A direct change of account sent nothing about the first person to the second one's node.
+- Better than main: sharing turned off on another device. This full device now removes the list at once; main kept it until the app was opened again. Turned on again elsewhere: the list comes back at once; main did not send it.
+
+### Numbers
+- One change at a time that cannot be saved: an older plan, a deadline, an off-day, a day boundary, an activation fact; each while the app is open and after opening it again (`probes/full5.mjs`; for a plan while the app is open, today's plan in `full4.mjs B`).
+  Every time the partner kept the last good numbers with their own time, and the day was still sent. With space and the app opened again, the right numbers came: the same as on a new device for deadline, off-day, boundary and activation.
+- Older plans in memory only are counted. A mark "could not be saved" of one account does not hold back another (`probes/switch.mjs`).
+- Repeated read: once a minute for each plan store, also when it is refused for 20 minutes; none while signed out; it stops after the first answer; no second read while one is open; late answers of another account are ignored. Main already did this for calendar plans.
+- 20 idle minutes with full storage: 0 writes and 0 reads.
+
+### Local data
+- What is in memory after a failed save is the same as on main; only the steps after it are new. Older plans and settings, full storage, then an offline start from the old copy with space, then online: no task lost, nothing older or empty on the server, the same as main step by step (`full4.mjs E`).
+- A task added while storage is full is still refused with an error, as on main. The held-accounting message still shows.
+
+### "Loading your plans" on a new device with full storage: acceptable
+The sentence is true ("The numbers appear when all of them are on this device"), no wrong number is shown, and the app says below it that it waits for storage. It does not say that full storage is the reason; see nit 1.
+
+### Nits (no change required)
+1. The own card could say that storage is full, instead of "Loading your plans", which sounds as if waiting helps.
+2. On a device that held all plans before, the own card keeps showing numbers without the plan that could not be saved, and does not say so (storage.js:1993-1996 answers `cached`). The partner is not affected.
+3. Only the settings part shares after a drawing error. When a changed plan arrives and `renderToday()` fails, the publish after it is skipped (storage.js:1539-1546; the same at 2452-2457). Main does the same, and the next change sends it. Read in the code, not run.
+4. An older day's plan changed on another device while this app stays open is not heard until the app is opened again (only today and later have a listener), so this device can send numbers without that change. Not from this round and not about storage.
+
+### Verified
+- `npm test` chain: 3,163 tests, 3,162 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and rules checks pass. Web, bundle and rules pins recomputed: equal to ci.yml. Hosted CI 51616140105 is for ac57694: 16 of 16.
+- Browser: 323 cases in 18 planning, sharing, storage and account files: 295 passed (all 21 in planning-numbers.spec.js), 28 failed. The 28 are 18 in remaining-remote-account-isolation, 8 in plan-linkage-up-next and 2 in plan.spec.js.
+  The linkage and plan cases fail the same on main (run again here), the isolation cases are the same 18 as in the round 2 run of main, and all 28 are on the known-failures list.
+- The new tests on the round 2 code: 5 new unit cases for full storage and the one for the repeated read fail, and so do 4 of the 6 new browser cases. The other two pass there, as the builder reported: the screen error, and the plan that cannot be kept (that one guards against half of the fix).
+- No test is weakened (only additions), and the list of known failures is the same as on main.
+- The new export in personal-day-boundary-repository.js is safe after an update: its address has the new version tag, so an old cached copy is not used with it.
+- TASK-114 is only recorded. No rules, Functions or Worker change.
+
+### Old, also on main (needs its own task)
+TASK-114: a new deadline can lose to an older one that has not started yet.
+
+### Not verified
+A real phone, the Android app, other browsers' storage limits, real accounts, the real completion service, a completely full device that never opened the app before (I left 900 characters free), tests/household-my-day.spec.js (Meal Prep emulators), and linking a partner for the first time while storage is full.
+
+**Gate: `approved`, held for the owner**, because sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
+## TASK-107 review — BACK TO `codex`, 3 MUST-FIX (2026-12-24, head fb94764, code c20bdde)
+Reviewer: a different Claude account than the builder. Probes and screenshots: `D:/ChronaSenseQualificationEvidence/20261224-review-107/` (scripts in `probes/`). Synthetic data only.
+
+The normal case is right, the card is clear, and sharing off, sign-out and old partner apps behave. Three cases give false numbers or needless writes.
+
+### Must-fix
+1. **The first saved deadline judges finished days again** (`planCutoffMs`, planning-numbers.js:40). A date whose noon has already passed takes the new, later time, because the default noon is not treated as a deadline that has already fired.
+   - Seen (`probes/p1.mjs`, case D, real authority and repositories): no deadline saved. A task of the 14th is finished on the 15th at 12:30, and nothing is planned for the 15th by noon. At 13:00 the app shows streak 0 and "1 done late".
+     The owner saves 20:00 at 13:05 and plans at 13:06. At 20:30 the app shows streak 2, and the same task is "done", not late.
+   - The same steps with a saved 12:00 deadline changed to 20:00 keep streak 0 and "done late", which is right.
+   - Breaks "never re-judges earlier days". It happens the first time either person uses the setting in an afternoon.
+   - Fix idea: when noon of a date comes before the first revision's `effectiveFromInstant`, noon governs that date. Test the 14th and the 15th.
+2. **A new device sends the partner false numbers, one write per stored day** (`partnerPlanningNumbers`, index.html:14768, used at 14763; one announcement per record, calendar-plan-sync.js:217).
+   While the calendar records load, each one changes the numbers, so each one rewrites the whole `/shared` node.
+   - Seen (`probes/writes.mjs`, 120 past days and today): 121 writes, against 2 on main. All but the first and the last said streak 1; the true streak is 121. With 30 days the numbers grew the same way (`probes/pub.mjs`).
+   - If the app closes or goes offline during the load, the wrong numbers stay. That happened in my first screenshot run: the partner column said "1-day planning streak, Best 29", and the truth was 31.
+   - A reload on the same device writes once, so this concerns a new phone, a new browser or cleared storage.
+   - Fix: send no `planning` field, and show "loading" in the own column, until the first full read of the plans is done. Then send once. Test the number of writes with many stored days.
+3. **A day that cannot be known is shown as not planned in time** (`unprovable`, planning-numbers.js:120). `!prepared` makes any confirmation count as knowledge, also one made after the cutoff.
+   - Seen (`probes/p1.mjs`, case E): a day in the first store with two AI tasks. Without a confirmation it is "unknown", which is right. Confirmed in the app at 14:00, it becomes "2 added during the day, 1 done", and the day ends the streak
+     without "At least". The AI may have planned it at 09:00.
+   - Breaks "What cannot be known for old days shows as unknown" and DECISIONS #76. Calendar days are not affected, because their `createdAt` is known.
+   - Fix idea: drop `!prepared` there. A confirmation before the cutoff already sets `madeBeforeCutoff`. Test the first store and a personal day.
+
+### Should-fix
+1. **A task moved away and back the same day leaves the percentage** (`ownPlannedTime`, planning-numbers.js:88). Planned at 09:00, moved to tomorrow at 13:00 and back at 14:00, not done: "0 of 1" becomes "1 added during the day".
+   The code follows the recorded default (the move's time comes first), so this needs a decision. My advice: on a task's first day, use the time in its id.
+2. **A finished task can be sent as not done each time the app opens** (task-completion-sync.js `settled()`, index.html:14768). Tasks completed after their day are known only after a server check, but the first send does not wait for it. Known limit 4 names
+   this for the own screen only. Solve it together with must-fix 2. Read in the code, not run.
+3. **A long name runs out of the new card** (household-my-day.css:44): `.household-numbers-name` has no `overflow-wrap:anywhere`. Seen at 320 px, and at 320 px with 200% text (`long-name-320*.png`). The page itself also gets
+   wider than the screen with that name, but by the same amount on main (335 px at 320).
+
+### Nits
+1. A day whose only task was moved away before the cutoff still counts for the streak (`probes/p1.mjs`, case C). It fits known limit 2, but the help text does not say it.
+2. When today is unknown after noon, the text is still "3-day planning streak". The next morning it is "Planning streak unknown" (planning-numbers.js:189).
+3. A task carried to tomorrow and then un-carried counts on tomorrow as a removed task, not on its own day. The 30-day total stays the same.
+4. After sign-out or a direct account change, the old streak stays as hidden text in the plan strip. It is not visible, and main does the same.
+
+### Points I was asked to decide
+- **The expected streak 0 → 1 in plan-authority-calendar.test.js is required by the rules.** The first 08:00 deadline starts on Monday, so noon governs Sunday, and the plan was made at 09:00.
+- **No edited test is weakened.** The two "nothing else changes" tests leave out only the partner's new column, and a new check proves that it holds no task title. The other edits are new words, the release token and a helper.
+- **The storage.js line is right.** It clears the partner's view in the same place as the partner's summary, and the listener fills it again.
+- **CI claim confirmed.** I compared the result files of both runs: the same 225 cases fail (1,347 and 1,340 ran), none only on one side, and all new cases pass. Six of them show another message in a different step; all six are in daily-command-center
+  and time-ack-unknown-hazards, which this task does not touch.
+
+### Verified
+- Numbers: one week worked out by hand, and 260 random 12-day histories through the real authority against a separate ledger (AI, by hand, ticked, unticked, removed, moved, finished later, exactly at the cutoff, four cutoffs): no difference.
+  Moved twice, a stale task moved twice, personal day at 18:00, account timezone change, and a New York partner seen from Manila: right. DST, Brain Dump, Open Days and window edges: the builder's tests, read and passed.
+- Privacy: numbers go when sharing is off, also when the field is left in the database; a name with markup shows as text; main's reader drops the field and keeps the rest the same.
+- Writes: 0 from either app while both ran from 11:50 to 12:06, across noon. No change to stored plans, rules, Functions or Worker.
+- Speed with 5,000 entries and 180 days of plans, branch / main: My Day refresh 36 / 44 ms, full render 114 / 114 ms, publish 26 / 12 ms. A full year takes 48 ms at most once a minute (outside the browser).
+- UI verification (Playwright; 320, 360, 390, 768, 1280 px and 200% text): the lines are easy to understand, and the own streak is the same in the header, the plan strip, the card and Settings. Contrast 7.0 or better, help control 44 px.
+  One failure: the long name above.
+- Local: the 7 new browser cases, 227 focused tests, lint (0 errors), www parity.
+
+### Separate from this task: the tie in rescheduleStaleItem is real, and it is on main
+`rescheduleStaleItem` (main plan-authority.js:1763) gives both copies of a moved task sequence 1, so the later date always wins. Seen on main (`probes/tie.mjs`): move an unfinished task to tomorrow, then change it to today. The app reports
+that it moved, but the task is in neither day and returns to Unfinished. Nothing is lost. From today to tomorrow works. It needs its own task.
+
+### Not verified
+A real phone, the Android app, a screen reader, real accounts, a real completion service, a browser run with a full year of plans (it did not finish in my time limit on either version), tests/household-my-day.spec.js (Meal Prep emulators).
+
+**Gate: back to `codex`.** After the fixes the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
+## TASK-107 recheck, round 2 — BACK TO `codex`, 1 MUST-FIX (2026-12-24, head fd0898d)
+Reviewer: a different Claude account than the builder. Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/`. Synthetic data only.
+
+All round 1 must-fix and should-fix items are fixed, the delete rule is right, and the merge is clean. One case is left in which ordinary sharing, which works on main, stops without a message.
+
+### Must-fix
+1. **On a device with full storage, nothing is shared with the partner any more** (storage.js:1467-1468, gate at 2030).
+   When the account's settings arrive, `applyRemoteSettings()` saves them on the device (storage.js:1090). When storage is full, that save throws, so the next line never notes that the settings have arrived.
+   The new gate then returns on every publish.
+   - Steps (`probes/full3.mjs`, storage really filled; the daily-list choice was never made, which is the default): use the app once, fill the device's storage, change a setting on another device, open the app again.
+   - Branch: no write to `/shared`, also not on the next publish. Main, same steps: the day is shared. The app gives no message, and it happens at every start until there is space.
+   - With the daily list on (`probes/full3s.mjs`), the list is still sent, but the planning numbers never are.
+   - Fix idea: a failed save must not hide that the settings arrived: catch the error of that save, note `settings` and publish as usual. I tried this on a throwaway copy, and both cases then share the same as main, with the numbers
+     (`full3-fixtry.txt`). Add a test that fails on fd0898d. Look at the other sources too: a failed save of `plans` (storage.js:1506-1535) skips its note in the same way, which holds back only the numbers.
+
+### Nits (no change required)
+1. If the first full read of the plans fails, it is not repeated on reconnect. The own column then says "Loading your plans" until the app is started again, and the partner keeps the old numbers. Ordinary sharing goes on (`probes/stuck.mjs`, case 14).
+   Main also reads only once.
+2. A phone that still has an old app version writes the whole shared node, so the numbers disappear until the new app sends again. Read in the code, not run. Update both apps in the same period.
+3. While two devices disagree about the deadline, the partner reads "No numbers yet. They appear after ChronaSense is opened". The real reason is the conflict on the other side.
+
+### The two effects the builder raised: both acceptable
+- **(a) All morning tasks deleted, then an AI task in the afternoon: the day still counts as planned.** It can raise a streak by accident, but it needs every task deleted before the cutoff, nothing new before it, and AI or Brain Dump afterwards. A task typed
+  by hand does not do it. The records cannot tell this apart from a normal day, "unknown" would hit every AI day with one deletion, and the help text and DECISIONS #76 name the limit.
+- **(b) Moved to another day and deleted there before its cutoff: counts nowhere.** This is what rules 4 and 7 say together. It gives no more than moving the task does, and the first day keeps its place in the streak.
+
+### Can ordinary sharing get stuck? (branch and main side by side, `probes/stuck.mjs`)
+- Same result as main: an account without settings, sharing never chosen, a start without a connection, a connection lost with a task added, the completion server down, a failed plan read. Signing out and in, and slow settings, work on the branch.
+- With slow settings the branch is better: main first sends "not shared" and removes the list.
+- Refused read of the settings alone, on a new device with no choice made: nothing is sent, main sends the top 3. The rules allow or refuse the whole room, so this does not happen by itself.
+- Turning sharing off: the partner's column changed after 0.2 s, no numbers were left in the database, and the person's other open device did not put them back.
+
+### Verified
+- Round 1 cases again: first deadline saved in the afternoon, late confirmation of an old day, moved away and back, carried and taken back: all right. New device: the builder's test passed (120 days, numbers sent once), and in my runs with 60 and 180 days too.
+- Delete rule: 39 cases through the real authority (before, exactly at and after noon, 08:00 and 20:00; by hand and AI; restored, typed again, done, moved, carried, planned for tomorrow, first store without a removal time, personal day): no difference.
+  750 random 12-day histories with deletions, moves and first and later deadline saves against a separate ledger: no difference. Clock changes in New York and an account timezone change: right.
+- Two devices and the partner, live: deleted on one, both show the same and the partner's numbers follow. 30 minutes idle over noon: 0 writes. Past midnight: 0 writes, no loop.
+- Speed, 180 days, 36 old unfinished tasks, 5,000 entries: the sharing check takes about 17 ms, a repeated publish 23 ms (main 4 ms), a publish after a change 59 ms (main 14 ms), a My Day refresh 42 ms (main 46 ms). With 537 old unfinished tasks the check
+  takes 30 ms. Acceptable, since it runs on changes and not on a timer.
+- Merge f72d40a: every change of main survives (compared file by file without release tokens; only counts and pins in ci.yml differ), Brain Dump and its tests are identical to main, `www/` matches. Changed tests: none is weakened.
+- `npm test` chain: 3,157 tests, 3,156 passed, 0 failed, 1 skipped. Lint: 0 errors.
+- 348 browser cases in 18 files: 329 passed, 19 failed. 18 are the remaining-remote-account-isolation cases, and the same 18 fail on main (run again here). The other, focus-my-day-controls:709, failed once while the computer was busy and then passed 3 of 3.
+- Hosted CI 51594613211 is for fd0898d: 16 of 16 jobs succeeded, including the release pins.
+- UI verification (Playwright, 320, 390, 1280 px, and 320 and 1280 px with 200% text): "known", "At least N" with unknown days and "not shared" are readable and honest, and nothing is cut off.
+
+### Old bug, also on main (needs its own task)
+When a new deadline replaces one that has not started yet, the older choice can win. Saved 20:00 at 05:00, then 07:00 at 06:00: that day uses 07:00, and every later day uses 20:00 (`probes/oldbug.mjs`, plan-by-deadline-model.js, not changed here).
+The new numbers use these times, so the wrong choice now also affects the percentage.
+
+### Not verified
+A real phone, the Android app, a screen reader, real accounts, the real completion service, a full year of plans in a browser, tests/household-my-day.spec.js (Meal Prep emulators), and round 1 nit 4 (hidden old text after signing out).
+
+**Gate: back to `codex`.** After the fix a short recheck of storage.js is enough. Then the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.

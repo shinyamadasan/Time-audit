@@ -116,7 +116,9 @@ function bootstrap({who, rtdbPort, ns, seed}) {
       if (!globalThis.SharedAccountabilityModel || !globalThis.PartnerViewModel) return;
       clearInterval(ready); cb(auth.currentUser);
     }, 10); return () => { clearInterval(ready); listeners.delete(cb); }; },
-    async signOut() { auth.currentUser = null; listeners.forEach(cb => cb(null)); }};
+    async signOut() { auth.currentUser = null; listeners.forEach(cb => cb(null)); },
+    // A direct change of account, without a sign-out between. The database keeps the first person's token.
+    async switchTo(uid) { auth.currentUser = {...user, uid, displayName: uid, email: uid + '@household.test'}; listeners.forEach(cb => cb(auth.currentUser)); }};
   const realAuth = firebase.auth;
   firebase.auth = target => target && target.name !== '[DEFAULT]' ? realAuth(target) : auth;
   Object.assign(firebase.auth, realAuth);

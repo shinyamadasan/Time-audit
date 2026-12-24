@@ -6706,3 +6706,64 @@ two devices, real Firebase SDK, real rules, emulator: the recheck's repro (type 
 looked at: weekly forms, saved weeks and the held message at 320, 390 and 1280 px, 100% and 200% text: nothing cut or sticking out.
 untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox, screen readers.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/round3/
+
+## TASK-107 · 2026-12-24 · Planning streak and "planned and done" for both people (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the final code: npm test chain 3,139 tests, 3,138 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and
+  Firebase rules checks pass. Counts: 905 mandatory, 1,347 wider (7 new browser cases).
+browser: 13 neighbouring spec files, 212 cases: 209 passed, 3 failed. The 3 were expectations that the new card and words change on purpose (see
+  CHANGELOG). After the edits the three files and the new spec ran again: 59 of 59 passed. Two account cases were added after that; the new spec then passed 7 of 7. Not run locally: the other browser specs (hosted CI runs them).
+new tests: planning-numbers.test.js (25: cutoff, noon default, changed and conflicting deadlines, AI items without a creation time, done late,
+  moved tasks, unknown days, off-days, daylight saving, payload checks) and tests/planning-numbers.spec.js (7, with the database emulator: both people, no data,
+  unknown days, sharing off, old numbers, a direct change of account, signing out, and no extra writes as time passes). The account case fails without the fix in storage.js.
+design brief (ui-design tier 2): goal, see both people's streak and done counts at a glance; read only, so no primary action. Streak first (18 px bold), then
+  "14 of 20 planned tasks done 70%", then quiet notes. One column on a phone, two on a PC. Existing colours and sizes only. Every state has its own words:
+  signed out, not available, paused, no data, unknown, not linked, loading, unavailable, not sent yet, not shared, old. Help opens by keyboard, 44 px target.
+screenshots looked at by the builder: six states at 360, 390 and 1280 px and at 200% text (360 and 1280). No overflow, nothing cut off.
+speed: 731 days with 12 tasks each take about 30 ms on this PC, at most once a minute.
+untested: a real phone, the Android app, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators; not in hosted CI).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md
+
+## TASK-107 round 2 · 2026-12-24 · Fixes after the independent review (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the final code: npm test chain 3,150 tests, 3,149 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and Firebase rules checks pass.
+  Counts: 905 mandatory, 1,355 wider (8 new browser cases).
+fails first: the new tests ran against round 1 (fb94764). 9 of 31 cases in planning-numbers.test.js, 1 in plan-authority-deadline-streak.test.js, 5 in the four sync test
+  files and 7 of the 8 new browser cases fail there. The eighth (an account without plans) also passes there; it guards against waiting for ever.
+  The sync cases, and some of the 9, fail because the function they test is new.
+new browser cases (tests/planning-numbers.spec.js, real database SDK and emulator): 120 stored days on a new device: at most 3 writes, the numbers once and right; closed while loading;
+  started offline while another device changed the plans; account change while loading; no plans at all; completion server down, then back; first deadline saved in the
+  afternoon; a long name at 320 px and with 200% text.
+neighbouring specs: 15 files, 257 cases: 237 passed, 20 failed. 18 of them are remaining-remote-account-isolation cases that fail on main too (same titles in main's CI run).
+  The other two are the expectations named in the CHANGELOG; after the edits both files pass (8 and 11).
+speed, 140 days with 12 tasks each and hundreds unfinished, round 1 / now: publish right after a plan change 19 / 29 ms, publish without a change 1 / 22 ms (the unfinished tasks are compared
+  each time), My Day refresh 21 / 23 ms.
+screenshots looked at by the builder: loading, unknown days, old numbers, both numbers at 360 and 1280 px, long name at 320 px, and 200% text. Nothing overflows or is cut off.
+untested: a real phone, the Android app, a screen reader, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md
+
+## TASK-107 round 2, part 2 · 2026-12-24 · Deleted tasks (owner), and the merge with main a5634ee (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the merged code (f72d40a): npm test chain 3,157 tests, 3,156 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass.
+  Counts: 905 mandatory, 1,390 wider (main 1,375 + 15).
+fails first: 7 new cases in planning-numbers.test.js failed before the change: removed before, at and after the cutoff (by hand and by AI); a day with only removed tasks; removed and
+  added again; a changed cutoff; removed on the other device; no removal time; a move or a carried copy that is taken back. An eighth records the known limit for AI tasks.
+random histories against a separate ledger (the reviewer's oracle.mjs with the owner's rule added): 500 runs without AI tasks, no difference; 750 with AI tasks, no difference apart from that limit.
+browser, on the merged code: tests/planning-numbers.spec.js 15 of 15 (one case now deletes today's only task before the deadline and adds another); Brain Dump and partner
+  neighbours, 7 files, 115 of 115.
+hosted run 51587433226 (3c7f20e) failed in one unit case, the new retry test. The app was right; the test did not wait for the end of the check. Repeated locally with a slowed hash, then fixed.
+speed was not measured again after the change for deleted tasks.
+
+## TASK-107 round 3 · 2026-12-24 · Full storage (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on 61ad738: npm test chain 3,163 tests, 3,162 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass. Counts: 905 mandatory, 1,396 wider.
+fails first, tests/planning-numbers.spec.js with storage really filled in the browser:
+  - daily list never chosen: nothing was shared. Daily list on: the numbers were never sent. Both failed on the round 2 code, both pass now.
+  - a changed plan that cannot be saved: with only the first fix, wrong numbers were sent (10 of 10, without the changed plan). Now none are sent, and the last good ones stay.
+  - account with the older plans: all ten days are counted although neither settings nor plans can be saved (first run after the fix; not shown to fail before).
+  - first read of the plans fails: "Loading your plans" stayed on the old code. Now the numbers come within a minute.
+  - an error on the screen while settings arrive: also passed on the old code, so it guards the behaviour but proves no fix.
+unit: 5 new cases for the four sync bridges failed before the change (plans of both kinds, deadlines and off-days, day boundary, activation facts), and one for the repeated read is new.
+browser neighbours: 7 files, 74 of 74, including the storage-full message in tests/zz-owner-stall.spec.js.
+reviewer's probes full3.mjs and full3s.mjs against this code: the day is shared, and with the daily list on the list and the numbers are sent.
+not covered: linking a partner for the first time on a device whose storage is already full. The link itself cannot be saved, the same as on main.

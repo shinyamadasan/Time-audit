@@ -184,3 +184,58 @@ test('detachAll stops every attached listener', () => {
   roomRef.child(OPERATIONAL_PLANS_REMOTE_PATH).child(toFirebaseSafeKey(id)).transaction(() => ({ items: [{ id: 'ghost', task: 'x', updatedAt: 2, updatedBy: 'a' }], updatedAt: 2 }));
   assert.equal(repository.read(id), null);
 });
+
+test('TASK-107: the plan history counts as read only when every record of THIS room is merged, also when there is none', async () => {
+  let room = 'uid_A', loaded = [];
+  const answers = [], ref = path => ({ child: seg => ref(`${path}/${seg}`), off: () => {}, on: () => {},
+    once: () => new Promise((resolve, reject) => answers.push({ path, resolve: value => resolve({ val: () => value }), reject })) });
+  const repository = createOperationalPlanRepository({ storage: memory(), getOwner: () => room });
+  const bridge = createOperationalPlanSyncBridge({ repository, getRoomRef: () => ref(room), getRoomId: () => room, onHistoryLoaded: () => loaded.push(Object.keys(repository.listAllRaw()).length) });
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  const first = bridge.hydrateAll();
+  answers[0].resolve(Object.fromEntries(['2026-09-26', '2026-09-27'].map(boundaryStartDate => [toFirebaseSafeKey(operationalDayId({ boundaryStartDate, boundaryRevisionId: 'rev-1', timezone: 'Asia/Manila' })), { items: [{ id: boundaryStartDate, task: 'x', updatedAt: 1 }], updatedAt: 1 }]))); await settle();
+  assert.equal(bridge.historyLoaded(), false, 'the second read is still running');
+  answers[1].resolve(null); assert.equal(await first, true);
+  assert.equal(bridge.historyLoaded(), true);
+  assert.deepEqual(loaded, [2], 'told once, with every record in place');
+  // Account switch while the next room is loading: the old room's answer proves nothing.
+  bridge.detachAll(); room = 'uid_B';
+  assert.equal(bridge.historyLoaded(), false);
+  const second = bridge.hydrateAll();
+  bridge.detachAll(); room = 'uid_C';
+  const third = bridge.hydrateAll();
+  answers[2].resolve(Object.fromEntries(['2026-09-26', '2026-09-27'].map(boundaryStartDate => [toFirebaseSafeKey(operationalDayId({ boundaryStartDate, boundaryRevisionId: 'rev-1', timezone: 'Asia/Manila' })), { items: [{ id: boundaryStartDate, task: 'x', updatedAt: 1 }], updatedAt: 1 }]))); answers[3].resolve(null); await second;
+  assert.equal(bridge.historyLoaded(), false);
+  assert.deepEqual(repository.listAllRaw(), {});
+  answers[4].resolve(null); answers[5].resolve(null); await third;
+  assert.equal(bridge.historyLoaded(), true, 'an account without plans gets there too');
+  // A failed read is not an answer.
+  bridge.detachAll();
+  const failed = bridge.hydrateAll();
+  answers[6].reject(new Error('denied')); answers[7].resolve(null);
+  assert.equal(await failed, false);
+  assert.equal(bridge.historyLoaded(), false);
+});
+
+const fullable = storage => { const disk = { full: false }; return Object.assign(disk, { storage: { ...storage, setItem: (key, value) => { if (disk.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); storage.setItem(key, value); } } }); };
+test('TASK-107: a plan record that cannot be kept (storage full) means the history is not complete', async () => {
+  const disk = fullable(memory()), reads = [];
+  let remote = { [toFirebaseSafeKey(mondayOperationalDay().id)]: { items: [{ id: 'a', task: 'x', updatedAt: 1 }], updatedAt: 1 } };
+  const ref = path => ({ child: seg => ref(`${path}/${seg}`), off: () => {}, on: () => {}, once: () => { reads.push(path); return Promise.resolve({ val: () => (/Plans$/.test(path) ? remote : null) }); } });
+  const repository = createOperationalPlanRepository({ storage: disk.storage, getOwner: () => 'uid_A' });
+  const bridge = createOperationalPlanSyncBridge({ repository, getRoomRef: () => ref('uid_A'), getRoomId: () => 'uid_A' });
+  disk.full = true;
+  await bridge.hydrateAll();
+  assert.equal(bridge.historyLoaded(), false, 'the record is not here');
+  const asked = reads.length;
+  await bridge.hydrateAll();
+  assert.equal(reads.length, asked, 'the whole history is not downloaded again every minute');
+  disk.full = false; bridge.detachAll();
+  await bridge.hydrateAll();
+  assert.equal(bridge.historyLoaded(), true, 'the next binding, with space, has it');
+  disk.full = true;
+  bridge.handleRemoteDaySnapshot(mondayOperationalDay().id, { items: remote[toFirebaseSafeKey(mondayOperationalDay().id)].items, updatedAt: 1 }, 'uid_A');
+  assert.equal(bridge.historyLoaded(), true, 'nothing new, so nothing had to be saved');
+  assert.throws(() => bridge.handleRemoteDaySnapshot(mondayOperationalDay().id, { items: [{ id: 'b', task: 'y', updatedAt: 2 }], updatedAt: 2 }, 'uid_A'), /full/);
+  assert.equal(bridge.historyLoaded(), false, 'a later change that cannot be kept');
+});

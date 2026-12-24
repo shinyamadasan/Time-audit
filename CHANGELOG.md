@@ -8146,3 +8146,66 @@ code conflicts in index.html (three):
 adapted without a conflict: the rule that draws a week open read the old `held` list. It now reads `clash`, so the week with the other device's text stays open
   until the clash is settled, also while the user types the replacement. It hides no text.
 token: 20261224-tabs-weeks stays, because it was never shipped. files: index.html, www/index.html, tests/week-names.spec.js, ci.yml (count, pins), records. Task statuses are those of bb1432e.
+
+## TASK-107 · 2026-12-24 · Planning streak and "planned and done" for both people (built by Claude)
+base: b37491c on main 9b61183.
+  - planning-numbers.js (new, pure): streak and done counts for 7 and 30 days, from existing plan records. Shared words for every screen.
+  - plan-authority.js: planningNumbers() collects the days (legacy, personal day, calendar) and keeps the result for a minute at most.
+    planningDeadlineStreak() keeps its shape and now reads the same numbers. deadlineDateKeyForTarget() uses the same date rule.
+  - My Day: new card "Planned and done", you and your partner side by side, with "How this is counted" (household-my-day.js/.css, household-my-day-model.js).
+  - One streak text in the My Day header, the plan strip, the partner card and Settings (index.html planningStreakForDisplay()).
+  - Settings (plan-by-deadline-ui.js): suggests 12:00 and says that noon applies until a time is saved; plain words for today's state. The sharing
+    checkbox now says that the planning numbers are shared too.
+  - partner-view-model.js: new optional field `partnerView.planning`, numbers and dates only, only beside a shared daily list, checked on send and on read.
+  - storage.js: signing out also clears the partner's last view. task-completion-sync.js: read-only settled() and settledVersion().
+  - ?v= 20261224-task107 on the governed group, plan-by-deadline-ui.js and household-my-day.css. ci.yml: WIDER_COUNT 1340 -> 1347, web and bundle pins.
+existing tests changed (all follow the owner's rules or the new card in the task):
+  - plan-authority-calendar.test.js: one expected streak 0 -> 1, because a date before the first saved deadline is now judged by noon.
+  - tests/calendar-day-extended-my-day.spec.js: the text shown without a deadline.
+  - tests/calendar-native-plan-identity.spec.js: "Today: maintained" is now "Today: planned in time".
+  - tests/partner-plan-after-midnight.spec.js and tests/partner-plan-empty-day.spec.js: the "nothing else on the page changes" comparison leaves out
+    the partner's new numbers column, which must change when an update arrives. A new check there: that column holds none of the partner's task titles.
+  - tests/household-env.mjs: a switchTo() helper for the account cases. task-completion-sync.test.js (one new test) and personal-day-boundary-web-runtime.test.js (release token and file list).
+unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker. planningStreak() and PlanAuthority.streak().
+decision: DECISIONS #76. Nothing merged or deployed.
+→ status `review`; gate `approved` (held for the owner).
+
+## TASK-107 round 2 · 2026-12-24 · Fixes after the independent review (built by Claude)
+base: a18ae2d. Review items (REVIEW.md, TASK-107):
+  - Must-fix 1, first saved deadline: planCutoffMs() keeps noon for a date whose noon came before the first deadline was saved, and so for the finish time of the day
+    before it. Settings says "Today still counts until 12:00. 20:00 applies from the next day." Stored deadlines are not changed.
+  - Must-fix 2, loading: storage.js sends the numbers only when settings, plans, deadlines and the server check have answered for the signed-in account since the last
+    connect. Until then the rest of the day is sent with update() and the last good numbers stay, with their own new time `planning.updatedAt`. The own card and Settings
+    say that plans are loading. New historyLoaded() in calendar-plan-sync.js, operational-plan-sync.js and plan-by-deadline-sync.js.
+  - Must-fix 3, unprovable days: a confirmation after the cutoff no longer counts as knowledge. Unknown days are left out of streak and percentages, and the card names the day.
+  - Should-fix 4: moved away and back on the same day uses the first planning time only when the records prove that the task started on that day.
+  - Should-fix 5: late completions: the numbers wait for the server check. A failed check repeats itself (30 s, then slower, up to 10 min).
+  - Should-fix 6: long names wrap inside the card (household-my-day.css).
+  - Nits: the help text says that a moved task's first day keeps its place in the streak; today is shown as unknown as soon as its cutoff has passed without proof.
+    A task carried and then not carried counts on its own day again (solved by the owner's rule for removed tasks). Left: hidden old streak text after sign-out (not visible, same on main).
+  - Owner decision during this round ("deleted tasks don't count"): a task removed before its day's cutoff is not planned, and a day with only such tasks has no plan.
+    removedBeforeCutoff() in planning-numbers.js decides it. A carried copy that is taken back in time gives the task back to its first day. Help text changed.
+behaviour change outside the numbers: on a new device nothing is shared until the settings have arrived. Before, the first write said "daily list not shared" for a moment.
+existing tests changed:
+  - partner-view-freshness.test.js: the only writer of /shared is still the same function; it now has two calls (set, update), and the test names both.
+  - tests/partner-plan-empty-day.spec.js: its write counter counts update() as well as set().
+  - tests/calendar-day-extended-my-day.spec.js: the test device is marked as one that has held the account's plans; its database stub never connects.
+  - plan-authority-deadline-streak.test.js: an untimed task confirmed after the deadline is now unknown (must-fix 3); the same case with a timed task stays "missed".
+  - task-completion-sync.test.js: the new retry test waits for the end of a check. It was too fast for the hosted machine (run 51587433226, the only failure).
+  - planning-numbers.test.js and tests/planning-numbers.spec.js: new cases; the browser cases now answer the completion check.
+  - tests/planning-numbers.spec.js, "no extra writes": after logged time the same numbers are sent with a newer time, so the time is compared separately.
+unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker, release token. ci.yml: WIDER_COUNT 1347 -> 1355, web and bundle pins.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-107 round 3 · 2026-12-24 · Full storage (built by Claude)
+base: 8b342f4 (recheck). Main is still a5634ee.
+  - Must-fix, nothing shared when storage is full: a failed save of arrived settings or plans no longer stops what follows. storage.js `keepRemoteCopy()` writes the copy, or
+    logs a console warning; the values stay in memory. Used for settings, timezone, plans, fenced plan items and replayed plans.
+  - An error while the screen is drawn after settings or plans arrive no longer stops the sharing (try/finally, the error is still reported).
+  - No false number as a result: the fix alone would have sent numbers without a plan that could not be saved. Now the calendar, personal-day and deadline bridges say that
+    their history is not complete, and the boundary and activation facts report it too (`historyKept()`). The rest of the day is sent; the last good numbers stay.
+  - Nit: a failed first read of the plans is repeated by the existing 60-second tick, also for personal-day plans (calendar plans already did this).
+  - Recorded, not built: TASK-114 / BQ-114 (an older deadline that has not started yet can win over a newer one; also on main).
+unchanged: the existing full-storage messages, stored plans, entries, totals, timer state, rules, Functions, Worker, release token.
+open, from the recheck: an old app version overwrites the shared node; the partner's text during a deadline conflict; hidden old streak text after sign-out.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.

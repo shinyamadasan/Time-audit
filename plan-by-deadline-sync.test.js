@@ -163,3 +163,49 @@ test('detachAll stops both listeners from applying further remote changes', () =
   roomRef.child(PLAN_BY_DEADLINE_REVISIONS_REMOTE_PATH).update({ 'remote-1': { id: 'remote-1', deadlineTime: '08:00', effectiveFromInstant: 1000 } });
   assert.deepEqual(repository.readDeadlines(), []); // detached — never merged
 });
+
+test('TASK-107: the deadline history counts as read only when both collections answered for THIS room, also when they are empty', () => {
+  let room = TEST_ROOM, loaded = 0;
+  const held = new Map(), ref = path => ({ child: seg => ref(`${path}/${seg}`), update: () => Promise.resolve(), on: (_event, fn) => held.set(path, fn), off: () => {} });
+  const repository = createPlanByDeadlineRepository({ storage: memory(), idGenerator: seqIds, getOwner: () => room });
+  const bridge = createPlanByDeadlineSyncBridge({ repository, getRoomRef: () => ref(room), getRoomId: () => room, onHistoryLoaded: () => loaded++ });
+  const answer = (of, path) => held.get(`${of}/${path}`)({ val: () => null });
+  bridge.attachAll();
+  assert.equal(bridge.historyLoaded(), false);
+  answer(TEST_ROOM, PLAN_BY_DEADLINE_REVISIONS_REMOTE_PATH);
+  assert.equal(bridge.historyLoaded(), false, 'the off-days are still missing');
+  answer(TEST_ROOM, INTENTIONAL_OFF_DAYS_REMOTE_PATH);
+  assert.equal(bridge.historyLoaded(), true);
+  answer(TEST_ROOM, INTENTIONAL_OFF_DAYS_REMOTE_PATH);
+  assert.equal(loaded, 1, 'told once');
+  room = OTHER_ROOM;
+  assert.equal(bridge.historyLoaded(), false, 'another account starts again');
+  bridge.attachAll();
+  answer(TEST_ROOM, PLAN_BY_DEADLINE_REVISIONS_REMOTE_PATH); answer(TEST_ROOM, INTENTIONAL_OFF_DAYS_REMOTE_PATH);
+  assert.equal(bridge.historyLoaded(), false, 'late answers for the first account say nothing about this one');
+  answer(OTHER_ROOM, PLAN_BY_DEADLINE_REVISIONS_REMOTE_PATH); answer(OTHER_ROOM, INTENTIONAL_OFF_DAYS_REMOTE_PATH);
+  assert.equal(bridge.historyLoaded(), true);
+  bridge.detachAll();
+  assert.equal(bridge.historyLoaded(), false);
+});
+
+const fullable = storage => { const disk = { full: false }; return Object.assign(disk, { storage: { ...storage, setItem: (key, value) => { if (disk.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); storage.setItem(key, value); } } }); };
+test('TASK-107: a deadline or off-day that cannot be kept (storage full) is not an answer, until it can be kept', () => {
+  const disk = fullable(memory()), held = new Map(), ref = path => ({ child: seg => ref(`${path}/${seg}`), update: () => Promise.resolve(), on: (_event, fn) => held.set(path, fn), off: () => {} });
+  const repository = createPlanByDeadlineRepository({ storage: disk.storage, idGenerator: seqIds, getOwner: () => TEST_ROOM });
+  const bridge = createPlanByDeadlineSyncBridge({ repository, getRoomRef: () => ref(TEST_ROOM), getRoomId: () => TEST_ROOM });
+  const answer = (path, value) => held.get(`${TEST_ROOM}/${path}`)({ val: () => value });
+  const deadline = id => ({ [id]: { id, deadlineTime: '20:00', timezone: MANILA, effectiveFromInstant: 1000 + id.length, createdAtMs: 1000 } });
+  const offDay = { '2026-09-20': { dateKey: '2026-09-20', declaredAtMs: 1000, revokedAtMs: null } };
+  bridge.attachAll();
+  answer(PLAN_BY_DEADLINE_REVISIONS_REMOTE_PATH, null); answer(INTENTIONAL_OFF_DAYS_REMOTE_PATH, null);
+  assert.equal(bridge.historyLoaded(), true);
+  for (const [path, value] of [[PLAN_BY_DEADLINE_REVISIONS_REMOTE_PATH, deadline('one')], [INTENTIONAL_OFF_DAYS_REMOTE_PATH, offDay]]) {
+    disk.full = true;
+    assert.throws(() => answer(path, value), /full/);
+    assert.equal(bridge.historyLoaded(), false, path);
+    disk.full = false;
+    answer(path, value);
+    assert.equal(bridge.historyLoaded(), true, path);
+  }
+});

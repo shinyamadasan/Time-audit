@@ -344,3 +344,72 @@ test('a preparation with NO routines (an empty array the database drops) survive
   assert.deepEqual(record.preparation.routineInstanceIds, []);
   assert.deepEqual(record.items.map(i => i.id), ['p1']);
 });
+
+test('TASK-107: the plan history counts as read only when every record of THIS room is merged, also when there is none', async () => {
+  let room = 'uid_A', loaded = [];
+  const answers = [], ref = path => ({ child: seg => ref(`${path}/${seg}`), off: () => {}, on: () => {},
+    once: () => new Promise((resolve, reject) => answers.push({ path, resolve: value => resolve({ val: () => value }), reject })) });
+  const repository = createCalendarPlanRepository({ storage: memoryStorage(), getOwner: () => room });
+  const bridge = createCalendarPlanSyncBridge({ repository, getRoomRef: () => ref(room), getRoomId: () => room, onHistoryLoaded: () => loaded.push(Object.keys(repository.listAllRaw()).length) });
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  const first = bridge.hydrateAll();
+  answers[0].resolve({ 'cal1:2026-09-26': { items: [item('a')], updatedAt: 1 }, [PLAN_ID]: { items: [item('b')], updatedAt: 1 } }); await settle();
+  assert.equal(bridge.historyLoaded(), false, 'the second read is still running');
+  answers[1].resolve(null); assert.equal(await first, true);
+  assert.equal(bridge.historyLoaded(), true);
+  assert.deepEqual(loaded, [2], 'told once, with every record in place');
+  // Account switch while the next room is loading: the old room's answer proves nothing.
+  bridge.detachAll(); room = 'uid_B';
+  assert.equal(bridge.historyLoaded(), false);
+  const second = bridge.hydrateAll();
+  bridge.detachAll(); room = 'uid_C';
+  const third = bridge.hydrateAll();
+  answers[2].resolve({ 'cal1:2026-09-26': { items: [item('a')], updatedAt: 1 }, [PLAN_ID]: { items: [item('b')], updatedAt: 1 } }); answers[3].resolve(null); await second;
+  assert.equal(bridge.historyLoaded(), false);
+  assert.deepEqual(repository.listAllRaw(), {});
+  answers[4].resolve(null); answers[5].resolve(null); await third;
+  assert.equal(bridge.historyLoaded(), true, 'an account without plans gets there too');
+  // A failed read is not an answer.
+  bridge.detachAll();
+  const failed = bridge.hydrateAll();
+  answers[6].reject(new Error('denied')); answers[7].resolve(null);
+  assert.equal(await failed, false);
+  assert.equal(bridge.historyLoaded(), false);
+});
+
+const fullable = storage => { const disk = { full: false }; return Object.assign(disk, { storage: { ...storage, setItem: (key, value) => { if (disk.full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); storage.setItem(key, value); } } }); };
+test('TASK-107: a plan record that cannot be kept (storage full) means the history is not complete', async () => {
+  const disk = fullable(memoryStorage()), reads = [];
+  let remote = { [PLAN_ID]: { items: [{ id: 'a', task: 'x', updatedAt: 1 }], updatedAt: 1 } };
+  const ref = path => ({ child: seg => ref(`${path}/${seg}`), off: () => {}, on: () => {}, once: () => { reads.push(path); return Promise.resolve({ val: () => (/Plans$/.test(path) ? remote : null) }); } });
+  const repository = createCalendarPlanRepository({ storage: disk.storage, getOwner: () => 'uid_A' });
+  const bridge = createCalendarPlanSyncBridge({ repository, getRoomRef: () => ref('uid_A'), getRoomId: () => 'uid_A' });
+  disk.full = true;
+  await bridge.hydrateAll();
+  assert.equal(bridge.historyLoaded(), false, 'the record is not here');
+  const asked = reads.length;
+  await bridge.hydrateAll();
+  assert.equal(reads.length, asked, 'the whole history is not downloaded again every minute');
+  disk.full = false; bridge.detachAll();
+  await bridge.hydrateAll();
+  assert.equal(bridge.historyLoaded(), true, 'the next binding, with space, has it');
+  disk.full = true;
+  bridge.handleRemotePlanSnapshot(PLAN_ID, { items: remote[PLAN_ID].items, updatedAt: 1 }, 'uid_A');
+  assert.equal(bridge.historyLoaded(), true, 'nothing new, so nothing had to be saved');
+  assert.throws(() => bridge.handleRemotePlanSnapshot(PLAN_ID, { items: [{ id: 'b', task: 'y', updatedAt: 2 }], updatedAt: 2 }, 'uid_A'), /full/);
+  assert.equal(bridge.historyLoaded(), false, 'a later change that cannot be kept');
+});
+
+test('TASK-107: activation facts that cannot be kept are reported, until they can be', () => {
+  const disk = fullable(memoryStorage());
+  const repository = createCalendarPlanRepository({ storage: disk.storage, getOwner: () => 'uid_A' });
+  const bridge = createCalendarPlanSyncBridge({ repository, getRoomRef: () => null, getRoomId: () => 'uid_A' });
+  const fact = { schemaVersion: 1, id: 'ca1-x', activatedAtMs: at('2026-09-20', '09:00'), timezone: MANILA, activationDate: '2026-09-20', deviceId: 'phone' };
+  assert.equal(bridge.historyKept(), true);
+  disk.full = true;
+  assert.throws(() => bridge.handleRemoteActivationSnapshot({ [fact.id]: fact }), /full/);
+  assert.equal(bridge.historyKept(), false);
+  disk.full = false;
+  bridge.handleRemoteActivationSnapshot({ [fact.id]: fact });
+  assert.equal(bridge.historyKept(), true);
+});

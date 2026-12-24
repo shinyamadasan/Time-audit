@@ -109,6 +109,54 @@ function buildPreviousDay(dateKey, items, todayKey) {
   return tasks.length ? { dateKey, tasks } : null;
 }
 
+const WINDOW_KEYS = ['planned', 'done', 'late', 'added', 'addedDone', 'days', 'unknownDays'];
+const count = value => Number.isInteger(value) && value >= 0 && value <= 100_000;
+const realDate = value => typeof value === 'string' && DATE_RE.test(value) && Number.isFinite(Date.parse(value))
+  && new Date(value).toISOString().slice(0, 10) === value;
+
+function buildPlanningWindow(value, length) {
+  if (!value || typeof value !== 'object' || !WINDOW_KEYS.every(key => count(value[key]))) return null;
+  const { planned, done, late, added, addedDone, days, unknownDays } = value;
+  if (done + late > planned || addedDone > added || days + unknownDays > length || planned < days || (days === 0) !== (planned === 0)) return null;
+  return { planned, done, late, added, addedDone, days, unknownDays };
+}
+
+/**
+ * TASK-107: the publisher's planning streak and done counts. Numbers and dates only, field by field, so no task text can get in.
+ * The same check runs when it is sent and when it is read: a malformed or impossible set is refused whole, never repaired.
+ * `updatedAt` is when the numbers were last known to be right. The publisher's own time can be later: see sharedUpdateKeepingPlanning.
+ */
+export function buildPartnerPlanning(value, todayKey) {
+  if (!value || typeof value !== 'object' || !value.streak || typeof value.streak !== 'object') return null;
+  const { current, best, unknownBefore, bestAtLeast } = value.streak;
+  if (!count(current) || !count(best) || current > best) return null;
+  if (bestAtLeast !== undefined && bestAtLeast !== true) return null;
+  if (!Number.isSafeInteger(value.updatedAt) || value.updatedAt <= 0) return null;
+  if (!realDate(todayKey) || !realDate(value.through) || value.through > todayKey) return null;
+  if (unknownBefore !== undefined && (!realDate(unknownBefore) || unknownBefore > todayKey)) return null;
+  const days7 = buildPlanningWindow(value.days7, 7), days30 = buildPlanningWindow(value.days30, 30);
+  if (!days7 || !days30 || WINDOW_KEYS.some(key => days7[key] > days30[key])) return null;
+  return { streak: { current, best, ...(unknownBefore ? { unknownBefore } : {}), ...(bestAtLeast ? { bestAtLeast } : {}) },
+    days7, days30, through: value.through, updatedAt: value.updatedAt };
+}
+
+/** Content only, for write dedupe: the time alone never causes a write. */
+export function partnerPlanningSignature(planning) {
+  if (!planning) return '';
+  const { updatedAt: _time, ...numbers } = planning;
+  return JSON.stringify(numbers);
+}
+
+/**
+ * TASK-107: the same `/shared` content as a multi-path update that does not touch `partnerView/planning`, for the time in which
+ * the publisher's device does not know its numbers yet. Everything else ends up exactly as after a full write, so a
+ * `planUpdate` (TASK-067) and a `previousDay` that no longer apply are removed here too.
+ */
+export function sharedUpdateKeepingPlanning({ partnerView, ...fields }) {
+  return { ...fields, planUpdate: null,
+    'partnerView/today': partnerView.today, 'partnerView/tomorrow': partnerView.tomorrow, 'partnerView/previousDay': partnerView.previousDay || null };
+}
+
 /**
  * One Timeline row, display-ready and allowlisted. Mirrors canonical Timeline
  * item kinds exactly — actual / observed / template / gap — and never invents
@@ -154,9 +202,9 @@ function buildTimeline(items) {
  * required shape (a publisher today dateKey) is missing, so a broken build
  * can never publish a half-formed projection. `previousDay` ({ dateKey, items },
  * TASK-105) is sent only beside a shared list that is still empty; the caller
- * passes it only before noon.
+ * passes it only before noon. `planning` (TASK-107) is sent only beside a shared list.
  */
-export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelineItems, tomorrowDateKey, tomorrowPriorities, dailyTasks, previousDay } = {}) {
+export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelineItems, tomorrowDateKey, tomorrowPriorities, dailyTasks, previousDay, planning } = {}) {
   if (typeof dateKey !== 'string' || !dateKey) return null;
   const deepMin = Number.isFinite(soFar && soFar.deepMin) ? Math.max(0, Math.trunc(soFar.deepMin)) : 0;
   const wasteMin = Number.isFinite(soFar && soFar.wasteMin) ? Math.max(0, Math.trunc(soFar.wasteMin)) : 0;
@@ -179,16 +227,20 @@ export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelin
   if (daily) { out.today.dailyTasksShared = true; if (daily.length) out.today.dailyTasks = daily; }
   const previous = daily && !daily.length && previousDay ? buildPreviousDay(previousDay.dateKey, previousDay.items, dateKey) : null;
   if (previous) out.previousDay = previous;
+  const numbers = daily ? buildPartnerPlanning(planning, dateKey) : null;
+  if (numbers) out.planning = numbers;
   return out;
 }
 
-/** Content-only signature for write dedupe. There is no `updatedAt` anywhere
- *  in this sub-tree (freshness is read from the sibling `publisher` block
- *  written by the same call) — the whole serialized object IS the signature,
- *  so an unchanged projection never forces a repeated write. */
+/** Content-only signature for write dedupe. There is no `updatedAt` in this
+ *  sub-tree (freshness is read from the sibling `publisher` block written by
+ *  the same call) except in `planning`, which is left out here and has its own
+ *  signature (partnerPlanningSignature) — so the serialized rest IS the
+ *  signature, and an unchanged projection never forces a repeated write. */
 export function partnerViewSignature(partnerView) {
   if (!partnerView) return '';
-  return JSON.stringify(partnerView);
+  const { planning: _separate, ...view } = partnerView;
+  return JSON.stringify(view);
 }
 
 /**
@@ -230,12 +282,14 @@ export function validatePartnerViewProjection(value) {
     const previous = value.previousDay && typeof value.previousDay === 'object'
       ? buildPreviousDay(value.previousDay.dateKey, value.previousDay.tasks, today.dateKey) : null;
     if (previous) out.previousDay = previous; // read only by the household partner card (HouseholdMyDayModel.partner)
+    const numbers = buildPartnerPlanning(value.planning, today.dateKey);
+    if (numbers) out.planning = numbers; // read only by HouseholdMyDayModel.partnerNumbers
   }
   return out;
 }
 
 const api = {
-  buildPartnerViewPriority, buildPartnerViewTimelineItem, buildPartnerViewProjection, buildPartnerViewDailyTask,
-  partnerViewSignature, validatePartnerViewProjection
+  buildPartnerViewPriority, buildPartnerViewTimelineItem, buildPartnerViewProjection, buildPartnerViewDailyTask, buildPartnerPlanning,
+  partnerViewSignature, partnerPlanningSignature, sharedUpdateKeepingPlanning, validatePartnerViewProjection
 };
 globalThis.PartnerViewModel = api;

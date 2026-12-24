@@ -190,6 +190,7 @@ export function createPersonalDayBoundarySyncBridge(deps = {}) {
   let listenerToken = 0;
   let bootstrapped = false;
   let hydratedRoomId = null;
+  let unkeptRoomId = null; // the room whose latest revisions could not be saved here, e.g. storage full (TASK-107)
   let lastRemoteSnapshot = {};
   // A listener failure for a room that has not hydrated, and what the last snapshot did to the cache.
   let listenerFault = null; // { roomId, code }
@@ -224,6 +225,9 @@ export function createPersonalDayBoundarySyncBridge(deps = {}) {
     if (listenerFault && listenerFault.roomId === roomId) return 'error';
     return getRoomRef() ? 'pending' : 'local-only';
   }
+
+  /** False while the latest revisions could not be saved here: the days worked out from the cache may then be wrong. */
+  function historyKept() { return unkeptRoomId === null || unkeptRoomId !== activeRoomId(); }
 
   /** What the account's last snapshot did here. `unapplied` = it held revisions that were REJECTED
    *  or otherwise unmergeable (a conflict, or a malformed/inconsistent union) while the local cache
@@ -429,7 +433,9 @@ export function createPersonalDayBoundarySyncBridge(deps = {}) {
     const firstSnapshot = hydratedRoomId !== roomId;
     hydratedRoomId = roomId; // before any callback, so a repaint triggered below already reads 'synced'
     listenerFault = null; // an answer arrived
+    unkeptRoomId = roomId; // until this merge is saved
     const result = repository.mergeRemoteRevisions(lastRemoteSnapshot);
+    unkeptRoomId = null;
     lastApply = { roomId, remoteCount: Object.keys(lastRemoteSnapshot).length, rejectedCount: result.rejectedIds.length, conflict: result.conflict, incomplete: !!result.incomplete };
     if (result.changed) onRemoteChange(result);
     if (result.conflict || result.rejectedIds.length) onConflict(result);
@@ -490,7 +496,7 @@ export function createPersonalDayBoundarySyncBridge(deps = {}) {
     return { ...lastRemoteSnapshot };
   }
 
-  return { attach, detach, pushRevision, pushAllLocal, handleRemoteSnapshot, syncState, remoteStatus, diagnostics, remoteRevisionsSnapshot, repository };
+  return { attach, detach, pushRevision, pushAllLocal, handleRemoteSnapshot, syncState, historyKept, remoteStatus, diagnostics, remoteRevisionsSnapshot, repository };
 }
 
 // A ready-to-use singleton for the real app (index.html) only — constructing it touches
@@ -523,6 +529,7 @@ if (typeof window !== 'undefined') {
     // the account turned out to have nothing (no revision changed, so onRemoteChange is silent).
     onHydrated: () => {
       if (typeof window.renderPersonalDayBoundarySettings === 'function') window.renderPersonalDayBoundarySettings();
+      globalThis.planningSourcesChanged?.();
     }
   });
 }

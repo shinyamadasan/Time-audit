@@ -19,6 +19,8 @@ const CONTAINER_ID = 'plan-by-deadline-settings';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const CONTROL_STYLE = 'background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 7px;border-radius:6px;outline:none;width:auto';
 
+const TODAY_WORDS = { maintained: 'planned in time', pending: 'not planned yet', missed: 'not planned in time', unknown: 'unknown' };
+
 let message = '';
 
 function sync() {
@@ -36,6 +38,8 @@ function accountTimezone() {
   } catch { /* fall through */ }
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Etc/UTC';
 }
+
+const clockTime = ms => new Intl.DateTimeFormat('en-GB', { timeZone: accountTimezone(), hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 
 /** The SAME origin date planningDeadlineStreak() uses for "today" — the
  *  current() target's own origin date, never an independently-derived
@@ -96,7 +100,7 @@ function render() {
 
   const revisions = bridge.repository.readDeadlines();
   const configured = revisions.length > 0;
-  const shownTime = (configured ? revisions[revisions.length - 1].deadlineTime : '') || '08:00';
+  const shownTime = (configured ? revisions[revisions.length - 1].deadlineTime : '') || '12:00';
 
   const dateKey = todayDateKey();
   const offDayRecord = bridge.repository.readOffDay(dateKey);
@@ -107,20 +111,27 @@ function render() {
   // by explicitly saving a new time below (Save always works: proposeDeadline
   // builds from the conflict-free set and never rejects because of it).
   const hasConflict = typeof bridge.repository.deadlineConflict === 'function' && bridge.repository.deadlineConflict().length > 0;
+  const numbers = (() => {
+    try { return window.PlanAuthority?.planningNumbers?.(); } catch { return null; }
+  })();
+  // On a new device a saved time may still be on its way: no claim about it before the account's plans are here (TASK-107).
+  const loading = numbers?.status === 'loading';
   const explain = hasConflict
     ? 'Two devices set conflicting planning deadlines at the same time. Planning streak tracking is paused until you save a time below to resolve it.'
-    : configured
+    : configured || loading
     ? 'Plan your day before this time to maintain your planning streak.'
-    : 'Choose a planning deadline to enable planning streak tracking.';
+    : 'Noon (12:00) applies until you save a time. Plan your day before it to keep your planning streak.';
 
-  const streak = (() => {
-    try { return window.PlanAuthority?.planningDeadlineStreak?.(); } catch { return null; }
-  })();
-  const streakLine = streak?.status === 'configured'
-    ? `<div class="settings-hint" style="margin-top:6px">Today: ${escape(streak.today.status)} · Current streak ${streak.current} · Best ${streak.best}</div>`
-    : streak?.status === 'conflict'
-    ? `<div class="settings-hint" style="margin-top:6px">Streak tracking paused — conflicting deadline settings need resolving.</div>`
-    : '';
+  const words = globalThis.PlanningNumbers, text = words?.planningStreakText(numbers);
+  // A saved time never changes a day that already had a cutoff before the new time starts (DECISIONS #76), so say which one today has.
+  const todayCutoff = numbers?.status === 'ready' ? clockTime(numbers.today.deadlineInstantMs) : shownTime;
+  const startsLater = configured && !hasConflict && todayCutoff !== shownTime
+    ? `<div class="settings-hint" style="margin-top:4px">Today still counts until ${escape(todayCutoff)}. ${escape(shownTime)} applies from the next day.</div>` : '';
+  const streakLine = numbers?.status === 'ready'
+    ? `<div class="settings-hint" style="margin-top:6px">Today: ${TODAY_WORDS[numbers.today.status]} · <span data-planning-streak>${escape(text)}</span>${escape(numbers.streak.best > numbers.streak.current ? ` · ${words.planningBestText(numbers)}` : ` · Best ${numbers.streak.best}`)}</div>`
+    : numbers?.status === 'paused'
+    ? '<div class="settings-hint" style="margin-top:6px">Planning streak paused: your devices saved different deadlines.</div>'
+    : loading ? '<div class="settings-hint" style="margin-top:6px">Loading your plans…</div>' : '';
 
   el.innerHTML = `
     <div class="settings-hint">${escape(explain)}</div>
@@ -131,6 +142,7 @@ function render() {
       <button class="btn sm" onclick="savePlanByDeadline()">Save</button>
     </div>
     ${message ? `<div class="settings-hint" style="margin-top:4px">${escape(message)}</div>` : ''}
+    ${startsLater}
     ${streakLine}
     <div style="margin-top:10px">
       <button class="btn sm ghost" onclick="togglePlanByDeadlineOffDay()">${offDayActive ? 'Undo intentional off-day for today' : 'Mark today as an intentional off-day'}</button>

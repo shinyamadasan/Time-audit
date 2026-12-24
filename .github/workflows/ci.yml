@@ -125,7 +125,12 @@ env:
   # TASK-113 round 3: 1410 -> 1442 (32 more in tests/week-names.spec.js).
   # TASK-109 with TASK-112 and TASK-113: 1436 (1375 + 26 + 35; playwright --list).
   # The same with TASK-113 round 3: 1436 -> 1468 (its 32 cases; playwright --list).
-  WIDER_COUNT: 1468
+  # TASK-107: 1340 -> 1347 (7 cases in the new tests/planning-numbers.spec.js; playwright --list).
+  # TASK-107, review round 2: 1347 -> 1355 (8 more cases in tests/planning-numbers.spec.js; playwright --list).
+  # TASK-107 merged with main a5634ee (TASK-108): 1375 + 15 = 1390 (playwright --list).
+  # TASK-107 round 3: 1390 -> 1396 (6 more cases in tests/planning-numbers.spec.js; playwright --list).
+  # TASK-109, 112 and 113 with TASK-107: 1468 + 21 = 1489 (playwright --list).
+  WIDER_COUNT: 1489
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -257,6 +262,15 @@ env:
   # Was web 60c34adb..., bundle 63c5932a... at 9dc2139 (D:/t/pins.mjs). Rules unchanged.
   # TASK-109 with TASK-112 and TASK-113 on main a5634ee: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-weeks. Rules unchanged.
   # With TASK-113 round 3 (bb1432e): index.html only, root and www/; token unchanged (never shipped). Was web 62d429f7..., bundle e7ec3ba7... at a359d1d. Rules unchanged.
+  # TASK-107 (c20bdde): planning-numbers.js (new), plan-authority.js, partner-view-model.js, household-my-day-model.js, household-my-day.js/.css,
+  # plan-by-deadline-ui.js, storage.js, task-completion-sync.js, index.html (+ ?v= 20261224-task107), root and www/. Was web 686d4c7e..., bundle
+  # d332b2fe... at 9b61183 (D:/t/pins.mjs). Rules unchanged.
+  # TASK-107 round 2 (04d147a): the same files plus calendar-plan-sync.js, operational-plan-sync.js, plan-by-deadline-sync.js and
+  # personal-day-boundary-sync.js. Was web e2881d3b..., bundle 6ca795cc... Rules unchanged.
+  # TASK-107 merged with main a5634ee (TASK-108): recomputed on the merged tree (D:/t/pins.mjs). Rules unchanged.
+  # TASK-107 round 3 (61ad738): storage.js, calendar-plan-sync.js, operational-plan-sync.js, plan-by-deadline-sync.js, personal-day-boundary-sync.js,
+  # personal-day-boundary-live.js, personal-day-boundary-repository.js, root and www/. Was web 62c0bc25..., bundle 2a3885c1... Rules unchanged.
+  # TASK-109, 112 and 113 with TASK-107: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-streak. Rules unchanged.
   RELEASE_WEB_TREE: 80ea5cf1213c06eb97a9ea76964c1661a71837bd2861f912620b2638fb5b60d2
   RELEASE_BUNDLE_TREE: c993aa2003d7a791e763ec3f242f0112682cde2de9ba7c8a6a1335bbb6d9085f
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
