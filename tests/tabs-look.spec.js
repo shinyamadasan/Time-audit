@@ -162,6 +162,43 @@ test('a day pressed in the month opens that day in its own week', async ({ page 
   await expect(range(page)).toHaveText('Dec 14 – 20, 2026');
 });
 
+// Review of the combined tabs: at 768 px and 200% text "Later month" was off the screen.
+for (const width of [700, 768, 820, 900, 1280]) {
+  test(`${width} px: every month and week range fits with its arrows, at 100%, 175% and 200% text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openApp(page, { now: '2027-01-05T08:00:00Z' });
+    await page.evaluate(() => showView('week'));
+    for (const size of [100, 175, 200]) {
+      const { labels, faults } = await page.evaluate(size => {
+        document.documentElement.style.fontSize = `${size}%`;
+        const labels = [], faults = [], box = s => document.querySelector(`#view-week ${s}`).getBoundingClientRect();
+        for (const [mode, steps] of [['month', 12], ['week', 53]]) {
+          setWeekMode(mode);
+          while (weekRangeOffset < 0) shiftRange(1);
+          for (let i = 0; i < steps; i++, shiftRange(-1)) {
+            const text = document.getElementById('week-range'), label = text.textContent; labels.push(label);
+            const seg = box('.tb-seg'), when = box('.tb-when'), earlier = box('[data-tb="earlier"]'), later = box('[data-tb="later"]'), name = box('.tb-range-label'), root = document.documentElement;
+            const fail = what => faults.push(`${size}% ${label}: ${what}`);
+            if (root.scrollWidth > root.clientWidth) fail(`page scrolls sideways by ${root.scrollWidth - root.clientWidth}`);
+            if (when.left < 0 || later.right > when.right + .5 || when.right > root.clientWidth) fail('Later is outside');
+            for (const b of [earlier, later]) if (b.width < 44 || b.height < 44) fail('an arrow is under 44 px');
+            if (!(earlier.right <= name.left && name.right <= later.left) || Math.abs(earlier.top - later.top) > 1) fail('not in the order earlier, name, later');
+            if (text.scrollWidth > text.clientWidth || text.getBoundingClientRect().right > name.right + .5) fail('the name is cut off');
+            const beside = earlier.left >= seg.right && earlier.top < seg.bottom, below = earlier.top >= seg.bottom;
+            if (!beside && !below) fail('Week and Month overlap the range');
+            if (size === 100 && !(beside && seg.width === 240 && earlier.left - seg.right === 16)) fail('the normal text size has moved');
+            if (below && seg.width < when.width - 1) fail('Week and Month do not fill their own row');
+          }
+        }
+        return { labels, faults };
+      }, size);
+      expect(faults, `${size}%`).toEqual([]);
+      expect(new Set(labels.slice(0, 12).map(l => l.split(' ')[0])).size).toBe(12);
+      expect(labels).toContain('Dec 28, 2026 – Jan 3, 2027');
+    }
+  });
+}
+
 test('Week numbers: no entries is unknown, a real zero stays a zero', async ({ page }) => {
   await openApp(page);
   await page.evaluate(() => showView('week'));

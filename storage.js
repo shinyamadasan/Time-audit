@@ -744,7 +744,7 @@ function weeklyText(saved, part) {
 }
 
 /** Every different saved review (or plan) of one week. [0] is in effect: the right name first, then an old name
- *  (DECISIONS #78). The others must stay visible in History. */
+ *  (DECISIONS #78). The others must stay visible in Saved reviews and plans. */
 function weeklyVersions(weekKey, part) {
   const saved = Object.keys(weeklyReviews).filter(name => canonicalWeekKey(name) === weekKey)
     .sort((a, b) => Number(b === weekKey) - Number(a === weekKey))
