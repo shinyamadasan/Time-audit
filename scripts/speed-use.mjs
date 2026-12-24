@@ -52,17 +52,19 @@ export function groups({ lab, report, NAMES, SIZE, PROFILE, RUNS, EXPECT, order,
   return {
     async use() {
       const ctx = await open();
-      for (const round of ['first', 'second']) for (const [label, id, more] of NAV) for (const n of order(round === 'first' ? 0 : 1)) await step(ctx[n], n, `tab ${label} ${round}`, active(id), goTab(id, more));
+      if (!process.argv.includes('--done-only')) for (const round of ['first', 'second']) for (const [label, id, more] of NAV) for (const n of order(round === 'first' ? 0 : 1)) await step(ctx[n], n, `tab ${label} ${round}`, active(id), goTab(id, more));
       console.log('tabs done');
       for (let i = 0; i < RUNS; i++) {
         const each = async (name, done, act) => { for (const n of order(i)) await step(ctx[n], n, name, typeof done === 'function' ? done(n) : done, act); };
         const plain = async fn => { for (const n of NAMES) { await fn(ctx[n].page); await quiet(ctx[n].page); } };
-        if (i) for (const [label, id, more] of NAV) await each(`tab ${label} again`, active(id), goTab(id, more));
+        const only = process.argv.includes('--done-only'); // just the most used tap, for a short run
+        if (i && !only) for (const [label, id, more] of NAV) await each(`tab ${label} again`, active(id), goTab(id, more));
         if (SIZE !== 'new') {
           await each('mark a task done', `!!document.querySelector('#household-mine [aria-label^="Reopen: "]')`, clickOn('#household-mine .household-check[aria-label^="Mark done"]'));
           await plain(async page => { while (await page.locator('#household-mine [aria-label^="Reopen: "]').count() > 1) { await clickOn('#household-mine [aria-label^="Reopen: "]')(page); await quiet(page); } });
           await plain(page => page.evaluate(() => { for (const b of [...document.querySelectorAll('#household-mine [aria-label^="Reopen: "]')].slice(0, 1)) b.click(); }));
         }
+        if (only) { console.log('round', i + 1); continue; }
         const task = `Added ${i} ${Date.now() % 1e5}`;
         await plain(async page => { await page.evaluate(() => { document.getElementById('today-commitments').hidden = false; const s = document.getElementById('plan-strip'); if (!s.classList.contains('editing')) [...s.querySelectorAll('button')].find(b => b.textContent.trim() === 'Edit')?.click(); const f = document.getElementById('plan-task-task'); for (let x = f; x; x = x.parentElement) { if (x.tagName === 'DETAILS') x.open = true; } f?.scrollIntoView({ block: 'center' }); }); await page.locator('#plan-task-task').fill(task, { timeout: 8000 }); });
         await each('add a task', `document.getElementById('household-mine').textContent.includes(${JSON.stringify(task)})`, page => page.locator('#plan-task-task').press('Enter'));
