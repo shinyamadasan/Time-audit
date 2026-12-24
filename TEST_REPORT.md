@@ -6672,3 +6672,23 @@ two devices, real Firebase SDK, real rules, emulator (the TASK-113 review's scen
 looked at: weekly forms and saved weeks at 320, 390 and 1280 px, 100% and 200% text, with two versions and with a held save: nothing cut or sticking out.
 untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/
+
+## TASK-113 round 3 · 2026-12-24 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI-round3.txt), because the run is on this commit.
+npm test on the code of 65b6a96: 3,120 tests, 3,119 passed, 1 skipped, 0 failed. Only a time limit in a spec, records and ci.yml changed after it.
+new: tests/week-names.spec.js, 32 more cases (59). Review and plan form, every field (3 and 5), each with no earlier text, an earlier text, and an earlier text under the
+  old week name; the field is typed in here, changed on the other device, and Trends is opened again:
+  - typing on, after opening Trends once or twice: message first, nothing replaced; typing after the message replaces it;
+  - a newer text after the message, with typing before and after it arrives: a new message first;
+  - own words removed or changed back, after and before the message: the other text comes back, stays, and can then be emptied on purpose;
+  - a field emptied before the message: held, then replaced by typing; a reload before and after the message shows the other text.
+  tests/start-saved-text.spec.js: the marker is now also in the three numbers of a History card.
+failing first: on the code of afe21ca 28 of the 32 new cases and the marker case fail (round3/new-cases-on-round2-code.txt). The two "emptied before the message" and the two
+  "reload" cases pass on both: they guard what already worked.
+related browser specs on the new code: 79 of 79 (week-names 59, start-saved-text 2, my-day-saved-text 6, device-local-account-isolation 12). An earlier run beside npm test was cut
+  off by its own time cap and is not counted.
+two devices with the real Firebase SDK, the real rules and the emulator (the reviewer's r1, r2 and r3 scripts against this branch and live main): every repro of the recheck keeps
+  the other text and shows the message; giving way returns the other text; the second send (r1) gives the same results as before. R7 (a save without signal) is unchanged,
+  see DECISIONS #78 limit 7.
+untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/round3/

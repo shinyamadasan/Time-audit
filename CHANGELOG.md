@@ -8121,3 +8121,19 @@ contradictions, and the choice that hides no text:
     is drawn open. Every other week stays shut, and a week the owner opened or closed stays that way.
 also: tabs.css gives the note in such a heading a note's weight. One release token, 20261224-tabs-weeks; task109 and task113 are retired (published with other bytes).
 files: index.html, tabs.css, www/ copies, personal-day-boundary-web-runtime.test.js, tests/week-names.spec.js, ci.yml, records. Task statuses unchanged.
+
+## TASK-113 round 3 · 2026-12-24 · Fix after the recheck of afe21ca (built by Claude)
+base: recheck commit a121d7d merged into the branch (REVIEW.md and TASKS.md only). main is still a5634ee.
+changed:
+  - index.html `syncWeeklyForm`, `weeklyFormToSave`, `storeWeekly`, new `heldWeeklyFields`: a field typed on two devices goes through three steps, 'held' (nobody was told),
+    'told' (the message for the saved text was shown) and 'typed' (changed after that message). Only 'typed' may replace the other text. Before, opening
+    Trends held the field without a message and the next key press released it.
+  - Giving way: a held field that is put back to what it was, or emptied after the message, takes in the other device's text. Before, the old or empty value
+    was saved over it.
+  - The reviewer's trial patch was not used as it is: a field held by opening Trends and put back to what it was before any message was still saved over the
+    other text. The three steps replace its extra flags.
+  - TASK-112: the numbers on a History card (deep hours, deep percent, and the wasted minutes in the same line) are escaped.
+records: DECISIONS #78 limits 6 (app closed between the two sends) and 7 (a save without signal writes the whole review or plan). Those behaviours are unchanged.
+left open: the nits listed in round 2; from the recheck: an equal save time with different text, and "Not saved" also when other typed fields were saved.
+files: index.html, www/index.html, tests/week-names.spec.js, tests/start-saved-text.spec.js, ci.yml (count, pins).
+→ TASK-113 `review`; TASK-112 stays `approved`, with the escaped numbers to be looked at in the same recheck.

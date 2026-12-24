@@ -80,7 +80,7 @@ function stores(text) {
     entry(NOW - 3 * HOUR, 'waste'), entry(NOW - 2 * HOUR, 'waste'), entry(NOW - HOUR, 'waste', text.replace('<img', '<IMG').replace('R&D', 'r&d')),
     entry(NOW - 7 * 24 * HOUR, 'deep')];
   const day = { win: text, waste: text, avoid: text, tomorrow: text, note: text, savedAt: stamp, _savedAt: stamp };
-  const week = { overall: text, priorities: text, drain: text, nextweek: text, savedAt: stamp, _savedAt: stamp, stats: { deepHrs: '1.0', deepPct: 5, wasteMin: 3, worstDist: text, topActivity: text },
+  const week = { overall: text, priorities: text, drain: text, nextweek: text, savedAt: stamp, _savedAt: stamp, stats: { deepHrs: text, deepPct: text, wasteMin: text, worstDist: text, topActivity: text },
     plan: { p1: text, p2: `${text} 2`, p3: `${text} 3`, deepgoal: '20', avoid: text, savedAt: stamp, _savedAt: stamp } };
   const item = (id, extra = {}) => ({ id, task: `${text} ${id}`, notes: text, why: text, done: false, ...extra });
   const plans = { [TODAY]: { items: [item('p1', { time: '16:00', durationMin: 30 }), item('p2'), item('p3', { done: true })], _savedAt: stamp }, [YESTERDAY]: { items: [item('p4')], _savedAt: stamp }, [TOMORROW]: { items: [item('p5')], _savedAt: stamp } };

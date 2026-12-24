@@ -13277,7 +13277,7 @@ const WEEKLY_FORM = {
   review: { overall: 'wr-overall', drain: 'wr-drain', nextweek: 'wr-nextweek' },
   plan: { p1: 'wp-p1', p2: 'wp-p2', p3: 'wp-p3', deepgoal: 'wp-deepgoal', avoid: 'wp-avoid' }
 };
-const _weeklyFormShown = {}; // per part: the owner and week, and per field the saved text last seen, the untyped form value, and whether it is held
+const _weeklyFormShown = {}; // per part: the owner and week, and per field the saved text last seen, the untyped form value, and a clash with another device
 let _reviewUnloggedOk = false;    // true when missing time was seen and intentionally left blank
 let _reviewFocusRating = null;    // Phase 11.8 optional subjective rating: 'focused' | 'mixed' | 'distracted'
 let _reviewReconciliation = null; // Phase 6I/J whole-day reconciliation acknowledgment: null | 'reviewed_ok' | 'left_unknown' — separate from unloggedOk (§18/19: distinct concept, not gap-size-gated)
@@ -14348,33 +14348,41 @@ function fillWeeklyForm(part, weekKey) {
 }
 
 /** Takes the saved text into every field that was not typed in here, so a save can change only what was typed on this
- *  device. A field typed in here while another device changed its saved text is held: it is not saved until its text
- *  is changed again (DECISIONS #78). Returns true when a field took in another text. */
+ *  device. A field typed in here while another device changed its saved text is held, in three steps (DECISIONS #78):
+ *  'held' - not saved, and the user was not told yet; 'told' - the message for this saved text was shown; 'typed' - its
+ *  text was changed after that message, so it may replace the saved one. A field put back to what it was, or emptied
+ *  after the message, gives way and takes in the other text. Returns true when a field took in another text. */
 function syncWeeklyForm(part, weekKey) {
-  const shown = _weeklyFormShown[part] ||= { owner: _weeklyFormOwner, saved: {}, form: null, held: {} };
+  const shown = _weeklyFormShown[part] ||= { owner: _weeklyFormOwner, saved: {}, form: null, clash: {} };
   const [record] = weeklyVersions(weekKey, part), form = readWeeklyForm(part), first = !shown.form;
   let tookIn = false;
   shown.form ||= {};
   shown.weekKey = weekKey;
   Object.entries(WEEKLY_FORM[part]).forEach(([field, id]) => {
     const saved = String(record?.[field] ?? '').trim(), el = document.getElementById(id);
-    if (first || form[field] === shown.form[field] || form[field] === saved) {
-      if (first || (saved !== shown.saved[field] && form[field] !== saved)) { el.value = saved; tookIn = true; }
+    const clash = shown.clash[field], gaveWay = clash === 'typed' && !form[field];
+    if (first || gaveWay || form[field] === shown.form[field] || form[field] === saved) {
+      if (first || ((clash || saved !== shown.saved[field]) && form[field] !== saved)) { el.value = saved; tookIn = true; }
       shown.form[field] = el.value.trim();
-      delete shown.held[field];
+      delete shown.clash[field];
     } else if (saved && saved !== shown.saved[field]) {
-      shown.held[field] = true;
-      el.oninput = () => { delete shown.held[field]; };
+      shown.clash[field] = 'held';
+      el.oninput = () => { if (shown.clash[field] === 'told') shown.clash[field] = 'typed'; };
     }
     shown.saved[field] = saved;
   });
   return tookIn;
 }
 
+function heldWeeklyFields(part) {
+  const { clash } = _weeklyFormShown[part];
+  return Object.keys(clash).filter(field => clash[field] !== 'typed');
+}
+
 function showWeeklySaved(part, weekKey) {
   const [saved, ...others] = weeklyVersions(weekKey, part);
   const badge = document.getElementById(`weekly-${part}-saved`);
-  const note = Object.keys(_weeklyFormShown[part].held).length ? ' · not all saved' : others.length ? ' · another version is below, in Saved reviews and plans' : '';
+  const note = heldWeeklyFields(part).length ? ' · not all saved' : others.length ? ' · another version is below, in Saved reviews and plans' : '';
   badge.textContent = saved?.savedAt ? '✓ Saved ' + formatSavedAt(saved.savedAt) + note : '';
   badge.style.display = saved?.savedAt ? 'inline' : 'none';
 }
@@ -14383,9 +14391,9 @@ function showWeeklySaved(part, weekKey) {
  *  way and nothing else was typed here. */
 function weeklyFormToSave(part, weekKey) {
   const tookIn = syncWeeklyForm(part, weekKey), shown = _weeklyFormShown[part], form = readWeeklyForm(part);
-  const held = Object.keys(shown.held);
-  const typed = Object.keys(form).some(field => !shown.held[field] && form[field] !== shown.form[field]);
-  held.forEach(field => { form[field] = shown.saved[field]; });
+  const held = heldWeeklyFields(part);
+  const typed = Object.keys(form).some(field => !held.includes(field) && form[field] !== shown.form[field]);
+  held.forEach(field => { form[field] = shown.saved[field]; shown.clash[field] = 'told'; });
   if (held.length) showToast('Not saved: another device changed this too. Its text is below, in Saved reviews and plans. Change yours to replace it.');
   if (typed || !(tookIn || held.length)) return form;
   showWeeklySaved(part, weekKey);
@@ -14401,10 +14409,10 @@ function storeWeekly(part, weekKey, fields) {
   const room = ownedRoomRef();
   room?.update(Object.fromEntries(Object.entries(fields).map(([field, value]) => [`weeklyReviews/${weekKey}/${field}`, value])))
     .then(() => { if (room === ownedRoomRef()) sendUnsentWeekly(weekKey); });
-  const shown = _weeklyFormShown[part], [record] = weeklyVersions(weekKey, part);
+  const shown = _weeklyFormShown[part], [record] = weeklyVersions(weekKey, part), held = heldWeeklyFields(part);
   Object.entries(readWeeklyForm(part)).forEach(([field, text]) => {
     shown.saved[field] = String(record?.[field] ?? '').trim();
-    if (!shown.held[field]) shown.form[field] = text;
+    if (!held.includes(field)) { shown.form[field] = text; delete shown.clash[field]; }
   });
   showWeeklySaved(part, weekKey);
   renderReflectHistory();
@@ -14432,7 +14440,7 @@ function saveWeeklyPlan() {
   // The record's own _savedAt moves too: a device on an older version takes an edited plan only then, and would
   // otherwise write its old copy back with its next review.
   storeWeekly('plan', nextWeekKey, { plan: { ...form, savedAt: now, _savedAt: now }, _savedAt: now });
-  if (!Object.keys(_weeklyFormShown.plan.held).length) showToast('Plan saved ✓');
+  if (!heldWeeklyFields('plan').length) showToast('Plan saved ✓');
 }
 
 function renderReflectHistory() {
@@ -14448,8 +14456,8 @@ function renderReflectHistory() {
     `<h4>${name}${i ? ` <span class="tb-note">· another version, saved ${formatSavedAt(version.savedAt)}</span>` : ''}</h4>${savedAnswersHTML(pairs(version))}`;
   const reviewHtml = versionHtml('Review', wr => [['What went well', wr.overall], ["What didn't go well", wr.priorities], ['Biggest waste', wr.drain], ['One change', wr.nextweek]]);
   const planHtml = versionHtml('Plan', plan => [['First priority', plan.p1], ['Second priority', plan.p2], ['Third priority', plan.p3], ['Deep work goal', plan.deepgoal ? plan.deepgoal + 'h' : ''], ['Avoid', plan.avoid]]);
-  // A message above sends the reader here for another text: that week is drawn open.
-  const holdsText = wk => Object.values(_weeklyFormShown).some(shown => shown.weekKey === wk && Object.keys(shown.held).length);
+  // A message above sends the reader here for another text: that week is drawn open until the clash is settled.
+  const holdsText = wk => Object.values(_weeklyFormShown).some(shown => shown.weekKey === wk && Object.keys(shown.clash).length);
 
   const cards = weeks.map(wk => {
     const reviews = weeklyVersions(wk, 'review').filter(v => v.savedAt), plans = weeklyVersions(wk, 'plan').filter(v => v.savedAt);

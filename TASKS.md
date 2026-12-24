@@ -5925,7 +5925,7 @@ context: Settings is one 5,300 px page with 434 controls; the older "Personal da
 acceptance: written before dispatch, after TASK-107 and TASK-109 are on main.
 
 ### TASK-112 - Saved text in My Day's "yesterday" banner is shown as text, never run as code
-status: review
+status: approved
 owner: Claude account allocated at dispatch; independent review by the other Claude account
 source: BQ-112 (old bug on main 9b61183, confirmed in the TASK-109 review; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1
@@ -5959,7 +5959,9 @@ acceptance:
         day once; labels show the right dates.
   - [x] Every other user of a week key is checked (focus wallet scores and redemptions included) and none changes a stored value or counts twice.
   - [x] Failing test first with a fixed clock on Dec 24, 25, 28, 31, Jan 1, 3 and 4; npm test, pins, CI 16/16 (hosted result: evidence folder CI.txt).
-rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 and TASK-112 round 2" (hosted result: evidence folder CI-round2.txt). Ready for the recheck.
+rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 and TASK-112 round 2" (hosted result: evidence folder CI-round2.txt).
+  Round 3 (2026-12-24, claude1): the must-fix of the recheck of afe21ca is done, see CHANGELOG.md "TASK-113 round 3" (hosted result: evidence folder CI-round3.txt).
+  Ready for the recheck.
 constraints: red zone (stored keys and sync): read old names, never migrate. No rules or server change. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->
