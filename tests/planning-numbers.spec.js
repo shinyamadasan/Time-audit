@@ -453,3 +453,98 @@ test('a very long name without spaces wraps inside the card', async ({browser}) 
     expect(await wide()).toBe(false); await shot(viewer.page, 'long-name-320-text200');
   } finally { await viewer.context.close(); }
 });
+
+// ── TASK-107 review, round 3: this device's storage is full ──
+/** From `__fill()` on, also after the app is opened again, nothing more can be saved on this device. */
+const fullStorage = page => page.addInitScript(() => {
+  const save = Storage.prototype.setItem; window.__notSaved = [];
+  Storage.prototype.setItem = function (key, value) { try { return save.call(this, key, value); } catch (error) { window.__notSaved.push(key.split(':')[0]); throw error; } };
+  window.__fill = () => { let size = 1 << 20, i = Object.keys(localStorage).filter(key => key.startsWith('zz')).length;
+    while (size >= 1) { try { save.call(localStorage, `zz${i}`, 'x'.repeat(size)); i++; } catch { size >>= 1; } } };
+  if (localStorage.getItem('zz0')) __fill();
+});
+const notSaved = page => page.evaluate(() => [...new Set(window.__notSaved)]);
+/** Her app has run, its storage is full, and it is closed. Then `elsewhere` happens on her other phone, and she opens the app again. */
+async function openAgainWithFullStorage(browser, {sharing, ready, elsewhere}) {
+  const first = await open(browser, 'alyssa', {newDevice: true, before: fullStorage});
+  await expect.poll(async () => { const now = await shared(); return now ? ready(now) : false; }, {timeout: 40000}).toBe(true);
+  await first.page.waitForTimeout(500);
+  await first.page.evaluate(() => __fill());
+  await first.page.close();
+  await env.rtdb.seed(`rooms/uid_${HER}/settings`, {timezone: MANILA, ...(sharing === undefined ? {} : {partnerShareDailyTasks: sharing}), _savedAt: NOW - HOUR,
+    presets: Array.from({length: 80}, (_, i) => ({label: `Preset number ${i}`, energy: 'deep'}))}); // too long to be saved here
+  await elsewhere();
+  return open(browser, 'alyssa', {newDevice: true, context: first.context, before: async page => { await fullStorage(page); await watchDatabase()(page); }});
+}
+const longPlan = (date, count) => calendarDay(date, Array.from({length: count}, () => byAi(date, {task: `PRIVATE ${'long text '.repeat(20)}`})));
+
+test('storage is full and the daily list was never chosen: the day is still shared', async ({browser}) => {
+  await setup({hers: {[`cal1:${back(0)}`]: calendarDay(back(0), [byAi(back(0))])}, sharing: null});
+  const her = await openAgainWithFullStorage(browser, {ready: now => !!now.today, elsewhere: () => env.rtdb.seed(SHARED, null)});
+  try {
+    await expect.poll(async () => (await shared())?.publisher?.dateKey, {timeout: 20000}).toBe(back(0));
+    const {partnerView} = await shared();
+    expect([partnerView.today.dailyTasksShared ?? false, partnerView.today.dailyTasks, partnerView.planning]).toEqual([false, undefined, undefined]);
+    expect(await notSaved(her.page)).toContain('ta3-settings'); // it did fail
+    expect(await her.page.evaluate(() => settings.presets.length)).toBe(80);
+  } finally { await her.context.close(); }
+});
+
+test('storage is full and the daily list is shared: the right numbers are sent', async ({browser}) => {
+  await setup({hers: manyDays(10)});
+  const her = await openAgainWithFullStorage(browser, {sharing: true, ready: now => now.partnerView?.planning?.streak.best === 10, elsewhere: sentYesterday});
+  try {
+    await expect.poll(async () => (await shared()).partnerView.planning.streak.best, {timeout: 20000}).toBe(10);
+    expect(await numbersSent(her.page)).toEqual([[0, 10, 7, 10]]);
+    expect(await notSaved(her.page)).toContain('ta3-settings');
+  } finally { await her.context.close(); }
+});
+
+test('storage is full and a changed plan cannot be kept: today is sent, numbers without that plan are not', async ({browser}) => {
+  await setup({hers: manyDays(10)});
+  const her = await openAgainWithFullStorage(browser, {sharing: true, ready: now => now.partnerView?.planning?.streak.best === 10,
+    elsewhere: async () => { await env.rtdb.seed(`rooms/uid_${HER}/calendarPlans/cal1:${back(4)}`, longPlan(back(4), 30)); await sentYesterday(); }});
+  try {
+    await freshPublisher();
+    await her.page.waitForTimeout(3000);
+    await her.page.evaluate(() => publishSharedAccountability());
+    await her.page.waitForTimeout(500);
+    expect(await notSaved(her.page)).toContain('ta3-calendar-plans-v1');
+    expect(await numbersSent(her.page)).toEqual([]);
+    expect((await shared()).partnerView.planning).toEqual(OLD);
+  } finally { await her.context.close(); }
+});
+
+test('storage is full in an account with the older plans: they are counted although they cannot be saved', async ({browser}) => {
+  const ten = Object.fromEntries(Array.from({length: 10}, (_, i) => [back(i + 1), {items: [byHand(back(i + 1), '08:30', done(back(i + 1), '20:00'))], updatedAt: NOW - HOUR}]));
+  await setup({hers: {legacy: Object.fromEntries(Object.entries(ten).slice(0, 6))}});
+  const her = await openAgainWithFullStorage(browser, {sharing: true, ready: now => now.partnerView?.planning?.days30.planned === 6,
+    elsewhere: async () => { await env.rtdb.seed(`rooms/uid_${HER}/plans`, ten); await sentYesterday(); }});
+  try {
+    await expect.poll(async () => (await shared()).partnerView.planning.days30.planned, {timeout: 20000}).toBe(10);
+    expect((await numbersSent(her.page)).map(numbers => numbers[3])).toEqual([10]);
+    expect(await notSaved(her.page)).toEqual(expect.arrayContaining(['ta3-settings', 'ta3-plans']));
+  } finally { await her.context.close(); }
+});
+
+test('the first read of the stored plans fails: it is asked again within a minute, without a restart', async ({browser}) => {
+  await setup({hers: manyDays(10)}); await sentYesterday();
+  const her = await open(browser, 'alyssa', {newDevice: true, before: page => page.addInitScript(() => {
+    window.__refuse = true;
+    const ready = setInterval(() => {
+      if (typeof fbDb === 'undefined' || !fbDb) return;
+      clearInterval(ready);
+      const query = Object.getPrototypeOf(Object.getPrototypeOf(fbDb.ref('x'))), {once} = query;
+      query.once = function (...args) { return window.__refuse && /\/(calendarPlans|operationalPlans)$/.test(String(this)) ? Promise.reject(Error('refused')) : once.apply(this, args); };
+    }, 2);
+  })});
+  try {
+    await freshPublisher();
+    await expect(her.mine).toContainText('Loading your plans.');
+    expect((await shared()).partnerView.planning).toEqual(OLD);
+    await her.page.evaluate(() => { window.__refuse = false; });
+    for (let i = 0; i < 2; i++) await her.page.clock.fastForward(MIN);
+    await expect.poll(async () => (await shared()).partnerView.planning.streak.best, {timeout: 20000}).toBe(10);
+    await expect(her.mine).toContainText('7 of 7 planned tasks done');
+  } finally { await her.context.close(); }
+});
