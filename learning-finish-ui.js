@@ -74,12 +74,13 @@ export function createLearningFinish({
   let dialog = null;
   let shown = null;          // the reflection on screen: { room, id, record, mode, unkept }
   let opener = 0;            // which of the session's buttons opened the sheet
+  let place = null;          // where the keyboard and the scroll were at the last Escape that must not close the sheet
   let queued = null;         // { room, id }: a run that ended while something else was on screen; its sheet opens when that is closed
   const sending = new Map(); // `${room}/${id}` -> promise: the SDK keeps an offline write, so a second one must not be started
   const unkeptHistory = new Map(); // the same key -> a `history` record this device had no room for
 
   const readSession = id => { try { return sessions.getSession(id); } catch { return null; } };
-  const isShown = (room, id) => !!dialog?.open && shown?.room === room && shown.id === id;
+  const isShown = (room, id) => shown?.room === room && shown.id === id; // also in the moment between a close by the browser and comeBack
   /** Whether this device holds exactly this record, so that it is sent later without the sheet. Tries once more to keep it. */
   const holds = (room, id, record) => JSON.stringify(store.get(room, id)) === JSON.stringify(record) || store.put(room, id, record);
   const typedIn = record => JSON.stringify([record?.rows, record?.hard, record?.unclear]);
@@ -160,7 +161,7 @@ export function createLearningFinish({
       }
       if (step !== 'history') store.remove(room, id);
       if (visible) closeNow();
-      toast(step === 'history' ? 'Session finished. The plan step is done, but it is not in your Life history yet. The app tries again by itself.' : step === 'done' ? 'Session finished. The plan step is done.' : step === 'gone' ? 'Session finished. Its plan step no longer exists.' : 'Session finished. The plan step stays open.');
+      toast(step === 'history' ? `Session finished. The plan step is done, but it is not in your Life history yet. ${unkeptHistory.has(`${room}/${id}`) ? 'This device has no room to remember that, so leave the app open.' : 'The app tries again by itself.'}` : step === 'done' ? 'Session finished. The plan step is done.' : step === 'gone' ? 'Session finished. Its plan step no longer exists.' : 'Session finished. The plan step stays open.');
     } else if (status === 'exists' || status === 'missing') {
       const next = { ...record, state: 'refused' };
       const kept = store.put(room, id, next) || holdsText(room, id, next);
@@ -180,7 +181,7 @@ export function createLearningFinish({
     for (const id of [...Object.keys(records), ...[...unkeptHistory.keys()].filter(key => key.startsWith(`${room}/`)).map(key => key.slice(room.length + 1))]) retryHistory(room, id);
     const waiting = Object.entries(records).filter(([, record]) => record.state === 'sending' && record.outcome);
     // One that this device could not keep is only on screen.
-    if (dialog?.open && shown?.mode === 'sending' && shown.room === room && !waiting.some(([id]) => id === shown.id)) waiting.push([shown.id, shown.record]);
+    if (shown?.mode === 'sending' && shown.room === room && !waiting.some(([id]) => id === shown.id)) waiting.push([shown.id, shown.record]);
     return Promise.all(waiting.map(([id, record]) => send(room, id, record)));
   }
 
@@ -300,8 +301,17 @@ export function createLearningFinish({
     dialog.addEventListener('input', onInput);
     dialog.addEventListener('click', onClick);
     dialog.addEventListener('submit', event => event.preventDefault());
-    dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    dialog.addEventListener('cancel', event => { event.preventDefault(); close(); place = shown && { at: document.activeElement, top: dialog.scrollTop }; });
+    dialog.addEventListener('close', comeBack);
     document.body.append(dialog);
+  }
+  /** A browser lets a page stop Escape (on a phone perhaps Back too) only once in a row; the next one closes the sheet whatever the owner
+   *  answered. Every close of our own clears `shown` first, so a sheet that still has something to show was not meant to close. */
+  function comeBack() {
+    if (!shown || dialog.open || !dialog.isConnected) return;
+    dialog.showModal();
+    (dialog.contains(place?.at) ? place.at : dialog.querySelector('h2')).focus({ preventScroll: true });
+    dialog.scrollTop = place?.top ?? 0;
   }
   function show(room, id, record) {
     build();
@@ -444,7 +454,7 @@ export function createLearningFinish({
         if (!isShown(room, id)) toast('This session was finished on another device. Your text is kept with the task.');
       }
     }
-    if (!dialog?.open || shown?.mode !== 'form' || shown.room !== room || !readSession(shown.id)?.outcome) return;
+    if (shown?.mode !== 'form' || shown.room !== room || !readSession(shown.id)?.outcome) return;
     const typed = collect(), same = sameOutcome(readSession(shown.id).outcome, buildOutcome(typed));
     shown.record = { ...typed, state: same ? 'open' : 'refused' };
     if (same) store.remove(room, shown.id);

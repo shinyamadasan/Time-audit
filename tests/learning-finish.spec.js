@@ -609,3 +609,131 @@ test('a Life history event that could not be saved can be tried again from the f
   await expect(sheet(page).getByRole('button', { name: 'Try again' })).toHaveCount(0);
   expect([(await ledgerOf(page)).filter(type => type === 'plan_step_completed').length, await stored(page, KEPT)]).toEqual([1, null]);
 });
+
+// ── round 3: a page can stop Escape only once in a row; the next one closes a dialog whatever the page does ──
+/** Escape without anything typed or pressed in between, as often as asked. */
+async function escapes(page, times, asked, message) {
+  for (let i = 1; i <= times; i++) {
+    await page.keyboard.press('Escape');
+    await expect.poll(() => asked.length, { message: `Escape ${i} asks once` }).toBe(i);
+    await page.waitForTimeout(200); // the browser's own close comes after the answer
+    await expect(sheet(page), `open after Escape ${i}`).toBeVisible();
+  }
+  expect(asked).toEqual(Array(times).fill(message));
+}
+/** The sheet is closed for good: it does not come back by itself. */
+async function staysClosed(page) {
+  await expect(sheet(page)).toBeHidden();
+  await page.waitForTimeout(500);
+  await expect(sheet(page)).toBeHidden();
+}
+const LOSE_FORM = 'This text cannot be kept on this device. Close and lose it?', LOSE_SENDING = 'This reflection is not recorded yet, and this device has no room to keep it. Close and lose it?';
+
+for (const { name, size } of [PC, PHONE]) test(`no room, Escape again and again in the form, ${name}: Cancel keeps the text, the caret and the place; OK closes`, async ({ page }) => {
+  const id = await typedWithoutRoom(page);
+  await page.setViewportSize(size);
+  const asked = questions(page), hard = sheet(page).getByLabel('What was hard?');
+  await hard.fill('nested parameters');
+  await hard.evaluate(box => box.setSelectionRange(3, 6));
+  await page.keyboard.press('Escape');
+  await expect.poll(() => asked.length).toBe(1);
+  const place = () => page.evaluate(() => { const at = document.activeElement; return [at.id, at.selectionStart, at.selectionEnd, Math.round(document.getElementById('learning-finish').scrollTop)]; });
+  const before = await place();
+  expect(before.slice(0, 3)).toEqual(['finish-hard', 3, 6]);
+  asked.length = 0;
+  await escapes(page, 4, asked, LOSE_FORM);
+  expect(await place()).toEqual(before);
+  await expect(proof(page, FIRST)).toHaveValue('Precious text');
+  await shot(page, `${name}-escape-again`);
+  await page.keyboard.type('X');
+  await expect(hard, 'typing goes on where it was').toHaveValue('nesX parameters');
+  const last = questions(page, true);
+  await page.keyboard.press('Escape');
+  await staysClosed(page);
+  expect(last).toEqual([LOSE_FORM]);
+  await press(page, id, 'Finish session');
+  await expect(proof(page, FIRST), 'the owner chose to lose it').toHaveValue('');
+});
+
+test('no room, Escape again and again while sending: Cancel keeps it open, and it is recorded when the connection is back', async ({ page }) => {
+  await typedWithoutRoom(page);
+  const asked = questions(page);
+  await page.evaluate(() => { const real = LearningSync.recordOutcome; LearningSync.recordOutcome = async () => ({ status: 'unavailable' }); window.__online = () => { LearningSync.recordOutcome = real; return LearningFinish.sendWaiting(); }; });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page).getByRole('status')).toContainText('so leave this open');
+  await sheet(page).getByRole('button', { name: 'Try again' }).focus();
+  await escapes(page, 4, asked, LOSE_SENDING);
+  await expect(sheet(page)).toContainText('Precious text');
+  await expect(sheet(page).getByRole('button', { name: 'Try again' })).toBeFocused();
+  await page.evaluate(() => window.__online());
+  await staysClosed(page);
+  expect([asked.length, (await sessionOf(page)).outcome.evidence, await stepsOf(page)]).toEqual([4, [`${FIRST}: Precious text`], [true, false]]);
+});
+
+test('no room, Escape again and again while sending: OK closes it for good, and nothing is recorded', async ({ page }) => {
+  await typedWithoutRoom(page);
+  const asked = questions(page);
+  await page.evaluate(() => { LearningSync.recordOutcome = async () => ({ status: 'unavailable' }); });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await expect(sheet(page).getByRole('status')).toContainText('so leave this open');
+  await escapes(page, 2, asked, LOSE_SENDING);
+  const last = questions(page, true);
+  await page.keyboard.press('Escape');
+  await staysClosed(page);
+  expect([last, (await sessionOf(page)).outcome ?? null, await stepsOf(page)]).toEqual([[LOSE_SENDING], null, [false, false]]);
+});
+
+test('no room and refused: Escape again and again keeps the text on screen; the answer may also arrive in between', async ({ page }) => {
+  await typedWithoutRoom(page);
+  const asked = questions(page);
+  await page.evaluate(() => { LearningSync.recordOutcome = () => new Promise(resolve => { window.__answer = resolve; }); });
+  await sheet(page).getByRole('button', { name: /^Done/ }).click();
+  await escapes(page, 1, asked, LOSE_SENDING);
+  // The second Escape closes the dialog; the account refuses in the moment before the sheet is back.
+  await page.evaluate(() => { const el = document.getElementById('learning-finish'); el.addEventListener('cancel', () => { window.__answer({ status: 'exists' }); }, { once: true }); });
+  await page.keyboard.press('Escape');
+  await expect(sheet(page).getByRole('heading', { name: 'Your text was not recorded' })).toBeVisible();
+  await expect(sheet(page)).toContainText('Precious text');
+  asked.length = 0;
+  await escapes(page, 3, asked, 'This device has no room to keep your text. Close and lose it?');
+  await expect(sheet(page)).toContainText('Precious text');
+  await expect(page.locator('#toast'), 'the sheet says it, not a message').not.toContainText('was not recorded');
+});
+
+for (const [way, leave] of [
+  ['Done', page => sheet(page).getByRole('button', { name: /^Done/ }).click()],
+  ['Continue', page => sheet(page).getByRole('button', { name: /^Continue/ }).click()],
+  ['Not now', async page => { questions(page, true); await sheet(page).getByRole('button', { name: 'Not now' }).click(); }],
+  ['an account change', page => page.evaluate(() => LearningFinish.reset())],
+]) test(`after Escapes answered with Cancel, ${way} closes the sheet once and for all`, async ({ page }) => {
+  await typedWithoutRoom(page);
+  await escapes(page, 3, questions(page), LOSE_FORM);
+  await leave(page);
+  await staysClosed(page);
+  expect((await sessionOf(page)).outcome?.evidence ?? null).toEqual(way === 'Done' || way === 'Continue' ? [`${FIRST}: Precious text`] : null);
+});
+
+test('with room, one Escape closes and keeps the text; the browser asking to close the sheet (as Back may) does the same as Escape', async ({ page }) => {
+  await openApp(page);
+  const id = await addItem(page);
+  await run(page, id, 5); await exitFocus(page);
+  await press(page, id, 'Finish session');
+  await proof(page, FIRST).fill('Precious text');
+  const asked = questions(page);
+  await page.keyboard.press('Escape');
+  await staysClosed(page);
+  await press(page, id, 'Finish session');
+  await expect(proof(page, FIRST)).toHaveValue('Precious text');
+  await page.evaluate(() => document.getElementById('learning-finish').requestClose());
+  await staysClosed(page);
+  await press(page, id, 'Finish session');
+  await noRoom(page);
+  await proof(page, FIRST).fill('Precious text 2');
+  for (let i = 1; i <= 3; i++) {
+    await page.evaluate(() => document.getElementById('learning-finish').requestClose());
+    await page.waitForTimeout(200);
+    await expect(proof(page, FIRST), `request ${i}`).toHaveValue('Precious text 2');
+    await expect(sheet(page)).toBeVisible();
+  }
+  expect(asked).toEqual(Array(3).fill(LOSE_FORM));
+});

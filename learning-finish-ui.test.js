@@ -143,7 +143,7 @@ test('an event that cannot be saved is tried again after a reload, without the t
   const left = d.store.get('uid_a', 'x');
   assert.deepEqual([d.steps()[0], d.events(), left.state, left.rows, d.finish.stateOf('x')], [true, [], 'history', [], null]);
   assert.doesNotMatch(JSON.stringify([...d.storage.map]), /"proof":"proof"/);
-  assert.match(d.said[0], /not in your Life history yet/);
+  assert.match(d.said[0], /not in your Life history yet\. The app tries again by itself\.$/);
   await d.boot().finish.sendWaiting();
   assert.equal(d.store.get('uid_a', 'x').state, 'history', 'still no room');
   d.storage.full = false;
@@ -155,6 +155,7 @@ test('no room at all for the event: it is tried again while the app stays open',
   const d = device(['recorded']); d.store.put('uid_a', 'x', waiting('done'));
   const set = d.storage.setItem.bind(d.storage); d.storage.setItem = (key, value) => { if (d.closed && !key.startsWith('ta3-learning-plans')) throw new Error('QuotaExceededError'); set(key, value); };
   d.closed = true; await d.finish.sendWaiting(); assert.deepEqual([d.steps()[0], d.events()], [true, []]);
+  assert.match(d.said[0], /not in your Life history yet\. This device has no room to remember that, so leave the app open\.$/, 'a restart would lose it, so no promise');
   d.closed = false; await d.finish.sendWaiting(); assert.deepEqual(d.events(), [['plan_step_completed', 's1', 1]]);
 });
 
@@ -168,6 +169,18 @@ test('a crash between the tick and its event: the next start writes it; for a ti
   const d = device(['recorded']); d.store.put('uid_a', 'x', waiting('done')); d.storage.full = historyFull; await d.finish.sendWaiting();
   d.plans.savePlan(reopenStep(d.plans.getPlan('p'), 's1')); d.storage.full = false; await d.finish.sendWaiting();
   assert.deepEqual([d.events(), d.store.get('uid_a', 'x')], [[], null]);
+});
+
+test('the app stops right after the tick is saved: the time of the tick was kept before it, so the next start writes the event once', async () => {
+  const d = device(['recorded', 'recorded']), { savePlan } = d.plans; d.store.put('uid_a', 'x', waiting('done'));
+  let keptFirst = null;
+  d.plans.savePlan = plan => { keptFirst = d.store.get('uid_a', 'x').tickedAt; savePlan.call(d.plans, plan); throw new Error('stopped here'); };
+  await d.finish.sendWaiting();
+  assert.deepEqual([d.steps()[0], d.events()], [true, []]);
+  assert.equal(keptFirst, d.plans.getPlan('p').phases[0].lessons[0].steps[0].completedAt);
+  d.plans.savePlan = savePlan;
+  await d.boot().finish.sendWaiting(); await d.finish.sendWaiting();
+  assert.deepEqual([d.events(), d.store.get('uid_a', 'x')], [[['plan_step_completed', 's1', 1]], null]);
 });
 
 test('an event left over while the switch is on is dropped when it is switched off', async () => {
