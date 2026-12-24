@@ -28,6 +28,7 @@ const MAX_TIMELINE_ITEMS = 150; // bounded — a pathological day must not disto
 // explicitly opted in (settings.partnerShareDailyTasks). Bounded like the timeline.
 const MAX_DAILY_TASKS = 100;
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUS_LABELS = new Set(['Done', 'In progress', 'Logged', 'Not started']);
 const KIND_VALUES = new Set(['actual', 'observed', 'template', 'gap']);
 const EVIDENCE_LABELS = new Set(['TIMER', 'OBSERVED']);
@@ -98,6 +99,17 @@ function buildDailyTasks(items) {
 }
 
 /**
+ * TASK-105: the immediately previous day's list ({ dateKey, tasks }), or null. Each task has the four plan fields only (id,
+ * title, done, when): what was in progress yesterday is not progress now. `tasks` is never empty: no list, no field.
+ */
+function buildPreviousDay(dateKey, items, todayKey) {
+  if (typeof dateKey !== 'string' || !DATE_RE.test(dateKey) || !DATE_RE.test(todayKey)
+    || Date.parse(todayKey) - Date.parse(dateKey) !== 86_400_000) return null;
+  const tasks = (buildDailyTasks(items) || []).map(({ statusLabel: _progress, ...task }) => task);
+  return tasks.length ? { dateKey, tasks } : null;
+}
+
+/**
  * One Timeline row, display-ready and allowlisted. Mirrors canonical Timeline
  * item kinds exactly — actual / observed / template / gap — and never invents
  * a second Timeline algorithm: the caller is expected to have already
@@ -140,9 +152,11 @@ function buildTimeline(items) {
  * field by field, never by spreading an existing internal object. Anything
  * not explicitly read here cannot leak. Returns null when the minimum
  * required shape (a publisher today dateKey) is missing, so a broken build
- * can never publish a half-formed projection.
+ * can never publish a half-formed projection. `previousDay` ({ dateKey, items },
+ * TASK-105) is sent only beside a shared list that is still empty; the caller
+ * passes it only before noon.
  */
-export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelineItems, tomorrowDateKey, tomorrowPriorities, dailyTasks } = {}) {
+export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelineItems, tomorrowDateKey, tomorrowPriorities, dailyTasks, previousDay } = {}) {
   if (typeof dateKey !== 'string' || !dateKey) return null;
   const deepMin = Number.isFinite(soFar && soFar.deepMin) ? Math.max(0, Math.trunc(soFar.deepMin)) : 0;
   const wasteMin = Number.isFinite(soFar && soFar.wasteMin) ? Math.max(0, Math.trunc(soFar.wasteMin)) : 0;
@@ -163,6 +177,8 @@ export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelin
   // is what distinguishes "shared, nothing planned" from "not shared".
   const daily = buildDailyTasks(dailyTasks);
   if (daily) { out.today.dailyTasksShared = true; if (daily.length) out.today.dailyTasks = daily; }
+  const previous = daily && !daily.length && previousDay ? buildPreviousDay(previousDay.dateKey, previousDay.items, dateKey) : null;
+  if (previous) out.previousDay = previous;
   return out;
 }
 
@@ -211,6 +227,9 @@ export function validatePartnerViewProjection(value) {
   if (today.dailyTasksShared === true) {
     out.today.dailyTasksShared = true;
     out.today.dailyTasks = buildDailyTasks(today.dailyTasks == null ? [] : today.dailyTasks) || [];
+    const previous = value.previousDay && typeof value.previousDay === 'object'
+      ? buildPreviousDay(value.previousDay.dateKey, value.previousDay.tasks, today.dateKey) : null;
+    if (previous) out.previousDay = previous; // read only by the household partner card (HouseholdMyDayModel.partner)
   }
   return out;
 }

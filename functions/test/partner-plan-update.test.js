@@ -12,6 +12,9 @@ import { appPublishedAt, MAX_ATTEMPTS, refreshPartnerPlanUpdate, refreshPartnerP
 import { createUserScopedRtdb, withRequestTokenScope } from '../src/user-scoped-rtdb.js';
 import { isPlanUpdateCurrent, validatePartnerPlanUpdate } from '../shared/partner-plan-update-model.js';
 import { addCalendarDays, localPlanDate } from '../shared/plan-tomorrow-model.js';
+import { legacyBoundaryRevision, operationalDayContaining, operationalDayId } from '../shared/personal-day-boundary-model.js';
+import { encodeRevisionForWire } from '../shared/personal-day-boundary-wire.js';
+import { physicalTargetKey } from '../shared/plan-item-origin.js';
 import { createActionApiHandler } from '../src/action-api.js';
 import { createNonceStore } from '../src/nonce-store.js';
 import { createReceiptStore } from '../src/receipts.js';
@@ -242,6 +245,116 @@ test('a malformed or unsupported account is never guessed: no timezone or no dom
   await assert.rejects(refreshPartnerPlanUpdate(ME, { domain: noZone, now: () => NOW_MS }), error => error instanceof ApiError);
   assert.equal(noZone.writes, 0);
   assert.equal(await refreshPartnerPlanUpdate(ME, { domain: { readRoomCollection: async () => null }, now: () => NOW_MS }), 'unsupported');
+});
+
+// ── TASK-105: an AI plan command on a still-empty new day keeps the previous day's list, from the same plan reads ──
+const EARLY = Date.parse(`${TODAY}T02:00:00+08:00`), NOON = Date.parse(`${TODAY}T12:00:00+08:00`);
+const YESTERDAY = addCalendarDays(TODAY, -1);
+const lastNight = [{ id: 'y1', task: 'Buy groceries', when: '17:00', done: false }, { id: 'y2', task: 'Book the vet', done: true },
+  { id: 'y3', task: 'Deleted one', done: false, deleted: true }];
+const LAST_NIGHT_ROWS = [{ id: 'y1', title: 'Buy groceries', done: false, when: '17:00' }, { id: 'y2', title: 'Book the vet', done: true }];
+/** Her app published yesterday evening; after midnight the new day is empty. */
+const emptyNight = ({ room = {}, ...rest } = {}) => partnerDomain({ room: { plans: { [YESTERDAY]: { items: structuredClone(lastNight) } }, ...room },
+  shared: appPublish({ updatedAt: EARLY - 6 * 3600_000, dateKey: YESTERDAY, dailyTasks: LAST_NIGHT_ROWS }), ...rest });
+const refreshAt = (domain, now) => refreshPartnerPlanUpdate(ME, { domain, now: () => now });
+
+test('TASK-105: before noon an empty new day carries the previous list (fields as today, tombstones out); ticking one off by AI shows it Done', async () => {
+  const domain = emptyNight();
+  assert.equal(await refreshAt(domain, EARLY), 'written');
+  assert.deepEqual(domain.shared.planUpdate, { schemaVersion: 1, timezone: ZONE, dateKey: TODAY, updatedAt: EARLY, basedOn: EARLY - 6 * 3600_000,
+    dailyTasksShared: true, previousDay: { dateKey: YESTERDAY, tasks: LAST_NIGHT_ROWS } });
+  assert.equal(await refreshAt(domain, EARLY + 1000), 'unchanged', 'no second write for the same plan');
+  domain.room.plans[YESTERDAY].items[0].done = true;
+  assert.equal(await refreshAt(domain, EARLY + 2000), 'written');
+  assert.deepEqual(domain.shared.planUpdate.previousDay.tasks.map(t => t.done), [true, true]);
+  assert.equal(domain.writes, 2);
+});
+
+test('TASK-105: the first new-day task drops the previous list; empty again before noon brings it back; from noon it is not sent', async () => {
+  const domain = emptyNight();
+  domain.room.plans[TODAY] = { items: [{ id: 'n1', task: 'New task', done: false }] };
+  assert.equal(await refreshAt(domain, EARLY), 'written');
+  assert.deepEqual([domain.shared.planUpdate.tasks.map(t => t.id), domain.shared.planUpdate.previousDay], [['n1'], undefined]);
+  domain.room.plans[TODAY].items[0].deleted = true;
+  assert.equal(await refreshAt(domain, NOON - 1000), 'written');
+  assert.deepEqual([domain.shared.planUpdate.tasks, domain.shared.planUpdate.previousDay.tasks], [undefined, LAST_NIGHT_ROWS]);
+  assert.equal(await refreshAt(domain, NOON), 'written');
+  assert.ok(!('previousDay' in domain.shared.planUpdate), 'the next command from noon on removes it');
+});
+
+test('TASK-105: over the app\'s own empty new day: the same previous list writes nothing, a changed one does, an older app gets one', async () => {
+  const app = previousDay => { const node = appPublish({ updatedAt: EARLY - 1000, dateKey: TODAY, dailyTasks: [] }); if (previousDay) node.partnerView.previousDay = previousDay; return node; };
+  const same = emptyNight({ shared: app({ dateKey: YESTERDAY, tasks: LAST_NIGHT_ROWS }) });
+  assert.equal(await refreshAt(same, EARLY), 'unchanged');
+  assert.equal(await refreshAt(same, NOON + 1000), 'unchanged', 'a leftover from the morning is harmless and costs no write');
+  same.room.plans[YESTERDAY].items[0].done = true;
+  assert.equal(await refreshAt(same, EARLY + 1000), 'written', 'yesterday\'s task ticked off by AI');
+  same.room.plans[YESTERDAY].items[0].done = false;
+  assert.equal(await refreshAt(same, EARLY + 2000), 'cleared', 'back to what the app shows');
+  assert.equal(same.writes, 2);
+  const older = emptyNight({ shared: app() });
+  assert.equal(await refreshAt(older, EARLY), 'written');
+  assert.deepEqual(older.shared.planUpdate.previousDay.tasks, LAST_NIGHT_ROWS);
+  const { planUpdate: _update, ...kept } = older.shared;
+  assert.deepEqual(kept, app(), 'the app\'s keys are written back as read');
+});
+
+test('TASK-105: sharing off sends no previous list, and turning it off removes one already sent', async () => {
+  const off = emptyNight({ sharing: false });
+  assert.equal(await refreshAt(off, EARLY), 'not-shared');
+  assert.equal(off.writes, 0);
+  const turnedOff = emptyNight();
+  await refreshAt(turnedOff, EARLY);
+  turnedOff.room.settings.partnerShareDailyTasks = false;
+  assert.equal(await refreshAt(turnedOff, EARLY + 1000), 'cleared');
+  assert.equal(turnedOff.shared.planUpdate, undefined);
+});
+
+test('TASK-105: the previous list costs no extra read, and one that cannot be read never holds back today', async () => {
+  const domain = emptyNight();
+  const reads = [];
+  const read = domain.readRoomCollection;
+  domain.readRoomCollection = async (identity, name) => { reads.push(name); return read(identity, name); };
+  await refreshAt(domain, EARLY);
+  assert.equal(reads.length, new Set(reads).size, 'each collection is still read once');
+  assert.equal(reads.length, 9);
+  // Yesterday's calendar record names an unusable timezone: only that day's read fails.
+  const broken = emptyNight({ room: { plans: {}, calendarPlanAuthority: { [FACT.id]: FACT },
+    calendarPlans: { [`cal1:${YESTERDAY}`]: { createdAt: 1, updatedAt: 1, timezone: 'Mars/Base', items: [{ id: 'y1', task: 'X', done: false }] } } } });
+  assert.equal(await refreshAt(broken, EARLY), 'written');
+  assert.deepEqual([broken.shared.planUpdate.dateKey, broken.shared.planUpdate.tasks, broken.shared.planUpdate.previousDay], [TODAY, undefined, undefined]);
+});
+
+test('TASK-105: a moved item is listed only where it is now, on a calendar-plan account', async () => {
+  const item = (id, extra = {}) => ({ id, task: `Task ${id}`, done: false, kind: 'task', ...extra });
+  const days = { from: `cal1:${YESTERDAY}`, to: `cal1:${TOMORROW}` };
+  const relocationRevision = { schemaVersion: 1, sequence: 1, fromDayId: days.from, toDayId: days.to, updatedBy: 'phone' };
+  const domain = emptyNight({ room: { plans: {}, calendarPlanAuthority: { [FACT.id]: FACT }, calendarPlans: {
+    [days.from]: { createdAt: 1, updatedAt: 1, timezone: ZONE, items: [item('stay'), item('moved', { deleted: true, movedToDayId: days.to, relocationRevision })] },
+    [days.to]: { createdAt: 1, updatedAt: 1, timezone: ZONE, items: [item('moved', { carriedFromDayId: days.from, relocationRevision })] } } } });
+  assert.equal(await refreshAt(domain, EARLY), 'written');
+  assert.deepEqual(domain.shared.planUpdate.previousDay.tasks.map(t => t.id), ['stay']);
+});
+
+test('TASK-105: a personal-day boundary: last night\'s plan is the day that contains yesterday\'s noon, unless it is still running', async () => {
+  const boundary = time => {
+    const effectiveFromInstant = Date.parse(`${addCalendarDays(TODAY, -9)}T${time}:00+08:00`);
+    return { history: [legacyBoundaryRevision(ZONE), { id: 'rev-1', boundaryTime: time, timezone: ZONE, effectiveFromInstant }] };
+  };
+  for (const [time, startDate, hour, kept] of [
+    ['05:00', YESTERDAY, '06:00', true], // her day began at 05:00: the one before it is last night's
+    ['05:00', YESTERDAY, '02:00', false], // at 02:00 that day is still running and empty: nothing older is shown in its place
+    ['18:00', addCalendarDays(YESTERDAY, -1), '02:00', true], // the day until 18:00 yesterday was yesterday's plan
+  ]) {
+    const { history } = boundary(time);
+    const id = operationalDayId(operationalDayContaining(Date.parse(`${YESTERDAY}T12:00:00+08:00`), history));
+    assert.ok(id.includes(startDate), `${id} starts on ${startDate}`);
+    const operationalPlans = kept ? { [physicalTargetKey('operational', id)]: { id, updatedAt: 1, items: [{ id: 'op1', task: 'Night plan', done: false }] } } : {};
+    const domain = emptyNight({ room: { plans: {}, dayBoundaryRevisions: Object.fromEntries(history.map(r => [r.id, encodeRevisionForWire(r)])), operationalPlans } });
+    assert.equal(await refreshAt(domain, Date.parse(`${TODAY}T${hour}:00+08:00`)), 'written', `${time} at ${hour}`);
+    assert.deepEqual(domain.shared.planUpdate.previousDay, kept ? { dateKey: YESTERDAY, tasks: [{ id: 'op1', title: 'Night plan', done: false }] }
+      : { dateKey: YESTERDAY }, `${time} at ${hour}`);
+  }
 });
 
 // ── user-scoped transport: the caller's own top-level nodes only ──

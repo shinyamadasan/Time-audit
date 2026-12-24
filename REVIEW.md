@@ -3516,3 +3516,52 @@ Desktop Chrome or Edge, the installed extension, macOS, real idle, lock, sleep a
 
 **Gate: `approved`, held for the owner.** Logged time is red zone. After the merge the installed extension must be updated as SETUP.md describes. Sending stays off; what to do about
 waiting entries is still an owner decision (round 1). Nothing was merged or deployed.
+
+## TASK-105 review — APPROVED WITH NITS (2026-12-23, head c719fae, code 2d59e5a)
+
+Reviewer: independent Claude session (claude2; built by claude1). Base main 3f0160b. Evidence: D:/ChronaSenseQualificationEvidence/20261224-review-105/.
+**No must-fix.** Emulators and fake accounts only.
+
+### What works when
+- **After the web release alone:** last night's plan stays on the card when she opens, reloads or reconnects her app or logs time after midnight with nothing planned. Her first task
+  replaces it, an emptied day brings it back until noon. Her app must have loaded the new version for it to send the list, and the viewer's app must have it to show the list.
+- **Only after a separately approved Function deploy:** the same protection when AI changes a plan while her app is closed. Production has no such Function today, so there AI commands do not touch the
+  shared data: they neither erase the kept plan nor show a plan made by AI until her app publishes.
+- **Not at all, also after that deploy:** ticking off yesterday's task by AI. See nit 1.
+
+### Runs (Windows, c719fae)
+- `npm test` commands: 3,110 tests, 3,109 passed, 1 skipped, 0 failed. Lint 0 errors. www/, functions/shared and rules checks match. Pins recomputed: all three equal ci.yml. Hosted CI 51522064465 is 16/16 (orchestrator).
+- New browser spec 11/11 here, 0/11 with the product files of 3f0160b. Unit files on the old code: 2 fail, one file does not load (missing export), 5 of the 7 Function cases fail.
+- Neighbours: after-midnight and wife-shared 18/18; partner-view, its phone spec and pair-accountability 23/23; household-my-day with the Meal Prep emulators 21/21; plan-update, nudge and rules emulator tests 111/111.
+- No old assertion changed: the only removed test line is an import. 13 deliberate faults: 11 caught; the other two do not change what the code does in any state it can reach.
+
+### Checked against behaviour
+- **Whole night, two accounts, real Action API with signed commands:** evening plan with a moved, a deleted, a finished and an AI-made (fenced) task; midnight; logged time; AI edit with her app open and closed; first
+  task by AI, then deleted; app reopened. At each step the card equalled what her own app holds for Wednesday. The Function agreed with her app and wrote nothing.
+- **Every version mix:** about 90,000 random cases (old and new app, viewer and Function, no Function, 11 timezones, three years) against rules I wrote from the task: 0 differences. Real old and new pages
+  side by side: no page error, and the old viewer still says "Nothing planned for their current day". The old Function beside the new app writes nothing.
+- **Privacy:** sharing off, she relinks to someone else, viewer unlinks, relinks, signs out or switches account, node deleted; each with the viewer on today and on a past day: no task text in the document (attributes included),
+  localStorage, sessionStorage or IndexedDB. Wrong dates, wrong types, HTML in a title, extra fields and 400 rows: refused, shown as text, dropped, and cut to 100.
+- **Publishing:** 8 rounds of forced renders and Function refreshes: no write. Function: still 9 reads and one conditional write; about 1 ms more with two years of plans.
+- **Days:** `dayAtNoon()` equals the app's rule in 6,000 random cases (boundaries 03:00 to 22:00, changed boundaries, calendar cut-over, 7 timezones). Editing plan-read.js outside the file list is justified:
+  `dayTarget()` returns nothing for a boundary after noon. New York's 23-hour day with the viewer in Manila, a tab asleep over midnight, noon on an open page, and the days after: right.
+- **Nobody else reads it:** one reader, the partner card. The other surfaces do not change.
+- **Rendered:** PC, 360x740, 360x480, 640x360, each at 100% and 200% text: nothing cut off, no sideways scroll. The one control works by keyboard with a visible outline and is 44 px high.
+- **Script order:** right. A page that can build the partner view already has the plan-update model.
+
+### The builder's points
+- Sent only beside an empty day: agreed, it shares less. Yesterday unreadable: agreed, today must not wait for it; it needs a damaged record, and her next app publish repairs the card.
+- After unlinking, the old content stays in the shared data and only the rules block it: same as today's list before this task. Accepted here.
+- "Hasn't shared a plan for Thursday yet" after a removed first task: acceptable. "Has no plan for Thursday yet" would be exact.
+
+### Nits (optional, not blocking)
+1. **AI cannot tick off yesterday's task.** The real Action API refuses it (409 `PAST_TARGET_IMMUTABLE`), as on main; also edit and delete. The spec shows it by writing "done" into the database. The code is right if that record
+   changes another way, but that acceptance line does not happen in real use. The TASK-104 review said the opposite, from in-memory data. Correct DECISIONS #74 and the task text.
+2. **Turning sharing on in the morning also shares yesterday's list**, written while sharing was off, if today is still empty and it is before noon. A newly linked partner can see it too. The task allows it and the
+   setting says "full daily task list", but the owner should know. A sentence in Settings would be enough.
+3. DECISIONS #74 says a day with a task never carries the list. When AI adds the first task, the Function writes the app's part back as read, so the earlier list stays in the data, not shown, until her app publishes.
+
+### Not verified
+Real phones, real accounts, production data, the deployed Function and its timing, Safari, Firefox, a screen reader. Logged time was a retro entry, not a full Stop. The other wider specs ran only in hosted CI.
+
+**Gate: `approved`, held for the owner** (partner-shared data). The Function deploy needs its own approval. Nothing was merged or deployed.

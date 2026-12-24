@@ -29,9 +29,13 @@
 // still loads every day's plan collections: an item's relocation is canonical across days (a stale-plan recovery
 // rewrites only the chosen day), so a single-day read could show an item the app hides.
 //
+// TASK-105: while the current day is still empty, and only before noon in the account's timezone, the update also carries
+// the immediately previous day's list (`previousDay`), so a command on an empty new day does not erase last night's plan
+// from the partner's card. It comes from the same loaded plan records: no extra database read.
+//
 // Best-effort by design: the plan command's own result is decided before this runs and never depends on it.
 
-import { buildPartnerPlanUpdate, partnerViewAlreadyShows, samePlanUpdateContent, validatePartnerPlanUpdate }
+import { buildPartnerPlanUpdate, keptPreviousDateKey, partnerViewAlreadyShows, samePlanUpdateContent, validatePartnerPlanUpdate }
   from '../shared/partner-plan-update-model.js';
 import { createPlanRead } from './plan-read.js';
 
@@ -54,6 +58,17 @@ export function appPublishedAt(node) {
 
 /** The plan command kinds after which the refresh runs (every Action API plan write). */
 export const PLAN_REFRESH_KINDS = Object.freeze(['plan_create', 'plan_set_completion', 'plan_edit', 'plan_move', 'plan_delete']);
+
+/** TASK-105: the previous day's active items, from the records `planRead` already loaded. Nothing left there, or that day
+ *  still running (a personal day that ends after midnight), is an empty list. Null = not kept now, or not readable: the
+ *  current day's refresh never waits for, or fails with, yesterday's record. */
+async function previousDayFor(planRead, current, nowMs) {
+  const dateKey = current.items.length ? null : keptPreviousDateKey(nowMs, planRead.timezone);
+  const target = dateKey && planRead.dayAtNoon(dateKey);
+  if (!target) return null;
+  if (target.store === current.target.store && target.id === current.target.id) return { dateKey, items: [] };
+  try { return { dateKey, items: (await planRead.read(target, { recordOrder: true })).items }; } catch { return null; }
+}
 
 /** One attempt's plan reads, all started at once (memoized: each collection is read once, `settings` reused). */
 function prefetchedRoom(domain, identity, settingsRead) {
@@ -95,6 +110,7 @@ export async function refreshPartnerPlanUpdate(identity, { domain, now = Date.no
         timezone: planRead.timezone, // the account timezone the app publishes as `publisher.timezone`
         dateKey: planRead.today, // localPlanDate(now, timezone): the app's getDateInTZ(Date.now(), settings.timezone)
         updatedAt: nowMs, basedOn, dailyTasksShared, items: current.items,
+        previousDay: await previousDayFor(planRead, current, nowMs),
       });
       if (!update) return 'unchanged'; // a shape the model refuses is never written, nor guessed into a removal
     }

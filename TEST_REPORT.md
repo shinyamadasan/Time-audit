@@ -6477,3 +6477,22 @@ evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/round2/
   because the TASK-102 reflection sheet opens over the Break when a learning run ends (intended). Both task branches passed alone.
 - Test-only change: these cases first check that the sheet opens, close it with "Not now", check that the keyboard is back in Focus, then run every
   original check unchanged. 5 of 5 pass locally. No app file changed; web, bundle and rules pins are the same.
+
+## TASK-105 · 2026-12-23 · An empty new day keeps last night's plan (tested by Claude, claude1, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local (Windows, 2d59e5a):
+- Fail before, pass after, new tests on the old code (94d3872): browser spec 11 of 11 fail; partner-view-model 2 of 2; the partner-plan-update-model
+  file does not load (missing export); Function 5 of 7 (the other two are guards that hold on both). Now all pass.
+- `npm test` commands: 3,110 tests, 3,109 passed, 1 skipped, 0 failed. Lint 0 errors. www/, functions/shared and rules checks match.
+- Browser spec: the partner's real app, real rules and the real Function code against the emulator, fixed clocks. Open, reload, reconnect, logged-time
+  change, AI edit, AI tick-off (row shows Done), first task by app and by AI, empty again, noon on an untouched page, sharing off, unlinked;
+  dated, calendar and 05:00-boundary plans.
+- Neighbours: partner-plan-after-midnight 12/12; partner-view, its mobile navigation and wife-shared pass; household-my-day with the Meal Prep
+  emulators (not in hosted CI) 21/21; partner-plan-update and nudge-rules emulator tests 16/16.
+- Version mixes, one-off probes: an old viewer with the new fields shows "Nothing planned for their current day", as today, no page error. An old
+  Function beside a new app is harmless.
+UI quick checks and rendered check, PC and 360 px, 100% and 200% text: pass (screenshots looked at by the builder). Existing styles only.
+failures met: pair-accountability F2 timed out once on page load (30 s) with four browser jobs running; then 3 of 3 on the branch and on the base.
+  household-my-day setup timed out once while the Meal Prep emulators started; 21/21 once they were up.
+untested: real phones, real accounts, production data, the deployed Function and its timing, Safari and Firefox, a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task105/BUILD_EVIDENCE.md

@@ -5649,6 +5649,48 @@ constraints:
   - Privacy: no new data is published, stored or cached on the viewer's device. No rules, Function or Worker change.
   - Gate `approved`, owner merge.
 
+### TASK-105 - An empty new day does not erase the partner's plan from the night before
+status: approved
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-105 (owner approved 2026-12-24 UTC). Building is approved; merge and Function deploy are not.
+priority: P1
+depends-on: TASK-104 (must be on main before the build starts)
+context:
+  TASK-104 keeps last night's plan on the partner card until a new-day plan arrives or noon. Its review showed the plan is usually
+  lost sooner. After the publisher's midnight, with nothing planned yet, these replace it with an empty day:
+  1. publishSharedAccountability() (storage.js) .set()s the whole `/shared` node on app open, reload, reconnect or a logged-time change;
+  2. any AI plan command: functions/src/partner-plan-update.js writes an empty planUpdate for the new day over the old one.
+  This changes one TASK-104 rule on the owner's decision: an EMPTY new-day plan no longer replaces the kept plan.
+files:
+  storage.js and index.html (publisher, see CODEMAP); partner-view-model.js; household-my-day-model.js; household-my-day.js;
+  partner-plan-update-model.js and its functions/shared mirror; functions/src/partner-plan-update.js; www/ copies; tests; ci.yml pins
+  and counts; DECISIONS.md; CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (status).
+objective:
+  Until noon, the card keeps last night's labelled plan until the new day has at least one task, whatever the publisher's app or AI does.
+approach (confirm before building; report a better one instead of widening scope):
+  The publisher sends the previous day's list beside today's, read from its own authoritative plan, never copied back from `/shared`.
+  The app and the Function each add it as a separate, clearly named optional field. The viewer uses it only when today's list is empty.
+acceptance:
+  - [ ] After the publisher's midnight with an empty new day, each of these keeps the kept plan: app open, reload, reconnect, a
+        logged-time change, an AI edit, and ticking off yesterday's task by AI (the row then shows Done).
+  - [ ] The first new-day task, from the app or AI, replaces it at once. The day being empty again before noon brings it back.
+  - [ ] Only the immediately previous day, only until noon in the publisher's timezone. It is never `ready` and never reads as today's.
+        The wording stays true when the publisher has opened the app and planned nothing.
+  - [ ] The previous list is sent only while daily task sharing is on, and only before noon. Turning sharing off or unlinking removes it
+        at the next publish and hides it on the viewer. It carries the same fields as today's list (id, title, when, done), nothing more.
+  - [ ] Works in every mix: old or new publisher app, old or new viewer, Function deployed or not. An older viewer shows what it shows
+        today, with no error. Without the new Function, the app cases still work.
+  - [ ] Personal-day boundaries, moved and deleted items, DST and different timezones follow the same plan reads the app uses today.
+  - [ ] No extra write loops: the publish stays deduplicated, no timer publishes, and the Function stays inside its time budget.
+  - [ ] No other card, total, recommendation or household decision reads the previous list.
+  - [ ] PC and 360 px, 200% text, screenshots; tests fail before and pass after; npm test; functions/shared parity; pins; CI 16/16.
+constraints:
+  - No Firebase rules change expected. If one is needed, stop and report. No Worker change. No deploy.
+  - No change to entries, plans or timer state: only the shared projection.
+  - Small extra: empty the hidden partner card after sign-out or withdrawn sharing (TASK-104 review nit 1), with a test.
+  - Record the changed rule as a new DECISIONS entry that supersedes that part of the TASK-104 one.
+  - Gate `approved`, owner merge. The Function part goes live only with a separately approved Function deploy.
+
 ### TASK-101 - Focus and My Day controls stay visible and reachable by keyboard
 status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
