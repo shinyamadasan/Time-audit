@@ -42,7 +42,7 @@
 .household-badge{display:inline-block;font:12px/1.4 var(--ui);color:var(--muted);margin:4px 0}
 .household-disconnect{margin-top:8px}
 /* TASK-107 card: rem sizes (DESIGN.md), so the reader's text size counts. The first two lines repeat the shared px sizes for this card only. */
-.household-numbers h2{font-size:1.125rem}
+#household-numbers h2{font-size:1rem}
 .household-numbers :is(.household-note,.household-item-meta,.household-rest>summary){font-size:.8125rem}
 .household-numbers-name{font:700 .9375rem/1.4 var(--ui);margin:0}
 .household-numbers{overflow-wrap:anywhere}
