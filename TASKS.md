@@ -5860,6 +5860,19 @@ constraints:
   - Derive from existing data first. A new stored or shared field needs a DECISIONS entry. No rules, Function or Worker deploy without separate approval.
   - Gate `approved`, held for the owner.
 
+### TASK-111 - A task moved to tomorrow and then back to today disappears from both days
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-111 (bug found in the TASK-107 review, confirmed on main 9b61183; bug fixes are allowed in the freeze; held for merge approval)
+priority: P1
+depends-on: TASK-107 (same file, plan-authority.js)
+context: rescheduleStaleItem: move an unfinished task to tomorrow, then change it to today. The app reports success, but the task is in neither
+  day and returns to Unfinished. Nothing is lost. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107/.
+acceptance:
+  - [ ] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
+  - [ ] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
+constraints: relocation order rules in plan-item-relocation.js and the server's move rules stay compatible. Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

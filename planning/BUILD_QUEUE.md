@@ -54,6 +54,10 @@
 - source: approved reviews of 2026-12-23; approved 2026-12-24 UTC (owner, bug fixes only after the release; held for merge approval)
 - build: → TASK-106
 
+### BQ-111 — A task moved to tomorrow and back to today disappears from both days
+- source: TASK-107 review 2026-12-24, confirmed on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-111
+
 ### BQ-107 — Planning streak and action percentage for both people
 - source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold
 - build: → TASK-107
