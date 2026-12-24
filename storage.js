@@ -2576,7 +2576,7 @@ function updateSyncUI() {
   if (deviceEntries.length > 0) {
     devicesEl.innerHTML =
       `<div style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:4px;margin-top:8px">Connected devices</div>` +
-      deviceEntries.map(([id,d])=>`<div class="sync-device-row"><div class="sync-device-dot"></div>${d.name||'Device'} ${id===syncedDeviceId?'<span style="color:var(--deep)">(this device)</span>':''}</div>`).join('');
+      deviceEntries.map(([id,d])=>`<div class="sync-device-row"><div class="sync-device-dot"></div>${tabEsc(d.name||'Device')} ${id===syncedDeviceId?'<span style="color:var(--deep)">(this device)</span>':''}</div>`).join('');
   } else { devicesEl.innerHTML = ''; }
   renderSyncEventLog();
 }

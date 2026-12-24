@@ -126,8 +126,10 @@ for (const [kind, text] of Object.entries({ hostile: HOSTILE, quoted: QUOTED, or
     for (const [id, content] of Object.entries(shown)) expect(content, id).toContain(text);
     expect(await page.evaluate(() => [...document.querySelectorAll('#day-bar [title]')].map(el => el.title).filter(t => t !== 'Untracked'))).toEqual([text, text, text, text]);
     // The suggestion still carries the exact text into the field.
-    await page.evaluate(() => document.querySelector('#retro-suggestions .hero-sug-item').dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
-    expect(await page.locator('#retro-activity').inputValue()).toBe(text);
+    expect(await page.evaluate(() => {
+      document.querySelector('#retro-suggestions .hero-sug-item').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      return document.getElementById('retro-activity').value; // read at once: a later redraw of My Day may empty the field
+    })).toBe(text);
     await untouched(page);
   });
 }
