@@ -204,8 +204,8 @@ env:
   # TASK-098, status notice (6c76a3b): index.html only, root and www/. Was web 2a617abb..., bundle f50e51d6... at 95af14a.
   # TASK-098 round 2 (d4d7ebf): index.html only, root and www/. Was web 207bdedf..., bundle 94dac3bd... at 6c76a3b.
   # TASK-101 (2a7cb8c): index.html and focus-mode.js (+ ?v= 20261223-task101), root and www/. Was web fec210d1..., bundle d4892416... at 1f325a1.
-  RELEASE_WEB_TREE: 34c675da84c164b6b7556a24b6786193d18fc72a912aac31e5ba18304cd26a5e
-  RELEASE_BUNDLE_TREE: f183184b90f06c2ebc80aba333568f66d2a5fd74baa96fab3b85e4891e3d0f4b
+  RELEASE_WEB_TREE: 57d44201d94ed638d1075a851e80bfef524eca52cb6036354ca312bda383446f
+  RELEASE_BUNDLE_TREE: e760a748b7658a477cfe4a7b46a88215c933e068463774f9b7dfc8b589dff0bd
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

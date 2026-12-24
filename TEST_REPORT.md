@@ -6322,10 +6322,12 @@ Where the keyboard is after Focus closed:
 | the run ends after a reload, no Exit | closed Focus, 5 of 8 Tab presses inside it | My Day, 0 |
 | Plan tomorrow or a dialog closed after the run ended | closed Focus, on Exit | My Day |
 | Hide after a reload; Exit with the agenda open | My Day | My Day |
-- New spec: 76 of 76. The same spec with the index.html and focus-mode.js of 2007852: 42 fail, 34 pass.
+- New spec: 76 of 76. The same spec with the index.html and focus-mode.js of 2007852: 40 to 42 fail. Two ("regular run by keyboard" and
+  "a run on another device") fail there only when the machine is fast enough to press Tab within the 150 ms in which hidden buttons stayed reachable.
 - Closing paths covered: Hide and Exit by keyboard and mouse after a reload, Exit with the agenda closed, in the Break, before any Start; the end of a run after
   a reload, here and on another device; Plan tomorrow, a dialog, a dialog removed by a script, log past and crash recovery closed after the end. Each checks that
-  the control is really shown and sensible, that no Focus control takes the keyboard, and 12 Tab and 12 Shift+Tab presses. A reload with Exit also presses Enter.
+  the control is really shown and sensible, that no Focus control takes the keyboard, and 12 Tab and 12 Shift+Tab presses. A reload with Exit also presses Enter
+  a second time, which asks nothing and starts nothing.
 - `npm test`: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches. Pins recomputed with D:/t/pins.mjs.
 - learning-my-day-focus.spec.js: 45 of 46; the other lost its reply ("Execution context was destroyed") and passed 10 of 10 alone. The page did not navigate (logged
   in a repeat): it is the Chromium reply loss described in tests/accounting-retained-action.js. It also hit the old code. The new spec now uses that helper.
