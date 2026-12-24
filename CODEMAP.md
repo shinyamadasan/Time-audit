@@ -1087,10 +1087,13 @@ Three small display-only pieces; none touches the timer or accounting:
 - the `<style>` just before `#focus-overlay` (index.html): while Focus has `open`, `#desktop-layout`, `.nav` and closed overlays are
   `visibility: hidden`, so the Tab key and screen readers skip them. Not `inert`: the partner view, week share, the Undo notice and dialogs are
   inside My Day but drawn above Focus, and take visibility back. **Anything new inside `#desktop-layout` that must show above Focus belongs in
-  that second rule** (an open `<dialog>` already is). A run without a session panel keeps a fixed room for the notice, at the bottom edge;
+  that second rule** (an open `<dialog>` already is). A run without a session panel keeps a fixed room for the notice, at the bottom edge. The room is
+  the screen's bottom border; Skip break and the Hide/Exit row are `sticky` above it, with offsets in `em` so they follow the text size. The closed
+  Focus screen is `visibility: hidden` too. What is hidden has no transitions, because `transition: all` would keep it reachable for a moment;
 - the status dock script (index.html): `keepClear()` moves a control reached with the keyboard clear of the notice, never after a tap or click.
   Measure the notice only in its ResizeObserver;
-- "KEYBOARD POSITION" at the end of `focus-mode.js`: follows the `open` class, `enter()` moves the focus in and `leave()` moves it back.
+- "KEYBOARD POSITION" at the end of `focus-mode.js`: follows the `open` class, `enter()` moves the focus in and `leave()` moves it back, to the
+  first control that really takes it. While something is above Focus (`above()`) it waits, and `closing` tries again when that goes.
 Tests: `tests/focus-my-day-controls.spec.js`.
 
 ### windows-hud-bridge.js

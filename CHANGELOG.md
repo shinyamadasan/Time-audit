@@ -7743,3 +7743,20 @@ changed:
 unchanged: timer, accounting, heartbeat, doPing, restore order, schema, sync, rules, functions, Worker, extension, learning-ui.js.
 tests: see TEST_REPORT.md "TASK-101". No merge, deployment, production or real account.
 → status `review`; suggested gate `approved` (focus-mode.js).
+
+## TASK-101 round 2 · 2026-12-23 · Short screens, and the keyboard after Focus closes (built by Claude)
+Answers the two must-fixes, the missing tests and the nits of the review at 2007852 (REVIEW.md, a6fce01).
+changed:
+  - index.html, `<style>` before `#focus-overlay`: the room for the notice is now the bottom border of the Focus screen, and Skip break, Hide and Exit are
+    sticky above it. On a short screen the rest scrolls behind them; where everything fits, the layout is as in round 1. Their offsets follow the text size.
+  - Same style: the closed Focus screen is `visibility: hidden`, so Tab and Enter cannot reach it. It now disappears at once instead of fading out for 0.3 s.
+  - Same style: nothing that Focus hides, and nothing in the closed Focus screen, has a transition. "transition: all" on many controls kept them reachable for
+    about 150 ms, also in round 1 (the "run on another device" case fails on 2007852 for this reason when the machine is fast).
+  - Same style: a control reached with the keyboard on My Day keeps 8 px above it, so the ring around "Open focus" is whole.
+  - focus-mode.js, KEYBOARD POSITION: `leave()` takes the first control that really takes the keyboard, in order: Open focus, where it came from, the task's
+    row, what My Day offers next, the My Day tab, any other. With a dialog or panel above, it waits until that has closed.
+  - ci.yml: pins, WIDER_COUNT 1201 -> 1243. CODEMAP. www/ copies. The ?v= token stays: the version before was never released.
+  - tests/focus-my-day-controls.spec.js: 34 -> 76 cases. No case removed or loosened; the "200% text" titles now say what they measure.
+unchanged: timer, accounting, heartbeat, doPing, restore order, schema, sync, rules, functions, Worker, extension, learning-ui.js, the known-failure list.
+tests: see TEST_REPORT.md "TASK-101 round 2". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (focus-mode.js).
