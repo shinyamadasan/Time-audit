@@ -3734,3 +3734,9 @@ Round 1 nits 6 to 8, 10 and 11 are done. Nit 9: an Add around an account switch 
 Real phones and their keyboards, Safari, Firefox, a screen reader by ear, a real background tab (painting was stopped by a stub), real accounts and server rules. Full `npm test` was not run again here. The pins in ci.yml were not recomputed by hand; the CI job for them is green.
 
 **Gate: `approved`**, held for the owner's merge as TASKS.md asks. The should-fix and the nits can go into a later small-fix task. Nothing was pushed, merged or deployed.
+
+## TASK-113 / TASK-112 review, INTERIM notes (2026-12-24, head eb968d7), no verdict yet
+Real Firebase SDK, real rules, emulator, two pages. Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113/p1.txt`.
+1. Worse than main: a plan saved offline, app closed before the signal returns. On main the next review save on that phone sends it; here it never reaches the server or another device (index.html:14526 storeWeekly).
+2. A review save is "held once", but the fields save on blur: the next Tab replaces the other device's text without anyone choosing it (index.html:14512 weeklySaveUnseen). Main does the same without the message.
+3. No worse than main: an old phone writes an older plan over a newer one (limit 1); both offline on the same text (older save that arrives last wins on the server).
