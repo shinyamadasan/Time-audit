@@ -6267,3 +6267,22 @@ control: on the round 2 text all 8 cases for nits 1, 3 and 4 fail, and in an int
 not run locally: the test suites, because no code changed; hosted CI runs them.
 untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
+
+## TASK-104 · 2026-12-23 · A partner's last plan stays visible after midnight (tested by Claude, claude1, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local (Windows, 1f14bdd):
+- Fail before, pass after. Model tests on the old code: 19 fail (16 new, 3 whose old "stale" assertion changed). A fourth old assertion,
+  in partner-view-freshness.test.js, was updated after the change. The new browser spec on the old two files: 12/12 fail. Now all pass.
+- `npm test` commands, five at a time: 3,028 tests, 3,027 passed, 1 skipped, 0 failed. Lint 0 errors. www/, functions/shared and rules checks match.
+- partner-plan-update-emulator.test.js passes. tests/household-my-day.spec.js with the Meal Prep emulators (not in hosted CI): 21/21.
+- Browser spec, real rules and database SDK, fixed clocks: both sources on PC and 360 px across the partner's midnight and noon on an untouched
+  page; viewers in Phoenix and Manila; New York's 23 hour day; new-day plan with and without tasks; sharing off, priorities only and
+  unlinked on an open page; no task text in browser storage or the viewer's account; every other My Day text unchanged.
+- Model: 23 and 25 hour days, a day without 00:00 (Santiago), Kathmandu, year and leap-day edges, five viewer timezones.
+UI quick checks and rendered check, PC and 360 px, 100% and 200% text: pass (screenshots looked at by the builder). Existing styles only.
+failures met: the first 200% text check expected a 36 px heading; it is 16 px at 100%. The check now compares every element with its own size.
+seen, not changed:
+- The partner's own app, reopened after midnight, publishes an empty new-day list, and that replaces the kept plan (required by the task).
+- A "View day" screen left open past midnight keeps showing "Today's priorities" of the old day until its next update. Same on the base commit.
+untested: real phones, real accounts, production data, Safari and Firefox, a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task104/BUILD_EVIDENCE.md
