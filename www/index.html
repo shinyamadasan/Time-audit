@@ -12278,6 +12278,11 @@ let weekRangeOffset = 0; // 0 = current week/month, -1 = last, etc.
 
 // getWeekDays, getMonthEntries — moved to storage.js
 
+// ── Shared by Week and Trends (TASK-109) ──
+function tabEsc(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 function getRangeLabel() {
   if (weekSelectedDay === 'month') {
     const d = new Date(); d.setMonth(d.getMonth()+weekRangeOffset,1);
@@ -13255,7 +13260,7 @@ function renderSettings() {
     : '<option value="">No entries</option>';
   const pe=document.getElementById('presets-editor');
   pe.innerHTML=settings.presets.map((p,i)=>`<div class="preset-edit-row">
-    <input type="text" value="${p.label}" onchange="settings.presets[${i}].label=this.value;persist()">
+    <input type="text" value="${tabEsc(p.label)}" onchange="settings.presets[${i}].label=this.value;persist()">
     <select onchange="settings.presets[${i}].energy=this.value;persist()">
       <option value="deep" ${p.energy==='deep'?'selected':''}>Deep work</option>
       <option value="shallow" ${p.energy==='shallow'?'selected':''}>Shallow work</option>
@@ -13383,7 +13388,7 @@ const WEEKLY_FORM = {
   review: { overall: 'wr-overall', drain: 'wr-drain', nextweek: 'wr-nextweek' },
   plan: { p1: 'wp-p1', p2: 'wp-p2', p3: 'wp-p3', deepgoal: 'wp-deepgoal', avoid: 'wp-avoid' }
 };
-const _weeklyFormShown = {}; // per part: the saved text the form was filled from, and the form's values at that moment
+const _weeklyFormShown = {}; // per part: the owner and week, and per field the saved text last seen, the untyped form value, and whether it is held
 let _reviewUnloggedOk = false;    // true when missing time was seen and intentionally left blank
 let _reviewFocusRating = null;    // Phase 11.8 optional subjective rating: 'focused' | 'mixed' | 'distracted'
 let _reviewReconciliation = null; // Phase 6I/J whole-day reconciliation acknowledgment: null | 'reviewed_ok' | 'left_unknown' — separate from unloggedOk (§18/19: distinct concept, not gap-size-gated)
@@ -13536,7 +13541,7 @@ function openReflectionsHistory() {
           </div>
           <button class="btn sm ghost" onmousedown="closeModal('reflections-history-overlay');setTimeout(()=>openReview('${key}'),120)">Edit</button>
         </div>
-        <div style="font-size:12px;color:var(--muted);font-style:italic">${snippet}</div>
+        <div style="font-size:12px;color:var(--muted);font-style:italic">${tabEsc(snippet)}</div>
       </div>`;
     }).filter(Boolean).join('');
   }
@@ -14192,7 +14197,7 @@ function renderHonestSummary() {
   if (ins.wasteMin >= 30) {
     let wasteLine = `${fmtM(ins.wasteMin)} lost to distractions (${wastePct}% of tracked time).`;
     if (ins.worstDist !== '—' && ins.worstDistMin >= 20) {
-      wasteLine = `${fmtM(ins.wasteMin)} lost to distractions — ${ins.worstDist} alone cost you ${fmtM(ins.worstDistMin)}.`;
+      wasteLine = `${fmtM(ins.wasteMin)} lost to distractions — ${tabEsc(ins.worstDist)} alone cost you ${fmtM(ins.worstDistMin)}.`;
     }
     parts.push(wasteLine);
   } else if (ins.wasteMin > 0) {
@@ -14367,7 +14372,7 @@ function renderProjectBreakdown() {
     const pct = Math.round(mins / maxMins * 100);
     return `<div style="padding:8px 0;border-bottom:1px solid var(--border)">
       <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px">
-        <span style="font-size:13px;color:var(--text);font-weight:500">${project}</span>
+        <span style="font-size:13px;color:var(--text);font-weight:500">${tabEsc(project)}</span>
         <span style="font-family:var(--mono);font-size:13px;color:var(--muted)">${fmtH(mins)}</span>
       </div>
       <div style="height:4px;background:var(--bg3);border-radius:2px">
@@ -14409,10 +14414,10 @@ function renderReflectView() {
         <div class="reflect-stat ${ins.wasteMin > 0 ? 'bad' : ''}">
           <div class="reflect-stat-val">${ins.wasteMin >= 60 ? (ins.wasteMin/60).toFixed(1)+'h' : ins.wasteMin+'m'}</div>
           <div class="reflect-stat-label">Lost to waste</div>
-          <div class="reflect-stat-sub">${ins.worstDist !== '—' ? ins.worstDist : 'None logged'}</div>
+          <div class="reflect-stat-sub">${ins.worstDist !== '—' ? tabEsc(ins.worstDist) : 'None logged'}</div>
         </div>
         <div class="reflect-stat">
-          <div class="reflect-stat-val">${ins.topActivity !== '—' ? ins.topActivity.slice(0,14) : '—'}</div>
+          <div class="reflect-stat-val">${tabEsc(ins.topActivity.slice(0,14))}</div>
           <div class="reflect-stat-label">Top activity</div>
           <div class="reflect-stat-sub">${ins.topActivityMin >= 60 ? (ins.topActivityMin/60).toFixed(1)+'h' : ins.topActivityMin+'m'}</div>
         </div>
@@ -14471,7 +14476,7 @@ function renderDailyReflections() {
     const row = (label, color, value) => value
       ? `<div style="margin-bottom:7px">
            <div style="font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:${color};font-weight:600;margin-bottom:2px">${label}</div>
-           <div style="font-size:13px;color:var(--text);line-height:1.45">${value}</div>
+           <div style="font-size:13px;color:var(--text);line-height:1.45">${tabEsc(value)}</div>
          </div>`
       : '';
 
@@ -14494,40 +14499,70 @@ function readWeeklyForm(part) {
 }
 
 function fillWeeklyForm(part, weekKey) {
-  const [saved = {}] = weeklyVersions(weekKey, part);
-  Object.entries(WEEKLY_FORM[part]).forEach(([field, id]) => { document.getElementById(id).value = saved[field] || ''; });
-  _weeklyFormShown[part] = { text: weeklyText(saved, part), form: JSON.stringify(readWeeklyForm(part)) };
+  const shown = _weeklyFormShown[part];
+  if (shown && (shown.owner !== _weeklyFormOwner || shown.weekKey !== weekKey)) delete _weeklyFormShown[part];
+  syncWeeklyForm(part, weekKey);
   showWeeklySaved(part, weekKey);
+}
+
+/** Takes the saved text into every field that was not typed in here, so a save can change only what was typed on this
+ *  device. A field typed in here while another device changed its saved text is held: it is not saved until its text
+ *  is changed again (DECISIONS #78). Returns true when a field took in another text. */
+function syncWeeklyForm(part, weekKey) {
+  const shown = _weeklyFormShown[part] ||= { owner: _weeklyFormOwner, saved: {}, form: null, held: {} };
+  const [record] = weeklyVersions(weekKey, part), form = readWeeklyForm(part), first = !shown.form;
+  let tookIn = false;
+  shown.form ||= {};
+  shown.weekKey = weekKey;
+  Object.entries(WEEKLY_FORM[part]).forEach(([field, id]) => {
+    const saved = String(record?.[field] ?? '').trim(), el = document.getElementById(id);
+    if (first || form[field] === shown.form[field] || form[field] === saved) {
+      if (first || (saved !== shown.saved[field] && form[field] !== saved)) { el.value = saved; tookIn = true; }
+      shown.form[field] = el.value.trim();
+      delete shown.held[field];
+    } else if (saved && saved !== shown.saved[field]) {
+      shown.held[field] = true;
+      el.oninput = () => { delete shown.held[field]; };
+    }
+    shown.saved[field] = saved;
+  });
+  return tookIn;
 }
 
 function showWeeklySaved(part, weekKey) {
   const [saved, ...others] = weeklyVersions(weekKey, part);
   const badge = document.getElementById(`weekly-${part}-saved`);
-  badge.textContent = saved?.savedAt ? '✓ Saved ' + formatSavedAt(saved.savedAt) + (others.length ? ' · another version is in History' : '') : '';
+  const note = Object.keys(_weeklyFormShown[part].held).length ? ' · not all saved' : others.length ? ' · another version is in History' : '';
+  badge.textContent = saved?.savedAt ? '✓ Saved ' + formatSavedAt(saved.savedAt) + note : '';
   badge.style.display = saved?.savedAt ? 'inline' : 'none';
 }
 
-/** True when the stored text is not the one this form was filled from (another device saved in between), so a
- *  save now would replace words nobody here has seen. Shows them first; the next save goes through. */
-function weeklySaveUnseen(part, weekKey) {
-  const stored = weeklyText(weeklyVersions(weekKey, part)[0], part), shown = _weeklyFormShown[part];
-  if (!stored || stored === shown.text) return false;
-  if (JSON.stringify(readWeeklyForm(part)) === shown.form) fillWeeklyForm(part, weekKey);
-  else {
-    shown.text = stored;
-    showToast('Not saved: another device changed this. Its text is in History below. Save again to replace it.');
-  }
+/** The form's fields to save, a held field with its saved text; null when another device's text came in or is in the
+ *  way and nothing else was typed here. */
+function weeklyFormToSave(part, weekKey) {
+  const tookIn = syncWeeklyForm(part, weekKey), shown = _weeklyFormShown[part], form = readWeeklyForm(part);
+  const held = Object.keys(shown.held);
+  const typed = Object.keys(form).some(field => !shown.held[field] && form[field] !== shown.form[field]);
+  held.forEach(field => { form[field] = shown.saved[field]; });
+  if (held.length) showToast('Not saved: another device changed this too. Its text is in History below. Change yours to replace it.');
+  if (typed || !(tookIn || held.length)) return form;
+  showWeeklySaved(part, weekKey);
   renderReflectHistory();
-  return true;
+  return null;
 }
 
 /** Writes only the given fields, so the other half of the week's record (the plan or the review) is never
- *  replaced by the copy this device remembers. */
+ *  replaced by an older copy this device remembers. */
 function storeWeekly(part, weekKey, fields) {
   weeklyReviews[weekKey] = { ...weeklyReviews[weekKey], ...fields };
   persist();
   ownedRoomRef()?.update(Object.fromEntries(Object.entries(fields).map(([field, value]) => [`weeklyReviews/${weekKey}/${field}`, value])));
-  _weeklyFormShown[part] = { text: weeklyText(weeklyVersions(weekKey, part)[0], part), form: JSON.stringify(readWeeklyForm(part)) };
+  sendUnsentWeekly(weekKey);
+  const shown = _weeklyFormShown[part], [record] = weeklyVersions(weekKey, part);
+  Object.entries(readWeeklyForm(part)).forEach(([field, text]) => {
+    shown.saved[field] = String(record?.[field] ?? '').trim();
+    if (!shown.held[field]) shown.form[field] = text;
+  });
   showWeeklySaved(part, weekKey);
   renderReflectHistory();
 }
@@ -14535,9 +14570,10 @@ function storeWeekly(part, weekKey, fields) {
 function saveWeeklyReview() {
   if (!reflectionOwnerCurrent(_weeklyFormOwner)) return;
   const weekKey = weekKeyOffsetFromToday(0);
-  if (weeklySaveUnseen('review', weekKey)) return;
+  const form = weeklyFormToSave('review', weekKey);
+  if (!form) return;
   const now = Date.now();
-  const fields = { ...readWeeklyForm('review'), savedAt: now, _savedAt: now };
+  const fields = { ...form, savedAt: now, _savedAt: now };
   // Snapshot the week's key stats alongside the reflection
   const ins = computeInsights(weekKey);
   if (ins) fields.stats = { deepHrs: ins.deepHrs, deepPct: ins.deepPct, wasteMin: ins.wasteMin, worstDist: ins.worstDist, topActivity: ins.topActivity };
@@ -14547,12 +14583,13 @@ function saveWeeklyReview() {
 function saveWeeklyPlan() {
   if (!reflectionOwnerCurrent(_weeklyFormOwner)) return;
   const nextWeekKey = weekKeyOffsetFromToday(1);
-  if (weeklySaveUnseen('plan', nextWeekKey)) return;
+  const form = weeklyFormToSave('plan', nextWeekKey);
+  if (!form) return;
   const now = Date.now();
   // The record's own _savedAt moves too: a device on an older version takes an edited plan only then, and would
   // otherwise write its old copy back with its next review.
-  storeWeekly('plan', nextWeekKey, { plan: { ...readWeeklyForm('plan'), savedAt: now, _savedAt: now }, _savedAt: now });
-  showToast('Plan saved ✓');
+  storeWeekly('plan', nextWeekKey, { plan: { ...form, savedAt: now, _savedAt: now }, _savedAt: now });
+  if (!Object.keys(_weeklyFormShown.plan.held).length) showToast('Plan saved ✓');
 }
 
 function renderReflectHistory() {

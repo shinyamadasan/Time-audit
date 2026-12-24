@@ -744,17 +744,44 @@ function weeklyVersions(weekKey, part) {
   return typed.length ? typed : saved.slice(0, 1);
 }
 
+/** When a record's review or plan was saved: 0 = it has none, 1 = it has one without a usable time. */
+function weeklyPartTime(record, part) {
+  if (part === 'plan') return record?.plan ? record.plan.savedAt || 1 : 0;
+  return record?.savedAt || (weeklyText(record, 'review') ? record._savedAt || 1 : 0);
+}
+
 /** The newest review and the newest plan, each by its own save time: a device that saves one of them may carry an
  *  older copy of the other. Returns `local` itself when `remote` has nothing newer. */
 function mergeWeeklyRecord(local, remote) {
   if (!local || !remote) return local || remote;
-  const reviewTime = record => record.savedAt || (weeklyText(record, 'review') ? record._savedAt || 1 : 0);
-  const newReview = reviewTime(remote) > reviewTime(local), newPlan = (remote.plan?.savedAt || 0) > (local.plan?.savedAt || 0);
+  const [newReview, newPlan] = ['review', 'plan'].map(part => weeklyPartTime(remote, part) > weeklyPartTime(local, part));
   if (!newReview && !newPlan) return local;
   const merged = { ...(newReview ? remote : local), _savedAt: Math.max(local._savedAt || 0, remote._savedAt || 0) };
   delete merged.plan;
   const plan = newPlan ? remote.plan : local.plan;
   return plan ? { ...merged, plan } : merged;
+}
+
+let weeklyOnServer = null; // the joined room's weeklyReviews as last reported by Firebase; null = not known yet
+
+/** Part of a save: sends what else this device holds for that week when the server has none or an older one, for
+ *  example a plan saved without signal before the app was closed. The server's own copy decides (a transaction), so
+ *  an unknown or outdated copy here never replaces a newer one. Only a save calls this, never a connection alone.
+ *  A record under an old name is only completed, never replaced (DECISIONS #78). */
+function sendUnsentWeekly(weekKey) {
+  const room = ownedRoomRef();
+  if (!room) return;
+  Object.keys(weeklyReviews).filter(name => canonicalWeekKey(name) === weekKey).forEach(name => {
+    const mine = weeklyReviews[name];
+    const complete = server => {
+      const merged = mergeWeeklyRecord(server, mine);
+      const replaces = part => weeklyPartTime(server, part) && weeklyPartTime(mine, part) > weeklyPartTime(server, part);
+      if (merged === server || (name !== weekKey && (replaces('review') || replaces('plan')))) return undefined;
+      return server ? { ...merged, _savedAt: merged._savedAt + 1 } : merged; // + 1: an older version looks only at this field
+    };
+    if (weeklyOnServer && !complete(weeklyOnServer[name])) return;
+    room.child(`weeklyReviews/${name}`).transaction(complete, null, false)?.catch?.(() => {}); // a later save repeats it
+  });
 }
 
 /** @returns {string} the ISO week key ("2026-W15") for "today" in the account timezone */
@@ -1577,9 +1604,11 @@ function startSync() {
     applyRemoteFencedLegacyItems(val);
   });
 
+  weeklyOnServer = null;
   fbDb.ref(`rooms/${roomCode}/weeklyReviews`).on('value', snap => {
     if (!isCurrentSync()) return;
     const val = snap.val();
+    weeklyOnServer = val || {};
     if (!val) return;
     let changed = false;
     Object.entries(val).forEach(([week, review]) => {

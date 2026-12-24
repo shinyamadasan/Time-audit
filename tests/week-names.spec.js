@@ -27,20 +27,26 @@ const firebaseStub = `
     sessionStorage.setItem('fb-tree', JSON.stringify(tree));
   };
   const snap = v => ({ val: () => clone(v), exists: () => v != null });
-  const fireUp = p => { for (let q = p; q; q = q.includes('/') ? q.slice(0, q.lastIndexOf('/')) : '') (listeners.get(q) || []).forEach(cb => cb(snap(get(q)))); };
+  // "Not loaded yet": until release() the server's weekly records are unknown to this page, and transactions wait for them.
+  let held = !!sessionStorage.getItem('fb-hold'); const waiting = [];
+  const fireUp = p => { if (held && p.includes('/weeklyReviews')) return; for (let q = p; q; q = q.includes('/') ? q.slice(0, q.lastIndexOf('/')) : '') (listeners.get(q) || []).forEach(cb => cb(snap(get(q)))); };
   const write = (p, v) => { writes.push({ path: p, value: clone(v) }); put(p, v); fireUp(p); };
   const ref = p => ({
     key: p.split('/').pop(), child: c => ref(p + '/' + c),
-    on(ev, cb) { if (ev !== 'value') return cb; listeners.set(p, [...(listeners.get(p) || []), cb]); setTimeout(() => cb(snap(p === '.info/connected' ? true : get(p))), 0); return cb; },
+    on(ev, cb) { if (ev !== 'value') return cb; listeners.set(p, [...(listeners.get(p) || []), cb]); if (!(held && p.endsWith('/weeklyReviews'))) setTimeout(() => cb(snap(p === '.info/connected' ? true : get(p))), 0); return cb; },
     off() { listeners.delete(p); },
     once(ev, cb) { const s = snap(get(p)); if (typeof cb === 'function') setTimeout(() => cb(s), 0); return Promise.resolve(s); },
-    update(map) { Object.entries(map || {}).forEach(([k, v]) => write(p + '/' + k, v)); return Promise.resolve(); },
+    update(map) { // atomic, as in Firebase: listeners see all of it or nothing
+      const all = Object.entries(map || {}).map(([k, v]) => [p + '/' + k, v]);
+      all.forEach(([path, value]) => { writes.push({ path, value: clone(value) }); put(path, value); }); all.forEach(([path]) => fireUp(path)); return Promise.resolve();
+    },
     set(v) { write(p, v); return Promise.resolve(); }, remove() { write(p, null); return Promise.resolve(); },
-    transaction(fn) { const next = fn(clone(get(p))); if (next !== undefined) write(p, next); return Promise.resolve({ committed: next !== undefined, snapshot: snap(get(p)) }); },
+    transaction(fn) { if (held && p.includes('/weeklyReviews')) return new Promise(done => waiting.push(() => done(ref(p).transaction(fn)))); const next = fn(clone(get(p))); if (next !== undefined) write(p, next); return Promise.resolve({ committed: next !== undefined, snapshot: snap(get(p)) }); },
     push(v) { const r = ref(p + '/pushed'); if (v !== undefined) r.set(v); return r; },
     onDisconnect: () => ({ set: async () => {}, remove: async () => {}, cancel: async () => {} }),
   });
-  window.__fb = { get: p => clone(get(p)), writes, remote(p, v) { put(p, v); fireUp(p); } };
+  window.__fb = { get: p => clone(get(p)), writes, remote(p, v) { put(p, v); fireUp(p); },
+    release(room) { held = false; sessionStorage.removeItem('fb-hold'); fireUp('rooms/' + room + '/weeklyReviews'); waiting.splice(0).forEach(run => run()); } };
   const user = { uid: 'owner', displayName: 'owner', email: 'owner@example.test', photoURL: '' };
   const auth = () => ({ onAuthStateChanged(cb) { setTimeout(() => cb(user), 0); return () => {}; }, signOut: async () => {}, signInWithPopup: async () => {}, signInWithCredential: async () => {} });
   auth.GoogleAuthProvider = function () {}; auth.GoogleAuthProvider.credential = () => ({});
@@ -66,11 +72,12 @@ test.afterAll(() => new Promise(resolve => server.close(resolve)));
 const plan = (p1, savedAt) => ({ plan: { p1, p2: '', p3: '', deepgoal: '', avoid: '', savedAt, _savedAt: savedAt } });
 const review = (overall, savedAt) => ({ overall, drain: '', nextweek: '', savedAt, _savedAt: savedAt });
 
-async function openApp(page, now, { weekly = {}, local = weekly } = {}) {
+async function openApp(page, now, { weekly = {}, local = weekly, hold = false } = {}) {
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ contentType: 'application/javascript', body: firebaseStub }));
-  await page.addInitScript(({ now, weekly, local, room }) => {
+  await page.addInitScript(({ now, weekly, local, hold, room }) => {
     if (!sessionStorage.getItem('seeded')) {
       localStorage.clear();
+      if (hold) sessionStorage.setItem('fb-hold', '1');
       sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('now', String(now));
       sessionStorage.setItem('fb-tree', JSON.stringify({ rooms: { [room]: { weeklyReviews: weekly } } }));
       for (const [k, v] of Object.entries({ 'ta3-onboarded': '1', 'ta3-device-id': 'device-weeks',
@@ -81,7 +88,7 @@ async function openApp(page, now, { weekly = {}, local = weekly } = {}) {
     const RealDate = Date; let tick = Number(sessionStorage.getItem('now'));
     window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [tick])); } static now() { return ++tick; } };
     window.__setNow = t => { tick = t; };
-  }, { now, weekly, local, room: ROOM });
+  }, { now, weekly, local, hold, room: ROOM });
   await page.goto(appUrl);
   await ready(page);
 }
@@ -201,17 +208,169 @@ test('a text that arrived while the form was open is shown before a save can rep
   await page.locator('#wr-overall').blur();
   await expect(page.locator('#wr-overall')).toHaveValue('Second');
   expect((await stored(page)).remote['2026-W53'].overall).toBe('Second');
-  // A form with typed words: the first save is refused and says so, the second one goes through.
+  // The same field typed in on both: held, with a message, however often the field is left, until its text is changed.
   await page.locator('#wr-overall').fill('Typed here');
   await arrive('Third', '2026-12-30');
   await page.locator('#wr-overall').blur();
-  await expect(page.locator('#toast')).toContainText('Not saved: another device changed this');
+  await expect(page.locator('#toast')).toContainText('Not saved: another device changed this too');
   expect((await cards(page))[0]).toContain('Third');
   await expect(page.locator('#wr-overall')).toHaveValue('Typed here');
-  expect((await stored(page)).remote['2026-W53'].overall).toBe('Third');
-  await page.locator('#wr-overall').focus();
+  for (let i = 0; i < 3; i++) {
+    expect((await stored(page)).remote['2026-W53'].overall).toBe('Third');
+    await page.locator('#wr-overall').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#toast')).toContainText('Not saved: another device changed this too');
+    await expect(page.locator('#weekly-review-saved')).toContainText('not all saved');
+  }
+  await page.evaluate(() => { showView('today'); showView('reflect'); renderReflectView(); });
+  await expect(page.locator('#wr-overall')).toHaveValue('Typed here'); // opening the page again keeps the held words
+  await page.locator('#wr-overall').fill('Typed here, and Third');
   await page.locator('#wr-overall').blur();
-  expect((await stored(page)).remote['2026-W53'].overall).toBe('Typed here');
+  expect((await stored(page)).remote['2026-W53'].overall).toBe('Typed here, and Third');
+  await expect(page.locator('#weekly-review-saved')).not.toContainText('not all saved');
+});
+
+// ── Round 2 (review of eb968d7) ──
+const W = '2026-W53', DEC = (d, t) => at(`2026-12-${d}`, t);
+const saveReview = async (page, text) => { await page.locator('#wr-overall').fill(text); await page.locator('#wr-overall').blur(); };
+const savePlan = page => page.locator('#view-reflect').getByRole('button', { name: 'Save plan' }).click();
+const arrive = (page, record, name = W) => page.evaluate(({ path, record }) => __fb.remote(path, record), { path: `rooms/${ROOM}/weeklyReviews/${name}`, record });
+const weeklyWrites = page => page.evaluate(() => __fb.writes.filter(w => w.path.includes('weeklyReviews')));
+
+for (const [name, server, mine, expected] of [
+  ['the server has no plan', null, plan('Offline plan', DEC(23)), 'Offline plan'],
+  ['the server has an older plan', plan('Older', DEC(22)), plan('Offline plan', DEC(23)), 'Offline plan'],
+  ['the server has a newer plan', plan('Newer', DEC(24)), plan('Offline plan', DEC(23)), 'Newer'],
+  ['the server has a plan saved at the same moment', plan('Server', DEC(23)), plan('Mine', DEC(23)), 'Server'],
+  ['the plan has no save time and the server has none', null, { plan: { p1: 'No time' } }, 'No time'],
+  ['neither plan has a save time', { plan: { p1: 'Server' } }, { plan: { p1: 'Mine' } }, 'Server'],
+  ['only the plan here has a save time', { plan: { p1: 'Server' } }, plan('Mine', DEC(23)), 'Mine'],
+]) test(`a plan saved without signal, then a review: ${name}`, async ({ page }) => {
+  await openApp(page, DEC(29), { weekly: server ? { [W]: server } : {}, local: { [W]: mine } });
+  expect(await weeklyWrites(page)).toEqual([]); // connecting alone sends nothing
+  await saveReview(page, 'Review online');
+  const { remote } = await stored(page);
+  expect(remote[W]).toMatchObject({ overall: 'Review online', plan: { p1: expected } });
+  if (expected !== 'Server' && expected !== 'Newer') expect(remote[W].plan).toEqual(mine.plan);
+});
+
+test('a review saved without signal, then a plan for the same week: the whole review is sent, an older version is told', async ({ page }) => {
+  const mine = { ...review('Offline review', DEC(24, '09:00')), drain: 'Phone', stats: { deepHrs: '1.0', deepPct: 5, wasteMin: 3 } };
+  await openApp(page, DEC(26), { weekly: { [W]: { ...review('Older review', DEC(23)), priorities: 'gone' } }, local: { [W]: mine } });
+  await page.locator('#wp-p1').fill('Plan online');
+  await savePlan(page);
+  const record = (await stored(page)).remote[W], partial = (await weeklyWrites(page)).filter(w => w.path.endsWith('/_savedAt')).pop();
+  expect(record).toMatchObject({ overall: 'Offline review', drain: 'Phone', savedAt: mine.savedAt, stats: mine.stats, plan: { p1: 'Plan online' } });
+  expect(record.priorities).toBeUndefined();
+  expect(record._savedAt).toBeGreaterThan(partial.value);
+});
+
+for (const [name, server, expected] of [['none', null, 'Offline plan'], ['a newer one', plan('Newer', DEC(24)), 'Newer']]) {
+  test(`the server's copy is not loaded yet: it decides when it answers (it has ${name})`, async ({ page }) => {
+    await openApp(page, DEC(29), { weekly: server ? { [W]: server } : {}, local: { [W]: plan('Offline plan', DEC(23)) }, hold: true });
+    await saveReview(page, 'Review online');
+    expect((await weeklyWrites(page)).filter(w => /W53$|plan/.test(w.path))).toEqual([]); // unknown is not empty
+    await page.evaluate(room => __fb.release(room), ROOM);
+    await expect.poll(async () => (await stored(page)).remote[W].plan?.p1).toBe(expected);
+    expect((await stored(page)).remote[W].overall).toBe('Review online');
+  });
+}
+
+test('without a save nothing is sent when the server answers', async ({ page }) => {
+  await openApp(page, DEC(29), { local: { [W]: plan('Offline plan', DEC(23)) }, hold: true });
+  await page.evaluate(room => __fb.release(room), ROOM);
+  await page.waitForTimeout(200);
+  expect(await weeklyWrites(page)).toEqual([]);
+});
+
+test('an old-name plan that was never sent goes to the server as it is; one that is there is never replaced', async ({ page }) => {
+  const old = { ...plan('Offline on the old version', DEC(25)), _savedAt: DEC(25) };
+  await openApp(page, DEC(29), { local: { '2027-W00': old } });
+  await saveReview(page, 'Review online');
+  let { remote } = await stored(page);
+  expect(remote['2027-W00']).toEqual(old);
+  expect(remote[W].plan).toBeUndefined();
+  await page.evaluate(({ room, record }) => { const path = `rooms/${room}/weeklyReviews/2027-W00`; __fb.remote(path, record); }, { room: ROOM, record: plan('Other old text', DEC(24)) });
+  await saveReview(page, 'Review again');
+  ({ remote } = await stored(page));
+  expect(remote['2027-W00']).toEqual(plan('Other old text', DEC(24)));
+});
+
+test('review: a field filled on another device survives Tab after Tab, a click away and a save here', async ({ page }) => {
+  await openApp(page, DEC(29), { weekly: { [W]: review('Start', DEC(28)) } });
+  await page.locator('#wr-overall').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(', more');
+  await arrive(page, { ...review('Start', DEC(29, '19:00')), drain: 'Phone waste' });
+  await page.keyboard.type(' typed');
+  await expect(page.locator('#wr-overall')).toHaveValue('Start, more typed');
+  await page.keyboard.press('Tab');
+  for (let i = 0; i < 3; i++) {
+    expect((await stored(page)).remote[W]).toMatchObject({ overall: 'Start, more typed', drain: 'Phone waste' });
+    await expect(page.locator('#wr-drain')).toHaveValue('Phone waste');
+    if (i === 0) await page.keyboard.press('Tab'); else await page.locator('#reflect-history').click();
+  }
+  // Typed in both "biggest win" (also changed there) and "one change": the second is saved, the first is held.
+  await page.locator('#wr-overall').fill('Mine');
+  await arrive(page, { ...review('Theirs', DEC(30)), drain: 'Phone waste' });
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('New habit');
+  await page.keyboard.press('Tab');
+  expect((await stored(page)).remote[W]).toMatchObject({ overall: 'Theirs', drain: 'Phone waste', nextweek: 'New habit' });
+  await expect(page.locator('#wr-overall')).toHaveValue('Mine');
+  await expect(page.locator('#toast')).toContainText('Not saved: another device changed this too');
+});
+
+test('review: a field emptied on purpose is saved empty, one emptied elsewhere empties here, and emptying never removes unseen words', async ({ page }) => {
+  await openApp(page, DEC(29), { weekly: { [W]: { ...review('Win', DEC(28)), drain: 'Waste', nextweek: 'Change' } } });
+  await page.locator('#wr-overall').fill('');
+  await arrive(page, { ...review('Win', DEC(29, '19:00')), drain: '', nextweek: 'Change' });
+  await page.keyboard.press('Tab');
+  expect((await stored(page)).remote[W]).toMatchObject({ overall: '', drain: '', nextweek: 'Change' });
+  await expect(page.locator('#wr-drain')).toHaveValue('');
+  await page.locator('#wr-nextweek').fill('');
+  await arrive(page, { ...review('', DEC(30)), nextweek: 'Change, longer' });
+  await page.keyboard.press('Tab');
+  await page.locator('#wr-nextweek').focus();
+  await page.keyboard.press('Tab');
+  expect((await stored(page)).remote[W].nextweek).toBe('Change, longer');
+});
+
+test('plan: Save changes only what was typed here; a priority typed on both devices is held until it is changed', async ({ page }) => {
+  const saved = (p1, p2, t) => ({ plan: { ...plan(p1, t).plan, p2 } });
+  await openApp(page, DEC(24), { weekly: { [W]: saved('P1', 'P2', DEC(23)) } });
+  await page.locator('#wp-p2').fill('P2 mine');
+  await arrive(page, saved('P1 theirs', 'P2', DEC(24, '19:00')));
+  await savePlan(page);
+  await savePlan(page);
+  expect((await stored(page)).remote[W].plan).toMatchObject({ p1: 'P1 theirs', p2: 'P2 mine' });
+  await page.locator('#wp-p1').fill('P1 mine');
+  await arrive(page, saved('P1 again', 'P2 mine', DEC(25)));
+  for (let i = 0; i < 3; i++) {
+    await savePlan(page);
+    await expect(page.locator('#toast')).toContainText('Not saved: another device changed this too');
+    expect((await stored(page)).remote[W].plan.p1).toBe('P1 again');
+  }
+  expect((await cards(page))[0]).toContain('P1 again');
+  await page.locator('#wp-p1').fill('P1 both');
+  await savePlan(page);
+  await expect(page.locator('#toast')).toContainText('Plan saved');
+  expect((await stored(page)).remote[W].plan).toMatchObject({ p1: 'P1 both', p2: 'P2 mine' });
+  await page.locator('#wp-p2').fill('');
+  await savePlan(page);
+  expect((await stored(page)).remote[W].plan).toMatchObject({ p1: 'P1 both', p2: '' });
+});
+
+test('two names: a field filled elsewhere under the right name is taken in while the old text is on screen', async ({ page }) => {
+  const old = plan('Old name', DEC(25));
+  await openApp(page, DEC(26), { weekly: { '2027-W00': old } });
+  await page.locator('#wp-p3').fill('Third here');
+  await arrive(page, plan('Right name', DEC(26, '19:00')));
+  await savePlan(page);
+  const { remote } = await stored(page);
+  expect(remote[W].plan).toMatchObject({ p1: 'Right name', p3: 'Third here' });
+  expect(remote['2027-W00']).toEqual(old);
 });
 
 test('totals and the last-week comparison count each day of the week once', async ({ page }) => {
