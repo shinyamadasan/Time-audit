@@ -5813,6 +5813,8 @@ confirmed definition (owner, relayed by the Orchestrator chat 2026-12-24, "Yes g
   - Tasks added during the day are shown separately. Removed tasks still count as planned.
 confirmed rules (owner, 2026-12-24 10:16 UTC, "Yes to both" to these six rules in the Orchestrator chat; read at the source):
   1. A plan made by noon of its date counts for that day, by hand or by AI.
+     Owner, 2026-12-24, in the ChronaSense engineering chat: "the deadline can be around 12nn but i would want it as adjustable". So the cutoff is the
+     person's own Plan-by deadline (Settings, plan-by-deadline-*.js); noon where none was set.
   2. Every planned task counts, not only the top priorities.
   3. A task finished a day late shows as "done late", not done.
   4. A task moved to another day counts only on its new day.
@@ -5838,8 +5840,11 @@ Tech Lead defaults (report to the owner with the result; not owner decisions):
     past midnight). Done early counts as done.
   - The counts stand next to the percentage ("14 of 20"). Left out: today until the next noon, days without a plan, Open Days.
     An Open Day set by noon keeps the streak. Unknown shows as unknown, never 0%.
-  - One planning streak is shown in My Day, by the noon rule. planningStreak(), PlanAuthority.streak() and the deadline streak stay
-    unchanged as functions; the implementer lists every place that shows a streak, so no screen shows two different numbers.
+  - Reuse the existing deadline, never a second setting. planningDeadlineStreak() already counts by it, but qualifyingPreparedAtMs() reads
+    only `preparation`, so an AI-made plan reads as missed: that is the gap to close. Each date uses the deadline revision that governed it;
+    dates before the first revision use noon. "Noon" in every rule here means this cutoff. A deadline conflict still shows as paused.
+  - Settings suggests 08:00 when no deadline is set; suggest 12:00 instead, and say that noon applies until one is saved.
+  - One planning streak on every screen (My Day, Settings, partner card). planningStreak() and PlanAuthority.streak() stay as functions.
 acceptance:
   - [ ] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
   - [ ] Test for the trap: an AI item planned at 09:00 and ticked at 20:00 is planned and done; the same item unticked is planned and not done.
@@ -5848,7 +5853,8 @@ acceptance:
   - [ ] The partner's numbers follow the sharing setting, disappear when it is off, never contain task text, and say when they were updated.
         An old partner app ignores the new field; malformed or impossible numbers are refused on read.
   - [ ] Tasks added during the day are shown separately. Removed tasks still count as planned.
-  - [ ] No stored plan, entry, total or existing streak function changes. No new write for logged time.
+  - [ ] Changing the deadline changes the cutoff from then on and never re-judges earlier days.
+  - [ ] No stored plan, entry or total changes. No new write for logged time.
   - [ ] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
 constraints:
   - Derive from existing data first. A new stored or shared field needs a DECISIONS entry. No rules, Function or Worker deploy without separate approval.
