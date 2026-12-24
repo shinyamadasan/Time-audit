@@ -3683,3 +3683,54 @@ Real phones and their keyboards, Android's own text size (the tray and the botto
 were not recomputed; full `npm test` and hosted CI are the orchestrator's.
 
 **Gate: back to `codex`** for items 1 and 2; 3 to 5 are small and belong in the same round. After an approved recheck the gate is `approved`, held for the owner. Nothing was pushed, merged or deployed.
+
+## TASK-108 recheck (round 2) — `approved`, held for the owner's merge (2026-12-24, head 06a6b41, code 1f2bc23)
+Independent recheck by claude1; claude2 built it. Own worktree and own probes; stubbed Firebase and fake accounts only.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-108/round2/` (probes, logs, shots).
+**Both data faults and the three should-fix items are closed. No must-fix is left. One small should-fix and four nits remain; none can store a wrong value.**
+
+### Items from round 1
+1. **Closed: Save no longer undoes the other device's change.** 22 cases, checked in the local store and on the stub server.
+   - Name here and text there, and the other way round: both changes are kept, with Save and with Enter. A change that arrives before typing is followed.
+   - Same field on both sides, text and name: Save and Enter store nothing until a choice is made. "Keep mine" then stores mine, "Use the other one" leaves theirs.
+   - A third change before or after the choice asks again with the newest text. A change that was stored without a redraw is caught at Save.
+   - Reopened or added to the plan elsewhere: nothing is saved over it, the typed text stays readable with a note. Record gone: the form closes and stale calls store nothing.
+   - Also right: name cleared here, archived there, given to someone there, same new text on both sides, two-line text, Handled closed and opened again.
+2. **Closed: keys never reach another item.** 112 cases, 0 bad: 12 controls (main button, More, a button and a move under More, every field and button of both forms) in all four groups, with neighbours and
+   alone; the four choices and Sort; Edit, Reopen and every control of the edit form. Then real `l`, Space, Enter, Escape and letters: no other item changed, no window opened, and Tab goes on from there.
+   - Typing without a pause while the item leaves: neighbour unchanged in all four groups, and the message names the lost name.
+   - Item moved or reworded elsewhere while a name is typed: the form, the text and the caret stay, and it saves.
+   - Slow Add to plan: keys pressed while waiting do nothing. If it fails, the form, its values and the focus come back. If the user moved on, focus is not taken.
+3. **Closed: day picker after midnight.** The day moves to the new today and the first Add to plan stores it. An emptied date stays empty and is asked for.
+4. **Closed: "Give to someone"** on the row, under More and in the form. "Hand off" is only the group; the move is read as "Move to Hand off: ...".
+5. **Closed: slow phone.** 200 items, processor slowed 6 times: a second tap after 500 ms sorts nothing, a later one works.
+Round 1 nits 6 to 8, 10 and 11 are done. Nit 9: an Add around an account switch stores nothing; the draft that stays is judged below.
+
+### Risks of the new code
+- **Swallowed keys are not a trap.** Tab, Shift+Tab, Escape, arrows, Page Down, Home, F6 and Ctrl shortcuts pass. Typing in the capture field works at once. After a click elsewhere or in another view `l` opens Log again.
+- **The tap guard never stays closed.** Taps 600 ms apart all count, also by touch, offline, with reduced motion and after leaving the view. With painting stopped for 3 s, taps on that spot wait and work again 350 ms after painting resumes.
+- **Sign-out and account switch.** Rows, forms and names leave the open screen at sign-out; only the capture draft stays behind the sign-in screen. The same person finds it again. For another account it is gone when Brain Dump opens, and
+  nothing was saved there, also by an Add on the hidden form and by stale edit calls. If the first person signed out from My Day, old rows and the draft stay in the hidden page until Brain Dump is opened. Main does the same; it is never shown.
+
+### Should-fix (small, not blocking)
+1. **Keyboard focus is lost if the other text changes again while focus is on "Keep mine" or "Use the other one"** (brain-dump-ui.js:384 and 390, `followEdit`). The two buttons are replaced after the focus was put back, so focus falls to the page.
+   Repro: conflict in Text, Tab to "Keep mine", the other device changes the text again. Enter does nothing and `l` opens the Log window. It also happens when the other device takes the same text. Nothing is stored.
+   Fix: if the focus was inside the note, put it on that field.
+
+### Nits
+2. With a conflict in both fields, the choice opens above the field being typed in and pushes it down 134 px at 390 px width, so it can end under the bottom notice (`followEdit` runs after `keepPlace`, brain-dump-ui.js:636 and 646). Call it before.
+3. A heading that holds the focus after an item left has no visible focus mark (brain-dump.css:26). The message explains it, but a keyboard user cannot see where they are.
+4. `parked` is not cleared by a click on empty space (brain-dump-ui.js:478). A later click on that same heading still swallows `l`.
+5. While another device's changes arrive every 200 ms, some taps on the same spot are ignored without a word (3 of 7 worked). It ends with the burst.
+
+### Verified
+- Model, repository, promotion and sync files are identical to main; no stored-data change. www/ equals the root files. ESLint and `git diff --check` clean.
+- **Test edits in round 2: no check was weakened.** Changed: the new names, the form's button found by its form, and a wait that counts from the paint. The More test is stricter (accessible names). 11 cases are new.
+- Runs: the four Brain Dump specs, 87 passed and 1 failed. The failure (old stuck claim) is in scripts/ci-known-failures.json and failed on main 9b61183 too in round 1. Hosted CI 51578328199 read back: 16/16 on 06a6b41.
+- Rendered and looked at, 320, 390 and 1280 px and 320 and 390 px with 200% text: the choice for text, name, both and a long text; "can't hold a name"; reopened elsewhere; the message after an item left; More; Give to someone; Handled.
+  Clear and in the app's style. No sideways scroll, no control under 44 px, lowest contrast 6.39, no page errors.
+
+### Not verified
+Real phones and their keyboards, Safari, Firefox, a screen reader by ear, a real background tab (painting was stopped by a stub), real accounts and server rules. Full `npm test` was not run again here. The pins in ci.yml were not recomputed by hand; the CI job for them is green.
+
+**Gate: `approved`**, held for the owner's merge as TASKS.md asks. The should-fix and the nits can go into a later small-fix task. Nothing was pushed, merged or deployed.
