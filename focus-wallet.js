@@ -44,11 +44,15 @@
   function getFocusWalletWeekKey(dateInput) {
     const raw = dateInput instanceof Date ? dateInput : new Date(dateInput || Date.now());
     const d = new Date(Date.UTC(raw.getUTCFullYear(), raw.getUTCMonth(), raw.getUTCDate(), 12, 0, 0));
-    const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4, 12, 0, 0));
-    const startOfW1 = new Date(jan4);
-    startOfW1.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7));
-    const weekNum = Math.floor((d - startOfW1) / 604800000) + 1;
+    d.setUTCDate(d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7); // the week's Thursday decides the year (TASK-113)
+    const weekNum = Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 604800000) + 1;
     return `${d.getUTCFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+  }
+
+  // A weekKey stored before TASK-113 may be an old New Year name (2027-W00, 2025-W53). Read as its ISO week, never rewritten.
+  function readStoredWeekKey(weekKey) {
+    const m = /^(\d{4})-W(00|53)$/.exec(weekKey);
+    return m ? getFocusWalletWeekKey(Date.UTC(Number(m[1]), 0, 4 + (Number(m[2]) - 1) * 7)) : weekKey;
   }
 
   function getFocusWalletEntryDurationMin(entry, fallbackMin) {
@@ -73,7 +77,7 @@
   }
 
   function getEntryWeekKey(entry, weekKeyForTs, fallbackMin) {
-    if (entry.weekKey) return entry.weekKey;
+    if (entry.weekKey) return readStoredWeekKey(entry.weekKey);
     const ts = entryStartTs(entry, fallbackMin) || entry.ts || Date.now();
     return weekKeyForTs ? weekKeyForTs(ts) : getFocusWalletWeekKey(ts);
   }
@@ -185,7 +189,7 @@
 
     (redemptions || []).forEach(item => {
       if (!item || item.deleted) return;
-      const itemWeekKey = item.weekKey || getFocusWalletWeekKey(item.createdAt || item.ts || Date.now());
+      const itemWeekKey = readStoredWeekKey(item.weekKey) || getFocusWalletWeekKey(item.createdAt || item.ts || Date.now());
       if (!itemWeekKey || itemWeekKey > weekKey) return;
       const state = getWeekState(itemWeekKey);
       const points = Math.max(0, Number(item.points || item.cost || 0));

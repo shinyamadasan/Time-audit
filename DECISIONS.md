@@ -2130,3 +2130,34 @@ Number 71 belongs to TASK-102.
 - Keep replacing the HTML and restore values: every new field needs its own restore code, and an open native date picker closes anyway.
 - Skip redraws while something is focused: the list would show old state, and withheld actions could stay available.
 - An Undo after each sort: moving the item does the same with no new state.
+
+## 78. One week has one name; an old name is translated when read and never rewritten (TASK-113, December 24, 2026)
+
+(#76 and #77 are used by TASK-107 and TASK-109.)
+
+**Context.** `getWeekKey` took the year from the calendar date. The week of Dec 28, 2026 to Jan 3, 2027 was `2026-W53` until Dec 31 and `2027-W00` from Jan 1; the week of Dec 29, 2025 was `2025-W53` and then `2026-W01`. A plan or review saved under one name was missing while the app looked for the other. Records under both kinds of name exist, and a device on the old version keeps writing them for a while.
+
+**Decision.**
+- **The ISO name.** The year is the year of the week's Thursday. Only days around New Year change name.
+- **An old name means exactly one week.** `Y-W00` is the last week of the year before. `Y-W53`, in a year without 53 weeks, is `W01` of the next. `canonicalWeekKey` translates on every read. No stored record is rewritten, moved or deleted, and new saves use only the right name.
+- **When both names hold a review (or a plan), each part is decided on its own:**
+  1. The copy under the right name is in effect: it fills the form and gives the "this week" suggestions. An empty copy never hides text, so then the old-name text is in effect.
+  2. A different text under the old name stays in History, in the same week card, as "another version, saved <date>". The form's saved line says so.
+  3. The same text under both names is shown once.
+- **Not "the newest wins".** The old version shows an empty form when it looks under its other name, and leaving a field there saves that empty or partial text with a newer time. It would hide the full text. Also, a save writes the right name, so if the form showed the old-name copy instead, saving it would destroy the right-name copy.
+- **A save writes only its own part** (the review fields, or `plan`), and incoming records are merged part by part, newest save time first. Writing the whole record replaced the other part with whatever this device remembered.
+- **A plan save also moves the record's `_savedAt`.** The old version compares only that field. Without it the old version keeps its earlier copy of an edited plan, and writes that copy back with its next review.
+- **A save is held once if the stored text changed since the form was filled.** An untouched form is filled again. With typed words, the other text is shown in History and the next save goes through.
+
+**What a device on the old version sees.** From Dec 25 to 27 its "next week" form, and from Jan 1 to 3 its "this week" review and suggestions, are empty when the text is under `2026-W53`. Its History shows the text with the right dates all the time. From Dec 28 to 31, and from Jan 4, both versions use the same name. What it saves under `2027-W00` is read here as above.
+
+**Known limits.**
+1. An old version that was offline can still write its whole record over a newer plan on the server. A device on this version keeps the newer plan, but does not send it again by itself.
+2. A review saved offline and then lost from the send queue by a reload stays on that device. Before, a later plan save on that device would have sent it along; now a review save does. If a plan save from another device arrives first, a device on the old version replaces its unsent review, as it already did for a review save.
+3. In a week with two names, text cleared under the right name comes back from the old name.
+4. A stats line stored under an old name covers only the days of that name. It stays as it was saved.
+5. History shows the newest 12 weeks, as before.
+
+**Alternatives rejected.**
+- Copying old records to the right name: a second device on the old version would write the old one again, and red-zone data would be rewritten.
+- Looking under both names only around New Year: more special cases, and last year's records would stay split.

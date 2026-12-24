@@ -701,15 +701,60 @@ function getWeekDays(offset=0) {
 }
 
 function getWeekKey(d) {
-  // Returns e.g. "2026-W15". Uses UTC getters, never device-local ones — callers
+  // Returns the ISO week, e.g. "2026-W15". Uses UTC getters, never device-local ones — callers
   // are expected to pass a noon-UTC Date built from an account-timezone dateKey
   // (see currentWeekKey()/getEntriesForWeekKey()), so device OS timezone can never
   // shift which calendar day (and therefore which week) this resolves to.
-  const jan4 = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
-  const startOfW1 = new Date(jan4);
-  startOfW1.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7));
-  const weekNum = Math.floor((d - startOfW1) / 604800000) + 1;
-  return `${d.getUTCFullYear()}-W${String(weekNum).padStart(2,'0')}`;
+  // The week belongs to the year of its Thursday, so Dec 28 - Jan 3 has one name (TASK-113).
+  const thursday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 3 - (d.getUTCDay() + 6) % 7));
+  const weekNum = Math.floor((thursday - Date.UTC(thursday.getUTCFullYear(), 0, 1)) / 604800000) + 1;
+  return `${thursday.getUTCFullYear()}-W${String(weekNum).padStart(2,'0')}`;
+}
+
+/** @returns {Date|null} noon UTC on the Monday of a named week; also right for the old names W00 and W53 */
+function weekKeyMonday(weekKey) {
+  const m = /^(\d{4})-W(\d{2})$/.exec(weekKey);
+  if (!m) return null;
+  const jan4 = new Date(Date.UTC(Number(m[1]), 0, 4, 12));
+  return new Date(jan4.getTime() + ((Number(m[2]) - 1) * 7 - (jan4.getUTCDay() + 6) % 7) * 86400000);
+}
+
+/** Before TASK-113 the days around New Year were saved as "2027-W00" or "2025-W53". Each such name means exactly
+ *  one week. Stored names are translated when read and never rewritten (DECISIONS #78). */
+function canonicalWeekKey(weekKey) {
+  return /^\d{4}-W(00|53)$/.test(weekKey) ? getWeekKey(weekKeyMonday(weekKey)) : weekKey;
+}
+
+const WEEKLY_TEXT_FIELDS = { review: ['overall', 'priorities', 'drain', 'nextweek'], plan: ['p1', 'p2', 'p3', 'deepgoal', 'avoid'] };
+
+/** The typed text of a saved review or plan as one comparable string; '' when nothing was typed. */
+function weeklyText(saved, part) {
+  const texts = WEEKLY_TEXT_FIELDS[part].map(field => String(saved?.[field] ?? '').trim());
+  return texts.some(Boolean) ? JSON.stringify(texts) : '';
+}
+
+/** Every different saved review (or plan) of one week. [0] is in effect: the right name first, then an old name
+ *  (DECISIONS #78). The others must stay visible in History. */
+function weeklyVersions(weekKey, part) {
+  const saved = Object.keys(weeklyReviews).filter(name => canonicalWeekKey(name) === weekKey)
+    .sort((a, b) => Number(b === weekKey) - Number(a === weekKey))
+    .map(name => part === 'plan' ? weeklyReviews[name]?.plan : weeklyReviews[name]).filter(Boolean);
+  const texts = saved.map(version => weeklyText(version, part));
+  const typed = saved.filter((_, i) => texts[i] && texts.indexOf(texts[i]) === i);
+  return typed.length ? typed : saved.slice(0, 1);
+}
+
+/** The newest review and the newest plan, each by its own save time: a device that saves one of them may carry an
+ *  older copy of the other. Returns `local` itself when `remote` has nothing newer. */
+function mergeWeeklyRecord(local, remote) {
+  if (!local || !remote) return local || remote;
+  const reviewTime = record => record.savedAt || (weeklyText(record, 'review') ? record._savedAt || 1 : 0);
+  const newReview = reviewTime(remote) > reviewTime(local), newPlan = (remote.plan?.savedAt || 0) > (local.plan?.savedAt || 0);
+  if (!newReview && !newPlan) return local;
+  const merged = { ...(newReview ? remote : local), _savedAt: Math.max(local._savedAt || 0, remote._savedAt || 0) };
+  delete merged.plan;
+  const plan = newPlan ? remote.plan : local.plan;
+  return plan ? { ...merged, plan } : merged;
 }
 
 /** @returns {string} the ISO week key ("2026-W15") for "today" in the account timezone */
@@ -1538,8 +1583,9 @@ function startSync() {
     if (!val) return;
     let changed = false;
     Object.entries(val).forEach(([week, review]) => {
-      if (!weeklyReviews[week] || (review._savedAt || 0) > (weeklyReviews[week]._savedAt || 0)) {
-        weeklyReviews[week] = review;
+      const merged = mergeWeeklyRecord(weeklyReviews[week], review);
+      if (merged !== weeklyReviews[week]) {
+        weeklyReviews[week] = merged;
         changed = true;
       }
     });
