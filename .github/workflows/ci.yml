@@ -76,12 +76,14 @@ env:
     tests/accounting-partial-log-anchor.spec.js
     tests/accounting-undo-cut-log-past.spec.js
     tests/accounting-task073-followups.spec.js
+    tests/accounting-long-timer.spec.js
   # TASK-083 adds 13 absolute-time scenarios per device role.
   # TASK-086 adds nine two-device End early, seven offline reconnect and five refresh race cases.
   # Eight more cases cover timer-only delivery after Stop, another Break, Away or Reset.
   # TASK-094: +1 in accounting-stale-command (MF6 with a check-in ping held ahead of the Stop: Keep server version is
   # refused, nothing is cancelled, and the uncovered time is logged once).
-  MANDATORY_COUNT: 833
+  # TASK-103: 833 -> 891 (58 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
+  MANDATORY_COUNT: 891
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -100,8 +102,16 @@ env:
   # TASK-098: 1158 -> 1163 (five scroll-position cases in learning-my-day-focus.spec.js).
   # TASK-098, status notice: 1163 -> 1165 (PC and phone, a taller notice under keyboard focus).
   # TASK-098 round 2: 1165 -> 1167 (a tapped heading and a taller notice, 100% and 200% text).
+  # TASK-102: 1167 -> 1192 (22 cases in the new tests/learning-finish.spec.js, three two-device cases in learning-sync.spec.js).
+  # TASK-102 round 2: 1192 -> 1203 (ten more in learning-finish.spec.js, one more two-device case).
+  # TASK-102 round 3: 1203 -> 1213 (ten more in learning-finish.spec.js).
   # TASK-104: 1167 -> 1179 (12 cases in the new tests/partner-plan-after-midnight.spec.js).
-  WIDER_COUNT: 1179
+  # TASK-101: 1167 -> 1243 (76 cases in the new tests/focus-my-day-controls.spec.js).
+  # Release 2026-12-24 (TASK-101, 102, 103, 104 combined): 1301 (1167 + 76 + 46 + 12; playwright --list).
+  # TASK-100: 1167 -> 1177 (ten cases in the new tests/extension-tab-tracking.spec.js).
+  # TASK-100 round 2: 1177 -> 1180 (a page and an advert frame that reload while the user is away, and waking from sleep).
+  # Release 2026-12-24, all five tasks: 1314 (1301 + 13; playwright --list).
+  WIDER_COUNT: 1314
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -203,10 +213,19 @@ env:
   # 5e5ac989... at 2c4dae2 (D:/t/pins.mjs). Rules unchanged.
   # TASK-098, status notice (6c76a3b): index.html only, root and www/. Was web 2a617abb..., bundle f50e51d6... at 95af14a.
   # TASK-098 round 2 (d4d7ebf): index.html only, root and www/. Was web 207bdedf..., bundle 94dac3bd... at 6c76a3b.
+  # TASK-102 (3c99adc): learning-outcome.js, learning-finish-ui.js added; learning-ui.js/.css, learning-sync.js, storage.js, index.html
+  # (+ governed ?v= 20261223-task102) changed, root and www/; was web fec210d1..., bundle d4892416... at 1f325a1 (same method reproduces both).
+  # Rules unchanged.
+  # TASK-102 round 2 (20a2e1b): learning-finish-ui.js, learning-outcome.js, learning-ui.css, index.html, root and www/; token unchanged (never shipped).
+  # Was web e07eda09..., bundle 3a2017ab... at 3c99adc. Rules unchanged.
+  # TASK-102 round 3 (e6b321f): learning-finish-ui.js only, root and www/. Was web 8035d9ef..., bundle 9368d115... at 20a2e1b. Rules unchanged.
+  # TASK-103 (f34d6d6): index.html only, root and www/. Was web fec210d1..., bundle d4892416... at 1f325a1 (D:/t/pins.mjs). Rules unchanged.
   # TASK-104 (1f14bdd): household-my-day-model.js, household-my-day.js (+ ?v= 20261223-task104 in index.html), root and www/.
   # Was web fec210d1..., bundle d4892416... at 1f325a1 (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: 24da6b1fb498de625faebec2fc4c3f3759fb902ffce2e4cea419218e9dacb984
-  RELEASE_BUNDLE_TREE: 92d19503140c13595e53cd46aae1b8f9f08ffe0441c4a0abffe3d7ed73a99e76
+  # TASK-101 (2a7cb8c): index.html and focus-mode.js (+ ?v= 20261223-task101), root and www/. Was web fec210d1..., bundle d4892416... at 1f325a1.
+  # Release 2026-12-24 (combined): recomputed on the merged tree with the release builder (D:/t/pins.mjs). Rules unchanged.
+  RELEASE_WEB_TREE: 474420edc13ac1a8e91eafeafe008f47a8ed05eb7f75544f4b68f081e2ddb474
+  RELEASE_BUNDLE_TREE: ccb933232eebe900acf254a83b0e1e707db5c8f399637359f943efb1b8f49fa5
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

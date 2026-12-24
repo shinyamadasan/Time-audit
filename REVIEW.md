@@ -2986,6 +2986,232 @@ the exact form of the live revision name (another form gives a false stop, not a
 **Gate: `approved`, held for the owner.** It decides what production turns on. This covers the merge only. **The Function and Worker deploys each need separate
 owner approval.** Nothing was merged or deployed. Merge notes for TASK-098: see round 2.
 
+## TASK-102 review — CHANGES REQUIRED (2026-12-23, head 1e4de14)
+
+Reviewer: independent Claude session (claude2; built by claude1). Base `main` 1f325a1. Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-102/ (`shots/`, `probes/`, logs).
+The design is sound and logged time is safe. Two small faults break promises this change makes itself. Both are in `learning-finish-ui.js`.
+
+### Must fix
+1. **Text is lost while the sheet says it is kept** (`learning-finish-ui.js:293-298`, `:290`, `:138`, `:302`, `:131`). When the device has no room, the form says "Save it before you
+   close." Pressing Done ignores that `keep()` failed and leaves the form. Without a connection the sheet then says "Your reflection is kept on this device and recorded when you are
+   back online". Close asks nothing, because the question exists only for the form. After a reload the text is gone and nothing was sent.
+   Reproduced in the app (probe P1, `shots/P1-unkept-offline.png`): nothing stored, no question asked, empty box after the reload. The contract says typed text survives a failed save.
+   By code, a refused outcome (`:131`) has the same gap: its `put` is not checked, and Close then drops the second person's text.
+   Fix: carry "not kept" into the sending and refused states, say so there instead of "kept", and ask before closing. Test: no room + offline, no room + refused by the account.
+2. **The sheet covers the app's own dialogs** (`learning-finish-ui.js:356`). DECISIONS #71 says it does not open while another dialog is open. The check only finds native
+   `dialog[open]`, but "Log past block", the log form and the others are `.overlay.open`. With "Log past block" open and the keyboard on a button, the sheet opened over it (probe
+   P2b, `shots/P2b-retro.png`). Nothing typed was lost, but it interrupts another entry. The existing test uses only the native "More" dialog.
+   Fix: include the app's open overlays, and test one real one.
+
+### Nits
+1. DECISIONS #71, default 3, names only the missing Life entry. It also has a second effect: a daily learning routine counts as done only from `plan_step_completed`
+   (`daily-routines-model.js:81`), so a step finished in the sheet leaves that day's routine open. Say so, whatever the owner chooses.
+2. If default 3 is switched on, `finishStep()` returns at `:92` before the event when the step is already done. If saving the event fails once, "Try again" never writes it. Record the
+   event for a completed step too (it has a fixed key, so it cannot double), and test the switch in both positions.
+3. On a phone "Not now" scrolls away with the heading (`shots/U1-phone-end.png`), and a phone has no Esc key. Keep the heading in view.
+4. Voice (`index.html:16044`): a refused microphone says "Voice error — try again", which cannot help; say that access is blocked. Pressing Done while it listens replaces "Saving…"
+   with that same message (seen with a simulated microphone).
+5. Forty or more long objectives in a non-Latin script exceed 14 KB with nothing typed, so such a session can never be finished ("Shorten the text"). Rare. Shorten the labels further then.
+6. Offline save, then switching to another account and back before the connection returns: the reflection stays "waiting" until the next connection or reload. It is not lost.
+7. Test gaps: three mutants survive. The account check inside the transaction (`learning-sync.js:140`), the exclusion of Learning Plans runs (`learning-ui.js:264`; the test's run has no plan
+   item) and the wait for the entry. The code is right in all three: a Learning Plans run with a plan item asked once, there only.
+
+### Checked
+- **Logged time first.** Every index.html hunk is explained: the release token, two import-map names, and `startVoiceLog(sink)`, unchanged when called without a sink. With the token
+  normalised, nothing else differs. No timer, heartbeat, `doPing`, restore-order, Focus or accounting line changed; `focus-mode.js` is not in the diff. The entry exists when the
+  sheet opens, and is the same with the sheet working, skipped, unable to open, throwing, or unable to read its store. That the run ends while offline was not tried.
+- **One shape.** An outcome made in the app (": " inside an objective, emoji, two equal objectives, several lines) was read by the real server code: the same one is a no-op, a different one is
+  409, and the reverse is final in the app. `<objective>: <proof>` is safe: nothing splits it again, it is only shown. It cannot be split reliably later, so L4b must not try.
+- **Evidence rule.** Empty or blank proof always becomes "Not shown yet". Of two equal objectives, one can be shown and one open.
+- **Plan step.** Ticked only after the outcome is recorded, once; Continue never does. An already done step is left alone; so is a deleted one (by code).
+- **Two devices.** The first outcome stays, the second text is kept beside it, a queued one is sent once. A device that only watches the run never opens the sheet.
+- **Sync.** `recordOutcome()` adds a compare-and-set on the same document with the same merge. The outcome is its own field and the format is unchanged, so a device on the old version neither
+  loses nor reverts it (by code; no old build was run). `storage.js` adds one name to the account-change list, which sign-out also uses.
+- **Security.** Session and outcome text is escaped; links go through the safe-link check; the app stores no audio.
+- **UI** (PC, 360 px, 100% and 200% text; screenshots looked at): focus in and back, Esc, Tab order, names, contrast and target sizes pass, and the save error is in view. Two objectives take
+  about a minute. The Break is a good moment. With auto-start the next round begins under the open sheet, and typed text and both entries stay right. Exit never opens it.
+- **415775e** (here 20adec2): only pins the start of one case to noon. Correct, no assertion changed. The other edited tests are not weaker; the changed full run now also closes the sheet.
+
+### Tests
+`npm test` 3,031: 3,030 passed, 1 skipped, 0 failed. Lint has no errors. learning-finish 22/22, learning-sync 12/12, learning-my-day-focus 46/46. www/, rules and shared copies match; web, bundle and
+rules pins reproduced. Hosted CI 51446566163: 16/16 on this head. Mutants: 15 of 18 killed.
+
+### The four defaults (owner's decision; my recommendation)
+1. Opens at the end of the run, never on Exit: **keep**, with must-fix 2.
+2. Can be skipped: **keep**. Forced reflection would get empty answers, and "Reflection waiting" is a clear reminder.
+3. No history event: **change it. Done should write the same `plan_step_completed` event as Learning Plans.** Otherwise the same action gives different results by button: Life misses the step
+   and the daily learning routine stays open. The proof, hard and unclear text should still wait for L4b. Needs nit 2.
+4. Voice: **keep**. The browser or phone turns speech into text and may use its own online service for that; the app keeps no audio.
+
+### Merge with TASK-101 (tried with 2007852, nothing written)
+Conflicts: `.github/workflows/ci.yml` (count and pins), CHANGELOG, TASKS and TEST_REPORT: keep both entries. The combined count is 1167 + 25 + 34 = 1226 (list it to confirm), and the web and bundle
+pins must be computed again. index.html, CODEMAP and the edited test merge by themselves. By reading, the two keyboard rules fit together: TASK-101 leaves an open dialog alone.
+Run both test files on the merged tree.
+
+### Not verified
+A real phone and its back button, a screen reader, real speech, the live account, an old build next to this one, and the merged tree with TASK-101. The wider suite ran only in hosted CI.
+
+**Gate: status `codex`.** When fixed, the gate is `approved` (synced learning data; the owner merges). Nothing was merged or deployed.
+
+## TASK-102 review, round 2 — CHANGES REQUIRED (2026-12-23, head b54c585)
+
+Reviewer: independent Claude session (claude2; built by claude1). Diff 181901e..b54c585. Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-102/round2/.
+Must-fix 2, default 3 and the nits are done. Must-fix 1 is done for every way out except one: Escape pressed twice.
+
+### Must fix
+1. **A second Escape closes the sheet and loses the text, although the owner answered "Cancel"** (`learning-finish-ui.js:303`, `:348-360`). Only when this device has no room to keep the text.
+   Chrome lets a page stop Escape once; the next Escape without a click or key in the page arrives as a `cancel` event that cannot be stopped. The app still asks "Close and lose it?", but the
+   browser closes the sheet whatever the answer is. Reproduced (probe F1): the first Escape asks and stays open; the second asks, Cancel is chosen, and the sheet closes. Nothing is stored, and
+   opening it again shows an empty form. With a key typed after each Cancel it closed on the third. The sending and refused states close the same way (probe E1). With room, Escape keeps the text.
+   Fix: on the dialog's `close` event, open it again if `shown` is still set (`closeNow()` and `reset()` clear it first). I tried that one line locally and then removed it: after five Escapes, each
+   answered Cancel, the sheet was open with its text. Test: no room, Escape twice with Cancel, in the form and while sending.
+
+### Nits
+1. The test for a crash between the tick and its event does not cover the line that stores `tickedAt` first (`finishStep`): with that line removed, all unit tests still pass. The code is right.
+2. If the device has no room even for the small "history" record, the retry lives in memory only (by code). After a reload the event is never written, although the message says "The app tries again
+   by itself". Rare; say "leave the app open" there, or name it as a known limit.
+3. Both devices pressing Done at the same moment with the same content (for example nothing typed) each write the event, in their own device's history. The key is the same, so each device
+   has one. With different text only the first device writes it.
+
+### Checked
+- **Kept means kept** (full storage, with and without a connection): typing, Done, Not now, Close, a refused save and a text refused by the other device all say that there is no room, and ask before
+  closing. Cancel keeps the text for the buttons; for Escape see must-fix 1. With room, the text survives Escape, Not now and a reload. A reload without room loses it, after the sheet said to leave it
+  open. An account change without room also drops it (known limit 4 in DECISIONS 71): acceptable, because the open sheet covers the app's own sign-out.
+- **Overlays**: 21 overlays and dialogs, each forced open in turn: the sheet waited, then opened exactly once. The 22nd, the Focus block screen, opens with another class (`show`) than my probe used,
+  so it was checked by code only. With "Log past block" half filled in, its text and keyboard focus were untouched, and the sheet opened once after Cancel.
+- **Default 3**: one event after a double tap, a reload, a failed save followed by two restarts, and offline then online with reconnects and a reload; none on the other device. None on Not now
+  or Continue. Type, key and fields are those of a tick in Learning Plans; unticking and ticking there afterwards still leaves one. The off position has a passing test.
+- **Phone and microphone**: "Not now" can be reached at the end of the form at 360 px and on PC, at 100% and 200% text. A blocked microphone now says what to do. The ordinary log form uses the same new
+  message (by code).
+- **Nothing else moved**: `focus-mode.js`, `storage.js`, `learning-sync.js` and `learning-ui.js` are not in the diff. The only index.html change is that microphone message. The logged entry stayed the same.
+- **Tests are not weaker**: `learning-sync.test.js` only adds an assertion. `tests/learning-sync.spec.js` changes one expectation because default 3 is on, and adds a case.
+- **UI**: PC, 360 px, a phone on its side, and 1280x720 with 200% text: nothing is cut off, contrast passes, and the fixed heading leaves room to type.
+
+### Tests
+`npm test` 3,042: 3,041 passed, 1 skipped, 0 failed. Lint has no errors. learning-finish 32/32, learning-sync 13/13, learning-my-day-focus 46/46. www/, rules and shared copies match; web, bundle and rules
+pins reproduced. Hosted CI 51456956107: 16/16 on this head, first attempt. On the app files of 1e4de14 the updated tests fail as they should: 11 of 77 unit tests and 16 of 32 browser cases.
+Mutants: 9 of 10 killed (nit 1).
+
+### Before the merge
+- **Owner confirmation: default 3.** Done now writes `plan_step_completed` to Life history and closes the daily learning routine. It follows my round 1 recommendation. The owner has been told but has
+  not confirmed it. One switch turns it off (`recordsStepHistory`).
+- **TASK-101** (tried with a6fce01, nothing written): conflicts in `.github/workflows/ci.yml`, CHANGELOG, REVIEW, TASKS and TEST_REPORT; no app file. Keep both entries. The combined count is
+  1167 + 34 + 36 = 1237 (list it to confirm). Compute the web and bundle pins again and run both test files on the merged tree.
+
+### Not verified
+A real phone and its Back button (Chrome on Android may treat it like Escape), a screen reader, real speech, the live account, an old build next to this one, and the merged tree with TASK-101.
+The wider suite ran only in hosted CI.
+
+**Gate: status `codex`.** When fixed, the gate is `approved` (synced learning data; the owner merges). Nothing was merged or deployed.
+
+## TASK-102 review, round 3 — APPROVED WITH NITS (2026-12-24 UTC, head 84597f0)
+
+Reviewer: independent Claude session (claude2; built by claude1). Diff 20425c1..84597f0 only. Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-102/round3/.
+The must-fix of round 2 is fixed: after "Cancel", repeated Escapes no longer lose anything. Nothing is left to fix before the merge.
+
+### Nits
+1. **Escapes can reach the page behind in the moment before the sheet is back** (`learning-finish-ui.js:473`). The guard that keeps keys inside the sheet looks at `dialog.open`, which is false in that
+   moment. A machine-made burst of 25 queued Escapes ended the Focus break behind the sheet; its entry was already logged. At human speeds it did not happen: 40 Escapes in a row without a pause, held
+   at 33 ms, and every 120 ms let no key through. It is no step back: before this fix every key after the unwanted close reached the page. Fix: `if (dialog?.open || shown)`. Tried
+   locally and removed again: the burst then let no key through either.
+2. Defaults 1, 2 and 4 are still marked as not confirmed in DECISIONS 71. The owner can confirm them with the merge.
+
+### Checked
+- **Escape with full storage**, in the installed Chrome (headless), at PC size and 360 px, in the form, while sending, while waiting for a connection, after a refusal by the account and in the result
+  with refused text: 7 slow Escapes and then about 30 fast ones. The sheet stayed open with the same text, caret, focused control and scroll position, and nothing was sent again.
+- **It still closes**: after Escapes, OK closes it for good, the keyboard returns to "Finish session", Tab moves on, and later Escapes do not bring it back. Done, Continue, Not now and an account
+  change close it once (the builder's tests, passed here). An account change in the very moment between close and reopen also leaves it closed and empty.
+- **Around it**: a dialog opened on top takes its own Escape and leaves the sheet alone. The sheet also kept its text after a change of view and after midnight. No reopen loop. Sign-out was checked by code only:
+  it takes the same `reset()` as an account change.
+- **Normal storage is unchanged**: one Escape closes without a question, the text is there again, and the keyboard goes back to the button.
+- **Known limit 8 is acceptable**: in every run not one drawn frame showed the sheet closed, so nothing flickers. Only a screen reader may announce it again. Limits 6 and 7 say what the code does.
+- **Round 2 nits**: the new unit test catches the mutant that survived then. "Leave the app open" appears only when the device cannot even keep the note.
+- **Records**: DECISIONS 71 and TASKS give the owner's confirmation of default 3 (2026-12-24 UTC); TASKS says that it is not a merge approval.
+
+### Tests
+learning-finish 42/42 and the four learning unit test files 78/78, run here. www/, rules and shared copies match; web, bundle and rules pins reproduced. The count 1213 is 1203 plus the ten new cases. On the
+app file of b54c585, 8 of the 10 new browser cases fail because the sheet closed, and so does the changed wording test. The other two browser cases and the tick-time test guard behaviour that was
+already right. No assertion was weakened. Mutants: 6 of 6 killed.
+Hosted CI 51490091370: 16/16 on this head, attempt 2. Attempt 1 failed in "Build the web and debug APK release bytes" and the gate that depends on it. Nothing in the diff explains it: apart from tests, texts
+and the CI count and pins, only `learning-finish-ui.js` changed, no Gradle or Android file did, and the same commit then passed. The cause stays unknown.
+
+### Merge with TASK-101 (tried with 013743b, nothing written)
+Conflicts in `.github/workflows/ci.yml`, CHANGELOG, REVIEW, TASKS and TEST_REPORT; no app file. TASK-101 now counts 1243, so the combined count should be 1243 + 46 = 1289 (list it to confirm).
+Compute the web and bundle pins again and run both test files on the merged tree.
+
+### Not verified
+A real phone and its Back button, a screen reader, real speech, the live account, and the merged tree with TASK-101. The full `npm test`, learning-sync and the wider suite ran for this head only in hosted CI.
+
+**Gate: `approved`, held for the owner** (synced learning data). The owner merges. The confirmation of default 3 is not a merge approval. Nothing was merged or deployed.
+
+## TASK-103 review — APPROVE WITH NITS (2026-12-23, head f14355b)
+
+Independent review by Claude (claude2); the builder was claude1. Base `main` 1f325a1. Own worktree, own runs, own rendered checks.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261223-review-103/` (probe results in `probe-notes.txt`, my probe specs in `probe-specs/`, screenshots). **No must-fix.**
+
+### Runs
+- `npm test`: 3003 pass, 0 fail, 1 skipped. Web, bundle and rules pins recomputed and equal; 891 mandatory cases listed; root and `www/` index.html identical.
+- New spec: 58 of 58 here; on 1f325a1 55 fail and 3 pass (239 min, 240 min and the ordinary recovery prompt, which must not change).
+- `accounting-stale-command` 151 of 151; T3 and "mixed builds and rollback" 8 more times each, 16 of 16. `accounting-partial-log-anchor` 37, `accounting-undo-cut-log-past` 25, the changed learning case 1: all pass.
+- Hosted CI 51458436403, 16/16 on this head: checked by the orchestrator, not again by me.
+
+### Paths
+I listed every `stageAccountingChange`, `stageAccountingObservation` and `captureOrdinaryTimer` call. Every one that logs the running block asks past 4 h. I found no missed path.
+Ping, Break end, scheduled log, sleep log and Reset do not log the running block. The PC Time ticker stops at 4 h. At or under 4 h the gate returns null and nothing is awaited.
+
+### My probes (real emulator)
+- One entry or none, never two, and the start is kept: double tap; both devices answering at once with different ends; takeover while the prompt is open; account switch; crash with the prompt open, reopened the next day.
+- Offline "Save nothing", also for a timer started offline and after a reload: no entry, timer stopped, nothing left in the queue.
+- Undo gives the time back to the timer after a quick log or a cut past block. After Stop or Switch it removes the entry, as on `main`.
+- A chosen end or "Save nothing" when the log extends an older entry: that entry keeps its own time.
+- 12 h of real overnight work: asked twice, then saved whole with one press.
+- **Hard Rules 4, 6, 7, 8, 9 hold.** The heartbeat is off after an answer, and the next open shows no recovery prompt. The crash-detection block, `doPing` guard and restore order are unchanged.
+
+### "Save nothing" from another device, read by an older build (tested, not only read)
+Queued offline on this build, then loaded in 1f325a1: held as `remote-stop-unreadable`. The timer kept running, nothing was logged, nothing was lost. See nit 4.
+A chosen end queued the same way is sent correctly by 1f325a1, as one entry [0, 180 min].
+
+### The single T3 failure
+Not reproduced. Under 4 h the change builds the same command: no wait, no `entryId`, `v: 1`, and `prepareRemoteStop` returns the same input. The diff adds no capture, refresh or reload.
+I see no way for it to leave a queued item. The builder's explanation (the app's own refresh still queued when the test looks) fits, but is not proven. Same for "mixed builds": it failed before any changed code ran.
+
+### Tests
+accounting-wall-observation.test.js changed only its harness: it extracts the real gate and throws if it asks under the limit. No assertion was weakened. learning-my-day-focus.spec.js differs only by 415775e.
+
+### Rendered UI (ui-design, tier 2)
+1366x900, 360x740 and 360x560, 100% and 200% text, long task name: no sideways scroll, all targets at least 44 px, focus visible, keyboard order logical, dialog scrolls. The wording is
+clear, says what will be saved before it is saved, and pushes nobody towards the long block.
+
+### Nits (none can save, lose or double time without a press)
+1. **Offline with a ping waiting, an answer is refused and the check-in returns** (index.html:6972). Repro: go offline, let one ping fall due, pass 4 h, answer "No, it ended earlier" and save.
+   After about 5 s: "Changing time waits for your retained accounting operation", then the check-in opens again. The refusal is the same on `main`; the repeated question is new. "Ask me later"
+   gets out of it, and it works after reconnecting. DESIGN.md's "captured like any offline Stop" is too broad. Fix this one first: do not open the check-in while a Stop would be refused.
+2. **A future logging command that is not in `LONG_TIMER_CHANGES` saves past 4 h unasked, and no test catches it** (index.html:6847). Shown with a made-up command: 10 h saved, no prompt.
+   Every command shipped today is covered. Better: check every name and list the exceptions, or add a test that fails on an unlisted name.
+3. **The check-in can open over a prompt that is already open** (index.html:6952). `recovery-overlay`, `sleep-reminder-overlay` and `sleep-setup-overlay` are shown by `style.display`, so the
+   `.open` test misses them. Shown for the first two. Only one is visible, and every answer also closes the recovery prompt correctly.
+4. After a rollback, a held "Save nothing" can offer "Log this time" for time the person chose not to save, once the timer has stopped. It is never logged by itself. It stays after going back to this build.
+5. When clocks go back, "Use 1:30 AM" for the second 1:30 saves the first one, 60 min early (index.html:7098, 7120). The button should pass its exact time. When clocks go forward, 3:30 AM reads as
+   4:30 AM; the preview shows it. Zones without clock changes are not affected.
+6. PC Time: after 4 h is saved, "No, it ended earlier" accepts only times after that point. Say that the saved part can be corrected by editing the entry.
+7. "Save nothing" sent late from another device also drops time worked after the press, with no notice on the owning device. `main` drops the same later time with a normal remote Stop.
+
+### Default choices
+I found no numbered list of five, so these are the choices in DESIGN.md and DECISIONS #72.
+- Saving asks again after "Yes": **keep.** "Yes" does not confirm a length.
+- "Ask me later" is 30 min, and a reload asks again: **keep.** Owner may change the number.
+- Only the owning device checks in, and "Yes" stays on it: **keep.** Sharing it needs a schema change.
+- PC Time stops growing at 4 h until answered: **owner should know**, because unattended PC Time past 4 h is no longer logged by itself. It fits the rule, so I would keep it.
+- From another device an end that overlaps logged time is refused: **keep.** The prompt says what to do.
+- The main timer total after a quick log, a past block or a mid-block switch with an earlier end still shows the whole span ("10h"): **should be changed, not blocking.** Display only: the next save starts
+  at the right time (checked). Break already restarts its total, so the two differ.
+
+### Not tested
+A real phone, the Android app, a real PC sleep, a screen reader, production data. I did not rerun the wider suite locally; hosted CI did.
+
+**Gate: `approved`, held for the owner's merge.** It changes timer state, the remote Stop command and what is written to logged time (Hard Rule 9), which cannot be reconstructed if wrong.
+Nothing was merged or deployed.
+
 ## TASK-104 review — APPROVED WITH NITS (2026-12-23, head f1147c1, code 1f14bdd)
 
 Reviewer: independent Claude session (claude2; built by claude1). Base main 1f325a1. Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-104/.
@@ -3038,3 +3264,255 @@ read "Nothing planned for their current day." Keeping it through that needs a ch
 Real phones, real accounts, production data, Safari, Firefox, a screen reader. The other wider and accounting specs ran only in hosted CI.
 
 **Gate: `approved`, held for the owner** (partner-shared data, and the task asks for it). The owner should read the known limit first. Nothing was merged or deployed.
+
+## TASK-101 review — CHANGES REQUIRED (2026-12-23, head 2007852)
+
+Independent review by claude2 (builder: claude1). Base main 1f325a1. Own worktree, own runs and renders; local, synthetic data only.
+Most of the change is sound and the approach is right. Two acceptance criteria fail in ordinary use, and in both cases part of it is worse than on `main`.
+
+### Must fix
+**1. On short screens the notice covers Hide and Exit, for the whole Break and not only for a moment.** `index.html:1577-1578`.
+Criterion 1 says "fully visible" at 360 px, work and break. Pixels covered on arrival (not scrolled), with the app's own notices and no test line; Hide and Exit are 34 px high:
+
+| Screen | State | main: Hide and Exit / Skip break | branch: Hide and Exit / Skip break |
+|---|---|---|---|
+| 360x560 (a 360x640 phone with the browser's bars) | Break, no save running | 0 / 0 | **27** / 6 |
+| 360x560 | Break, "Saving…" | 0 / 0 (test line) | **27 / 45 of 45** |
+| 360x616 | Break, no save running | 0 / 22 | **6** / 0 |
+| 360x640 | Break, "Saving…" (test line) | 0 / 34 | **29** / 0 |
+| 360x640 | save not confirmed ("Accounting is unconfirmed…"), stays | 8 / - | **22** / - |
+| 1280x600 (small laptop) | Break, no save running | 0 / 14 | **6** / 0 |
+| 640x450 (1280x900 at 200% browser zoom) | Break, no save running | 0 / 0 | **26** / 0 |
+
+- At 27 px, and in the unconfirmed case, no part of the two labels can be seen, and nothing suggests scrolling (`shots/real-branch-360x560-steady.png`,
+  `shots/unconfirmed-branch-360x640-held.png`; main: `shots/real-main-360x560-steady.png`). The unconfirmed case is when the app itself tells people to use Hide.
+- The disclosed limit ("a Saving… line, briefly, below about 690 px") therefore **does not meet the criterion**, and is wider than disclosed: it needs no "Saving…" at 616 px and below.
+- Reproduce: 360x560, start Focus on a task, let the work part end. Hide and Exit are not on the screen for the whole Break.
+- Scrolled to the end, or reached with Tab, they are clear. The fixed 1280x900 and 360x740 cases are clear in every state measured, so the approach works where the content fits.
+- Suggested, not tested: keep the Hide/Exit row in view the way a learning run does (`learning-ui.css:46`, sticky), above the notice; or make the content smaller on short screens.
+- Tests: the first group of the new spec runs only at 1280x900 and 360x740. Add 360x640 and 360x560 (work, Break, one line more, unconfirmed) and one short PC height.
+
+**2. After Focus closes, the keyboard can stay inside the closed, invisible Focus screen.** `focus-mode.js:1430` (`usable`) and `1439-1449` (`leave`).
+Criterion 3 says Hide or Exit returns focus to a sensible visible control.
+- Cause: a control inside a closed `<details>` still has client rects and computed `visible`, so `usable()` accepts it (`checkVisibility()` is `false`). `focus()` on it does nothing, and
+  `leave()` stops there and never tries the next candidate. The agenda on My Day is closed by default.
+- Reproduce (a): start a planned task, reload the page, Exit. Same without a reload if the agenda is closed again. 4 of 4, keyboard and mouse. The keyboard stays on the invisible
+  Exit button: **Enter asks "Are you sure you want to be distracted?" with no Focus screen open.**
+- Reproduce (b): reload during a run, and the run ends without a press on Exit. The keyboard is on the closed `#focus-overlay`; Tab goes through the invisible Shuffle, Off, volume, Hide
+  and Exit. **On main the keyboard is on the page and Tab reaches My Day.**
+- Reproduce (c): open Plan tomorrow or a dialog over Focus, let the run end, then close it. It hands the keyboard back to the closed Focus screen, after the last `leave()` at 1 s.
+- Suggested, not tested: accept a candidate only if it is really shown (`checkVisibility()`, or check that it took the focus and go on to the next), and make the closed Focus screen
+  unreachable (`visibility: hidden` without `open`), which also covers (c) and removes its Tab stops behind My Day.
+- Tests: Exit after a reload with the agenda closed; the end of a run after a reload; a dialog closed after the run ended.
+
+### Acceptance
+| Criterion | Result |
+|---|---|
+| Hide, Exit, Skip break fully visible | **Fail** on short screens (must-fix 1). Pass at 360x690, 360x740, 412x915, 1280x900 |
+| My Day: Tab clear of the notice; tap, click, save never move the page | Pass |
+| Focus takes and holds the keyboard; My Day out of reach; focus returns; dialogs work | Holding, hiding and dialogs pass. **Return fails** (must-fix 2) |
+| Notice readable, its buttons usable, nothing removed or delayed | Pass |
+| No timer, accounting, heartbeat, doPing, restore, schema, sync or rules change | Pass |
+| Tests, screenshots, npm test, pins, CI | Pass, with the two gaps above |
+
+### Checked, no defect found
+- **My Day always comes back.** The hiding is CSS on the `open` class; nothing is stored, no `inert`. Hide, Exit no and yes, Escape, idle Exit, Hide and Exit in the Break, reload, a run started
+  and ended on another device, sign-out and sign-in again, and Plan tomorrow / log past / dialog / partner view open while the run ends: no hidden or inert part left, the navigation takes the click.
+  The hidden `.review-overlay` group is drawn below Focus (z-index 110 against 200), so hiding it loses nothing. Plan tomorrow is the exception and is given back.
+- **No stolen focus, no moved page.** Typing in Capture right after Exit and in a hidden run through the start of its Break; typing in a field above Focus while saves arrive and the Start button
+  changes; Hide and Exit by tap and by mouse, then reading further down through the redraws (0 px).
+- **Hard rules.** The served diff has no line that touches the heartbeat, `doPing`, `_todayRenderKey`, storage, entries or sync. `learning-my-day-focus.spec.js` 46/46, with its logged-time case.
+- **Tests.** New spec: 34/34 on the branch; with main's `index.html` and `focus-mode.js`, 16 fail and 18 pass, as claimed. The 1 px tolerance is justified (a fraction of a pixel from rounding, and the
+  notice check uses the same). No test weakened, known-failure list unchanged. The midnight fix fe87d5a is identical to 415775e and correct: noon plus about 3 hours stays in one UTC day.
+- `npm test` in four parallel parts: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors. `www/` parity OK. `integration-clean.json` absent. CODEMAP updated.
+  Nine neighbouring specs, 245 cases: 162 passed, 83 failed, all in `scripts/ci-known-failures.json` (unchanged). Hosted CI 51449834997: 16/16, checked by the orchestrator, not by me.
+
+### Nits (optional)
+1. The cut "Open focus" ring (disclosed limit 2) **meets the criterion**: the button is whole (top at 0.1 px) and three sides of the ring show. `scroll-margin` on the target would show the fourth.
+2. The 200% text cases change only `html{font-size}`. A regular Focus screen is sized in px, so they measure the same layout as 100%. A 640x450 window is the real 200% case on a PC.
+3. TEST_REPORT.md and the evidence file understate the short-screen limit; correct them with the fix.
+
+UI verification: Focus and My Day @ 2007852. Tool: Playwright, headless Chromium. Viewports 360x560/616/640/690/740, 412x915, 640x450, 1280x600, 1280x900, 1366x641; the app has only a dark theme.
+Not verified: Safari, Firefox, real phones and on-screen keyboards, screen readers, Android text scaling, contrast (colours unchanged), production, a real account.
+Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-101/ (geo-table.txt, real-*.txt, unconfirmed-*.txt, exit-*.txt, behaviour.txt, shots/, probes/).
+
+**Gate: status `codex`.** After the fix the gate stays `approved`, held for the owner: `focus-mode.js` and the Focus screen are red zone and `main` is production. Nothing was merged or deployed.
+
+## TASK-101 recheck (round 2) — APPROVED WITH NITS (2026-12-23, head cf12deb)
+
+Reviewer claude2, builder claude1. Scope: the diff a6fce01..cf12deb and what it can affect. Own runs and renders, local synthetic data only.
+**Both must-fixes are fixed. No must-fix is open.**
+
+### Must-fix 1, notice over Hide and Exit: fixed
+Measured again on this head and on main 1f325a1, as the screen opens and not scrolled, as the part of each control that can be seen and tapped.
+- Hide, Exit and Skip break are clear of the notice everywhere: 360x560, 360x616, 360x640, 1280x600, 640x450, 568x320, 320x480, 320x568; plain and learning runs; work, Break, with a
+  "Saving…" line, and with a save that is not confirmed. With really doubled text also, except the 320 px case below. Main covers at least one of the three in many of these states.
+- Nothing became unreachable. The rest scrolls, and with Tab every field and button of the idle screen at 360x560 came clear. With 300 px left above an on-screen keyboard, the task field stays in view.
+
+| Admitted case | Judgement |
+|---|---|
+| 568x320, Break clock behind Skip break | Accepted, but it is **wholly** hidden (clock 92-150, button 93-138), not "partly", and nothing suggests scrolling. The same at 740x300; at 740x360 its lower half is hidden; at 844x390 it is clear. Main shows the clock but none of the three controls at 568x320. The criterion is about the controls, a short scroll shows the clock, and the installed app is portrait only. Nit 1 |
+| 320 px, doubled text, Hide/Exit row 10 px under Skip break | Accepted. The top strip of Hide (9 of 100 points) and Exit (6) presses Skip break, but that strip shows Skip break, so a tap does what is seen there. The labels are clear. On main all three are covered here |
+
+### Must-fix 2, keyboard left in the closed Focus screen: fixed
+- My round 1 probes, 24 of 24. Exit after a reload, Exit with the agenda closed, and a run that ends after a reload land on the My Day tab; before, on the invisible Exit. Also right: Hide, Escape, idle Exit,
+  Hide and Exit in the Break, a run ended on another device, sign-out and in, and Plan tomorrow, a dialog, log past and the partner view closed after the run ended. Crash recovery: the new spec.
+- **A repeated Enter, Enter, Space does nothing harmful.** Started from the agenda (one or two tasks, learning), the My Day card (learning), the Focus mode button and Learning plans, then Exit or Hide: no run started, stopped or
+  logged, no question asked. After Hide, Enter opens Focus again and the next presses do nothing. A run of another device is not taken over.
+- **No stolen focus, no endless retry.** Typing in log past while the run ended and the page changed every 40 ms: no `focus()` call; one after it closed, none in the next 3 s. Typing in Capture is left alone, and the page does not move.
+
+### Closed Focus hidden at once: no defect
+The rule depends only on the `open` class, which every open screen has. Hiding and reopening 20 times at 0 to 400 ms: controls visible and tappable, My Day hidden, keyboard inside, every time.
+After Hide, "Open focus" is there each time, also after a reload.
+
+### Hard Rules 4 to 9
+`focus-mode.js` changed only inside the KEYBOARD POSITION block: `shown`, `above`, `adrift`, `leave`, `closing`, `follow`. **Nothing in it goes beyond display and keyboard focus.** `index.html` changed only in the TASK-101
+style block. Heartbeat, `doPing`, restore order, `_todayRenderKey`, entries, storage and sync are untouched. No heartbeat was left after any exit tried.
+
+### Tests
+- New spec: 76 of 76. With round 1's `index.html` and `focus-mode.js`: 41 fail, 35 pass, inside the claimed 40 to 42. Reasons are right: controls under the notice, closed Focus controls that take the keyboard, the wrong landing, the cut ring.
+- The relabelled cases run the same steps and checks; only the title changed. No check was loosened. `holdEvaluates` is an existing helper and does not repeat an action. `expectControls` looks twice, two frames apart: acceptable,
+  because a control that stays covered still fails.
+- `npm test` in three parallel parts: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors. `www/` parity OK. Web, bundle and rules pins recomputed: all match. Wider count 1167 + 76 = 1243.
+- `learning-my-day-focus.spec.js` 46 of 46, with its logged-time case. Eleven other neighbouring specs, 332 cases: 217 passed, 115 failed, all in `scripts/ci-known-failures.json` (list unchanged).
+- Hosted CI 51497823754 on this head: success (read by me).
+
+### "Accounting retained" over the notice's buttons
+**New here:** 23 of 34 px at 360x640 and 32 of 34 at 1280x900 for 2.2 s; on main 0, because the notice sits higher there. **It does not matter for approval:** taps go through the message to the buttons (checked), and it goes away by itself. Nit 2.
+
+### Nits (optional, not blocking)
+1. Below about 380 px high, keep the Break clock visible: at 568x320 about 80 px between Hide and the notice stay empty while the clock is hidden. Correct "partly" in TEST_REPORT.md.
+   With doubled text at 360 px wide the Break clock is also partly behind Skip break until scrolled; main shows more of it, but there Hide and Exit cannot be reached.
+2. Show the short message above the notice while a regular Focus run is open.
+3. At 360x560 and 1280x600 the music row in the Break is behind Skip break until scrolled; on main it is visible without a "Saving…" line. Secondary controls, and reachable.
+4. At 320 px wide the screen can scroll 2 px sideways.
+
+Not verified: Safari, Firefox, real phones and their keyboards, Android's own text size, screen readers, contrast (colours unchanged), production, a real account.
+Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-101/round2/ (geo2-*.txt, enter-*.txt, sideways.txt, misc.txt, exit-branch.txt, round1-probes.txt, shots/, probes/).
+
+**Gate: `approved`, held for the owner.** `focus-mode.js` and the Focus screen are red zone and `main` is production. This covers the merge only. Nothing was merged or deployed.
+
+## TASK-100 review — CHANGES REQUIRED (2026-12-23, head d875b3a, code 667c106)
+Independent review by claude2; claude1 built it. My own rig in real Chromium with the unpacked extension, plus the builder's tests. Evidence:
+`D:/ChronaSenseQualificationEvidence/20261223-review-100/` (`tools/`, `logs/`). "Minimal fix" below means main with only line 417 corrected.
+
+**The reported bug is fixed.** Tab changes no longer pause tracking, and a short storage failure at startup recovers. One area blocks approval: time while the user
+is away is logged as use.
+
+### Must fix
+1. **`browser-extension/background.js:458` (`switchTab`), called from `onTabUpdated` (:442): a page that loads by itself starts or extends a stay while the user is idle.**
+   The idle event closes the stay once. The next page load then opens a new one and renews the heartbeat, without asking whether the user is active. An advert
+   iframe that refreshes is enough: Chrome reports it as `status: complete`.
+   Reproduction: `node acct.mjs head idleIframeHour`. Open github.com, go idle for 60 minutes, let only an iframe reload every 45 s.
+
+   | Self-reload while idle for about 60 min | Minimal fix | This branch |
+   |---|---|---|
+   | iframe every 45 s | 0 min logged | **48 min, 15 entries** |
+   | whole page every 45 s | 0 min | **49 min** |
+   | whole page every 90 s | 58 min | 37 min |
+
+   Under a minute this is new here: each load used to be dropped as too short, and now they are one stay. From a minute up, the design on main had it already. It fails
+   the acceptance criterion "also across idle", and the case is common on sites with adverts. Expected: nothing starts, continues or renews the heartbeat unless
+   `chrome.idle.queryState` says `active`; the `active` event then starts the new stay.
+2. **`browser-extension/background.js:268-270` (`active` handler): it renews the heartbeat before the 5-minute gap rule is applied.** With a stay still open, the whole gap is
+   then counted. Reproduction: `node acct.mjs head idleReloadSleep`. Idle, one page reload, 8 h of sleep, Chrome reports `idle` to `active`: **one GitHub entry of 8 h**. The
+   minimal fix does the same, so this is not new, but the task claims this rule for a running worker. Expected: `closeIfUnobserved(Date.now())` before `markHeartbeat()`.
+3. **A test for each**, in real Chromium for item 1, failing on d875b3a. The present idle and sleep cases pass only because no page loads while the user is away.
+
+Both fixes are small. With one guard line in each place (rig only, variant `guard`), item 1 logs 0 minutes, item 2 logs only the time after waking, and the ordinary
+idle and tab-change cases stay right.
+
+### Nits (not blocking)
+1. A return to the same site within 10 minutes still joins the stays over time in another program, on an unlogged site or signed out: 5 minutes away were counted each
+   time. Main does the same (`MERGE_WINDOW_MS`). But the spec case "leaving the browser ends the site, and nothing is recorded until..." holds only because it also sends an idle
+   event. Say this in CHANGELOG, with the other known over- and undercounts, which are not in the repository now.
+2. The alarm case of the new spec failed once in my first run, on a PC at 97% CPU: the alarm came 12.6 s late, more than the one minute (10 s at that speed) it has.
+   It passed alone and 6 of 6 times later. The extension did what its rule says. A slower scale would give more room.
+3. SETUP.md:45 says usage "logs to their own Chronasense account automatically". It does not while sending is off.
+4. Storage figures: I measured 782 bytes per update and room for 13,408, not about 813 and 12,900.
+
+### Checked and accepted
+- **Comparison:** 29 cases on the real line. Only key order, and a field that is `undefined` and so not stored, pass. Missing, stale, extra, null, NaN and wrong-type values pause. Nested
+  objects and arrays would pause even when equal; no field is one. Titles with half an emoji, NUL or 200,000 characters do not pause.
+- **Second race:** 12 forced worker stops, each with navigation and a tab change at once: no pause. The unit test fails on main.
+- **Startup retry:** reads failing for 4 s and 12 s with two tab changes meanwhile: three stays, back to back, none lost or doubled. A lasting failure pauses and shows the reason.
+  Main pauses at once.
+- **Scope:** the 4-minute alarm is needed; at 5 minutes it meets the 5-minute gap rule and a long stay is lost. It costs up to 25% more updates. Not joining across idle
+  or another logged site is needed too: the minimal fix gave GitHub and YouTube 5.7 minutes of overlap in one tab-change run, this branch none. The other fixes serve the same criteria.
+- **Time:** tab changes, same-site pages, title changes, lock, sleep with a running worker, worker restart, midnight (one entry, dated by its start, as on main), clock set
+  back, sign-out and account switch: no overlap.
+- **Update 1.1 to 1.2 in place**, from the paused state with an active session: same ID and device, waiting entry kept, nothing invented. The pause is only in memory, so
+  1.1 leaves no stored `trackingFault`. The time of the stay open during the pause cannot be proved and is not logged. SETUP.md's steps are safe.
+  I replaced the files and restarted the browser; the refresh icon itself I did not see working in my rig, so for that I rely on the builder's log.
+- **Tests:** unit 18/18, and 7 of the 8 new ones fail on main. New spec 60/60 (6 times, 4 workers, no retries); on main's extension 9 fail, 1 passes. Idle and locked cases another
+  20/20: I could not reproduce the builder's unexplained failure. `npm test`: 114 commands, 3,011 passed, 1 skipped, 0 failed. The mock change only answers `alarms.get`. The count
+  1177 is right (+10). CI 51453309487: 16/16, attempt 1.
+- **`learning-my-day-focus.spec.js`** differs only by 415775e (same patch id). At 23:30 UTC main's version fails. The branch's version failed once in 13 for another reason ("Execution
+  context was destroyed" at :499), cause unknown. This branch changes no app file.
+
+### The extension sends nothing (owner decision, not part of this task)
+Confirmed, with two additions.
+- **Nothing is sent.** `pending-writes.js:148` stops each entry as `physical-fence-unproven`, because the shipped code never sets the capability. Test: 13 waiting, 0 writes.
+- **Waiting entries are never removed**, and storage fills at 13,408 updates of this size. After that every stay is refused and tracking pauses, also after a restart. The
+  waiting entries stay intact.
+- **Addition 1: sending does not free space.** `accept()` moves an entry to `history`, which is never trimmed, and a sent entry takes about 2,220 bytes, nearly three times as much. By
+  calculation, storage then fills after about 4,700 sent updates, so a longer waiting list could not be sent completely.
+- **Addition 2: switching sending on later sends everything that is waiting**, with the original times. Tested: each account's entries went only to that account, when it was signed in,
+  with one entry per stay. Time the user has also logged by hand is not recognised, so it is there twice. From the code: one entry that cannot be confirmed blocks all
+  entries behind it, and each update first downloads all entries of the account.
+
+### Not tested
+Desktop Chrome or Edge, the installed extension, macOS, a real sign-in, real idle, lock or sleep (simulated signals), and whether Windows reports a browser window as focused while locked.
+
+**Gate: `codex` (rework).** After the fix, `approved` with an owner merge, not `done`: this is logged time. Nothing was merged, deployed or changed in the code.
+
+## TASK-100 recheck (round 2) — APPROVED WITH NITS (2026-12-23, head 732c0d5)
+Independent recheck by claude2; claude1 built it. Scope: the diff 6e5b694..732c0d5 and what it can affect. Evidence:
+`D:/ChronaSenseQualificationEvidence/20261223-review-100/round2/`. **No must-fix is open.**
+
+### Must-fix items: closed, on my own rig in real Chromium
+| Case | d875b3a | 732c0d5 |
+|---|---|---|
+| idle 60 min, advert iframe every 45 s | 48 min logged | **0** |
+| idle 60 min, whole page every 45 s / every 90 s | 49 / 37 min (round 1) | **0 / 0** |
+| idle, one reload, 8 h of sleep, only `active` | 481 min | **1.2 min, all after waking** |
+
+Item 3: all 8 new unit tests and all 3 new browser cases fail on d875b3a, because a stay starts or goes on without the user; everything older passes there.
+
+### The `queryState` question inside the event queue
+- **An answer that never comes does stop tracking, without a notice, until the worker restarts. Not a must-fix.** Real clock, no debugger: the queue hung, Chrome stopped the worker
+  in the next quiet period, and the next tab change was tracked. While tab changes came every 12 s nothing was tracked; it recovered at the first change after a pause, 125 s after the hang. That time went to the site that was
+  open before; the 5-minute gap rule limits this. It is not blocking because Chrome computes this answer at once in the browser process (`IdleQueryStateFunction::Run` ends in
+  `RespondNow`). 400 real calls on a busy PC: median 0.2 ms, longest 22 ms. Main already awaited the same call in the same queue, in the alarm. See nit 1.
+- **Late answers:** 3 and 7 minutes late, with tab changes behind them: every start and end was right. Random delays up to 1.5 s over 40 fast tab changes, and 12 forced worker stops with
+  delayed answers: order kept, no overlap, no pause.
+- **No under-counting for an active user:** 20 tab changes, twice: 43.30 of 43.30 minutes logged and 44.65 of 44.64. Twelve minutes in another program and back: the two stays
+  are right. If one answer says "idle" just before Chrome reports it, the alarm restarts the stay, at most 4 minutes later. CHANGELOG says so.
+
+### The alarm with no stay open
+Nothing started in two alarm periods each: window minimised, window reported as not focused, another window in front, signed out. The extension cannot see a private window
+(`isAllowedIncognitoAccess` is false; it got neither the window nor its tab). A normal window behind it is excluded by `focused`, which is `IsActive()` in Chrome's source; headless
+Chromium reports every window as focused, so I could not show that part live.
+
+### The reading that ended 3.3 minutes early
+Very likely the rig read too early; no time was lost. In 10 runs of that case, a read right after the last change showed an old end 7 times, and 0.7 s and 4.7 s later all 10 were right, within
+0.02 min. With the last answer delayed by 2.5 s, a read 1 s later still showed the old end, and the right one followed. I did not reproduce the 3.3 minutes themselves.
+
+### Tests and records
+- Unit 26/26. Browser spec 39/39 (3 times, 3 workers, no retries). The other test files that use the extension pass. CI 51499597396: 16/16, attempt 1.
+- **The slower alarm case is not weaker.** Its checks are unchanged, and it still fails when a worker start restarts the alarm and when the gap rule drops the stay.
+- Ordinary cases again right: tab changes, midnight, sleep, restart, clock set back, odd titles, sign-out, startup reads failing for 4 s and for good.
+- Count 1180 is right (+3). Leaving the pins alone is right: no packaged file changed, and the `www/` parity check passes.
+- `pending-writes.js` is untouched and nothing outside tests sets the sending switch. CHANGELOG's limits, SETUP.md and the storage figures match what I measured.
+- **The local `npm test` failure** is "Finding 3" in `scripts/life-ledger-sync-worker.test.js`. This branch changes nothing in `scripts/`. Here it passed 25 of 25 alone, and the whole file 3 of 3. I did
+  not see the race myself.
+
+### Nits (optional, not blocking)
+1. Give the `queryState` answer a time limit, for example 5 s, and treat no answer as "not there", as the comment in `userIsActive` already promises for a failed one.
+2. `scripts/life-ledger-sync-worker.test.js` fails 9 of 24 when TEMP is a short `DEVLAB~1` path. Not from this branch; worth its own small task.
+
+### Not tested
+Desktop Chrome or Edge, the installed extension, macOS, real idle, lock, sleep and sign-in, a private window in front on a real desktop. I did not repeat the full `npm test`; CI ran it.
+
+**Gate: `approved`, held for the owner.** Logged time is red zone. After the merge the installed extension must be updated as SETUP.md describes. Sending stays off; what to do about
+waiting entries is still an owner decision (round 1). Nothing was merged or deployed.

@@ -166,3 +166,23 @@ test('takeActivity saves the session before the item and takes it back when the 
   assert.throws(() => ui.takeActivity(data({ activity: 'sop', activitySop: 'gone' }), at), /no longer exists/);
   assert.deepEqual(ui.takeActivity(data({ activity: 'task' }), { ...at, item: { id: 'i', activity: 'learn', learningSessionId: 's1' } }).fields, {}, 'an activity already set is not replaced');
 });
+
+test('TASK-102: the finish sheet is told of a run only once its entry is logged, and never of a run that Learning Plans started', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const item = { id: 'i', activity: 'learn', learningSessionId: 's1' }, day = { store: 'calendar', id: 'day' };
+  const scene = asks => {
+    const d = { told: [], entries: [], run: { itemId: 'i', startedAt: NOW } };
+    const ui = createLearningUi({ sessions: { getSession: () => lesson, listSessions: () => [lesson] }, plans: { listPlans: () => [planOf('p', ['One'])] }, now: () => NOW,
+      authority: () => ({ current: () => day, previous: () => null, next: () => null, items: () => [item] }), panel: () => null,
+      getRun: () => d.run, onBreak: () => true, asksItself: () => asks, timedItem: () => null, getEntries: () => d.entries, createFinish: () => ({ runEnded: id => d.told.push(id), stateOf: () => null }) });
+    ui.renderFocusPanel(); d.run = null; ui.renderFocusPanel();
+    return d;
+  };
+  const logged = { id: 'e', planItemId: 'i', tsStart: NOW, ts: NOW + 60000 };
+  const own = scene(false);
+  t.mock.timers.tick(500); assert.deepEqual(own.told, [], 'not logged yet');
+  own.entries.push({ ...logged, id: 'old', tsStart: NOW - 9000, ts: NOW - 1000 }); t.mock.timers.tick(500); assert.deepEqual(own.told, [], 'an earlier entry is not this run\'s');
+  own.entries.push(logged); t.mock.timers.tick(500); assert.deepEqual(own.told, ['s1']);
+  const other = scene(true); other.entries.push(logged); t.mock.timers.tick(20000);
+  assert.deepEqual(other.told, []);
+});

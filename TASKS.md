@@ -5544,8 +5544,86 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   - [x] Follow-up before the release (runbook text): recheck nits 1 to 6 in REVIEW.md "TASK-099 recheck (round 2)".
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
+### TASK-102 - Finish a learning session: reflection, evidence and Done or Continue (L4a)
+status: done
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-102, milestone L4 of the learning plan the owner approved 2026-12-11. The four defaults below are the
+  orchestrator's proposals; the owner confirms or changes them before the merge.
+priority: P1 (Plan, Do, Teach)
+depends-on: TASK-095 and TASK-098 (on main 1f325a1). Branch task-102-learning-finish. TASK-101 edits the status dock and the
+  Focus overlay at the same time: keep this work in learning-ui.js / a new module and touch focus-mode.js and index.html minimally.
+context:
+  A learning run ends today without asking anything: no outcome, no evidence, no plan step (DECISIONS 69, known limit 4).
+  The session already has an `outcome` field, and the Action API already writes it (learning_session_record_outcome). There
+  a recorded outcome is final: the same one again is a no-op, a different one is refused.
+defaults (owner may change):
+  1. The sheet opens after the last part ends, or from "Finish session" on the row. Never on a plain Exit.
+  2. It can be skipped. The row then shows "Reflection waiting" and the plan step stays open.
+  3. Done also writes the existing `plan_step_completed` event, as a tick in Learning Plans does, so Life and the daily learning routine agree
+     (changed after the review; one switch). No reflection text goes to the Life Ledger or Obsidian in this task (that is L4b).
+  4. The existing voice input can fill the text boxes; the owner edits before saving. No audio is stored.
+objective:
+  The owner closes a session in about a minute, with proof per objective, and the next session starts from the gaps.
+acceptance:
+  - [ ] The time entry is logged first by today's code. A sheet that fails, closes or is skipped never touches logged time.
+  - [ ] An objective counts as achieved only with evidence text or a link; otherwise it is saved as not shown yet.
+  - [ ] Done uses the existing completeStep(); Continue leaves the step open; nothing ticks a step by itself. Existing Learning
+        Plan Done/Continue keeps working and no step or history event is recorded twice.
+  - [ ] The app and the Action API write one outcome shape, with the same limits and the same final-once rule, across two devices.
+  - [ ] Typed text survives Hide, reload, crash and a failed save, stays on this account only, and is removed once saved.
+  - [ ] The next session for the same plan shows the previous gaps. Ready is still computed, never claimed.
+  - [ ] PC and 360 px, 100% and 200% text, keyboard and screen-reader names. ui-design skill used; screenshots.
+  - [ ] No entry schema, timer, rules, functions or Worker change. Tests; npm test; pins match; hosted CI 16/16.
+constraints:
+  - Red zone (synced learning data): gate `approved`, owner merge. Record the decision in DECISIONS.md and update CODEMAP.md.
+rework (review 2026-12-23, REVIEW.md "TASK-102 review"):
+  - [x] Must fix 1: text this device could not keep is never called kept, and is never closed over without asking, also while
+        sending and after a refusal. Tests: no room + offline; no room + refused by the account.
+  - [x] Must fix 2: the sheet does not open over the app's own open overlays (`.overlay.open`), as DECISIONS 71 says. Test with a real one.
+  - [x] DECISIONS 71, default 3: also name the effect on daily learning routines (nit 1).
+  - [x] Default 3 is on now: nit 2, with a test of both positions.
+  - [x] Nits 3 to 7.
+rework 2 (review 2026-12-23, REVIEW.md "TASK-102 review, round 2"):
+  - [x] Must fix: with no room to keep the text, a second Escape never closes the sheet after the owner answers Cancel. Test it in the form
+        and while sending.
+  - [x] Nit 1: test added. Nit 2: honest wording, and known limit 6. Nit 3: known limit 7 (DECISIONS 71).
+default 3 (Done also writes the step to Life history): confirmed by the owner on 2026-12-24 (UTC). This is not a merge approval. Defaults 1, 2 and 4: confirmed by the owner on 2026-12-24 (UTC), as proposed.
+  Recheck 2026-12-24 UTC (84597f0): approved with two nits (REVIEW.md, round 3); held for the owner, who merges.
+
+### TASK-103 - An ordinary timer left running asks before it logs a very long block
+status: done
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-103 (owner report and approval 2026-12-23; limit 4 hours).
+priority: P0 (wrong logged durations)
+depends-on: TASK-098 (on main 1f325a1). Branch task-103-forgotten-timer. TASK-101 and TASK-102 also touch index.html: small edits.
+context:
+  The ordinary timer has no limit. A tab left open counts for days: the hero showed 116 h 25 min, and Stop saves it as one
+  entry dated on the stop day (6985 min). TASK-081/083 capped Focus and Break only; 083 required the ordinary timer unchanged.
+  The recovery prompt appears only on a reload with a heartbeat gap over 2 minutes, so an open tab or a sleeping PC never asks.
+  Repro: D:/ChronaSenseQualificationEvidence/20261223-long-timer/repro.spec.js (Stop, Undo and Edit results).
+files:
+  index.html timer, recovery and hero sections and the remote Stop path (via CODEMAP); storage.js only if needed; www/ copies; tests;
+  ci.yml pins and counts; DECISIONS.md; CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  A forgotten ordinary timer never becomes a very long entry without the owner choosing its real end.
+acceptance:
+  - [ ] One named limit, 4 hours, measured from the start of the unlogged part, not from the whole session.
+  - [ ] Back after the limit (tab shown, PC woken, app reopened, regular check-in): one calm prompt, "Are you still working on
+        this?" Yes keeps the timer and asks again only after another full limit. No asks when the work ended.
+  - [ ] Stop, Switch, Break, Away, Start Focus, Mark done and Stop from another device: past the limit, each asks for the real
+        end before anything is saved. The choices include "it is right as it is" and "save nothing".
+  - [ ] The app never guesses, trims or deletes time. A last-active time is offered only when there is evidence, and is named as such.
+        Until the owner answers, nothing is logged and the start is never lost, also after a reload, a crash or offline.
+  - [ ] The chosen end logs [start, end] once, on the right day or days, on both devices. Later time stays untracked.
+  - [ ] Entries already logged inside the span are shown, and no overlap is created without the owner being told.
+  - [ ] Under the limit every path is exactly as today. Focus, Break, sleep logs and real overnight work keep working.
+  - [ ] Two devices never both log it; the doPing guard, heartbeat exits, restore order and clock checks (Hard Rules) hold.
+  - [ ] PC and 360 px, keyboard, 200% text, screenshots; tests fail before and pass after; npm test; pins; hosted CI 16/16.
+constraints:
+  - Red zone (timer state): gate `approved`, owner merge. No entry schema, rules, functions, Worker or extension change. No past record changed.
+
 ### TASK-104 - A partner's last plan stays visible after midnight until the next one
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-104 (owner approved 2026-12-23).
 priority: P1
@@ -5572,7 +5650,7 @@ constraints:
   - Gate `approved`, owner merge.
 
 ### TASK-105 - An empty new day does not erase the partner's plan from the night before
-status: todo
+status: codex
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-105 (owner approved 2026-12-24 UTC). Building is approved; merge and Function deploy are not.
 priority: P1
@@ -5613,6 +5691,67 @@ constraints:
   - Record the changed rule as a new DECISIONS entry that supersedes that part of the TASK-104 one.
   - Gate `approved`, owner merge. The Function part goes live only with a separately approved Function deploy.
 
+### TASK-101 - Focus and My Day controls stay visible and reachable by keyboard
+status: done
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-101 (owner approved 2026-12-23, "yes to all"; started early the same day when the owner asked for non-blocking work).
+priority: P2 (usability, accessibility)
+depends-on: TASK-098 (merged 2026-12-23, main 1f325a1). Branch task-101-focus-myday-controls. No file overlap with TASK-100.
+context:
+  Found in the TASK-098 review, all on main: (1) in a regular Focus run at 360 px the status notice covers Hide and Exit
+  and part of Skip break for the whole run; (2) on My Day it covers the control the keyboard is on (20 px PC, 32 px phone);
+  (3) after Start, keyboard focus stays in My Day behind Focus: 54-57 Tab presses, past hidden controls such as Delete.
+files:
+  the status dock script and Focus overlay in index.html; focus-mode.js; their www/ copies; a focused browser test; ci.yml
+  pins and counts; CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  No status notice hides a Focus control or the control the keyboard is on, and Focus holds the keyboard while it is open.
+acceptance:
+  - [ ] Regular and learning runs, work and break, 360 px and PC, 100% and 200% text: Hide, Exit and Skip break are fully visible.
+  - [ ] My Day: a control reached with Tab is clear of the notice; a tap, click or background save never moves the page.
+  - [ ] Opening Focus moves keyboard focus into it; Tab and Shift+Tab stay in it; screen readers do not reach My Day behind
+        it. Hide or Exit returns focus to a sensible visible control. Dialogs opened from Focus still work.
+  - [ ] The notice stays readable and its own buttons usable. No status or warning is removed or delayed.
+  - [ ] No timer, accounting, heartbeat, doPing, restore-order, schema, sync or rules change; logged time unchanged.
+  - [ ] Tests fail before and pass after; screenshots; npm test; pins match; hosted CI 16/16.
+constraints:
+  - Smallest change; no redesign. Don't weaken tests. Gate `approved`, owner merge.
+
+### TASK-100 - Extension keeps tracking after a tab change and after a failed storage read at startup
+status: done
+owner: implementer allocated at dispatch; independent review by a different account/session
+source: BQ-100 (owner approved 2026-12-23, "yes to all", to "Fix the extension tracking bug (TASK-100)?").
+priority: P0 (logged time can be missed)
+depends-on: TASK-097 (merged 2026-12-23, main 1f325a1). Branch task-100-extension-tracking-pause.
+context:
+  (a) browser-extension/background.js:417 compares JSON text after a chrome.storage round trip. Chrome returns keys sorted,
+  so the text always differs, recordStart throws, trackingFault stays set and every later tab event is refused until the
+  worker restarts. On main since 2188764 (2026-11-03, version 1.1). Reproduced twice on the unmodified extension,
+  Chromium 149. (b) A storage error on the first read in init (line 113) sets trackingFault the same way.
+files:
+  browser-extension/background.js; browser-extension/manifest.json (version 1.2); a real-Chromium test for tab changes
+  (tests/, extension spec) and a unit test; CHANGELOG.md; TEST_REPORT.md; TASKS.md (this entry status only).
+objective:
+  Ordinary tab changes never pause tracking, and a short storage failure at startup recovers by itself.
+acceptance:
+  - [ ] The readback compares values field by field; a value that is really missing or different still pauses as today.
+  - [ ] Only the first storage read in init is retried: bounded count and time, before any state changes. A lasting
+        failure still pauses and shows the reason. trackingFault is never simply cleared.
+  - [ ] Real Chromium: several tab changes in a row, each tracked site logged once with the right start and end; no
+        duplicate, no overlap, none missing; also across a worker restart and across idle.
+  - [ ] Every other readback in the extension checked for the same key-order mistake, and the result recorded.
+  - [ ] Tests fail on main's background.js and pass after. A mock that keeps key order is not enough.
+  - [ ] No entry schema, sync, rules, app or outbox change. No past record is changed or back-filled.
+  - [ ] npm test; hosted CI 16/16.
+constraints:
+  - Red zone (logged time): gate `approved`, owner merge. The owner must reload or update the installed extension after it.
+rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
+  - [x] 1. No stay starts, continues or renews the heartbeat while the user is idle (background.js:458, from onTabUpdated :442): an iframe refresh logged 48 of 60 idle minutes.
+  - [x] 2. The `active` event applies the 5-minute gap rule before it renews the heartbeat (background.js:268-270): 8 h of sleep were logged.
+  - [x] 3. A test for each, failing on d875b3a; item 1 in real Chromium.
+  Built in round 2 (CHANGELOG.md "TASK-100 round 2"); ticks are the builder's, not an approval.
+  Then an independent recheck. Gate after that: `approved`, owner merge.
+  Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

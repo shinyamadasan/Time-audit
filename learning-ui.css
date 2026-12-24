@@ -3,6 +3,7 @@
 .learning-chip { display: inline-block; max-width: 100%; margin-top: 6px; padding: 3px 10px; border-radius: 14px; font: 600 .8125rem/1.4 var(--ui); overflow-wrap: anywhere; background: var(--away-dim); color: var(--away); }
 .learning-chip[data-status="ready"] { background: var(--learning-dim); color: var(--learning); }
 .learning-chip[data-status="blocked"] { background: var(--admin-dim); color: var(--admin); }
+.learning-chip[data-status="waiting"] { background: var(--deep-dim); color: var(--deep); }
 .learning-badge { margin-top: 12px; font-family: var(--ui); }
 .command-source:has(+ .learning-chip) { margin-right: 8px; }
 /* The extra class outranks the My Day card's own px-sized p and li rules (.command-tile p / li). */
@@ -14,6 +15,12 @@
 .learning-badge .learning-blocked li { display: list-item; font-size: inherit; }
 .learning-blocked p + ul, .learning-blocked p + p { margin-top: 4px; }
 .learning-blocked ul, .learning-phase-body ul { margin: 0; padding-left: 20px; }
+/* What the last session left open (TASK-102): same block as the reasons above, without the warning colour. */
+.learning-gaps { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--away-dim); color: var(--text); font: 400 .875rem/1.5 var(--ui); overflow-wrap: anywhere; white-space: pre-line; }
+.learning-gaps p, .learning-badge .learning-gaps p { margin: 0; font-size: inherit; color: var(--away); }
+.learning-gaps ul { margin: 0; padding-left: 20px; }
+.learning-badge .learning-gaps li { display: list-item; font-size: inherit; }
+.learning-badge > .btn + .btn { margin-left: 8px; }
 .learning-note { color: var(--away); }
 .learning-note::before { content: '· '; }
 .learning-badge a, .focus-learning a { display: inline-block; padding: 12px 0; color: var(--deep); text-underline-offset: 3px; }
@@ -46,3 +53,42 @@
 .focus-overlay.has-learning > :has(> #focus-hide-btn) { position: sticky; bottom: 0; width: 100vw; justify-content: center; flex-wrap: wrap; padding: 10px 16px calc(10px + var(--safe-bottom)); background: var(--bg); border-top: 1px solid var(--border2); }
 .focus-overlay.has-learning > :has(#focus-vol-slider) { margin-bottom: max(0px, calc(var(--status-dock-h, 0px) - 64px)); }
 .focus-overlay.has-learning > :has(> #focus-hide-btn) .btn { min-height: 44px; font-size: .8125rem; color: var(--away); }
+
+/* The finish sheet (TASK-102). A dialog of the app (.daily-routine-dialog) with its own form rows; the boxes scroll between its
+   heading and, on a large screen, its buttons. */
+.learning-finish { width: min(600px, calc(100vw - 16px)); max-width: none; margin: auto; padding: 0 20px 20px; scroll-padding-top: 6rem; border-radius: var(--r2); font-family: var(--ui); font-size: 1rem; overflow-wrap: anywhere; }
+.learning-finish::backdrop { background: rgba(0, 0, 0, .7); }
+/* The way out stays in view while the boxes scroll: a phone has no Esc key. */
+.finish-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0 -20px; padding: 12px 20px 8px; background: var(--bg2); }
+.finish-head h2 { font: 700 1.25rem/1.3 var(--ui); }
+.finish-head h2:focus { outline: none; }
+.learning-finish h3 { margin: 20px 0 4px; font: 600 1rem/1.4 var(--ui); }
+.learning-finish h4 { margin: 12px 0 4px; font: 600 .875rem/1.4 var(--ui); color: var(--away); }
+.learning-note-line { margin: 0 0 8px; font: 400 .875rem/1.5 var(--ui); color: var(--away); }
+.finish-objectives { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.finish-objective { font: 500 .9375rem/1.5 var(--ui); }
+.finish-state { margin: 2px 0 6px; font: 600 .8125rem/1.4 var(--ui); color: var(--away); }
+.finish-state[data-achieved="true"] { color: var(--learning); }
+.finish-field { margin-top: 20px; }
+.finish-field label { display: block; margin-bottom: 4px; font: 600 1rem/1.4 var(--ui); }
+.finish-box { display: flex; align-items: flex-start; gap: 8px; }
+.finish-box textarea { flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--muted); border-radius: 8px; background: var(--bg3); color: var(--text); font: 400 1rem/1.5 var(--ui); resize: vertical; }
+.finish-box textarea::placeholder { color: var(--away); opacity: 1; }
+.finish-box .voice-btn { min-width: 44px; min-height: 44px; }
+.finish-box .voice-btn:not(.recording) { color: var(--away); }
+.finish-end { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--border2); }
+/* On a large screen the question and its buttons stay in view while the boxes scroll. A phone needs that height for the keyboard. */
+@media (min-width: 640px) and (min-height: 700px) {
+  .learning-finish:has(.finish-end) { padding-bottom: 0; scroll-padding-bottom: 16rem; }
+  .finish-end { position: sticky; bottom: 0; padding-bottom: 20px; background: var(--bg2); }
+}
+.finish-status { margin: 8px 0; font: 400 .875rem/1.5 var(--ui); color: var(--away); }
+.finish-status:empty { margin: 0; }
+.finish-status.is-alarm { color: var(--distraction); }
+.finish-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.learning-finish .btn { min-height: 44px; font: 600 .9375rem/1.3 var(--ui); }
+.finish-actions .btn { flex: 1 1 14rem; }
+.finish-recorded ul { padding-left: 20px; }
+.finish-recorded li, .finish-recorded p { font: 400 .9375rem/1.5 var(--ui); white-space: pre-line; }
+.finish-recorded a { color: var(--deep); text-underline-offset: 3px; }
+.learning-finish :is(button, textarea, a):focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; }

@@ -7726,6 +7726,64 @@ unchanged: src/, scripts/, tests, functions/, rules, app, www/, wrangler.jsonc, 
 tests: see TEST_REPORT.md "TASK-099 round 3". Nothing deployed or merged.
 → status `review`; suggested gate `approved`.
 
+## TASK-102 · 2026-12-23 · Finish a learning session: proof, what was hard, what is unclear, then Done or Continue (L4a; built by Claude, claude1)
+changed:
+  - learning-outcome.js (new): the outcome's shape, limits and final-once rule, the same as the Action API's; the gaps of the plan's last session.
+  - learning-finish-ui.js (new): the finish sheet, its drafts per account, and sending. `LEARNING_FINISH_DEFAULTS` holds the four product defaults.
+  - learning-sync.js: `recordOutcome()`, a transaction that never replaces a recorded outcome. Same document, format, merge and path.
+  - learning-ui.js/.css: notices the end of a session run once its entry is logged; "Finish session", "Reflection waiting", "Session finished",
+    "Start again"; "Still open from your last session" in the row and in Focus.
+  - index.html: `startVoiceLog(sink)` can give the words to a text box; two import-map names; release token 20261223-task102.
+  - storage.js: the account change also closes the sheet (one name in the list).
+  - tests/ack-room.js: opt-in `learning: true`. tests/learning-my-day-focus.spec.js: the full learning run now closes the sheet; no assertion removed.
+  - Cherry-picked 415775e (test only): the logged-time case starts at noon, so it does not cross midnight.
+  - CI: count 1167 -> 1192, web and bundle pins. Rules pin unchanged.
+unchanged: entry schema, timer, accounting, heartbeat, doPing, restore order, sync format, rules, functions, Worker, extension, focus-mode.js.
+decisions: DECISIONS #71, with the four defaults the owner has not confirmed yet.
+tests: see TEST_REPORT.md "TASK-102". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (synced learning data).
+
+## TASK-102 round 2 · 2026-12-23 · Fixes from the independent review, and default 3 changed (built by Claude, claude1)
+changed:
+  - Must fix 1 (learning-finish-ui.js): text is called kept only after it was read back from storage. Without room, the sheet says so, stays open with the text and
+    asks before closing: in the form, while sending, and after a refusal. An unkept one is sent from the screen when the connection is back.
+  - Must fix 2: the sheet waits while any native dialog or `*-overlay` of the app is on screen (sign-in and recovery prompts too), then opens once.
+    A form that was closed but still holds the keyboard does not count as writing.
+  - Default 3 is now `recordsStepHistory: true`: Done writes the `plan_step_completed` event of a tick in Learning Plans, and the daily learning routine closes.
+    Nit 2: a failed write is tried again on every connection and start and from "See what you recorded", also after a crash; never for a tick made elsewhere.
+  - Nit 3: the heading with "Not now" stays in view. Nit 4: a blocked microphone is named, and a late voice answer never replaces "Saving…" (index.html: one handler).
+  - Nit 5: labels of many long objectives are shortened further when they alone pass 14 KB. Nit 6: a queued reflection is sent after an account change and back.
+  - Nit 7: tests for the account check in the transaction, Learning Plans runs, and the wait for the entry.
+unchanged: entry schema, timer, Focus accounting, sync format, rules, functions, Worker, extension, focus-mode.js, learning-sync.js, learning-ui.js.
+decisions: DECISIONS #71 updated. The owner still has to confirm the four defaults.
+tests: see TEST_REPORT.md "TASK-102 round 2". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.
+
+## TASK-102 round 3 · 2026-12-24 · A repeated Escape no longer loses text that has no room (built by Claude, claude1)
+- `learning-finish-ui.js`: a browser lets a page stop Escape only once or twice in a row, then closes the dialog itself, whatever the owner answered. When that happens
+  while the sheet still has something to show, it comes back at once with the text, the keyboard focus, the selection and the scroll position (`comeBack`). In the form, while
+  sending and after a refusal. Every close of our own (Done, Continue, Not now, OK, an account change) still closes it for good. An answer from the account
+  that arrives in that moment is still shown in the sheet.
+- If the device has no room even to remember that the Life history event is still to be written, the message says to leave the app open instead of promising a retry.
+- DECISIONS #71: the owner confirmed default 3 on 2026-12-24 (UTC); known limits 6 to 8 added.
+- ci.yml: wider count 1213, web and bundle pins. Rules unchanged.
+tests: see TEST_REPORT.md "TASK-102 round 3". Nothing deployed or merged.
+→ status `review`; suggested gate `approved`.
+
+## TASK-103 · 2026-12-23 · A forgotten ordinary timer asks before it saves (built by Claude)
+changed:
+  - index.html, new "Long Timer" section: one limit (`LONG_TIMER_LIMIT_MS`, 4 h of unlogged time), one dialog with a check-in and a "when did it end" step.
+  - Every path that logs the running block asks past the limit: Stop (online, offline, from another device), Mark done, Switch, Break, Away, Start Focus,
+    quick log and log form, the four past-block forms when they cut the session, and "closed intentionally" in the recovery prompt.
+  - PC Time ticker: writes nothing past the limit with nobody present, and stops growing one entry at 4 h until someone answers. The start stays.
+  - Past the limit the check-in replaces the recovery prompt after a reload. Under the limit nothing changed.
+  - "Save nothing" from another device is `remoteStop` v 2. A chosen end there uses the press time as the entry id (`entryId`).
+  - accounting-wall-observation.test.js: its extracted Stop now includes the shipped gate and limit. No assertion changed.
+  - DECISIONS #72, CODEMAP, ci.yml (new mandatory spec, 833 -> 891; web and bundle pins).
+unchanged: entry schema, rules, functions, Worker, extension, focus-mode.js, storage.js, past records.
+tests: see TEST_REPORT.md "TASK-103". Nothing merged or deployed.
+→ status `review`; suggested gate `approved` (timer state).
+
 ## TASK-104 · 2026-12-23 · A partner's last plan stays visible after midnight (built by Claude, claude1)
 base: e4e83c2 (origin/main 1f325a1 plus the task entry). Cherry-picked first: 415775e, the test-only midnight clock fix.
 changed:
@@ -7734,8 +7792,101 @@ changed:
   - household-my-day.js: heading "Alyssa’s plan for Wednesday", a line that it is not today's plan, Done/Planned rows, no completion count.
   - index.html: ?v= 20261223-task104 on those two files. www/ copies match.
   - Tests: 24 model cases; new tests/partner-plan-after-midnight.spec.js (12); tests/household-env.mjs `meals: false`. ci.yml: WIDER_COUNT
-    1167 -> 1179, web and bundle pins. CODEMAP, DECISIONS #72.
+    1167 -> 1179, web and bundle pins. CODEMAP, DECISIONS #73 (#72 on the task branch; renumbered at the release merge).
   - Four older assertions said "stale" for the previous day before noon. They now expect `previous`, and still require that it is never `ready`.
 unchanged: partner-plan-update-model.js and its functions/shared mirror, storage.js, publishing, rules, Functions, Worker, CSS, other cards.
 tests: see TEST_REPORT.md "TASK-104". No merge, deployment, production or real account.
 → status `review`; suggested gate `approved`.
+
+## TASK-101 · 2026-12-23 · Focus and My Day controls stay visible and reachable by keyboard (built by Claude)
+changed:
+  - index.html, `<style>` before `#focus-overlay`: a Focus run without a session panel shows the status notice at the bottom edge and keeps a fixed
+    room above it, so Hide, Exit and Skip break are never under it and nothing shifts when a save adds a line. If the content does not fit, it scrolls.
+    The content sits 56 px higher than before while a notice shows, on PC too. Learning runs are laid out as before.
+  - Same style: while Focus is open, My Day, the navigation and closed overlays are `visibility: hidden`: no Tab stop, nothing for a screen reader.
+    Not `inert`, because the partner view, week share, the Undo notice and dialogs live inside My Day but are drawn above Focus.
+  - index.html, status dock script: `keepClear()`. The TASK-098 rule now also holds on My Day. A tap or click never moves the page, also in a text
+    field, which is `:focus-visible` after a tap. A control reached with Tab is also cleared when the browser is still scrolling to it, or stopped
+    short, as it does for the Capture field (3 to 4 px under the notice on main before any save).
+  - focus-mode.js, new block at the end: the keyboard goes into Focus when it opens and back when it closes (Open focus after Hide; else the control
+    it came from, its row, or the navigation). It follows the screen's `open` class, so no start, stop or restore code changed.
+  - focus-mode.js ?v= 20261223-task101; www/ copies; ci.yml pins and WIDER_COUNT 1167 -> 1201; CODEMAP.
+  - tests/focus-my-day-controls.spec.js: new, 34 cases. Cherry-picked 415775e (test only): the logged-time case no longer crosses midnight.
+unchanged: timer, accounting, heartbeat, doPing, restore order, schema, sync, rules, functions, Worker, extension, learning-ui.js.
+tests: see TEST_REPORT.md "TASK-101". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (focus-mode.js).
+
+## TASK-101 round 2 · 2026-12-23 · Short screens, and the keyboard after Focus closes (built by Claude)
+Answers the two must-fixes, the missing tests and the nits of the review at 2007852 (REVIEW.md, a6fce01).
+changed:
+  - index.html, `<style>` before `#focus-overlay`: the room for the notice is now the bottom border of the Focus screen, and Skip break, Hide and Exit are
+    sticky above it. On a short screen the rest scrolls behind them; where everything fits, the layout is as in round 1. Their offsets follow the text size.
+  - Same style: the closed Focus screen is `visibility: hidden`, so Tab and Enter cannot reach it. It now disappears at once instead of fading out for 0.3 s.
+  - Same style: nothing that Focus hides, and nothing in the closed Focus screen, has a transition. "transition: all" on many controls kept them reachable for
+    about 150 ms, also in round 1 (the "run on another device" case fails on 2007852 for this reason when the machine is fast).
+  - Same style: a control reached with the keyboard on My Day keeps 8 px above it, so the ring around "Open focus" is whole.
+  - focus-mode.js, KEYBOARD POSITION: `leave()` takes the first control that really takes the keyboard, in order: Open focus, where it came from, the task's
+    row, the My Day tab, any other. No longer "Start" of the next task (round 1), because a second Enter after Exit would start a run. With a dialog or panel above, it waits until that has closed.
+  - ci.yml: pins, WIDER_COUNT 1201 -> 1243. CODEMAP. www/ copies. The ?v= token stays: the version before was never released.
+  - tests/focus-my-day-controls.spec.js: 34 -> 76 cases. No case removed or loosened; the "200% text" titles now say what they measure.
+unchanged: timer, accounting, heartbeat, doPing, restore order, schema, sync, rules, functions, Worker, extension, learning-ui.js, the known-failure list.
+tests: see TEST_REPORT.md "TASK-101 round 2". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved` (focus-mode.js).
+
+## TASK-100 · 2026-12-23 · Extension keeps tracking after a tab change and after a storage error at startup (built by Claude)
+the defect: the check after saving the current session compared JSON text. Chrome returns stored keys sorted, so it failed on every tab change.
+changed, browser-extension/background.js (version 1.2):
+  - The check compares each value. A missing or different value still pauses tracking.
+  - The first storage read of a new worker is tried up to 20 times, 1 s apart, for at most 25 s, before anything changes. A failure that lasts
+    still pauses and shows its reason. No other read is retried, and `trackingFault` is never cleared.
+  - A second way into the same pause, also on main: at worker start `init` edited the current session in place while a tab event was reading it
+    back, so the values differed. It now makes a copy.
+found behind the pause and fixed, because each one lost time or logged it wrongly on the normal path:
+  - A stay longer than 5 minutes could be lost. Every worker start restarted the alarm, so a page that changes its title kept it from ever
+    ringing. A running alarm is now kept, and its period is 4 minutes, below the 5-minute gap rule.
+  - Page loads on one site less than a minute apart were all dropped. They are now one stay.
+  - The last part of a stay was dropped when it came under a minute after the alarm.
+  - Going back to a site within 10 minutes stretched its entry over another logged site, or over idle time. It is now a new entry.
+  - With another program in front, the last browser tab could be recorded. Only the focused window counts now.
+  - A computer that slept while the worker was running could count the sleep. The 5-minute gap rule now applies there too.
+  - A site opened while the alarm was still being handled could start a moment before the previous site's logged end. It now starts at that end.
+  - A saved session without a heartbeat, which 1.1 could leave, would have been counted up to the update.
+also on this branch: 415775e cherry-picked, a test-only fix for learning-my-day-focus.spec.js (its clock crossed midnight). Not part of TASK-100.
+other readbacks checked, none has the mistake: the device id and the unbound session are single strings; pending-writes.js stores and compares
+  one JSON string (outbox, captures) and compares objects through `EntryPhysicalKeys.same`, which sorts keys. The popup has no readback.
+also: SETUP.md, how to update without losing waiting time. CODEMAP. ci.yml WIDER_COUNT 1167 -> 1177. The test mocks know `alarms.get` and `windows.get`.
+unchanged: entry fields, outbox, sync, rules, functions, Worker, app, www/. The release pins do not cover these files. No past record is touched.
+NOT fixed, needs an owner decision: the shipped extension sends nothing to ChronaSense. It keeps every entry in its own storage as
+  `physical-fence-unproven`, because the switch for sending (`__chronasenseExtensionAccountingCapability`) is set only in tests. On main since 1.1.
+  Waiting entries are never removed. At 782 bytes per update (measured in review), Chrome's 10 MB limit is reached after about 13,400
+  updates; saving then fails and tracking pauses. The old pause hid this too.
+tests: see TEST_REPORT.md "TASK-100". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (logged time).
+
+## TASK-100 round 2 · 2026-12-23 · No browser time while the user is away or the computer sleeps (built by Claude)
+review: CHANGES REQUIRED on d875b3a (REVIEW.md "TASK-100 review", record 6e5b694). A page or advert that reloads by itself logged 48 of 60 idle
+  minutes, and waking from sleep could log the whole sleep.
+changed, browser-extension/background.js (still version 1.2, not released):
+  - Nothing starts or continues a stay, or renews the heartbeat, unless `chrome.idle.queryState` says "active" (new `userIsActive`). This covers page
+    loads, tab changes, window focus, worker start, account change (all through `switchTab`), the alarm and the `active` event. If the user is not
+    there, an open stay ends at its last heartbeat; the `active` event starts the new one.
+  - The question is asked when the event is seen. The answer is awaited inside the event queue, so tab changes keep their order.
+  - A failed or missing `queryState` counts as "not there". The alarm used to assume "active". Time can be lost then, never invented, and tracking
+    does not pause.
+  - The `active` event applies the 5-minute gap rule before it renews the heartbeat.
+  - The alarm now looks at the tab in front when no stay is open. Without this, a stay ended by a query just before Chrome itself reports "idle"
+    could stay closed until the next tab change, because no `active` event follows.
+unchanged on purpose: reading or watching without input ends after 5 minutes, at the last heartbeat. Leaving the browser and signing out still end
+  a stay at that moment, under the gap rule only: Windows may report the lost focus before the lock, and that time was real use.
+also: SETUP.md no longer says usage reaches the account. Sending stays off and pending-writes.js is untouched. ci.yml WIDER_COUNT 1177 -> 1180.
+known limits of the logged time (not changed here):
+  too little: a visit under a minute is not logged. Up to about 4 minutes before idle or lock are missing, because the last heartbeat is
+    the end. Reading or watching for more than 5 minutes without input is not counted. A blank new tab ends the stay, so
+    parts under a minute around it are dropped. A return missed by Chrome's idle event waits for the next alarm, up to 4 minutes.
+  too much: a return to the same site within 10 minutes joins the two stays, and counts the time between them in another program, on a site that is
+    not logged, or signed out (5 minutes each time in review; the same on main). Closing and reopening the browser within 5 minutes can count
+    the gap. Up to 5 minutes without input count as use, as before.
+  shifted: tab events carry no time, so a worker that Chrome starts late logs a site change late (21 s seen once on a busy PC).
+  The spec case "leaving the browser ends the site..." has two separate entries only because it also sends an idle event. Without one, they join.
+tests: see TEST_REPORT.md "TASK-100 round 2". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (logged time).

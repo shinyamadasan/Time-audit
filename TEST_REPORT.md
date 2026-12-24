@@ -6268,6 +6268,72 @@ not run locally: the test suites, because no code changed; hosted CI runs them.
 untested: real gcloud, Cloud Shell, wrangler and ChatGPT; live settings; whether the owner's account may read the source bucket (`record` now shows it).
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task099/round3/
 
+## TASK-102 · 2026-12-23 · Finish a learning session (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,031 tests, 3,030 passed, 1 skipped, 0 failed. Lint 0 errors, 173 warnings as before. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js 22/22: the whole flow on PC and phone (proof, Done, Continue, Not now, reload, gaps in the next session), 100% and
+  200% text, contrast, keyboard only, refused save, account change, untrusted text and links, a Learning Plans run asked once, voice (faked).
+- Logged time: a sheet that cannot open, throws when the run ends, or cannot read its store leaves the same entry (3 cases). The existing case "logged time is identical to an
+  ordinary Focus run" passes with the sheet opening in it.
+- tests/learning-sync.spec.js 12/12, two devices on the real SDK and the database emulator. New: both finish, the first stays, the second keeps its
+  text and changes no step; finished offline, reloaded, recorded once; finished elsewhere while typing here.
+- The app's outcome goes through the real Action API code: accepted, the same one again is a no-op, a different one is refused.
+- tests/learning-my-day-focus.spec.js all pass (68/68 together with the 22 above).
+- Neighbouring suites (smoke, command center, Learning Plans, routines, account isolation): not one complete run. A 218-case run was cut by its time limit
+  at 122, then four of the seven files ran in full. Every failure but one is in ci-known-failures.json. That one ("active scheduled Focus has a compact
+  scrollable landscape surface") read the font size too early on a loaded PC and passed alone. Hosted CI runs all of them.
+found by looking at the screenshots, then fixed: a refused save showed its message below the visible part of the sheet; on a PC the sheet seemed
+  to end before Done and Continue. Earlier: the sheet was too wide at 360 px with 200% text; the microphone's contrast was too low.
+untested: a real phone, a screen reader, real speech, the live account. Merging with TASK-101 (both change index.html).
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/ (DESIGN.md, shots/, CI.md)
+
+## TASK-102 round 2 · 2026-12-23 · Fixes from the independent review (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,042 tests, 3,041 passed, 1 skipped, 0 failed. Lint 0 errors. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js, learning-sync.spec.js and learning-my-day-focus.spec.js: 91/91 (32 + 13 + 46).
+- New cases: no room and offline, no room and a hanging connection, no room and refused; the sheet waits for Log past block, a native dialog and the recovery
+  prompt; blocked microphone and late voice; default 3 on and off with a daily learning routine, also after a reload; history tried again; "Not now" in view.
+- The new tests on the reviewed code (1e4de14): 14 of 15 selected browser cases and 11 unit tests fail. The one that passes is default 3 off, the old behaviour.
+- Mutants: the reviewer's three survivors and four new ones are killed.
+found by the new tests, then fixed: the sheet did not open after Log past block closed, because the closed form still held the keyboard; a reflection recorded
+  through an older try stayed "waiting" after an account change.
+not run locally: the other browser suites; hosted CI runs them.
+untested: a real phone, a screen reader, real speech, the live account, the real sign-in prompt. Merging with TASK-101.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/
+
+## TASK-102 round 3 · 2026-12-24 · Repeated Escape without room (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- `npm test`: 3,043 tests, 3,042 passed, 1 skipped, 0 failed. Lint 0 errors, 173 warnings. www/ parity, rules and shared-file checks match.
+- tests/learning-finish.spec.js, learning-sync.spec.js and learning-my-day-focus.spec.js: 101/101 (42 + 13 + 46). One test was made stricter after that run
+  (the answer that arrives in between) and then passed 3 of 3.
+- Ten new browser cases, without room: four more Escapes with Cancel, then OK, in the form (PC and 360 px), with text, caret, selection and scroll; the same while sending,
+  then recorded when the connection is back; OK while sending; a refusal, also one that arrives while the browser has the sheet closed; Done, Continue, Not now and
+  an account change after Escapes close it for good. With room, one Escape closes it and keeps the text. A close request by the browser (`requestClose()`) acts like Escape.
+- The new cases on the reviewed code (b54c585): 8 of 10 fail, among them the form and sending cases. The two that pass cover OK while sending, and an Escape with room.
+- Unit: the app stops right after the tick is saved, and the next start writes the event once. It fails when the line that keeps `tickedAt` first is removed (nit 1).
+- Mutants killed: that line; focus not restored; scroll not restored; the sheet always comes back; an answer in between treated as not on screen (survived at first,
+  so that test was made stricter).
+not run locally: the other browser suites; hosted CI runs them.
+untested: a real phone and its Back button (only approximated with `requestClose()`), a screen reader, real speech, the live account, merging with TASK-101.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task102/
+
+## TASK-103 · 2026-12-23 · A forgotten ordinary timer asks before it saves (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local:
+- New tests/accounting-long-timer.spec.js (58 cases; real RTDB emulator, fixed midday clock): all pass. It covers every path in the design note, the limit
+  (239 min, exactly 240 min, one second past, 116 h 25 min), reload, sleep and wake, offline, two devices, the three answers, refused ends, a span over
+  several days, time already logged, and an entry synced while the prompt is open.
+- Red before: the first 53 cases on 1f325a1 (`T103_RUNTIME_REF`): 50 fail. The 3 that pass check unchanged behaviour (239 and 240 min, ordinary recovery prompt).
+  The 5 cases added later were not run on 1f325a1.
+- `npm test`: see the evidence file for the run on the final code. Lint 0 errors; www/ parity matches.
+- Prompt at 1366 px and 360 px, 100% and 200% text: no sideways scroll, targets at least 44 px, keyboard only. The builder looked at the screenshots, which
+  showed four faults the first tests missed (not centred, no error colour, repeated day, narrow at 200%); all fixed, centring now tested.
+untested: a real phone, the Android app, a real PC sleep (simulated by moving the clock), a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task103/BUILD_EVIDENCE.md
+
 ## TASK-104 · 2026-12-23 · A partner's last plan stays visible after midnight (tested by Claude, claude1, the builder)
 hosted: CI run and result in the evidence file, because the run is on this commit.
 local (Windows, 1f14bdd):
@@ -6286,3 +6352,128 @@ seen, not changed:
 - A "View day" screen left open past midnight keeps showing "Today's priorities" of the old day until its next update. Same on the base commit.
 untested: real phones, real accounts, production data, Safari and Firefox, a screen reader.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task104/BUILD_EVIDENCE.md
+
+## TASK-101 · 2026-12-23 · Focus and My Day controls (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+before (main 1f325a1) and after, same probes:
+| | main | branch |
+|---|---|---|
+| Regular run, 360 px: Hide and Exit under the notice, work / with a "Saving…" line | 31 / 34 px of 34 | 0 / 0 |
+| Break, 360 px: Skip break / Hide and Exit | 17 / 17 px | 0 / 0 |
+| Break, PC, with a "Saving…" line: Hide and Exit | 23 px | 0 |
+| My Day, control reached with Tab, notice a line taller, PC / phone | 42 / 43 px covered | 0 (9 / 8 px clear) |
+| Tab presses from Start into Focus, PC / phone | 57-58 / 54-55 | 1 |
+- New spec: 34 of 34, twice (68 of 68). On main 16 of the 34 fail; the other 18 are guards that hold on both (things above Focus, taps, "no" to Exit).
+- My Day, every Tab stop with smooth scrolling and a line added 0, 60 or 150 ms later: 0 of 164 covered. A first version left the Capture field covered.
+- Open and close paths: Start (regular, learning, Focus mode without a task), Hide, Open focus, Exit yes and no, end of a run, Break, Skip break, end of
+  a Break, next run, reload, a run on another device that starts and ends while typing in My Day (text and place kept).
+- Above Focus, each takes the keyboard and a click: crash recovery, sign-in, check-in, log past, focus blocker, week share, partner view, Undo notice,
+  Plan tomorrow, dialogs inside and outside My Day, the notice's own button.
+- Control: without the pointer rule the tapped text field case fails.
+- First hosted run (51445889033, a31be56) failed: both "run by keyboard" cases said "Open focus" was not in view after Hide. Cause: the test. The
+  button lands on the top edge of the window and rounding leaves it a fraction of a pixel past it (measured -0.36 px with the page shifted by 0.2 px), and
+  "in view" allowed 0 px. It now allows 1 px, as the notice check beside it does. With that shift the old check fails and the new one passes, both cases.
+  No served file changed.
+- `npm test`: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches. Pins recomputed with D:/t/pins.mjs.
+- Neighbouring specs locally: 42 failures, all in scripts/ci-known-failures.json (list unchanged).
+- Existing race, left alone: the tapped-heading cases of learning-my-day-focus.spec.js can meet a real save between two readings: 1 of 56 here, 2 of 56 on main.
+UI quick checks: fail on short screens. CORRECTED in round 2; this entry first said that only a "Saving…" line could cover Hide and Exit, for a moment, below
+about 690 px. The independent review measured more, without any "Saving…" line and for the whole Break: 27 of 34 px at 360x560, 6 px at 360x616 and 1280x600,
+26 px at 640x450; and 22 px at 360x640 for as long as a save is unconfirmed. Main covered less at these sizes. The "200% text" cases also only changed the html
+font size, which a regular run does not follow. Both are fixed in round 2, below.
+untested: Safari, Firefox, physical phones, on-screen keyboards, screen readers, production, a real account.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task101/ (sheet-phone.png, sheet-pc.png, sheet-my-day.png)
+
+## TASK-101 round 2 · 2026-12-23 · Short screens, and the keyboard after Focus closes (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+Pixels under the notice as the screen opens, not scrolled (Hide and Exit are 34 px high, Skip break 45). Same probe on all three versions:
+| Screen | State | main 1f325a1: Hide, Exit / Skip | 2007852: Hide, Exit / Skip | now |
+|---|---|---|---|---|
+| 360x560 | Break; with "Saving…" | 0 / 0; 0 / 0 | 27 / 6; 27 / 45 | 0 |
+| 360x560 | work, "Saving…"; unconfirmed | 0; 0 | 26; 34 | 0 |
+| 360x616 | Break; with "Saving…" | 0 / 22; 0 / 22 | 6 / 0; 34 / 0 | 0 |
+| 360x616 | unconfirmed | 0 | 34 | 0 |
+| 360x640 | Break; with "Saving…" | 0 / 34; 0 / 34 | 0 / 0; 29 / 0 | 0 |
+| 360x640 | unconfirmed | 8 | 22 | 0 |
+| 1280x600 | Break; with "Saving…" | 0 / 14; 0 / 14 | 6 / 0; 34 / 0 | 0 |
+| 1280x600 | unconfirmed | 0 | 3 | 0 |
+| 640x450 | Break; with "Saving…" | 0 / 0; 0 / 0 | 26 / 0; 34 / 23 | 0 |
+| 640x450 | unconfirmed | 16 | 30 | 0 |
+Also 0 now at 360x740, 1280x900, 320x480 and 568x320, for regular and learning runs. With the text itself doubled, regular run: 0 at 360x740, 360x560, 1280x900 and 640x450.
+Where the keyboard is after Focus closed:
+| Path | 2007852 | now |
+|---|---|---|
+| Exit after a reload; Exit with the agenda closed | closed Focus, on Exit | My Day |
+| the run ends after a reload, no Exit | closed Focus, 5 of 8 Tab presses inside it | My Day, 0 |
+| Plan tomorrow or a dialog closed after the run ended | closed Focus, on Exit | My Day |
+| Hide after a reload; Exit with the agenda open | My Day | My Day |
+- New spec: 76 of 76. The same spec with the index.html and focus-mode.js of 2007852: 40 to 42 fail. Two ("regular run by keyboard" and
+  "a run on another device") fail there only when the machine is fast enough to press Tab within the 150 ms in which hidden buttons stayed reachable.
+- Closing paths covered: Hide and Exit by keyboard and mouse after a reload, Exit with the agenda closed, in the Break, before any Start; the end of a run after
+  a reload, here and on another device; Plan tomorrow, a dialog, a dialog removed by a script, log past and crash recovery closed after the end. Each checks that
+  the control is really shown and sensible, that no Focus control takes the keyboard, and 12 Tab and 12 Shift+Tab presses. A reload with Exit also presses Enter
+  a second time, which asks nothing and starts nothing.
+- `npm test`: 3,004 tests, 3,003 passed, 1 skipped, 0 failed. Lint 0 errors; www/ parity matches. Pins recomputed with D:/t/pins.mjs.
+- learning-my-day-focus.spec.js: 45 of 46; the other lost its reply ("Execution context was destroyed") and passed 10 of 10 alone. The page did not navigate (logged
+  in a repeat): it is the Chromium reply loss described in tests/accounting-retained-action.js. It also hit the old code. The new spec now uses that helper.
+- Ten neighbouring specs, 161 cases: 113 passed, 48 failed, all in scripts/ci-known-failures.json (unchanged).
+UI quick checks: pass at the sizes above. Limits: on a phone held sideways (568x320) the Break clock is partly behind Skip break until scrolled; on 320 px with
+doubled text the Hide/Exit row takes two lines and its box reaches 10 px under Skip break; the short "Accounting retained" toast can lie over the notice's buttons
+until it fades; the clock is wider than a phone with doubled text, as on main.
+untested: Safari, Firefox, physical phones, Android's own text size setting, on-screen keyboards, screen readers, production, a real account.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task101/round2/
+
+## TASK-100 · 2026-12-23 · Extension tab tracking (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+real Chromium 149, new tests/extension-tab-tracking.spec.js, 10 cases: on main's extension 9 fail and 1 passes (a really different value still
+  pauses, which must not change). With only the comparison fixed, 7 still fail. On this branch 200/200: 20 times each, four workers, no retries (code 667c106).
+unit, browser-extension/time-truth-idle.test.js: 10 -> 18. On main's background.js 7 of the 8 new ones fail; the other (a later read failure is
+  not retried) must hold on both.
+real clock, no debugger on the worker, 11.5 minutes on one site: with only the comparison fixed, a page that changes its title every 45 s lost
+  the whole stay. On this branch the stay is logged from start to end, with and without title changes.
+npm test: 114 commands, 3,012 tests, 3,011 passed, 1 skipped, 0 failed (main: 3,004 and 3,003).
+each fix removed on its own (13 variants): at least one test fails every time.
+real storage lock at startup: 6 s recovers by itself; 60 s pauses and shows the reason. Main pauses at once.
+update from 1.1 to 1.2 with the refresh icon's own call: same extension id, waiting entries kept.
+found by the first two repeat runs, then fixed: the second way into the pause (about 1 in 20 under load) and the start before a logged end. The
+  other failures in those runs came from the new spec: reading an entry too early, forced worker stops during an alarm, too little time to spare.
+simulated in the spec: faster time in the worker, the computer's idle state, and the event for leaving the browser.
+untested: desktop Chrome or Edge, the installed extension, a real Google sign-in, real sleep or lock, macOS.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/BUILD_EVIDENCE.md
+
+## TASK-100 round 2 · 2026-12-23 · No time while the user is away or the computer sleeps (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+review reproductions, with a copy of the reviewer's rig, real Chromium 149:
+  | case | d875b3a | this code |
+  |---|---|---|
+  | advert frame every 45 s, idle for 60 min | 15 entries, 48 min | none |
+  | whole page every 45 s, idle for 60 min | 15 entries, 49 min | none |
+  | whole page every 90 s, idle for 60 min | 15 entries, 37 min | none |
+  | idle, one reload, 8 h of sleep, `active` | one entry of 8 h | only the 1.2 min after waking |
+  The 2 minutes before idle are missing in all of them: the only proof of use was the page load at the start (known limit, as on main).
+  The reviewer's 15 other cases (tab changes, restarts, sleep, clock set back, midnight, sign-out) ran too: no overlap, no pause.
+  One reading of the 12-minute case ended 3.3 min early while about nine browsers were running. It did not come back in 31 later runs, 16 of them
+  under load and read twice. Probably the rig read the entry before the last event was handled; not proven.
+real Chromium, tests/extension-tab-tracking.spec.js: 10 -> 13 cases. The 3 new ones fail on d875b3a. On this branch 78/78: 6 times each, five workers, no
+  retries.
+unit, browser-extension/time-truth-idle.test.js: 18 -> 26. All 8 new ones fail on d875b3a.
+each round 2 guard removed or changed on its own (8 variants): at least one unit test fails every time.
+npm test: 114 commands, 3,020 tests, 3,018 passed, 1 skipped, 1 failed: "Finding 3: two concurrent contenders racing the same stale lock"
+  (scripts/life-ledger-sync-worker.test.js). That is the known race of TASK-049, in files this branch does not change. Afterwards the whole
+  file passed 3 of 3 and that test alone 60 of 60. Lint: 0 errors.
+update from 1.1 to 1.2 with the refresh icon's own call: same extension id and device, waiting entries kept.
+the real `chrome.idle.queryState`, not replaced: it answered "locked" (this PC was locked) and nothing was recorded.
+found in the spec while repeating it, and fixed: the periodic alarm could ring in the short "no activity" part of the idle, locked and sleep cases,
+  which is proof of use, so the stay rightly ended later (this may also explain the "locked" failure of round 1). One wait for a worker start was
+  5 s; Chrome once took 6 s. The alarm case now runs slower, with 20 s to spare for a late alarm instead of 10 s. What it checks is the same.
+simulated: the idle state and its events, faster time, sleep (a jump of the clock).
+untested: desktop Chrome or Edge, the installed extension, real idle, lock, sleep and sign-in, macOS, a `queryState` that never answers.
+evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/round2/
+
+## Release 2026-12-24 (TASK-100 to 104 combined)
+
+- Unit suite on 08de19b: 3,083 tests, 3,082 passed, 1 skipped, 0 failed. Counts listed: 891 mandatory, 1,314 wider.
+- Hosted CI 51507899328 on 08de19b: failed. Five cases of `tests/focus-my-day-controls.spec.js` (short screens, learning run) could not tap Skip break,
+  because the TASK-102 reflection sheet opens over the Break when a learning run ends (intended). Both task branches passed alone.
+- Test-only change: these cases first check that the sheet opens, close it with "Not now", check that the keyboard is back in Focus, then run every
+  original check unchanged. 5 of 5 pass locally. No app file changed; web, bundle and rules pins are the same.

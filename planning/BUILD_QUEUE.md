@@ -50,9 +50,25 @@
 - source: TASK-104 review, known limit; approved 2026-12-24 UTC (owner, "yes to both"; build only, no merge or deploy)
 - build: → TASK-105, after TASK-104 is on main
 
+### BQ-102 — Finish a learning session: reflection, evidence, Done or Continue (L4a)
+- source: learning plan milestone L4, approved 2026-12-11 (owner). Split: L4a app (this item), L4b Life Ledger event (later, evidence contract). Four defaults await the owner's confirmation before merge.
+- build: → TASK-102
+
+### BQ-103 — An ordinary timer left running asks before it logs a very long block
+- source: owner report 2026-12-23 ("why did we track this long? i thought we fixed this already?", timer at 116 h 25 min); approved 2026-12-23 (owner, "yes to 2 quiestions"; limit 4 hours)
+- build: → TASK-103
+
 ### BQ-104 — A partner's last plan stays visible after midnight until the next one
 - source: owner 2026-12-23 ("on alyssas task, icant see them anymore"; both plan around 05:00-11:00 before sleeping); approved 2026-12-23 (owner, "yes to both")
 - build: → TASK-104
+
+### BQ-100 — Extension keeps tracking after a tab change and after a failed storage read at startup
+status: approved (owner, 2026-12-23: "yes to all", to the question "Fix the extension tracking bug (TASK-100)?")
+why: goal #3, never lose logged time. A false check in background.js:417 pauses tracking on ordinary tab changes. Task: TASK-100.
+
+### BQ-101 — Focus and My Day controls stay visible and reachable by keyboard
+status: approved (owner, 2026-12-23: "yes to all"); starts after TASK-100
+why: the status notice covers controls on My Day, and Hide and Exit in a regular Focus run at 360 px; after Start, keyboard focus stays in My Day behind Focus (54-57 Tab presses, past hidden controls). Both found in the TASK-098 review.
 
 ### BQ-096 — Learning-sync emulator 'Error disconnect' flake
 - source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")

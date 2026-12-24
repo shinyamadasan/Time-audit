@@ -51,8 +51,8 @@ function shipped(name) {
   return html.slice(start, html.indexOf('\n}', start) + 2);
 }
 const stopCode = ['function accountingClockEntryEnd(', 'function accountingClockFloor(',
-  'async function ordinaryCaptureSettles(', 'function ordinaryPressTarget(', 'async function captureOrdinaryTimer(']
-  .map(shipped).join('\n');
+  'async function ordinaryCaptureSettles(', 'function ordinaryPressTarget(', 'async function captureOrdinaryTimer(', 'function longTimerGate(']
+  .map(shipped).join('\n') + '\n' + html.match(/^const LONG_TIMER_LIMIT_MS = .*$/m)[0]; // TASK-103: the shipped gate and limit
 
 async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = false } = {}) {
   const identity = { owner: 'a', device: 'pc' };
@@ -86,7 +86,9 @@ async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = fal
     document: { getElementById: () => ({ value: '30' }) }, canonicalizeActivityInput: x => x,
     toDateKey: noop, getBucket: noop, validateEntry: noop, draftStoppedTimer: noop,
     buildAccountingInput: (kind, before, after, options) => ({ after, at: options.at }),
-    renderOrdinaryProvisional: noop, renderTimeAckStatus: noop
+    renderOrdinaryProvisional: noop, renderTimeAckStatus: noop,
+    longTimerSession: () => ({ start: frame.taskStartTime }),
+    askLongTimerEnd: () => { throw Error('asked under the limit'); }
   });
   return submitted;
 }

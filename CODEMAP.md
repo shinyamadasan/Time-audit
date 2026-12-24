@@ -35,7 +35,7 @@
   uid>/partnerUid|shared` only) and `withRequestTokenScope()` (one ordinary owner token per plan command). storage.js
   `initPartnerSharedListener` sets `partnerPlanUpdateShared`; `HouseholdMyDayModel.partner({update})` →
   `fromPlanUpdate()` (`source:'plan-update'`, Planned/Done rows); `household-my-day.js` `partnerTasks()` renders it.
-  TASK-104 (DECISIONS #72): from the publisher's midnight to their noon `HouseholdMyDayModel.partner()` returns the immediately
+  TASK-104 (DECISIONS #73): from the publisher's midnight to their noon `HouseholdMyDayModel.partner()` returns the immediately
   previous day's plan as its own state `previous` ({dateKey, today, items}; Done/Planned rows), never `ready`: `notCurrent()`,
   `dayBefore()`, `hourIn()`, `planRows()`, `validItems()`. `partnerTasks()` names the day (`weekday()`). Only that card reads
   the model. Browser tests: `tests/partner-plan-after-midnight.spec.js` (household env with `meals: false`, runs in hosted CI).
@@ -486,7 +486,7 @@ are preserved. Complete historical `_csWrite` stamps remain recognized; malforme
 is refused by the resolver, TimeAck and coordinator. Extension status includes generic device-held
 unbound facts without ownership adoption. Shared resolver packaging has one exact-path exception;
 the other extension files remain excluded. Local `www/` parity: 101 files; governed generation
-`20261030-task039-o1-provisional-v1`, extension version 1.1. Capability remains disabled by default.
+`20261030-task039-o1-provisional-v1`, extension version 1.2 (TASK-100). Capability remains disabled by default.
 These newer facts supersede the corresponding earlier checkpoint counts/packaging notes below.
 
 - `accounting-command.js` is a new classic-script coordinator after `time-ack.js`. Immutable
@@ -523,6 +523,12 @@ These newer facts supersede the corresponding earlier checkpoint counts/packagin
   badge/status and fences credential refresh/cache commits without blocking the producer on itself.
   Bounded independent review PASS; affected65/65 and actual MV3 process-kill/profile-version plus
   app SDK Delete/Undo2/2 pass. Historical-code upgrade, full kill points and all gates remain incomplete.
+- Extension `background.js` sessions (TASK-100): `readAtStartup` retries only the first storage read of `init`; `saveActiveTab` writes and
+  reads back the current session by value (Chrome returns stored keys sorted, never compare JSON text); `whenFocused` / `trackFocusedTab`
+  use only the focused window's tab; `ensureFlushAlarm` keeps a running 4-minute alarm (below the 5-minute gap rule); `closeIfUnobserved`
+  applies that rule in a running worker too; `userIsActive` asks `chrome.idle.queryState`, and without "active" no tab event, alarm or
+  `active` event may start or continue a stay or renew the heartbeat (a failed query counts as not active); `reachedMinimum` is the one-minute minimum for the whole stay. `mergeFloor` (device storage)
+  stops an entry from being extended across idle. Tests: `tests/extension-tab-tracking.spec.js`, `browser-extension/time-truth-idle.test.js`.
 - `tests/accounting-staged-effects.spec.js` uses actual runtime sources, SDK and a loopback emulator.
   G2 boundary regressions cover the authorized Switch/Break cursor corrections. Detailed status, all nine
   incomplete gates and independent boundary review: `TASK_039_ACCOUNTING_INTEGRATION.md`.
@@ -1086,6 +1092,20 @@ Variables: `focusModeOn`, `focusBlockCountdown`, `pomodoroPhase`, `pomodoroTimer
 Depends on: `entries`, `settings`, `running`, `ticker`, `blockStartTime`, `currentTask`, `intention`, `lastTaskForRepeat`, `timerStartedAt`, `totalSecs`, `remaining`, `dailyCommitment`, `persist()`, `syncEntries()`, `syncTimerState()`, `showToast()`, `resetTimer()`, `getTodayEntries()`, `getActivityColor()`, `toDateKey()`, `fmtDur()`, `getBucket()`, `renderToday()`, `updateRing()`, `doPing()`, `buildHeroSuggestions()`, `buildSugItem()`, `canonicalizeActivityInput()`, `_startHeartbeat()`, `_stopHeartbeat()`
 Source-truth (Phase 6G.1): `endWorkSession()` ends a completed work phase at its **planned endpoint** (phase start + configured work minutes), never `Date.now()` — a delayed `restoreFocusSession()` cannot inflate a short session to hours. `logFocusSession()` collapses a duplicate completion (same deterministic `id`/`tsStart`/`energy: deep`). Manual early exit (`saveActiveFocusSession()`) still uses real elapsed time. See `contracts/CHRONASENSE_EVIDENCE_CONTRACT_V1.md` "Expired Focus".
 
+### Focus: what it covers, the notice and the keyboard (TASK-101)
+Three small display-only pieces; none touches the timer or accounting:
+- the `<style>` just before `#focus-overlay` (index.html): while Focus has `open`, `#desktop-layout`, `.nav` and closed overlays are
+  `visibility: hidden`, so the Tab key and screen readers skip them. Not `inert`: the partner view, week share, the Undo notice and dialogs are
+  inside My Day but drawn above Focus, and take visibility back. **Anything new inside `#desktop-layout` that must show above Focus belongs in
+  that second rule** (an open `<dialog>` already is). A run without a session panel keeps a fixed room for the notice, at the bottom edge. The room is
+  the screen's bottom border; Skip break and the Hide/Exit row are `sticky` above it, with offsets in `em` so they follow the text size. The closed
+  Focus screen is `visibility: hidden` too. What is hidden has no transitions, because `transition: all` would keep it reachable for a moment;
+- the status dock script (index.html): `keepClear()` moves a control reached with the keyboard clear of the notice, never after a tap or click.
+  Measure the notice only in its ResizeObserver;
+- "KEYBOARD POSITION" at the end of `focus-mode.js`: follows the `open` class, `enter()` moves the focus in and `leave()` moves it back, to the
+  first control that really takes it. While something is above Focus (`above()`) it waits, and `closing` tries again when that goes.
+Tests: `tests/focus-my-day-controls.spec.js`.
+
 ### windows-hud-bridge.js
 Lines: external file (ES module; Phase 6B.1, extended by TASK-014)
 Purpose: One-way loopback projection of the ONE authoritative session (Focus first, else this device's normal tracking, else nothing) to the optional Windows HUD companion (`windows-hud/ChronaSenseHud.ps1`, documented in `windows-hud/README.md`). Owns no timer state; never reads a response.
@@ -1251,12 +1271,22 @@ Pure exports (tested in `learning-ui.test.js`): `MATERIAL_CHECK_MAX_AGE_MS` (7 d
 - `startLabel(item)` / `startFocus(itemOrId)`: null for every other item; else the ordinary `enterFocusMode()` as long as the session
 - `renderFocusPanel()`: `#focus-learning-panel`, derived from Focus's own `activeFocusPlanItemId`; called by `focus-mode.js` `renderFocusLearningPanel()` (guarded), display only; saves the place of a new run in a microtask
 - `clearSop(itemId, dayId)` (from `sop-ui.js` Unlink), `refreshFromSync()` (from `learning-sync.js`), `attach()`
+- `finish`: the finish sheet below. This module notices the end of a session run (work → break, and the run's entry is logged), draws the "Finish session" button, its chips and the gaps of the plan's last session
 Tests: `learning-ui.test.js`, `tests/learning-my-day-focus.spec.js`, the TASK-095 case in `tests/learning-sync.spec.js`.
+
+### learning-outcome.js and learning-finish-ui.js
+Finishing a session (TASK-102, DECISIONS #71). ES modules; instance `globalThis.LearningFinish`, created by `learning-ui.js`. Styles in `learning-ui.css`.
+`learning-outcome.js` (pure): `OUTCOME_LIMITS`, `FIELD_LIMITS`, `NOT_SHOWN`, `buildOutcome`, `outcomeProblem`, `sameOutcome`, `previousGaps`. Same shape and limits as `functions/src/envelope.js`.
+`learning-finish-ui.js`: `LEARNING_FINISH_DEFAULTS` (**the four product defaults**), `FINISH_KEY`, `MAX_KEPT`, `hasText`, `createFinishStore(storage)`, `createLearningFinish(deps)` returns:
+- `open(sessionId)`, `runEnded(sessionId)`: the `<dialog id="learning-finish">`, after a run (it waits until every other dialog and `*-overlay` is closed) or from the row
+- `stateOf(sessionId)`: what the row shows; `refreshFromSync()`, `sendWaiting()` (from `learning-sync.js`), `reset()` (from the account change in `storage.js`)
+**Never writes an entry, a timer, a plan item or an accounting operation.** Done also writes the step's `plan_step_completed` event (`recordLearningPlanStepCompleted()`, default 3). Text not recorded yet: `ta3-learning-finish:<room>`.
+Tests: `learning-outcome.test.js`, `learning-finish-ui.test.js`, `tests/learning-finish.spec.js`, the TASK-102 cases in `tests/learning-sync.spec.js`.
 
 ### learning-sync.js
 Lines: external file
 Purpose: Keeps one account's Learning Plans, SOPs and sessions the same on every device through `uid_<uid>/learning/{plans,sops,sessions}` (one RTDB transaction per collection). The repositories stay the app's source; the checkpoint is `ta3-learning-sync-v1:<room>:<kind>`. **Never completes a step, calls Focus outcome code or writes the Life Ledger.**
-Functions: `createLearningSyncBridge()` → `attach()`, `detach()`, `pushAllLocal()`, `notifyLocalChange(kind)`; `learningSyncKeyForRoom()`. App instance: `window.LearningSync`
+Functions: `createLearningSyncBridge()` → `attach()`, `detach()`, `pushAllLocal()`, `notifyLocalChange(kind)`, `recordOutcome(sessionId, outcome)` (once per account, never over another outcome; #71); `learningSyncKeyForRoom()`. App instance: `window.LearningSync`
 Wiring: `storage.js` calls `attach()` in `startSync()`, `pushAllLocal()` when `.info/connected` comes online and `detach()` in `teardownRoomListeners()`. `learning-plan-repository.js` / `sop-repository.js` call `notifyLocalChange()` after a save. A remote change calls `refreshLearningPlansFromSync()` (learning-plan-ui.js) or `SopUI.refreshFromSync()`; both keep a title or SOP being typed.
 Rules: `learningRules()` in `scripts/firebase-rules-builder.mjs`
 Tests: `learning-sync-model.test.js`, `learning-sync.test.js`, `learning-sync-emulator.test.js`, `tests/learning-sync.spec.js` (two devices in the app)
@@ -1510,7 +1540,7 @@ Depends on: —
 Lines: 1813–1900
 Purpose: Focus block overlay (shows when user leaves focus mode) and focus overlay (Pomodoro timer UI, music controls, task input).
 Functions: —
-Key IDs: `focus-block-overlay`, `focus-overlay`, `focus-learning-panel` (filled by `learning-ui.js`), `focus-task-input`, `focus-suggestions`, `focus-countdown`, `focus-pomo-dots`, `focus-music` (audio element)
+Key IDs: `focus-block-overlay`, `focus-overlay`, `focus-learning-panel` (filled by `learning-ui.js`), `status-dock` and its script (`--status-dock-h`, `keepClear()`; TASK-098, TASK-101), `focus-task-input`, `focus-suggestions`, `focus-countdown`, `focus-pomo-dots`, `focus-music` (audio element)
 Depends on: focus-mode.js
 
 ## [HTML — Review, Sleep, Away, Break, Sync Modals]
@@ -1606,6 +1636,14 @@ Purpose: Write a heartbeat timestamp every 15 s so unexpected-close can be detec
 Functions: `_startHeartbeat()`, `_stopHeartbeat()`
 Variables: `_heartbeatTicker`
 Depends on: `running`, localStorage
+
+## [Long Timer] (TASK-103, DECISIONS #72)
+Lines: after the `beforeunload` guard, before View Management
+Purpose: Past `LONG_TIMER_LIMIT_MS` (4 h) of unlogged time the ordinary timer asks before it saves. One `<dialog>` with two steps: the check-in ("Are you still working on this?") and the real end.
+Functions: `longTimerSession()`, `longTimerStore()`, `saveLongTimerStore()`, `longTimerYes()`, `rememberLongTimerPause()`, `longTimerPauses()`, `longTimerLogged()`, `longTimerPcRun()`, `longTimerHoldsPcTime()`, `longTimerGate(kind, through)` (null under the limit), `askLongTimerEnd()`, `longTimerCheckin()`, `answerLongTimerCheckin()`, `longTimerBlock()`, `longTimerWritten()`, `applyLongTimerAnswer()`, `openLongTimerPrompt()`
+Variables: `LONG_TIMER_LIMIT_MS`, `LONG_TIMER_CHANGES`, `LONG_TIMER_KEY` (`ta3-long-timer:<room>`, device-local), `_longTimerPrompt`, `_longTimerLater`, `_longTimerCancelled`, `_longTimerMemory`
+Callers: `stageAccountingChange` (backstop; Away and Focus), `captureOrdinaryTimer` (5th argument `answer`), `stopRemoteSession` + `prepareRemoteStop` (`entryId`, v 2 `discard`), `switchToTask`, `switchTaskMidBlock`, `startBreak`, `_doQuickSave`, the four `planRunningSessionWindow` callers (`draftCarveRunningSession` takes `answer`), `startPCTimeLive`, `writeAccountingHeartbeat`, `showRecoveryModal`, `handleRecovery`, `restoreOrdinaryProvisional`, the `visibilitychange` listener, `stopTimerForCompletedPlanItem`
+Tests: `tests/accounting-long-timer.spec.js` (mandatory; `T103_RUNTIME_REF=<sha>` for red baselines, `T103_SHOTS=<folder>` for screenshots)
 
 ## [View Management]
 Lines: 3070–3087
@@ -1799,7 +1837,7 @@ when those existing surfaces change; the gate also prevents invoking the native 
 ## [Voice Input]
 Lines: 7229–7270
 Purpose: Voice-recognition entry logging (Web Speech API → parse activity + energy keywords).
-Functions: `startVoiceLog()`
+Functions: `startVoiceLog(sink = null)` (a sink `{ button, say, text }` gets the words instead of the log; used by `learning-finish-ui.js`)
 Variables: `VOICE_ENERGY_KEYWORDS`
 Depends on: Entry logging section, `saveRetroEntry()`
 
