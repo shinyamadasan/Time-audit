@@ -5833,7 +5833,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-109 - One professional look for Week, Trends, Life, Learning and Career
-status: review
+status: codex
 owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
 source: BQ-109 (owner 2026-12-24, after seeing the new Brain Dump (TASK-108): "This is good for now. Also look at other tabs look and improve and polish it")
 priority: P2
@@ -5858,12 +5858,12 @@ design brief:
   - Empty states: one friendly line and the action that fills it, instead of rows of zeros and dashes. A real zero still shows as zero;
     unknown stays unknown.
 acceptance:
-  - [ ] The date range reads correctly within a month, across months and across years, in every place that uses it.
+  - [x] The date range reads correctly within a month, across months and across years, in every place that uses it.
   - [ ] Every number, action, filter, export and saved field works as before. Same calculations, same stored data. No sync, rules or server change.
-  - [ ] Text at least 12 px and 4.5:1 contrast; controls at least 44 px; keyboard and screen-reader names; charts do not rely on colour alone.
-  - [ ] 320, 360, 390, 768, 1280 px and 200% text: no sideways scroll, nothing cut off or hidden under the bottom bar.
-  - [ ] Checked with a full week of data, an empty account, one entry, long activity names, and saved reviews and plans.
-  - [ ] Captured and saved text is escaped as before; text being typed survives a redraw at least as well as now.
+  - [x] Text at least 12 px and 4.5:1 contrast; controls at least 44 px; keyboard and screen-reader names; charts do not rely on colour alone.
+  - [x] 320, 360, 390, 768, 1280 px and 200% text: no sideways scroll, nothing cut off or hidden under the bottom bar.
+  - [x] Checked with a full week of data, an empty account, one entry, long activity names, and saved reviews and plans.
+  - [x] Captured and saved text is escaped as before; text being typed survives a redraw at least as well as now.
   - [ ] Other tabs, dialogs and My Day look the same as before (screenshots compared). Tests for the date fix and for changed structure; edited
         tests listed; npm test; pins and counts; hosted CI 16/16.
 constraints:

@@ -3617,3 +3617,65 @@ A real phone, Android's own text size, the Android app, Safari, Firefox, a scree
 with a second signed-in browser. The other wider specs ran only in hosted CI.
 
 **Gate: `approved`, held for the owner.** Timer state and the Stop path are red zone (Hard Rule 9), and `main` is production. Nothing was merged or deployed.
+
+---
+
+## TASK-109 review — CHANGES REQUIRED (2026-12-24, head 4e3650d, code 799e0df)
+Independent review by claude1; claude2 built it. Base main 9b61183. Own worktree, probes and renders; stubbed Firebase and made-up data only.
+Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-109/`.
+
+**Verdict: the look is good and no stored data, save, filter or export changed. Two new displays show a number that disagrees with another number on the same page. Both are small
+fixes. They are must-fix because the task promises "same numbers as before".**
+
+### Must-fix
+- **109-1. The new totals under the Week chart are too low when a block crosses midnight** (index.html:12795, shown at 12806; new in this task, main has no totals there).
+  Repro: one Deep work entry, Tue 22:30 to Wed 01:00. Headline "2.5h Deep work", Time split "Deep work 2.5h", legend "Deep work 1.5h". The legend adds up the day bars. A bar counts only its own day, and the
+  part after midnight is in no bar (the bars are the same on main). Seen in the page: `probe/legend.mjs`, `two-deep-totals-390.png`. Without a midnight crossing, and with overlapping entries, the totals agree.
+  Fix: take the legend totals from the same week entries as the Time split, or show no totals in the legend. Add a test with a block over midnight.
+- **109-2. Trends shows the same time as 1.1h and 1.2h** (index.html:14255 and 14256, through `tabHours`, 12278).
+  Repro: 69 minutes of YouTube as waste. The sentence says "1.1h lost to distractions" (insights.js still uses `(m/60).toFixed(1)`); below it, "Lost to waste 1.2h" and "Top activity YouTube 1.2h".
+  Main shows 1.1h in all three places. The two ways of rounding differ for 156 of the 2,340 minute values I tried (69, 87, 99, 117, 123...).
+  Fix: format these two values as main did. Add a test with 69 minutes.
+
+### Should-fix
+- **109-3. The keyboard loses its place after opening or leaving a day** (index.html:12294-12305). Press Enter on a day in the chart (12800) or on "Whole week" (12921): the pressed control is gone after the
+  redraw, no match is found, and focus falls to the page body, so the next Tab starts again at the top. "See this day" (12963) and a day in the month use the same code; I did not press those two by keyboard.
+  DESIGN.md:68 (rule 5) promises the opposite. Not worse than main, where the bars could not be reached by keyboard at all. Fix: when there is no match, focus the pressed day in the day row, or the page title.
+
+### Nits
+1. A day's "Distraction time" now reads 1.9h where main read 115m (12926). It is right but less exact, and CHANGELOG does not list it.
+2. A type filter now stays on when you go to another week; main cleared it. The filter shows it, but CHANGELOG does not say so.
+3. Words a normal person may not understand: Career "Evidence", "Execution", "Shipping" and "Low confidence"; "Tracked capabilities" in Life (life-character-sheet-ui.js:226) for what Career calls "Skills";
+   "Life Ledger evidence links unavailable" (capability-career-ui.js:312).
+4. TEST_REPORT.md:6535 says the review dialogs are the same pixel by pixel, but the builder's own before and after pictures `full-review-dialog-390.png` differ. In my run that dialog is identical, so the page is fine.
+
+### Checked, and how
+- **Numbers**: main and branch side by side, 3,227 values, nine cases (year change, New York, Auckland, Manila and Kolkata accounts, both clock changes, one entry, empty), eight weeks back, each day, three months,
+  every filter, share text, CSV and Trends. The data had sleep, breaks, deleted, missed, overlapping and past-midnight entries. No difference beyond the intended ones and those listed here. 109-1 needed its own probe, because main has no such total.
+- **Dates**: right within a month, across months and across years, also in the share text. **Stored data**: the same presses store the same weekly review, plan, learning plans and career profile. Typed text survives as on main.
+- **cross-domain-intelligence-model.js**: seven display sentences changed; no value, id or rule. **Month day**: opens the right day for New York, London and Manila (393 days). See old bug 3 for Auckland.
+- **Escaping**: hostile text in every saved field, 0 scripts and 0 added nodes in all five tabs. Main ran such scripts in Week, day and Trends, so this branch closes real holes. Edit and Delete find the right entry, also with quotes in the id.
+- **Other screens** at 390 and 1280: My Day, Brain Dump, Settings, log, edit, review, full review and the Focus overlay (opened, not running) match main, apart from 9 stray pixels at the edge of the page behind the edit dialog. The share dialog differs only in the date.
+- **Rendered**: 280 screens (full, one entry, empty, long names; 320, 360, 390, 768, 1280 px, and 200% text at 320 and 390). No sideways scroll, nothing clipped, no control under 44 px, no text under 12 px, no contrast under 4.5:1,
+  no control without a name. Every keyboard stop has a visible ring. With reduced motion on, nothing broke.
+- **Judgement**: it looks professional and calm, and matches the new Brain Dump. The key numbers, goal and chart stay on the first phone screen. Two things now need a tap: the hours per day of each top activity, and
+  the entries of older days. That is acceptable, but the owner should know. Pages are a little longer at 390 px (Week 4.2 screens, was 3.8; Trends 3.7, was 3.1).
+- **Speed**, 5,212 entries: Week 200 ms (main 198), entries 61 (62), month 227 (225), Trends 118 (114).
+- **Edited tests**: only wording and places changed; no check was weakened. **Hard Rules**: no protected code is in the diff. `www/` matches.
+- **Specs**: the 12 spec files for these tabs and their neighbours, 307 tests: 256 passed, 51 failed. All 51 are in `scripts/ci-known-failures.json`, which this branch does not change, so they say nothing either way;
+  they are mostly Focus, timer and Learning completion cases. Model and unit tests: 134 passed, 0 failed.
+
+### Not verified
+A real phone, the Android app, a screen reader, Safari, Firefox, real accounts, the app's own web fonts (blocked in my run), a running Focus session. I did not rerun the full `npm test` or hosted CI (51584833976, reported 16/16).
+
+### Old bugs, also on main, not part of this task
+1. **The "yesterday" banner in My Day runs saved text as code** (index.html:13797 and 13803). Confirmed with a harmless marker. It also happens through the **activity name** of yesterday's waste entries (13791), which the builder did not
+   mention. By the database rules, only the owner's own sign-in can write reviews and entries: not the partner, and not an AI action. The browser extension writes entries for the owner, named after their own site labels. Not traced: a plan title
+   from an AI action or the partner that the owner then times and logs as waste. Worth its own small task soon.
+2. **A plan for next week seems to disappear on Dec 25** (`getWeekKey`, storage.js:703-713). Saved on Dec 24 it is stored as 2026-W53; from Dec 25 the app looks for 2027-W00, so the form is empty for the same week. The text is not
+   deleted. Time-sensitive.
+3. With an Auckland account in summer time, 23 of 154 month days (the Mondays) open the wrong week (`getWeekDays`, storage.js:683).
+4. In "All entries", Edit does nothing and Delete says "Entry not found" on the split parts of PC time (index.html:12962).
+5. The month's "Distraction cost" counts only the old `distraction` type, so it shows $0 (index.html:12412). The builder reported this one.
+
+**Gate: back to `codex`** for 109-1 and 109-2; 109-3 is advised in the same round. The recheck is small: these fixes, their tests and CI. After that `approved`, held for the owner's merge. Nothing was pushed, merged or deployed.
