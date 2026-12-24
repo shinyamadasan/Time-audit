@@ -42,4 +42,5 @@ the installed extension; Remove deletes it, and another folder starts a new, emp
 1. Zip this folder and send it
 2. Chrome → `chrome://extensions` → Developer mode ON → Load unpacked → select folder
 3. They sign in with their own Google account
-4. Their usage logs to their own Chronasense account automatically
+4. Their usage is recorded for their own account, but only inside this browser. Sending it to Chronasense is switched off
+   for now, so it does not appear in the app. Removing the extension deletes it.

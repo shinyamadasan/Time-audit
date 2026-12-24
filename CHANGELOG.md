@@ -7751,7 +7751,35 @@ also: SETUP.md, how to update without losing waiting time. CODEMAP. ci.yml WIDER
 unchanged: entry fields, outbox, sync, rules, functions, Worker, app, www/. The release pins do not cover these files. No past record is touched.
 NOT fixed, needs an owner decision: the shipped extension sends nothing to ChronaSense. It keeps every entry in its own storage as
   `physical-fence-unproven`, because the switch for sending (`__chronasenseExtensionAccountingCapability`) is set only in tests. On main since 1.1.
-  Waiting entries are never removed. At about 0.8 KB per update, Chrome's 10 MB limit is reached after about 12,900 updates; saving then
-  fails and tracking pauses. The old pause hid this too.
+  Waiting entries are never removed. At 782 bytes per update (measured in review), Chrome's 10 MB limit is reached after about 13,400
+  updates; saving then fails and tracking pauses. The old pause hid this too.
 tests: see TEST_REPORT.md "TASK-100". Nothing deployed or merged.
+→ status `review`; suggested gate `approved` (logged time).
+
+## TASK-100 round 2 · 2026-12-23 · No browser time while the user is away or the computer sleeps (built by Claude)
+review: CHANGES REQUIRED on d875b3a (REVIEW.md "TASK-100 review", record 6e5b694). A page or advert that reloads by itself logged 48 of 60 idle
+  minutes, and waking from sleep could log the whole sleep.
+changed, browser-extension/background.js (still version 1.2, not released):
+  - Nothing starts or continues a stay, or renews the heartbeat, unless `chrome.idle.queryState` says "active" (new `userIsActive`). This covers page
+    loads, tab changes, window focus, worker start, account change (all through `switchTab`), the alarm and the `active` event. If the user is not
+    there, an open stay ends at its last heartbeat; the `active` event starts the new one.
+  - The question is asked when the event is seen. The answer is awaited inside the event queue, so tab changes keep their order.
+  - A failed or missing `queryState` counts as "not there". The alarm used to assume "active". Time can be lost then, never invented, and tracking
+    does not pause.
+  - The `active` event applies the 5-minute gap rule before it renews the heartbeat.
+  - The alarm now looks at the tab in front when no stay is open. Without this, a stay ended by a query just before Chrome itself reports "idle"
+    could stay closed until the next tab change, because no `active` event follows.
+unchanged on purpose: reading or watching without input ends after 5 minutes, at the last heartbeat. Leaving the browser and signing out still end
+  a stay at that moment, under the gap rule only: Windows may report the lost focus before the lock, and that time was real use.
+also: SETUP.md no longer says usage reaches the account. Sending stays off and pending-writes.js is untouched. ci.yml WIDER_COUNT 1177 -> 1180.
+known limits of the logged time (not changed here):
+  too little: a visit under a minute is not logged. Up to about 4 minutes before idle or lock are missing, because the last heartbeat is
+    the end. Reading or watching for more than 5 minutes without input is not counted. A blank new tab ends the stay, so
+    parts under a minute around it are dropped. A return missed by Chrome's idle event waits for the next alarm, up to 4 minutes.
+  too much: a return to the same site within 10 minutes joins the two stays, and counts the time between them in another program, on a site that is
+    not logged, or signed out (5 minutes each time in review; the same on main). Closing and reopening the browser within 5 minutes can count
+    the gap. Up to 5 minutes without input count as use, as before.
+  shifted: tab events carry no time, so a worker that Chrome starts late logs a site change late (21 s seen once on a busy PC).
+  The spec case "leaving the browser ends the site..." has two separate entries only because it also sends an idle event. Without one, they join.
+tests: see TEST_REPORT.md "TASK-100 round 2". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (logged time).

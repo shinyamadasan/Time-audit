@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-100 - Extension keeps tracking after a tab change and after a failed storage read at startup
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session
 source: BQ-100 (owner approved 2026-12-23, "yes to all", to "Fix the extension tracking bug (TASK-100)?").
 priority: P0 (logged time can be missed)
@@ -5573,9 +5573,10 @@ acceptance:
 constraints:
   - Red zone (logged time): gate `approved`, owner merge. The owner must reload or update the installed extension after it.
 rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
-  - [ ] 1. No stay starts, continues or renews the heartbeat while the user is idle (background.js:458, from onTabUpdated :442): an iframe refresh logged 48 of 60 idle minutes.
-  - [ ] 2. The `active` event applies the 5-minute gap rule before it renews the heartbeat (background.js:268-270): 8 h of sleep were logged.
-  - [ ] 3. A test for each, failing on d875b3a; item 1 in real Chromium.
+  - [x] 1. No stay starts, continues or renews the heartbeat while the user is idle (background.js:458, from onTabUpdated :442): an iframe refresh logged 48 of 60 idle minutes.
+  - [x] 2. The `active` event applies the 5-minute gap rule before it renews the heartbeat (background.js:268-270): 8 h of sleep were logged.
+  - [x] 3. A test for each, failing on d875b3a; item 1 in real Chromium.
+  Built in round 2 (CHANGELOG.md "TASK-100 round 2"); ticks are the builder's, not an approval.
   Then an independent recheck. Gate after that: `approved`, owner merge.
 <!-- Paste new tasks above this line. -->
 

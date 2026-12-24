@@ -522,7 +522,8 @@ These newer facts supersede the corresponding earlier checkpoint counts/packagin
 - Extension `background.js` sessions (TASK-100): `readAtStartup` retries only the first storage read of `init`; `saveActiveTab` writes and
   reads back the current session by value (Chrome returns stored keys sorted, never compare JSON text); `whenFocused` / `trackFocusedTab`
   use only the focused window's tab; `ensureFlushAlarm` keeps a running 4-minute alarm (below the 5-minute gap rule); `closeIfUnobserved`
-  applies that rule in a running worker too; `reachedMinimum` is the one-minute minimum for the whole stay. `mergeFloor` (device storage)
+  applies that rule in a running worker too; `userIsActive` asks `chrome.idle.queryState`, and without "active" no tab event, alarm or
+  `active` event may start or continue a stay or renew the heartbeat (a failed query counts as not active); `reachedMinimum` is the one-minute minimum for the whole stay. `mergeFloor` (device storage)
   stops an entry from being extended across idle. Tests: `tests/extension-tab-tracking.spec.js`, `browser-extension/time-truth-idle.test.js`.
 - `tests/accounting-staged-effects.spec.js` uses actual runtime sources, SDK and a loopback emulator.
   G2 boundary regressions cover the authorized Switch/Break cursor corrections. Detailed status, all nine

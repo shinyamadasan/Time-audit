@@ -34,7 +34,7 @@ async function track(run, scale = 30) {
   fs.mkdirSync(path.join(root, 'test-results'), { recursive: true });
   const directory = fs.mkdtempSync(path.join(root, 'test-results/task100-')), extension = path.join(directory, 'extension');
   fs.cpSync(process.env.TASK100_EXTENSION_DIR || path.join(root, 'browser-extension'), extension, { recursive: true });
-  const db = await database(), began = Date.now(), now = () => T0 + Math.floor((Date.now() - began) * scale);
+  const db = await database(), began = Date.now(); let slept = 0; const now = () => T0 + Math.floor((Date.now() - began) * scale) + slept;
   const manifest = JSON.parse(fs.readFileSync(path.join(extension, 'manifest.json'), 'utf8'));
   manifest.host_permissions = ['http://127.0.0.1/*']; fs.writeFileSync(path.join(extension, 'manifest.json'), JSON.stringify(manifest));
   fs.writeFileSync(path.join(extension, 'firebase-config.js'), `{
@@ -88,6 +88,11 @@ async function track(run, scale = 30) {
       },
       async open(url) { const page = await context.newPage(); await page.goto(url); return page; },
       visit: (domain, url = `https://${domain}/`) => { let page; return t.on(domain, async () => { page = await t.open(url); }).then(span => ({ ...span, page })); },
+      /** The periodic alarm is itself proof of use while Chrome says "active": wait until none rings in the next minutes. */
+      noAlarmFor: minutes => expect.poll(() => t.evaluate(async () => (await chrome.alarms.get('flush')).scheduledTime).then(next => next - Date.now()), { timeout: 30000 })
+        .toBeGreaterThan(minutes * MIN / scale + 1000),
+      /** The computer sleeps: the clock jumps, nothing runs. */
+      async sleep(ms) { slept += ms; await t.evaluate(ms => __sleep(ms), ms); },
       stay: minutes => new Promise(resolve => setTimeout(resolve, minutes * MIN / scale)),
       entries: () => Object.values(db.rooms.uid_alice || {}).sort((a, b) => a.tsStart - b.tsStart),
       /** An account's own outbox on this device: what it logged, sent or still waiting for that account to sign in again. */
@@ -185,25 +190,26 @@ test('leaving the browser ends the site, and nothing is recorded until the brows
 }));
 
 test('the periodic alarm keeps a long stay, also when the worker stops and page events keep waking it', () => track(async t => {
+  test.setTimeout(300000);
   const github = await t.visit('github.com'), alarm = () => t.evaluate(() => chrome.alarms.get('flush'));
   const { scheduledTime, periodInMinutes } = await alarm(); expect(periodInMinutes).toBe(4);
   for (let part = 0; part < 3; part++) {
     await t.stopWorker(); const starts = t.db.workerStarts;
     await github.page.evaluate(part => { document.title = `Synthetic ${part}`; }, part);
-    await expect.poll(() => t.db.workerStarts).toBeGreaterThan(starts);
+    await expect.poll(() => t.db.workerStarts, { timeout: 30000 }).toBeGreaterThan(starts); // 6 seconds were seen on a busy computer
     expect((await alarm()).scheduledTime, 'a worker start must not restart the alarm').toBe(scheduledTime);
   }
   await t.stopWorker();
-  await expect.poll(() => t.entries().length, { timeout: 60000 }).toBe(1); // the alarm woke a stopped worker, which logged the stay so far
+  await expect.poll(() => t.entries().length, { timeout: 120000 }).toBe(1); // the alarm woke a stopped worker, which logged the stay so far
   await t.stay(1.5);
   const end = await t.visit('youtube.com');
   await t.logged([['GitHub', github, end]]);
   expect(t.entries()[0].ts - t.entries()[0].tsStart).toBeGreaterThan(5 * MIN);
-}, 6)); // slower: the minute between the alarm (4) and the gap rule (5) must outlast a busy computer
+}, 3)); // slower: the minute between the alarm (4) and the gap rule (5) is 20 seconds here, for a busy computer that rings it late
 
 for (const state of ['idle', 'locked']) {
   test(`${state} time is never counted and does not join the stays around it`, () => track(async t => {
-    const github = await t.visit('github.com'); await t.stay(1.5);
+    const github = await t.visit('github.com'); await t.stay(1.5); await t.noAlarmFor(2);
     const active = await t.pageOn(github.page, 'https://github.com/last-activity'); await t.stay(1.5);
     await t.on(null, () => t.evaluate(state => __idle(state), state)); await t.stay(1.5);
     const back = await t.on('github.com', () => t.evaluate(() => __idle('active'))); await t.stay(1.5);
@@ -213,12 +219,43 @@ for (const state of ['idle', 'locked']) {
 }
 
 test('a computer that slept while the worker was running does not count the sleep', () => track(async t => {
-  const github = await t.visit('github.com'); await t.stay(1.5);
+  const github = await t.visit('github.com'); await t.stay(1.5); await t.noAlarmFor(0.5);
   const active = await t.pageOn(github.page, 'https://github.com/last-activity');
-  await t.evaluate(ms => __sleep(ms), 60 * MIN);
+  await t.sleep(60 * MIN);
   await t.visit('youtube.com');
   await t.logged([['GitHub', github, active]]);
 }));
+
+test('waking with only an active signal counts no sleep, also when a page loaded by itself before the computer slept', () => track(async t => {
+  const github = await t.visit('github.com'); await t.stay(1.5); await t.noAlarmFor(0.5);
+  const active = await t.pageOn(github.page, 'https://github.com/last-activity');
+  const woke = await t.on('github.com', async () => { await t.sleep(8 * 60 * MIN); await t.evaluate(() => __idle('active')); });
+  await expect.poll(async () => (await t.stored())?.startedAt).toBeGreaterThan(woke.from); await t.stay(1.5); await t.noAlarmFor(0.5);
+  const again = await t.pageOn(github.page, 'https://github.com/last-activity-2');
+  await t.on(null, () => t.evaluate(() => __idle('idle'))); await github.page.reload(); await t.stay(0.5);
+  await t.sleep(8 * 60 * MIN);
+  const back = await t.on('github.com', () => t.evaluate(() => __idle('active'))); await t.stay(1.5);
+  const end = await t.visit('youtube.com');
+  await t.logged([['GitHub', github, active], ['GitHub', { from: woke.from, to: again.from }, again], ['GitHub', back, end]]);
+}));
+
+for (const [what, reload] of [['an advert frame', page => page.evaluate(() => { const frame = document.querySelector('iframe'); frame.src = `https://ads.example/${Math.random()}`; })],
+  ['the whole page', page => page.reload()]]) {
+  test(`${what} that reloads by itself while the user is away logs nothing, and the return starts one new stay`, () => track(async t => {
+    const github = await t.visit('github.com'); await t.stay(1.5); await t.noAlarmFor(0.5);
+    const active = await t.pageOn(github.page, 'https://github.com/last-activity');
+    await github.page.evaluate(() => { document.body.innerHTML = '<iframe></iframe>'; });
+    await t.on(null, () => t.evaluate(() => __idle('idle')));
+    const loads = () => t.evaluate(() => __events.filter(([, , , change]) => change?.includes('"complete"')).length), before = await loads();
+    // 9 minutes cover two periodic alarms.
+    for (let load = 0; load < 12; load++) { await t.stay(0.75); await reload(github.page); expect(await t.stored()).toBeNull(); }
+    await t.stay(0.5); expect(await loads(), 'Chrome must have reported these loads (all but a new frame\'s first)').toBeGreaterThanOrEqual(before + 11); expect(await t.stored()).toBeNull();
+    const back = await t.on('github.com', () => t.evaluate(() => __idle('active'))); await t.stay(0.6);
+    await reload(github.page); await t.stay(0.9); // with the user there, the same load neither ends nor doubles the stay
+    const end = await t.visit('youtube.com');
+    await t.logged([['GitHub', github, active], ['GitHub', back, end]]);
+  }));
+}
 
 test('a restarted worker continues the same session across tab changes', () => track(async t => {
   const github = await t.visit('github.com'); await t.stay(1.5); await t.stopWorker();

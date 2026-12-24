@@ -238,6 +238,14 @@ async function closeSessionAtHeartbeat() {
   await storageArea.set({ mergeFloor });
 }
 
+// Whether Chrome says the user is there right now. Pages load, reload and refresh their adverts by themselves, so a tab
+// event alone is no proof of use: nothing may start or continue a stay, or renew the heartbeat, without this answer.
+// Ask when the event is seen and wait for the answer inside transition(), so events keep their order. It never throws
+// (an error in transition() pauses tracking), and no answer counts as "not there": time is lost then, never invented.
+async function userIsActive() {
+  try { return await chrome.idle.queryState(IDLE_THRESHOLD_SECONDS) === 'active'; } catch (e) { return false; }
+}
+
 // The same rule for a running worker as for a restarted one: a computer that slept while the worker was alive wakes
 // with no idle signal, only a heartbeat older than the threshold.
 async function closeIfUnobserved(at) {
@@ -265,14 +273,19 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 // or 'locked' closes out the current session at the last confirmed-active moment so
 // the AFK/lock time itself is never counted.
 try {
-  chrome.idle.onStateChanged.addListener((state) => transition(async () => {
-    if (state === 'active') {
-      markHeartbeat();
-      if (!activeTab) trackFocusedTab();
-    } else {
-      await closeSessionAtHeartbeat();
-    }
-  }));
+  chrome.idle.onStateChanged.addListener((state) => {
+    const active = userIsActive();
+    transition(async () => {
+      if (state === 'active' && await active) {
+        // Waking from sleep can arrive as 'active' alone, with a stay still open from before the gap.
+        await closeIfUnobserved(Date.now());
+        markHeartbeat();
+        if (!activeTab) trackFocusedTab();
+      } else {
+        await closeSessionAtHeartbeat();
+      }
+    });
+  });
 } catch (e) { /* idle API unavailable */ }
 
 function loadTrackedSites(customSites, removedSites) {
@@ -456,8 +469,10 @@ function onFocusChanged(windowId) {
 }
 
 function switchTab(url, title) {
-  const observedAt = Date.now();
+  const observedAt = Date.now(), active = userIsActive();
   return transition(async () => {
+    // Nobody is there, so the page did this by itself. The 'active' event starts the new stay.
+    if (!await active) { await closeSessionAtHeartbeat(); return; }
     await closeIfUnobserved(observedAt);
     // Another page or tab of the same site: the stay goes on. Restarting it here would drop every part under a minute.
     if (activeTab && activeTab.ownerUid === uid && activeTab.domain === getAnyDomain(url)) {
@@ -503,19 +518,15 @@ async function flushActiveTab(at = Date.now()) {
   await chrome.storage.local.remove('activeTab');
 }
 
-// Periodic alarm for a still-open session. Time Truth V1: before trusting
+// Periodic alarm. With no session open it looks at the tab in front: if a query says "idle" just before Chrome would have
+// reported it, and the user is back in time, no 'active' event follows and nothing else would start the next session.
+// For a still-open session, Time Truth V1: before trusting
 // "now" as genuine continued use, reconfirm the user is actually active — this is the
 // one place a computer-sleep/long-AFK gap would otherwise silently bridge forward as
 // a few more minutes of confirmed duration, repeated indefinitely.
 async function flushAndRestart() {
-  if (!activeTab) return;
-  let state = 'active';
-  try { state = await chrome.idle.queryState(IDLE_THRESHOLD_SECONDS); } catch (e) { /* idle API unavailable — assume active */ }
-  if (state !== 'active') {
-    await closeSessionAtHeartbeat();
-    return;
-  }
-  if (await closeIfUnobserved(Date.now())) { trackFocusedTab(); return; }
+  if (!await userIsActive()) { await closeSessionAtHeartbeat(); return; }
+  if (!activeTab || await closeIfUnobserved(Date.now())) { trackFocusedTab(); return; }
   markHeartbeat();
   const now = Date.now();
   if (reachedMinimum(activeTab, now) && trackedSites[activeTab.domain]) {

@@ -362,10 +362,11 @@ test('a site opened while the periodic flush is still running starts where that 
   const settle = () => new Promise(resolve => setTimeout(resolve, 20));
   try {
     const { chrome, store, fireTab, fireAlarm } = makeChromeMock({ activeTabFixture: { uid: 'u1', authToken: 'tok' } });
-    let finishQuery; chrome.idle.queryState = () => new Promise(resolve => { finishQuery = resolve; });
     await importBackground(chrome); await settle();
     fireTab({ url: 'https://github.com/x', title: 'x' }); await settle();
-    now += 240000; fireAlarm(); await settle();
+    // Only the alarm's question is answered late.
+    const query = chrome.idle.queryState; let finishQuery; chrome.idle.queryState = () => new Promise(resolve => { finishQuery = resolve; });
+    now += 240000; fireAlarm(); await settle(); chrome.idle.queryState = query;
     now += 1000; fireTab({ url: 'about:blank', title: '' }); now += 1000; fireTab({ url: 'https://youtube.com/', title: 'next' });
     now += 1000; finishQuery('active'); await settle();
     const { queue } = JSON.parse(store['ta3-extension-writes-v1:u1']);
@@ -373,3 +374,75 @@ test('a site opened while the periodic flush is still running starts where that 
     assert.equal(store.activeTab.domain, 'youtube.com'); assert.equal(store.activeTab.startedAt, start + 243000);
   } finally { Date.now = realNow; }
 });
+
+// ── TASK-100 round 2: only a user who is there starts, continues or renews a stay ──
+const START = 4_000_000_000_000;
+/** A signed-in worker on a clock the test moves; page(url) is the tab in front, which has just loaded or been opened. */
+async function atClock(run) {
+  let now = START; const realNow = Date.now; Date.now = () => now;
+  const settle = () => new Promise(resolve => setTimeout(resolve, 20));
+  try {
+    const mock = makeChromeMock({ activeTabFixture: { uid: 'u1', authToken: 'tok' } }), { chrome, store } = mock; let front = null, title = '';
+    chrome.tabs.query = (_options, callback) => callback(front ? [front] : []);
+    chrome.action = { setBadgeText: async () => {}, setTitle: async values => { title = values.title; } };
+    await importBackground(chrome); await settle();
+    await run({ ...mock, settle, title: () => title, pass: ms => { now += ms; },
+      page: async url => { front = { url, title: 'x', windowId: 1 }; mock.fireTab(front); await settle(); },
+      logged: () => Object.values(Object.fromEntries(JSON.parse(store['ta3-extension-writes-v1:u1'] || '{"queue":[]}').queue.map(({ entry }) => [entry.id, [entry.activity, entry.tsStart - START, entry.ts - START]]))) });
+  } finally { Date.now = realNow; }
+}
+
+test('waking from sleep with only an "active" event does not count the sleep', () => atClock(async t => {
+  await t.page('https://github.com/x'); t.pass(120000); await t.page('https://github.com/y');
+  t.pass(8 * 3600000); t.fireIdleState('active'); await t.settle();
+  assert.deepEqual(t.logged(), [['GitHub', 0, 120000]]);
+  assert.equal(t.store.activeTab.startedAt, START + 120000 + 8 * 3600000, 'the new stay starts on waking');
+}));
+
+test('a page that loads by itself while the user is idle starts nothing, and the return starts one new stay', () => atClock(async t => {
+  await t.page('https://github.com/x'); t.pass(120000); await t.page('https://github.com/y');
+  t.pass(300000); t.fireIdleState('idle'); await t.settle();
+  const { lastHeartbeat } = t.store;
+  for (let load = 0; load < 5; load++) { t.pass(45000); await t.page('https://github.com/y'); assert.equal(t.store.activeTab, undefined); }
+  await t.page('https://youtube.com/'); t.fireAlarm(); await t.settle();
+  assert.equal(t.store.activeTab, undefined); assert.equal(t.store.lastHeartbeat, lastHeartbeat, 'no heartbeat without the user');
+  t.pass(60000); t.fireIdleState('active'); await t.settle(); t.pass(120000); await t.page('https://reddit.com/');
+  assert.deepEqual(t.logged(), [['GitHub', 0, 120000], ['YouTube', 705000, 825000]]);
+}));
+
+test('a page load that finds the user idle ends the open stay at the last proof of use, before any idle event', () => atClock(async t => {
+  await t.page('https://github.com/x'); t.pass(120000); await t.page('https://github.com/y');
+  t.pass(299000); t.chrome.idle.queryState = async () => 'idle'; await t.page('https://github.com/y');
+  assert.equal(t.store.activeTab, undefined); assert.deepEqual(t.logged(), [['GitHub', 0, 120000]]);
+  // Chrome itself never saw the idle state, so no 'active' event follows: the alarm finds the user on the page.
+  t.chrome.idle.queryState = async () => 'active'; t.pass(60000); t.fireAlarm(); await t.settle();
+  assert.equal(t.store.activeTab.startedAt, START + 479000);
+}));
+
+test('an "active" event that finds the user gone again renews nothing', () => atClock(async t => {
+  await t.page('https://github.com/x'); t.pass(120000); await t.page('https://github.com/y'); const { lastHeartbeat } = t.store;
+  t.pass(100000); t.chrome.idle.queryState = async () => 'locked'; t.fireIdleState('active'); await t.settle();
+  assert.equal(t.store.lastHeartbeat, lastHeartbeat); assert.equal(t.store.activeTab, undefined); assert.deepEqual(t.logged(), [['GitHub', 0, 120000]]);
+}));
+
+for (const [how, breakIt] of [['rejects', idle => { idle.queryState = async () => { throw Error('idle state unavailable'); }; }],
+  ['throws', idle => { idle.queryState = () => { throw Error('idle state unavailable'); }; }], ['is missing', idle => { delete idle.queryState; }]]) {
+  test(`when queryState ${how}, no time is invented, tracking does not pause, and it resumes with the next answer`, () => atClock(async t => {
+    await t.page('https://github.com/x'); t.pass(120000); await t.page('https://github.com/y');
+    const query = t.chrome.idle.queryState; breakIt(t.chrome.idle);
+    t.pass(120000); t.fireAlarm(); await t.settle();
+    assert.equal(t.store.activeTab, undefined); assert.deepEqual(t.logged(), [['GitHub', 0, 120000]]);
+    await t.page('https://youtube.com/'); t.fireIdleState('active'); await t.settle();
+    assert.equal(t.store.activeTab, undefined); assert.doesNotMatch(t.title(), /paused|idle state unavailable/);
+    t.chrome.idle.queryState = query; t.pass(60000); t.fireAlarm(); await t.settle();
+    assert.equal(t.store.activeTab.domain, 'youtube.com'); assert.equal(t.store.activeTab.startedAt, START + 300000);
+  }));
+}
+
+test('answers that arrive late and in the wrong order do not reorder tab changes', () => atClock(async t => {
+  const answers = []; t.chrome.idle.queryState = () => new Promise(resolve => answers.push(resolve));
+  await t.page('https://github.com/x'); t.pass(90000); await t.page('https://youtube.com/'); t.pass(90000); await t.page('https://reddit.com/');
+  for (const answer of answers.reverse()) { answer('active'); await t.settle(); }
+  assert.equal(answers.length, 3); assert.deepEqual(t.logged(), [['GitHub', 0, 90000], ['YouTube', 90000, 180000]]);
+  assert.equal(t.store.activeTab.domain, 'reddit.com'); assert.equal(t.store.activeTab.startedAt, START + 180000);
+}));
