@@ -48,7 +48,7 @@
   `functions/test/partner-plan-update.test.js`, `partner-plan-update-emulator.test.js`, household spec TASK-067 case.
 - TASK-107 planning numbers (DECISIONS #76): **`planning-numbers.js`** (pure ES module, `globalThis.PlanningNumbers`):
   `computePlanningNumbers()`, `planCutoffMs()` (Plan-by deadline, else noon), `planningDateOf()`, `handMadeItemTime()`, `donePercent()`, and the
-  words `planningStreakText()` / `planningBestText()` / `planningUnknownText()` / `planningWindowText()`; the open owner rule is `COUNT_TASKS_REMOVED_BEFORE_CUTOFF`. `PlanAuthority.planningNumbers()` (→ `planningDays()`, `planningCache`) feeds every screen:
+  words `planningStreakText()` / `planningBestText()` / `planningUnknownText()` / `planningWindowText()`; `removedBeforeCutoff()` alone decides about removed tasks. `PlanAuthority.planningNumbers()` (→ `planningDays()`, `planningCache`) feeds every screen:
   index.html `planningStreakForDisplay()` (plan strip, `renderPartnerCard()`, My Day header; elements marked `data-planning-streak` are kept in step
   by `household-my-day.js` `planningAndTimer()`), Settings (`plan-by-deadline-ui.js`) and the My Day card `#household-numbers` (`planningCard()`,
   `planningNumbers()`, `numbersColumn()`). Shared as `partnerView.planning`: index.html `partnerPlanningNumbers()` →

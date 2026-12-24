@@ -1,12 +1,13 @@
 // planning-numbers.test.js — TASK-107 (DECISIONS #76): the planning streak and the done counts, from existing records only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computePlanningNumbers, COUNT_TASKS_REMOVED_BEFORE_CUTOFF, donePercent, handMadeItemTime, planCutoffMs, planningBestText, planningStreakText, planningUnknownText, planningWindowText } from './planning-numbers.js';
+import { computePlanningNumbers, donePercent, handMadeItemTime, planCutoffMs, planningBestText, planningStreakText, planningUnknownText, planningWindowText } from './planning-numbers.js';
 import { proposeDeadlineRevision } from './plan-by-deadline-model.js';
 import { resolveCivilBoundary, operationalDayId } from './personal-day-boundary-model.js';
 import { buildPartnerViewProjection, partnerPlanningSignature, partnerViewSignature, sharedUpdateKeepingPlanning, validatePartnerViewProjection } from './partner-view-model.js';
 import { createPlanAuthority } from './plan-authority.js';
 import { createPlanByDeadlineRepository } from './plan-by-deadline-repository.js';
+import { mergeCalendarPlanRecords } from './calendar-plan-model.js';
 import './household-my-day-model.js';
 
 const MANILA = 'Asia/Manila', NEW_YORK = 'America/New_York';
@@ -131,17 +132,96 @@ test('a task finished through the later "complete yesterday\'s task" button coun
   assert.equal(settle(null).done, 0);
 });
 
-test('removed tasks still count as planned; a removed late addition is not shown', () => {
+test('tasks removed after the cutoff still count as planned; a removed late addition is not shown', () => {
   assert.deepEqual(one(day([ai({ deleted: true }), hand(at(D, '09:00'), { deleted: true }), ai({ deleted: true, ...done(at(D, '18:00')) }), hand(at(D, '15:00'), { deleted: true })])),
     { planned: 3, done: 1, late: 0, added: 0, addedDone: 0, unknownDays: 0 });
 });
 
-test('OPEN OWNER QUESTION: a task removed before the cutoff counts as planned, and one value changes that', () => {
-  assert.equal(COUNT_TASKS_REMOVED_BEFORE_CUTOFF, true);
-  const removed = (item, when) => ({ ...item, deleted: true, updatedAt: at(D, when) });
-  const record = day([ai(), removed(hand(at(D, '09:00')), '10:00'), removed(ai(), '11:59'), removed(hand(at(D, '09:00')), '12:00'), removed(ai(), '20:00')]);
-  assert.equal(one(record).planned, 5, 'today: all of them');
-  assert.equal(one(record, { countRemoved: false }).planned, 3, 'the other answer: only the two removed before noon go');
+// Owner, 2026-12-24: "deleted tasks don't count" — when they were removed before the cutoff.
+const removed = (item, when, date = D) => ({ ...item, deleted: true, updatedAt: at(date, when) });
+const NONE = { planned: 0, done: 0, late: 0, added: 0, addedDone: 0, unknownDays: 0 };
+
+test('removed before the cutoff: not planned; exactly at it or later: still planned; by hand and by AI', () => {
+  for (const make of [() => hand(at(D, '09:00')), ai]) {
+    const planned = when => one(day([ai(), removed(make(), when)])).planned;
+    assert.deepEqual(['09:30', '11:59', '12:00', '20:00'].map(planned), [1, 1, 2, 2]);
+    assert.equal(one(day([ai(), removed({ ...make(), ...done(at(D, '10:00')) }, '11:00')])).done, 0, 'also when it was ticked first');
+  }
+});
+
+test('a day whose only tasks were all removed before the cutoff has no plan', () => {
+  for (const make of [() => hand(at(D, '09:00')), ai]) {
+    const streak = (when, extra) => run({ [D]: day([removed(make(), '10:00'), removed(make(), when)], extra) }).streak.best;
+    assert.deepEqual(['11:59', '12:00'].map(when => streak(when)), [0, 1]);
+    const [a, b] = [removed(make(), '10:00'), removed(make(), '11:00')], ids = [a.id, b.id];
+    assert.equal(run({ [D]: day([a, b], { preparation: prepared(D, at(D, '09:30'), { ids }) }) }).streak.best, 0, 'confirmed first: the confirmed tasks are gone');
+    assert.equal(run({ [D]: day([a, b], { preparation: prepared(D, at(D, '09:30'), { ids, routines: ['r1'] }) }) }).streak.best, 1, 'the routines were still planned');
+    assert.equal(run({ [D]: day([a, b], { preparation: prepared(D, at(D, '09:30'), { last: at(D, '11:30'), blank: true }) }) }).streak.best, 1, 'an Open Day is a plan');
+    assert.deepEqual(counts(run({ [D]: day([a, b]) }).days7), NONE);
+  }
+  assert.equal(run({ [D]: day([removed(ai(), '10:00')]) }, { now: at(D, '10:30') }).today.status, 'pending', 'there is still time to plan');
+});
+
+test('removed, then added again: the new task counts by its own time', () => {
+  const again = when => run({ [D]: day([removed(hand(at(D, '09:00')), '10:00'), hand(at(D, when), done(at(D, '20:00')))]) });
+  assert.deepEqual(counts(again('10:30').days7), { ...NONE, planned: 1, done: 1 });
+  assert.deepEqual(counts(again('13:00').days7), { ...NONE, added: 1, addedDone: 1 });
+  assert.deepEqual([again('10:30').streak.best, again('13:00').streak.best], [1, 0], 'at noon there was no plan');
+  // Confirmed at 09:30 with the first task, and again at 13:00 with the second: the first confirmation proves nothing about it.
+  const second = hand(at(D, '13:00')), first = removed(hand(at(D, '09:00')), '10:00');
+  assert.equal(run({ [D]: day([first, second], { preparation: prepared(D, at(D, '09:30'), { last: at(D, '13:00'), ids: [second.id] }) }) }).streak.best, 0);
+});
+
+test('KNOWN LIMIT: an AI task keeps no time, so after a removed task the day\'s record still proves its plan', () => {
+  const result = run({ [D]: day([removed(ai(), '10:00'), ai()]) });
+  assert.deepEqual([result.days7.planned, result.streak.best], [1, 1], 'the second task may have been there at 09:00, or come at 15:00');
+});
+
+test('the cutoff of that day decides about a removal, also after the deadline was changed', () => {
+  const eight = proposeDeadlineRevision([], { id: 'a', deadlineTime: '08:00', timezone: MANILA }, at('2026-12-01', '00:00')).revisions;
+  const ten = proposeDeadlineRevision(eight, { id: 'b', deadlineTime: '10:00', timezone: MANILA }, at(D, '09:00')).revisions;
+  const planned = (date, when, revisions) => {
+    const task = removed({ ...hand(at(date, '07:00')) }, when, date);
+    return counts(run({ [date]: { createdAt: at(date, '07:00'), timezone: MANILA, items: [task] } }, { revisions, now: at('2026-12-17', '13:00') }).days7).planned;
+  };
+  assert.deepEqual([planned(D, '07:59', eight), planned(D, '08:00', eight), planned(D, '09:00', eight)], [0, 1, 1]);
+  assert.equal(planned(D, '09:00', ten), 1, 'changed later the same day: 08:00 still decides');
+  assert.deepEqual([planned(NEXT, '09:59', ten), planned(NEXT, '10:00', ten)], [0, 1], 'the next day follows the new time');
+});
+
+test('removed on the other device: the same answer whichever record arrives first', () => {
+  const merged = (a, b) => [mergeCalendarPlanRecords(a, b, cal(D)), mergeCalendarPlanRecords(b, a, cal(D))].map(record => one(record).planned);
+  for (const task of [{ ...hand(at(D, '09:00')), updatedAt: at(D, '09:00') }, { ...ai(), updatedAt: at(D, '09:00') }]) {
+    const here = day([task, { ...ai(), updatedAt: at(D, '09:00') }]);
+    assert.deepEqual(merged(here, day([removed(task, '10:00')])), [1, 1], 'removed there before noon');
+    assert.deepEqual(merged(here, day([removed(task, '13:00')])), [2, 2], 'removed there after noon');
+  }
+});
+
+test('a removal without a time is unknown, never guessed; it does not matter when the task was a late addition anyway', () => {
+  const { updatedAt, ...noTime } = { ...hand(at(D, '09:00')), deleted: true };
+  assert.deepEqual(counts(run({ [D]: day([noTime]) }).days7), { ...NONE, unknownDays: 1 });
+  assert.deepEqual([run({ [D]: day([noTime]) }).streak.best, run({ [D]: day([noTime]) }).streak.bestAtLeast], [0, true]);
+  assert.equal(run({ [D]: day([noTime, hand(at(D, '10:00'))]) }).streak.best, 1, 'another task proves the plan');
+  assert.equal(run({ [D]: day([noTime, hand(at(D, '10:00'))]) }).days7.unknownDays, 1, 'but the counts of that day stay out');
+  const { updatedAt: _, ...late } = { ...hand(at(D, '15:00')), deleted: true };
+  assert.deepEqual(one(day([ai(), late])), { ...NONE, planned: 1 });
+});
+
+test('a move is not a removal, and a carried copy that is taken back gives the task back to its first day', () => {
+  const now = at('2026-12-17', '13:00'), task = hand(at(D, '09:00'));
+  const moved = { ...task, deleted: true, updatedAt: at(D, '10:00'), movedToDayId: cal(NEXT), relocationRevision: relocation(D, NEXT, at(D, '10:00')) };
+  const arrived = { ...task, relocationRevision: relocation(D, NEXT, at(D, '10:00')) };
+  const result = run({ [D]: day([moved]), [NEXT]: day([arrived], { createdAt: at(D, '10:00') }) }, { now });
+  assert.deepEqual([result.days7.planned, result.streak.best], [1, 2], 'moved in the morning: the first day keeps its place in the streak');
+  assert.equal(run({ [D]: day([moved]), [NEXT]: day([removed(arrived, '10:00', NEXT)], { createdAt: at(D, '10:00') }) }, { now }).days7.planned, 0, 'removed on its new day before the cutoff');
+  const copy = { id: `carry:${NEXT}:${task.id}`, carriedFromId: task.id, task: 'x', done: false };
+  const carried = (when, date) => run({ [D]: day([task]), [NEXT]: day([removed(copy, when, date)], { createdAt: at(D, '23:00') }) }, { now });
+  assert.deepEqual([carried('23:30', D).days7.planned, carried('23:30', D).streak.current, carried('23:30', D).streak.best], [1, 0, 1], 'taken back: planned on the first day, no plan on the next');
+  assert.equal(carried('13:00', NEXT).days7.planned, 1, 'removed after the cutoff: planned on the next day only');
+  assert.equal(carried('13:00', NEXT).streak.best, 2);
+  const tonight = run({ [D]: day([task]), [NEXT]: day([removed(copy, '23:30')], { createdAt: at(D, '23:00') }) }, { now: at(D, '23:45'), today: D });
+  assert.equal(tonight.streak.current, 1);
 });
 
 const relocation = (from, to, updatedAt, sequence = 1) => ({ schemaVersion: 1, sequence, fromDayId: cal(from), toDayId: cal(to), updatedBy: 'a', updatedAt });

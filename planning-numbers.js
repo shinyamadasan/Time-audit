@@ -11,7 +11,9 @@
 //   - was each finished before C of the NEXT date?          → "done"; later is "done late"
 // The next date's cutoff ends the day because both people are awake past midnight.
 //
-// NEVER decide by an item's `updatedAt`. A tick overwrites it, so the finished tasks would drop out and the percentage would
+// A task that was removed before C(D) was never part of the plan (removedBeforeCutoff).
+//
+// NEVER decide by a live item's `updatedAt`. A tick overwrites it, so the finished tasks would drop out and the percentage would
 // fall towards 0%. A task that keeps no time of its own (AI, Brain Dump, older carried tasks) is decided by its DAY, the same
 // way for done and not done.
 
@@ -22,9 +24,6 @@ import { deadlineInstantForCalendarDate, offDayDeclaredAtForDeadline } from './p
 import { resolveCivilBoundary } from './personal-day-boundary-model.js';
 
 export const DEFAULT_PLAN_BY_TIME = '12:00';
-/** OPEN WITH THE OWNER: does a task that was removed before the cutoff count as planned? `true` is the literal rule ("removed
- *  tasks still count as planned"). This one value decides it, on every screen and for the partner. */
-export const COUNT_TASKS_REMOVED_BEFORE_CUTOFF = true;
 const DAY_MS = 86_400_000;
 const EARLIEST_ID_MS = Date.parse('2020-01-01T00:00:00Z');
 const HAND_MADE_ID = /^p([0-9a-z]{8})[0-9a-z]{0,4}$/;
@@ -68,12 +67,23 @@ function preparationOf(day) {
   return day.store === 'operational' ? normalizeOperationalPreparation(value, day.id) : normalizePreparation(value, day.dateKey);
 }
 
-/** Copies made by carrying a task to another day: source item id → [{ dayId, fromDayId }]. */
-function carriedCopies(records) {
+/** THE RULE FOR REMOVED TASKS (owner, 2026-12-24: "deleted tasks don't count"). Was this task taken off the plan before the
+ *  day's cutoff? Then it was never part of that plan. Removed at the cutoff or later, it still counts as planned.
+ *  null: removed, but the record does not say when. A move leaves a deleted copy behind too; that is not a removal.
+ *  The only use of `updatedAt`: nothing edits a removed task any more, so there it is the time of the removal. */
+function removedBeforeCutoff(item, cutoffMs) {
+  if (item.deleted !== true || item.movedToDayId) return false;
+  return time(item.updatedAt) === null ? null : item.updatedAt < cutoffMs;
+}
+
+/** Copies made by carrying a task to another day: source item id → [{ dayId, fromDayId }]. A copy that was taken back before the
+ *  cutoff of its day takes nothing away from the source. A day after the current one has no cutoff in `cutoffs` yet. */
+function carriedCopies(records, cutoffs) {
   const bySource = new Map();
   for (const [dayId, record] of Object.entries(records)) {
     for (const item of itemsOf(record)) {
       if (typeof item.carriedFromId !== 'string' || !item.carriedFromId) continue;
+      if (removedBeforeCutoff(item, cutoffs.get(dayId) ?? Infinity)) continue;
       if (!bySource.has(item.carriedFromId)) bySource.set(item.carriedFromId, []);
       bySource.get(item.carriedFromId).push({ dayId, fromDayId: typeof item.carriedFromDayId === 'string' ? item.carriedFromDayId : null });
     }
@@ -81,11 +91,16 @@ function carriedCopies(records) {
   return bySource;
 }
 
-/** Does this task now belong to another day? Then it counts only there. A source that was finished here stays here. */
-function countsElsewhere(item, dayId, canonical, copies) {
+/** Was this task moved to another day? */
+function movedAway(item, dayId, canonical) {
   const moved = normalizePlanItemRelocation(canonical.get(item.id));
   if (moved && moved.toDayId !== dayId) return true;
-  if (item.deleted === true && typeof item.movedToDayId === 'string' && item.movedToDayId && item.movedToDayId !== dayId) return true;
+  return item.deleted === true && typeof item.movedToDayId === 'string' && !!item.movedToDayId && item.movedToDayId !== dayId;
+}
+
+/** Does this task now belong to another day? Then it counts only there. A source that was finished here stays here. */
+function countsElsewhere(item, dayId, canonical, copies) {
+  if (movedAway(item, dayId, canonical)) return true;
   return item.done !== true && (copies.get(item.id) || []).some(copy => copy.dayId !== dayId && (copy.fromDayId === null || copy.fromDayId === dayId));
 }
 
@@ -116,26 +131,35 @@ function ownPlannedTime(item, dayId, nowMs, movedDays) {
  * Judges one plan day. `made`: true / false / null (cannot be known). `planned`, `done`, `late`, `added` are counts;
  * `unknown` means some task's planning time cannot be known, so the day is left out of the percentage.
  */
-function judgeDay(day, { revisions, offDays, canonical, copies, movedDays, completionOf, nowMs, countRemoved }) {
+function judgeDay(day, { revisions, offDays, canonical, copies, movedDays, completionOf, nowMs, cutoffs }) {
   const dateKey = planningDateOf(day, revisions);
-  const items = itemsOf(day.record);
+  const all = itemsOf(day.record);
   const offDay = offDays[dateKey];
   const empty = { dateKey, made: false, unknown: false, planned: 0, done: 0, late: 0, added: 0, addedDone: 0 };
-  if (!items.length && !day.record?.preparation && !offDay) return empty;
+  if (!all.length && !day.record?.preparation && !offDay) return empty;
 
-  const cutoffMs = planCutoffMs(dateKey, revisions, day.timezone);
+  const cutoffMs = cutoffs.get(day.id);
   const endMs = Math.max(cutoffMs, planCutoffMs(addCalendarDays(dateKey, 1), revisions, day.timezone));
   const prep = preparationOf(day);
   const listed = new Set(prep?.oneOffItemIds || []);
-  const prepared = !!prep && (prep.intentionalBlank || prep.routineInstanceIds.length > 0 || prep.oneOffItemIds.length > 0);
+  const own = new Map(all.map(item => [item, ownPlannedTime(item, day.id, nowMs, movedDays)]));
+  const createdAt = day.store === 'calendar' ? time(day.record?.createdAt) : null;
+  const gone = new Map(all.map(item => [item, movedAway(item, day.id, canonical) ? false : removedBeforeCutoff(item, cutoffMs)]));
+  const items = all.filter(item => gone.get(item) === false);
+  // Removed at an unknown time, and possibly planned in time before that: the day cannot be known from it.
+  const unclear = all.some(item => gone.get(item) === null && (own.get(item) ?? createdAt ?? 0) < cutoffMs);
+
+  // A confirmation is a plan when it held something that was still there at the cutoff. The list is that of the LAST confirmation,
+  // so when tasks were removed in time, one that was made after the cutoff does not stand for the first confirmation.
+  const byId = new Map(all.map(item => [item.id, item])), someGone = all.some(item => gone.get(item) !== false);
+  const stood = id => { const item = byId.get(id); return !someGone || !item || (gone.get(item) === false && !(own.get(item) >= cutoffMs)); };
+  const prepared = !!prep && (prep.intentionalBlank || prep.routineInstanceIds.length > 0 || prep.oneOffItemIds.some(stood));
 
   // When was this day's plan made? The earliest fact that no later edit changes.
-  const own = new Map(items.map(item => [item, ownPlannedTime(item, day.id, nowMs, movedDays)]));
   const untimed = items.some(item => own.get(item) === null);
-  const proofs = [...own.values()].filter(value => value !== null);
+  const proofs = items.map(item => own.get(item)).filter(value => value !== null);
   if (prepared) proofs.push(prep.firstPreparedAt);
   // A calendar record's creation time covers its tasks, but a record without a task proves no plan: AI makes it first.
-  const createdAt = day.store === 'calendar' ? time(day.record?.createdAt) : null;
   if (untimed && createdAt !== null) proofs.push(createdAt);
   const madeBeforeCutoff = proofs.some(value => value < cutoffMs);
   // A confirmation after the cutoff proves nothing about a task without a time: AI may have planned it before the cutoff.
@@ -143,13 +167,11 @@ function judgeDay(day, { revisions, offDays, canonical, copies, movedDays, compl
 
   const offDayAt = offDayDeclaredAtForDeadline(offDay, cutoffMs);
   const declaredOff = Number.isFinite(offDayAt) && offDayAt < cutoffMs;
-  const result = { ...empty, made: madeBeforeCutoff || declaredOff ? true : unprovable ? null : false };
+  const result = { ...empty, made: madeBeforeCutoff || declaredOff ? true : unprovable || unclear ? null : false, unknown: unclear };
 
   let timedPlan = false;
   for (const item of items) {
     if (countsElsewhere(item, day.id, canonical, copies)) continue;
-    // The only use of `updatedAt`: nothing edits a removed task, so there it is the time of the removal.
-    if (!countRemoved && item.deleted === true && time(item.updatedAt) !== null && item.updatedAt < cutoffMs) continue;
     const at = own.get(item);
     const planned = at !== null ? at < cutoffMs
       : listed.has(item.id) && prep.firstPreparedAt < cutoffMs ? true
@@ -202,9 +224,10 @@ function summarize(judged, through, length) {
  * @returns {{ status:'ready', today:{status:'maintained'|'pending'|'missed'|'unknown', deadlineInstantMs:number},
  *   streak:{current:number, best:number, unknownBefore?:string, bestAtLeast?:true}, days7:object, days30:object, through:string }}
  */
-export function computePlanningNumbers({ nowMs, days, records, revisions = [], offDays = {}, completionOf = () => null, countRemoved = COUNT_TASKS_REMOVED_BEFORE_CUTOFF }) {
+export function computePlanningNumbers({ nowMs, days, records, revisions = [], offDays = {}, completionOf = () => null }) {
   const canonical = canonicalPlanItemRelocations(records);
-  const context = { nowMs, revisions, offDays, completionOf, countRemoved, canonical, copies: carriedCopies(records), movedDays: daysOfMovedItems(records, canonical) };
+  const cutoffs = new Map(days.map(day => [day.id, planCutoffMs(planningDateOf(day, revisions), revisions, day.timezone)]));
+  const context = { nowMs, revisions, offDays, completionOf, cutoffs, canonical, copies: carriedCopies(records, cutoffs), movedDays: daysOfMovedItems(records, canonical) };
   const judged = days.map(day => judgeDay(day, context));
   const currentDay = days[days.length - 1], today = judged[judged.length - 1];
   const deadlineInstantMs = planCutoffMs(today.dateKey, revisions, currentDay.timezone);

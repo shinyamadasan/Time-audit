@@ -433,7 +433,7 @@
   const HOW_COUNTED = [
     'A plan counts when it was made before noon of its day, by hand or by AI. If you saved a Plan-by deadline in Settings, that time is used instead of noon.',
     'Done means finished before noon of the next day. After that it is “done late”. So a day is counted once the next noon has passed.',
-    'Every planned task counts, also one that was removed later. A moved task counts only on its new day, but the day it was planned for first keeps its place in the streak. Routines are not counted.',
+    'A task that you delete before noon does not count. Deleted later, it still counts as planned. A moved task counts only on its new day, but the day it was planned for first keeps its place in the streak. Routines are not counted.',
     'Open days keep the streak. They are left out of the task counts, and so are days without a plan.',
     'AI and Brain Dump tasks do not record when they were added. If the day already had a plan before noon, they count as planned, also when added in the afternoon.',
     '“Unknown” means that older records do not show when the plan was made. Such a day is left out of the task counts. It adds nothing to the streak and does not count as missed: the count stops there and says “At least”.'

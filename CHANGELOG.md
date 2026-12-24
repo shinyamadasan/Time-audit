@@ -7971,14 +7971,16 @@ base: a18ae2d. Review items (REVIEW.md, TASK-107):
   - Should-fix 5: late completions: the numbers wait for the server check. A failed check repeats itself (30 s, then slower, up to 10 min).
   - Should-fix 6: long names wrap inside the card (household-my-day.css).
   - Nits: the help text says that a moved task's first day keeps its place in the streak; today is shown as unknown as soon as its cutoff has passed without proof.
-    Left: a task carried and then not carried (the records do not tell it apart from a removed one); hidden old streak text after sign-out (not visible, same on main).
-  - The open owner question (removed before the cutoff) is one value now: COUNT_TASKS_REMOVED_BEFORE_CUTOFF in planning-numbers.js. The behaviour is unchanged.
+    A task carried and then not carried counts on its own day again (solved by the owner's rule for removed tasks). Left: hidden old streak text after sign-out (not visible, same on main).
+  - Owner decision during this round ("deleted tasks don't count"): a task removed before its day's cutoff is not planned, and a day with only such tasks has no plan.
+    removedBeforeCutoff() in planning-numbers.js decides it. A carried copy that is taken back in time gives the task back to its first day. Help text changed.
 behaviour change outside the numbers: on a new device nothing is shared until the settings have arrived. Before, the first write said "daily list not shared" for a moment.
 existing tests changed:
   - partner-view-freshness.test.js: the only writer of /shared is still the same function; it now has two calls (set, update), and the test names both.
   - tests/partner-plan-empty-day.spec.js: its write counter counts update() as well as set().
   - tests/calendar-day-extended-my-day.spec.js: the test device is marked as one that has held the account's plans; its database stub never connects.
   - plan-authority-deadline-streak.test.js: an untimed task confirmed after the deadline is now unknown (must-fix 3); the same case with a timed task stays "missed".
+  - task-completion-sync.test.js: the new retry test waits for the end of a check. It was too fast for the hosted machine (run 51587433226, the only failure).
   - planning-numbers.test.js and tests/planning-numbers.spec.js: new cases; the browser cases now answer the completion check.
   - tests/planning-numbers.spec.js, "no extra writes": after logged time the same numbers are sent with a newer time, so the time is compared separately.
 unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker, release token. ci.yml: WIDER_COUNT 1347 -> 1355, web and bundle pins.

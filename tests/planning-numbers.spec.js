@@ -198,6 +198,11 @@ test('one streak on every screen, and it changes everywhere when a plan is made 
     await page.evaluate(() => showView('today'));
     await page.evaluate(() => { PlanAuthority.addItem({destination: PlanAuthority.current(), item: createPlanItem('A task', '', 'task')}); });
     await everywhere('4-day planning streak');
+    // Deleted before the deadline: no plan for today any more (owner, 2026-12-24). A new task makes one again.
+    await page.evaluate(() => removePlanItem(PlanAuthority.items(PlanAuthority.current())[0].id));
+    await everywhere('3-day planning streak');
+    await page.evaluate(() => { PlanAuthority.addItem({destination: PlanAuthority.current(), item: createPlanItem('Another task', '', 'task')}); });
+    await everywhere('4-day planning streak');
     // 11:00 is saved at 10:30, so it governs today; the earlier days keep noon and are not judged again.
     await page.evaluate(() => showView('settings'));
     await page.locator('#plan-by-deadline-time').fill('11:00');

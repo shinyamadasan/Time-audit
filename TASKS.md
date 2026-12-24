@@ -5811,6 +5811,9 @@ objective:
 confirmed definition (owner, relayed by the Orchestrator chat 2026-12-24, "Yes go ahead"):
   - Action percentage = tasks done / tasks planned before the day started, for the last 7 and 30 days, for each person.
   - Tasks added during the day are shown separately. Removed tasks still count as planned.
+    Changed by the owner, 2026-12-24 ("deleted tasks don't count", answering "Should a task you delete before your deadline count as planned?"; relayed by the
+    Orchestrator): a task removed BEFORE that day's cutoff does not count, and a day whose only tasks were all removed by then has no plan. Removed after the cutoff,
+    it still counts. No removal time stored: the day is unknown. Moves keep rule 4.
 confirmed rules (owner, 2026-12-24 10:16 UTC, "Yes to both" to these six rules in the Orchestrator chat; read at the source):
   1. A plan made by noon of its date counts for that day, by hand or by AI.
      Owner, 2026-12-24, in the ChronaSense engineering chat: "the deadline can be around 12nn but i would want it as adjustable". So the cutoff is the
@@ -5852,7 +5855,7 @@ acceptance:
   - [ ] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
   - [ ] The partner's numbers follow the sharing setting, disappear when it is off, never contain task text, and say when they were updated.
         An old partner app ignores the new field; malformed or impossible numbers are refused on read.
-  - [ ] Tasks added during the day are shown separately. Removed tasks still count as planned.
+  - [ ] Tasks added during the day are shown separately. Tasks removed after the cutoff still count as planned; removed before it, they do not.
   - [ ] Changing the deadline changes the cutoff from then on and never re-judges earlier days.
   - [ ] No stored plan, entry or total changes. No new write for logged time.
   - [ ] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
