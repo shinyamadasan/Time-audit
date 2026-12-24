@@ -3052,3 +3052,54 @@ Run both test files on the merged tree.
 A real phone and its back button, a screen reader, real speech, the live account, an old build next to this one, and the merged tree with TASK-101. The wider suite ran only in hosted CI.
 
 **Gate: status `codex`.** When fixed, the gate is `approved` (synced learning data; the owner merges). Nothing was merged or deployed.
+
+## TASK-102 review, round 2 — CHANGES REQUIRED (2026-12-23, head b54c585)
+
+Reviewer: independent Claude session (claude2; built by claude1). Diff 181901e..b54c585. Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-102/round2/.
+Must-fix 2, default 3 and the nits are done. Must-fix 1 is done for every way out except one: Escape pressed twice.
+
+### Must fix
+1. **A second Escape closes the sheet and loses the text, although the owner answered "Cancel"** (`learning-finish-ui.js:303`, `:348-360`). Only when this device has no room to keep the text.
+   Chrome lets a page stop Escape once; the next Escape without a click or key in the page arrives as a `cancel` event that cannot be stopped. The app still asks "Close and lose it?", but the
+   browser closes the sheet whatever the answer is. Reproduced (probe F1): the first Escape asks and stays open; the second asks, Cancel is chosen, and the sheet closes. Nothing is stored, and
+   opening it again shows an empty form. With a key typed after each Cancel it closed on the third. The sending and refused states close the same way (probe E1). With room, Escape keeps the text.
+   Fix: on the dialog's `close` event, open it again if `shown` is still set (`closeNow()` and `reset()` clear it first). I tried that one line locally and then removed it: after five Escapes, each
+   answered Cancel, the sheet was open with its text. Test: no room, Escape twice with Cancel, in the form and while sending.
+
+### Nits
+1. The test for a crash between the tick and its event does not cover the line that stores `tickedAt` first (`finishStep`): with that line removed, all unit tests still pass. The code is right.
+2. If the device has no room even for the small "history" record, the retry lives in memory only (by code). After a reload the event is never written, although the message says "The app tries again
+   by itself". Rare; say "leave the app open" there, or name it as a known limit.
+3. Both devices pressing Done at the same moment with the same content (for example nothing typed) each write the event, in their own device's history. The key is the same, so each device
+   has one. With different text only the first device writes it.
+
+### Checked
+- **Kept means kept** (full storage, with and without a connection): typing, Done, Not now, Close, a refused save and a text refused by the other device all say that there is no room, and ask before
+  closing. Cancel keeps the text for the buttons; for Escape see must-fix 1. With room, the text survives Escape, Not now and a reload. A reload without room loses it, after the sheet said to leave it
+  open. An account change without room also drops it (known limit 4 in DECISIONS 71): acceptable, because the open sheet covers the app's own sign-out.
+- **Overlays**: 21 overlays and dialogs, each forced open in turn: the sheet waited, then opened exactly once. The 22nd, the Focus block screen, opens with another class (`show`) than my probe used,
+  so it was checked by code only. With "Log past block" half filled in, its text and keyboard focus were untouched, and the sheet opened once after Cancel.
+- **Default 3**: one event after a double tap, a reload, a failed save followed by two restarts, and offline then online with reconnects and a reload; none on the other device. None on Not now
+  or Continue. Type, key and fields are those of a tick in Learning Plans; unticking and ticking there afterwards still leaves one. The off position has a passing test.
+- **Phone and microphone**: "Not now" can be reached at the end of the form at 360 px and on PC, at 100% and 200% text. A blocked microphone now says what to do. The ordinary log form uses the same new
+  message (by code).
+- **Nothing else moved**: `focus-mode.js`, `storage.js`, `learning-sync.js` and `learning-ui.js` are not in the diff. The only index.html change is that microphone message. The logged entry stayed the same.
+- **Tests are not weaker**: `learning-sync.test.js` only adds an assertion. `tests/learning-sync.spec.js` changes one expectation because default 3 is on, and adds a case.
+- **UI**: PC, 360 px, a phone on its side, and 1280x720 with 200% text: nothing is cut off, contrast passes, and the fixed heading leaves room to type.
+
+### Tests
+`npm test` 3,042: 3,041 passed, 1 skipped, 0 failed. Lint has no errors. learning-finish 32/32, learning-sync 13/13, learning-my-day-focus 46/46. www/, rules and shared copies match; web, bundle and rules
+pins reproduced. Hosted CI 51456956107: 16/16 on this head, first attempt. On the app files of 1e4de14 the updated tests fail as they should: 11 of 77 unit tests and 16 of 32 browser cases.
+Mutants: 9 of 10 killed (nit 1).
+
+### Before the merge
+- **Owner confirmation: default 3.** Done now writes `plan_step_completed` to Life history and closes the daily learning routine. It follows my round 1 recommendation. The owner has been told but has
+  not confirmed it. One switch turns it off (`recordsStepHistory`).
+- **TASK-101** (tried with a6fce01, nothing written): conflicts in `.github/workflows/ci.yml`, CHANGELOG, REVIEW, TASKS and TEST_REPORT; no app file. Keep both entries. The combined count is
+  1167 + 34 + 36 = 1237 (list it to confirm). Compute the web and bundle pins again and run both test files on the merged tree.
+
+### Not verified
+A real phone and its Back button (Chrome on Android may treat it like Escape), a screen reader, real speech, the live account, an old build next to this one, and the merged tree with TASK-101.
+The wider suite ran only in hosted CI.
+
+**Gate: status `codex`.** When fixed, the gate is `approved` (synced learning data; the owner merges). Nothing was merged or deployed.
