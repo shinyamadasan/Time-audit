@@ -6767,3 +6767,24 @@ unit: 5 new cases for the four sync bridges failed before the change (plans of b
 browser neighbours: 7 files, 74 of 74, including the storage-full message in tests/zz-owner-stall.spec.js.
 reviewer's probes full3.mjs and full3s.mjs against this code: the day is shared, and with the daily list on the list and the numbers are sent.
 not covered: linking a partner for the first time on a device whose storage is already full. The link itself cannot be saved, the same as on main.
+
+## TASK-109, 112 and 113 with TASK-107 · 2026-12-24 · The planning streak joins the five tabs (tested by Claude, who merged)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. An earlier run, 51654728158, is on ee96fcd (the same code, before one card heading's size).
+local, on 117027c with these pins: npm test chain 116 commands, 3,170 tests, 3,169 passed, 0 failed, 1 skipped, as on TASK-107. Lint 0 errors, www parity,
+  functions/shared and rules checks pass. Counts: 905 mandatory, 1,489 wider.
+browser, on the merged code: tasks 107, 109, 112, 113 (planning-numbers 21, week-names and brain-dump-organised 94, tabs-look, saved text and four neighbours 66), partner sharing
+  and storage-full message (7 files, 53), plans, extended day and task completion (4 files, 63): all passed. planning-numbers, start-saved-text and tabs-look passed again on 117027c.
+  Career, Learning and Brain Dump neighbours (5 files): 2 failures, both in scripts/ci-known-failures.json, which is unchanged from main:
+  brain-dump-production-ux "an old stuck claim..." (5 of 5 also alone) and learning-plan-ui "generic Focus work completion...".
+adapted tests: personal-day-boundary-web-runtime.test.js (new token, two retired ones added); tests/start-saved-text.spec.js (a linked partner added, nothing removed). No test was
+  weakened, dropped or skipped.
+full storage, the reviewer's round 3 probes of TASK-107 (full3, full3s, full4, full5, newdevice, switch, stuck, loop): the same results as for TASK-107 alone. The day is shared, and
+  numbers go out only when they are known.
+two devices, the reviewer's round 3 probes of TASK-113 on this code and on the tabs version (6fcd830): the same results apart from timing. Random walks: 16,000, no violation.
+together, a new probe (full storage, weekly texts, and settings changed on another device): the numbers are right and the weekly texts on the server are intact.
+markup in saved text: extended to the partner's name, tasks, activity and every number and date field of TASK-107. Nothing runs; a set with a wrong field is refused whole.
+renders at 320, 390 and 1280 px, 100% and 200% text: My Day, partner card, Settings. The numbers card never sticks out. The page is wider than the screen in some of them
+  (My Day at 200%: 28 px at 390, 98 px at 320. Settings at 320: 25 px at 100%; at 200% 182 and 246 px), by the same amount without TASK-107. The renders are from before the heading's size.
+old problem found, also on main, not changed: a weekly text typed while storage is full is not sent to the server, and it is gone after the app is opened again.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/

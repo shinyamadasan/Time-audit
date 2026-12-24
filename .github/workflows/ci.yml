@@ -271,8 +271,8 @@ env:
   # TASK-107 round 3 (61ad738): storage.js, calendar-plan-sync.js, operational-plan-sync.js, plan-by-deadline-sync.js, personal-day-boundary-sync.js,
   # personal-day-boundary-live.js, personal-day-boundary-repository.js, root and www/. Was web 62c0bc25..., bundle 2a3885c1... Rules unchanged.
   # TASK-109, 112 and 113 with TASK-107: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-streak. Rules unchanged.
-  RELEASE_WEB_TREE: afec190d1f89b1747775bff7814b2bd1907133afbc69cc5cd8d2e38a095ba160
-  RELEASE_BUNDLE_TREE: 4c52196f8e42ce4c268dbb6480d152630daeb95c81619b03dafb73ac3fc2f5b9
+  RELEASE_WEB_TREE: 3b7ab9c6878a4f1b37caf3cdfffd5c46d71dd42b4c042f4db6b93b986d5451e7
+  RELEASE_BUNDLE_TREE: 972648991acde9749c14c9572aa9fd453359abb8e0ec984e34096d8291f02044
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

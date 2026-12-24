@@ -8209,3 +8209,21 @@ base: 8b342f4 (recheck). Main is still a5634ee.
 unchanged: the existing full-storage messages, stored plans, entries, totals, timer state, rules, Functions, Worker, release token.
 open, from the recheck: an old app version overwrites the shared node; the partner's text during a deadline conflict; hidden old streak text after sign-out.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-109, 112 and 113 with TASK-107 · 2026-12-24 · The planning streak joins the five tabs (merged by Claude)
+base: 6fcd830 (five tabs, New Year weeks, saved text as text) merged with ed77f71 (TASK-107, approved code ac57694). Both are based on main a5634ee.
+preparation only: the owner has not approved the streak's release. Task statuses stay as on each side.
+conflicts in code:
+  - index.html, nine places: release tokens only. Every other change of both sides is in place as it was: apart from tokens, index.html and storage.js are
+    the tabs version plus exactly TASK-107's change (compared line by line).
+  - personal-day-boundary-web-runtime.test.js: one new token, 20261224-tabs-streak. 20261224-tabs-weeks and 20261224-task107 are retired, because both were
+    published on candidate branches with other bytes. The token now also covers planning-numbers.js, plan-by-deadline-ui.js and household-my-day.css.
+  - package.json: both new unit test files run.
+order in storage.js (red zone), checked, nothing moved: `startSync()` sets `_planningSync` first, because bridges that attach after it may answer at once;
+  `weeklyOnServer = null` stands before every listener that uses it. The settings listener notes "arrived" before it draws, so a drawing error or full storage never
+  stops the sharing; the weekly listener keeps the server's copy before it merges. Neither waits for the other. The unsent part of a week still goes out only after a save.
+contradictions between the sides: none found. When storage is full, arrived settings, plans and weekly texts all count from memory, and each side kept its own rule.
+beyond the text merge, both asked for by this integration:
+  - household-my-day.css: the text sizes of TASK-107's card are in rem (DESIGN.md), the same size as before by default. Before, a larger text size did not change them.
+  - tests/start-saved-text.spec.js: a linked partner is added. The partner's name, tasks and activity hold the markup, then also every number and date field.
+files: .github/workflows/ci.yml (count 1489, pins), household-my-day.css, index.html, www/ copies, package.json, the two tests above, records.
