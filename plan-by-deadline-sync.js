@@ -43,10 +43,13 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
   const getRoomRef = typeof deps.getRoomRef === 'function' ? deps.getRoomRef : () => null;
   const getRoomId = typeof deps.getRoomId === 'function' ? deps.getRoomId : () => null;
   const onRemoteChange = typeof deps.onRemoteChange === 'function' ? deps.onRemoteChange : () => {};
+  const onHistoryLoaded = typeof deps.onHistoryLoaded === 'function' ? deps.onHistoryLoaded : () => {};
 
   let deadlineListener = null; // { ref, roomId, token }
   let offDayListener = null;
   let listenerToken = 0;
+  // Which collections have answered for the bound room (TASK-107). An empty answer is an answer.
+  const answered = { deadlines: null, offDays: null };
 
   function activeRoomId() {
     const roomId = getRoomId();
@@ -68,6 +71,18 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
     } catch {
       return null;
     }
+  }
+
+  function noteAnswer(collection, roomId) {
+    if (answered[collection] === roomId) return;
+    answered[collection] = roomId;
+    if (historyLoaded()) onHistoryLoaded();
+  }
+
+  /** True once the joined room's deadlines AND off-days have both arrived. */
+  function historyLoaded() {
+    const roomId = activeRoomId();
+    return roomOwnsCache(roomId) && answered.deadlines === roomId && answered.offDays === roomId;
   }
 
   // ── deadline revisions ──────────────────────────────────────────────────
@@ -114,13 +129,14 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
     deadlineListener = { ref, roomId, token };
     ref.on('value', snap => {
       if (deadlineListener?.token !== token) return; // detached or superseded
-      handleRemoteDeadlineSnapshot(typeof snap.val === 'function' ? snap.val() : null, roomId);
+      if (handleRemoteDeadlineSnapshot(typeof snap.val === 'function' ? snap.val() : null, roomId)) noteAnswer('deadlines', roomId);
     });
   }
 
   function detachDeadlines() {
     if (deadlineListener) deadlineListener.ref.off();
     deadlineListener = null;
+    answered.deadlines = null;
   }
 
   // ── intentional off-days ─────────────────────────────────────────────────
@@ -162,13 +178,14 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
     offDayListener = { ref, roomId, token };
     ref.on('value', snap => {
       if (offDayListener?.token !== token) return;
-      handleRemoteOffDaySnapshot(typeof snap.val === 'function' ? snap.val() : null, roomId);
+      if (handleRemoteOffDaySnapshot(typeof snap.val === 'function' ? snap.val() : null, roomId)) noteAnswer('offDays', roomId);
     });
   }
 
   function detachOffDays() {
     if (offDayListener) offDayListener.ref.off();
     offDayListener = null;
+    answered.offDays = null;
   }
 
   function attachAll() { attachDeadlines(); attachOffDays(); }
@@ -177,7 +194,7 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
   return {
     pushAllDeadlines, handleRemoteDeadlineSnapshot, attachDeadlines, detachDeadlines,
     pushAllOffDays, handleRemoteOffDaySnapshot, attachOffDays, detachOffDays,
-    attachAll, detachAll, repository,
+    attachAll, detachAll, historyLoaded, repository,
   };
 }
 
@@ -188,6 +205,7 @@ if (typeof window !== 'undefined') {
   window.PlanByDeadlineSync = createPlanByDeadlineSyncBridge({
     getRoomRef: () => (typeof globalThis.getChronaSenseRoomRef === 'function' ? globalThis.getChronaSenseRoomRef() : null),
     getRoomId: appRoomOwner,
+    onHistoryLoaded: () => globalThis.planningSourcesChanged?.(),
     onRemoteChange: () => {
       if (window.PlanAuthority) window.PlanAuthority.invalidate();
       if (typeof globalThis.refreshAuthoritativePlanSurfaces === 'function') globalThis.refreshAuthoritativePlanSurfaces();

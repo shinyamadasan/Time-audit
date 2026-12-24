@@ -344,3 +344,35 @@ test('a preparation with NO routines (an empty array the database drops) survive
   assert.deepEqual(record.preparation.routineInstanceIds, []);
   assert.deepEqual(record.items.map(i => i.id), ['p1']);
 });
+
+test('TASK-107: the plan history counts as read only when every record of THIS room is merged, also when there is none', async () => {
+  let room = 'uid_A', loaded = [];
+  const answers = [], ref = path => ({ child: seg => ref(`${path}/${seg}`), off: () => {}, on: () => {},
+    once: () => new Promise((resolve, reject) => answers.push({ path, resolve: value => resolve({ val: () => value }), reject })) });
+  const repository = createCalendarPlanRepository({ storage: memoryStorage(), getOwner: () => room });
+  const bridge = createCalendarPlanSyncBridge({ repository, getRoomRef: () => ref(room), getRoomId: () => room, onHistoryLoaded: () => loaded.push(Object.keys(repository.listAllRaw()).length) });
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  const first = bridge.hydrateAll();
+  answers[0].resolve({ 'cal1:2026-09-26': { items: [item('a')], updatedAt: 1 }, [PLAN_ID]: { items: [item('b')], updatedAt: 1 } }); await settle();
+  assert.equal(bridge.historyLoaded(), false, 'the second read is still running');
+  answers[1].resolve(null); assert.equal(await first, true);
+  assert.equal(bridge.historyLoaded(), true);
+  assert.deepEqual(loaded, [2], 'told once, with every record in place');
+  // Account switch while the next room is loading: the old room's answer proves nothing.
+  bridge.detachAll(); room = 'uid_B';
+  assert.equal(bridge.historyLoaded(), false);
+  const second = bridge.hydrateAll();
+  bridge.detachAll(); room = 'uid_C';
+  const third = bridge.hydrateAll();
+  answers[2].resolve({ 'cal1:2026-09-26': { items: [item('a')], updatedAt: 1 }, [PLAN_ID]: { items: [item('b')], updatedAt: 1 } }); answers[3].resolve(null); await second;
+  assert.equal(bridge.historyLoaded(), false);
+  assert.deepEqual(repository.listAllRaw(), {});
+  answers[4].resolve(null); answers[5].resolve(null); await third;
+  assert.equal(bridge.historyLoaded(), true, 'an account without plans gets there too');
+  // A failed read is not an answer.
+  bridge.detachAll();
+  const failed = bridge.hydrateAll();
+  answers[6].reject(new Error('denied')); answers[7].resolve(null);
+  assert.equal(await failed, false);
+  assert.equal(bridge.historyLoaded(), false);
+});

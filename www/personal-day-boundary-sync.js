@@ -523,6 +523,7 @@ if (typeof window !== 'undefined') {
     // the account turned out to have nothing (no revision changed, so onRemoteChange is silent).
     onHydrated: () => {
       if (typeof window.renderPersonalDayBoundarySettings === 'function') window.renderPersonalDayBoundarySettings();
+      globalThis.planningSourcesChanged?.();
     }
   });
 }

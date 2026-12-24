@@ -32,6 +32,9 @@ let _syncReconcileInFlight = false;
 const pendingPlanRemoteByDate = new Map();
 // Fenced Brain Dump items (plan-item-origin.js) that arrived before the modules that fold them in had loaded.
 const pendingFenceRemoteByDate = new Map();
+// TASK-107: which plan sources have answered for the room that is joined now; null without a running sync.
+let _planningSync = null;
+const PLANNING_HISTORY_KEY = 'ta3-planning-history'; // ":<room>": this device has held all plans of that account once
 const TIMER_SYNC_STAMP_KEY = 'ta3-timer-updated-at';
 const AWAY_SYNC_STAMP_KEY = 'ta3-away-updated-at';
 const TIMER_STORAGE_KEY = 'ta3-timer';
@@ -1344,6 +1347,7 @@ function startSync() {
   const syncRoom = roomCode;
   const syncGen = ++_syncGeneration;
   const isCurrentSync = () => syncGen === _syncGeneration && syncRoom === roomCode && syncRoom === _localStateOwner;
+  _planningSync = { room: syncRoom, heard: new Set(), ready: false, version: 0, loaded: false };
   let pendingBreakState = null;
   // Durability V1 — attach the coarse-life-evidence remote listener/bootstrap alongside the
   // rest of this room's sync. A no-op if that module hasn't loaded (defensive only).
@@ -1376,7 +1380,11 @@ function startSync() {
     if (!isCurrentSync()) return;
     const online = snap.val();
     if (typeof globalThis.timeAckOnConnection === 'function') globalThis.timeAckOnConnection(!!online);
+    _planningSync?.heard.delete('live');
     if (online) {
+      // Every listener is asked again before this read, and the server answers in order. So once it answers, whatever changed
+      // while this device was offline has arrived. (One small existing value; nothing is done with it.)
+      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/templatesSavedAt`).once('value')).then(() => { if (isCurrentSync()) notePlanningSource('live'); }, () => {});
       updateSyncPill('connected', 'connected');
       startSyncReconcileTicker();
       deviceRef.set({
@@ -1455,11 +1463,15 @@ function startSync() {
 
   fbDb.ref(`rooms/${roomCode}/settings`).on('value', snap => {
     if (!isCurrentSync()) return;
-    if (applyRemoteSettings(snap.val())) {
+    const first = !_planningSync?.heard.has('settings');
+    const changed = applyRemoteSettings(snap.val());
+    _planningSync?.heard.add('settings');
+    if (changed) {
       renderToday();
       renderSettings();
-      publishSharedAccountability(); // account timezone may have changed on another device
     }
+    if (changed || first) publishSharedAccountability(); // account timezone may have changed on another device
+    planningSourcesChanged();
   });
 
   fbDb.ref(`rooms/${roomCode}/templates`).on('value', snap => {
@@ -1494,7 +1506,7 @@ function startSync() {
   fbDb.ref(`rooms/${roomCode}/plans`).on('value', snap => {
     if (!isCurrentSync()) return;
     const val = snap.val();
-    if (!val) return;
+    if (!val) { notePlanningSource('plans'); return; }
     let changed = false;
     Object.entries(val).forEach(([date, remote]) => {
       if (!remote) return;
@@ -1520,6 +1532,7 @@ function startSync() {
       renderToday();
       publishSharedAccountability(); // cross-device plan change (add/edit/delete/done/prepare-tomorrow)
     }
+    notePlanningSource('plans');
   });
 
   // Brain Dump promotion fence: a fenced item lives at its own stable child of planFences/<dateKey>, never
@@ -1528,8 +1541,8 @@ function startSync() {
   fbDb.ref(`rooms/${roomCode}/planFences`).on('value', snap => {
     if (!isCurrentSync()) return;
     const val = snap.val();
-    if (!val || typeof val !== 'object') return;
-    applyRemoteFencedLegacyItems(val);
+    if (val && typeof val === 'object') applyRemoteFencedLegacyItems(val);
+    notePlanningSource('planFences');
   });
 
   fbDb.ref(`rooms/${roomCode}/weeklyReviews`).on('value', snap => {
@@ -1934,6 +1947,70 @@ let partnerShared = null; // Wife/Shared Accountability V1 — validated live pr
 let partnerViewShared = null; // Partner View V1 — validated live projection from the partner's `/shared/partnerView` node
 let partnerPlanUpdateShared = null; // TASK-067 — validated plan-only refresh from the partner's `/shared/planUpdate` node
 let _lastSharedPayloadSignature = null; // write-dedupe: content-only signature of the last payload we actually wrote
+let _lastSharedPlanningSignature = null; // the same for its planning numbers, which are sent only when they are known (TASK-107)
+
+// ── Planning numbers: known, or not yet (TASK-107) ──
+// The numbers are worked out from the account's whole plan history. On a new phone or browser that history arrives record by
+// record, and each step would give another, wrong number. So they count as known only when every source below has answered for
+// THIS room. An empty answer is an answer: an account without plans gets there too.
+
+/** Are all stored plans, deadlines and settings of the joined account on this device, and up to date since the last connect? */
+function planStoresLoaded() {
+  const sync = _planningSync;
+  if (!sync || sync.room !== roomCode || sync.room !== _localStateOwner) return false;
+  if (!['settings', 'plans', 'planFences', 'live'].every(source => sync.heard.has(source))) return false;
+  if (pendingPlanRemoteByDate.size || pendingFenceRemoteByDate.size) return false;
+  const authority = globalThis.PlanAuthority?.authorityState?.();
+  return globalThis.PersonalDayBoundaryLive?.syncState?.() === 'synced'
+    && !!globalThis.OperationalPlanSync?.historyLoaded() && !!globalThis.PlanByDeadlineSync?.historyLoaded()
+    && (authority === 'legacy' || (authority === 'calendar' && !!globalThis.CalendarPlanSync?.historyLoaded()));
+}
+
+/** May the planning numbers be sent to the partner now? Also needed: the server's answer about tasks finished after their day.
+ *  Without it they would be sent as "not done". */
+function planningMayBeSent() {
+  if (!planStoresLoaded()) return false;
+  try { return !!globalThis.TaskCompletions?.checked(globalThis.PlanAuthority.rawStaleUnfinished().items); } catch { return false; }
+}
+
+function planningHistoryHeldBefore() {
+  try { return localStorage.getItem(`${PLANNING_HISTORY_KEY}:${roomCode}`) === '1'; } catch { return false; }
+}
+
+/** For the own screen: 'loaded' (also without an account), 'cached' when this device held everything before, else 'loading'. */
+function planningHistoryState() {
+  if (!roomCode || !_planningSync || planStoresLoaded()) return 'loaded';
+  return planningHistoryHeldBefore() ? 'cached' : 'loading';
+}
+globalThis.planningHistoryState = planningHistoryState;
+
+function notePlanningSource(source) {
+  _planningSync?.heard.add(source);
+  planningSourcesChanged();
+}
+
+/** Called when a source has answered. Shows and sends the numbers at the moment they become known, not once per record. */
+function planningSourcesChanged() {
+  const sync = _planningSync;
+  if (!sync) return;
+  const loaded = planStoresLoaded();
+  if (loaded && !sync.loaded) {
+    sync.loaded = true;
+    if (!planningHistoryHeldBefore()) {
+      try { localStorage.setItem(`${PLANNING_HISTORY_KEY}:${sync.room}`, '1'); } catch { /* the next start says "loading" again */ }
+      globalThis.PlanAuthority?.invalidate();
+      globalThis.refreshAuthoritativePlanSurfaces?.();
+      globalThis.HouseholdMyDay?.refresh();
+    }
+  }
+  if (settings.partnerShareDailyTasks !== true || !localStorage.getItem('ta3-partner-uid')) return;
+  const ready = loaded && planningMayBeSent(), version = globalThis.TaskCompletions?.settledVersion() ?? 0;
+  const news = ready && (!sync.ready || sync.version !== version);
+  sync.ready = ready; sync.version = version;
+  if (news) publishSharedAccountability();
+}
+globalThis.planningSourcesChanged = planningSourcesChanged;
+globalThis.addEventListener?.('load', planningSourcesChanged); // the modules that answer are loaded by then
 
 /**
  * Wife/Shared Accountability V1 — builds and (if changed) publishes the allowlisted
@@ -1947,6 +2024,10 @@ function publishSharedAccountability() {
   if (!localStorage.getItem('ta3-partner-uid')) return; // no linked partner — nothing to publish
   const M = globalThis.SharedAccountabilityModel;
   if (!M) return; // model module not loaded yet; the next trigger will retry
+  const sharing = settings.partnerShareDailyTasks;
+  // A new device does not know yet whether the daily list is shared. Sending now would say "not shared" and remove the list and
+  // the numbers. The settings listener publishes as soon as it has answered.
+  if (sharing === undefined && _planningSync && !_planningSync.heard.has('settings')) return;
   const PT = globalThis.PlanTomorrowModel;
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const todayKey = getDateInTZ(Date.now(), tz);
@@ -2001,17 +2082,30 @@ function publishSharedAccountability() {
   // /shared. Built from the owner's canonical Today calculations (index.html);
   // omitted entirely if that build isn't available yet (next trigger retries).
   const PV = globalThis.PartnerViewModel;
+  if (!PV && sharing === true) return; // same module graph, a moment later; without it the shared list and numbers would be removed
+  // TASK-107: while the planning numbers are not known, everything else is sent and the last good numbers stay as they are,
+  // with their own time. They are never replaced by numbers counted from half of the plans.
+  const known = sharing !== true || planningMayBeSent();
+  if (_planningSync && !known) _planningSync.ready = false;
   const partnerView = (PV && typeof buildPartnerViewProjectionForPublish === 'function')
-    ? buildPartnerViewProjectionForPublish()
+    ? buildPartnerViewProjectionForPublish({ planning: known })
     : null;
   if (partnerView) payload.partnerView = partnerView;
 
   const signature = M.sharedPayloadSignature(payload) + '|' + (PV ? PV.partnerViewSignature(partnerView) : '');
-  if (signature === _lastSharedPayloadSignature) return; // no meaningful change — skip the write
-  const previousSignature = _lastSharedPayloadSignature;
+  // With the date, so that an unchanged set is confirmed once a day and does not look old while the app is in use.
+  const planningSignature = !known ? _lastSharedPlanningSignature
+    : partnerView?.planning ? `${todayKey}|${PV.partnerPlanningSignature(partnerView.planning)}` : '';
+  if (signature === _lastSharedPayloadSignature && planningSignature === _lastSharedPlanningSignature) return; // no meaningful change — skip the write
+  const previousSignature = _lastSharedPayloadSignature, previousPlanningSignature = _lastSharedPlanningSignature;
   _lastSharedPayloadSignature = signature;
-  fbDb.ref(`uid_${currentUser.uid}/shared`).set(payload).catch(err => {
+  _lastSharedPlanningSignature = planningSignature;
+  const sent = known
+    ? fbDb.ref(`uid_${currentUser.uid}/shared`).set(payload)
+    : fbDb.ref(`uid_${currentUser.uid}/shared`).update(PV.sharedUpdateKeepingPlanning(payload));
+  sent.catch(err => {
     _lastSharedPayloadSignature = previousSignature; // allow a retry on the next trigger
+    _lastSharedPlanningSignature = previousPlanningSignature;
     console.warn('Shared accountability publish failed', err);
   });
 }
@@ -2077,6 +2171,8 @@ function teardownRoomListeners() {
   partnerViewShared = null; // TASK-107: the next account must not see this partner's numbers
   partnerPlanUpdateShared = null;
   _lastSharedPayloadSignature = null;
+  _lastSharedPlanningSignature = null;
+  _planningSync = null;
   globalThis.resetTaskCompletionsForAccount?.();
 }
 
@@ -2310,6 +2406,7 @@ function replayPendingPlanRemotes() {
     pendingFenceRemoteByDate.clear();
     if (applyRemoteFencedLegacyItems(deferred)) changed = true;
   }
+  planningSourcesChanged();
   return { pending: pendingPlanRemoteByDate.size, replayed: replayedDates.length, changed };
 }
 

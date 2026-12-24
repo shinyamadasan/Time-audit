@@ -42,6 +42,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   const getRoomRef = typeof deps.getRoomRef === 'function' ? deps.getRoomRef : () => null;
   const getRoomId = typeof deps.getRoomId === 'function' ? deps.getRoomId : () => null;
   const onRemoteChange = typeof deps.onRemoteChange === 'function' ? deps.onRemoteChange : () => {};
+  const onHistoryLoaded = typeof deps.onHistoryLoaded === 'function' ? deps.onHistoryLoaded : () => {};
   // The Brain Dump promotion fence's queue guard (plan-item-origin.js). Injectable
   // so one device's bridge can be bound to that device's own Brain Dump cache.
   const partitionOutbound = typeof deps.partitionOutboundItems === 'function' ? deps.partitionOutboundItems : partitionOutboundItems;
@@ -66,6 +67,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   let authorityRemoteFacts = null;
   let listenerToken = 0;
   let hydratedRoomId = null;
+  let historyRoomId = null; // the room whose whole plan history has been read AND merged here (TASK-107)
 
   function activeRoomId() {
     const roomId = getRoomId();
@@ -252,7 +254,17 @@ export function createCalendarPlanSyncBridge(deps = {}) {
         });
         return true;
       })
-      .catch(() => { if (hydratedRoomId === roomId) hydratedRoomId = null; return false; });
+      .catch(() => { if (hydratedRoomId === roomId) hydratedRoomId = null; return false; })
+      .then(read => {
+        if (read && hydratedRoomId === roomId && roomOwnsCache(roomId)) { historyRoomId = roomId; onHistoryLoaded(); }
+        return read;
+      });
+  }
+
+  /** True once every stored plan of the joined room is in this device's cache. An account without plans gets there too. */
+  function historyLoaded() {
+    const roomId = activeRoomId();
+    return !!roomId && historyRoomId === roomId && roomOwnsCache(roomId);
   }
 
   function attachPlan(planId) {
@@ -286,6 +298,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   function detachPlans() {
     for (const id of [...planListeners.keys()]) detachPlan(id);
     hydratedRoomId = null; // the next binding hydrates again
+    historyRoomId = null;
   }
 
   // ── authority activation facts ──────────────────────────────────────────
@@ -436,7 +449,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   }
 
   return {
-    pushPlan, syncPlan, readRemotePlan, readRemoteFencedItem, handleRemotePlanSnapshot, handleRemoteFenceSnapshot, hydrateAll, attachPlan, detachPlan, detachPlans,
+    pushPlan, syncPlan, readRemotePlan, readRemoteFencedItem, handleRemotePlanSnapshot, handleRemoteFenceSnapshot, hydrateAll, historyLoaded, attachPlan, detachPlan, detachPlans,
     pushActivations, handleRemoteActivationSnapshot, attachAuthority, detachAuthority, authorityHydrationState,
     detachAll, onRemote, repository,
   };
@@ -458,6 +471,7 @@ if (typeof window !== 'undefined') {
     repository,
     getRoomRef: () => (typeof globalThis.getChronaSenseRoomRef === 'function' ? globalThis.getChronaSenseRoomRef() : null),
     getRoomId: appRoomOwner,
+    onHistoryLoaded: () => globalThis.planningSourcesChanged?.(),
     onRemoteChange: kind => {
       // An inbound remote plan or cutover is an authoritative change like any other: drop the
       // authority layer's derived caches, then re-render every surface that reads it.
@@ -469,6 +483,7 @@ if (typeof window !== 'undefined') {
       if (kind === 'activation' && window.PlanAuthority?.authorityState?.() === 'legacy') {
         window.PersonalDayBoundaryLive?.pushAllLocal?.();
       }
+      if (kind === 'activation') globalThis.planningSourcesChanged?.();
     },
   });
 }

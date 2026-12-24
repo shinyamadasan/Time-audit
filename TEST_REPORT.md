@@ -6530,3 +6530,21 @@ screenshots looked at by the builder: six states at 360, 390 and 1280 px and at 
 speed: 731 days with 12 tasks each take about 30 ms on this PC, at most once a minute.
 untested: a real phone, the Android app, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators; not in hosted CI).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md
+
+## TASK-107 round 2 · 2026-12-24 · Fixes after the independent review (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the final code: npm test chain 3,150 tests, 3,149 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and Firebase rules checks pass.
+  Counts: 905 mandatory, 1,355 wider (8 new browser cases).
+fails first: the new tests ran against round 1 (fb94764). 9 of 31 cases in planning-numbers.test.js, 1 in plan-authority-deadline-streak.test.js, 5 in the four sync test
+  files and 7 of the 8 new browser cases fail there. The eighth (an account without plans) also passes there; it guards against waiting for ever.
+  The sync cases, and some of the 9, fail because the function they test is new.
+new browser cases (tests/planning-numbers.spec.js, real database SDK and emulator): 120 stored days on a new device: at most 3 writes, the numbers once and right; closed while loading;
+  started offline while another device changed the plans; account change while loading; no plans at all; completion server down, then back; first deadline saved in the
+  afternoon; a long name at 320 px and with 200% text.
+neighbouring specs: 15 files, 257 cases: 237 passed, 20 failed. 18 of them are remaining-remote-account-isolation cases that fail on main too (same titles in main's CI run).
+  The other two are the expectations named in the CHANGELOG; after the edits both files pass (8 and 11).
+speed, 140 days with 12 tasks each and hundreds unfinished, round 1 / now: publish right after a plan change 19 / 29 ms, publish without a change 1 / 22 ms (the unfinished tasks are compared
+  each time), My Day refresh 21 / 23 ms.
+screenshots looked at by the builder: loading, unknown days, old numbers, both numbers at 360 and 1280 px, long name at 320 px, and 200% text. Nothing overflows or is cut off.
+untested: a real phone, the Android app, a screen reader, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md

@@ -7958,3 +7958,28 @@ existing tests changed (all follow the owner's rules or the new card in the task
 unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker. planningStreak() and PlanAuthority.streak().
 decision: DECISIONS #76. Nothing merged or deployed.
 → status `review`; gate `approved` (held for the owner).
+
+## TASK-107 round 2 · 2026-12-24 · Fixes after the independent review (built by Claude)
+base: a18ae2d. Review items (REVIEW.md, TASK-107):
+  - Must-fix 1, first saved deadline: planCutoffMs() keeps noon for a date whose noon came before the first deadline was saved, and so for the finish time of the day
+    before it. Settings says "Today still counts until 12:00. 20:00 applies from the next day." Stored deadlines are not changed.
+  - Must-fix 2, loading: storage.js sends the numbers only when settings, plans, deadlines and the server check have answered for the signed-in account since the last
+    connect. Until then the rest of the day is sent with update() and the last good numbers stay, with their own new time `planning.updatedAt`. The own card and Settings
+    say that plans are loading. New historyLoaded() in calendar-plan-sync.js, operational-plan-sync.js and plan-by-deadline-sync.js.
+  - Must-fix 3, unprovable days: a confirmation after the cutoff no longer counts as knowledge. Unknown days are left out of streak and percentages, and the card names the day.
+  - Should-fix 4: moved away and back on the same day uses the first planning time only when the records prove that the task started on that day.
+  - Should-fix 5: late completions: the numbers wait for the server check. A failed check repeats itself (30 s, then slower, up to 10 min).
+  - Should-fix 6: long names wrap inside the card (household-my-day.css).
+  - Nits: the help text says that a moved task's first day keeps its place in the streak; today is shown as unknown as soon as its cutoff has passed without proof.
+    Left: a task carried and then not carried (the records do not tell it apart from a removed one); hidden old streak text after sign-out (not visible, same on main).
+  - The open owner question (removed before the cutoff) is one value now: COUNT_TASKS_REMOVED_BEFORE_CUTOFF in planning-numbers.js. The behaviour is unchanged.
+behaviour change outside the numbers: on a new device nothing is shared until the settings have arrived. Before, the first write said "daily list not shared" for a moment.
+existing tests changed:
+  - partner-view-freshness.test.js: the only writer of /shared is still the same function; it now has two calls (set, update), and the test names both.
+  - tests/partner-plan-empty-day.spec.js: its write counter counts update() as well as set().
+  - tests/calendar-day-extended-my-day.spec.js: the test device is marked as one that has held the account's plans; its database stub never connects.
+  - plan-authority-deadline-streak.test.js: an untimed task confirmed after the deadline is now unknown (must-fix 3); the same case with a timed task stays "missed".
+  - planning-numbers.test.js and tests/planning-numbers.spec.js: new cases; the browser cases now answer the completion check.
+  - tests/planning-numbers.spec.js, "no extra writes": after logged time the same numbers are sent with a newer time, so the time is compared separately.
+unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker, release token. ci.yml: WIDER_COUNT 1347 -> 1355, web and bundle pins.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.

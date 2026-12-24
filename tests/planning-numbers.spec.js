@@ -26,7 +26,7 @@ const byHand = (date, hhmm, extra = {}) => base(`p${at(date, hhmm).toString(36)}
 const byAi = (date, extra = {}) => { const id = `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`; return base(`api1_${id}`, date, {creationActionId: `act1_${id}`, ...extra}); };
 const done = (date, hhmm) => ({done: true, doneAt: at(date, hhmm)});
 const calendarDay = (date, items, created = '08:30') => ({createdAt: at(date, created), updatedAt: NOW - HOUR, timezone: MANILA, items});
-const fact = who => ({schemaVersion: 1, id: `ca1-${who}`, activatedAtMs: at('2026-10-01', '09:00'), timezone: MANILA, activationDate: '2026-10-01', deviceId: 'phone'});
+const fact = who => ({schemaVersion: 1, id: `ca1-${who}`, activatedAtMs: at('2026-08-01', '09:00'), timezone: MANILA, activationDate: '2026-08-01', deviceId: 'phone'});
 
 /** Seven finished days: 20 planned (three a day, two on the oldest), 14 done, 2 late, 3 added after noon (1 done). */
 function workedWeek(make) {
@@ -49,12 +49,62 @@ async function setup({mine = {}, hers = {}, sharing = true, room = {}} = {}) {
   await env.rtdb.seed(`uid_${HER}/partnerUid`, ME);
   await env.rtdb.seed(`uid_${ME}/partnerUid`, HER);
 }
-async function open(browser, who, {now = NOW, size = PC, sharing = true} = {}) {
-  const context = await browser.newContext({viewport: size, timezoneId: MANILA, serviceWorkers: 'block'});
+/** The TASK-018 completion server: nothing was completed late. With `state.down` it does not answer. The page may only connect to
+ *  this PC (the harness's CSP), so the app's call to it is sent to a path of the test server and answered here. */
+async function completionServer(page, who, state) {
+  await page.addInitScript(() => {
+    const real = window.fetch.bind(window);
+    window.fetch = (input, init) => real(/\/chronasenseCompletionApi$/.test(String(input)) ? '/test-completion-server' : input, init);
+  });
+  await page.route('**/test-completion-server', async route => {
+    state.asked = (state.asked || 0) + 1;
+    if (state.down) return route.abort();
+    const {identities = []} = route.request().postDataJSON();
+    return route.fulfill({status: 200, contentType: 'application/json', body: JSON.stringify({outcome: 'CONFIRMED', uid: PEOPLE[who].uid, timezone: MANILA,
+      views: identities.map(identity => ({identity, state: 'unfinished', record: null, itemHash: null, sourceRevision: 'r'}))})});
+  });
+}
+/** Before the app starts: keeps a list of everything it writes to a `/shared` node (`__writes`), and can hold back the server's
+ *  answers about the stored plans until `__answer()` (a slow first load), or start without a connection. */
+const watchDatabase = ({hold = false, offline = false} = {}) => page => page.addInitScript(({hold, offline}) => {
+  window.__writes = []; let waiting = hold ? [] : null;
+  window.__answer = () => { const calls = waiting; waiting = null; calls.forEach(call => call()); };
+  const ready = setInterval(() => {
+    if (typeof fbDb === 'undefined' || !fbDb) return;
+    clearInterval(ready);
+    if (offline) fbDb.goOffline();
+    const proto = Object.getPrototypeOf(fbDb.ref('x')), held = new Map();
+    const query = Object.getPrototypeOf(proto), plans = ref => /\/calendarPlans(\/|$)/.test(String(ref));
+    for (const method of ['set', 'update']) {
+      const real = proto[method];
+      proto[method] = function (value, ...rest) {
+        if (/\/shared$/.test(String(this))) window.__writes.push({to: String(this).split('/').at(-2), method, planning: value['partnerView/planning'] || value.partnerView?.planning || null});
+        return real.call(this, value, ...rest);
+      };
+    }
+    const {on, off, once} = query;
+    const later = (ref, callback) => (...answer) => waiting && plans(ref) ? waiting.push(() => { if (!callback.stopped) callback(...answer); }) : callback(...answer);
+    query.on = function (event, callback, ...rest) {
+      if (!plans(this)) return on.call(this, event, callback, ...rest);
+      const wrapped = later(this, callback); held.set(callback, wrapped); callback.stopped = false;
+      on.call(this, event, wrapped, ...rest); return callback;
+    };
+    query.off = function (event, callback, ...rest) { if (callback) callback.stopped = true; return off.call(this, event, held.get(callback) || callback, ...rest); };
+    query.once = async function (...args) {
+      const answer = await once.apply(this, args);
+      if (waiting && plans(this)) await new Promise(resolve => waiting.push(resolve));
+      return answer;
+    };
+  }, 2);
+}, {hold, offline});
+async function open(browser, who, {now = NOW, size = PC, sharing = true, newDevice = false, server = {}, before, context} = {}) {
+  context ||= await browser.newContext({viewport: size, timezoneId: MANILA, serviceWorkers: 'block'});
   const page = await context.newPage();
   await page.clock.install({time: now});
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, route => route.abort());
-  await page.addInitScript(([key, value]) => { try { if (!localStorage.getItem(key)) localStorage.setItem(key, value); } catch {} },
+  await completionServer(page, who, server); // added last, so it wins over the line above
+  await before?.(page);
+  if (!newDevice) await page.addInitScript(([key, value]) => { try { if (!localStorage.getItem(key)) localStorage.setItem(key, value); } catch {} },
     [`ta3-settings:uid_${PEOPLE[who].uid}`, JSON.stringify({timezone: MANILA, intervalMin: 30, sleepSetupDone: true, presets: [], templates: [],
       partnerShareDailyTasks: who === 'alyssa' && sharing, _savedAt: NOW - DAY})]);
   await page.goto(env.url(who));
@@ -182,6 +232,7 @@ test('no data yet, unknown days, and a partner whose app sends no numbers', asyn
   try {
     await expect(viewer.mine).toContainText('At least 1-day planning streak', {timeout: 30000});
     await expect(viewer.mine).toContainText('2 days unknown, not counted');
+    await expect(viewer.mine).toContainText(/not known if the plan was made in time\. The streak counts from the day after\./);
     await expect(viewer.theirs).toContainText('Unknown');
     await expect(viewer.theirs).not.toContainText('%');
     await everySize(viewer.page, 'unknown-days');
@@ -240,7 +291,160 @@ test('no extra writes: time passing and logged time leave the numbers and the pl
     expect(await shared()).toEqual(before);
     await her.page.evaluate(async minute => { const now = Date.now(); openRetroLogPrefilled(now - 40 * minute, now - 20 * minute, 'Reading', 'learning'); await saveRetroEntry(); }, MIN);
     await her.page.waitForTimeout(1000);
-    expect((await shared()).partnerView.planning).toEqual(before.partnerView.planning);
+    // Logged time is news, so everything is sent once more: the same numbers, confirmed at that moment.
+    const {updatedAt, ...after} = (await shared()).partnerView.planning, {updatedAt: earlier, ...same} = before.partnerView.planning;
+    expect(after).toEqual(same); expect(updatedAt).toBeGreaterThanOrEqual(earlier);
     expect(await env.rtdb.read(`rooms/uid_${HER}/calendarPlans`)).toEqual(plans);
   } finally { await her.context.close(); }
+});
+
+// ── TASK-107 review, round 2: nothing false while plans load ──
+/** `days` finished days, one planned task each, all done: the streak and the counts are `days`. */
+const manyDays = days => Object.fromEntries(Array.from({length: days}, (_, i) => [`cal1:${back(i + 1)}`, calendarDay(back(i + 1), [byAi(back(i + 1), done(back(i + 1), '20:00'))])]));
+const OLD = {streak: {current: 41, best: 55}, days7: {planned: 9, done: 8, late: 0, added: 0, addedDone: 0, days: 7, unknownDays: 0},
+  days30: {planned: 33, done: 30, late: 0, added: 0, addedDone: 0, days: 30, unknownDays: 0}, through: back(2), updatedAt: NOW - 20 * HOUR};
+/** What her other phone sent yesterday evening. */
+const sentYesterday = () => env.rtdb.seed(SHARED, {schemaVersion: 1, publisher: {timezone: MANILA, dateKey: back(1), updatedAt: OLD.updatedAt, displayName: 'Alyssa'},
+  today: {dateKey: back(1)}, tomorrow: {dateKey: back(0), prepStatus: 'not-prepared'},
+  partnerView: {today: {dateKey: back(1), dailyTasksShared: true}, tomorrow: {dateKey: back(0)}, planning: OLD}});
+const writes = page => page.evaluate(() => window.__writes);
+const numbersSent = async page => (await writes(page)).filter(write => write.planning).map(({planning}) => [planning.streak.current, planning.streak.best, planning.days7.planned, planning.days30.planned]);
+const freshPublisher = () => expect.poll(async () => (await shared())?.publisher?.updatedAt, {timeout: 30000}).toBeGreaterThanOrEqual(NOW);
+
+test('a new device with 120 days of plans sends the numbers once, and only the right ones', async ({browser}) => {
+  await setup({hers: manyDays(120)}); await sentYesterday();
+  const her = await open(browser, 'alyssa', {newDevice: true, before: watchDatabase()});
+  try {
+    await expect.poll(async () => (await shared()).partnerView.planning.streak.best, {timeout: 40000}).toBe(120);
+    await her.page.waitForTimeout(1500);
+    const all = await writes(her.page);
+    expect(await numbersSent(her.page)).toEqual([[0, 120, 7, 30]]); // today's noon passed without a plan
+    expect(all.length, JSON.stringify(all.map(write => write.method))).toBeLessThanOrEqual(3);
+    await expect(her.mine).toContainText('7 of 7 planned tasks done');
+  } finally { await her.context.close(); }
+});
+
+test('the app is closed while plans still load: the last good numbers stay, with their own time', async ({browser}) => {
+  await setup({hers: manyDays(10)}); await sentYesterday();
+  const her = await open(browser, 'alyssa', {newDevice: true, before: watchDatabase({hold: true})});
+  await freshPublisher(); // the rest of her day is sent without waiting
+  await expect(her.mine).toContainText('Loading your plans.');
+  await expect(her.mine).not.toContainText(/streak|%/);
+  await everySize(her.page, 'loading');
+  const settingsText = her.page.locator('#plan-by-deadline-settings');
+  await her.page.evaluate(() => showView('settings'));
+  await expect(settingsText).toContainText('Loading your plans…');
+  await expect(settingsText).not.toContainText('until you save a time'); // a saved time may still be on its way
+  await her.page.evaluate(() => showView('today'));
+  await her.page.evaluate(() => publishSharedAccountability());
+  await her.page.waitForTimeout(500);
+  expect(await numbersSent(her.page)).toEqual([]);
+  await her.context.close();
+  const now = await shared();
+  expect(now.partnerView.planning).toEqual(OLD);
+  expect(now.partnerView.today.dateKey).toBe(back(0));
+  const viewer = await open(browser, 'me');
+  try {
+    await expect(viewer.theirs).toContainText('8 of 9 planned tasks done', {timeout: 30000});
+    await expect(viewer.theirs).toContainText('These are not today’s numbers.');
+    await expect(viewer.theirs).toContainText('Updated 20 h ago');
+  } finally { await viewer.context.close(); }
+});
+
+test('started without a connection: old numbers are not sent as new, and the change made meanwhile elsewhere is counted', async ({browser}) => {
+  const nine = manyDays(9), five = Object.fromEntries(Object.entries(nine).slice(0, 5));
+  await setup({hers: five});
+  const first = await open(browser, 'alyssa');
+  await expect.poll(async () => (await shared())?.partnerView?.planning?.streak.best, {timeout: 30000}).toBe(5);
+  await first.page.close();
+  // Another device adds four older days. This one starts offline and does not know that.
+  await env.rtdb.seed(`rooms/uid_${HER}/calendarPlans`, nine);
+  await sentYesterday();
+  const her = await open(browser, 'alyssa', {context: first.context, before: watchDatabase({offline: true})});
+  try {
+    await expect(her.mine).toContainText('5 of 5 planned tasks done', {timeout: 30000}); // the own screen shows what this device holds
+    await her.page.evaluate(() => { publishSharedAccountability(); });
+    await her.page.waitForTimeout(1000);
+    expect(await numbersSent(her.page)).toEqual([]);
+    await her.page.evaluate(() => fbDb.goOnline());
+    await expect.poll(async () => (await shared()).partnerView.planning.streak.best, {timeout: 40000}).toBe(9);
+    expect(await numbersSent(her.page)).toEqual([[0, 9, 7, 9]]);
+  } finally { await her.context.close(); }
+});
+
+test('the account changes while plans load: no number of one account reaches the other', async ({browser}) => {
+  await setup({hers: manyDays(10)}); await sentYesterday();
+  const her = await open(browser, 'alyssa', {newDevice: true, before: watchDatabase({hold: true})});
+  try {
+    await freshPublisher();
+    await her.page.evaluate(() => __householdTest.auth.switchTo('cs-other'));
+    await her.page.waitForTimeout(500);
+    await her.page.evaluate(() => { __answer(); publishSharedAccountability(); });
+    await her.page.waitForTimeout(1500);
+    expect((await writes(her.page)).filter(write => write.planning || write.to !== `uid_${HER}`)).toEqual([]);
+    expect((await shared()).partnerView.planning).toEqual(OLD);
+    await her.page.evaluate(uid => __householdTest.auth.switchTo(uid), HER);
+    await expect.poll(async () => (await shared()).partnerView.planning.streak.best, {timeout: 40000}).toBe(10);
+    expect(await numbersSent(her.page)).toEqual([[0, 10, 7, 10]]);
+  } finally { await her.context.close(); }
+});
+
+test('an account that has no plans at all sends that, and does not wait for ever', async ({browser}) => {
+  await setup();
+  await publishHers(browser, view => view.planning?.days30.planned === 0 && view.planning.streak.best === 0, {newDevice: true});
+  const viewer = await open(browser, 'me');
+  try { await expect(viewer.theirs).toContainText('No planned tasks yet', {timeout: 30000}); } finally { await viewer.context.close(); }
+});
+
+test('tasks finished after their day: numbers wait for the server check, today’s list does not', async ({browser}) => {
+  await setup({hers: {...workedWeek(byAi), [`cal1:${back(0)}`]: calendarDay(back(0), [byAi(back(0))])}}); await sentYesterday();
+  const server = {down: true}, her = await open(browser, 'alyssa', {server, newDevice: true, before: watchDatabase()});
+  try {
+    const list = async () => ((await shared()).partnerView.today.dailyTasks || []).map(task => !!task.done);
+    await expect.poll(list, {timeout: 30000}).toEqual([false]);
+    await expect.poll(() => server.asked, {timeout: 15000}).toBeGreaterThan(0);
+    await her.page.evaluate(() => { const target = PlanAuthority.current(), item = PlanAuthority.items(target)[0];
+      PlanAuthority.updateItem({sourceTarget: target, itemId: item.id, changes: {done: true, doneAt: Date.now()}, stamp: value => ({...value, updatedAt: Date.now(), updatedBy: 'test'})});
+      publishSharedAccountability(); });
+    await expect.poll(list, {timeout: 15000}).toEqual([true]);
+    expect((await shared()).partnerView.planning).toEqual(OLD);
+    expect(await numbersSent(her.page)).toEqual([]);
+    server.down = false; // it answers again: the app asks by itself
+    for (let i = 0; i < 4; i++) await her.page.clock.fastForward(MIN);
+    await expect.poll(async () => (await shared()).partnerView.planning.days7.done, {timeout: 20000}).toBe(14);
+  } finally { await her.context.close(); }
+});
+
+test('the first deadline, saved in the afternoon, does not turn a late plan into one made in time', async ({browser}) => {
+  await setup({mine: {...manyDays(3), [`cal1:${back(0)}`]: calendarDay(back(0), [byHand(back(0), '13:30')], '13:30')}});
+  const {page, context, mine} = await open(browser, 'me');
+  try {
+    await expect(mine).toContainText('0-day planning streak Best 3', {timeout: 30000});
+    await page.evaluate(() => showView('settings'));
+    await page.locator('#plan-by-deadline-time').fill('20:00');
+    await page.locator('#plan-by-deadline-settings button', {hasText: 'Save'}).click();
+    await expect(page.locator('#plan-by-deadline-settings')).toContainText('Today still counts until 12:00. 20:00 applies from the next day.');
+    await expect(page.locator('#plan-by-deadline-settings')).toContainText('0-day planning streak');
+    await page.evaluate(() => showView('today'));
+    await expect(mine).toContainText('0-day planning streak Best 3');
+    await expect(mine).toContainText('3 of 3 planned tasks done');
+  } finally { await context.close(); }
+});
+
+test('a very long name without spaces wraps inside the card', async ({browser}) => {
+  await setup();
+  const name = 'Mariaalexandraconstantinopolitanawolfeschlegelstein Berg';
+  await env.rtdb.seed(SHARED, {schemaVersion: 1, publisher: {timezone: MANILA, dateKey: back(0), updatedAt: NOW - MIN, displayName: name},
+    today: {dateKey: back(0)}, tomorrow: {dateKey: back(-1), prepStatus: 'not-prepared'}, partnerView: {today: {dateKey: back(0), dailyTasksShared: true}, tomorrow: {dateKey: back(-1)}, planning: OLD}});
+  const viewer = await open(browser, 'me', {size: {width: 320, height: 700}});
+  try {
+    await expect(viewer.theirs).toContainText('8 of 9 planned tasks done', {timeout: 30000});
+    const wide = () => viewer.page.evaluate(() => { const card = document.getElementById('household-numbers').getBoundingClientRect();
+      const text = document.createRange(); // the text itself: it can run out of a box that still fits
+      return card.right > innerWidth || [...document.querySelectorAll('#household-numbers *')].some(el => { text.selectNodeContents(el); return text.getBoundingClientRect().right > card.right + 1; }); });
+    await expect(viewer.theirs).toContainText(name.split(' ')[0]);
+    expect(await wide()).toBe(false); await shot(viewer.page, 'long-name-320');
+    await bigText(viewer.page);
+    expect(await wide()).toBe(false); await shot(viewer.page, 'long-name-320-text200');
+  } finally { await viewer.context.close(); }
 });

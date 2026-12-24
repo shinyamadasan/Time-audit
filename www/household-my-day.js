@@ -381,6 +381,8 @@
       view: live && typeof partnerViewShared !== 'undefined' ? partnerViewShared : null,
       update: live && typeof partnerPlanUpdateShared !== 'undefined' ? partnerPlanUpdateShared : null, nowMs: Date.now()};
   }
+  /** A calendar date in words, with the day of the month: it can be weeks ago. */
+  const dayName = dateKey => new Date(`${dateKey}T00:00:00Z`).toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
   /** A calendar date's weekday. The date is the partner's, so no timezone is applied to it. */
   const weekday = dateKey => new Date(`${dateKey}T00:00:00Z`).toLocaleDateString('en-US', {weekday:'long', timeZone:'UTC'});
   function partnerTasks() {
@@ -431,10 +433,10 @@
   const HOW_COUNTED = [
     'A plan counts when it was made before noon of its day, by hand or by AI. If you saved a Plan-by deadline in Settings, that time is used instead of noon.',
     'Done means finished before noon of the next day. After that it is “done late”. So a day is counted once the next noon has passed.',
-    'Every planned task counts, also one that was removed later. A moved task counts only on its new day. Routines are not counted.',
+    'Every planned task counts, also one that was removed later. A moved task counts only on its new day, but the day it was planned for first keeps its place in the streak. Routines are not counted.',
     'Open days keep the streak. They are left out of the task counts, and so are days without a plan.',
     'AI and Brain Dump tasks do not record when they were added. If the day already had a plan before noon, they count as planned, also when added in the afternoon.',
-    '“Unknown” means that older records do not show when the plan was made. Those days are not counted.'
+    '“Unknown” means that older records do not show when the plan was made. Such a day is left out of the task counts. It adds nothing to the streak and does not count as missed: the count stops there and says “At least”.'
   ];
   function planningCard() {
     const card = node('section',null,'command-tile household-card household-numbers'); card.id = 'household-numbers';
@@ -449,8 +451,10 @@
   function numbersColumn(body, title, numbers) {
     const words = globalThis.PlanningNumbers;
     const streak = node('p',words.planningStreakText(numbers),'household-numbers-streak');
-    if (numbers.streak.best > numbers.streak.current) streak.append(' ', node('span',`Best ${numbers.streak.best}`));
+    const best = words.planningBestText(numbers), unknown = words.planningUnknownText(numbers, dayName);
+    if (best) streak.append(' ', node('span',best));
     body.append(node('h3',title,'household-numbers-name'), streak);
+    if (unknown) note(body, unknown);
     const list = node('dl',null,'household-numbers-list');
     for (const [label,window] of [['Last 7 days',numbers.days7],['Last 30 days',numbers.days30]]) {
       const line = words.planningWindowText(window), value = node('dd');
@@ -471,6 +475,7 @@
       else {
         mine.append(node('h3','You','household-numbers-name'));
         note(mine, !owner() ? 'Sign in to see your numbers.'
+          : own?.status === 'loading' ? 'Loading your plans. The numbers appear when all of them are on this device.'
           : own?.status === 'paused' ? 'Paused: your devices saved different Plan-by deadlines. Save one in Settings to continue.' : 'Your numbers are not available yet.');
       }
     }
@@ -479,7 +484,7 @@
     const name = view.name || 'Partner', they = view.name || 'Your partner';
     if (view.state === 'ready') {
       numbersColumn(theirs,name,view.planning);
-      if (view.old) note(theirs, `These are not today’s numbers. ${they} hasn’t sent an update today.`);
+      if (view.old) note(theirs, `These are not today’s numbers. ${they} hasn’t sent new ones today.`);
       stamp(theirs,'Updated ',view.updatedAt);
       return;
     }

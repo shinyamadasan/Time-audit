@@ -71,21 +71,24 @@
 
   /**
    * TASK-107: the partner's planning numbers, from the same authorized node and only beside a shared daily list. They may be
-   * from an earlier day (`old`), because only the partner's own app sends them. `none`: shared, but no usable numbers.
+   * from an earlier day (`old`), because only the partner's own app sends them, and only once it has all plans: the task list
+   * beside them can be newer. So their own time counts, not the publisher's. `none`: shared, but no usable numbers.
    */
   function partnerNumbers({linked, readState, summary, view, nowMs}) {
     if (!linked) return fail('not-linked');
     if (!readState || readState === 'loading') return fail('loading');
     if (readState === 'denied') return fail('unavailable');
     if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) return fail('not-published');
-    const {timezone, updatedAt, displayName} = summary.publisher;
+    const {timezone, displayName} = summary.publisher, sane = ms => Number.isFinite(ms) && ms <= nowMs + 5 * 60000;
     let today;
     try { today = dateIn(nowMs, timezone); } catch { return fail('error'); }
-    if (!Number.isFinite(updatedAt) || updatedAt > nowMs + 5 * 60000) return fail('error');
+    if (!sane(summary.publisher.updatedAt)) return fail('error');
     const name = text(displayName, 80) ? displayName : null;
     if (view.today.dailyTasksShared !== true) return {state:'not-shared', name};
     if (!object(view.planning)) return {state:'none', name};
-    return {state:'ready', name, updatedAt, old:view.today.dateKey !== today, planning:view.planning};
+    const {updatedAt} = view.planning;
+    if (!sane(updatedAt)) return fail('error');
+    return {state:'ready', name, updatedAt, old:dateIn(updatedAt, timezone) !== today, planning:view.planning};
   }
 
   function validItems(items) {

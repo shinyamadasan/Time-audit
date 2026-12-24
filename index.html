@@ -14705,8 +14705,9 @@ function buildPartnerViewPriorityInputs(target) {
 /** Builds the full `/shared/partnerView` projection for the CURRENT publisher
  *  day, regardless of what date the owner's UI happens to be browsing right
  *  now (Review/history) — Partner View V1 is always "today", never whatever
- *  page is on screen. Returns null if the model module hasn't loaded yet. */
-function buildPartnerViewProjectionForPublish() {
+ *  page is on screen. Returns null if the model module hasn't loaded yet.
+ *  `planning`: the caller knows that the planning numbers are complete (storage.js planningMayBeSent()). */
+function buildPartnerViewProjectionForPublish({ planning = false } = {}) {
   const PV = globalThis.PartnerViewModel;
   if (!PV) return null;
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -14760,7 +14761,7 @@ function buildPartnerViewProjectionForPublish() {
     dateKey: todayKey, priorities, soFar: health, timelineItems,
     tomorrowDateKey: tomorrowKey, tomorrowPriorities, dailyTasks,
     previousDay: dailyTasks && !dailyTasks.length ? partnerPreviousDay(currentTarget, tz) : undefined,
-    planning: dailyTasks ? partnerPlanningNumbers() : undefined
+    planning: dailyTasks && planning ? partnerPlanningNumbers() : undefined
   });
 }
 
@@ -14768,7 +14769,7 @@ function buildPartnerViewProjectionForPublish() {
 function partnerPlanningNumbers() {
   try {
     const numbers = globalThis.PlanAuthority?.planningNumbers?.();
-    return numbers?.status === 'ready' ? numbers : undefined;
+    return numbers?.status === 'ready' ? { ...numbers, updatedAt: Date.now() } : undefined;
   } catch (err) { console.warn('Planning numbers not shared', err); return undefined; }
 }
 

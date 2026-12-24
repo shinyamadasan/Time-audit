@@ -116,7 +116,8 @@ env:
   # TASK-106: 1314 -> 1329 (14 in tests/focus-my-day-controls.spec.js, one in tests/learning-finish.spec.js; playwright --list).
   # TASK-105 and TASK-106 combined: 1340 (1314 + 11 + 15; playwright --list).
   # TASK-107: 1340 -> 1347 (7 cases in the new tests/planning-numbers.spec.js; playwright --list).
-  WIDER_COUNT: 1347
+  # TASK-107, review round 2: 1347 -> 1355 (8 more cases in tests/planning-numbers.spec.js; playwright --list).
+  WIDER_COUNT: 1355
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.

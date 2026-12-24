@@ -84,10 +84,11 @@ test('root cause: the open app\'s publishSharedAccountability() is the only writ
     for (const match of text.matchAll(/ref\(`uid_\$\{[^}]+\}\/shared`\)\.(set|update|transaction|push)\(/g)) {
       const before = text.slice(0, match.index);
       const fn = [...before.matchAll(/\nfunction (\w+)\(/g)].pop()?.[1];
-      writers.push(`${path.relative(HERE, file)}:${fn}`);
+      writers.push(`${path.relative(HERE, file)}:${fn}:${match[1]}`);
     }
   }
-  assert.deepEqual(writers, ['storage.js:publishSharedAccountability']);
+  // Two calls in that one function: everything, or (TASK-107) everything except planning numbers that are not known yet.
+  assert.deepEqual(writers, ['storage.js:publishSharedAccountability:set', 'storage.js:publishSharedAccountability:update']);
   // …and that writer runs only with a signed-in user and a linked partner on THIS device.
   const storage = lf(path.join(HERE, 'storage.js'));
   const body = storage.slice(storage.indexOf('function publishSharedAccountability()'));

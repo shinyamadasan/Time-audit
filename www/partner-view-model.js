@@ -124,16 +124,37 @@ function buildPlanningWindow(value, length) {
 /**
  * TASK-107: the publisher's planning streak and done counts. Numbers and dates only, field by field, so no task text can get in.
  * The same check runs when it is sent and when it is read: a malformed or impossible set is refused whole, never repaired.
+ * `updatedAt` is when the numbers were last known to be right. The publisher's own time can be later: see sharedUpdateKeepingPlanning.
  */
 export function buildPartnerPlanning(value, todayKey) {
   if (!value || typeof value !== 'object' || !value.streak || typeof value.streak !== 'object') return null;
-  const { current, best, unknownBefore } = value.streak;
+  const { current, best, unknownBefore, bestAtLeast } = value.streak;
   if (!count(current) || !count(best) || current > best) return null;
+  if (bestAtLeast !== undefined && bestAtLeast !== true) return null;
+  if (!Number.isSafeInteger(value.updatedAt) || value.updatedAt <= 0) return null;
   if (!realDate(todayKey) || !realDate(value.through) || value.through > todayKey) return null;
   if (unknownBefore !== undefined && (!realDate(unknownBefore) || unknownBefore > todayKey)) return null;
   const days7 = buildPlanningWindow(value.days7, 7), days30 = buildPlanningWindow(value.days30, 30);
   if (!days7 || !days30 || WINDOW_KEYS.some(key => days7[key] > days30[key])) return null;
-  return { streak: { current, best, ...(unknownBefore ? { unknownBefore } : {}) }, days7, days30, through: value.through };
+  return { streak: { current, best, ...(unknownBefore ? { unknownBefore } : {}), ...(bestAtLeast ? { bestAtLeast } : {}) },
+    days7, days30, through: value.through, updatedAt: value.updatedAt };
+}
+
+/** Content only, for write dedupe: the time alone never causes a write. */
+export function partnerPlanningSignature(planning) {
+  if (!planning) return '';
+  const { updatedAt: _time, ...numbers } = planning;
+  return JSON.stringify(numbers);
+}
+
+/**
+ * TASK-107: the same `/shared` content as a multi-path update that does not touch `partnerView/planning`, for the time in which
+ * the publisher's device does not know its numbers yet. Everything else ends up exactly as after a full write, so a
+ * `planUpdate` (TASK-067) and a `previousDay` that no longer apply are removed here too.
+ */
+export function sharedUpdateKeepingPlanning({ partnerView, ...fields }) {
+  return { ...fields, planUpdate: null,
+    'partnerView/today': partnerView.today, 'partnerView/tomorrow': partnerView.tomorrow, 'partnerView/previousDay': partnerView.previousDay || null };
 }
 
 /**
@@ -211,13 +232,15 @@ export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelin
   return out;
 }
 
-/** Content-only signature for write dedupe. There is no `updatedAt` anywhere
- *  in this sub-tree (freshness is read from the sibling `publisher` block
- *  written by the same call) — the whole serialized object IS the signature,
- *  so an unchanged projection never forces a repeated write. */
+/** Content-only signature for write dedupe. There is no `updatedAt` in this
+ *  sub-tree (freshness is read from the sibling `publisher` block written by
+ *  the same call) except in `planning`, which is left out here and has its own
+ *  signature (partnerPlanningSignature) — so the serialized rest IS the
+ *  signature, and an unchanged projection never forces a repeated write. */
 export function partnerViewSignature(partnerView) {
   if (!partnerView) return '';
-  return JSON.stringify(partnerView);
+  const { planning: _separate, ...view } = partnerView;
+  return JSON.stringify(view);
 }
 
 /**
@@ -267,6 +290,6 @@ export function validatePartnerViewProjection(value) {
 
 const api = {
   buildPartnerViewPriority, buildPartnerViewTimelineItem, buildPartnerViewProjection, buildPartnerViewDailyTask, buildPartnerPlanning,
-  partnerViewSignature, validatePartnerViewProjection
+  partnerViewSignature, partnerPlanningSignature, sharedUpdateKeepingPlanning, validatePartnerViewProjection
 };
 globalThis.PartnerViewModel = api;

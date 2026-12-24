@@ -198,6 +198,8 @@ export function createPlanAuthority(deps = {}) {
   // test) — planningDeadlineStreak() reports 'unenforced' rather than throwing,
   // exactly like an account that has never configured a deadline.
   const planByDeadline = deps.planByDeadline || null;
+  // Optional (TASK-107): 'loading' while this device has never held all plans of the account, so nothing can be counted yet.
+  const planningHistory = typeof deps.planningHistory === 'function' ? deps.planningHistory : () => 'loaded';
   // Optional: the calendar-native plan store's live wiring (calendar-plan-live.js). Absent
   // for every caller that has not wired it up (including every pre-existing test) — the
   // account is then simply never calendar-active and every behavior below is exactly the
@@ -1168,10 +1170,11 @@ export function createPlanAuthority(deps = {}) {
   }
 
   /** The planning streak and the done counts of the last 7 and 30 finished days for the signed-in account.
-   *  null while the plan store is not known yet; `paused` while two devices disagree about the deadline.
+   *  null while the plan store is not known yet; `loading` until this device has all plans of the account once; `paused` while two devices disagree about the deadline.
    *  One history walk per minute, like streak(): a cutoff always falls on a whole minute.
-   *  @returns {null|{status:'paused',conflicts:object[][]}|object} see computePlanningNumbers() */
+   *  @returns {null|{status:'loading'}|{status:'paused',conflicts:object[][]}|object} see computePlanningNumbers() */
   function planningNumbers(nowMs = now()) {
+    if (planningHistory() === 'loading') return { status: 'loading' };
     const conflicts = planByDeadline?.deadlineConflict?.() || [];
     if (conflicts.length) return { status: 'paused', conflicts };
     const revisions = planByDeadline?.readDeadlines?.() || [];
@@ -1196,7 +1199,7 @@ export function createPlanAuthority(deps = {}) {
     if (!planByDeadline?.readDeadlines) return { status: 'unenforced' };
     const numbers = planningNumbers(nowMs);
     if (numbers?.status === 'paused') return { status: 'conflict', conflicts: numbers.conflicts };
-    if (!numbers || !planByDeadline.readDeadlines().length) return { status: 'unenforced' };
+    if (numbers?.status !== 'ready' || !planByDeadline.readDeadlines().length) return { status: 'unenforced' };
     return { status: 'configured', today: numbers.today, current: numbers.streak.current, best: numbers.streak.best };
   }
 
@@ -1841,6 +1844,7 @@ if (typeof window !== 'undefined') {
     priorityMax: (() => { try { return authorityAppContext().maxItems; } catch { return 3; } })(),
     accountTimezone: () => authorityAppContext().timezone,
     planByDeadline: window.PlanByDeadlineSync?.repository,
+    planningHistory: () => globalThis.planningHistoryState?.(),
     calendar: window.CalendarPlanLive,
     calendarDayBounds: dateKey => authorityAppContext().calendarDayBounds(dateKey),
     legacyClockInstant: (dateKey, hhmm) => authorityAppContext().clockInstant(dateKey, hhmm),

@@ -42,6 +42,7 @@
 .household-badge{display:inline-block;font:12px/1.4 var(--ui);color:var(--muted);margin:4px 0}
 .household-disconnect{margin-top:8px}
 .household-numbers-name{font:700 15px/1.4 var(--ui);margin:0}
+.household-numbers{overflow-wrap:anywhere}
 .household-numbers .household-numbers-streak{font:700 18px/1.4 var(--ui);color:var(--text);margin:0 0 6px;overflow-wrap:anywhere}
 .household-numbers-list{margin:0}
 .household-numbers-list dt{font:13px/1.45 var(--ui);color:var(--muted)}

@@ -218,8 +218,11 @@ test('an open pair of pages: no timer publishes, and at noon the card changes by
       window.__sharedWrites = 0;
       const ref = Object.getPrototypeOf(fbDb.ref('x'));
       const owner = Object.getOwnPropertyDescriptor(ref, 'set') ? ref : Object.getPrototypeOf(ref);
-      const set = owner.set;
-      owner.set = function (...args) { if (String(this).endsWith('/shared')) window.__sharedWrites++; return set.apply(this, args); };
+      // Both ways her app writes the node: whole, or without planning numbers that are not known yet (TASK-107).
+      for (const method of ['set', 'update']) {
+        const real = owner[method];
+        owner[method] = function (...args) { if (String(this).endsWith('/shared')) window.__sharedWrites++; return real.apply(this, args); };
+      }
       for (let i = 0; i < 20; i++) publishSharedAccountability(); // the same content is written once
     });
     for (let minute = 0; minute < 30; minute++) await her.page.clock.fastForward(MIN);

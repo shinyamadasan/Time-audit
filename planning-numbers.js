@@ -22,6 +22,9 @@ import { deadlineInstantForCalendarDate, offDayDeclaredAtForDeadline } from './p
 import { resolveCivilBoundary } from './personal-day-boundary-model.js';
 
 export const DEFAULT_PLAN_BY_TIME = '12:00';
+/** OPEN WITH THE OWNER: does a task that was removed before the cutoff count as planned? `true` is the literal rule ("removed
+ *  tasks still count as planned"). This one value decides it, on every screen and for the partner. */
+export const COUNT_TASKS_REMOVED_BEFORE_CUTOFF = true;
 const DAY_MS = 86_400_000;
 const EARLIEST_ID_MS = Date.parse('2020-01-01T00:00:00Z');
 const HAND_MADE_ID = /^p([0-9a-z]{8})[0-9a-z]{0,4}$/;
@@ -36,9 +39,13 @@ export function handMadeItemTime(id, nowMs) {
   return ms >= EARLIEST_ID_MS && ms <= nowMs + DAY_MS ? ms : null;
 }
 
-/** The planning cutoff of one calendar date: the deadline revision that governed it, else noon in `timezone`. */
+/** The planning cutoff of one calendar date: the deadline revision that governed it, else noon in `timezone`.
+ *  Noon is the rule in force until the first saved deadline starts, so a noon that came before that start stays the cutoff.
+ *  An existing deadline is protected in the same way when a new one replaces it (deadlineInstantForCalendarDate). */
 export function planCutoffMs(dateKey, revisions, timezone) {
-  return deadlineInstantForCalendarDate(dateKey, revisions) ?? resolveCivilBoundary(dateKey, DEFAULT_PLAN_BY_TIME, timezone);
+  const noon = resolveCivilBoundary(dateKey, DEFAULT_PLAN_BY_TIME, timezone);
+  if (!revisions.length || noon < Math.min(...revisions.map(revision => revision.effectiveFromInstant))) return noon;
+  return deadlineInstantForCalendarDate(dateKey, revisions) ?? noon;
 }
 
 /** Whole percent, or null when nothing was planned. 100 only when everything was done, 0 only when nothing was. */
@@ -82,10 +89,24 @@ function countsElsewhere(item, dayId, canonical, copies) {
   return item.done !== true && (copies.get(item.id) || []).some(copy => copy.dayId !== dayId && (copy.fromDayId === null || copy.fromDayId === dayId));
 }
 
+/** The days that hold any record of a task that was moved: item id → [day ids]. */
+function daysOfMovedItems(records, canonical) {
+  const byItem = new Map([...canonical.keys()].map(id => [id, []]));
+  if (byItem.size) for (const [dayId, record] of Object.entries(records)) for (const item of itemsOf(record)) byItem.get(item.id)?.push(dayId);
+  return byItem;
+}
+
+/** Did a task that was moved to this day start here? Proven only when it has been in no more than two days, this one and the
+ *  day it came back from, and the number of moves is even: away and back. An odd number means that it started on the other day. */
+function cameBack(relocation, itemId, dayId, movedDays) {
+  const days = movedDays.get(itemId);
+  return relocation.sequence % 2 === 0 && !!days && days.every(id => id === dayId || id === relocation.fromDayId);
+}
+
 /** When the item came to THIS day, from facts no later edit changes; null when it keeps none. */
-function ownPlannedTime(item, dayId, nowMs) {
+function ownPlannedTime(item, dayId, nowMs, movedDays) {
   const relocation = normalizePlanItemRelocation(item);
-  if (relocation?.toDayId === dayId) return time(relocation.updatedAt);
+  if (relocation?.toDayId === dayId) return cameBack(relocation, item.id, dayId, movedDays) ? handMadeItemTime(item.id, nowMs) : time(relocation.updatedAt);
   // A task that left again: its id's time belongs to this day only if this is the day it was created on.
   if (relocation && !(relocation.sequence === 1 && relocation.fromDayId === dayId)) return null;
   return handMadeItemTime(item.id, nowMs);
@@ -95,7 +116,7 @@ function ownPlannedTime(item, dayId, nowMs) {
  * Judges one plan day. `made`: true / false / null (cannot be known). `planned`, `done`, `late`, `added` are counts;
  * `unknown` means some task's planning time cannot be known, so the day is left out of the percentage.
  */
-function judgeDay(day, { revisions, offDays, canonical, copies, completionOf, nowMs }) {
+function judgeDay(day, { revisions, offDays, canonical, copies, movedDays, completionOf, nowMs, countRemoved }) {
   const dateKey = planningDateOf(day, revisions);
   const items = itemsOf(day.record);
   const offDay = offDays[dateKey];
@@ -109,7 +130,7 @@ function judgeDay(day, { revisions, offDays, canonical, copies, completionOf, no
   const prepared = !!prep && (prep.intentionalBlank || prep.routineInstanceIds.length > 0 || prep.oneOffItemIds.length > 0);
 
   // When was this day's plan made? The earliest fact that no later edit changes.
-  const own = new Map(items.map(item => [item, ownPlannedTime(item, day.id, nowMs)]));
+  const own = new Map(items.map(item => [item, ownPlannedTime(item, day.id, nowMs, movedDays)]));
   const untimed = items.some(item => own.get(item) === null);
   const proofs = [...own.values()].filter(value => value !== null);
   if (prepared) proofs.push(prep.firstPreparedAt);
@@ -117,7 +138,8 @@ function judgeDay(day, { revisions, offDays, canonical, copies, completionOf, no
   const createdAt = day.store === 'calendar' ? time(day.record?.createdAt) : null;
   if (untimed && createdAt !== null) proofs.push(createdAt);
   const madeBeforeCutoff = proofs.some(value => value < cutoffMs);
-  const unprovable = untimed && !prepared && createdAt === null && !madeBeforeCutoff;
+  // A confirmation after the cutoff proves nothing about a task without a time: AI may have planned it before the cutoff.
+  const unprovable = untimed && createdAt === null && !madeBeforeCutoff;
 
   const offDayAt = offDayDeclaredAtForDeadline(offDay, cutoffMs);
   const declaredOff = Number.isFinite(offDayAt) && offDayAt < cutoffMs;
@@ -126,6 +148,8 @@ function judgeDay(day, { revisions, offDays, canonical, copies, completionOf, no
   let timedPlan = false;
   for (const item of items) {
     if (countsElsewhere(item, day.id, canonical, copies)) continue;
+    // The only use of `updatedAt`: nothing edits a removed task, so there it is the time of the removal.
+    if (!countRemoved && item.deleted === true && time(item.updatedAt) !== null && item.updatedAt < cutoffMs) continue;
     const at = own.get(item);
     const planned = at !== null ? at < cutoffMs
       : listed.has(item.id) && prep.firstPreparedAt < cutoffMs ? true
@@ -173,23 +197,31 @@ function summarize(judged, through, length) {
  *   revisions  the Plan-by deadline history (may be empty)
  *   offDays    intentional off-day records by date
  *   completionOf(day, item)  the confirmed later completion of a task of an ended day: { date, recordedAt } or null
+ * An unknown day never adds to the streak, and never ends it without saying so: `unknownBefore` is the unknown day at which
+ * the count stopped, and `bestAtLeast` says that the best streak may be longer because of an unknown day.
  * @returns {{ status:'ready', today:{status:'maintained'|'pending'|'missed'|'unknown', deadlineInstantMs:number},
- *   streak:{current:number, best:number, unknownBefore?:string}, days7:object, days30:object, through:string }}
+ *   streak:{current:number, best:number, unknownBefore?:string, bestAtLeast?:true}, days7:object, days30:object, through:string }}
  */
-export function computePlanningNumbers({ nowMs, days, records, revisions = [], offDays = {}, completionOf = () => null }) {
-  const context = { nowMs, revisions, offDays, completionOf, canonical: canonicalPlanItemRelocations(records), copies: carriedCopies(records) };
+export function computePlanningNumbers({ nowMs, days, records, revisions = [], offDays = {}, completionOf = () => null, countRemoved = COUNT_TASKS_REMOVED_BEFORE_CUTOFF }) {
+  const canonical = canonicalPlanItemRelocations(records);
+  const context = { nowMs, revisions, offDays, completionOf, countRemoved, canonical, copies: carriedCopies(records), movedDays: daysOfMovedItems(records, canonical) };
   const judged = days.map(day => judgeDay(day, context));
   const currentDay = days[days.length - 1], today = judged[judged.length - 1];
   const deadlineInstantMs = planCutoffMs(today.dateKey, revisions, currentDay.timezone);
 
-  let current = 0, best = 0, unknownBefore;
-  for (const day of judged.slice(0, -1)) { current = day.made === true ? current + 1 : 0; best = Math.max(best, current); }
+  // `possible` is the streak if every unknown day had a plan in time.
+  let current = 0, best = 0, possible = 0, bestPossible = 0, unknownBefore;
+  const add = made => {
+    current = made === true ? current + 1 : 0; best = Math.max(best, current);
+    possible = made === false ? 0 : possible + 1; bestPossible = Math.max(bestPossible, possible);
+  };
+  for (const day of judged.slice(0, -1)) add(day.made);
   const stop = judged[judged.length - 2 - current];
   if (stop && stop.made === null) unknownBefore = stop.dateKey;
   const status = today.made === true ? 'maintained' : nowMs < deadlineInstantMs ? 'pending' : today.made === null ? 'unknown' : 'missed';
-  if (status === 'maintained') current++;
-  if (status === 'missed') { current = 0; unknownBefore = undefined; }
-  best = Math.max(best, current);
+  if (status !== 'pending') add(today.made);
+  if (status === 'missed') unknownBefore = undefined;
+  if (status === 'unknown') unknownBefore = today.dateKey;
 
   // The latest date whose day is over: its own next cutoff has passed.
   let through = today.dateKey;
@@ -197,7 +229,7 @@ export function computePlanningNumbers({ nowMs, days, records, revisions = [], o
   return {
     status: 'ready',
     today: { status, deadlineInstantMs },
-    streak: { current, best, ...(unknownBefore ? { unknownBefore } : {}) },
+    streak: { current, best, ...(unknownBefore ? { unknownBefore } : {}), ...(bestPossible > best ? { bestAtLeast: true } : {}) },
     days7: summarize(judged, through, 7),
     days30: summarize(judged, through, 30),
     through,
@@ -210,11 +242,22 @@ const plural = (count, one, many = `${one}s`) => `${count} ${count === 1 ? one :
 
 /** The one sentence every screen uses for the streak. `numbers` is PlanAuthority.planningNumbers() or a partner's `planning`. */
 export function planningStreakText(numbers) {
-  if (!numbers) return '';
+  if (!numbers || numbers.status === 'loading') return '';
   if (numbers.status === 'paused') return 'Planning streak paused';
   const { current, unknownBefore } = numbers.streak;
   if (!current && unknownBefore) return 'Planning streak unknown';
   return `${unknownBefore ? 'At least ' : ''}${current}-day planning streak`;
+}
+
+/** The best streak, when it says more than the current one; else ''. */
+export function planningBestText({ streak }) {
+  return streak.best > streak.current ? `Best ${streak.bestAtLeast ? 'at least ' : ''}${streak.best}` : '';
+}
+
+/** Why the streak count stopped at an unknown day; '' when it did not. `dayName` turns a date into words. */
+export function planningUnknownText({ streak }, dayName = dateKey => dateKey) {
+  if (!streak.unknownBefore) return '';
+  return `${dayName(streak.unknownBefore)}: not known if the plan was made in time. ${streak.current ? 'The streak counts from the day after.' : 'The streak starts again with the next plan made in time.'}`;
 }
 
 /** The lines for one window, or for "nothing to count": { main, percent, notes[] }. */
@@ -232,4 +275,4 @@ export function planningWindowText(window) {
   };
 }
 
-globalThis.PlanningNumbers = Object.freeze({ planningStreakText, planningWindowText, donePercent });
+globalThis.PlanningNumbers = Object.freeze({ planningStreakText, planningBestText, planningUnknownText, planningWindowText, donePercent });

@@ -77,6 +77,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
   // The joined room's identity, independent of whether its ref is reachable right now.
   const getRoomId = typeof deps.getRoomId === 'function' ? deps.getRoomId : () => null;
   const onRemoteChange = typeof deps.onRemoteChange === 'function' ? deps.onRemoteChange : () => {};
+  const onHistoryLoaded = typeof deps.onHistoryLoaded === 'function' ? deps.onHistoryLoaded : () => {};
   // The Brain Dump promotion fence's queue guard (plan-item-origin.js). Injectable
   // so one device's bridge can be bound to that device's own Brain Dump cache.
   const partitionOutbound = typeof deps.partitionOutboundItems === 'function' ? deps.partitionOutboundItems : partitionOutboundItems;
@@ -84,6 +85,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
   const listeners = new Map(); // operationalDayId -> { ref, roomId, token }, for attachDay/detachDay
   let listenerToken = 0;
   let hydratedRoomId = null;
+  let historyRoomId = null; // the room whose whole plan history has been read AND merged here (TASK-107)
 
   function activeRoomId() {
     const roomId = getRoomId();
@@ -256,7 +258,17 @@ export function createOperationalPlanSyncBridge(deps = {}) {
         });
         return true;
       })
-      .catch(() => { if (hydratedRoomId === roomId) hydratedRoomId = null; return false; });
+      .catch(() => { if (hydratedRoomId === roomId) hydratedRoomId = null; return false; })
+      .then(read => {
+        if (read && hydratedRoomId === roomId && roomOwnsCache(roomId)) { historyRoomId = roomId; onHistoryLoaded(); }
+        return read;
+      });
+  }
+
+  /** True once every stored plan of the joined room is in this device's cache. An account without plans gets there too. */
+  function historyLoaded() {
+    const roomId = activeRoomId();
+    return !!roomId && historyRoomId === roomId && roomOwnsCache(roomId);
   }
 
   /** Attaches a live listener for ONE operational day. Unlike the legacy store
@@ -299,6 +311,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
   function detachAll() {
     for (const id of [...listeners.keys()]) detachDay(id);
     hydratedRoomId = null; // the next binding hydrates again
+    historyRoomId = null;
   }
 
   /** ONE authoritative read of a day's remote record (Brain Dump promotion fence:
@@ -333,7 +346,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
     return readFencedValue({ roomRef, store: 'operational', targetKey: toFirebaseSafeKey(operationalDayIdValue), itemId, stillOwned: () => roomOwnsCache(roomId), timeoutMs });
   }
 
-  return { syncDay, pushDay, readRemoteDay, readRemoteFencedItem, attachDay, detachDay, detachAll, hydrateAll, handleRemoteDaySnapshot, handleRemoteFenceSnapshot, repository };
+  return { syncDay, pushDay, readRemoteDay, readRemoteFencedItem, attachDay, detachDay, detachAll, hydrateAll, historyLoaded, handleRemoteDaySnapshot, handleRemoteFenceSnapshot, repository };
 }
 
 // A ready-to-use singleton for the real app (index.html) only — constructing it touches
@@ -343,6 +356,7 @@ export function createOperationalPlanSyncBridge(deps = {}) {
 if (typeof window !== 'undefined') {
   window.OperationalPlanSync = createOperationalPlanSyncBridge({
     getRoomRef: () => (typeof globalThis.getChronaSenseRoomRef === 'function' ? globalThis.getChronaSenseRoomRef() : null),
+    onHistoryLoaded: () => globalThis.planningSourcesChanged?.(),
     getRoomId: appRoomOwner,
     onRemoteChange: () => {
       // An inbound remote plan is an authoritative change like any other: drop

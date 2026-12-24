@@ -63,6 +63,39 @@ test('TASK-107: the settled completion holds through a recheck, moves its versio
   assert.equal(w.sync.settled(target, item), null);
   w.sync.reset();
 });
+test('TASK-107: "checked" waits for the server, starts again after a change, and never comes from a failed or old answer', async () => {
+  const w = setup();
+  assert.equal(w.sync.checked([]), true, 'nothing unfinished: nothing to ask');
+  assert.equal(w.sync.checked([w.entry]), false, 'asked, no answer yet');
+  for (let i = 0; i < 20 && !w.sync.checked([w.entry]); i++) await tick(); // the inspection already running is repeated for the new list
+  assert.equal(w.sync.checked([w.entry]), true);
+  w.listeners.get('taskCompletionResolutions').fn(); // perhaps completed on another device
+  assert.equal(w.sync.checked([w.entry]), false);
+  w.fault(() => { throw new Error('offline'); });
+  await w.sync.refresh(); await tick();
+  assert.equal(w.sync.checked([w.entry]), false, 'a failed check is not an answer');
+  w.fault(null); await w.sync.refresh(); await tick();
+  assert.equal(w.sync.checked([w.entry]), true);
+  w.owner('bob');
+  assert.equal(w.sync.checked([w.entry]), false, 'another account asks for itself');
+  w.sync.reset();
+});
+test('TASK-107: a failed check is repeated by itself, and an account change stops that', async t => {
+  const w = setup(); await ready(w);
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const flush = async () => { for (let i = 0; i < 200; i++) await Promise.resolve(); await new Promise(resolve => setImmediate(resolve)); };
+  w.fault(() => { throw new Error('offline'); });
+  await w.sync.refresh();
+  const calls = () => w.calls.length; let start = calls();
+  t.mock.timers.tick(29_000); await flush(); assert.equal(calls(), start);
+  t.mock.timers.tick(1_000); await flush(); assert.equal(calls(), start + 1);
+  t.mock.timers.tick(30_000); await flush(); assert.equal(calls(), start + 1, 'slower the second time');
+  w.fault(null); t.mock.timers.tick(30_000); await flush(); assert.equal(calls(), start + 2);
+  assert.equal(w.sync.checked([w.entry]), true);
+  w.fault(() => { throw new Error('offline'); }); await w.sync.refresh(); start = calls();
+  w.owner('bob'); t.mock.timers.tick(700_000); await flush();
+  assert.equal(calls(), start);
+});
 test('duplicate click shares one dispatched operation', async () => {
   const w = setup(); await ready(w);
   const result = await Promise.all([w.sync.complete(w.entry, '2026-10-15', 'Etc/UTC'), w.sync.complete(w.entry, '2026-10-15', 'Etc/UTC')]);

@@ -1,10 +1,10 @@
 // planning-numbers.test.js — TASK-107 (DECISIONS #76): the planning streak and the done counts, from existing records only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computePlanningNumbers, donePercent, handMadeItemTime, planCutoffMs, planningStreakText, planningWindowText } from './planning-numbers.js';
+import { computePlanningNumbers, COUNT_TASKS_REMOVED_BEFORE_CUTOFF, donePercent, handMadeItemTime, planCutoffMs, planningBestText, planningStreakText, planningUnknownText, planningWindowText } from './planning-numbers.js';
 import { proposeDeadlineRevision } from './plan-by-deadline-model.js';
 import { resolveCivilBoundary, operationalDayId } from './personal-day-boundary-model.js';
-import { buildPartnerViewProjection, partnerViewSignature, validatePartnerViewProjection } from './partner-view-model.js';
+import { buildPartnerViewProjection, partnerPlanningSignature, partnerViewSignature, sharedUpdateKeepingPlanning, validatePartnerViewProjection } from './partner-view-model.js';
 import { createPlanAuthority } from './plan-authority.js';
 import { createPlanByDeadlineRepository } from './plan-by-deadline-repository.js';
 import './household-my-day-model.js';
@@ -62,14 +62,55 @@ test('making a plan: 11:59 counts, 12:00 does not — by hand, by AI and by conf
     for (const record of [
       day([hand(at(D, time))]),
       day([ai()], { createdAt: at(D, time) }),
-      { items: [{ id: 'x1', task: 'x' }], preparation: prepared(D, at(D, time), { ids: ['x1'] }) },
+      { items: [], preparation: prepared(D, at(D, time), { routines: ['r1'] }) },
     ]) {
       const result = run({ [D]: record });
       assert.equal(result.streak.best, kept, `${time} ${JSON.stringify(record).slice(0, 60)}`);
-      assert.equal(result.days7.planned, kept);
-      assert.equal(result.days7.added, 1 - kept, 'a task added after the cutoff is shown separately');
+      const tasks = record.items.length;
+      assert.equal(result.days7.planned, kept * tasks);
+      assert.equal(result.days7.added, (1 - kept) * tasks, 'a task added after the cutoff is shown separately');
     }
   }
+});
+
+test('a day whose planning time cannot be proven stays unknown, also when it was confirmed after the cutoff', () => {
+  // First store and personal day: AI tasks keep no time and the record keeps none either. Confirming at 14:00 proves only 14:00.
+  const early = '2026-12-12', before = '2026-12-13';
+  const tasks = [ai(done(at(D, '18:00'))), ai()];
+  const plans = first => ({ [early]: { items: [hand(at(early, '09:00'))] }, [before]: { items: [hand(at(before, '09:00'))] },
+    [D]: { items: tasks, ...(first ? { preparation: prepared(D, at(D, first), { ids: tasks.map(item => item.id) }) } : {}) },
+    [NEXT]: { items: [hand(at(NEXT, '09:00'))] } });
+  for (const first of [null, '14:00', '12:00']) {
+    const result = run(plans(first), { store: 'legacy', now: at('2026-12-16', '11:00') });
+    assert.deepEqual(result.streak, { current: 1, best: 2, unknownBefore: D, bestAtLeast: true }, String(first));
+    assert.deepEqual(counts(result.days7), { planned: 2, done: 0, late: 0, added: 0, addedDone: 0, unknownDays: 1 }, 'left out and named, nothing "added"');
+    assert.equal(planningStreakText(result), 'At least 1-day planning streak');
+    assert.equal(planningBestText(result), 'Best at least 2');
+    assert.equal(planningUnknownText(result), `${D}: not known if the plan was made in time. The streak counts from the day after.`);
+  }
+  const proven = run(plans('11:59'), { store: 'legacy', now: at('2026-12-16', '11:00') });
+  assert.deepEqual(proven.streak, { current: 4, best: 4 });
+  assert.equal(planningUnknownText(proven), '');
+  assert.equal(planningBestText(proven), '');
+
+  const id = operationalDayId({ boundaryStartDate: D, boundaryRevisionId: 'rev-1', timezone: MANILA }), task = ai();
+  const personal = computePlanningNumbers({ nowMs: at('2026-12-16', '13:00'), records: {}, days: [
+    { store: 'operational', id, dateKey: D, startMs: at(D, '05:00'), timezone: MANILA, record: { items: [task], preparation: { ...prepared(D, at(D, '14:00'), { ids: [task.id] }), targetOperationalDayId: id } } },
+    { store: 'operational', id: 'later', dateKey: '2026-12-16', startMs: at('2026-12-16', '05:00'), timezone: MANILA, record: null }] });
+  assert.equal(personal.days7.unknownDays, 1);
+  assert.equal(personal.days7.added, 0);
+});
+
+test('today unknown after the cutoff is unknown at once, not first tomorrow; a known miss still ends the streak', () => {
+  const past = { '2026-12-13': { items: [hand(at('2026-12-13', '09:00'))] } };
+  const state = (now, items) => run({ ...past, [D]: { items } }, { store: 'legacy', now });
+  assert.equal(planningStreakText(state(at(D, '11:00'), [ai()])), '1-day planning streak');
+  const afternoon = state(at(D, '13:00'), [ai()]);
+  assert.equal(afternoon.today.status, 'unknown');
+  assert.equal(planningStreakText(afternoon), 'Planning streak unknown');
+  assert.equal(planningStreakText(state(at(NEXT, '08:00'), [ai()])), 'Planning streak unknown');
+  assert.equal(planningUnknownText(afternoon), `${D}: not known if the plan was made in time. The streak starts again with the next plan made in time.`);
+  assert.equal(planningStreakText(state(at(D, '13:00'), [hand(at(D, '12:30'))])), '0-day planning streak');
 });
 
 test('finishing: 11:59 the next day is done, 12:00 is done late', () => {
@@ -95,6 +136,14 @@ test('removed tasks still count as planned; a removed late addition is not shown
     { planned: 3, done: 1, late: 0, added: 0, addedDone: 0, unknownDays: 0 });
 });
 
+test('OPEN OWNER QUESTION: a task removed before the cutoff counts as planned, and one value changes that', () => {
+  assert.equal(COUNT_TASKS_REMOVED_BEFORE_CUTOFF, true);
+  const removed = (item, when) => ({ ...item, deleted: true, updatedAt: at(D, when) });
+  const record = day([ai(), removed(hand(at(D, '09:00')), '10:00'), removed(ai(), '11:59'), removed(hand(at(D, '09:00')), '12:00'), removed(ai(), '20:00')]);
+  assert.equal(one(record).planned, 5, 'today: all of them');
+  assert.equal(one(record, { countRemoved: false }).planned, 3, 'the other answer: only the two removed before noon go');
+});
+
 const relocation = (from, to, updatedAt, sequence = 1) => ({ schemaVersion: 1, sequence, fromDayId: cal(from), toDayId: cal(to), updatedBy: 'a', updatedAt });
 
 test('a moved task counts only on its new day, by the time it was moved there', () => {
@@ -106,6 +155,27 @@ test('a moved task counts only on its new day, by the time it was moved there', 
   assert.deepEqual(counts(run(moved(at(D, '21:00')), { now }).days7), { planned: 1, done: 1, late: 0, added: 0, addedDone: 0, unknownDays: 0 });
   assert.deepEqual(counts(run(moved(at(NEXT, '14:00')), { now }).days7), { planned: 0, done: 0, late: 0, added: 1, addedDone: 1, unknownDays: 0 });
   assert.equal(run(moved(at(D, '21:00')), { now }).streak.best, 2, 'the plan of the first day was still made in time');
+});
+
+test('moved away and back after the cutoff: the first planning time counts when the records prove that the task started here', () => {
+  const now = at('2026-12-17', '13:00'), THIRD = '2026-12-16';
+  const live = (item, from, when, sequence) => ({ ...item, relocationRevision: relocation(from, D, at(D, when), sequence) });
+  const left = (item, from, to, when, sequence, withMove = true) => ({ ...item, deleted: true, movedToDayId: cal(to), ...(withMove ? { relocationRevision: relocation(from, to, at(D, when), sequence) } : {}) });
+  const result = plans => counts(run(plans, { now }).days7);
+  const planned = { planned: 1, done: 0, late: 0, added: 0, addedDone: 0, unknownDays: 0 }, added = { ...planned, planned: 0, added: 1 };
+  for (const task of [hand(at(D, '09:00')), ai()]) {
+    assert.deepEqual(result({ [D]: day([live(task, NEXT, '14:00', 2)]), [NEXT]: day([left(task, NEXT, D, '14:00', 2)]) }), planned, 'away 13:00, back 14:00');
+    assert.deepEqual(result({ [D]: day([live(task, NEXT, '16:00', 4)]), [NEXT]: day([left(task, NEXT, D, '16:00', 4)]) }), planned, 'twice');
+    // Made on tomorrow's plan and moved to today after the cutoff: added during the day.
+    assert.deepEqual(result({ [D]: day([live(task, NEXT, '14:00', 1)]), [NEXT]: day([left(task, NEXT, D, '14:00', 1)]) }), added);
+    assert.deepEqual(result({ [D]: day([live(task, NEXT, '16:00', 3)]), [NEXT]: day([left(task, NEXT, D, '16:00', 3)]) }), added, 'and back and forth once more');
+    // It started on a third day: that day still has a record of it, with or without the move data.
+    for (const withMove of [true, false]) {
+      assert.deepEqual(result({ [D]: day([live(task, NEXT, '14:00', 2)]), [NEXT]: day([left(task, NEXT, D, '14:00', 2)]), [THIRD]: day([left(task, THIRD, NEXT, '13:00', 1, withMove)], { createdAt: at(D, '10:00') }) }), added);
+    }
+  }
+  const late = hand(at(D, '12:30'));
+  assert.deepEqual(result({ [D]: day([live(late, NEXT, '14:00', 2)]), [NEXT]: day([left(late, NEXT, D, '14:00', 2)]) }), added, 'its first time was after the cutoff too');
 });
 
 test('a carried task counts on its new day only, unless the original was finished', () => {
@@ -172,6 +242,25 @@ test('the person\'s own deadline is the cutoff from then on; earlier days are ne
   assert.equal(strict.streak.best, 1);
   assert.equal(planCutoffMs(D, revisions, MANILA), at(D, '12:00'));
   assert.equal(planCutoffMs(NEXT, revisions, MANILA), at(NEXT, '08:00'));
+});
+
+test('the FIRST saved deadline does not touch a day whose noon has passed, nor the end of the day before it', () => {
+  // Nothing planned for the 15th by noon. The task of the 14th is finished at 12:30 on the 15th. At 13:05 the first deadline, 20:00, is saved.
+  const saved = time => proposeDeadlineRevision([], { id: 'r1', deadlineTime: time, timezone: MANILA }, at(NEXT, '13:05')).revisions;
+  const plans = { [D]: day([hand(at(D, '09:00'), done(at(NEXT, '12:30')))]), [NEXT]: day([hand(at(NEXT, '13:06'))], { createdAt: at(NEXT, '13:06') }) };
+  const now = at(NEXT, '20:30'), without = run(plans, { now });
+  assert.equal(without.today.status, 'missed');
+  assert.equal(without.days7.late, 1);
+  for (const time of ['20:00', '13:30', '12:00', '08:00']) {
+    const revisions = saved(time), after = run(plans, { now, revisions });
+    assert.deepEqual({ ...after, days7: counts(after.days7) }, { ...without, days7: counts(without.days7) }, time);
+    assert.equal(planCutoffMs(NEXT, revisions, MANILA), at(NEXT, '12:00'));
+    assert.equal(planCutoffMs('2026-12-16', revisions, MANILA), at('2026-12-16', time), 'from the next day on');
+  }
+  // The same steps with a saved 12:00 that is changed to 20:00 give the same answer.
+  const first = proposeDeadlineRevision([], { id: 'r0', deadlineTime: '12:00', timezone: MANILA }, at('2026-12-10', '08:00')).revisions;
+  const changed = proposeDeadlineRevision(first, { id: 'r1', deadlineTime: '20:00', timezone: MANILA }, at(NEXT, '13:05')).revisions;
+  assert.equal(planCutoffMs(NEXT, changed, MANILA), at(NEXT, '12:00'));
 });
 
 test('today: pending before the cutoff, kept once planned, missed after it; it joins the counts at the next noon', () => {
@@ -280,20 +369,25 @@ test('two devices that saved different deadlines: streak and counts are paused, 
 
 // ── what the partner gets ───────────────────────────────────────────────────
 
+const SENT = at('2026-12-16', '14:00');
 const window = (extra = {}) => ({ planned: 20, done: 14, late: 2, added: 3, addedDone: 1, days: 6, unknownDays: 1, ...extra });
-const shareable = (extra = {}) => ({ streak: { current: 5, best: 9 }, days7: window(), days30: window({ planned: 80, done: 50, days: 25 }), through: NEXT, ...extra });
+const shareable = (extra = {}) => ({ streak: { current: 5, best: 9 }, days7: window(), days30: window({ planned: 80, done: 50, days: 25 }), through: NEXT, updatedAt: SENT, ...extra });
 const project = (planning, dailyTasks = []) => buildPartnerViewProjection({ dateKey: '2026-12-16', dailyTasks, planning });
 
 test('partner field: numbers and dates only, only beside a shared list, same signature without a change', () => {
   const app = authorityFor({ uid_a: { [D]: { items: [hand(at(D, '10:00'), done(at(D, '20:00'))), hand(at(D, '10:01'))] } } });
-  const sent = project(app.authority.planningNumbers());
+  const stamped = () => { const numbers = app.authority.planningNumbers(); return { ...numbers, updatedAt: app.clock.now }; };
+  const sent = project(stamped());
   assert.equal(sent.planning.days7.planned, 2);
   assert.ok(!JSON.stringify(sent.planning).includes('SECRET'));
-  assert.ok(!JSON.stringify(sent.planning).includes(String(LATER).slice(0, 6)), 'no clock value');
+  assert.ok(!partnerPlanningSignature(sent.planning).includes(String(LATER).slice(0, 6)), 'the time is not part of what decides a write');
   assert.deepEqual(validatePartnerViewProjection(JSON.parse(JSON.stringify(sent))).planning, sent.planning);
   app.clock.now += 30 * 60_000;
-  assert.equal(partnerViewSignature(project(app.authority.planningNumbers())), partnerViewSignature(sent), 'time alone causes no write');
-  assert.equal(project(app.authority.planningNumbers(), null).planning, undefined);
+  assert.notEqual(project(stamped()).planning.updatedAt, sent.planning.updatedAt);
+  assert.equal(partnerViewSignature(project(stamped())), partnerViewSignature(sent), 'time alone causes no write');
+  assert.equal(partnerPlanningSignature(project(stamped()).planning), partnerPlanningSignature(sent.planning));
+  assert.notEqual(partnerPlanningSignature(shareable()), partnerPlanningSignature(sent.planning));
+  assert.equal(project(stamped(), null).planning, undefined);
   assert.equal(validatePartnerViewProjection({ today: { dateKey: '2026-12-16' }, planning: sent.planning }).planning, undefined, 'without the consent marker nothing is read');
   assert.equal(project({ status: 'paused' }).planning, undefined);
   assert.deepEqual(project(shareable({ note: 'SECRET', days7: window({ title: 'SECRET' }) })).planning, shareable());
@@ -304,9 +398,22 @@ test('malformed or impossible partner numbers are refused whole', () => {
   assert.deepEqual(read(shareable()), shareable());
   const bad = [null, 'x', [], {}, shareable({ streak: { current: 6, best: 5 } }), shareable({ streak: { current: -1, best: 5 } }), shareable({ streak: { current: 1.5, best: 5 } }), shareable({ streak: { current: '5', best: 9 } }),
     shareable({ through: '2026-13-40' }), shareable({ through: '2026-12-17' }), shareable({ through: undefined }), shareable({ streak: { current: 1, best: 1, unknownBefore: 'soon' } }),
+    shareable({ updatedAt: undefined }), shareable({ updatedAt: 0 }), shareable({ updatedAt: '5' }), shareable({ updatedAt: Infinity }), shareable({ streak: { current: 1, best: 1, bestAtLeast: 'yes' } }),
     shareable({ days7: undefined }), shareable({ days7: window({ done: 19 }) }), shareable({ days7: window({ addedDone: 4 }) }), shareable({ days7: window({ days: 7 }) }), shareable({ days7: window({ days: 0 }) }),
     shareable({ days7: window({ planned: 5, done: 1, late: 0 }) }), shareable({ days7: window({ late: undefined }) }), shareable({ days7: window({ planned: Infinity }) }), shareable({ days30: window({ planned: 19, done: 14 }) })];
   for (const value of bad) assert.equal(read(value), undefined, JSON.stringify(value));
+});
+
+test('while the numbers are not known, an update leaves the last good ones and replaces everything else', () => {
+  const planUpdate = { basedOn: 1 }, before = { schemaVersion: 1, publisher: { updatedAt: 1 }, today: { dateKey: NEXT }, tomorrow: {}, planUpdate, partnerView: { ...project(shareable()), previousDay: { dateKey: D } } };
+  const partnerView = project(undefined, [{ id: 'a', title: 'x' }]);
+  const payload = { schemaVersion: 1, publisher: { updatedAt: 2 }, today: { dateKey: '2026-12-16' }, tomorrow: { dateKey: '2026-12-17' }, partnerView };
+  const after = structuredClone(before);
+  for (const [path, value] of Object.entries(sharedUpdateKeepingPlanning(payload))) {
+    const keys = path.split('/'), last = keys.pop(), node = keys.reduce((at, key) => at[key], after);
+    if (value === null) delete node[last]; else node[last] = value;
+  }
+  assert.deepEqual(after, { ...payload, partnerView: { ...partnerView, planning: shareable() } });
 });
 
 test('partner states: hidden when sharing is off, marked when old, never a guess', () => {
@@ -314,7 +421,10 @@ test('partner states: hidden when sharing is off, marked when old, never a guess
   const summary = { publisher: { timezone: MANILA, updatedAt: nowMs - 60_000, displayName: 'Alyssa' } };
   const view = (planning, extra = {}) => validatePartnerViewProjection({ today: { dateKey: '2026-12-16', dailyTasksShared: true, ...extra }, planning });
   const state = input => globalThis.HouseholdMyDayModel.partnerNumbers({ linked: true, readState: 'received', summary, view: view(shareable()), nowMs, ...input });
-  assert.deepEqual(state({}), { state: 'ready', name: 'Alyssa', updatedAt: nowMs - 60_000, old: false, planning: shareable() });
+  assert.deepEqual(state({}), { state: 'ready', name: 'Alyssa', updatedAt: SENT, old: false, planning: shareable() }, 'the time of the numbers, not of the task list beside them');
+  const yesterday = shareable({ updatedAt: at(NEXT, '14:00') });
+  assert.deepEqual(state({ view: view(yesterday) }), { state: 'ready', name: 'Alyssa', updatedAt: yesterday.updatedAt, old: true, planning: yesterday }, 'a fresh task list does not make old numbers look fresh');
+  assert.equal(state({ view: view(shareable({ updatedAt: nowMs + 3_600_000 })) }).state, 'error');
   assert.equal(state({ nowMs: nowMs + 24 * 3_600_000 }).old, true);
   assert.deepEqual(state({ view: view(shareable(), { dailyTasksShared: false }) }), { state: 'not-shared', name: 'Alyssa' });
   assert.deepEqual(state({ view: view({ streak: 'x' }) }), { state: 'none', name: 'Alyssa' });
