@@ -52,7 +52,7 @@ function shipped(name) {
 }
 const stopCode = ['function accountingClockEntryEnd(', 'function accountingClockFloor(',
   'async function ordinaryCaptureSettles(', 'function ordinaryPressTarget(', 'async function captureOrdinaryTimer(', 'function longTimerGate(']
-  .map(shipped).join('\n') + '\n' + html.match(/^const LONG_TIMER_LIMIT_MS = .*$/m)[0]; // TASK-103: the shipped gate and limit
+  .map(shipped).join('\n') + '\n' + html.match(/^const LONG_TIMER_(LIMIT_MS|STOP_WAITS) = .*$/gm).join('\n'); // TASK-103: the shipped gate and limit
 
 async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = false } = {}) {
   const identity = { owner: 'a', device: 'pc' };
@@ -125,4 +125,45 @@ test('Stop flags settlement behind the ping or an overlapping confirmed entry', 
     const [command] = await waitingStop(options);
     assert.equal(command.conflict, 'ordinary-clock-behind');
   }
+});
+
+// TASK-106 (103-2): the 4-hour question is asked by name (LONG_TIMER_CHANGES), so a new command that logs the running block
+// would save it unasked. Every command name the app stages must be decided here: asked, or listed with the reason it is not.
+const LONG_TIMER_NOT_ASKED = {
+  // A window is cut out of the session: its callers ask themselves (checked below).
+  'common-log': 'window', 'quick-retro-log': 'window', 'retro-log': 'window', 'same-as-last-log': 'window',
+  // Confirmed entries only; the running block is not logged.
+  'activity-cleanup': 'entries', 'clear-selected-entries': 'entries', 'delete-entry': 'entries', repairDataDoctorDuplicates: 'entries',
+  repairDataDoctorFlaggedEntries: 'entries', repairDataDoctorMetadata: 'entries', 'retro-bulk-category': 'entries', 'retro-edit': 'entries',
+  'sleep-log': 'entries', undo: 'entries',
+  // The timer changes hands or is dropped; nothing is logged.
+  'reset-timer': 'no entry', 'takeover-timer': 'no entry',
+  // Away and Focus have their own clocks; the ordinary block was logged (and asked about) when they began.
+  'end-away': 'other clock', 'focus-exit': 'other clock', 'focus-skip-break': 'other clock', 'focus-start': 'other clock',
+  'focus-takeover': 'other clock', 'start-sprint': 'other clock'
+};
+const LONG_TIMER_OBSERVATIONS = {
+  'automatic-log': 'PC Time stops at the limit (longTimerHoldsPcTime)', recovery: 'handleRecovery asks past the limit', ping: 'logs nothing',
+  'break-end': 'logs the Break', 'scheduled-log': 'logs a scheduled window', 'focus-learning-finish': 'Focus',
+  'not a plain name: job.name': 'a retained Focus job sent again (focus-mode.js); Focus has its own clock'
+};
+test('every command that is staged is covered by the 4-hour question or listed as not needing it', async () => {
+  const { readdirSync } = await import('node:fs');
+  const asked = new Set([...html.match(/^const LONG_TIMER_CHANGES = new Set\(\[(.*?)\]\)/m)[1].matchAll(/'([^']+)'/g)].map(m => m[1]));
+  const files = readdirSync(new URL('.', import.meta.url)).filter(name => name === 'index.html' || name.endsWith('.js') && !name.includes('.test.'));
+  const app = files.map(name => readFileSync(new URL('./' + name, import.meta.url), 'utf8')).join('\n');
+  const named = call => [...app.matchAll(new RegExp(`(?<!function )\\b${call}\\(\\s*('([^']+)'|[^,)]*)`, 'g'))].map(m => m[2] || `not a plain name: ${m[1]}`);
+  const changes = named('stageAccountingChange').filter(name => name !== 'not a plain name: name'); // its own retry with the answer
+  assert.ok(changes.length > 25);
+  assert.deepEqual([...new Set(changes)].filter(name => !asked.has(name) && !Object.hasOwn(LONG_TIMER_NOT_ASKED, name)), [],
+    'a new command: add it to LONG_TIMER_CHANGES if it logs the running block, otherwise list it here with the reason');
+  assert.deepEqual([...asked, ...Object.keys(LONG_TIMER_NOT_ASKED)].filter(name => !changes.includes(name)), [], 'a listed command is gone');
+  assert.deepEqual([...asked].filter(name => Object.hasOwn(LONG_TIMER_NOT_ASKED, name)), []);
+  assert.deepEqual([...new Set(named('stageAccountingObservation'))].sort(), Object.keys(LONG_TIMER_OBSERVATIONS).sort());
+  // Nothing reaches the coordinator past those two, except the ordinary Start/Stop (asks itself) and the hydrate.
+  assert.equal([...app.matchAll(/\bcoordinator\.submit\(/g)].length, 4);
+  // Every caller that cuts a window out of the session asks first.
+  const cuts = app.split(/\n(?=(?:async )?function )/).filter(part => part.includes('= draftCarveRunningSession('));
+  assert.equal(cuts.length, 4);
+  for (const part of cuts) assert.match(part, /longTimerGate\('window', tsStart\)/);
 });

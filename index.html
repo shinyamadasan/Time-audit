@@ -4781,7 +4781,10 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
     // refuse it rather than apply it to whatever is displayed now.
     // Pin identity now. Stop uses settlement wall time so it follows the completed ping.
     const pressed = ordinaryPressTarget();
-    if (!(await ordinaryCaptureSettles()) || !TimeAckCore.same(pressed, ordinaryPressTarget())) { timeAckBlocks('Changing time'); return false; }
+    if (!(await ordinaryCaptureSettles()) || !TimeAckCore.same(pressed, ordinaryPressTarget())) {
+      const session = kind === 'stop' && longTimerSession(); // TASK-106: past the limit the message says what to do
+      timeAckBlocks('Changing time', session && Date.now() - session.start > LONG_TIMER_LIMIT_MS ? LONG_TIMER_STOP_WAITS : undefined); return false;
+    }
   }
   if (kind === 'stop' && !answer) {
     const asked = longTimerGate('stop-and-log', recovery?.shutdownTs);
@@ -5068,7 +5071,7 @@ function timeAckOpenOperation(owner = roomCode) {
 }
 
 /** Refuses a deliberate accounting command while an Undo is unresolved. Call before any mutation. */
-function timeAckBlocks(label) {
+function timeAckBlocks(label, waits = `${label} waits for your retained accounting operation`) {
   // F1: a transient Undo refusal keeps the Undo button, so the person can retry; nothing is queued.
   const retryUndo = label === 'Undo';
   if (window._accountingLegacyLoadError) {
@@ -5092,7 +5095,7 @@ function timeAckBlocks(label) {
           || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed');
     } catch {}
     if (!readOnly) {
-      if (!retryUndo) showToast(`${label} waits for your retained accounting operation`);
+      if (!retryUndo) showToast(waits);
       else if (inFlight) showToast('Undo did not run: an earlier change is still being confirmed. Nothing was changed — try Undo again', true);
       else showToast('Undo is unavailable until your retained time is resolved. Nothing was changed');
       return true;
@@ -5763,7 +5766,7 @@ function updateRing() {
 
   // Hero: total elapsed on this task
   const _now2 = Date.now();
-  const trackingStart = trackingStartedAt || taskStartTime;
+  const trackingStart = longTimerShownStart();
   const totalElapsedMin = trackingStart ? Math.max(0, Math.floor((_now2 - trackingStart) / 60000)) : 0;
   const elEl = document.getElementById('hero-elapsed');
   const unitEl = document.getElementById('hero-elapsed-unit');
@@ -5873,7 +5876,7 @@ function getHudTrackingFields() {
   if (breakActive || awayActive) return null;
   if (!timerOwnerDeviceId || timerOwnerDeviceId !== syncedDeviceId) return null;
   if (typeof timerStateOwnedByCurrentAccount !== 'function' || !timerStateOwnedByCurrentAccount()) return null;
-  return { title: currentTask, startedAt: trackingStartedAt || taskStartTime };
+  return { title: currentTask, startedAt: longTimerShownStart() };
 }
 
 // Re-projects immediately after a timer transition, so a stop never lingers on the HUD.
@@ -6191,6 +6194,7 @@ async function switchTaskMidBlock() {
   draft.remaining = draft.totalSecs;
   }, { timer: true, at: tsEnd, longTimer: answer });
   if (!accepted) return false;
+  longTimerShowFrom(answer, tsEnd);
   if (dur >= 1 && answer?.end !== null) { getActivityColor(prevTask); showUndoToast(`Logged: ${prevTask} · ${fmtDur(answer ? Math.round((answer.end - tsStart) / 60000) : dur)}`, prevEnergy); }
   setTimeout(() => {
     if (!TimeAckCore.same(source, accountingIdentity())) return;
@@ -6666,6 +6670,7 @@ async function _doQuickSave(activity, energy, details = null) {
   }, { timer: true, at: _now, longTimer: answer });
   if (behind) return clockBehind();
   if (!accepted) { quickLogBusy = false; return false; }
+  longTimerShowFrom(answer, _now);
   invalidateTimerRecovery();
   clearTimeout(snoozeTimer);
   clearTimeout(followupNotifTimer);
@@ -6891,6 +6896,9 @@ const LONG_TIMER_LATER_MS = 30 * 60000;  // "Ask me later" (in memory only: a re
 const LONG_TIMER_PAUSE_MS = 15 * 60000;  // a heartbeat gap worth offering as a time
 const LONG_TIMER_KEY = 'ta3-long-timer'; // per account, this device: { session, yesAt, pauses: [[from, to]] }
 const LONG_TIMER_CHANGED = 'The timer changed, so nothing was saved here. Check it and try again.';
+// TASK-106: a refused Stop past the limit. The prompt stays open with the choice; without a prompt there is no choice yet.
+const LONG_TIMER_WAITS = 'Not saved yet: an earlier change on this device is still waiting to be confirmed. Check your connection, then press the same button again. Your choice stays here and the timer keeps running.';
+const LONG_TIMER_STOP_WAITS = 'Not stopped yet: an earlier change on this device is still waiting to be confirmed. Check your connection, then press Stop again. The timer keeps running.';
 // Staged changes that log the running block. The ordinary and the remote Stop, and the past-block windows, ask themselves.
 const LONG_TIMER_CHANGES = new Set(['stop-and-log', 'switch-task', 'switch-mid-block', 'start-break', 'start-away', 'enter-focus', 'quick-save']);
 const LONG_TIMER_AFTER = { 'stop-and-log': 'The timer stops after you choose.', 'switch-task': 'The new task starts after you choose.',
@@ -6924,6 +6932,17 @@ function longTimerStore(session) {
 function saveLongTimerStore(session, change) {
   _longTimerMemory = { ...longTimerStore(session), owner: session.owner, ...change };
   try { localStorage.setItem(accountLocalKey(LONG_TIMER_KEY, session.owner), JSON.stringify(_longTimerMemory)); } catch {} // full storage: memory is enough until a reload, which asks again
+}
+// TASK-106, display only: after a save with an earlier end the total shown on this device starts where the timer went on. The session
+// and its start stay as they are. An Undo moves the unlogged start back before this point, and then the whole session shows again.
+function longTimerShowFrom(answer, from) {
+  if (answer && !answer.whole && _timerStateOwner) saveLongTimerStore({ owner: _timerStateOwner, session: trackingStartedAt || taskStartTime }, { shownFrom: from });
+}
+function longTimerShownStart() {
+  const session = trackingStartedAt || taskStartTime;
+  if (!session || !_timerStateOwner) return session;
+  const { shownFrom } = longTimerStore({ owner: _timerStateOwner, session });
+  return Number.isFinite(shownFrom) && taskStartTime >= shownFrom ? shownFrom : session;
 }
 function longTimerYes(session, now) {
   const { yesAt } = longTimerStore(session);
@@ -6992,12 +7011,15 @@ function longTimerCheckin(restoring = false) {
   if (running && !pcTime && !(now - (taskStartTime || blockStartTime) > LONG_TIMER_LIMIT_MS)) return false;
   try {
     const session = longTimerSession();
-    if (!session || session.remote || accountingPendingStop()) return false;
+    // TASK-106: also not while a Stop would be refused (a ping waits offline): the answer could not be used. It comes back by itself.
+    if (!session || session.remote || accountingPendingStop() || !ordinaryCaptureAllowed()) return false;
     const since = pcTime ? longTimerPcRun(session.start) : session.start;
     if (!(now - Math.max(since, longTimerYes(session, now)) > LONG_TIMER_LIMIT_MS)) return false;
     if (_longTimerLater?.session === session.session && now < _longTimerLater.until && now >= _longTimerLater.from) return false;
     // One thing at a time: an open dialog or form comes first. Saving from it asks anyway.
     if (document.querySelector('dialog[open],.overlay.open,.review-overlay.open,.quicklog-overlay.open,.focus-overlay.open,.ob-overlay.open')) return false;
+    // TASK-106: these are shown by `display`, not by a class.
+    if (['recovery-overlay', 'sleep-reminder-overlay', 'sleep-setup-overlay'].some(id => document.getElementById(id)?.getClientRects().length > 0)) return false;
     openLongTimerPrompt(session, { checkin: true, kind: 'stop-and-log', through: now, loggedSince: since < session.start ? since : null,
       resolve: answer => answerLongTimerCheckin(session, answer) });
     return true;
@@ -7085,6 +7107,19 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     return true;
   };
   const answer = value => { if (!stale()) close(value); };
+  // TASK-106: a Stop that would be refused keeps this prompt and the chosen end, and says why. A ping still being sent gets the same
+  // short wait as a Stop. `error` is the message line of the step shown; `same` is false when the choice was changed meanwhile.
+  let waiting = false;
+  const answerStop = async (value, error, same = () => true) => {
+    if (kind !== 'stop-and-log' || session.remote || ordinaryCaptureAllowed()) { answer(value); return; }
+    if (waiting) return;
+    waiting = true; error.textContent = '';
+    const settled = _timeAckOnline?.online !== false && await ordinaryCaptureSettles(); // offline it cannot settle
+    waiting = false;
+    if (_longTimerPrompt?.dialog !== dialog || stale() || !error.isConnected || !same()) return;
+    if (settled) { answer(value); return; }
+    error.textContent = LONG_TIMER_WAITS; error.scrollIntoView({ block: 'nearest' });
+  };
   const cancel = () => { if (checkin) answer({ later: true }); else { _longTimerCancelled = true; close(false); } };
   const show = (title, ...parts) => {
     const heading = node('h2', title); heading.id = 'long-timer-title';
@@ -7112,7 +7147,7 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     const logged = longTimerLogged(session, through);
     // Time synced from another device while this is open: show it before anything can be saved over it.
     const listed = entries => JSON.stringify(entries.map(entry => [entry.id, entry.tsStart, entry.ts, entry.activity])), shown = listed(logged);
-    const changed = () => { if (listed(longTimerLogged(session, through)) === shown) return false; askEnd([day.value, time.value]); return true; };
+    const changed = () => { if (listed(longTimerLogged(session, through)) === shown) return false; askEnd([day.value, time.value, exact]); return true; };
     refresh = changed;
     const overlap = end => Math.round(accountingUnionWithin(logged.map(entry => [entry.tsStart, entry.ts]), session.start, end) / 60000);
     const total = overlap(through);
@@ -7127,7 +7162,8 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     const blocked = session.remote && total > 0;
     const whole = button('It is right as it is', blocked ? 'Not possible from this device, because time in it is already logged. Choose an earlier end, or take over the timer first.'
       : `Save until ${when(through)} · ${long(session.start, through)}${total ? ` · overlaps ${fmtDur(total)} already logged` : ''}`,
-    () => { if (!changed()) answer({ end: through, start: session.start, whole: true }); });
+    () => { if (!changed()) answerStop({ end: through, start: session.start, whole: true }, wholeError); });
+    const wholeError = node('p', '', 'routine-error'); wholeError.setAttribute('role', 'alert');
     whole.disabled = blocked;
 
     const field = node('fieldset'), fields = node('div', '', 'routine-fields'), days = [];
@@ -7143,7 +7179,9 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     dayLabel.append(day); timeLabel.append(time); fields.append(dayLabel, timeLabel);
     const preview = node('p'), error = node('p', '', 'routine-error'), save = button('Save until this time', '', submit);
     preview.setAttribute('aria-live', 'polite'); error.id = 'long-timer-error'; error.setAttribute('role', 'alert');
-    const chosen = () => (day.value && time.value ? tzParseTime(day.value, time.value) : null);
+    // TASK-106: "Use <time>" keeps its exact moment. When clocks go back the same day and time come twice.
+    let exact = filled?.[2] ?? null;
+    const chosen = () => exact ?? (day.value && time.value ? tzParseTime(day.value, time.value) : null);
     const problem = end => {
       if (end === null) return days.length > 1 ? 'Choose the day and the time it ended.' : 'Choose the time it ended.';
       if (end < session.start + 60000) return `That is not after ${when(session.start)}, where the unsaved time starts.`;
@@ -7160,26 +7198,29 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     function submit() {
       const end = chosen(), wrong = problem(end);
       if (wrong) { error.textContent = wrong; time.setAttribute('aria-invalid', 'true'); (day.value ? time : day).focus(); return; }
-      if (!changed()) answer({ end, start: session.start, whole: false });
+      if (!changed()) answerStop({ end, start: session.start, whole: false }, error, () => chosen() === end);
     }
     time.setAttribute('aria-describedby', 'long-timer-error');
     if (filled) { [day.value, time.value] = filled; update(); }
-    day.onchange = update; time.oninput = update;
+    day.onchange = time.oninput = () => { exact = null; update(); };
     field.append(node('legend', 'It ended at'), ...longTimerPauses(session, through).map(([from]) =>
       button(`Use ${when(from)}`, 'ChronaSense stopped running here then: closed, asleep or paused in the background.', () => {
-        day.value = dayOf(from); time.value = tzHHMM(from); update(); save.focus();
+        day.value = dayOf(from); time.value = tzHHMM(from); exact = from; update(); save.focus();
       })), fields, preview, error, save);
     show(`When did “${session.task}” end?`,
       node('p', `Unsaved since ${when(session.start)}: ${long(session.start, through)}. ${LONG_TIMER_AFTER[kind]}`),
-      list, whole, field,
+      // TASK-106 (103-6): PC Time saves by itself, so an end before this point is a change of that entry.
+      loggedSince ? node('p', `Time until ${when(session.start)} is already saved. If it ended before then, edit that entry to correct it.`) : null,
+      list, whole, wholeError, field,
       button('Save nothing', 'None of this time is logged.', askNothing, 'ghost'),
       button(checkin ? 'Cancel and ask me later' : 'Cancel', 'The timer keeps running. Nothing is saved.', cancel, 'ghost'));
   }
 
   function askNothing() {
     refresh = null;
+    const error = node('p', '', 'routine-error'); error.setAttribute('role', 'alert');
     show('Save nothing?', node('p', `${long(session.start, through)} of “${session.task}” since ${when(session.start)} will not be logged. ${LONG_TIMER_AFTER[kind]}`),
-      button('Yes, save nothing', '', () => answer({ end: null, start: session.start, whole: false }), 'danger'), button('Go back', '', () => askEnd()));
+      error, button('Yes, save nothing', '', () => answerStop({ end: null, start: session.start, whole: false }, error), 'danger'), button('Go back', '', () => askEnd()));
   }
 
   _longTimerPrompt = { dialog, checkin, close };
@@ -7657,6 +7698,7 @@ async function saveRetroEntry() {
         rememberWindowUndo('retro log', [firstEntry, secondEntry], cut, draft, at);
       }, { timer: !!plan, at: now });
       if (!accepted) return false;
+      longTimerShowFrom(answer, tsEnd);
       getActivityColor(activity); learnWastePattern(activity, retroEnergy);
       closeModal('retro-overlay');
       const dur1 = Math.round((midnight - tsStart) / 60000);
@@ -7673,6 +7715,7 @@ async function saveRetroEntry() {
         rememberWindowUndo('retro log', [entry], cut, draft, at);
       }, { timer: !!plan, at: now });
       if (!accepted) return false;
+      longTimerShowFrom(answer, tsEnd);
       getActivityColor(activity); learnWastePattern(activity, retroEnergy);
       closeModal('retro-overlay');
       showUndoToast(`Logged retroactively · ${fmtDur(dur)}${carvedToastText(cut)}`, retroEnergy);
@@ -10955,6 +10998,7 @@ async function quickRetroLog() {
     rememberWindowUndo('retro log', created, cut, draft, at);
   }, { timer: !!plan, at: now });
   if (!accepted) return false;
+  longTimerShowFrom(answer, tsEnd);
   getActivityColor(task); learnWastePattern(task, learnedEng);
   taskInput.value = ''; taskInput.dataset.lastValue = ''; resetRetroBar();
   if (spansMidnight) {
@@ -11026,6 +11070,7 @@ async function quickLogSameAsLast() {
     if (startTimer) draftStartedTimer(draft, activity, null, intervalMin, at);
   }, { timer: startTimer || !!plan, at: now });
   if (!accepted) return false;
+  longTimerShowFrom(answer, tsEnd);
   getActivityColor(activity); learnWastePattern(activity, energy);
   if (startTimer && !await showStartedTimerRuntime(activity)) return false;
   showUndoToast(`Logged · ${activity} · ${fmtDur(dur)}${startTimer ? ' · timer started' : carvedToastText(cut)}`, energy);
@@ -12078,6 +12123,7 @@ async function logCommonActivity(activity, energy, minutes, extra = null) {
     rememberWindowUndo('common log', [entry], cut, draft, tsEnd);
   }, { timer: !!plan, at: tsEnd });
   if (!accepted) return null;
+  longTimerShowFrom(answer, tsEnd);
   getActivityColor(label);
   learnWastePattern(label, energy);
   showUndoToast(`Logged · ${label} · ${fmtDur(durMin)}${carvedToastText(cut)}`, energy);
