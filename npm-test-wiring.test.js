@@ -122,3 +122,14 @@ test('TASK-074: the execution review model is wired everywhere: shared package, 
   assert.ok(pkg.scripts.test.includes('node --test execution-review-model.test.js'), 'runs under npm test');
   assert.doesNotMatch(html, /execution-review-model/, 'the app never loads it (no startup cost)');
 });
+
+test('CI keeps the Gradle log when the Android build fails (TASK-106)', () => {
+  const workflow = readFileSync(path.join(HERE, '.github', 'workflows', 'ci.yml'), 'utf8').replace(/\r/g, '');
+  const steps = workflow.split(/\n {6}- /), build = steps.findIndex(step => step.includes('build-release-artifacts.mjs --gradle-online'));
+  const out = steps[build].match(/--out (\S+)/)[1], upload = steps[build + 1];
+  assert.match(upload, /if: failure\(\)/);
+  assert.match(upload, /uses: actions\/upload-artifact@v4/);
+  assert.ok(upload.includes(`path: ${out}/gradle.log.txt`), 'the file build-release-artifacts.mjs writes');
+  assert.match(upload, /include-hidden-files: true/); // without it nothing under a dot folder is uploaded
+  assert.ok(readFileSync(path.join(HERE, 'scripts', 'build-release-artifacts.mjs'), 'utf8').includes("'gradle.log.txt'"));
+});

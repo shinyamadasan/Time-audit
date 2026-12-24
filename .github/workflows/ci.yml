@@ -83,7 +83,8 @@ env:
   # TASK-094: +1 in accounting-stale-command (MF6 with a check-in ping held ahead of the Stop: Keep server version is
   # refused, nothing is cancelled, and the uncovered time is logged once).
   # TASK-103: 833 -> 891 (58 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
-  MANDATORY_COUNT: 891
+  # TASK-106: 891 -> 905 (14 more cases in tests/accounting-long-timer.spec.js; playwright --list).
+  MANDATORY_COUNT: 905
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -112,7 +113,9 @@ env:
   # TASK-100 round 2: 1177 -> 1180 (a page and an advert frame that reload while the user is away, and waking from sleep).
   # Release 2026-12-24, all five tasks: 1314 (1301 + 13; playwright --list).
   # TASK-105: 1314 -> 1325 (11 cases in the new tests/partner-plan-empty-day.spec.js).
-  WIDER_COUNT: 1325
+  # TASK-106: 1314 -> 1329 (14 in tests/focus-my-day-controls.spec.js, one in tests/learning-finish.spec.js; playwright --list).
+  # TASK-105 and TASK-106 combined: 1340 (1314 + 11 + 15; playwright --list).
+  WIDER_COUNT: 1340
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -227,8 +230,10 @@ env:
   # Release 2026-12-24 (combined): recomputed on the merged tree with the release builder (D:/t/pins.mjs). Rules unchanged.
   # TASK-105 (2d59e5a): partner-view-model.js, partner-plan-update-model.js, household-my-day-model.js, household-my-day.js, index.html
   # (+ ?v= 20261224-task105), root and www/. Was web 474420ed..., bundle ccb93323... (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: 225284ba45a606e559debef94f7e1ee2bb7810912b6eae030b1bb2115d8513d3
-  RELEASE_BUNDLE_TREE: 373e29e63d01e1bec3808d94d5fcf82ac080613f461a17d9d063f80098fdb6dc
+  # TASK-106 (7b24622): index.html, focus-mode.js, learning-finish-ui.js (+ ?v= 20261224-task106), root and www/. Was web 474420ed..., bundle
+  # ccb93323... at 3f0160b (D:/t/pins.mjs). Rules unchanged.
+  RELEASE_WEB_TREE: ca1e1c3aeab6c05d63ac525eb545de395046883cef957fa190d0f457dfd9644e
+  RELEASE_BUNDLE_TREE: f8fa5b2f6556577be84f030ca0d0007acae7c3f00d553ec601534560284f0532
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
@@ -362,6 +367,16 @@ jobs:
         run: npx cap add android
       - name: Build the web and debug APK release bytes
         run: node scripts/build-release-artifacts.mjs --gradle-online --out .release-artifacts/ci
+      # TASK-106: the build's own error is only in this file. A folder that starts with a dot counts as hidden.
+      - name: Keep the Gradle log of a failed build
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-log-attempt-${{ github.run_attempt }}
+          path: .release-artifacts/ci/gradle.log.txt
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: ignore
       - name: Release bytes equal the reviewed candidate
         run: |
           node -e '

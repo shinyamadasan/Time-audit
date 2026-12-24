@@ -5650,7 +5650,7 @@ constraints:
   - Gate `approved`, owner merge.
 
 ### TASK-105 - An empty new day does not erase the partner's plan from the night before
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-105 (owner approved 2026-12-24 UTC). Building is approved; merge and Function deploy are not.
 priority: P1
@@ -5672,7 +5672,7 @@ approach (confirm before building; report a better one instead of widening scope
   The app and the Function each add it as a separate, clearly named optional field. The viewer uses it only when today's list is empty.
 acceptance:
   - [ ] After the publisher's midnight with an empty new day, each of these keeps the kept plan: app open, reload, reconnect, a
-        logged-time change, an AI edit, and ticking off yesterday's task by AI (the row then shows Done).
+        logged-time change, an AI edit, and ticking off yesterday's task in the app (the row then shows Done; AI cannot change a day that has ended).
   - [ ] The first new-day task, from the app or AI, replaces it at once. The day being empty again before noon brings it back.
   - [ ] Only the immediately previous day, only until noon in the publisher's timezone. It is never `ready` and never reads as today's.
         The wording stays true when the publisher has opened the app and planned nothing.
@@ -5752,6 +5752,86 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   Built in round 2 (CHANGELOG.md "TASK-100 round 2"); ticks are the builder's, not an approval.
   Then an independent recheck. Gate after that: `approved`, owner merge.
   Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
+### TASK-106 - Small known bugs from the reviews of TASK-100 to 103
+status: done
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-106 (owner decision 2026-12-24 UTC: after the release only bug fixes; known small bugs may be fixed and reviewed, then held).
+priority: P2
+depends-on: TASK-100, 101, 102, 103 on main
+context:
+  Every item is a nit from an approved review in REVIEW.md (entries TASK-100 round 2, TASK-101 round 2, TASK-102 round 3, TASK-103). Read
+  the entry before each fix; it has the file, line and reproduction. Line numbers have moved since.
+files:
+  index.html; focus-mode.js; learning-finish-ui.js; browser-extension/background.js; www/ copies; tests; .github/workflows/ci.yml;
+  CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (status).
+acceptance (ticks are the builder's, for the reviewer to check; the last one stays open here, its result is in the evidence file):
+  - [x] 103-1: offline with a ping waiting, the long-timer check-in does not reopen by itself while a Stop would be refused.
+  - [x] 103-2: a test fails when a command that logs the running block is not covered by the 4-hour question.
+  - [x] 103-3: the check-in never opens over the recovery prompt, the sleep reminder or the sleep setup; it opens when they close.
+  - [x] 103-5: when clocks go back, "Use <time>" saves the exact moment it offers, not the first of the two equal clock times.
+  - [x] 103-6: in PC Time, "No, it ended earlier" says that the time already saved is corrected by editing the entry.
+  - [x] 103 display: after a quick log or past block with an earlier end, the main timer total no longer shows the whole old span.
+  - [x] 102-1: Escapes in the moment before the sheet reopens never reach the page behind it.
+  - [x] 101-1: the Break clock is visible without scrolling at 568x320, with Skip break, Hide and Exit still clear of the notice.
+  - [x] 101-2: the short "Accounting retained" message does not cover the notice's buttons in a regular Focus run.
+  - [x] 101-4: no sideways scroll at 320 px.
+  - [x] 100-1: an idle-state answer that does not come within a few seconds counts as "not there" and cannot stop the queue.
+  - [x] 103-7 (added 2026-12-24 with the build order): with a ping waiting offline, a refused Stop past 4 h keeps the chosen end and says what to do;
+        the "offline: the chosen end" case is steady and no weaker.
+  - [x] 101-5 (added): when Focus ends elsewhere while the reflection sheet is open, the focused task button comes into view, for keyboard users only.
+  - [x] 101-6 (added): the learning cases that measure the Break close the reflection sheet first.
+  - [x] Focus music (added): when no music file loads, Focus pauses before it looks again.
+  - [x] CI keeps the Gradle log when the Android build fails.
+  - [ ] Each fix has a test that fails before it; npm test; pins and counts; hosted CI 16/16; screenshots for the visible ones.
+constraints:
+  - Fixes only: no new option, wording beyond the items above, or refactoring. An item that needs a larger change is left out and reported.
+  - Timer state, entry schema, sync and Hard Rules 4 to 9 keep their behaviour. Extension sending stays off. No rules, Function or Worker change.
+  - Gate `approved`, held for the owner.
+
+### TASK-107 - Planning streak and action percentage for both people
+status: todo
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-107 (owner 2026-12-24 05:03 UTC: "i want to know our planning streak and also our action percentage. Meaning how many percent do we
+  action on what we plan"). The one exception to "bug fixes only". Build after TASK-105 and TASK-106 are done; then HOLD.
+priority: P2
+depends-on: TASK-105, TASK-106, and the owner's answers below
+context (checked in the code at 3f0160b):
+  - A streak exists (planningStreak, PlanAuthority.streak, and a deadline variant), shown in My Day for the signed-in person only.
+  - It counts a day only when its plan was confirmed in the app BEFORE that calendar date (`preparation.firstPreparedAt`).
+    Both people plan at 05:00-11:00 before sleeping, for that same date, so by this rule their planning is "late"
+    and earns nothing, unless that person set a personal day boundary or a planning deadline (not checked in their accounts).
+  - Plans made with AI (plan_create) write tasks but never `preparation`. So a day planned only with AI counts as not planned.
+    A person who plans by AI every day therefore has no streak today. A percentage built on `preparation` would miss that person too.
+    Owner rule (2026-12-24): "The planning streak should still count even if the ai plans the day." Past AI-planned days count too when the
+    stored creation time proves when the plan was made; this is worked out when shown, and stored data is never rewritten.
+  - classifyOneOffActual gives done, done early, removed, worked on or not done, but only against a confirmed preparation.
+  - Nothing about the streak or results is shared with the partner.
+objective:
+  Each person sees, for both people: the planning streak, and how much of what was planned got done, over the last 7 and 30 days.
+confirmed definition (owner, relayed by the Orchestrator chat 2026-12-24, "Yes go ahead"):
+  - Action percentage = tasks done / tasks planned before the day started, for the last 7 and 30 days, for each person.
+  - Tasks added during the day are shown separately. Removed tasks still count as planned.
+suggested, NOT confirmed:
+  - The counts stand next to the percentage, for example "14 of 20". Days without a plan, Open Days and today are left out.
+  - Unknown data shows as unknown, never 0%.
+questions for the owner (answer all at once; the recommendation is first):
+  1. When does "the day" start for planning? AI and app plans count the same (decided). (a) At noon: a plan made by noon counts, because you both plan
+     05:00-11:00 before sleeping. (b) At midnight: most of your planning would then count as late.
+  2. Which tasks count in the percentage? (a) Every planned task. (b) Only the top priorities.
+  3. Does a planned task done one day late count as done? (a) No, but show it as "done late". (b) Yes.
+  4. A task moved to another day (removed tasks count as planned, decided): (a) counts on its new day only, shown as moved. (b) Also counts against the old day.
+  5. Do routines count? (a) Not in the first version. (b) Yes.
+  6. What does your partner see? (a) Streak, percentage and counts, only while daily task sharing is on. (b) Nothing until each of you turns it on separately.
+acceptance (final after the answers):
+  - [ ] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
+  - [ ] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
+  - [ ] The partner's numbers follow the sharing setting, disappear when it is off, and never contain task text.
+  - [ ] No existing streak, total, plan or entry changes. No new write for logged time.
+  - [ ] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
+constraints:
+  - Derive from existing data first. A new stored or shared field needs a DECISIONS entry. No rules, Function or Worker deploy without separate approval.
+  - Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

@@ -2091,8 +2091,8 @@ Number 71 belongs to TASK-102.
 **Context.** `/shared` holds one app publish. Opening the app after midnight, a reload, a reconnect, a logged-time change or any AI plan command wrote an empty new day over last night's list, so the plan was usually gone before anyone had planned.
 
 **Decision.**
-- **Each publisher sends the previous day's list itself, as `previousDay` ({dateKey, tasks})**: the app in `partnerView`, the Function in `planUpdate`. It is read from the publisher's own plan records, never copied back from `/shared`, so ticks, moves and deletes are right. Fields: id, title, when, done. No progress labels.
-- **Sent only when it can be shown:** daily sharing on, today's list empty, before noon in the publisher's timezone (`keptPreviousDateKey`). This is narrower than sending it beside every list: less private text is stored, and a day with a task never carries it.
+- **Each publisher sends the previous day's list itself, as `previousDay` ({dateKey, tasks})**: the app in `partnerView`, the Function in `planUpdate`. It is read from the publisher's own plan records, never copied back from `/shared`, so ticks, moves and deletes made in the app are right. Fields: id, title, when, done. No progress labels.
+- **Sent only when it can be shown:** daily sharing on, today's list empty, before noon in the publisher's timezone (`keptPreviousDateKey`). This is narrower than sending it beside every list: less private text is stored. After a first task made by AI, the app's older list stays in the shared data, not shown, until the app next publishes.
 - **The source that decides today also decides the previous day.** A plan update that knows yesterday is empty is not overruled by an older app list.
 - **The viewer applies day and noon again on every read** (#73's `notCurrent`), so a field left after noon is harmless. No timer publishes; the next ordinary publish drops it.
 - **"The previous day" is the day that contains yesterday's local noon** (`PlanAuthority.dayForCalendarDate`; `dayAtNoon` in the Function), unless it is still running. So a personal day that starts at 05:00 or at 18:00 gets the right label.
@@ -2103,6 +2103,8 @@ Number 71 belongs to TASK-102.
 2. If yesterday's record alone cannot be read, the Function still refreshes today, without the previous list.
 3. The card says the partner "hasn't shared a plan for Thursday yet", also when a first task was shared and then removed.
 4. After unlinking, nothing is published, so the node keeps its last content, as today's list always has. The rules refuse the former partner's read.
+5. AI cannot tick a task of a day that has ended: the Action API refuses it (409 `PAST_TARGET_IMMUTABLE`), with or without the Function deploy.
+6. Turning daily sharing on in the morning also shares last night's list while the new day is empty.
 
 **Alternatives rejected.**
 - Not publishing an empty new day: logged time and priorities would go stale, and an emptied day could not be told from an unopened app.

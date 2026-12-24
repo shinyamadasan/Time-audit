@@ -704,6 +704,30 @@ test('no room and refused: Escape again and again keeps the text on screen; the 
   await expect(page.locator('#toast'), 'the sheet says it, not a message').not.toContainText('was not recorded');
 });
 
+test('Escapes in the moment before the sheet is back stay out of the page behind it (TASK-106)', async ({ page }) => {
+  await typedWithoutRoom(page);
+  questions(page);
+  await page.evaluate(() => {
+    const el = document.getElementById('learning-finish'); window.__leaked = 0; window.__between = 0;
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') window.__leaked++; });
+    new MutationObserver((_, observer) => {
+      if (el.open) return;
+      observer.disconnect();
+      for (let i = 0; i < 25; i++) { window.__between++; document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); }
+    }).observe(el, { attributes: true, attributeFilter: ['open'] });
+    el.close(); // what the browser does with an Escape it no longer lets a page stop
+  });
+  await expect(sheet(page)).toBeVisible();
+  await expect(proof(page, FIRST)).toHaveValue('Precious text');
+  expect(await page.evaluate(() => [window.__between, window.__leaked])).toEqual([25, 0]);
+  // Closed for good, the page gets its keys back.
+  questions(page, true);
+  await sheet(page).getByRole('button', { name: 'Not now' }).click();
+  await staysClosed(page);
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => window.__leaked)).toBe(1);
+});
+
 for (const [way, leave] of [
   ['Done', page => sheet(page).getByRole('button', { name: /^Done/ }).click()],
   ['Continue', page => sheet(page).getByRole('button', { name: /^Continue/ }).click()],

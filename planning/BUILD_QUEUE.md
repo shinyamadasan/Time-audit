@@ -50,6 +50,14 @@
 - source: TASK-104 review, known limit; approved 2026-12-24 UTC (owner, "yes to both"; build only, no merge or deploy)
 - build: → TASK-105, after TASK-104 is on main
 
+### BQ-106 — Small known bugs from the reviews of TASK-100 to 103
+- source: approved reviews of 2026-12-23; approved 2026-12-24 UTC (owner, bug fixes only after the release; held for merge approval)
+- build: → TASK-106
+
+### BQ-107 — Planning streak and action percentage for both people
+- source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold
+- build: → TASK-107
+
 ### BQ-102 — Finish a learning session: reflection, evidence, Done or Continue (L4a)
 - source: learning plan milestone L4, approved 2026-12-11 (owner). Split: L4a app (this item), L4b Life Ledger event (later, evidence contract). Four defaults await the owner's confirmation before merge.
 - build: → TASK-102

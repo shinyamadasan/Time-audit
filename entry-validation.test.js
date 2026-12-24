@@ -124,7 +124,7 @@ function harness() {
   context.scheduledSlotConfirmedCovered = () => context.autoLogCovered === true;
   for (const name of ['autoTemplateEntryId', 'templateSkippedOnDate', 'templateCoverageDuration', 'templateSlotCovered', 'autoLogDueTemplates', 'applyAutoTemplateEntries', 'accountingClockEntryEnd', 'accountingClockFloor', 'accountingClockBehindAt', 'showAccountingClockBehind', 'endBreak', 'quickRetroLog',
     // TASK-071: the quick-retro window and the running-session cut it now shares with Same as last.
-    'sameAsLastWindow', 'refuseEmptyRetroWindow', 'runningSessionWindow', 'planRunningSessionWindow',
+    'sameAsLastWindow', 'refuseEmptyRetroWindow', 'runningSessionWindow', 'planRunningSessionWindow', 'longTimerShowFrom',
     'draftCarveRunningSession', 'rememberWindowUndo', 'carvedToastText', 'accountingIdleClockFloor',
     // TASK-072 (N3): a reversed window over 16 h is refused.
     'refuseLongRetroCrossing']) {
