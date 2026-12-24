@@ -3735,8 +3735,62 @@ Real phones and their keyboards, Safari, Firefox, a screen reader by ear, a real
 
 **Gate: `approved`**, held for the owner's merge as TASKS.md asks. The should-fix and the nits can go into a later small-fix task. Nothing was pushed, merged or deployed.
 
-## TASK-113 / TASK-112 review, INTERIM notes (2026-12-24, head eb968d7), no verdict yet
-Real Firebase SDK, real rules, emulator, two pages. Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113/p1.txt`.
-1. Worse than main: a plan saved offline, app closed before the signal returns. On main the next review save on that phone sends it; here it never reaches the server or another device (index.html:14526 storeWeekly).
-2. A review save is "held once", but the fields save on blur: the next Tab replaces the other device's text without anyone choosing it (index.html:14512 weeklySaveUnseen). Main does the same without the message.
-3. No worse than main: an old phone writes an older plan over a newer one (limit 1); both offline on the same text (older save that arrives last wins on the server).
+## TASK-113 — back to `codex`, two must-fix · TASK-112 — back to `codex`, one must-fix (2026-12-24, head eb968d7)
+Independent review by one Claude account; the other built it. Own worktree and probes. Two-device checks: real pages of this branch and of live main a5634ee, real Firebase SDK 10.12.2, the real rules, local emulator.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113/` (harness.mjs, p1 to p5 with results, shots/).
+**The New Year names are right, and nothing stored under an old name is rewritten, moved or deleted. All three must-fix items are small.** Live main hides text on those dates but deletes nothing, so there is no reason to skip the fix round.
+
+### TASK-113 must-fix
+1. **A plan saved without signal can stay on that phone for good. Worse than main.** `storeWeekly`, index.html:14526.
+   - Repro (p1 S1): Dec 23, phone offline, type a plan, Save plan, close the app. Open it online. Dec 29: write the weekly review on that phone. Main: the server and the PC get the review and the plan. Here: only the review. The PC never shows
+     the plan and nothing says so; the only copy is on the phone. It can happen in any week, not only at New Year.
+   - Cause: main's review save sent the whole record. Now only a new save of the same part sends it. DECISIONS #78, limit 2 describes the reverse order (review first, then a plan for the same week), which cannot normally happen: a week's plan is written the week before.
+   - Fix: when saving one part, also send the other part if the server has none or an older one. Do not simply re-send at every connect: a device whose clock is ahead would then overwrite newer edits. Correct limit 2.
+2. **The "held once" save of the weekly review does not hold.** `weeklySaveUnseen`, index.html:14512; the three fields save on blur, index.html:763, 767, 771.
+   - Repro (p1 S2): PC and phone show the review. The PC types in "Biggest win". The phone fills "Biggest waste" and saves. PC: Tab gives "Not saved … Save again to replace it". A second Tab saves: "Biggest waste" is now empty on the server, on the phone and in History,
+     although the PC never touched that field. There is no Save button for the review, so leaving the next field counts as "save again". Main loses the same text without the message; the task's own criterion ("a second device loses nothing") is not met.
+   - Same cause in the plan form (p2 T10), after a deliberate second press: A types only in priority 2, B had changed priority 1 to P3; A's second save puts the old P2 back.
+   - Fix: on a hold, take the other device's text into every field not typed in here, so a save changes only typed fields. If both typed in the same field, keep holding until the user changes the text again or chooses. Test it with two Tabs in a row, and in the plan form.
+
+### TASK-112 must-fix
+1. **Hostile text still runs at every normal app start, with My Day on screen.** p4b X1: 11 runs (main: 48). My Day itself is clean, but `renderReflectView` also runs when the account is loaded (storage.js:483), so the hidden Reflect page puts the same text into the page unescaped:
+   yesterday's win, waste, avoid and tomorrow (index.html:14474), top waste name (14195, 14412), top activity (14415), project name (14370). The AI title route described in the CHANGELOG therefore still ends in running code. The builder reported most of these as "outside My Day"; the project list was missed.
+   - Fix: escape these five, and with them the saved snippet in the reflections history (13539) and the preset label in Settings (13258, also drawn at start; a quote in it already breaks out of the field). Test by starting the app with stored data and not opening Reflect.
+
+### The builder's "Known limits", judged
+1. Old phone writes an older plan over a newer one: no worse than main (there the newer plan disappears everywhere). The new device keeps it; server and other devices show the old one. Must-fix 1 would heal it at that device's next save.
+2. See must-fix 1. 3. Clearing text under the right name brings the old-name text back: acceptable, nothing is lost. The saved line then shows the old date, which is a little confusing. 4 and 5: acceptable.
+The sync change is inside the task: "a second device loses nothing" needs it. Part-by-part merging and part-only saves are right and close real losses on main.
+
+### Nits (not blocking)
+- storage.js:752: a plan without `savedAt` is dropped when this device has a record without a plan (p2 T4; main keeps it). The app always wrote `savedAt`, so only damaged data is affected. Take the remote plan when there is no local one.
+- An empty review with a stats line under the old name is not shown when the right name holds only a plan (p2 T11). No text is hidden.
+- Form left open over Sunday midnight: the "held" message would blame another device.
+- At 320 px with 200% text the saved line touches the "Weekly review" title.
+- `#yesterday-promise` is hidden by style.css:1652 (`display:none !important`), on main too. The banner is never seen, yet its text was still run.
+
+### Old bugs, also on main
+- A review form left open over Sunday midnight saves last week's text as this week's review when a field is left (p2 T13).
+- A stale offline phone where a field is only tapped and left writes its old text over newer text (p2 T9). Both offline on the same text: the save that arrives last wins on the server, even if older (p1 S5).
+- An old version's offline plan save can remove a newer review from the server; the new version keeps its own copy (p2 T1).
+- A device whose clock is ahead never shows later edits from other devices (p2 T3).
+
+### Verified
+- **Names:** every day 2020 to 2040 against my own ISO calculation, 7 account timezones (Phoenix, Manila, Auckland, Kiritimati, Lord Howe, Santiago, UTC-12) on 3 device timezones. Only W00/W53 names change, each old name means one week, all labels right.
+  "This week", last and next week around 7 New Years, including Dec 24 to Jan 4 and Dec 29 2025 to Jan 4 2026, at 7 times of day. Every entry falls in exactly one week.
+- **Both names:** different, identical, empty, plan only, review only, malformed records and keys: right week, no page error, stored data byte-identical after viewing.
+- **Two devices:** offline plan and offline review of one week, all version pairs, both reconnect orders: with two new devices both survive. Typing while the other device changes every 80 ms: typed words stay. Idle: no writes. One save is one write and no echo.
+  Sign-out empties the forms; stale save calls are refused; nothing crosses accounts.
+- **Rules:** unchanged; every partial write used here was accepted by the real rules. No field the old version reads is removed.
+- **Wallet:** a redemption under 2026-W53, 2027-W00 or without a week counts once; inputs unchanged. No other user of week names found.
+- **TASK-112 on My Day:** timeline, day bar, suggestions, log, review, edit, switch and recovery windows, hints, yesterday view: no element added, nothing run; ordinary text reads as typed, not double-escaped. Picking and hiding a suggestion and opening a row act on the right item with quotes and backslashes.
+  Partner: the rules give a partner no write to plans, entries or reviews. The AI title is only trimmed and capped at 200 characters.
+- **Failing first:** on main's code 16 of the 17 new browser cases fail; the one that passes is the one the builder named. No existing test was weakened, no known failure added.
+- **Runs:** npm test 3,119 passed, 1 skipped, 0 failed. New specs 17 of 17. device-local-account-isolation and analytics-truth 41 passed, 3 failed, all three already in ci-known-failures.json. ESLint 0 errors.
+  Hosted CI 51596256457 read back: 16/16 on eb968d7. Pins recomputed and equal; counts 1392 and 905; www/ equal; Brain Dump files and token equal main; Hard Rules code untouched.
+- **Looked at:** weekly forms, "another version" card and banner (forced visible) at 320, 390 and 1280 px, 100% and 200% text: readable, no sideways scroll.
+
+### Not verified
+Real accounts and live data, real phones, the installed Android app, Safari, Firefox, screen readers, the AI route through the real Action API (read in code). The full browser suite was not rerun here; that is the CI run.
+
+**Gate after an approved recheck: `approved` for both, held for the owner's merge.** Nothing was pushed, merged or deployed.
