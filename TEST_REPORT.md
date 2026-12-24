@@ -6580,3 +6580,26 @@ looked at: History with two versions at 1000 px and at 360 px (screenshots).
 untested: a real account, real Firebase, a real phone, the installed Android app, Safari and Firefox. The AI route was traced in the code, not run through the
   real Action API.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/
+
+## TASK-113 and TASK-112 round 2 · 2026-12-24 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI-round2.txt), because the run is on this commit.
+npm test: 3,120 tests, 3,119 passed, 1 skipped, 0 failed (run on b244238; the runtime files have not changed since, only specs, records and ci.yml).
+failing first: the final specs against the code of eb968d7: 14 fail (12 in week-names.spec.js, both in start-saved-text.spec.js), and all pass now. The two
+  "newer plan" / "same moment" cases, "neither has a save time" and "nothing is sent without a save" pass on both: they guard against sending too much.
+new or changed:
+  - tests/week-names.spec.js, 27 cases (11 before): plan then review with seven server states (none, older, newer, same moment, missing save times), review then
+    plan, server copy not loaded yet, no save, old-name week; Tab after Tab, a click away, typing while a change arrives, emptying a field here and elsewhere,
+    the plan form with Save pressed three times, two names. One round 1 step changed with the rule: a second Tab no longer replaces the other text.
+  - tests/start-saved-text.spec.js, 2 cases: markup and quotes in every saved text field of 12 stores; start on My Day, then all eight tabs, the Week pages,
+    the reflections list and the Settings lists: nothing runs, no element is added, and each tab does show the text.
+  - tests/my-day-saved-text.spec.js: one case read a field in a second step and failed once in this round when My Day was redrawn in between. It now reads at once.
+two devices with the real Firebase SDK, the real rules and the emulator (the reviewer's harness, round2/devices.mjs and devices.txt, 22 scenarios): offline plan then
+  review, reopened online and offline; several fields saved at once; a newer plan on the server stays; a fast clock sends nothing by connecting; the old-name
+  record arrives unchanged; reverse order; both held cases; the plan form; an old phone's overwrite is put right by the next save; one save is one write.
+  This harness found two faults that the fake server had hidden, in earlier versions of the fix; both are fixed.
+existing: device-local-account-isolation 12 of 12.
+looked at: the held field at 360 px (round2/held-phone-360.png).
+mistake, corrected: a clean-up of temporary probes also removed six existing zz-*.spec.js files in a local commit. The test count showed it; they are restored
+  unchanged from 7643020 (count 1410 = 1392 + 18).
+untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox. Partner page text was only read in the code.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/round2/

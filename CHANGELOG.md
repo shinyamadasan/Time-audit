@@ -8031,3 +8031,27 @@ found outside My Day, not changed (reported): Reflect's daily reflections (`rend
   but its element is not in the page.
 files: index.html, insights.js (+ ?v= 20261224-task113), www/ copies, tests/my-day-saved-text.spec.js. No stored text is changed.
 → status `review`; suggested gate `approved`, as the task says.
+
+## TASK-113 and TASK-112 round 2 · 2026-12-24 · Fixes after the review of eb968d7 (built by Claude)
+base: review commit 7643020 merged into the branch (REVIEW.md and TASKS.md only). main is still a5634ee.
+changed:
+  - TASK-113-1 (storage.js `sendUnsentWeekly`, index.html `storeWeekly`): when the server has confirmed a save of a review or a plan, this device compares the
+    server's copy of that week and also sends the other part if the server has none or an older one. A plan saved without signal before the app was closed
+    now goes out with that week's review, and a review with its plan. Connecting alone sends nothing. An unknown server copy is never taken as empty.
+    An old-name record is only completed, never replaced.
+  - TASK-113-2 (index.html `syncWeeklyForm`, `weeklyFormToSave`): a save changes only fields typed in here; every other field takes in the text saved on
+    another device. A field typed in on both devices is held until its text is changed again, however often Tab or Save is pressed. A message and "not all
+    saved" beside the save time say so, and the other text is in History. Same rule for the plan form. Opening Trends again keeps typed, unsaved words.
+  - TASK-112-1 (index.html, storage.js): the hidden Reflect page, drawn at every start, shows its text escaped: daily reflections, honest summary, top waste,
+    top activity, project list. Also the reflections history snippet and the preset names in Settings. The helper is `tabEsc`, the same as in TASK-109.
+  - The new start-up test found three more places of the same kind, fixed because "0 runs in every tab" needs them: the name of a connected device in Settings
+    (it ran at start), and the entry names in the two lists of the Week tab.
+  - Nit fixed: a plan without a save time is taken from the server when this device has a record without a plan.
+corrects: the round 1 text above said "a save is held once ... and the next save goes through", and DECISIONS #78 limit 2 described only a review followed by
+  a plan. The usual order is the reverse. Both are rewritten in DECISIONS #78.
+left open (nits): an empty review with a stats line under an old name is not shown when the right name holds only a plan; the "another device" message after a
+  form was left open over Sunday midnight; the saved line touches the title at 320 px with 200% text; `#yesterday-promise` is hidden by style.css. Old bugs
+  that are also on main stay as the review lists them.
+files: storage.js, index.html, www/ copies, week-names.test.js, tests/week-names.spec.js, tests/my-day-saved-text.spec.js, tests/start-saved-text.spec.js (new),
+  ci.yml (counts, pins). Tokens unchanged: 20261224-task113 was never shipped.
+→ both tasks `review`; suggested gate `approved`.

@@ -119,7 +119,8 @@ env:
   # TASK-108 on top of TASK-105 and TASK-106: 1364 (1340 + 24; playwright --list).
   # TASK-108 round 2: 1364 -> 1375 (11 more in tests/brain-dump-organised.spec.js).
   # TASK-112 and TASK-113: 1375 -> 1392 (6 in the new tests/my-day-saved-text.spec.js, 11 in the new tests/week-names.spec.js).
-  WIDER_COUNT: 1392
+  # TASK-112 and TASK-113 round 2: 1392 -> 1410 (16 more in tests/week-names.spec.js, 2 in the new tests/start-saved-text.spec.js).
+  WIDER_COUNT: 1410
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -244,8 +245,10 @@ env:
   # Was web 95421c17..., bundle 28e260b5... at f941b5f (D:/t/pins.mjs). Rules unchanged.
   # TASK-113 and TASK-112 (9dc2139): storage.js, focus-wallet.js, insights.js, index.html (+ ?v= 20261224-task113 on the governed group and
   # these three), root and www/. Was web 6079e2d1..., bundle 93817527... at a5634ee (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: 60c34adb0fbf449b8be3c077865b4fa685a21eb79c06378f273a8eba468a2ae5
-  RELEASE_BUNDLE_TREE: 63c5932abc9f24c954d28535b537e1a81222cea52cb00a93c79605db82658c4c
+  # TASK-113 and TASK-112 round 2 (68aba81): storage.js and index.html, root and www/; tokens unchanged (never shipped).
+  # Was web 60c34adb..., bundle 63c5932a... at 9dc2139 (D:/t/pins.mjs). Rules unchanged.
+  RELEASE_WEB_TREE: 06d26fe9819fc67bcee37c4b72e391fe762aa1d99b0dcb4c05af3a9a9960b373
+  RELEASE_BUNDLE_TREE: 546d520f145d0ef2b7199eed7170e542cd82a43413f455d6a66241948a0ddcf7
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
