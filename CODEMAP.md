@@ -39,7 +39,12 @@
   previous day's plan as its own state `previous` ({dateKey, today, items}; Done/Planned rows), never `ready`: `notCurrent()`,
   `dayBefore()`, `hourIn()`, `planRows()`, `validItems()`. `partnerTasks()` names the day (`weekday()`). Only that card reads
   the model. Browser tests: `tests/partner-plan-after-midnight.spec.js` (household env with `meals: false`, runs in hosted CI).
-  The app publisher is unchanged; its `.set()` removes planUpdate. Tests: `partner-plan-update-model.test.js`,
+  TASK-105 (DECISIONS #74): beside an EMPTY current day and before noon each publisher also sends `previousDay` ({dateKey, tasks}):
+  index.html `partnerPreviousDay()` → `PartnerViewModel.buildPartnerViewProjection({previousDay})` (`partnerView.previousDay`);
+  the Function's `previousDayFor()` with `plan-read.js` `dayAtNoon()` → `planUpdate.previousDay`. One send rule: `keptPreviousDateKey()`
+  in `partner-plan-update-model.js`. Viewer: `previousDayOf()` in `HouseholdMyDayModel`. While My Day shows a past day,
+  `household-my-day.js` `refresh()` still updates the hidden partner card. Tests: `tests/partner-plan-empty-day.spec.js` (her real app).
+  The app's `.set()` removes planUpdate. Tests: `partner-plan-update-model.test.js`,
   `functions/test/partner-plan-update.test.js`, `partner-plan-update-emulator.test.js`, household spec TASK-067 case.
 
 ## TASK-074 Execution Review Log (P0) — shared model
@@ -1657,8 +1662,8 @@ Depends on: `running`, localStorage
 ## [Long Timer] (TASK-103, DECISIONS #72)
 Lines: after the `beforeunload` guard, before View Management
 Purpose: Past `LONG_TIMER_LIMIT_MS` (4 h) of unlogged time the ordinary timer asks before it saves. One `<dialog>` with two steps: the check-in ("Are you still working on this?") and the real end.
-Functions: `longTimerSession()`, `longTimerStore()`, `saveLongTimerStore()`, `longTimerYes()`, `rememberLongTimerPause()`, `longTimerPauses()`, `longTimerLogged()`, `longTimerPcRun()`, `longTimerHoldsPcTime()`, `longTimerGate(kind, through)` (null under the limit), `askLongTimerEnd()`, `longTimerCheckin()`, `answerLongTimerCheckin()`, `longTimerBlock()`, `longTimerWritten()`, `applyLongTimerAnswer()`, `openLongTimerPrompt()`
-Variables: `LONG_TIMER_LIMIT_MS`, `LONG_TIMER_CHANGES`, `LONG_TIMER_KEY` (`ta3-long-timer:<room>`, device-local), `_longTimerPrompt`, `_longTimerLater`, `_longTimerCancelled`, `_longTimerMemory`
+Functions: `longTimerSession()`, `longTimerStore()`, `saveLongTimerStore()`, `longTimerYes()`, `rememberLongTimerPause()`, `longTimerPauses()`, `longTimerLogged()`, `longTimerPcRun()`, `longTimerHoldsPcTime()`, `longTimerGate(kind, through)` (null under the limit), `askLongTimerEnd()`, `longTimerCheckin()`, `answerLongTimerCheckin()`, `longTimerBlock()`, `longTimerWritten()`, `applyLongTimerAnswer()`, `longTimerShowFrom()`, `longTimerShownStart()` (display only: the total after a save with an earlier end; read by `updateRing` and `getHudTrackingFields`), `openLongTimerPrompt()`
+Variables: `LONG_TIMER_LIMIT_MS`, `LONG_TIMER_WAITS`, `LONG_TIMER_STOP_WAITS`, `LONG_TIMER_CHANGES`, `LONG_TIMER_KEY` (`ta3-long-timer:<room>`, device-local), `_longTimerPrompt`, `_longTimerLater`, `_longTimerCancelled`, `_longTimerMemory`
 Callers: `stageAccountingChange` (backstop; Away and Focus), `captureOrdinaryTimer` (5th argument `answer`), `stopRemoteSession` + `prepareRemoteStop` (`entryId`, v 2 `discard`), `switchToTask`, `switchTaskMidBlock`, `startBreak`, `_doQuickSave`, the four `planRunningSessionWindow` callers (`draftCarveRunningSession` takes `answer`), `startPCTimeLive`, `writeAccountingHeartbeat`, `showRecoveryModal`, `handleRecovery`, `restoreOrdinaryProvisional`, the `visibilitychange` listener, `stopTimerForCompletedPlanItem`
 Tests: `tests/accounting-long-timer.spec.js` (mandatory; `T103_RUNTIME_REF=<sha>` for red baselines, `T103_SHOTS=<folder>` for screenshots)
 

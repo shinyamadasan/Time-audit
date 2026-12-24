@@ -163,6 +163,14 @@ async function answered(page) {
   return result.v;
 }
 async function asks(page) { await expect(heading(page)).toHaveText(/^When did .* end\?$/); }
+// TASK-106: the page's own ping, held until a test lets it go; offline it then waits in the queue.
+const holdPing = page => page.evaluate(() => { window.__ping = doPing; window.doPing = async () => false; });
+const offline = async page => { await page.evaluate(() => firebase.database().goOffline()); await page.context().setOffline(true); };
+const online = async page => { await page.context().setOffline(false); await page.evaluate(() => firebase.database().goOnline()); };
+async function pingWaits(page) {
+  await page.evaluate(() => { window.doPing = window.__ping; });
+  await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.map(op => op.input.name)), { timeout: 15000 }).toEqual(['ping']);
+}
 async function endAt(page, day, hhmm) {
   const days = dialog(page).getByLabel('Day');
   await days.selectOption({ index: await days.locator('option').first().getAttribute('value') === '' ? day + 1 : day });
@@ -270,8 +278,8 @@ test.describe('TASK-103', () => {
       await untouched(page, world, uid);
     }
     await page.keyboard.press('Escape');
+    await expect(dialog(page)).toHaveCount(0); // at once: past the limit the check-in, which looks every 5 s, may come next
     expect(await answered(page)).toBe(false);
-    await expect(dialog(page)).toHaveCount(0);
     await untouched(page, world, uid);
     await press(page, 'stopAndLog()');
     await btn(page, 'Cancel').click();
@@ -533,8 +541,9 @@ test.describe('TASK-103', () => {
     const uid = 'rosa', world = await emulator.fresh(rules);
     await start(page, world, uid, device);
     await go(page, 30);
-    await page.evaluate(() => firebase.database().goOffline());
-    await page.context().setOffline(true);
+    // The page's own ping is due too and races with the press. Here it is not first; the cases below have it first.
+    await holdPing(page);
+    await offline(page);
     await setNow(page, T0 + 600 * MIN);
     await press(page, 'stopAndLog()');
     await asks(page);
@@ -546,6 +555,132 @@ test.describe('TASK-103', () => {
     await page.evaluate(() => firebase.database().goOnline());
     await expect.poll(async () => { await act(page, 'accountingCoordinator().drain()'); return rows(world, uid); }, { timeout: 30000 }).toEqual([{ a: 'Work', s: 0, e: 180 }]);
     expect((await timerOf(world, uid)).running).toBe(false);
+  });
+
+  // TASK-106 (103-7): a ping captured offline while the prompt is open refuses the Stop. The choice stays, the reason is said.
+  const ANSWERS = [
+    { name: 'the chosen end', choose: page => saveEndAt(page, 0, '15:00'), again: page => btn(page, 'Save until this time').click(), rows: [{ a: 'Work', s: 0, e: 180 }],
+      kept: page => expect(dialog(page).getByLabel('Time')).toHaveValue('15:00') },
+    { name: '"It is right as it is"', choose: page => btn(page, 'It is right as it is').click(), again: page => btn(page, 'It is right as it is').click(), rows: [{ a: 'Work', s: 0, e: 600 }] },
+    { name: '"Save nothing"', choose: async page => { await btn(page, 'Save nothing').click(); await btn(page, 'Yes, save nothing').click(); },
+      again: page => btn(page, 'Yes, save nothing').click(), rows: [] },
+  ];
+  for (const answer of ANSWERS) test(`offline with a ping waiting: ${answer.name} is kept in the prompt and works after reconnecting`, async ({ page }) => {
+    const uid = 'rita', world = await emulator.fresh(rules);
+    await start(page, world, uid, device);
+    await go(page, 30);
+    await holdPing(page);
+    await offline(page);
+    await setNow(page, T0 + 600 * MIN);
+    await press(page, 'stopAndLog()');
+    await asks(page);
+    await pingWaits(page);
+    await answer.choose(page);
+    const refused = dialog(page).getByRole('alert').filter({ hasText: 'Not saved yet: an earlier change on this device is still waiting to be confirmed. Check your connection, then press the same button again.' });
+    await expect(refused).toBeInViewport({ timeout: 15000 });
+    await shot(page, `offline-ping-${answer.rows.length ? answer.rows[0].e : 0}`);
+    await answer.kept?.(page);
+    expect(await page.evaluate(() => [running, taskStartTime, accountingCoordinator().snapshot().queue.map(op => op.input.name)])).toEqual([true, T0, ['ping']]);
+    expect(await rows(world, uid)).toEqual([]);
+    await online(page);
+    await quiet(page);
+    await answer.kept?.(page);
+    await answer.again(page);
+    await answered(page);
+    await expect.poll(async () => (await timerOf(world, uid)).running).toBe(false);
+    expect(await rows(world, uid)).toEqual(answer.rows);
+  });
+
+  test('offline with a ping waiting: the check-in does not open while a Stop would be refused, and opens after reconnecting', async ({ page }) => {
+    const uid = 'rhea', world = await emulator.fresh(rules);
+    await start(page, world, uid, device);
+    await go(page, 30);
+    await holdPing(page);
+    await offline(page);
+    await page.evaluate(() => { window.__later = _longTimerLater = { session: trackingStartedAt || taskStartTime, from: Date.now(), until: Infinity }; }); // not before the ping
+    await setNow(page, T0 + 600 * MIN);
+    await pingWaits(page);
+    await page.evaluate(() => { _longTimerLater = null; });
+    await page.waitForTimeout(6500); // the check-in looks every 5 s
+    await expect(dialog(page)).toHaveCount(0);
+    // A press then says what to do, in words.
+    await press(page, 'stopAndLog()');
+    await expect.poll(() => toasts(page), { timeout: 15000 }).toContain('Not stopped yet: an earlier change on this device is still waiting to be confirmed. Check your connection, then press Stop again. The timer keeps running.');
+    await expect(dialog(page)).toHaveCount(0);
+    await online(page);
+    await expect(heading(page)).toHaveText('Are you still working on this?', { timeout: 30000 });
+    await untouched(page, world, uid);
+  });
+
+  // ── one prompt at a time (TASK-106, 103-3) ──
+  for (const item of [{ id: 'recovery-overlay', open: "document.getElementById('recovery-overlay').style.display = 'flex'", close: 'invalidateTimerRecovery()' },
+    { id: 'sleep-reminder-overlay', open: 'openSleepReminder()', close: 'snoozeSleepReminder()' },
+    { id: 'sleep-setup-overlay', open: 'checkSleepSetup()', close: 'skipSleepSetup()' }]) test(`check-in: waits while ${item.id} is open and opens when it closes`, async ({ page }) => {
+    const uid = 'sue', world = await emulator.fresh(rules);
+    await start(page, world, uid, device);
+    await page.evaluate(expr => { (0, eval)(expr); }, item.open);
+    await expect(page.locator(`#${item.id}`)).toBeVisible();
+    await go(page, 600);
+    await page.waitForTimeout(6000);
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(page.locator(`#${item.id}`)).toBeVisible();
+    await page.evaluate(expr => { (0, eval)(expr); }, item.close);
+    await expect(heading(page)).toHaveText('Are you still working on this?', { timeout: 15000 });
+    await expect(page.locator(`#${item.id}`)).toBeHidden();
+    await untouched(page, world, uid);
+  });
+
+  // ── the total on the main timer (TASK-106) ──
+  for (const item of [{ name: 'quick log', run: "_doQuickSave('Review', 'shallow')", total: '0m', from: 600 }, { name: 'past block', run: RETRO, total: '10m', from: 590 },
+    { name: 'past-block form', run: FORM, total: '10m', from: 590 }, { name: 'common log', run: "logCommonActivity('Call', 'shallow', 10)", total: '0m', from: 600 },
+    { name: 'switch mid-block', run: 'switchTaskMidBlock()', total: '0m', from: 600 }]) test(`${item.name} with an earlier end: the total starts where the timer goes on, also after a reload; Undo shows the whole session again`, async ({ page }) => {
+    const uid = 'tina', world = await emulator.fresh(rules), total = page.locator('#hero-elapsed');
+    await start(page, world, uid, device);
+    await go(page, 600);
+    await expect(total).toHaveText('10h');
+    await press(page, item.run);
+    await asks(page);
+    await saveEndAt(page, 0, '15:00');
+    await answered(page);
+    await expect(total).toHaveText(item.total);
+    // Display only: the session is still the one that started at midday.
+    expect(await timerOf(world, uid)).toMatchObject({ running: true, taskStartTime: T0 + item.from * MIN, trackingStartedAt: T0 });
+    await open(page, world, uid, { now: T0 + 600 * MIN, device });
+    await expect(total).toHaveText(item.total);
+    if (item.name === 'switch mid-block') return; // its Undo does not give the time back to the timer
+    await act(page, 'undoLastAction()');
+    await settle(page);
+    await expect.poll(async () => (await timerOf(world, uid)).taskStartTime).toBe(T0);
+    await expect(total).toHaveText('10h');
+  });
+
+  test('quick log "It is right as it is": the total keeps the whole session', async ({ page }) => {
+    const uid = 'uta', world = await emulator.fresh(rules);
+    await start(page, world, uid, device);
+    await go(page, 600);
+    await press(page, "_doQuickSave('Review', 'shallow')");
+    await btn(page, 'It is right as it is').click();
+    await answered(page);
+    await expect(page.locator('#hero-elapsed')).toHaveText('10h');
+  });
+
+  test('clocks go back: "Use 1:30 AM" for the second 1:30 saves that moment, not the first', async ({ page }) => {
+    const uid = 'vic', world = await emulator.fresh(rules);
+    const second = (Date.parse('2026-11-01T06:30:00Z') - T0) / MIN; // New York: 1:30 AM EST; 1:30 AM EDT was an hour before
+    await start(page, world, uid, device);
+    await page.evaluate(() => { settings.timezone = 'America/New_York'; });
+    for (const minute of [second - 10, second, second + 600]) {
+      await setNow(page, T0 + minute * MIN);
+      await page.evaluate(() => writeAccountingHeartbeat(accountLocalKey('ta3-heartbeat-ts', roomCode)));
+    }
+    await press(page, 'stopAndLog()');
+    await asks(page);
+    const use = btn(page, /^Use Sun, Nov 1, 1:30/);
+    await use.click();
+    await expect(dialog(page).getByLabel('Time')).toHaveValue('01:30');
+    await btn(page, 'Save until this time').click();
+    expect(await answered(page)).toBe(true);
+    await expect.poll(() => rows(world, uid)).toEqual([{ a: 'Work', s: 0, e: second }]);
   });
 
   test('a timer started offline: the check-in and Stop ask, and one entry lands after reconnecting', async ({ page }) => {
@@ -586,6 +721,13 @@ test.describe('TASK-103', () => {
     expect(await ends(241)).toEqual([[0, 240]]);
     await expect(heading(page)).toHaveText('Are you still working on this?', { timeout: 15000 });
     await expect(dialog(page)).toContainText('“PC Time” has been logging by itself since 12:00 PM.');
+    // TASK-106 (103-6): the saved part is not changed here, and the next step says where it is.
+    await btn(page, 'No, it ended earlier').click();
+    await expect(dialog(page)).toContainText('Time until 4:00 PM is already saved. If it ended before then, edit that entry to correct it.');
+    await shot(page, 'pc-time-end');
+    await btn(page, 'Cancel and ask me later').click();
+    await page.evaluate(() => { _longTimerLater = null; });
+    expect(await act(page, 'longTimerCheckin()')).toBe(true);
     expect(await ends(400)).toEqual([[0, 240]]);
     expect((await timerOf(world, uid)).taskStartTime).toBe(T0 + 240 * MIN);
     await btn(page, 'Yes, still working').click();

@@ -50,6 +50,18 @@
 - source: D:/ChronaSenseResearch/DEPLOY_READINESS_FUNCTIONS_WORKER_20261223.md (conditions C3, C5; risks 1–3, 9) · priority: P1 (unblocks the learning tools release) · approved: 2026-12-23 (owner, "queue TASK-099 and keep Execution Review off")
 - build: → TASK-099. Owner decision: Execution Review tools stay off until the owner says otherwise.
 
+### BQ-105 — An empty new day does not erase the partner's plan from the night before
+- source: TASK-104 review, known limit; approved 2026-12-24 UTC (owner, "yes to both"; build only, no merge or deploy)
+- build: → TASK-105, after TASK-104 is on main
+
+### BQ-106 — Small known bugs from the reviews of TASK-100 to 103
+- source: approved reviews of 2026-12-23; approved 2026-12-24 UTC (owner, bug fixes only after the release; held for merge approval)
+- build: → TASK-106
+
+### BQ-107 — Planning streak and action percentage for both people
+- source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold
+- build: → TASK-107
+
 ### BQ-102 — Finish a learning session: reflection, evidence, Done or Continue (L4a)
 - source: learning plan milestone L4, approved 2026-12-11 (owner). Split: L4a app (this item), L4b Life Ledger event (later, evidence contract). Four defaults await the owner's confirmation before merge.
 - build: → TASK-102

@@ -95,6 +95,7 @@ function retryPending() {
 // don't want to micromanage seconds of inactivity — 5 minutes is a conservative AFK/
 // lock/sleep threshold, not a productivity timer.
 const IDLE_THRESHOLD_SECONDS = 300;
+const IDLE_ANSWER_LIMIT_MS = 5000; // Chrome answers within milliseconds; a hung answer must not stop the queue
 // The last moment chrome.idle confirmed (or a fresh sign-in/tab-focus implied) the
 // user was actually active. Session boundaries are capped here, never bridged past it —
 // an unobserved gap (idle, lock, sleep, a long-dead service worker) must not become
@@ -242,8 +243,11 @@ async function closeSessionAtHeartbeat() {
 // event alone is no proof of use: nothing may start or continue a stay, or renew the heartbeat, without this answer.
 // Ask when the event is seen and wait for the answer inside transition(), so events keep their order. It never throws
 // (an error in transition() pauses tracking), and no answer counts as "not there": time is lost then, never invented.
+// An answer that has not come after IDLE_ANSWER_LIMIT_MS counts the same: every later event waits behind it (TASK-106).
 async function userIsActive() {
-  try { return await chrome.idle.queryState(IDLE_THRESHOLD_SECONDS) === 'active'; } catch (e) { return false; }
+  let timer;
+  const noAnswer = new Promise(resolve => { timer = setTimeout(resolve, IDLE_ANSWER_LIMIT_MS); });
+  try { return await Promise.race([chrome.idle.queryState(IDLE_THRESHOLD_SECONDS), noAnswer]) === 'active'; } catch (e) { return false; } finally { clearTimeout(timer); }
 }
 
 // The same rule for a running worker as for a restarted one: a computer that slept while the worker was alive wakes

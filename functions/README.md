@@ -71,7 +71,9 @@ list (id, title, done, when), the account timezone, today's dateKey and `basedOn
 setting and the plan, then one conditional PUT. A concurrent app publish yields 412 and a retry (max 3), so it is never
 overwritten. When the app view already shows the plan (compared as a set keyed by id) or sharing is off, an existing
 planUpdate is REMOVED by the same conditional PUT (a node that held only a planUpdate becomes absent); otherwise nothing
-is written. Ordinary owner token, through the unchanged rules. No linked partner (`uid_<uid>/partnerUid`) means no write.
+is written. While the current day is empty, and only before noon in the account timezone, it also carries the previous
+day's list as `previousDay` (TASK-105, DECISIONS #74), from the same loaded records: no extra read.
+Ordinary owner token, through the unchanged rules. No linked partner (`uid_<uid>/partnerUid`) means no write.
 Cost: the command and its refresh run in one request token scope (`withRequestTokenScope`, AsyncLocalStorage), so the
 ordinary owner token is minted once per plan command (claim-bearing tokens are never cached; read queries unchanged). Plan reads run in one parallel stage. The whole
 refresh has one 2.5 s deadline (`REFRESH_BUDGET_MS`); past it nothing more is written and the outcome `timeout` is

@@ -174,7 +174,7 @@ for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind
   await textSize(page, zoom);
   await begin(page, id, kind === 'regular' ? 'Start Focus' : 'Start session');
   for (const phase of ['work', 'break']) {
-    if (phase === 'break') { await toBreak(page); await expect(button(page, 'Skip break')).toBeVisible(); }
+    if (phase === 'break') { await toBreak(page); if (kind === 'learning') await closeReflection(page); await expect(button(page, 'Skip break')).toBeVisible(); }
     await savingLine(page, false);
     await quiet(page);
     const before = await controls(page);
@@ -637,4 +637,118 @@ test('Plan tomorrow open over Focus while the run ends elsewhere: both close and
   expect(await page.evaluate(() => document.getElementById('desktop-layout').inert)).toBe(false);
   await expect(page.locator('#nav-today')).toBeVisible();
   await page.locator('#nav-today').click();
+});
+
+// ── TASK-106: small faults left by the reviews of TASK-101 ──
+const boxes = page => page.evaluate(() => {
+  const box = el => { const b = el.getBoundingClientRect(); return b.width && b.height ? { name: el.id || el.textContent.trim(), left: b.left, right: b.right, top: b.top, bottom: b.bottom } : null; };
+  const all = selector => [...document.querySelectorAll(selector)].map(box).filter(Boolean), hide = document.getElementById('focus-hide-btn');
+  return { clock: box(document.getElementById('focus-countdown')), controls: [document.getElementById('focus-start-btn'), hide, hide.nextElementSibling].map(box).filter(Boolean),
+    notice: box(document.getElementById('status-dock')), noticeButtons: all('#status-dock button'), toast: box(document.getElementById('toast')) };
+});
+const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+for (const [width, height] of [[568, 320], [740, 360]]) for (const kind of ['regular', 'learning']) test(`${width}x${height}, ${kind} run: the Break clock is in view without scrolling, clear of Skip break, Hide, Exit and the notice`, async ({ page }) => {
+  await openApp(page, { size: { width, height }, sessions: [prepared('s-ready', 1)] });
+  await begin(page, kind === 'regular' ? await addItem(page, 'Laundry') : await learningItem(page), kind === 'regular' ? 'Start Focus' : 'Start session');
+  await toBreak(page);
+  if (kind === 'learning') await closeReflection(page);
+  let hideAt;
+  for (const saving of [false, true]) {
+    await savingLine(page, saving);
+    if (!saving) await quiet(page);
+    await expectControls(page, saving ? 'Break, saving' : 'Break', BREAK);
+    const at = await boxes(page);
+    await shot(page, `clock-${width}x${height}-${kind}${saving ? '-saving' : ''}`);
+    expect(at.controls).toHaveLength(3);
+    expect(at.clock.top).toBeGreaterThanOrEqual(0);
+    for (const other of [...at.controls, at.notice]) expect(overlap(at.clock, other), `the clock and ${other.name}`).toBe(false);
+    expect(overlap(at.controls[0], at.controls[1]) || overlap(at.controls[0], at.controls[2]), 'the controls are clear of each other').toBe(false);
+    expect(at.controls[1].top, 'nothing moves during a save').toBe(hideAt ??= at.controls[1].top);
+  }
+});
+for (const [width, height] of [[360, 640], [1280, 900], [568, 320]]) test(`${width}x${height}, regular run: a short message covers neither the notice and its buttons nor a Focus control or the clock`, async ({ page }) => {
+  await openApp(page, { size: { width, height } });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  for (const phase of ['work', 'break']) {
+    if (phase === 'break') await toBreak(page);
+    for (const saving of [false, true]) {
+      await savingLine(page, saving);
+      if (!saving) await quiet(page);
+      await page.evaluate(() => { // the notice's own buttons (Check now, Try again) stand in its lines
+        if (!document.getElementById('test-action')) [...document.querySelectorAll('#status-dock > *')].find(line => line.getClientRects().length && line.id !== 'test-saving').append(Object.assign(document.createElement('button'), { id: 'test-action', textContent: 'Check now' }));
+        showToast('Accounting retained: inspection-unconfirmed');
+        clearTimeout(_toastTimer); // it stays for the check, also on a slow computer
+      });
+      await page.waitForTimeout(300);
+      await expect(page.locator('#toast')).toHaveClass(/show/);
+      const at = await boxes(page);
+      await shot(page, `message-${width}x${height}-${phase}${saving ? '-saving' : ''}`);
+      expect(at.noticeButtons.length).toBeGreaterThan(0);
+      for (const other of [at.notice, ...at.noticeButtons, ...at.controls, at.clock]) expect(overlap(at.toast, other), `the message and ${other.name}, ${phase}`).toBe(false);
+      expect(at.toast.top).toBeGreaterThanOrEqual(0);
+    }
+  }
+});
+for (const height of [480, 568]) for (const kind of ['regular', 'learning']) test(`320x${height}, ${kind} run: no sideways scroll`, async ({ page }) => {
+  await openApp(page, { size: { width: 320, height }, sessions: [prepared('s-ready', 1)] });
+  await begin(page, kind === 'regular' ? await addItem(page, 'Laundry') : await learningItem(page), kind === 'regular' ? 'Start Focus' : 'Start session');
+  const sideways = async () => {
+    await page.mouse.move(160, 120); await page.mouse.wheel(60, 0); await page.waitForTimeout(250); // what a finger or a trackpad does
+    return page.evaluate(() => [document.getElementById('focus-overlay').scrollLeft, document.documentElement.scrollWidth - innerWidth]);
+  };
+  expect(await sideways(), 'work').toEqual([0, 0]);
+  // The longest clock: a work part of 100 minutes or more.
+  await page.evaluate(() => { globalThis.__clock = document.getElementById('focus-countdown').textContent; document.getElementById('focus-countdown').textContent = '120:00'; });
+  expect(await sideways(), '120:00').toEqual([0, 0]);
+  expect(await page.evaluate(() => { const range = document.createRange(); range.selectNodeContents(document.getElementById('focus-countdown')); const box = range.getBoundingClientRect(); return box.left >= -1 && box.right <= innerWidth + 5; }), 'the clock is whole').toBe(true); // its last letter-spacing is empty
+  await toBreak(page);
+  if (kind === 'learning') await closeReflection(page);
+  expect(await sideways(), 'Break').toEqual([0, 0]);
+  await shot(page, `narrow-${height}-${kind}`);
+});
+for (const how of ['keyboard', 'mouse']) test(`the run ends elsewhere while the reflection sheet is open, closed by ${how}: ${how === 'keyboard' ? 'the task button that gets the keyboard is in view' : 'the page does not move'}`, async ({ page }) => {
+  await openApp(page, { size: PHONE.size, sessions: [prepared('s-ready', 1)] });
+  const id = await learningItem(page);
+  await begin(page, id, 'Start session');
+  await toBreak(page);
+  const sheet = page.locator('dialog.learning-finish[open]');
+  await expect(sheet).toBeVisible();
+  await page.evaluate(() => confirmExitFocus()); await drain(page);
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await page.waitForTimeout(1100);
+  const finish = page.locator('[data-learning-finish]').first(); // the My Day card shows the task too, before the agenda
+  await page.evaluate(() => { const at = document.getElementById('desktop-layout'); at.style.paddingBottom = '3000px'; scrollTo(0, document.documentElement.scrollHeight); });
+  await expect(finish).not.toBeInViewport();
+  let before = -1; // the page scrolls smoothly
+  await expect.poll(async () => { const last = before; before = await page.evaluate(() => scrollY); return before === last; }).toBe(true);
+  if (how === 'keyboard') await page.keyboard.press('Escape'); else await sheet.getByRole('button', { name: 'Not now', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(finish).toBeFocused();
+  await page.waitForTimeout(1100);
+  if (how === 'mouse') { expect(await page.evaluate(() => scrollY)).toBe(before); return; }
+  await expect(finish).toBeFocused();
+  expect(await keyboard(page)).toMatchObject({ on: 'my-day', shown: true, inView: true, clear: true });
+});
+test.describe('without the service worker', () => { // it would fetch the files out of reach of the test
+  test.use({ serviceWorkers: 'block' });
+  test('when no music file loads, Focus looks again after a pause, and not at all once the music is off', async ({ page }) => {
+    await openApp(page);
+    let asked = 0;
+    await page.route(/\.mp3(\?|$)/, route => { asked++; return route.abort(); });
+    await page.evaluate(() => { const real = window.setTimeout; window.__pauses = []; window.setTimeout = (run, ms, ...rest) => (ms === 30000 ? window.__pauses.push(run) : real(run, ms, ...rest)); });
+    await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+    const tracks = await page.evaluate(() => _LOFI_TRACKS.length), pauses = () => page.evaluate(() => window.__pauses.length);
+    await expect.poll(pauses, { timeout: 30000 }).toBe(1);
+    const first = asked;
+    expect(first).toBeLessThanOrEqual(tracks + 1);
+    await page.waitForTimeout(700);
+    expect(asked, 'nothing more during the pause').toBe(first);
+    await page.evaluate(() => { window.__pauses[0](); });
+    await expect.poll(pauses, { message: 'the files are tried again', timeout: 30000 }).toBe(2);
+    const second = asked;
+    expect(second).toBeGreaterThan(first);
+    await page.evaluate(() => { selectFocusMusicOff(); window.__pauses[1](); });
+    await page.waitForTimeout(700);
+    expect([asked, await pauses()]).toEqual([second, 2]);
+  });
 });

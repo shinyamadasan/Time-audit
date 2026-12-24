@@ -6500,3 +6500,39 @@ rendered QA (screenshots looked at by the builder; 84 after, 70 before): 320, 36
 noticed, not changed: `globalThis.syncedDeviceId` is not set, so captures are stamped `unknown-device`, as on main.
 untested: real phones and their keyboards, Android's own text size, screen readers by ear, Safari, Firefox, a real account, production.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task108/ (before, after, sheets, logs)
+
+## TASK-105 · 2026-12-23 · An empty new day keeps last night's plan (tested by Claude, claude1, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local (Windows, 2d59e5a):
+- Fail before, pass after, new tests on the old code (94d3872): browser spec 11 of 11 fail; partner-view-model 2 of 2; the partner-plan-update-model
+  file does not load (missing export); Function 5 of 7 (the other two are guards that hold on both). Now all pass.
+- `npm test` commands: 3,110 tests, 3,109 passed, 1 skipped, 0 failed. Lint 0 errors. www/, functions/shared and rules checks match.
+- Browser spec: the partner's real app, real rules and the real Function code against the emulator, fixed clocks. Open, reload, reconnect, logged-time
+  change, AI edit, AI tick-off (row shows Done), first task by app and by AI, empty again, noon on an untouched page, sharing off, unlinked;
+  dated, calendar and 05:00-boundary plans.
+- Neighbours: partner-plan-after-midnight 12/12; partner-view, its mobile navigation and wife-shared pass; household-my-day with the Meal Prep
+  emulators (not in hosted CI) 21/21; partner-plan-update and nudge-rules emulator tests 16/16.
+- Version mixes, one-off probes: an old viewer with the new fields shows "Nothing planned for their current day", as today, no page error. An old
+  Function beside a new app is harmless.
+UI quick checks and rendered check, PC and 360 px, 100% and 200% text: pass (screenshots looked at by the builder). Existing styles only.
+failures met: pair-accountability F2 timed out once on page load (30 s) with four browser jobs running; then 3 of 3 on the branch and on the base.
+  household-my-day setup timed out once while the Meal Prep emulators started; 21/21 once they were up.
+untested: real phones, real accounts, production data, the deployed Function and its timing, Safari and Firefox, a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task105/BUILD_EVIDENCE.md
+
+## TASK-106 · 2026-12-24 · Small known bugs from the reviews of TASK-100 to 103 (tested by Claude, claude2, the builder)
+hosted: CI run and result, and the full local runs, in the evidence file, because the run is on this commit.
+red before, on the files of 3f0160b:
+- tests/accounting-long-timer.spec.js: 14 of the 15 new or extended cases fail. The one that passes is a control (the total after "It is right as it is").
+- tests/focus-my-day-controls.spec.js: 13 of the 14 new cases fail. The one that passes is a control (after a click the page does not move).
+- tests/learning-finish.spec.js: the new case fails. npm-test-wiring.test.js: the Gradle log test fails.
+- time-truth-idle.test.js: the new test fails with the old background.js. accounting-wall-observation.test.js: the new test fails when a command gets an unlisted name.
+tests changed without weakening: "offline: the chosen end" holds back the page's own ping, which raced with the press (new cases
+  cover the other order, ping first; every check is kept); one Esc/Cancel case checks that the prompt is
+  gone directly after Escape; entry-validation.test.js loads the new `longTimerShowFrom` with the other shipped functions (no assertion changed); the size and zoom cases of a learning run first close the reflection sheet.
+failures met: the Esc/Cancel case failed once in a full run and once in six repeats (3f0160b: 0 of 6). After a cancelled Stop past the limit the check-in may
+  open within 5 seconds, and the case then counted that second prompt. Nothing on main prevents this either, but there it was not seen to fail.
+screenshots looked at by the builder: refused Stop at 180 px and PC Time end step, Break clock at 568x320, short message at 360x640 and 568x320.
+untested: a real phone and its status bar, the Android app, real Chrome with a hung idle answer, a real failed Android build, a screen reader, 200% text on a
+  very low, wide screen (Skip break could then meet Hide).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task106/BUILD_EVIDENCE.md

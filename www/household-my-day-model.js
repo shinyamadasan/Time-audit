@@ -28,8 +28,9 @@
    * say "Done" or "Planned", never a time or progress.
    * TASK-104: from the publisher's midnight until their noon, the immediately previous day's plan is returned as its
    * own state, `previous` ({dateKey, today, items}), never as `ready`: a reader of the current day cannot mistake it.
-   * Any plan for the new day (an empty one too) replaces it. It is derived from the same two records on every read;
-   * nothing is stored.
+   * It is derived from the same two records on every read; nothing is stored.
+   * TASK-105: a new day replaces it only once it has a task. While the new day is empty, its publisher sends the previous
+   * day's list beside it (`previousDay`); the source that decides today also decides that list, so an older one never returns.
    */
   function partner({linked, readState, summary, view, update, nowMs}) {
     if (!linked) return fail('not-linked');
@@ -37,6 +38,10 @@
     if (readState === 'denied') return fail('unavailable');
     const planned = fromPlanUpdate(update, summary, nowMs);
     if (planned && planned.dateKey === planned.today) {
+      // An app publish beside it that does not share the list keeps nothing (fails closed, as for TASK-104).
+      const quiet = object(view) && object(view.today) && view.today.dailyTasksShared !== true;
+      const kept = planned.items.length || quiet ? null : previousDayOf(planned, planned.previousDay, nowMs);
+      if (kept) return kept;
       return {state:'ready', source:planned.source, name:planned.name, updatedAt:planned.updatedAt, items:planRows(planned.items)};
     }
     if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) {
@@ -57,6 +62,9 @@
     if (view.today.dailyTasksShared !== true) return {state:'not-shared', name};
     const items = Array.isArray(view.today.dailyTasks) ? view.today.dailyTasks : [];
     if (!validItems(items)) return fail('error');
+    const kept = items.length ? null
+      : previousDayOf({today, timezone:tz, name, updatedAt:summary.publisher.updatedAt}, view.previousDay, nowMs);
+    if (kept) return kept;
     return {state:'ready', name, updatedAt:summary.publisher.updatedAt,
       items:items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.statusLabel || (item.done ? 'Done' : 'Not started')}))};
   }
@@ -83,6 +91,13 @@
     return {state:'previous', ...(source ? {source} : {}), dateKey, today, name, updatedAt, items:planRows(list)};
   }
 
+  /** TASK-105: beside an EMPTY current day, the previous day's plan its publisher sent, while it is still kept; else null. */
+  function previousDayOf(plan, previousDay, nowMs) {
+    if (!object(previousDay) || !Array.isArray(previousDay.tasks) || !previousDay.tasks.length) return null;
+    const kept = notCurrent({...plan, dateKey:previousDay.dateKey, items:previousDay.tasks}, nowMs);
+    return kept.state === 'previous' ? kept : null;
+  }
+
   /** The plan update, when it is usable beside this app publish, with the day it describes and the publisher's today. */
   function fromPlanUpdate(update, summary, nowMs) {
     const PU = globalThis.PartnerPlanUpdateModel;
@@ -96,7 +111,8 @@
     const items = Array.isArray(update.tasks) ? update.tasks : [];
     if (!validItems(items)) return null;
     const name = summaryUpdatedAt !== null && text(summary.publisher.displayName, 80) ? summary.publisher.displayName : null;
-    return {source:'plan-update', dateKey:update.dateKey, today, timezone:update.timezone, name, updatedAt:update.updatedAt, items};
+    return {source:'plan-update', dateKey:update.dateKey, today, timezone:update.timezone, name, updatedAt:update.updatedAt, items,
+      previousDay:update.previousDay};
   }
 
   function quantityLabel(p) {

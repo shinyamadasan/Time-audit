@@ -8,7 +8,7 @@ import './household-my-day-model.js';
 import { buildSharedPayload, validateSharedPayload } from './shared-accountability-model.js';
 import { buildPartnerViewProjection, validatePartnerViewProjection } from './partner-view-model.js';
 import { foldFencedItems } from './plan-item-origin.js';
-import { buildPartnerPlanUpdate, isPlanUpdateCurrent, partnerViewAlreadyShows, planUpdateDateKey, samePlanUpdateContent,
+import { buildPartnerPlanUpdate, isPlanUpdateCurrent, keptPreviousDateKey, partnerViewAlreadyShows, planUpdateDateKey, samePlanUpdateContent,
   validatePartnerPlanUpdate, MAX_PLAN_UPDATE_TASKS } from './partner-plan-update-model.js';
 
 const M = globalThis.HouseholdMyDayModel;
@@ -343,4 +343,154 @@ test('TASK-104: broken previous-day rows are refused, never partly shown', () =>
   assert.deepEqual(card(node), { state: 'error' });
   node.summary.publisher.timezone = 'Not/AZone';
   assert.deepEqual(card(node), { state: 'error' });
+});
+
+// ── TASK-105: an EMPTY new day does not erase the previous day's plan. Each publisher sends that list beside its empty
+//    today (`previousDay`); the viewer uses the one from the source that decides today. ──
+const NOON = at('2026-12-07T04:00:00Z'); // 12:00 on 2026-12-07 in Manila
+const previousDay = { dateKey: YESTERDAY, items: yesterdayTasks };
+/** An empty new day, from each source. */
+const EMPTY_DAY = {
+  'app publish': ({ previous = previousDay, today = [], updatedAt = NOW_MS - 1000 } = {}) => {
+    const raw = JSON.parse(JSON.stringify({
+      ...buildSharedPayload({ displayName: 'Alyssa', timezone: ZONE, dateKey: TODAY, updatedAt, todayItems: [] }),
+      partnerView: buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks: today, previousDay: previous }),
+    }));
+    return { raw, summary: validateSharedPayload(raw), view: validatePartnerViewProjection(raw.partnerView), update: null };
+  },
+  'plan update': ({ previous = previousDay, today = [], updatedAt = NOW_MS - 1000 } = {}) =>
+    appNode({ dateKey: YESTERDAY, updatedAt: LATE, dailyTasks: yesterdayTasks,
+      planUpdate: build({ updatedAt, basedOn: LATE, items: today, previousDay: previous }) }),
+};
+
+for (const [source, emptyDay] of Object.entries(EMPTY_DAY)) {
+  test(`TASK-105 ${source}: an empty new day keeps the previous day's plan, labelled, never as today`, () => {
+    const view = card(emptyDay());
+    assert.deepEqual([view.state, view.dateKey, view.today, view.name, view.updatedAt], ['previous', YESTERDAY, TODAY, 'Alyssa', NOW_MS - 1000]);
+    assert.deepEqual(view.items.map(i => `${i.title}|${i.when}|${i.done}|${i.status}`),
+      ['Pick up groceries|17:00|false|Planned', 'Book the vet||true|Done', 'Read a chapter||false|Planned']);
+    assert.equal(view.source, source === 'plan update' ? 'plan-update' : undefined);
+  });
+
+  test(`TASK-105 ${source}: one new-day task replaces it, and none of the previous list is even sent`, () => {
+    const node = emptyDay({ today: [{ id: 'n', title: 'New', done: false }] });
+    const view = card(node);
+    assert.deepEqual([view.state, view.items.map(i => i.title)], ['ready', ['New']]);
+    assert.ok(!JSON.stringify(node.raw.planUpdate ?? node.raw.partnerView).includes('Book the vet'));
+  });
+
+  test(`TASK-105 ${source}: from noon, or a day later, a field that is still there is harmless without a new publish`, () => {
+    const node = emptyDay();
+    assert.equal(card(node, { nowMs: NOON - 1 }).state, 'previous', '11:59');
+    const noon = card(node, { nowMs: NOON });
+    assert.deepEqual([noon.state, noon.items], ['ready', []], '12:00: her empty day, as before');
+    const nextDay = card(node, { nowMs: at('2026-12-07T17:00:00Z') });
+    assert.deepEqual([nextDay.state, nextDay.dateKey, nextDay.items], ['previous', TODAY, []], 'only the immediately previous day, which was empty');
+  });
+
+  test(`TASK-105 ${source}: only yesterday's date is accepted; no list, an empty list or a broken one is an empty day`, () => {
+    for (const previous of [{ ...previousDay, dateKey: '2026-12-05' }, { ...previousDay, dateKey: TODAY }, { ...previousDay, dateKey: 'yesterday' },
+      { dateKey: YESTERDAY, items: [] }, { dateKey: YESTERDAY }, {}, null, 'x']) {
+      const view = card(emptyDay({ previous }));
+      assert.deepEqual([view.state, view.items], ['ready', []], JSON.stringify(previous));
+    }
+  });
+
+  test(`TASK-105 ${source}: the previous list carries id, title, when and done, nothing more`, () => {
+    const node = emptyDay({ previous: { dateKey: YESTERDAY, note: 'secret', items: [
+      { id: 'a', title: 'Pick up groceries', when: '17:00', done: false, statusLabel: 'In progress', durationMinutes: 30, note: 'secret' }, { id: 'a', title: 'dup' }, null] } });
+    const sent = (node.raw.planUpdate ?? node.raw.partnerView).previousDay;
+    assert.deepEqual(sent, { dateKey: YESTERDAY, tasks: [{ id: 'a', title: 'Pick up groceries', done: false, when: '17:00' }] });
+  });
+}
+
+test('TASK-105: before noon in the publisher\'s zone the previous date may be kept; from noon none (DST days included)', () => {
+  assert.equal(keptPreviousDateKey(at('2026-12-06T16:00:00Z'), ZONE), YESTERDAY);
+  assert.equal(keptPreviousDateKey(NOON - 1, ZONE), YESTERDAY);
+  assert.equal(keptPreviousDateKey(NOON, ZONE), null);
+  assert.equal(keptPreviousDateKey(at('2026-12-06T15:59:59Z'), ZONE), null, '23:59');
+  // New York: noon is 11 h after midnight on 2027-03-14 and 13 h after it on 2026-11-01.
+  assert.deepEqual(['2027-03-14T15:59:00Z', '2027-03-14T16:00:00Z', '2026-11-01T16:59:00Z', '2026-11-01T17:00:00Z'].map(t => keptPreviousDateKey(at(t), 'America/New_York')),
+    ['2027-03-13', null, '2026-10-31', null]);
+  assert.equal(keptPreviousDateKey(at('2027-03-15T04:30:00Z'), 'America/New_York'), '2027-03-14', '24 h earlier is still 03-13');
+  assert.equal(keptPreviousDateKey(at('2027-01-01T01:00:00Z'), 'Europe/London'), '2026-12-31');
+  assert.equal(keptPreviousDateKey(NOW_MS, 'Not/AZone'), null);
+});
+
+test('TASK-105: the publisher and the viewer end the kept plan at the same instant, in every zone tried', () => {
+  for (const timezone of ['Asia/Manila', 'America/New_York', 'America/Santiago', 'Asia/Kathmandu', 'Pacific/Kiritimati', 'Europe/London']) {
+    for (let now = at('2026-10-30T00:07:00Z'); now < at('2026-11-03T00:00:00Z'); now += 41 * 60_000) {
+      const today = planUpdateDateKey(now, timezone);
+      const dayBefore = new Date(Date.parse(today) - 86_400_000).toISOString().slice(0, 10);
+      // TASK-104's own rule, seen from outside: a plan published for the day before is `previous` exactly while it is kept.
+      const viewer = card(appNode({ dateKey: dayBefore, timezone, updatedAt: now - 1000, dailyTasks: yesterdayTasks }), { nowMs: now }).state;
+      assert.equal(viewer === 'previous', keptPreviousDateKey(now, timezone) === dayBefore, `${timezone} ${new Date(now).toISOString()}`);
+    }
+  }
+});
+
+test('TASK-105: a plan update built from noon on carries no previous list', () => {
+  assert.equal(build({ updatedAt: NOON, items: [], previousDay }).previousDay, undefined);
+  assert.ok(build({ updatedAt: NOON - 1, items: [], previousDay }).previousDay);
+});
+
+test('TASK-105: the source that decides today also decides the previous day', () => {
+  const app = EMPTY_DAY['app publish']();
+  const withUpdate = previous => ({ ...app, update: wire(build({ updatedAt: NOW_MS - 500, basedOn: NOW_MS - 1000, items: [], previousDay: previous })) });
+  // Yesterday's task ticked off by AI after her app published: the row says Done.
+  const ticked = card(withUpdate({ dateKey: YESTERDAY, items: yesterdayTasks.map(t => ({ ...t, done: true })) }));
+  assert.deepEqual([ticked.state, ticked.source, ticked.items.map(i => i.status)], ['previous', 'plan-update', ['Done', 'Done', 'Done']]);
+  // Every one of yesterday's tasks deleted by AI: the app's older list never brings them back.
+  const emptied = card(withUpdate({ dateKey: YESTERDAY, items: [] }));
+  assert.deepEqual([emptied.state, emptied.items], ['ready', []]);
+});
+
+test('TASK-105: sharing off keeps nothing, whichever source carries a previous list', () => {
+  assert.equal(build({ items: [], dailyTasksShared: false, previousDay }), null);
+  for (const dailyTasks of [undefined, null]) {
+    assert.equal(buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks, previousDay }).previousDay, undefined);
+  }
+  // Forged: a list without the consent marker is stripped on the viewer.
+  const forged = EMPTY_DAY['app publish']().raw; delete forged.partnerView.today.dailyTasksShared;
+  assert.equal(validatePartnerViewProjection(forged.partnerView).previousDay, undefined);
+  // An app publish that says "not sharing" beside a plan update with a previous list: fails closed.
+  const quiet = card(appNode({ dateKey: TODAY, updatedAt: LATE, dailyTasks: null, planUpdate: build({ basedOn: LATE, items: [], previousDay }) }));
+  assert.deepEqual([quiet.state, quiet.items], ['ready', []]);
+});
+
+test('TASK-105: old viewers and old publishers: the field is unknown to one and absent from the other, never an error', () => {
+  // The release before this one: its validators and card, from git, on nodes that carry the new field.
+  const strip = view => { const { previousDay: _new, ...rest } = view; return rest; };
+  const node = EMPTY_DAY['app publish']();
+  const old = card({ ...node, view: strip(node.view) });
+  assert.deepEqual([old.state, old.items], ['ready', []], 'an older viewer shows what it shows today');
+  assert.deepEqual(validateSharedPayload(node.raw), validateSharedPayload({ ...node.raw, partnerView: undefined }));
+  // An older publisher sends no field: its empty day reads as an empty day, as before.
+  assert.equal(card(appNode({ dateKey: TODAY, updatedAt: NOW_MS - 1000, dailyTasks: [] })).state, 'ready');
+});
+
+test('TASK-105 server dedupe: a different previous list is a change; the same one, or none to send, is not', () => {
+  const update = (items, today = []) => build({ basedOn: LATE, items: today, previousDay: items && { dateKey: YESTERDAY, items } });
+  const app = previous => JSON.parse(JSON.stringify(buildPartnerViewProjection({ dateKey: TODAY, priorities: [], dailyTasks: [], previousDay: previous })));
+  const done = yesterdayTasks.map(t => ({ ...t, done: true }));
+  assert.equal(partnerViewAlreadyShows(update(yesterdayTasks), app(previousDay)), true);
+  assert.equal(partnerViewAlreadyShows(update([...yesterdayTasks].reverse()), app(previousDay)), true, 'as a set, like today');
+  assert.equal(partnerViewAlreadyShows(update(done), app(previousDay)), false);
+  assert.equal(partnerViewAlreadyShows(update([]), app(previousDay)), false, 'the app still shows tasks that are gone');
+  assert.equal(partnerViewAlreadyShows(update(yesterdayTasks), app(undefined)), false, 'an older app sent none');
+  assert.equal(partnerViewAlreadyShows(update([]), app(undefined)), true);
+  assert.equal(partnerViewAlreadyShows(update(undefined), app(previousDay)), true, 'from noon the leftover is harmless: no write for it');
+  assert.equal(samePlanUpdateContent(wire(update(yesterdayTasks)), wire(update(yesterdayTasks))), true);
+  assert.equal(samePlanUpdateContent(wire(update(yesterdayTasks)), wire(update(done))), false);
+  assert.equal(samePlanUpdateContent(wire(update(yesterdayTasks)), wire(update(undefined))), false, 'from noon an older plan update loses its list');
+});
+
+test('TASK-105 validators: a malformed previous list is dropped alone; today is still read', () => {
+  const update = JSON.parse(JSON.stringify(build({ items: [], previousDay })));
+  for (const bad of [null, 'x', [], {}, { dateKey: '2026-12-6', tasks: [] }, { dateKey: YESTERDAY, tasks: { a: 1 } }]) {
+    const clean = validatePartnerPlanUpdate({ ...update, previousDay: bad });
+    assert.deepEqual([clean.previousDay, clean.tasks], [undefined, []], JSON.stringify(bad));
+    const view = { ...EMPTY_DAY['app publish']().raw.partnerView, previousDay: bad };
+    assert.equal(validatePartnerViewProjection(view).previousDay, undefined, JSON.stringify(bad));
+  }
 });

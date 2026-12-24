@@ -7920,3 +7920,48 @@ existing tests changed (selectors and wording; each still checks the same behavi
   - personal-day-boundary-web-runtime.test.js: the new version token; the old one joins the list of previous ones.
 tests: see TEST_REPORT.md "TASK-108". Nothing deployed or merged.
 → status `review`; gate `approved` (held for the owner's merge).
+
+## TASK-105 · 2026-12-23 · An empty new day keeps last night's plan on the partner card (built by Claude, claude1)
+base: 94d3872 (main 3f0160b plus the task entry).
+rule changed (owner decision, DECISIONS #74, supersedes that part of #73): an EMPTY new-day plan no longer replaces the kept plan.
+changed:
+  - New optional field `previousDay` {dateKey, tasks: id, title, done, when}: in the app's partnerView and in the Function's planUpdate. Each
+    publisher reads it from its own plan records, never back from `/shared`.
+  - Sent only while daily sharing is on, today's list is EMPTY and it is before noon in the publisher's timezone. This is less than the approach
+    in the task ("beside today's"): the viewer would never use it beside a list with tasks.
+  - index.html: partnerPreviousDay(); partner-plan-update-model.js now loads before partner-view-model.js; ?v= 20261224-task105 on four files.
+  - partner-view-model.js, partner-plan-update-model.js (+ functions/shared mirror): build, validate and compare the field.
+  - household-my-day-model.js: the source that decides today also decides the previous list; day and noon are checked again on every read.
+  - functions/src/partner-plan-update.js: adds the list from the records already loaded, no extra database read. functions/src/plan-read.js (not in
+    the task's file list): dayAtNoon(), so that the Function picks the same previous day as the app with a personal-day boundary.
+  - household-my-day.js: the hidden partner card is emptied after sign-out or withdrawn sharing (TASK-104 review nit 1).
+  - Tests: new tests/partner-plan-empty-day.spec.js (11) and unit cases. ci.yml: WIDER_COUNT 1314 -> 1325, web and bundle pins.
+    No existing assertion changed: a node without the new field still reads as an empty day.
+unchanged: storage.js, rules, Worker, CSS, entries, plans, timer state, other cards.
+needs a Function deploy (separate approval): the AI cases only. The app cases work with the web release alone.
+known limit: if yesterday's record cannot be read, the Function writes the empty new day without the list, and the kept plan is lost.
+tests: see TEST_REPORT.md "TASK-105". Nothing merged or deployed; no production data or real account.
+→ status `review`; suggested gate `approved`.
+
+## TASK-106 · 2026-12-24 · Small known bugs from the reviews of TASK-100 to 103 (built by Claude, claude2)
+base: 56445db on main 3f0160b.
+logged time (index.html, Long Timer):
+  - 103-7: past 4 h, a Stop on this device that would be refused keeps the prompt and the chosen end, and says what to do. A ping still being sent gets
+    the same short wait as an ordinary Stop. The same for "It is right as it is" and "Yes, save nothing".
+  - 103-1, 103-3: the check-in does not open while a Stop would be refused, nor over the recovery prompt, the sleep reminder or the sleep setup.
+  - 103-5: "Use <time>" keeps its exact moment until the day or time is edited (clocks going back).
+  - 103-6: in PC Time the end step says until when time is already saved, and to edit that entry if it ended before then.
+  - 103-2: a unit test finds every staged accounting command and requires it to be under the 4-hour question or on a short list of exceptions.
+  - 103 display: after a save with an earlier end, the total on this device starts where the timer went on. Device-local and display only: the session,
+    its start, entries and sync are unchanged. Undo shows the whole session again.
+other:
+  - 102-1, 101-5 (learning-finish-ui.js): keys stay in the sheet in the moment before it reopens; a button that gets the keyboard back is scrolled into view
+    only when the browser shows a keyboard focus ring.
+  - 100-1 (browser-extension/background.js): an idle answer that takes more than 5 seconds counts as "not there". Manifest version unchanged (1.2).
+  - 101-1, 101-2, 101-4 (index.html styles): on very low, wide screens Skip break stands beside Hide and Exit; in a regular run the short message stands at
+    the top; no sideways scroll, and a smaller clock below 360 px.
+  - Focus music (focus-mode.js): after every file failed once in a row, one new try after 30 seconds, not without end.
+  - ci.yml: a failed Android build keeps gradle.log.txt for 14 days. Counts 905 and 1329, web and bundle pins. `?v=` 20261224-task106.
+unchanged: at or under 4 hours; entry schema, sync, pending-writes.js, extension sending, rules, Functions, Worker.
+tests: see TEST_REPORT.md "TASK-106". Nothing merged or deployed.
+→ status `review`; suggested gate `approved` (timer state).

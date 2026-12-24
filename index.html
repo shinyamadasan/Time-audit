@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261223-task102">
+<meta name="pdb-release" content="20261224-task106">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -163,7 +163,7 @@
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261223-task102">
+<link rel="stylesheet" href="learning-ui.css?v=20261224-task106">
 <link rel="stylesheet" href="household-my-day.css?v=20261207-task065-m2r">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
@@ -1606,6 +1606,19 @@ body:has(#focus-overlay.open) :is(#desktop-layout, .nav, .review-overlay:not(.op
 .focus-overlay:not(.has-learning) > :has(> #focus-hide-btn)::before { content: ''; position: absolute; inset: -8px 0 0; background: var(--bg); z-index: -1; }
 .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) + :has(> #focus-hide-btn)::before { top: calc(-46px - 1.34em); font-size: 15px; }
 body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16px + var(--safe-bottom)) !important; }
+/* TASK-106. The short message stands at the top, not over the notice's buttons, nor over Skip break, Hide and Exit above them. */
+body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-top) + 8px); bottom: auto; }
+/* Neither the clock, as wide as its digits, nor the full-width Hide/Exit bar of a learning run makes the screen scroll sideways. */
+.focus-overlay { overflow-x: hidden; }
+@media (max-width: 359px) { .focus-overlay:not(.has-learning) > #focus-countdown { font-size: 88px; } }
+/* A screen this low has no room for two rows of controls: Skip break stands beside Hide and Exit, so the clock above them stays in view. */
+@media (max-height: 380px) and (min-width: 30em) {
+  .focus-overlay:not(.has-learning) { gap: 4px; padding-top: 4px; --focus-actions: calc(16px + 3em); }
+  .focus-overlay:not(.has-learning) > #focus-start-btn { bottom: 0; }
+  .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) { align-self: flex-start; }
+  .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) + :has(> #focus-hide-btn) { justify-content: flex-end; align-items: center; min-height: 45px; margin-top: -49px !important; }
+  .focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) + :has(> #focus-hide-btn)::before { top: -4px; }
+}
 </style>
 <div class="focus-overlay" id="focus-overlay" tabindex="-1" aria-label="Focus">
   <div class="focus-label" id="focus-phase-label">POMODORO</div>
@@ -2005,7 +2018,7 @@ body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16p
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261223-task102
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261224-task106
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2024,49 +2037,49 @@ body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16p
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261223-task102",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261223-task102",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261223-task102",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261223-task102",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261223-task102",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261223-task102",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261223-task102",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261223-task102",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261223-task102",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261223-task102",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261223-task102",
-    "./plan-authority.js": "./plan-authority.js?v=20261223-task102",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261223-task102",
-    "./commitments-model.js": "./commitments-model.js?v=20261223-task102",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261223-task102",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261223-task102",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261223-task102",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261223-task102",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261223-task102",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261223-task102",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261223-task102",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261223-task102",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261223-task102",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261223-task102",
-    "./learning-sync.js": "./learning-sync.js?v=20261223-task102",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261223-task102",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261223-task102",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261223-task102",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261223-task102",
-    "./sop-model.js": "./sop-model.js?v=20261223-task102",
-    "./sop-repository.js": "./sop-repository.js?v=20261223-task102",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261223-task102",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261223-task102",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261223-task102",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261223-task102",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261223-task102",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261223-task102",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261223-task102",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261223-task102",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261223-task102",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261223-task102",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261223-task102",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261223-task102",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261224-task106",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261224-task106",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261224-task106",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261224-task106",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261224-task106",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261224-task106",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261224-task106",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261224-task106",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261224-task106",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261224-task106",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261224-task106",
+    "./plan-authority.js": "./plan-authority.js?v=20261224-task106",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261224-task106",
+    "./commitments-model.js": "./commitments-model.js?v=20261224-task106",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261224-task106",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261224-task106",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261224-task106",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261224-task106",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261224-task106",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261224-task106",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261224-task106",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261224-task106",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261224-task106",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261224-task106",
+    "./learning-sync.js": "./learning-sync.js?v=20261224-task106",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261224-task106",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261224-task106",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261224-task106",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261224-task106",
+    "./sop-model.js": "./sop-model.js?v=20261224-task106",
+    "./sop-repository.js": "./sop-repository.js?v=20261224-task106",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261224-task106",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261224-task106",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261224-task106",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261224-task106",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261224-task106",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261224-task106",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261224-task106",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261224-task106",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261224-task106",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261224-task106",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261224-task106",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261224-task106",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2075,47 +2088,47 @@ body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16p
   }
 }
 </script>
-<script src="storage.js?v=20261223-task102"></script>
+<script src="storage.js?v=20261224-task106"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
 <script src="timer-command.js?v=20261222-task086r2"></script>
-<script src="accounting-capability.js?v=20261223-task102"></script>
+<script src="accounting-capability.js?v=20261224-task106"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
 <script src="focus-wallet.js?v=20260719-template-sync-doctor-2"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261223-task102"></script>
-<script type="module" src="sop-ui.js?v=20261223-task102"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261223-task102"></script>
+<script type="module" src="daily-routines-ui.js?v=20261224-task106"></script>
+<script type="module" src="sop-ui.js?v=20261224-task106"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261224-task106"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261223-task102"></script>
-<script type="module" src="learning-sync.js?v=20261223-task102"></script>
-<script type="module" src="capability-career-ui.js?v=20261223-task102"></script>
+<script type="module" src="learning-plan-ui.js?v=20261224-task106"></script>
+<script type="module" src="learning-sync.js?v=20261224-task106"></script>
+<script type="module" src="capability-career-ui.js?v=20261224-task106"></script>
 <script type="module" src="life-feed-ui.js?v=20260901-unified-life-feed-v1"></script>
 <script type="module" src="cross-domain-intelligence-ui.js?v=20260901-cross-domain-intelligence-v1"></script>
 <script type="module" src="life-character-sheet-ui.js?v=20260901-life-character-sheet-v1"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261223-task102"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261223-task102"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261224-task106"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261224-task106"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-view-model.js?v=20261125-household-v1b"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261223-task102"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261223-task102"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261223-task102"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261224-task106"></script>
+<script type="module" src="partner-view-model.js?v=20261224-task106"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261224-task106"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261224-task106"></script>
 <script type="module" src="plan-by-deadline-ui.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261223-task102"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261224-task106"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261223-task102'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261224-task106'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261223-task102"></script>
-<script type="module" src="commitments-sync.js?v=20261223-task102"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261223-task102"></script>
-<script type="module" src="learning-ui.js?v=20261223-task102"></script>
+<script type="module" src="operational-plan-ui.js?v=20261224-task106"></script>
+<script type="module" src="commitments-sync.js?v=20261224-task106"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261224-task106"></script>
+<script type="module" src="learning-ui.js?v=20261224-task106"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -4782,7 +4795,10 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
     // refuse it rather than apply it to whatever is displayed now.
     // Pin identity now. Stop uses settlement wall time so it follows the completed ping.
     const pressed = ordinaryPressTarget();
-    if (!(await ordinaryCaptureSettles()) || !TimeAckCore.same(pressed, ordinaryPressTarget())) { timeAckBlocks('Changing time'); return false; }
+    if (!(await ordinaryCaptureSettles()) || !TimeAckCore.same(pressed, ordinaryPressTarget())) {
+      const session = kind === 'stop' && longTimerSession(); // TASK-106: past the limit the message says what to do
+      timeAckBlocks('Changing time', session && Date.now() - session.start > LONG_TIMER_LIMIT_MS ? LONG_TIMER_STOP_WAITS : undefined); return false;
+    }
   }
   if (kind === 'stop' && !answer) {
     const asked = longTimerGate('stop-and-log', recovery?.shutdownTs);
@@ -5069,7 +5085,7 @@ function timeAckOpenOperation(owner = roomCode) {
 }
 
 /** Refuses a deliberate accounting command while an Undo is unresolved. Call before any mutation. */
-function timeAckBlocks(label) {
+function timeAckBlocks(label, waits = `${label} waits for your retained accounting operation`) {
   // F1: a transient Undo refusal keeps the Undo button, so the person can retry; nothing is queued.
   const retryUndo = label === 'Undo';
   if (window._accountingLegacyLoadError) {
@@ -5093,7 +5109,7 @@ function timeAckBlocks(label) {
           || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed');
     } catch {}
     if (!readOnly) {
-      if (!retryUndo) showToast(`${label} waits for your retained accounting operation`);
+      if (!retryUndo) showToast(waits);
       else if (inFlight) showToast('Undo did not run: an earlier change is still being confirmed. Nothing was changed — try Undo again', true);
       else showToast('Undo is unavailable until your retained time is resolved. Nothing was changed');
       return true;
@@ -5764,7 +5780,7 @@ function updateRing() {
 
   // Hero: total elapsed on this task
   const _now2 = Date.now();
-  const trackingStart = trackingStartedAt || taskStartTime;
+  const trackingStart = longTimerShownStart();
   const totalElapsedMin = trackingStart ? Math.max(0, Math.floor((_now2 - trackingStart) / 60000)) : 0;
   const elEl = document.getElementById('hero-elapsed');
   const unitEl = document.getElementById('hero-elapsed-unit');
@@ -5874,7 +5890,7 @@ function getHudTrackingFields() {
   if (breakActive || awayActive) return null;
   if (!timerOwnerDeviceId || timerOwnerDeviceId !== syncedDeviceId) return null;
   if (typeof timerStateOwnedByCurrentAccount !== 'function' || !timerStateOwnedByCurrentAccount()) return null;
-  return { title: currentTask, startedAt: trackingStartedAt || taskStartTime };
+  return { title: currentTask, startedAt: longTimerShownStart() };
 }
 
 // Re-projects immediately after a timer transition, so a stop never lingers on the HUD.
@@ -6192,6 +6208,7 @@ async function switchTaskMidBlock() {
   draft.remaining = draft.totalSecs;
   }, { timer: true, at: tsEnd, longTimer: answer });
   if (!accepted) return false;
+  longTimerShowFrom(answer, tsEnd);
   if (dur >= 1 && answer?.end !== null) { getActivityColor(prevTask); showUndoToast(`Logged: ${prevTask} · ${fmtDur(answer ? Math.round((answer.end - tsStart) / 60000) : dur)}`, prevEnergy); }
   setTimeout(() => {
     if (!TimeAckCore.same(source, accountingIdentity())) return;
@@ -6667,6 +6684,7 @@ async function _doQuickSave(activity, energy, details = null) {
   }, { timer: true, at: _now, longTimer: answer });
   if (behind) return clockBehind();
   if (!accepted) { quickLogBusy = false; return false; }
+  longTimerShowFrom(answer, _now);
   invalidateTimerRecovery();
   clearTimeout(snoozeTimer);
   clearTimeout(followupNotifTimer);
@@ -6892,6 +6910,9 @@ const LONG_TIMER_LATER_MS = 30 * 60000;  // "Ask me later" (in memory only: a re
 const LONG_TIMER_PAUSE_MS = 15 * 60000;  // a heartbeat gap worth offering as a time
 const LONG_TIMER_KEY = 'ta3-long-timer'; // per account, this device: { session, yesAt, pauses: [[from, to]] }
 const LONG_TIMER_CHANGED = 'The timer changed, so nothing was saved here. Check it and try again.';
+// TASK-106: a refused Stop past the limit. The prompt stays open with the choice; without a prompt there is no choice yet.
+const LONG_TIMER_WAITS = 'Not saved yet: an earlier change on this device is still waiting to be confirmed. Check your connection, then press the same button again. Your choice stays here and the timer keeps running.';
+const LONG_TIMER_STOP_WAITS = 'Not stopped yet: an earlier change on this device is still waiting to be confirmed. Check your connection, then press Stop again. The timer keeps running.';
 // Staged changes that log the running block. The ordinary and the remote Stop, and the past-block windows, ask themselves.
 const LONG_TIMER_CHANGES = new Set(['stop-and-log', 'switch-task', 'switch-mid-block', 'start-break', 'start-away', 'enter-focus', 'quick-save']);
 const LONG_TIMER_AFTER = { 'stop-and-log': 'The timer stops after you choose.', 'switch-task': 'The new task starts after you choose.',
@@ -6925,6 +6946,17 @@ function longTimerStore(session) {
 function saveLongTimerStore(session, change) {
   _longTimerMemory = { ...longTimerStore(session), owner: session.owner, ...change };
   try { localStorage.setItem(accountLocalKey(LONG_TIMER_KEY, session.owner), JSON.stringify(_longTimerMemory)); } catch {} // full storage: memory is enough until a reload, which asks again
+}
+// TASK-106, display only: after a save with an earlier end the total shown on this device starts where the timer went on. The session
+// and its start stay as they are. An Undo moves the unlogged start back before this point, and then the whole session shows again.
+function longTimerShowFrom(answer, from) {
+  if (answer && !answer.whole && _timerStateOwner) saveLongTimerStore({ owner: _timerStateOwner, session: trackingStartedAt || taskStartTime }, { shownFrom: from });
+}
+function longTimerShownStart() {
+  const session = trackingStartedAt || taskStartTime;
+  if (!session || !_timerStateOwner) return session;
+  const { shownFrom } = longTimerStore({ owner: _timerStateOwner, session });
+  return Number.isFinite(shownFrom) && taskStartTime >= shownFrom ? shownFrom : session;
 }
 function longTimerYes(session, now) {
   const { yesAt } = longTimerStore(session);
@@ -6993,12 +7025,15 @@ function longTimerCheckin(restoring = false) {
   if (running && !pcTime && !(now - (taskStartTime || blockStartTime) > LONG_TIMER_LIMIT_MS)) return false;
   try {
     const session = longTimerSession();
-    if (!session || session.remote || accountingPendingStop()) return false;
+    // TASK-106: also not while a Stop would be refused (a ping waits offline): the answer could not be used. It comes back by itself.
+    if (!session || session.remote || accountingPendingStop() || !ordinaryCaptureAllowed()) return false;
     const since = pcTime ? longTimerPcRun(session.start) : session.start;
     if (!(now - Math.max(since, longTimerYes(session, now)) > LONG_TIMER_LIMIT_MS)) return false;
     if (_longTimerLater?.session === session.session && now < _longTimerLater.until && now >= _longTimerLater.from) return false;
     // One thing at a time: an open dialog or form comes first. Saving from it asks anyway.
     if (document.querySelector('dialog[open],.overlay.open,.review-overlay.open,.quicklog-overlay.open,.focus-overlay.open,.ob-overlay.open')) return false;
+    // TASK-106: these are shown by `display`, not by a class.
+    if (['recovery-overlay', 'sleep-reminder-overlay', 'sleep-setup-overlay'].some(id => document.getElementById(id)?.getClientRects().length > 0)) return false;
     openLongTimerPrompt(session, { checkin: true, kind: 'stop-and-log', through: now, loggedSince: since < session.start ? since : null,
       resolve: answer => answerLongTimerCheckin(session, answer) });
     return true;
@@ -7086,6 +7121,19 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     return true;
   };
   const answer = value => { if (!stale()) close(value); };
+  // TASK-106: a Stop that would be refused keeps this prompt and the chosen end, and says why. A ping still being sent gets the same
+  // short wait as a Stop. `error` is the message line of the step shown; `same` is false when the choice was changed meanwhile.
+  let waiting = false;
+  const answerStop = async (value, error, same = () => true) => {
+    if (kind !== 'stop-and-log' || session.remote || ordinaryCaptureAllowed()) { answer(value); return; }
+    if (waiting) return;
+    waiting = true; error.textContent = '';
+    const settled = _timeAckOnline?.online !== false && await ordinaryCaptureSettles(); // offline it cannot settle
+    waiting = false;
+    if (_longTimerPrompt?.dialog !== dialog || stale() || !error.isConnected || !same()) return;
+    if (settled) { answer(value); return; }
+    error.textContent = LONG_TIMER_WAITS; error.scrollIntoView({ block: 'nearest' });
+  };
   const cancel = () => { if (checkin) answer({ later: true }); else { _longTimerCancelled = true; close(false); } };
   const show = (title, ...parts) => {
     const heading = node('h2', title); heading.id = 'long-timer-title';
@@ -7113,7 +7161,7 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     const logged = longTimerLogged(session, through);
     // Time synced from another device while this is open: show it before anything can be saved over it.
     const listed = entries => JSON.stringify(entries.map(entry => [entry.id, entry.tsStart, entry.ts, entry.activity])), shown = listed(logged);
-    const changed = () => { if (listed(longTimerLogged(session, through)) === shown) return false; askEnd([day.value, time.value]); return true; };
+    const changed = () => { if (listed(longTimerLogged(session, through)) === shown) return false; askEnd([day.value, time.value, exact]); return true; };
     refresh = changed;
     const overlap = end => Math.round(accountingUnionWithin(logged.map(entry => [entry.tsStart, entry.ts]), session.start, end) / 60000);
     const total = overlap(through);
@@ -7128,7 +7176,8 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     const blocked = session.remote && total > 0;
     const whole = button('It is right as it is', blocked ? 'Not possible from this device, because time in it is already logged. Choose an earlier end, or take over the timer first.'
       : `Save until ${when(through)} · ${long(session.start, through)}${total ? ` · overlaps ${fmtDur(total)} already logged` : ''}`,
-    () => { if (!changed()) answer({ end: through, start: session.start, whole: true }); });
+    () => { if (!changed()) answerStop({ end: through, start: session.start, whole: true }, wholeError); });
+    const wholeError = node('p', '', 'routine-error'); wholeError.setAttribute('role', 'alert');
     whole.disabled = blocked;
 
     const field = node('fieldset'), fields = node('div', '', 'routine-fields'), days = [];
@@ -7144,7 +7193,9 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     dayLabel.append(day); timeLabel.append(time); fields.append(dayLabel, timeLabel);
     const preview = node('p'), error = node('p', '', 'routine-error'), save = button('Save until this time', '', submit);
     preview.setAttribute('aria-live', 'polite'); error.id = 'long-timer-error'; error.setAttribute('role', 'alert');
-    const chosen = () => (day.value && time.value ? tzParseTime(day.value, time.value) : null);
+    // TASK-106: "Use <time>" keeps its exact moment. When clocks go back the same day and time come twice.
+    let exact = filled?.[2] ?? null;
+    const chosen = () => exact ?? (day.value && time.value ? tzParseTime(day.value, time.value) : null);
     const problem = end => {
       if (end === null) return days.length > 1 ? 'Choose the day and the time it ended.' : 'Choose the time it ended.';
       if (end < session.start + 60000) return `That is not after ${when(session.start)}, where the unsaved time starts.`;
@@ -7161,26 +7212,29 @@ function openLongTimerPrompt(session, { checkin = false, kind, through, loggedSi
     function submit() {
       const end = chosen(), wrong = problem(end);
       if (wrong) { error.textContent = wrong; time.setAttribute('aria-invalid', 'true'); (day.value ? time : day).focus(); return; }
-      if (!changed()) answer({ end, start: session.start, whole: false });
+      if (!changed()) answerStop({ end, start: session.start, whole: false }, error, () => chosen() === end);
     }
     time.setAttribute('aria-describedby', 'long-timer-error');
     if (filled) { [day.value, time.value] = filled; update(); }
-    day.onchange = update; time.oninput = update;
+    day.onchange = time.oninput = () => { exact = null; update(); };
     field.append(node('legend', 'It ended at'), ...longTimerPauses(session, through).map(([from]) =>
       button(`Use ${when(from)}`, 'ChronaSense stopped running here then: closed, asleep or paused in the background.', () => {
-        day.value = dayOf(from); time.value = tzHHMM(from); update(); save.focus();
+        day.value = dayOf(from); time.value = tzHHMM(from); exact = from; update(); save.focus();
       })), fields, preview, error, save);
     show(`When did “${session.task}” end?`,
       node('p', `Unsaved since ${when(session.start)}: ${long(session.start, through)}. ${LONG_TIMER_AFTER[kind]}`),
-      list, whole, field,
+      // TASK-106 (103-6): PC Time saves by itself, so an end before this point is a change of that entry.
+      loggedSince ? node('p', `Time until ${when(session.start)} is already saved. If it ended before then, edit that entry to correct it.`) : null,
+      list, whole, wholeError, field,
       button('Save nothing', 'None of this time is logged.', askNothing, 'ghost'),
       button(checkin ? 'Cancel and ask me later' : 'Cancel', 'The timer keeps running. Nothing is saved.', cancel, 'ghost'));
   }
 
   function askNothing() {
     refresh = null;
+    const error = node('p', '', 'routine-error'); error.setAttribute('role', 'alert');
     show('Save nothing?', node('p', `${long(session.start, through)} of “${session.task}” since ${when(session.start)} will not be logged. ${LONG_TIMER_AFTER[kind]}`),
-      button('Yes, save nothing', '', () => answer({ end: null, start: session.start, whole: false }), 'danger'), button('Go back', '', () => askEnd()));
+      error, button('Yes, save nothing', '', () => answerStop({ end: null, start: session.start, whole: false }, error), 'danger'), button('Go back', '', () => askEnd()));
   }
 
   _longTimerPrompt = { dialog, checkin, close };
@@ -7658,6 +7712,7 @@ async function saveRetroEntry() {
         rememberWindowUndo('retro log', [firstEntry, secondEntry], cut, draft, at);
       }, { timer: !!plan, at: now });
       if (!accepted) return false;
+      longTimerShowFrom(answer, tsEnd);
       getActivityColor(activity); learnWastePattern(activity, retroEnergy);
       closeModal('retro-overlay');
       const dur1 = Math.round((midnight - tsStart) / 60000);
@@ -7674,6 +7729,7 @@ async function saveRetroEntry() {
         rememberWindowUndo('retro log', [entry], cut, draft, at);
       }, { timer: !!plan, at: now });
       if (!accepted) return false;
+      longTimerShowFrom(answer, tsEnd);
       getActivityColor(activity); learnWastePattern(activity, retroEnergy);
       closeModal('retro-overlay');
       showUndoToast(`Logged retroactively · ${fmtDur(dur)}${carvedToastText(cut)}`, retroEnergy);
@@ -10956,6 +11012,7 @@ async function quickRetroLog() {
     rememberWindowUndo('retro log', created, cut, draft, at);
   }, { timer: !!plan, at: now });
   if (!accepted) return false;
+  longTimerShowFrom(answer, tsEnd);
   getActivityColor(task); learnWastePattern(task, learnedEng);
   taskInput.value = ''; taskInput.dataset.lastValue = ''; resetRetroBar();
   if (spansMidnight) {
@@ -11027,6 +11084,7 @@ async function quickLogSameAsLast() {
     if (startTimer) draftStartedTimer(draft, activity, null, intervalMin, at);
   }, { timer: startTimer || !!plan, at: now });
   if (!accepted) return false;
+  longTimerShowFrom(answer, tsEnd);
   getActivityColor(activity); learnWastePattern(activity, energy);
   if (startTimer && !await showStartedTimerRuntime(activity)) return false;
   showUndoToast(`Logged · ${activity} · ${fmtDur(dur)}${startTimer ? ' · timer started' : carvedToastText(cut)}`, energy);
@@ -12079,6 +12137,7 @@ async function logCommonActivity(activity, energy, minutes, extra = null) {
     rememberWindowUndo('common log', [entry], cut, draft, tsEnd);
   }, { timer: !!plan, at: tsEnd });
   if (!accepted) return null;
+  longTimerShowFrom(answer, tsEnd);
   getActivityColor(label);
   learnWastePattern(label, energy);
   showUndoToast(`Logged · ${label} · ${fmtDur(durMin)}${carvedToastText(cut)}`, energy);
@@ -14709,8 +14768,24 @@ function buildPartnerViewProjectionForPublish() {
 
   return PV.buildPartnerViewProjection({
     dateKey: todayKey, priorities, soFar: health, timelineItems,
-    tomorrowDateKey: tomorrowKey, tomorrowPriorities, dailyTasks
+    tomorrowDateKey: tomorrowKey, tomorrowPriorities, dailyTasks,
+    previousDay: dailyTasks && !dailyTasks.length ? partnerPreviousDay(currentTarget, tz) : undefined
   });
+}
+
+/** TASK-105: while the current day has no task yet, and only before noon, the
+ *  previous calendar date's own plan, so opening the app after midnight does
+ *  not erase it from the partner's card. Read from the plan authority like
+ *  today's list, never back from `/shared`. A previous day that is still
+ *  running (a personal day that ends after midnight) IS the current one. */
+function partnerPreviousDay(currentTarget, tz) {
+  const dateKey = globalThis.PartnerPlanUpdateModel?.keptPreviousDateKey(Date.now(), tz);
+  if (!dateKey) return undefined;
+  try {
+    const target = globalThis.PlanAuthority ? globalThis.PlanAuthority.dayForCalendarDate(dateKey) : legacyPlanTarget(dateKey);
+    if (target.id === currentTarget.id) return undefined;
+    return { dateKey, items: planItemsFor(target).map(it => ({ id: it.id, title: it.task, when: it.when || null, done: it.done === true })) };
+  } catch (err) { console.warn('Previous day not shared', err); return undefined; }
 }
 
 function findTemplateById(templateId) {
@@ -17014,7 +17089,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261223-task101"></script>
+<script src="focus-mode.js?v=20261224-task106"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -17335,11 +17410,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261223-task102"></script>
+<script defer src="daily-command-center.js?v=20261224-task106"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261223-task102"></script>
+<script defer src="household-my-day-model.js?v=20261224-task106"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261223-task102"></script>
+<script defer src="household-my-day.js?v=20261224-task106"></script>
 </body>
 </html>
