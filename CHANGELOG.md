@@ -7935,3 +7935,26 @@ other:
 unchanged: at or under 4 hours; entry schema, sync, pending-writes.js, extension sending, rules, Functions, Worker.
 tests: see TEST_REPORT.md "TASK-106". Nothing merged or deployed.
 → status `review`; suggested gate `approved` (timer state).
+
+## TASK-107 · 2026-12-24 · Planning streak and "planned and done" for both people (built by Claude)
+base: b37491c on main 9b61183.
+  - planning-numbers.js (new, pure): streak and done counts for 7 and 30 days, from existing plan records. Shared words for every screen.
+  - plan-authority.js: planningNumbers() collects the days (legacy, personal day, calendar) and keeps the result for a minute at most.
+    planningDeadlineStreak() keeps its shape and now reads the same numbers. deadlineDateKeyForTarget() uses the same date rule.
+  - My Day: new card "Planned and done", you and your partner side by side, with "How this is counted" (household-my-day.js/.css, household-my-day-model.js).
+  - One streak text in the My Day header, the plan strip, the partner card and Settings (index.html planningStreakForDisplay()).
+  - Settings (plan-by-deadline-ui.js): suggests 12:00 and says that noon applies until a time is saved; plain words for today's state. The sharing
+    checkbox now says that the planning numbers are shared too.
+  - partner-view-model.js: new optional field `partnerView.planning`, numbers and dates only, only beside a shared daily list, checked on send and on read.
+  - storage.js: signing out also clears the partner's last view. task-completion-sync.js: read-only settled() and settledVersion().
+  - ?v= 20261224-task107 on the governed group, plan-by-deadline-ui.js and household-my-day.css. ci.yml: WIDER_COUNT 1340 -> 1347, web and bundle pins.
+existing tests changed (all follow the owner's rules or the new card in the task):
+  - plan-authority-calendar.test.js: one expected streak 0 -> 1, because a date before the first saved deadline is now judged by noon.
+  - tests/calendar-day-extended-my-day.spec.js: the text shown without a deadline.
+  - tests/calendar-native-plan-identity.spec.js: "Today: maintained" is now "Today: planned in time".
+  - tests/partner-plan-after-midnight.spec.js and tests/partner-plan-empty-day.spec.js: the "nothing else on the page changes" comparison leaves out
+    the partner's new numbers column, which must change when an update arrives. A new check there: that column holds none of the partner's task titles.
+  - tests/household-env.mjs: a switchTo() helper for the account cases. task-completion-sync.test.js (one new test) and personal-day-boundary-web-runtime.test.js (release token and file list).
+unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker. planningStreak() and PlanAuthority.streak().
+decision: DECISIONS #76. Nothing merged or deployed.
+→ status `review`; gate `approved` (held for the owner).

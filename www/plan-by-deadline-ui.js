@@ -19,6 +19,8 @@ const CONTAINER_ID = 'plan-by-deadline-settings';
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
 const CONTROL_STYLE = 'background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 7px;border-radius:6px;outline:none;width:auto';
 
+const TODAY_WORDS = { maintained: 'planned in time', pending: 'not planned yet', missed: 'not planned in time', unknown: 'unknown' };
+
 let message = '';
 
 function sync() {
@@ -96,7 +98,7 @@ function render() {
 
   const revisions = bridge.repository.readDeadlines();
   const configured = revisions.length > 0;
-  const shownTime = (configured ? revisions[revisions.length - 1].deadlineTime : '') || '08:00';
+  const shownTime = (configured ? revisions[revisions.length - 1].deadlineTime : '') || '12:00';
 
   const dateKey = todayDateKey();
   const offDayRecord = bridge.repository.readOffDay(dateKey);
@@ -111,15 +113,16 @@ function render() {
     ? 'Two devices set conflicting planning deadlines at the same time. Planning streak tracking is paused until you save a time below to resolve it.'
     : configured
     ? 'Plan your day before this time to maintain your planning streak.'
-    : 'Choose a planning deadline to enable planning streak tracking.';
+    : 'Noon (12:00) applies until you save a time. Plan your day before it to keep your planning streak.';
 
-  const streak = (() => {
-    try { return window.PlanAuthority?.planningDeadlineStreak?.(); } catch { return null; }
+  const numbers = (() => {
+    try { return window.PlanAuthority?.planningNumbers?.(); } catch { return null; }
   })();
-  const streakLine = streak?.status === 'configured'
-    ? `<div class="settings-hint" style="margin-top:6px">Today: ${escape(streak.today.status)} · Current streak ${streak.current} · Best ${streak.best}</div>`
-    : streak?.status === 'conflict'
-    ? `<div class="settings-hint" style="margin-top:6px">Streak tracking paused — conflicting deadline settings need resolving.</div>`
+  const text = globalThis.PlanningNumbers?.planningStreakText(numbers);
+  const streakLine = numbers?.status === 'ready'
+    ? `<div class="settings-hint" style="margin-top:6px">Today: ${TODAY_WORDS[numbers.today.status]} · <span data-planning-streak>${escape(text)}</span> · Best ${numbers.streak.best}</div>`
+    : numbers?.status === 'paused'
+    ? '<div class="settings-hint" style="margin-top:6px">Planning streak paused: your devices saved different deadlines.</div>'
     : '';
 
   el.innerHTML = `

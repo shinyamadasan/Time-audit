@@ -44,6 +44,25 @@ test('real handler/client: complete earlier, reload, second client and condition
   assert.equal(Object.keys(undo.record.operations).length, 2);
   w.sync.reset(); second.reset();
 });
+test('TASK-107: the settled completion holds through a recheck, moves its version only on a change, and goes with the account', async () => {
+  const w = setup(); await ready(w);
+  const { target, item } = w.entry, before = w.sync.settledVersion();
+  assert.equal(w.sync.settled(target, item), null);
+  const done = await w.sync.complete(w.entry, '2026-10-12', 'Etc/UTC');
+  assert.deepEqual(w.sync.settled(target, item), { date: '2026-10-12', recordedAt: NOW });
+  assert.equal(w.sync.settledVersion(), before + 1);
+  w.listeners.get('settings').fn(); // a room event makes the view stale until it is inspected again
+  assert.notEqual(w.sync.view(w.entry).state, 'completed');
+  assert.deepEqual(w.sync.settled(target, item), { date: '2026-10-12', recordedAt: NOW });
+  await w.sync.refresh(); await tick();
+  assert.equal(w.sync.settledVersion(), before + 1, 'a recheck without a change moves nothing');
+  await w.sync.undo({ uid: 'alice', record: done.record });
+  assert.equal(w.sync.settled(target, item), null);
+  await w.sync.complete(w.entry, '2026-10-15', 'Etc/UTC');
+  w.owner('bob');
+  assert.equal(w.sync.settled(target, item), null);
+  w.sync.reset();
+});
 test('duplicate click shares one dispatched operation', async () => {
   const w = setup(); await ready(w);
   const result = await Promise.all([w.sync.complete(w.entry, '2026-10-15', 'Etc/UTC'), w.sync.complete(w.entry, '2026-10-15', 'Etc/UTC')]);

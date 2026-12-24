@@ -133,10 +133,12 @@ const timeline = page => page.locator('#timeline-blocks');
 // Settings: Plan-by deadline
 // ═══════════════════════════════════════════════════════════════════════
 
-test('an account with no deadline configured sees the "choose a deadline" prompt, never a guessed default', async ({ page }) => {
+test('an account with no deadline configured is told that noon applies until one is saved (TASK-107), and nothing is saved for it', async ({ page }) => {
   await openApp(page, { now: at('2026-09-27', '10:00'), boundary: false });
   await page.evaluate(() => showView('settings'));
-  await expect(page.locator('#plan-by-deadline-settings')).toContainText('Choose a planning deadline to enable planning streak tracking.');
+  await expect(page.locator('#plan-by-deadline-settings')).toContainText('Noon (12:00) applies until you save a time.');
+  await expect(page.locator('#plan-by-deadline-time')).toHaveValue('12:00');
+  expect(await page.evaluate(() => localStorage.getItem('ta3-plan-by-deadline-revisions-v1:uid_cdemd-user'))).toBeNull();
 });
 
 test('setting a Plan-by deadline persists it and switches the explain text, without touching the legacy Personal Day boundary', async ({ page }) => {

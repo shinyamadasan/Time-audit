@@ -292,7 +292,7 @@ test('no other surface reads the previous list: own list, counts, partner line a
   const {page} = viewer;
   const others = () => page.evaluate(() => {
     const copy = document.getElementById('view-today').cloneNode(true);
-    copy.querySelectorAll('#household-partner,script,style').forEach(el => el.remove());
+    copy.querySelectorAll('#household-partner,#household-numbers-partner,script,style').forEach(el => el.remove());
     return copy.textContent.replace(/\d{1,2}:\d{2}(:\d{2})?( ?[AP]M)?/g, '').replace(/\s+/g, ' ');
   });
   try {
@@ -302,6 +302,9 @@ test('no other surface reads the previous list: own list, counts, partner line a
     await published(her.page, () => env.rtdb.seed(`${ROOM}/${day('legacy', WEDNESDAY)}`, record(lastNight())));
     await expectKept(viewer);
     expect(await others()).toBe(before);
+    await expect(page.locator('#household-numbers-partner')).toHaveCount(1);
+    // Her numbers column (TASK-107) does change when her update arrives; it holds numbers only, never a task.
+    for (const title of TITLES) await expect(page.locator('#household-numbers-partner')).not.toContainText(title);
     await page.evaluate(() => openPartnerView());
     await expect(page.locator('#partner-view-screen')).toContainText('Alyssa');
     for (const title of TITLES) await expect(page.locator('#partner-view-screen')).not.toContainText(title);

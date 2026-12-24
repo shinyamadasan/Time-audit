@@ -2074,6 +2074,7 @@ function teardownRoomListeners() {
   if (_partnerListener) { _partnerListener.off(); _partnerListener = null; }
   if (_partnerSharedListener) { _partnerSharedListener.off(); _partnerSharedListener = null; }
   partnerShared = null;
+  partnerViewShared = null; // TASK-107: the next account must not see this partner's numbers
   partnerPlanUpdateShared = null;
   _lastSharedPayloadSignature = null;
   globalThis.resetTaskCompletionsForAccount?.();

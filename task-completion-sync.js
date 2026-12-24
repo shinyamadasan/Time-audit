@@ -10,11 +10,15 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
   let zone = null;
   let listeners = [], timer = null, watchFailed = false;
   const busy = new Map();
+  // The last confirmed completion per task (TASK-107). Unlike `views` it does not go stale while a recheck is running, so a
+  // count built on it does not flicker. `version` moves only when a fact changed.
+  let settledFacts = new Map(), version = 0;
   const repository = createTaskCompletionRepository({ storage, getOwner: () => context()?.uid || null });
   const identityKey = identity => canonicalCompletion(identity);
   const entryKey = entry => identityKey(completionIdentity(entry.target, entry.item));
   function reset() {
     generation++; epoch++; owner = null; signature = ''; candidates = []; views = new Map(); inflight = null; zone = null; busy.clear();
+    if (settledFacts.size) { settledFacts = new Map(); version++; }
     listeners.forEach(([ref, fn]) => ref.off('value', fn)); listeners = [];
     clearTimeout(timer); timer = null; watchFailed = false;
   }
@@ -57,6 +61,12 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
       listeners.push([ref, fn]);
     }
   }
+  function settle(key, receipt) {
+    const known = settledFacts.get(key);
+    if ((known?.recordedAt ?? null) === (receipt?.recordedAt ?? null) && known?.date === receipt?.date) return;
+    if (receipt) settledFacts.set(key, { date: receipt.date, recordedAt: receipt.recordedAt }); else settledFacts.delete(key);
+    version++;
+  }
   async function refresh() {
     const ctx = bind(), token = generation;
     if (!ctx?.uid || !candidates.length || watchFailed) return;
@@ -87,6 +97,7 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
             const state = matches && view.sourceRevision && (view.state !== 'completed' || completed) ? view.state : 'needs-review';
             views.set(identityKey(view.identity), { ...view, state,
               local: canonicalCompletion(wire), fresh: true });
+            settle(identityKey(view.identity), state === 'completed' ? view.record.operations[view.record.completionOpId] : null);
           }
         }
         // All batches must agree (each is its own snapshot); disagreement or absence leaves no usable zone.
@@ -110,6 +121,11 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
     if (!found) return null;
     if (!found.fresh || found.local !== canonicalCompletion(completionWireValue(entry.item))) return { ...found, state: found.record ? 'needs-review' : 'unavailable' };
     return found;
+  }
+  /** Read only: when a task of an ended day was completed afterwards, { date, recordedAt }, or null. */
+  function settled(target, item) {
+    bind();
+    try { return settledFacts.get(identityKey(completionIdentity(target, item))) || null; } catch { return null; }
   }
   function pending(entry) {
     const ctx = bind();
@@ -202,13 +218,19 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
     bind();
     return zone && zone.epoch === epoch ? zone.value : null;
   }
-  return { ensure, refresh, view, pending, complete, undo, resume, reset, accountTimezone,
+  return { ensure, refresh, view, settled, settledVersion: () => { bind(); return version; }, pending, complete, undo, resume, reset, accountTimezone,
     saving: () => { bind(); return busy.size > 0; }, active: request => busy.has(identityKey(request.identity)),
     pendingAll: () => { const ctx = bind(); return ctx?.uid ? repository.list(ctx.uid) : []; }, busy: entry => busy.has(entryKey(entry)) };
 }
 
 if (typeof window !== 'undefined') {
+  let publishedVersion = 0;
   globalThis.TaskCompletions = createTaskCompletionSync({ context: () => globalThis.getTaskCompletionAppContext?.(), storage: localStorage,
-    changed: () => globalThis.refreshCommitmentSurfaces?.() });
+    changed: () => {
+      globalThis.refreshCommitmentSurfaces?.();
+      // A task finished after its day ended changes the shared done counts (TASK-107). Only then, never on a recheck.
+      const version = globalThis.TaskCompletions?.settledVersion() ?? 0;
+      if (version !== publishedVersion) { publishedVersion = version; globalThis.publishSharedAccountability?.(); }
+    } });
   globalThis.resetTaskCompletionsForAccount = () => globalThis.TaskCompletions.reset();
 }

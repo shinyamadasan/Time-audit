@@ -2110,3 +2110,29 @@ Number 71 belongs to TASK-102.
 - Not publishing an empty new day: logged time and priorities would go stale, and an emptied day could not be told from an unopened app.
 - Copying the old list from `/shared`: it would keep tasks that were since deleted, and outlive a withdrawn permission.
 - Keeping a copy on the viewer's device: rejected in #73.
+
+## 76. One planning streak and "planned and done", derived from the plan records, with one cutoff per date (TASK-107, December 24, 2026)
+
+**Context.** The old streak counted a day only when its plan was confirmed in the app before midnight. Both people plan between 05:00 and 11:00 for the same date, and plans made with AI never write `preparation`, so neither earned a day. **Owner decisions, 2026-12-24:** plan by noon of its date, by hand or by AI, adjustable; every planned task counts; a day late is "done late"; a moved task counts only on its new day; no routines; the partner sees numbers only, while daily sharing is on. (#75 is reserved for TASK-108.)
+
+**Decision.**
+- **One cutoff per date.** The person's own Plan-by deadline revision that governed the date, else noon in the plan's own timezone. It decides three things: was a plan made (streak), was a task planned or added, and, taken from the NEXT date, was it done or done late. A later deadline never re-judges an earlier date. Dates before the first revision use noon; until now they were left out.
+- **Never `updatedAt`.** A tick overwrites it, so finished tasks would drop out and the percentage would fall towards 0%. A task's planning time comes from facts no later edit changes: its move to this day, the time in a hand-made id, or the preparation that lists it. A task without such a time (AI, Brain Dump, older carried tasks) follows its DAY, the same for done and not done.
+- **The day's plan** was made at the earliest of those times, the first confirmation, or a calendar record's `createdAt`. `createdAt` counts only when the record holds a task, because AI creates the record first.
+- **Unknown stays unknown.** A day without any proof is left out of the counts and named. An unknown day ends the streak count as "At least N".
+- **Tasks finished after their day** go through the TASK-018 completion record and never change the item. The numbers read the last confirmed receipt. Without this, everything finished between midnight and noon would count as not done.
+- **Pure module `planning-numbers.js`**, clock and timezone passed in. `PlanAuthority.planningNumbers()` collects the days once a minute at most, and at once after a plan, deadline, off-day, completion or account change. `planningStreak()` and `PlanAuthority.streak()` stay as functions, but no screen shows them.
+- **New shared field `partnerView.planning`:** `{streak: {current, best, unknownBefore?}, days7, days30, through}`; each window has `planned, done, late, added, addedDone, days, unknownDays`. Whole numbers and dates, no text and no clock value, so time alone writes nothing. Sent only beside a shared daily list. The same check runs when it is sent and when it is read, and an impossible set is refused whole. Same schema version: an old app drops the field.
+- **A deadline conflict pauses everything,** streak and counts, on every screen.
+
+**Known limits.**
+1. An AI or Brain Dump task added in the afternoon to a day that already had a plan counts as planned. The help text says so.
+2. A task removed before noon also counts as planned: the owner's rule makes no exception, and the time of removal is only in `updatedAt`.
+3. The partner's numbers change only when their app publishes. AI changes alone do not refresh them. Old numbers are marked.
+4. Late completions are read from the server after the app opens. Until then, and offline, those tasks count as not done, as they also show under Unfinished.
+5. A legacy plan that was never confirmed keeps no timezone, so the account's current one is used.
+
+**Alternatives rejected.**
+- Reading the AI receipts for exact times: needs new rules or a Function.
+- Writing a planning time into items: past days would stay unknown, and stored plans would change.
+- Showing 0% for unknown days: a false statement about the person.

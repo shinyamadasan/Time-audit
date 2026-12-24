@@ -41,6 +41,15 @@
 .household-meal-link{display:inline-flex;align-items:center;min-height:44px;color:var(--deep);margin-right:12px}
 .household-badge{display:inline-block;font:12px/1.4 var(--ui);color:var(--muted);margin:4px 0}
 .household-disconnect{margin-top:8px}
+.household-numbers-name{font:700 15px/1.4 var(--ui);margin:0}
+.household-numbers .household-numbers-streak{font:700 18px/1.4 var(--ui);color:var(--text);margin:0 0 6px;overflow-wrap:anywhere}
+.household-numbers-list{margin:0}
+.household-numbers-list dt{font:13px/1.45 var(--ui);color:var(--muted)}
+.household-numbers-list dd{font:15px/1.4 var(--ui);margin:0 0 10px;overflow-wrap:anywhere}
+.household-numbers-notes{display:block}
+.household-numbers .household-numbers-streak span{font:13px/1.45 var(--ui);color:var(--muted)}
+.household-help{list-style:disc;font:13px/1.5 var(--ui);color:var(--muted);margin:0;padding-left:18px;max-width:65ch;display:grid;gap:6px}
+.household-numbers .household-help li{display:list-item;font-size:inherit}
 .household-connect{display:grid;gap:8px;max-width:440px}
 .household-connect input{min-height:44px;font:16px var(--ui);padding:8px 10px;border-radius:var(--r);border:1px solid var(--border2);background:var(--bg2);color:var(--text);min-width:0}
 #household-secondary{margin:4px 0 20px}

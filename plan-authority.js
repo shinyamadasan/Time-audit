@@ -87,11 +87,7 @@ import {
   planItemIsActiveInDay,
 } from './plan-item-relocation.js';
 import { ACTION_PLAN_ITEM_MOVE_REFUSED, BRAIN_DUMP_MOVE_REFUSED, fencedMoveRefusal, fencedPresence, isActionPlanItem, isFencedItem, originOf, physicalTargetKey } from './plan-item-origin.js';
-import {
-  deadlineInstantForCalendarDate,
-  evaluatePlanningDeadlineQualification,
-  offDayDeclaredAtForDeadline,
-} from './plan-by-deadline-model.js';
+import { computePlanningNumbers, planningDateOf } from './planning-numbers.js';
 import {
   calendarAuthorityForDate,
   calendarItemInstants,
@@ -188,6 +184,8 @@ const OVERLAP_GUARD = 400;
  *  synced and still listed by preparedPlans(). It exists so a malformed revision
  *  history cannot make a walk run away. */
 const DAY_AHEAD_GUARD = 730;
+// About ten years: a stray ancient record must not make every walk endless.
+const PLANNING_HISTORY_GUARD = 3700;
 
 export function createPlanAuthority(deps = {}) {
   const live = deps.live;
@@ -232,6 +230,7 @@ export function createPlanAuthority(deps = {}) {
 
   let cacheToken = 0;
   let streakCache = null;
+  let planningCache = null;
   let relocationCache = null;
 
   /** Every write path and every inbound remote merge calls this; derived values
@@ -239,6 +238,7 @@ export function createPlanAuthority(deps = {}) {
   function invalidate() {
     cacheToken++;
     streakCache = null;
+    planningCache = null;
     relocationCache = null;
   }
 
@@ -1110,164 +1110,94 @@ export function createPlanAuthority(deps = {}) {
     return value;
   }
 
-  // ── Calendar Day + Extended My Day V1: Plan-by-deadline streak ────────────
+  // ── Planning numbers: the one planning streak, and what got done (TASK-107, DECISIONS #76) ──
   //
-  // Independent of streak()/habitEarned() above (the Personal Day boundary
-  // model — "was the FOLLOWING day prepared before it began"). This model
-  // asks a different question: "by the configured deadline, was the plan the
-  // owner is ACTUALLY EDITING prepared (or the day explicitly marked an
-  // intentional off-day)?" It does not replace streak() — an account with no
-  // deadline configured keeps its historical boundary-based streak display
-  // untouched; this is a separate, additive evaluation that becomes the new
-  // streak authority only once a deadline exists.
+  // Independent of streak()/habitEarned() above, which ask "was the FOLLOWING day prepared before it began". The numbers
+  // every screen shows ask: was a plan made before that date's own cutoff (the owner's Plan-by deadline, noon where none
+  // governed the date), and was each planned task finished before the next one? The rules live in planning-numbers.js; this
+  // part only collects the days.
   //
-  // FIX FIRST §2/§9 correction (no split-brain): an earlier version of this
-  // walk resolved each date's qualification against
-  // `planTargetOriginatingOnCalendarDate(dateKey)` — the operational day whose
-  // OWN boundaryStartDate equals the calendar date being asked about. Under an
-  // ACTIVE non-midnight boundary that is a DIFFERENT target than current()/
-  // previous() (the ones every planning surface actually reads and writes):
-  // at Sunday 11:00 under an 18:00 boundary, current() is still Saturday's
-  // operational day (Sat 18:00 -> Sun 18:00), but that lookup asked for
-  // Sunday's OWN day (boundaryStartDate = Sunday, which only starts at Sunday
-  // 18:00) — an empty target the user never wrote to. Proven with a live
-  // authority + real operational repository in review; see
-  // plan-authority-deadline-streak.test.js's "current()/previous() chain"
-  // tests. The fix: the streak walks the SAME current()/previous() target
-  // chain the planning UI uses, and asks each target's OWN origin date (never
-  // an independently-derived one) for its deadline. This makes reads and
-  // writes structurally the same target — never a split-brain — but it is NOT
-  // full calendar-date primacy for a boundary-ENABLED account: such an
-  // account's "day" for planning/streak purposes remains the boundary-defined
-  // operational day (exactly as it already was for every other planning
-  // surface), just consistently so. True calendar-date primacy under an
-  // active non-midnight boundary would require the operational-plan model
-  // itself to gain a calendar-midnight-native identity — out of bounded scope
-  // here (see the FIX FIRST's own representability finding). A never-enabled
-  // account is unaffected: its "operational day" already IS the calendar day.
+  // The walk uses the SAME days the planning screens read and write. Under an active personal day boundary that is the
+  // operational day, never a separately derived calendar date (FIX FIRST §2/§9: a second lookup asked an empty day that the
+  // owner never wrote to). Before the calendar cutover each day is judged by its own store.
 
-  /** The provenance timestamp that qualifies as "genuinely prepared" — same
-   *  definition earnsItsPredecessorCredit already uses for the boundary
-   *  streak (real content or an explicit intentional-blank/Open Day), so the
-   *  two streak models never disagree about what counts as a real plan. */
-  function qualifyingPreparedAtMs(target) {
-    const prepared = preparationFrom(target, record(target)?.preparation);
-    if (!prepared) return null;
-    const hasContent = prepared.intentionalBlank === true || (prepared.routineInstanceIds?.length > 0) || (prepared.oneOffItemIds?.length > 0);
-    return hasContent ? prepared.firstPreparedAt : null;
+  /** The date a Plan-by cutoff / intentional off-day for `target` is kept under. Settings and the numbers both use it. */
+  function deadlineDateKeyForTarget(target) {
+    const revisions = planByDeadline?.readDeadlines ? planByDeadline.readDeadlines() : [];
+    return planningDateOf({ ...target, dateKey: originDateKeyForTarget(target) }, revisions);
   }
 
-  /** The target's own origin calendar date. @param {object} target */
+  /** The target's own calendar date. A personal day is named by the date it starts on. */
   function originDateKeyForTarget(target) {
-    // A calendar (or legacy) plan IS its date. Only an operational day has an origin date
-    // that differs from where it started.
     return target.store === 'operational' ? target.ref.boundaryStartDate : target.dateKey;
   }
 
-  /** The ONE calendar date a Plan-by deadline / intentional off-day
-   *  declaration for `target` is keyed under — used identically by the streak
-   *  walk and by the Settings off-day toggle (plan-by-deadline-ui.js calls
-   *  this via PlanAuthority), so the two can never disagree about which date
-   *  they mean.
-   *
-   *  Normally this is just the target's own origin date. But a Personal Day
-   *  boundary time and a Plan-by deadline time are two fully independent
-   *  settings (by design — no second timezone/boundary source) and their
-   *  clock times can be in EITHER order: a very plausible combination is an
-   *  early deadline (e.g. 08:00, "have tomorrow planned before I get up")
-   *  under a late evening boundary (e.g. 18:00). The NAIVE origin-date
-   *  deadline instant would then fall BEFORE this operational day even
-   *  starts — an obligation the owner could structurally never have met for
-   *  THIS target, since it did not exist yet. In that case the deadline that
-   *  actually governs this target is the occurrence on the FOLLOWING calendar
-   *  date, which does fall inside the target's own [startMs, endMs) — still
-   *  one governing instant, just resolved against the target's real interval
-   *  rather than blindly against its origin date. A legacy target (always
-   *  midnight-aligned) or one with no deadline configured yet never needs the
-   *  adjustment. */
-  function effectiveDeadlineDateKey(target, revisions) {
-    const originDate = originDateKeyForTarget(target);
-    // Calendar-native plans have NO compatibility adjustment: the deadline for Sunday belongs to Sunday.
-    if (target.store !== 'operational' || !Number.isFinite(target.startMs) || !revisions?.length) return originDate;
-    const naive = deadlineInstantForCalendarDate(originDate, revisions);
-    if (naive === null || naive >= target.startMs) return originDate;
-    return addCalendarDays(originDate, 1);
+  /** Every plan day from the oldest stored one to the current one, oldest first, plus every known record by day id.
+   *  Each store is read once. Legacy plans keep no timezone of their own: the one they were confirmed in, else the account's. */
+  function planningDays(today, offDays) {
+    const legacyPlans = legacy.allPlans() || {};
+    const operational = typeof live.planRepository?.listAllRaw === 'function' ? live.planRepository.listAllRaw() : {};
+    const calendarRecords = calendar ? calendar.listAllRaw() : {};
+    const dates = [...Object.keys(legacyPlans), ...Object.keys(offDays),
+      ...Object.keys(calendarRecords).map(id => parseCalendarPlanId(id)),
+      ...Object.keys(operational).map(id => parseOperationalDayId(id)?.boundaryStartDate)].filter(validPlanDate).sort();
+    const calendarDay = dateKey => {
+      const id = calendarPlanId(dateKey), stored = calendarRecords[id] || null;
+      return { store: 'calendar', id, dateKey, timezone: stored?.timezone || accountTimezone(), record: stored };
+    };
+    const legacyDay = target => {
+      const stored = target.store === 'legacy' ? legacyPlans[target.dateKey] || null : operational[target.id] || null;
+      return { store: target.store, id: target.id, dateKey: originDateKeyForTarget(target), startMs: target.startMs, record: stored,
+        timezone: target.store === 'legacy' ? stored?.preparation?.timezone || target.timezone : target.timezone, target };
+    };
+    const days = [today.store === 'calendar' ? calendarDay(today.dateKey) : legacyDay(today)];
+    for (let guard = 0; guard < PLANNING_HISTORY_GUARD && dates.length && days[0].dateKey > dates[0]; guard++) {
+      const first = days[0];
+      let before;
+      if (first.store === 'calendar') {
+        const dateKey = addCalendarDays(first.dateKey, -1);
+        before = isCalendarAuthoritative(dateKey) ? calendarDay(dateKey)
+          : legacyDay(legacyContaining(calendarPlanInterval(first.dateKey, first.timezone).startMs - 1));
+      } else {
+        try { before = legacyDay(legacyPrevious(first.target)); } catch { break; } // malformed boundary history
+      }
+      if (Number.isFinite(before.startMs) && Number.isFinite(first.startMs) && before.startMs >= first.startMs) break; // no progress
+      days.unshift(before);
+    }
+    return { days, records: { ...legacyPlans, ...operational, ...calendarRecords } };
   }
 
-  /** Qualification for ONE authoritative target (never an independently
-   *  looked-up one) — the target IS the plan the owner actually reads/writes,
-   *  from current()/previous(). @param {object} target @param {object[]} revisions */
-  function deadlineQualificationForTarget(target, revisions) {
-    const dateKey = effectiveDeadlineDateKey(target, revisions);
-    const deadlineInstantMs = deadlineInstantForCalendarDate(dateKey, revisions);
-    if (deadlineInstantMs === null) return { deadlineInstantMs: null, status: 'unenforced' };
-    const planPreparedAtMs = qualifyingPreparedAtMs(target);
-    const offDayRecord = planByDeadline?.readOffDay ? planByDeadline.readOffDay(dateKey) : null;
-    const offDayDeclaredAtMs = offDayDeclaredAtForDeadline(offDayRecord, deadlineInstantMs);
-    return { deadlineInstantMs, ...evaluatePlanningDeadlineQualification(deadlineInstantMs, planPreparedAtMs, offDayDeclaredAtMs) };
+  /** The planning streak and the done counts of the last 7 and 30 finished days for the signed-in account.
+   *  null while the plan store is not known yet; `paused` while two devices disagree about the deadline.
+   *  One history walk per minute, like streak(): a cutoff always falls on a whole minute.
+   *  @returns {null|{status:'paused',conflicts:object[][]}|object} see computePlanningNumbers() */
+  function planningNumbers(nowMs = now()) {
+    const conflicts = planByDeadline?.deadlineConflict?.() || [];
+    if (conflicts.length) return { status: 'paused', conflicts };
+    const revisions = planByDeadline?.readDeadlines?.() || [];
+    const offDays = Object.fromEntries((planByDeadline?.listAllOffDaysRaw?.() || []).map(day => [day.dateKey, day]));
+    const completions = globalThis.TaskCompletions;
+    const key = [cacheKey(), authorityState(), nowMs - (nowMs % 60000), accountTimezone(), JSON.stringify([revisions, offDays]),
+      completions?.settledVersion?.() ?? 0].join('|');
+    if (planningCache?.key === key) return planningCache.value;
+    const today = current(nowMs);
+    if (!today) return null;
+    const { days, records } = planningDays(today, offDays);
+    const value = computePlanningNumbers({ nowMs, days, records, revisions, offDays,
+      completionOf: (day, item) => completions?.settled?.(day, item) ?? null });
+    planningCache = { key, value };
+    return value;
   }
 
-  /** Public: the calendar date the Settings "mark today an intentional
-   *  off-day" toggle must key its declaration under for the CURRENT target —
-   *  see effectiveDeadlineDateKey. Reads the deadline history itself so
-   *  callers (the Settings UI) never re-derive or duplicate this logic. */
-  function deadlineDateKeyForTarget(target) {
-    const revisions = planByDeadline?.readDeadlines ? planByDeadline.readDeadlines() : [];
-    return effectiveDeadlineDateKey(target, revisions);
-  }
-
-  /** Deterministic from persisted facts alone (§12) — never depends on this
-   *  function having been called at the exact deadline instant. Walks the
-   *  AUTHORITATIVE target chain backwards from current() (never an
-   *  independently-derived per-calendar-date target — see the correction
-   *  above), stopping the instant a target's own origin date predates the
-   *  very first configured deadline revision (§8: no retroactive enforcement
-   *  invented for history that came before the feature existed). Bounded by
-   *  DAY_AHEAD_GUARD for the same malformed-data-safety reason streak()'s walk
-   *  is bounded by historyFloorMs.
-   *
-   *  FIX FIRST §14/§15: an ACTIVE equal-authority conflict is checked and
-   *  reported FIRST, before any streak math — a conflict never falls through
-   *  to compute a false 'missed' from a filtered-down revision set; it is its
-   *  own explicit status, resolved only by the owner saving a new revision
-   *  (repository.proposeDeadline draws from the conflict-free set already).
-   *  @param {number} nowMs
-   *  @returns {{status:'unenforced'}|{status:'conflict',conflicts:object[][]}|{status:'configured', today:{status:string,deadlineInstantMs:number|null}, current:number, best:number}} */
+  /** The streak part, in the shape Settings reads. `unenforced`: no deadline was ever saved, so noon applies.
+   *  @returns {{status:'unenforced'}|{status:'conflict',conflicts:object[][]}|{status:'configured',
+   *    today:{status:string,deadlineInstantMs:number}, current:number, best:number}} */
   function planningDeadlineStreak(nowMs = now()) {
     if (!planByDeadline?.readDeadlines) return { status: 'unenforced' };
-    const conflicts = typeof planByDeadline.deadlineConflict === 'function' ? planByDeadline.deadlineConflict() : [];
-    if (conflicts.length) return { status: 'conflict', conflicts };
-    const revisions = planByDeadline.readDeadlines();
-    if (!revisions.length) return { status: 'unenforced' };
-
-    const todayTarget = current(nowMs);
-    const todayQualification = deadlineQualificationForTarget(todayTarget, revisions);
-    const todayStatus = todayQualification.status === 'unenforced' ? 'unenforced'
-      : todayQualification.status === 'maintained' ? 'maintained' // already satisfied — never demoted back to "pending" just because the deadline hasn't technically arrived yet
-      : (todayQualification.deadlineInstantMs !== null && nowMs < todayQualification.deadlineInstantMs) ? 'pending'
-      : 'missed';
-
-    const flags = [];
-    let cursor = todayTarget;
-    for (let guard = 0; guard < DAY_AHEAD_GUARD; guard++) {
-      let prev;
-      try { prev = previous(cursor); } catch { break; }
-      if (!Number.isFinite(prev.startMs) && prev.store !== 'legacy') break; // malformed history — stop, don't spin
-      const qualification = deadlineQualificationForTarget(prev, revisions);
-      if (qualification.status === 'unenforced') break; // predates the first configured deadline — stop, don't invent history
-      flags.unshift(qualification.status === 'maintained');
-      cursor = prev;
-    }
-
-    let backward = 0;
-    while (backward < flags.length && flags[flags.length - 1 - backward]) backward++;
-    const todayCounts = todayStatus === 'maintained' ? 1 : 0;
-    return {
-      status: 'configured',
-      today: { status: todayStatus, deadlineInstantMs: todayQualification.deadlineInstantMs },
-      current: backward + todayCounts,
-      best: Math.max(longestTrueRun(flags), backward + todayCounts),
-    };
+    const numbers = planningNumbers(nowMs);
+    if (numbers?.status === 'paused') return { status: 'conflict', conflicts: numbers.conflicts };
+    if (!numbers || !planByDeadline.readDeadlines().length) return { status: 'unenforced' };
+    return { status: 'configured', today: numbers.today, current: numbers.streak.current, best: numbers.streak.best };
   }
 
   // ── Prepared Plans (recovery/discoverability, never a second editor) ──────
@@ -1863,7 +1793,7 @@ export function createPlanAuthority(deps = {}) {
     validateItem, itemStartInstant, evidenceWindow, reviewEvidenceWindow, classifyItemActual,
     routineTarget, routinesForTarget, templatesForTarget,
     habitEarned, streak,
-    planningDeadlineStreak, deadlineDateKeyForTarget,
+    planningNumbers, planningDeadlineStreak, deadlineDateKeyForTarget,
     preparedPlans, boundaryChangeImpact,
     setItemKind, updateItem, completeCarryoverItem,
     rawStaleUnfinished, staleUnfinished, staleMoveDestination, recoveryConflicts, resolveRecoveryConflict, moveStaleItem, rescheduleStaleItem,

@@ -170,10 +170,10 @@ test('no other surface treats the kept plan as current: own list, counts, planni
   await env.rtdb.seed(SHARED, null);
   const view = await open(browser, {now: MIDNIGHT + HOUR});
   const {context, page} = view;
-  // Everything the page says outside the partner card, live clocks left out.
+  // Everything the page says outside the partner's own card and numbers column, live clocks left out.
   const others = () => page.evaluate(() => {
     const copy = document.getElementById('view-today').cloneNode(true);
-    copy.querySelectorAll('#household-partner,#partner-card,script,style').forEach(el => el.remove());
+    copy.querySelectorAll('#household-partner,#household-numbers-partner,#partner-card,script,style').forEach(el => el.remove());
     return copy.textContent.replace(/\d{1,2}:\d{2}(:\d{2})?( ?[AP]M)?/g, '').replace(/\s+/g, ' ');
   });
   try {
@@ -186,6 +186,9 @@ test('no other surface treats the kept plan as current: own list, counts, planni
     await expectPrevious(view);
     expect(await others()).toBe(before);
     for (const title of TITLES) expect(before).not.toContain(title);
+    await expect(page.locator('#household-numbers-partner')).toHaveCount(1);
+    // Her numbers column (TASK-107) does change when her update arrives; it holds numbers only, never a task.
+    for (const title of TITLES) await expect(page.locator('#household-numbers-partner')).not.toContainText(title);
     await expect(page.locator('#partner-card .partner-stats')).toHaveText('Alyssa · No current update');
     await page.evaluate(() => openPartnerView());
     await expect(page.locator('#partner-view-screen')).toContainText('No current update');

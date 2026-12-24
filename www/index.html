@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261224-task106">
+<meta name="pdb-release" content="20261224-task107">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -162,8 +162,8 @@
 <link rel="stylesheet" href="planning-continuity.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261222-task085-brain-dump-clock-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261224-task106">
-<link rel="stylesheet" href="household-my-day.css?v=20261207-task065-m2r">
+<link rel="stylesheet" href="learning-ui.css?v=20261224-task107">
+<link rel="stylesheet" href="household-my-day.css?v=20261224-task107">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -1144,7 +1144,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
         </div>
         <label class="partner-share-daily" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer">
           <input type="checkbox" id="partner-share-daily-tasks" onchange="setPartnerDailyTaskSharing(this.checked)">
-          <span>Share my full daily task list with my partner (read only). Off shares only my top 3 priorities.</span>
+          <span>Share my full daily task list and my planning numbers with my partner (read only). Off shares only my top 3 priorities.</span>
         </label>
       </div>
     </div>
@@ -2017,7 +2017,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261224-task106
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261224-task107
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2036,49 +2036,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261224-task106",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261224-task106",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261224-task106",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261224-task106",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261224-task106",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261224-task106",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261224-task106",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261224-task106",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261224-task106",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261224-task106",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261224-task106",
-    "./plan-authority.js": "./plan-authority.js?v=20261224-task106",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261224-task106",
-    "./commitments-model.js": "./commitments-model.js?v=20261224-task106",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261224-task106",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261224-task106",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261224-task106",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261224-task106",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261224-task106",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261224-task106",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261224-task106",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261224-task106",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261224-task106",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261224-task106",
-    "./learning-sync.js": "./learning-sync.js?v=20261224-task106",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261224-task106",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261224-task106",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261224-task106",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261224-task106",
-    "./sop-model.js": "./sop-model.js?v=20261224-task106",
-    "./sop-repository.js": "./sop-repository.js?v=20261224-task106",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261224-task106",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261224-task106",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261224-task106",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261224-task106",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261224-task106",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261224-task106",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261224-task106",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261224-task106",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261224-task106",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261224-task106",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261224-task106",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261224-task106",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261224-task107",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261224-task107",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261224-task107",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261224-task107",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261224-task107",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261224-task107",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261224-task107",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261224-task107",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261224-task107",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261224-task107",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261224-task107",
+    "./plan-authority.js": "./plan-authority.js?v=20261224-task107",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261224-task107",
+    "./commitments-model.js": "./commitments-model.js?v=20261224-task107",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261224-task107",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261224-task107",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261224-task107",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261224-task107",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261224-task107",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261224-task107",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261224-task107",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261224-task107",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261224-task107",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261224-task107",
+    "./learning-sync.js": "./learning-sync.js?v=20261224-task107",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261224-task107",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261224-task107",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261224-task107",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261224-task107",
+    "./sop-model.js": "./sop-model.js?v=20261224-task107",
+    "./sop-repository.js": "./sop-repository.js?v=20261224-task107",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261224-task107",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261224-task107",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261224-task107",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261224-task107",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261224-task107",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261224-task107",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261224-task107",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261224-task107",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261224-task107",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261224-task107",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261224-task107",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261224-task107",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261224-task107",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261222-task085-brain-dump-clock-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261222-task085-brain-dump-clock-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261222-task085-brain-dump-clock-v1",
@@ -2087,47 +2088,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261224-task106"></script>
+<script src="storage.js?v=20261224-task107"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261209-task066r"></script>
 <script src="timer-command.js?v=20261222-task086r2"></script>
-<script src="accounting-capability.js?v=20261224-task106"></script>
+<script src="accounting-capability.js?v=20261224-task107"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20260719-template-sync-doctor-2"></script>
 <script src="focus-wallet.js?v=20260719-template-sync-doctor-2"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261224-task106"></script>
-<script type="module" src="sop-ui.js?v=20261224-task106"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261224-task106"></script>
+<script type="module" src="daily-routines-ui.js?v=20261224-task107"></script>
+<script type="module" src="sop-ui.js?v=20261224-task107"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261224-task107"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261224-task106"></script>
-<script type="module" src="learning-sync.js?v=20261224-task106"></script>
-<script type="module" src="capability-career-ui.js?v=20261224-task106"></script>
+<script type="module" src="learning-plan-ui.js?v=20261224-task107"></script>
+<script type="module" src="learning-sync.js?v=20261224-task107"></script>
+<script type="module" src="capability-career-ui.js?v=20261224-task107"></script>
 <script type="module" src="life-feed-ui.js?v=20260901-unified-life-feed-v1"></script>
 <script type="module" src="cross-domain-intelligence-ui.js?v=20260901-cross-domain-intelligence-v1"></script>
 <script type="module" src="life-character-sheet-ui.js?v=20260901-life-character-sheet-v1"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261224-task106"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261224-task106"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261224-task107"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261224-task107"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261224-task106"></script>
-<script type="module" src="partner-view-model.js?v=20261224-task106"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261224-task106"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261224-task106"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261224-task106"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261224-task107"></script>
+<script type="module" src="partner-view-model.js?v=20261224-task107"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261224-task107"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261224-task107"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261224-task107"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261224-task107"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261224-task106'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261224-task107'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261224-task106"></script>
-<script type="module" src="commitments-sync.js?v=20261224-task106"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261224-task106"></script>
-<script type="module" src="learning-ui.js?v=20261224-task106"></script>
+<script type="module" src="operational-plan-ui.js?v=20261224-task107"></script>
+<script type="module" src="commitments-sync.js?v=20261224-task107"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261224-task107"></script>
+<script type="module" src="learning-ui.js?v=20261224-task107"></script>
 <script type="module" src="brain-dump-sync.js?v=20261222-task085-brain-dump-clock-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261222-task085-brain-dump-clock-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -11804,7 +11805,7 @@ function renderTodayPlan() {
   const esc  = s => String(s).replace(/</g, '&lt;');
   const attr = s => String(s).replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const streak = readOnly ? null : planningStreakForDisplay();
-  const streakText = streak ? `Planning streak · ${streak.current} day${streak.current === 1 ? '' : 's'}${streak.current === 0 && streak.best > 0 ? ` · Best ${streak.best}` : ''}` : '';
+  const streakText = streak ? streak.text : '';
 
   const sectionHtml = ({ target, items }) => {
   // Planning Continuity V1: the header count, the 3-cap and the "Day prepared"
@@ -11821,7 +11822,7 @@ function renderTodayPlan() {
         <span class="plan-title">${readOnly ? 'Planned that day' : 'Priorities'}</span>
         <span class="plan-count">${priorityRows.length ? `${doneCount} of ${priorityRows.length} done` : preparation ? (preparation.intentionalBlank ? 'Open day prepared' : 'Day prepared') : 'Optional · up to 3'}</span>
         ${dayLabel}
-        ${streakText ? `<span class="plan-streak">${streakText}</span>` : ''}
+        ${streakText ? `<span class="plan-streak" data-planning-streak>${streakText}</span>` : ''}
       </div>
       ${readOnly ? '' : `<button class="btn sm ghost" onclick="document.getElementById('plan-strip').classList.toggle('editing')">Edit</button>`}
     </div>`;
@@ -11893,25 +11894,15 @@ function renderTodayPlan() {
   renderTodayActionStrip(getViewingEntries());
 }
 
-/** The Planning Streak. Calendar Day + Extended My Day V1 (§7): once an account
- *  has configured a Plan-by deadline, IT becomes the streak authority (current/
- *  best come from planningDeadlineStreak(), never the Personal Day boundary
- *  crossing) — no historical rewrite, this only changes which number is shown
- *  going forward. An account with no deadline configured keeps its existing
- *  boundary-based number exactly as before (§8: historical streak preserved,
- *  new model simply not enforced yet). An account that never enabled a boundary
- *  either gets the existing calendar function through the same call (see
- *  plan-authority.js), so its number cannot change on its own. */
+/** The Planning Streak as every screen shows it: plan strip, My Day, partner card and Settings (TASK-107, DECISIONS #76).
+ *  One source, PlanAuthority.planningNumbers(). While that is not loaded yet the answer is null, never a number counted by
+ *  another rule. @returns {null|{text:string, current?:number, best?:number, todayStatus?:string}} */
 function planningStreakForDisplay() {
-  if (globalThis.PlanAuthority) {
-    try {
-      const deadline = globalThis.PlanAuthority.planningDeadlineStreak?.();
-      if (deadline && deadline.status === 'configured') return { current: deadline.current, best: deadline.best, byDeadline: true, todayStatus: deadline.today.status };
-      return globalThis.PlanAuthority.streak();
-    } catch { return null; }
-  }
-  if (personalDayBoundaryConfigured()) return null;
-  return globalThis.PlanTomorrowModel?.planningStreak(plans, Date.now(), settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone) || null;
+  let numbers = null;
+  try { numbers = globalThis.PlanAuthority?.planningNumbers?.() || null; } catch (err) { console.warn('Planning numbers unavailable', err); }
+  const text = globalThis.PlanningNumbers?.planningStreakText(numbers);
+  if (!text) return null;
+  return numbers.status === 'ready' ? { text, current: numbers.streak.current, best: numbers.streak.best, todayStatus: numbers.today.status } : { text };
 }
 
 /** The owner-facing reason a planned time was refused. */
@@ -14768,8 +14759,17 @@ function buildPartnerViewProjectionForPublish() {
   return PV.buildPartnerViewProjection({
     dateKey: todayKey, priorities, soFar: health, timelineItems,
     tomorrowDateKey: tomorrowKey, tomorrowPriorities, dailyTasks,
-    previousDay: dailyTasks && !dailyTasks.length ? partnerPreviousDay(currentTarget, tz) : undefined
+    previousDay: dailyTasks && !dailyTasks.length ? partnerPreviousDay(currentTarget, tz) : undefined,
+    planning: dailyTasks ? partnerPlanningNumbers() : undefined
   });
+}
+
+/** TASK-107: this account's planning streak and done counts for the partner. Nothing while they are paused or not known. */
+function partnerPlanningNumbers() {
+  try {
+    const numbers = globalThis.PlanAuthority?.planningNumbers?.();
+    return numbers?.status === 'ready' ? numbers : undefined;
+  } catch (err) { console.warn('Planning numbers not shared', err); return undefined; }
 }
 
 /** TASK-105: while the current day has no task yet, and only before noon, the
@@ -15462,7 +15462,7 @@ function renderPartnerCard() {
   const section = document.getElementById('accountability-details');
   const partnerUid = localStorage.getItem('ta3-partner-uid');
   const streak = planningStreakForDisplay();
-  const streakText = streak ? `🔥 ${streak.current}-day planning streak` : 'Planning streak unavailable';
+  const streakText = streak ? `🔥 <span data-planning-streak>${streak.text}</span>` : 'Planning streak unavailable';
   if (!partnerUid) {
     card.style.display = 'block';
     if (section) section.style.display = '';
@@ -17088,7 +17088,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261224-task106"></script>
+<script src="focus-mode.js?v=20261224-task107"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -17409,11 +17409,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261224-task106"></script>
+<script defer src="daily-command-center.js?v=20261224-task107"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261224-task106"></script>
+<script defer src="household-my-day-model.js?v=20261224-task107"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261224-task106"></script>
+<script defer src="household-my-day.js?v=20261224-task107"></script>
 </body>
 </html>

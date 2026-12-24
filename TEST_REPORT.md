@@ -6513,3 +6513,20 @@ screenshots looked at by the builder: refused Stop at 180 px and PC Time end ste
 untested: a real phone and its status bar, the Android app, real Chrome with a hung idle answer, a real failed Android build, a screen reader, 200% text on a
   very low, wide screen (Skip break could then meet Hide).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task106/BUILD_EVIDENCE.md
+
+## TASK-107 · 2026-12-24 · Planning streak and "planned and done" for both people (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the final code: npm test chain 3,139 tests, 3,138 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and
+  Firebase rules checks pass. Counts: 905 mandatory, 1,347 wider (7 new browser cases).
+browser: 13 neighbouring spec files, 212 cases: 209 passed, 3 failed. The 3 were expectations that the new card and words change on purpose (see
+  CHANGELOG). After the edits the three files and the new spec ran again: 59 of 59 passed. Two account cases were added after that; the new spec then passed 7 of 7. Not run locally: the other browser specs (hosted CI runs them).
+new tests: planning-numbers.test.js (25: cutoff, noon default, changed and conflicting deadlines, AI items without a creation time, done late,
+  moved tasks, unknown days, off-days, daylight saving, payload checks) and tests/planning-numbers.spec.js (7, with the database emulator: both people, no data,
+  unknown days, sharing off, old numbers, a direct change of account, signing out, and no extra writes as time passes). The account case fails without the fix in storage.js.
+design brief (ui-design tier 2): goal, see both people's streak and done counts at a glance; read only, so no primary action. Streak first (18 px bold), then
+  "14 of 20 planned tasks done 70%", then quiet notes. One column on a phone, two on a PC. Existing colours and sizes only. Every state has its own words:
+  signed out, not available, paused, no data, unknown, not linked, loading, unavailable, not sent yet, not shared, old. Help opens by keyboard, 44 px target.
+screenshots looked at by the builder: six states at 360, 390 and 1280 px and at 200% text (360 and 1280). No overflow, nothing cut off.
+speed: 731 days with 12 tasks each take about 30 ms on this PC, at most once a minute.
+untested: a real phone, the Android app, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators; not in hosted CI).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md

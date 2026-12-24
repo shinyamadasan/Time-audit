@@ -427,7 +427,7 @@ test('Sunday 11:00: the Plan-by deadline evaluates THIS SAME Sunday plan once it
   await page.locator('#plan-by-deadline-settings').getByRole('button', { name: 'Save' }).click();
   await prepareViaPlanTomorrow(page, { target: true, tasks: ['Sunday plan priority'] });
   await page.evaluate(() => window.showView('settings'));
-  await expect(page.locator('#plan-by-deadline-settings')).toContainText('Today: maintained');
+  await expect(page.locator('#plan-by-deadline-settings')).toContainText('Today: planned in time');
   const streak = await page.evaluate(() => window.PlanAuthority.planningDeadlineStreak());
   expect(streak.today.deadlineInstantMs).toBe(at(SUN, '12:00'));
   expect(Object.keys(await calendarStore(page))).toEqual([`cal1:${SUN}`]);
