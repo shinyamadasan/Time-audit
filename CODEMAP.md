@@ -741,6 +741,28 @@ TASK-011 (DECISIONS #37) adds only `plan_create`: an Action API plan item `api1_
 
 TASK-012 (DECISIONS #38) adds `plan_set_completion`, `plan_edit`, `plan_move`, `plan_delete` (no client change; rules change only for `api1_` relocation: `scripts/firebase-rules-builder.mjs` `actionPlanItemRules` `moveIn`/`moveOut` + `actionRelocationImmutable`). `user-scoped-rtdb.js` `lockActionPlanItemForMove` + `relocateActionPlanItem` + `plan_move` token claims (R1: move lock, `lockCreate` and four lock predicates in the rules builder; `plan-read.js` `itemRevision` excludes the lock); `fence-rules-fixtures.js` `moveToken`/`movePatch`; client proof in `plan-action-item.test.js`. `functions/src/envelope.js` `COMMAND_KINDS` (`mutation: true`) + `planMutationParameters` validate the structured intent and require `expectedRevision`; `functions/src/plan-mutation-action.js` owns `mutatePlanAction` (receipt claim/replay/takeover, intent, observe → proof → precondition → decide → origin → one conditional write), the pure `planMutation` (server twin of `updateItem`/`completeCarryoverItem`/tombstone) and `wireForm`; it reuses `ensurePlanOrigin`/`hasOrigin` exported from `plan-create-action.js`. `functions/src/user-scoped-rtdb.js` adds `readPlanFenceItemWithEtag`/`putPlanFenceItemIfMatch` and `readCalendarPlansWithEtag`/`putCalendarPlansIfMatch` (owner token, pinned, ETag only). Worker: four tools in `mcp.js` (`mutationTool`, `REVISION_RULES`), scopes in `action-client.js`, consent wording in `index.js`; `scripts/deploy.mjs` is the deploy gate for the five plaintext bindings. Tests: `functions/test/plan-mutation-action.test.js`, `plan-mutation-anchors.test.js` (source-mutation anchors), `plan-domain-support.js` (RTDB-shaped fake), N1/N2 in `plan-create-action.test.js`/`user-scoped-rtdb.test.js`, TASK-012 cases in `firebase-rules-emulator.test.js`, Worker `plan-mutation.test.js` and `deploy-bindings.test.js`.
 
+## Brain Dump screen (TASK-108, 2026-12-24) — current view, read this first
+
+Only the VIEW changed: `brain-dump-model/-repository/-promotion/-sync.js` are untouched, and everything below about claims,
+sync and rules still holds. Brain Dump generation: `20261224-task108-brain-dump-v1` (import map, script tags, both stylesheets).
+
+- `brain-dump.css` (new, `.bd-*`, rem sizes): all styles of the screen. `--bd-quiet` replaces `--muted`, which fails 4.5:1.
+- `brain-dump-ui.js` view: `GROUPS` (Do first, Plan it, Hand off, Maybe later = do-first, schedule, delegate-candidate, archive-candidate;
+  the My Day tray uses the same names). State: `openNewId`, `openPanel {id, kind}`, `handledOpen`, `expandedSections`.
+  - Built once by `mountShell()`, then patched: `render()` -> `patchList()` -> `rowNode()` / `patchRow()`. Row nodes live in `rowNodes`;
+    a form that is open is never replaced (DECISIONS #75). `rememberFocus()` / `rememberPlace()` keep focus, caret and reading position.
+  - `render({ next: true })` only after the user's own finished action: focus goes to the next row. In every other redraw a control that is gone
+    leaves the focus on the same item's More, or parked on a heading that does nothing (`park()`; the keydown handler in `mountShell()` swallows keys
+    typed there). `shownAs`, `describeChange()` and `unsavedWords()` say what happened.
+  - Open forms follow the stored item: `followEdit()` (untouched fields take the new value, a field changed on both sides shows `.bd-conflict` until
+    `settleConflict()`; `saveHandledEdit()` sends only changed fields) and `followDay()` (the day picker after midnight).
+  - Rows: `newRow()`, `sortedRow()`, `handledRow()`; forms: `scheduleFormHtml()`, `handoffFormHtml()`, `handledEditFormHtml()`.
+  - Actions: `sortInto(id, group)` (one tap = both answers through `triageCapture`; also moves a sorted item), `openNew()`, `toggleMore()`,
+    `toggleHandoff()`, `toggleSchedule()`, `toggleHandled()`, `showAll()` (10 rows a section, 20 in Handled). `guardDoubleTap()` ignores a
+    second tap on a different control at the same spot until 350 ms after the last change was painted (`quietAfterPaint()`).
+- Removed: `setTriageAnswer()`, `saveTriage()`, `QUADRANT_LABEL`, `TRAY_CHIP`.
+- Tests: `tests/brain-dump-organised.spec.js` (new), plus the three older `tests/brain-dump-*.spec.js`.
+
 ## Brain Dump + Eisenhower V1 (candidate, 2026-10-01; FIX FIRST rounds 1-3, 2026-10-02; Production UX Correction V1, 2026-10-03)
 
 TASK-016 promotion reliability: `handleRemoteRecord()` emits a separate `onOutstandingClaim` state
