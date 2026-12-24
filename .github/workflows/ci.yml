@@ -238,8 +238,10 @@ env:
   # TASK-107 (c20bdde): planning-numbers.js (new), plan-authority.js, partner-view-model.js, household-my-day-model.js, household-my-day.js/.css,
   # plan-by-deadline-ui.js, storage.js, task-completion-sync.js, index.html (+ ?v= 20261224-task107), root and www/. Was web 686d4c7e..., bundle
   # d332b2fe... at 9b61183 (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: e2881d3b5173ce4198efb05c90119d6e7d5813a2589afa52dfef59fc2e65ce94
-  RELEASE_BUNDLE_TREE: 6ca795cc2c4754d488c924be1bf6112eb14696642ca60f39360de22f0189e524
+  # TASK-107 round 2 (04d147a): the same files plus calendar-plan-sync.js, operational-plan-sync.js, plan-by-deadline-sync.js and
+  # personal-day-boundary-sync.js. Was web e2881d3b..., bundle 6ca795cc... Rules unchanged.
+  RELEASE_WEB_TREE: 1eb5f54d5e754362d4287df444c9c90c34a6109cc057f1d361d865c6fc1b51cb
+  RELEASE_BUNDLE_TREE: 44d806c6fee06a1170fbce38de40c7843e46a7b89119915862fb9c034f837801
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
