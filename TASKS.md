@@ -5711,7 +5711,7 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   Then an independent recheck. Gate after that: `approved`, owner merge.
   Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 ### TASK-106 - Small known bugs from the reviews of TASK-100 to 103
-status: review
+status: approved
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-106 (owner decision 2026-12-24 UTC: after the release only bug fixes; known small bugs may be fixed and reviewed, then held).
 priority: P2

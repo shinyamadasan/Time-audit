@@ -3516,3 +3516,55 @@ Desktop Chrome or Edge, the installed extension, macOS, real idle, lock, sleep a
 
 **Gate: `approved`, held for the owner.** Logged time is red zone. After the merge the installed extension must be updated as SETUP.md describes. Sending stays off; what to do about
 waiting entries is still an owner decision (round 1). Nothing was merged or deployed.
+
+## TASK-106 review — APPROVED WITH NITS (2026-12-24 UTC, head b620d70)
+Independent review by claude1; claude2 built it. Base main 3f0160b. Own worktree, runs, probes and renders; emulators and fake accounts only.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-106/`. **No must-fix.**
+
+### Runs on b620d70
+- `npm test`, the whole chain in four parallel parts: 3,086 tests, 3,085 passed, 1 skipped, 0 failed. Lint 0 errors. www/ parity, rules builder and functions/shared match.
+- Long timer 72/72; Focus controls and learning-finish 133/133; partial-log-anchor and undo-cut-log-past 62/62. `normal-tracking-hud` fails 14 of 14 here and on 3f0160b (all in the known-failure list),
+  so it says nothing about the changed HUD start; I read that value directly instead.
+- "offline: the chosen end" and the Esc/Cancel case: 10 times each, 20/20. Counts 905 and 1329 listed; web, bundle and rules pins recomputed and equal. Hosted CI 51521182200: 16/16, attempt 1, on this head.
+- On 3f0160b the new cases fail for the right reason: 14 long-timer (one control passes) and 14 Focus and learning (one control passes), plus the Gradle and idle unit tests. The command-list test passes
+  there, as it should; it caught all 4 of my mutants. Two idle mutants were caught too. No existing check was weakened.
+
+### Logged time
+- **At or under 4 hours nothing changes**: `longTimerGate` returns null, the check-in returns before the new conditions, and a refused Stop at exactly 240 min gives the same message as on main.
+- My 15 probes, one entry or none each time and never a wrong start: reconnect with the prompt open and 12 fast presses; time edited during the wait; takeover, other task, other start and other account while
+  a choice is kept (prompt closes, nothing saved); reload with a kept choice (nothing saved, start kept, asked again); reopened after a crash with a change still waiting; clock set back; clocks forward and
+  back, also after the prompt redraws for a synced entry.
+- **The kept end cannot reach another block**: it lives only in the open prompt, which is bound to account, both devices, task, session and start, and is checked again after the wait.
+- **Display only**: two readers use the new start, the total with its "Started" line and the Windows HUD. After a shortened log, a ping, a reload and a Stop, the entries were right and the
+  server record kept its real start. Save, ping, recovery, Undo and the remote copy still read `trackingStartedAt`.
+- **A deferred check-in comes back**: it is looked at every 5 s and nothing is marked as asked. While a change never settles it stays away, but then a Stop is refused too, nothing is saved, and PC Time stays held.
+
+### Other items
+- 102-1: keys return to the page after every way of closing; `shown` is cleared before each close of our own. No trapped keyboard and no lost text found.
+- 100-1: a late answer changes nothing, and three hung questions cost one wait, not three. After a timeout the stay ends at the last confirmed moment and starts again at the next tab change or alarm (under 5 minutes).
+- Rendered at 320x480, 320x568, 360x560, 360x740, 568x320, 740x360, 1280x600 and 1280x900, Break and work: at 100% text the clock is whole, and Hide, Exit and Skip break are clear of each other and of the notice.
+- Scope: fixes only. pending-writes.js, rules, Functions and Worker are untouched. CODEMAP is right.
+
+### Nits (optional, none saves, loses or doubles time)
+1. **Very low, narrow screen with doubled text: Skip break covers part of Hide** (index.html, the `max-height: 380px` rule). The builder's suspicion is right, and it is new: on main Hide is clear there. Share
+   of Hide that presses Skip break: 45% at 480x320, 20% at 540x320, 10% at 568x320 (20% with the app's own fonts); none at 600 px and wider, and about 5% at 480x320 with 150% text. What is covered shows Skip break, so a tap does
+   what is seen, but at 480x320 the word "Hide" is gone. Not blocking: such a screen is very rare, and the installed app is portrait. Fix: use the one-row layout only from about 38em, or let Hide give way.
+2. **Large text on a phone: the last clock digit can no longer be swiped into view** (`.focus-overlay { overflow-x: hidden; }`). At 360x740 with the app's fonts, 74% of the first and last digit shows at 130% text,
+   43% at 150% and none at 200%. That is the same on main at rest, but there a sideways swipe shows the last digits. Fix: a smaller clock where it does not fit, or keep the sideways scroll for a regular run.
+3. **After Undo, "It is right as it is" can show too short a total** (`longTimerShowFrom`, index.html:6951). Repro: quick log at 10 h with an earlier end, Undo, quick log again at 10 h 05 with "It is right as it
+   is": the total shows 5m, not 10h 5m. The entry is right (0 to 605 min). Fix: clear `shownFrom` when the whole block is saved after an Undo.
+4. **During the short wait (up to 5 s) the prompt shows nothing and ignores a second answer** (`answerStop`). Press "Save until this time" and then "It is right as it is": the first one is saved. An edited time or
+   "Save nothing" does stop the first one. Say "Saving…" and disable the buttons.
+
+### The builder's points
+- Another device still shows the whole span: accept. A shared start needs a schema change.
+- Only Stop on the same device keeps the choice: accept. The other actions save nothing when refused, as before.
+- The check-in after a cancelled Stop: it came 2.2 s later. Mildly annoying, but it is the same on main, and one "Yes" silences it for 4 hours. A small follow-up: count Cancel as "Ask me later".
+- The short message over the task title for about 2 s on very low screens: accept. It covers no control and not the clock.
+- Extension version stays 1.2: accept, but then the version does not show whether an installed copy has this fix. Update it as SETUP.md describes.
+
+### Not verified
+A real phone, Android's own text size, the Android app, Safari, Firefox, a screen reader, real idle in installed Chrome, a real failed Android build, real accounts. Account and owner changes during a kept choice were made in the page, not
+with a second signed-in browser. The other wider specs ran only in hosted CI.
+
+**Gate: `approved`, held for the owner.** Timer state and the Stop path are red zone (Hard Rule 9), and `main` is production. Nothing was merged or deployed.
