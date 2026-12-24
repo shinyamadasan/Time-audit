@@ -3796,3 +3796,44 @@ Round 1 nits 6 to 8, 10 and 11 are done. Nit 9: an Add around an account switch 
 Real phones and their keyboards, Safari, Firefox, a screen reader by ear, a real background tab (painting was stopped by a stub), real accounts and server rules. Full `npm test` was not run again here. The pins in ci.yml were not recomputed by hand; the CI job for them is green.
 
 **Gate: `approved`**, held for the owner's merge as TASKS.md asks. The should-fix and the nits can go into a later small-fix task. Nothing was pushed, merged or deployed.
+
+---
+
+## TASK-109 recheck (round 2) — `approved`, held for the owner's merge (2026-12-24, head b49f8ae, code 4878be6, main a5634ee merged in 5fe68bb)
+Independent recheck by claude1; claude2 built it. Own worktree, stubbed Firebase and made-up data only. Evidence and probes: `D:/ChronaSenseQualificationEvidence/20261224-review-109-r2/`.
+
+**Verdict: 109-1, 109-2, 109-3 and the four nits of round 1 are closed. No must-fix. Round 2 broke nothing I could find, and the merge kept all of main.**
+
+### The round 1 items
+- **109-1 closed.** The totals under the Week chart equal the Time split in every case tried: 19,488 checks, 853 of them on a type and week with a block over midnight; start and end of the week, overlapping entries,
+  seven accounts in six timezones with clock changes, every type filter, eight weeks back. The headline agrees too, apart from the old rounding below. The day bars still leave out the part after midnight, as on main; CHANGELOG says so.
+- **109-2 closed.** Every minute value from 0 to 2,340, as deep work and as waste, through each time display of Week, the day page, Month and Trends: 146,752 checks, no difference from main, and one time reads the same in
+  every place in Trends. Life's only time display uses the same code as on main; Learning and Career show no logged time.
+- **109-3 closed.** Real key presses, Enter and Space, on a chart day, "Whole week", "See this day", days in the month, the day row, the arrows and Week/Month at 390, 1280 and 320 px with 200% text, also with reduced motion:
+  the focus lands on a named control with a visible ring, and the next Tab goes on from there. A sync redraw does not move the page.
+- **Nits closed.** Distraction time is in exact minutes again. CHANGELOG now lists it, the filters that stay on and the corrected import line. In the three model files only texts changed, plus three lines that show a stall's plain name
+  or write "medium" in small letters. The same presses store the same profile, plans, sync record and reviews as on main. None of the old words is left in Career or Life with data in all five kinds.
+
+### Nits (may wait)
+1. At 320x640 px with 200% text, Enter on today in the month leaves the focused day half under the bottom bar (`openMonthDay` scrolls to the top after the focus is set, index.html:12477). Every other size is fine.
+2. The headline can say 1.1h of deep work while the chart total and the Time split say 1.2h (152 of the values from 60 up, such as 69, 87, 99). Main has the same two numbers and the builder reported it. The new chart total puts them closer together.
+
+### What else was checked
+- **Numbers against main a5634ee**: 3,227 values, nine accounts, every filter, share text, CSV and Trends: no difference.
+- **Hostile text** in every saved field: 0 scripts, 0 added nodes in all five tabs (main still runs such text in Week, day and Trends).
+- **Renders**: 280 screens at 320, 360, 390, 768 and 1280 px, and 200% text at 320 and 390: no sideways scroll, nothing cut off, no control under 44 px, no text under 12 px, no contrast under 4.5:1, no page errors.
+- **Other screens** at 390 and 1280: My Day, Brain Dump, Settings, log, review and the Focus overlay are identical to main. Behind the open edit dialog 9 dimmed pixels differ, as in round 1; the dialog itself is the same. The share dialog differs only in the date.
+- **Merge 5fe68bb**: every line main added since 9b61183 is there except the three pins and counts it had to recompute, and nothing main removed came back. The Brain Dump files, their tests and `ci-known-failures.json` equal main. All changed `www/` copies match.
+- **Tests**: `npm test` 114 commands, 3,113 tests, 3,112 passed, 1 skipped, 0 failed; lint 0 errors. The five specs of these tabs: 116 passed, 25 failed, all 25 on the known list. The new cases for these fixes fail on the round 1 code (the 45-minute control
+  passes, as the builder says). Edited tests: wording only, no check removed.
+- **Hosted CI 51597136296**: 16 of 16 on b49f8ae, including the release pins and WIDER_COUNT 1401.
+
+### Not verified
+A real phone, the Android app, a screen reader, Safari, Firefox, real accounts, the app's own web fonts (blocked in my run). The wider browser specs outside these tabs ran only in hosted CI.
+
+### Old bugs, also on main, not part of this task
+1. **New finding: time on a clock-change day is lost from the totals in New York.** On 2026-03-08 blocks from midnight on count as 0 minutes in Week, and a block from 23:00 the evening before loses its part after midnight; on 2026-11-01 only blocks from 22:00
+   lose time. The entries themselves are safe. Same result on main. Likely cause: `tzParseTime(day, '00:00')` (storage.js:619) used by `sumEntryMinutes` (index.html:8133). London, Auckland and Manila lost nothing in the same test.
+2. Still open from round 1: the "yesterday" banner in My Day runs saved text as code; Auckland Mondays open the wrong week from the month; Edit and Delete do nothing on split PC time. The week name around New Year is TASK-113, the banner TASK-112.
+
+**Gate: `approved`**, held for the owner's merge: the task asks for it and `main` is production. If main moves before the merge, the pins and counts must be recomputed. Nothing was pushed, merged or deployed.

@@ -5875,7 +5875,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-109 - One professional look for Week, Trends, Life, Learning and Career
-status: review
+status: approved
 owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
 source: BQ-109 (owner 2026-12-24, after seeing the new Brain Dump (TASK-108): "This is good for now. Also look at other tabs look and improve and polish it")
 priority: P2
@@ -5901,17 +5901,18 @@ design brief:
     unknown stays unknown.
 acceptance:
   - [x] The date range reads correctly within a month, across months and across years, in every place that uses it.
-  - [ ] Every number, action, filter, export and saved field works as before. Same calculations, same stored data. No sync, rules or server change.
+  - [x] Every number, action, filter, export and saved field works as before. Same calculations, same stored data. No sync, rules or server change.
   - [x] Text at least 12 px and 4.5:1 contrast; controls at least 44 px; keyboard and screen-reader names; charts do not rely on colour alone.
   - [x] 320, 360, 390, 768, 1280 px and 200% text: no sideways scroll, nothing cut off or hidden under the bottom bar.
   - [x] Checked with a full week of data, an empty account, one entry, long activity names, and saved reviews and plans.
   - [x] Captured and saved text is escaped as before; text being typed survives a redraw at least as well as now.
-  - [ ] Other tabs, dialogs and My Day look the same as before (screenshots compared). Tests for the date fix and for changed structure; edited
+  - [x] Other tabs, dialogs and My Day look the same as before (screenshots compared). Tests for the date fix and for changed structure; edited
         tests listed; npm test; pins and counts; hosted CI 16/16.
 constraints:
   - Look, layout and wording only, plus the date fix. Not in this task: My Day, Brain Dump, Settings, the timer, Focus, dialogs.
   - Hard Rules stand. Do not touch timer state, entries, planning streak code (TASK-107 is changing it) or Life Ledger data.
   - Gate `approved`: held for the owner's merge. No deploy, no production data.
+recheck: 2026-12-24 (claude1, b49f8ae): `approved`, held for the owner's merge. 109-1 to 109-3 and the nits closed; two small nits in REVIEW.md "TASK-109 recheck (round 2)".
 
 ### TASK-110 - Settings in clear groups, and a calmer tools area in My Day
 status: todo
