@@ -3959,12 +3959,13 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined/` (
    - Tried in a scratch page: `display: flex; flex-wrap: wrap`, with 20rem and 16rem as flex bases. No overflow in any size measured. Add 768 px with 200% text to the Month test. (`numbers/month-range.mjs`, `month-768-200.png`)
 
 ### Should-fix (does not block; same round if convenient)
-- **A saved week the user opened and closed before stays shut when a message sends them there.** `tabRestoreFolds` (index.html:12558) puts the remembered state back over the `open` rule (index.html:14471).
+- **A saved week the user opened and closed before stays shut when a message sends them there.** `tabRestoreFolds` (index.html:12558) puts the remembered state back over the `open` rule (index.html:14468).
   - Steps: open and close "This week" under Saved reviews and plans, type in a review field while another device saves the same field, leave the field. "Not saved ... Its text is below, in Saved reviews and plans", but the week is shut. The same for the plan, and for "another version is below".
   - The message, the note and the week's row are visible, one press opens it, and reloading the app forgets it. So nothing is hidden without a sign, but DECISIONS #78 says such a week is drawn open. No test covers it.
   - Idea: forget the remembered state of a week when it starts to hold another text.
 
 ### Nits
+- Leaving a held review field with a press on another, lower saved week: that press is lost. "This week" opens above it during the press and moves it down (index.html:14468, c1-folds E). A second press works. Caused by the combination; TASK-109 alone keeps such a press.
 - Comments still say "History" for that list (storage.js:737). No text the user sees does.
 - At 320 px with 200% text the message stays small, because the toast does not follow the text size. Old, also on main.
 - The nits and should-fix of the TASK-109 and TASK-113 reviews are still open.
@@ -3972,7 +3973,7 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined/` (
 ### Verified
 - **Both parents:** the automatic merge was made again and every hand resolution read. App code differs from it only in the release token, `formatWeekLabel` (TASK-109's format on TASK-113's week name), the dates above the forms, the wording, the saved weeks in folds and one style line. storage.js, insights.js and focus-wallet.js equal bb1432e. Every escape of TASK-112 is there or is done by TASK-109's code.
 - **Weekly forms, two real devices** (real SDK and rules, emulator): r1, r2, r3, r5, r6, p1 and p2 save and hold the same as round 3, also beside a device on the old main. Two counters differ only because of timing. 16,000 random walks: 0 texts replaced unseen, 0 users stuck.
-- **Open rule:** a week with two versions or a held text opens by itself, for review and plan, also when Trends is opened again; it folds when settled. Leaving a held field with one press on Save plan, or on another saved week, works.
+- **Open rule:** a week with two versions or a held text opens by itself, for review and plan, also when Trends is opened again; it folds when settled. Leaving a held field with one press on Save plan works.
 - **Numbers:** 3,227 values against a5634ee: only the New Year week differs, as intended. 146,752 time displays equal. 60 views of the five tabs have the same HTML as 945c95e. Stored data equals main, except the plan's `_savedAt` that TASK-113 added.
 - **Saved text as code:** 0 runs at start, in every tab and window (a5634ee: 79 at start). Nothing double-escaped.
 - **Rendered:** Trends normal, with two versions and with a held message; the other four tabs with four kinds of accounts; 320, 390, 768 and 1280 px, each at 100% and 200%. The must-fix is the only fault measured.
