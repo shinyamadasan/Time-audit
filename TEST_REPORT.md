@@ -6559,3 +6559,24 @@ rendered QA (91 screenshots; the changed states looked at in contact sheets at a
   someone" at 320 px with 200% text, and the page jumped after a sort.
 untested: as in round 1 (real phones, screen readers by ear, Safari, Firefox, a real account, production).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task108/round2/
+
+## TASK-113 and TASK-112 · 2026-12-24 · New Year week names; saved text on My Day (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+npm test on 9dc2139: 115 commands, 3,120 tests, 3,119 passed, 1 skipped, 0 failed. ESLint on storage.js, focus-wallet.js, insights.js: no errors.
+failing first: all 7 cases of week-names.test.js fail on the real old build 9b61183 (4 on wrong week names, 3 on functions that did not exist), and all 6 of
+  my-day-saved-text.spec.js failed before the fix (the hostile text added 14 elements and its script ran). week-names.spec.js was written after the code and
+  then run against the old build: 10 of 11 fail there. The 360 px case passes there, because the old build has no "another version" note.
+new:
+  - week-names.test.js (in npm test): every day 2019 to 2041 against a second, independent ISO calculation; Dec 24, 25, 27, 28, 31, Jan 1, 3, 4; six account
+    timezones from UTC-12 to UTC+14; every old name; both names; merging; wallet.
+  - tests/week-names.spec.js, 11 cases, real page, account in Manila, device in Phoenix: a plan and a review under either name on seven dates; last New Year;
+    both names; an edit of old-name text; a second device; text that arrives while the form is open; totals; labels in Sydney and Kiritimati; 360 px.
+  - tests/my-day-saved-text.spec.js, 6 cases: hostile, quoted and ordinary text in the banner and in nine other places on My Day.
+old and new version together: the real page of live main 9b61183 and this branch on one fake room, Dec 24 to Jan 4, each saving plans and reviews. Every text
+  was still stored and visible on both at the end (mixed-versions.txt).
+existing browser specs run here: device-local-account-isolation 12 of 12; plan.spec.js 26 of 27 passed, one not reached; analytics-truth and smoke in part, every failure is in
+  scripts/ci-known-failures.json. The full browser suite is the CI run.
+looked at: History with two versions at 1000 px and at 360 px (screenshots).
+untested: a real account, real Firebase, a real phone, the installed Android app, Safari and Firefox. The AI route was traced in the code, not run through the
+  real Action API.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/
