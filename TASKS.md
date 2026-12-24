@@ -5753,7 +5753,7 @@ rework (review 2026-12-23, claude2, REVIEW.md "TASK-100 review"):
   Then an independent recheck. Gate after that: `approved`, owner merge.
   Recheck 2026-12-23 (732c0d5, claude2): approved, items 1-3 closed; two optional nits in REVIEW.md "TASK-100 recheck (round 2)". Held for the owner's merge.
 ### TASK-108 - Brain Dump looks organised: a clear inbox, one-tap sorting, groups
-status: approved
+status: done
 owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
 source: BQ-108 (owner 2026-12-24: "i want the brain dump part of the app polished like right now its so chaotic there. Like i want you to make it
   look organised. Probably change the look or something. Continue working until the app looks professionally made.")
