@@ -1069,7 +1069,7 @@ Purpose: Per-entry feedback flash, escalation check, Awareness Signal ("Today's 
 pulse summary, weekly insight computation, and the Phase 11.8 review "Attention today" block.
 Functions: `analyzeBehavior()`, `renderFeedbackFlash()`, `dismissFeedbackFlash()`,
 `checkEscalation()`, `generateInsights()`, `renderAwarenessSignal()`, `getDailySummaryInsight()`,
-`buildDailySummaryHTML()`, `computeInsights(weekKey)`, `renderReviewAttention(dateKey, selfRating)`
+`buildDailySummaryHTML()`, `_insightText()` (escapes quoted names, TASK-112), `computeInsights(weekKey)`, `renderReviewAttention(dateKey, selfRating)`
 Variables: (managed internally)
 Depends on: `entries` / `settings` / `reviews` globals, `storage.js` helpers, `sumEntryMinutes()`,
 `sumEnergyMinutes()`, `getEntriesForDateWindow()`, `getPlanItems()`, `deriveAttentionSignals()`,

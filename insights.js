@@ -223,6 +223,11 @@ function analyzeBehavior(entry, todayE) {
   return null; // No feedback for unremarkable entries
 }
 
+/** Insight sentences quote saved activity names, so they are escaped where they enter the page (TASK-112). */
+function _insightText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
 function renderFeedbackFlash(fb) {
   const el = document.getElementById('feedback-flash');
   if (!el) return;
@@ -232,8 +237,8 @@ function renderFeedbackFlash(fb) {
   el.style.display = 'block';
   el.innerHTML = `
     <div class="fb-eyebrow">${fb.eyebrow}</div>
-    <div class="fb-message">${fb.message}</div>
-    ${fb.sub ? `<div class="fb-sub">${fb.sub}</div>` : ''}
+    <div class="fb-message">${_insightText(fb.message)}</div>
+    ${fb.sub ? `<div class="fb-sub">${_insightText(fb.sub)}</div>` : ''}
     <button class="fb-dismiss" onclick="dismissFeedbackFlash()">✕</button>`;
 
   _feedbackTimer = setTimeout(() => dismissFeedbackFlash(), 8000);
@@ -482,7 +487,7 @@ function renderAwarenessSignal() {
         <div class="signal-dot" style="background:${s.color}"></div>
         <div class="signal-item-body">
           <div class="signal-item-label">${s.label}</div>
-          <div>${s.text}</div>
+          <div>${_insightText(s.text)}</div>
         </div>
       </div>`).join('')}
   </div>`;
