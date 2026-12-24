@@ -14,7 +14,8 @@
 }
 #view-braindump [hidden] { display: none; }
 #view-braindump :is(p, h2, h3, ul) { margin: 0; padding: 0; }
-#view-braindump :is(button, input, [data-bd-row]) { scroll-margin: 16px 0 calc(96px + var(--safe-bottom) + var(--status-dock-h, 0px)); }
+/* Clear of the bottom bar, or of the status notice when that is taller (style.css already keeps its height free). */
+#view-braindump :is(button, input, [data-bd-row]) { scroll-margin: 16px 0 max(16px, calc(96px + var(--safe-bottom) - var(--status-dock-h, 0px))); }
 
 .bd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -76,7 +77,7 @@
 /* The whole text shows once the row is open, and always under Handled. */
 .bd-row-open .bd-text, .bd-handled .bd-text { display: block; }
 #view-braindump .bd-meta { margin-top: 2px; font-size: .8125rem; line-height: 1.45; color: var(--bd-quiet); overflow-wrap: anywhere; }
-.bd-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
+.bd-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .bd-row-open .bd-main { align-items: flex-start; }
 .bd-row-open.bd-row-long .bd-body { flex-basis: 100%; }
 .bd-panel { padding: 0 14px 14px; }
@@ -111,6 +112,10 @@
 }
 .bd-field-date, .bd-field-wide, .bd-form-actions { grid-column: 1 / -1; }
 .bd-form-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Another device changed the field above it too: both texts are shown until one is chosen. */
+.bd-conflict { grid-column: 1 / -1; padding: 12px; border-radius: 10px; background: var(--admin-dim); font-size: .875rem; line-height: 1.45; }
+#view-braindump .bd-conflict-text { margin: 4px 0 10px; font-weight: 600; overflow-wrap: anywhere; }
+#view-braindump .bd-conflict > p + .bd-form-actions { margin-top: 10px; }
 @media (min-width: 600px) { .bd-field-date { grid-column: auto; } }
 
 /* ── Handled ── */

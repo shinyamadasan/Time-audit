@@ -652,7 +652,7 @@ test('F4. 150 triaged + 12 untriaged: 5 rows + "Show all (150)", 3 preview rows,
   const rows = Array.from({ length: 150 }, (_, n) => ({ text: `Triaged ${n}`, important: quadrants[n % 4][0], urgent: quadrants[n % 4][1] }));
   for (let n = 0; n < 12; n++) rows.push({ text: `Untriaged ${n}`, untriaged: true });
   await seed(page, rows);
-  await expect(head(page)).toContainText('Brain Dump · 150 to plan · 12 to triage');
+  await expect(head(page)).toContainText('Brain Dump · 150 to plan · 12 new to sort');
   const collapsed = await tray(page).boundingBox();
   expect(collapsed.height).toBeLessThanOrEqual(56);
   await expect(page.locator('#bd-plan-tray .bdt-row')).toHaveCount(0);
@@ -674,7 +674,7 @@ test('F4. 150 triaged + 12 untriaged: 5 rows + "Show all (150)", 3 preview rows,
 
   // The untriaged link opens the Brain Dump view; the tray has no triage controls.
   await expect(page.locator('#bd-plan-tray [onclick*="sortInto"], #bd-plan-tray [onclick*="openNew"]')).toHaveCount(0);
-  await expect(page.locator('#bd-plan-tray .bdt-untriaged button')).toHaveText('12 to triage');
+  await expect(page.locator('#bd-plan-tray .bdt-untriaged button')).toHaveText('12 new to sort');
   await page.locator('#bd-plan-tray .bdt-untriaged button').click();
   await expect(page.locator('#view-braindump')).toHaveClass(/active/);
   await expect(page.locator('#bd-root [data-bd-section="new"] h3')).toContainText('New 12');

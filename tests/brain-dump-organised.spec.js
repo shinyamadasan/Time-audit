@@ -94,12 +94,13 @@ test.afterAll(async () => {
   if (appServer) await new Promise(resolve => appServer.close(resolve));
 });
 
-async function openApp(page) {
+async function openApp(page, now = NOW) {
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: firebaseStub }));
   await page.addInitScript(({ now, uids }) => {
     const RealDate = Date;
     const startedAt = RealDate.now();
-    const current = () => now + (RealDate.now() - startedAt);
+    window.__skew = 0;
+    const current = () => now + (RealDate.now() - startedAt) + window.__skew;
     window.Date = class MockDate extends RealDate { constructor(...args) { super(...(args.length ? args : [current()])); } static now() { return current(); } };
     localStorage.clear(); sessionStorage.clear();
     localStorage.setItem('ta3-onboarded', '1'); sessionStorage.setItem('ta3-session-started', '1');
@@ -111,7 +112,7 @@ async function openApp(page) {
       localStorage.setItem(`ta3-plans:uid_${uid}`, '{}');
     }
     localStorage.setItem('ta3-reviews', '{}'); localStorage.setItem('ta3-focus-redemptions', '[]');
-  }, { now: NOW, uids: [UID, OTHER_UID] });
+  }, { now, uids: [UID, OTHER_UID] });
   await page.goto(appUrl);
   await page.waitForFunction(uid => typeof window.PlanAuthority === 'object' && typeof window.BrainDumpUI === 'object'
     && typeof window.BrainDumpSync === 'object' && globalThis.getChronaSenseRoomCode?.() === `uid_${uid}`
@@ -156,14 +157,18 @@ const section = (page, key) => page.locator(`#bd-root [data-bd-section="${key}"]
 const rowIn = (page, key, id) => section(page, key).locator(`[data-bd-row="${id}"]`);
 const choice = (page, id, key) => rowIn(page, 'new', id).locator(`[data-bd-group="${key}"]`);
 const more = (page, id) => page.locator(`#bd-root [data-bd-row="${id}"] [data-bd-act="more"]`);
-const settle = page => page.waitForTimeout(400); // past the double-tap guard
+/** Past the double-tap guard, which counts from the moment the last change was painted. */
+const settle = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400)))));
+const focused = page => page.evaluate(() => { const el = document.activeElement; return el.getAttribute('aria-label') || el.id || el.className || el.tagName; });
+/** How far the page's clock has been moved on (a night passes). */
+const skipTime = (page, ms) => page.evaluate(ms => { window.__skew += ms; document.dispatchEvent(new Event('visibilitychange')); }, ms);
 
 // ── One-tap sorting ─────────────────────────────────────────────────────────
 
 const GROUPS = [
   ['do-first', 'Do first', true, true, 'Do today'],
   ['schedule', 'Plan it', true, false, 'Pick a day'],
-  ['delegate-candidate', 'Hand off', false, true, 'Hand off'],
+  ['delegate-candidate', 'Hand off', false, true, 'Give to someone'],
   ['archive-candidate', 'Maybe later', false, false, 'Archive'],
 ];
 
@@ -240,7 +245,10 @@ test('More holds the other actions and opens and closes by keyboard; an item mov
   await more(page, id).press('Enter');
   await expect(more(page, id)).toHaveAttribute('aria-expanded', 'true');
   const panel = rowIn(page, 'schedule', id).locator('.bd-more');
-  await expect(panel.getByRole('button')).toHaveText(['Do today', 'Hand off', 'Archive', 'Do first', 'Hand off', 'Maybe later']);
+  await expect(panel.getByRole('button')).toHaveText(['Do today', 'Give to someone', 'Archive', 'Do first', 'Hand off', 'Maybe later']);
+  // By ear too: the action and the move to the group never sound the same.
+  expect(await panel.getByRole('button').evaluateAll(all => all.map(el => el.getAttribute('aria-label')))).toEqual(['Do today: Book a dentist', 'Give to someone: Book a dentist',
+    'Archive: Book a dentist', 'Move to Do first: Book a dentist', 'Move to Hand off: Book a dentist', 'Move to Maybe later: Book a dentist']);
   await expect(panel.getByRole('button').first()).toBeFocused();
   await more(page, id).press('Enter');
   await expect(more(page, id)).toHaveAttribute('aria-expanded', 'false');
@@ -248,7 +256,7 @@ test('More holds the other actions and opens and closes by keyboard; an item mov
 
   await more(page, id).press('Enter');
   const before = (await storage(page))[id];
-  await panel.getByRole('group', { name: 'Move to' }).getByRole('button', { name: 'Maybe later' }).click();
+  await panel.getByRole('group', { name: 'Move to' }).getByRole('button', { name: 'Move to Maybe later' }).click();
   await expect(rowIn(page, 'archive-candidate', id)).toBeVisible();
   await expect(section(page, 'schedule')).toBeHidden();
   const after = (await storage(page))[id];
@@ -256,7 +264,7 @@ test('More holds the other actions and opens and closes by keyboard; an item mov
   expect(await page.evaluate(id => window.__remoteRead(id), id)).toMatchObject({ status: 'triaged', important: false, urgent: false });
 });
 
-test('while an action is unconfirmed: no second Do today or Pick a day, no move; Archive and Hand off stay; it then settles', async ({ page }) => {
+test('while an action is unconfirmed: no second Do today or Pick a day, no move; Archive and Give to someone stay; it then settles', async ({ page }) => {
   await openApp(page);
   const [id] = await seed(page, [['Slow server', true, true]]);
   await page.evaluate(id => window.__hold(id), id);
@@ -266,7 +274,7 @@ test('while an action is unconfirmed: no second Do today or Pick a day, no move;
   await settle(page);
   await more(page, id).click();
   await expect(row.getByRole('button')).toHaveCount(3);
-  await expect(row.locator('.bd-more').getByRole('button')).toHaveText(['Hand off', 'Archive']);
+  await expect(row.locator('.bd-more').getByRole('button')).toHaveText(['Give to someone', 'Archive']);
   const before = (await storage(page))[id];
   await page.evaluate(id => { window.BrainDumpUI.sortInto(id, 'schedule'); window.BrainDumpUI.toggleSchedule(id); }, id);
   expect((await storage(page))[id]).toEqual(before);
@@ -276,10 +284,10 @@ test('while an action is unconfirmed: no second Do today or Pick a day, no move;
   await expect(section(page, 'handled').locator('.bd-count')).toHaveText('1');
 });
 
-test('Hand off asks who in the row; Cancel changes nothing; a name is optional', async ({ page }) => {
+test('Give to someone asks who in the row; Cancel changes nothing; a name is optional', async ({ page }) => {
   await openApp(page);
   const [a, b] = await seed(page, [['Ask the plumber', false, true], ['Ask the baker', false, true]]);
-  const handOff = id => rowIn(page, 'delegate-candidate', id).locator('.bd-actions').getByRole('button', { name: /^Hand off/ });
+  const handOff = id => rowIn(page, 'delegate-candidate', id).locator('.bd-actions').getByRole('button', { name: /^Give to someone/ });
   await handOff(a).click();
   await expect(page.locator(`#bd-handoff-to-${a}`)).toBeFocused();
   await page.locator(`#bd-handoff-to-${a}`).fill('Someone');
@@ -308,7 +316,7 @@ test('Handled is one closed row with a count; it opens to Edit and Reopen, and c
   await head.press('Enter');
   await expect(head).toHaveAttribute('aria-expanded', 'true');
   const row = page.locator(`[data-bd-handled="${id}"]`);
-  await expect(row).toContainText('Handed off to Alex');
+  await expect(row).toContainText('Given to Alex');
   await expect(row.getByRole('button')).toHaveText(['Edit', 'Reopen']);
   await row.getByRole('button', { name: 'Edit: Return the parcel' }).press('Enter');
   await expect(page.locator(`#bd-edit-text-${id}`)).toBeFocused();
@@ -443,6 +451,255 @@ test('another account never sees or inherits what was typed or open', async ({ p
   await expect(page.locator('#bd-root')).not.toContainText('Account A');
   await expect(page.locator(`#bd-edit-text-${id}`)).toHaveCount(0);
   await expect(page.locator('[data-bd-empty]')).toContainText('Nothing here yet');
+});
+
+// ── Round 2: another device changes the item someone is working on ──────────
+
+/** Opens the edit form of one handled item and returns its two fields. */
+async function openEdit(page, id) {
+  if (await page.locator('#bd-h-handled').getAttribute('aria-expanded') === 'false') await page.locator('#bd-h-handled').click();
+  await page.locator(`[data-bd-handled="${id}"]`).getByRole('button', { name: /^Edit/ }).click();
+  return { text: page.locator(`#bd-edit-text-${id}`), to: page.locator(`#bd-edit-delegated-${id}`), save: page.locator(`[data-bd-handled="${id}"]`).getByRole('button', { name: 'Save' }) };
+}
+const remoteText = (page, id) => page.evaluate(id => { const { text, delegatedTo } = window.__remoteRead(id); return { text, delegatedTo }; }, id);
+
+test('Save writes only the field that was changed here: the other device keeps its own change to the other field, both ways', async ({ page }) => {
+  await openApp(page);
+  const [a, b] = await seed(page, [['Call contractor', false, true, 'delegate'], ['Return parcel', false, true, 'delegate']]);
+  let form = await openEdit(page, a);
+  await form.to.fill('Sam');
+  await remotePatch(page, a, { text: 'Call contractor: 555-0199' });
+  await expect(form.text).toHaveValue('Call contractor: 555-0199'); // a field nobody touched here follows
+  await form.save.click();
+  expect((await storage(page))[a]).toMatchObject({ text: 'Call contractor: 555-0199', delegatedTo: 'Sam', status: 'delegated' });
+  await expect.poll(() => remoteText(page, a)).toEqual({ text: 'Call contractor: 555-0199', delegatedTo: 'Sam' });
+  await settle(page);
+  form = await openEdit(page, b);
+  await form.text.fill('Return both parcels');
+  await remotePatch(page, b, { delegatedTo: 'Rey' });
+  await expect(form.to).toHaveValue('Rey');
+  await form.text.press('Enter');
+  await expect.poll(() => remoteText(page, b)).toEqual({ text: 'Return both parcels', delegatedTo: 'Rey' });
+  expect((await storage(page))[b]).toMatchObject({ text: 'Return both parcels', delegatedTo: 'Rey' });
+});
+
+test('both devices changed the same field: Save writes nothing until one is chosen, and the typed text stays', async ({ page }) => {
+  await openApp(page);
+  const [a, b] = await seed(page, [['Old text', false, false, 'archive'], ['Second', false, true, 'delegate']]);
+  let form = await openEdit(page, a);
+  const row = page.locator(`[data-bd-handled="${a}"]`);
+  await form.text.fill('My text');
+  await remotePatch(page, a, { text: 'Their <b>text</b>' });
+  await expect(form.text).toHaveValue('My text');
+  await expect(form.text).toBeFocused();
+  await expect(row.locator('.bd-conflict')).toContainText('Their <b>text</b>');
+  await expect(page.locator('#bd-live')).toContainText('Another device also changed');
+  await page.keyboard.press('Enter');
+  await form.save.click();
+  expect((await storage(page))[a].text).toBe('Their <b>text</b>');
+  expect((await remoteText(page, a)).text).toBe('Their <b>text</b>');
+  await expect(form.text).toHaveValue('My text');
+  // A still newer text from the other device is shown, not the one from before.
+  await remotePatch(page, a, { text: 'Their second text' });
+  await expect(row.locator('.bd-conflict')).toContainText('Their second text');
+  await row.getByRole('button', { name: 'Keep mine' }).click();
+  await expect(row.locator('.bd-conflict')).toBeHidden();
+  await expect(form.text).toHaveValue('My text');
+  await expect(form.text).toBeFocused();
+  await form.save.click();
+  await expect.poll(async () => (await remoteText(page, a)).text).toBe('My text');
+  await settle(page);
+  form = await openEdit(page, b);
+  await form.to.fill('Sam');
+  await remotePatch(page, b, { delegatedTo: 'Rey' });
+  await page.locator(`[data-bd-handled="${b}"]`).getByRole('button', { name: 'Use the other one' }).click();
+  await expect(form.to).toHaveValue('Rey');
+  await form.save.click();
+  expect((await storage(page))[b]).toMatchObject({ text: 'Second', delegatedTo: 'Rey' });
+  // Archived on the other device while a name is typed here: an archived item holds no name.
+  await settle(page);
+  form = await openEdit(page, b);
+  await form.to.fill('Kim');
+  await remotePatch(page, b, { status: 'archived', delegatedTo: null, reopenCount: 1, schemaVersion: 2 });
+  await form.save.click();
+  await expect(form.to).toHaveValue('Kim');
+  await expect(page.locator(`[data-bd-handled="${b}"] .bd-conflict:not([hidden])`)).toContainText("can't hold a name");
+  await form.text.fill('Second, reworded');
+  await page.getByRole('button', { name: 'Remove the name' }).click();
+  await form.save.click();
+  expect((await storage(page))[b]).toMatchObject({ text: 'Second, reworded', status: 'archived', delegatedTo: null });
+});
+
+for (const [name, important, urgent] of [['Do first', true, true], ['Hand off', false, true], ['Maybe later', false, false]]) {
+  test(`${name}: the item leaves while a name is typed; the rest of the keys do nothing to the neighbour and the name is named`, async ({ page }) => {
+    await openApp(page);
+    const [mine, neighbour] = await seed(page, [['Ask the plumber', important, urgent], ['NEIGHBOUR', important, urgent]]);
+    await page.evaluate(id => window.BrainDumpUI.toggleHandoff(id), mine);
+    await page.keyboard.type('Phi');
+    const before = (await storage(page))[neighbour];
+    await remotePatch(page, mine, { status: 'archived', disposedAt: NOW + 1000 });
+    await expect(page.locator('#bd-root .bd-heading:focus')).toContainText(name);
+    await expect(page.locator('#bd-live')).toHaveText('"Ask the plumber" was archived on another device. The name "Phi" was not saved.');
+    await page.keyboard.type('llip Lee l'); // "l" outside a field opens the app's Log
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Enter');
+    await settle(page);
+    expect((await storage(page))[neighbour]).toEqual(before);
+    await expect(page.locator('#log-overlay.open, .overlay.open, dialog[open]')).toHaveCount(0);
+    await expect(page.locator('#bd-root .bd-panel')).toHaveCount(0);
+    await page.keyboard.press('Tab'); // and the keyboard goes on from there
+    expect(await focused(page)).toContain('NEIGHBOUR');
+  });
+}
+
+test('the item leaves while its button, More, day picker or edit has focus: focus never lands on a control of another item', async ({ page }) => {
+  await openApp(page);
+  const rows = await seed(page, [['New A'], ['New B'], ['Plan A', true, false], ['Plan B', true, false], ['Later A', false, false], ['Later B', false, false], ['Done A', false, false, 'archive'], ['Done B', false, false, 'archive']]);
+  const [newA, newB, planA, planB, laterA, laterB, doneA, doneB] = rows;
+  const gone = { status: 'archived', disposedAt: NOW + 1000 };
+  const harmless = async (what, heading) => {
+    const at = await page.evaluate(() => { const el = document.activeElement; return { tag: el.tagName, text: el.textContent.replace(/\s+/g, ' ').trim(), inRow: !!el.closest('[data-bd-row]') }; });
+    expect(at, what).toEqual({ tag: 'H3', text: expect.stringContaining(heading), inRow: false });
+    const before = await storage(page);
+    await page.keyboard.press('Space'); await page.keyboard.press('Enter');
+    expect(await storage(page), what).toEqual(before);
+  };
+  await rowIn(page, 'archive-candidate', laterA).locator('[data-bd-act="archive"]').focus();
+  await remotePatch(page, laterA, gone);
+  await harmless('main button', 'Maybe later');
+  await page.locator(`#bd-root [data-bd-row="${laterB}"] [data-bd-act="more"]`).press('Enter');
+  await remotePatch(page, laterB, gone); // the group is empty now
+  expect(await focused(page)).toBe('bd-title');
+  // Parked on a group's heading, and then that group goes too: still nowhere that acts.
+  const [soon, later] = await seed(page, [['Soon A', false, true], ['Soon B', false, true]]);
+  await rowIn(page, 'delegate-candidate', soon).locator('[data-bd-act="handoff"]').focus();
+  await remotePatch(page, soon, gone);
+  await harmless('main button', 'Hand off');
+  await remotePatch(page, later, gone);
+  expect(await focused(page)).toBe('bd-title');
+
+  await page.evaluate(id => window.BrainDumpUI.toggleSchedule(id), planA);
+  await page.locator(`#bd-sched-duration-${planA}`).fill('45');
+  await remotePatch(page, planA, gone);
+  await harmless('day picker', 'Plan it');
+  await expect(page.locator('#bd-live')).toHaveText('"Plan A" was archived on another device. What you filled in was not saved.');
+  expect((await storage(page))[planB].status).toBe('triaged');
+
+  await choice(page, newA, 'do-first').focus();
+  await remotePatch(page, newA, gone);
+  await harmless('the four choices', 'New');
+  // Sorted on another device: the row stays on screen elsewhere, but its first button is a different action.
+  await choice(page, newB, 'do-first').focus();
+  await remotePatch(page, newB, { status: 'triaged', important: true, urgent: true, triagedAt: NOW + 1000 });
+  await expect(more(page, newB)).toBeFocused();
+  await expect(page.locator('#bd-live')).toHaveText('"New B" was moved to Do first on another device.');
+
+  await page.locator('#bd-h-handled').click();
+  const back = { status: 'triaged', disposedAt: null, reopenCount: 1, schemaVersion: 2 };
+  await page.locator(`[data-bd-handled="${doneB}"]`).getByRole('button', { name: /^Reopen/ }).focus();
+  await remotePatch(page, doneB, back);
+  await harmless('Reopen', 'Handled');
+  await (await openEdit(page, doneA)).text.focus();
+  await remotePatch(page, doneA, back);
+  await harmless('an edit with nothing typed', 'Handled');
+});
+
+test('after your own Archive the next row still gets the focus; after a slow Do today it does not', async ({ page }) => {
+  await openApp(page);
+  const [a, b, c, d] = await seed(page, [['Later A', false, false], ['Later B', false, false], ['First A', true, true], ['First B', true, true]]);
+  await rowIn(page, 'archive-candidate', a).locator('[data-bd-act="archive"]').press('Enter');
+  expect(await focused(page)).toBe('Archive: Later B');
+  await page.evaluate(id => window.__hold(id), c);
+  await rowIn(page, 'do-first', c).locator('[data-bd-act="today"]').press('Enter');
+  await expect(more(page, c)).toBeFocused();
+  await page.evaluate(id => window.__release(id), c);
+  await expect(section(page, 'do-first').locator('h3')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#bd-live')).toHaveText('Added to today\'s plan.');
+  const after = await storage(page);
+  expect([after[b].status, after[d].status]).toEqual(['triaged', 'triaged']);
+});
+
+test('items that arrive above never push the row with the focus out of a shortened list', async ({ page }) => {
+  await openApp(page);
+  const ids = await seed(page, Array.from({ length: 14 }, (_, n) => [`Sorted ${n}`, true, true]));
+  await rowIn(page, 'do-first', ids[9]).locator('[data-bd-act="today"]').focus();
+  await page.evaluate(() => { const createdAt = Date.now() - 9_000_000; window.__remote({ bremote_x: { schemaVersion: 1, id: 'bremote_x', text: 'On top', status: 'triaged', important: true, urgent: true, triagedAt: createdAt, createdAt, updatedAt: createdAt, updatedBy: 'other-phone' } }); });
+  await expect(section(page, 'do-first')).toContainText('On top');
+  expect(await focused(page)).toBe('Do today: Sorted 9');
+});
+
+// ── Round 2: the day changes under an open day picker ───────────────────────
+
+test('after midnight an open day picker offers the new day; a later day that was chosen stays', async ({ page }) => {
+  await openApp(page, Date.parse('2026-10-01T23:58:00+08:00'));
+  const [a, b] = await seed(page, [['Renew passport', true, false], ['Later one', true, false]]);
+  await page.evaluate(id => window.BrainDumpUI.toggleSchedule(id), a);
+  const day = id => page.locator(`#bd-sched-date-${id}`);
+  await expect(day(a)).toHaveValue('2026-10-01');
+  await page.locator(`#bd-sched-time-${a}`).fill('14:30');
+  await skipTime(page, 9 * 3600e3);
+  await expect(day(a)).toHaveValue('2026-10-02');
+  await expect(day(a)).toHaveAttribute('min', '2026-10-02');
+  await expect(page.locator(`#bd-sched-time-${a}`)).toHaveValue('14:30');
+  await page.getByRole('button', { name: 'Add to plan' }).click();
+  await expect.poll(async () => (await storage(page))[a].status).toBe('promoted');
+  await settle(page);
+  await page.evaluate(id => window.BrainDumpUI.toggleSchedule(id), b);
+  await day(b).fill('2026-10-12');
+  await skipTime(page, 24 * 3600e3);
+  await expect(day(b)).toHaveValue('2026-10-12');
+  await expect(day(b)).toHaveAttribute('min', '2026-10-03');
+  // Midnight passes with nothing redrawing the page: the press shows the new day first and adds nothing to a day that ended.
+  await day(b).fill('2026-10-03');
+  await page.evaluate(() => { window.__skew += 24 * 3600e3; });
+  await page.getByRole('button', { name: 'Add to plan' }).click();
+  await expect(page.locator('#bd-live')).toHaveText('The day just changed. Check the day, then press Add to plan again.');
+  await expect(day(b)).toHaveValue('2026-10-04');
+  expect((await storage(page))[b].status).toBe('triaged');
+});
+
+// ── Round 2: the double-tap guard on a slow device, Enter in every form ─────
+
+test('slow device: a second tap made before the next thought was painted does nothing; keyboard clicks always work', async ({ page }) => {
+  await openApp(page);
+  await seed(page, [['One'], ['Two'], ['Three'], ['Four'], ['Five']]);
+  // The sort takes 900 ms to reach the screen.
+  await page.evaluate(() => { const real = window.BrainDumpUI.sortInto; window.BrainDumpUI.sortInto = (...args) => { real(...args); const from = performance.now(); while (performance.now() - from < 900); }; });
+  const box = await page.locator('#bd-root .bd-choice').first().boundingBox();
+  const sorted = async () => Object.values(await storage(page)).filter(item => item.status === 'triaged').length;
+  const cdp = await page.context().newCDPSession(page);
+  const tap = () => Promise.all(['mousePressed', 'mouseReleased'].map(type => cdp.send('Input.dispatchMouseEvent', { type, x: box.x + 40, y: box.y + 30, button: 'left', clickCount: 1 })));
+  const first = tap();
+  await new Promise(done => setTimeout(done, 500));
+  await Promise.all([first, tap()]);
+  await page.waitForTimeout(1200); // both taps are through, and the quiet time after them is over
+  await settle(page);
+  expect(await sorted()).toBe(1);
+  await tap();
+  await expect.poll(sorted).toBe(2);
+  // Keyboard and assistive clicks (detail 0) right after a tap are not double taps.
+  await page.evaluate(() => { document.querySelector('#bd-root .bd-choice').click(); document.querySelector('#bd-root .bd-choice').click(); });
+  expect(await sorted()).toBe(4);
+});
+
+test('a handled item is never sorted again, and an Add in the instant after an account switch stores nothing', async ({ page }) => {
+  await openApp(page);
+  const [done] = await seed(page, [['Already done', false, false, 'archive']]);
+  const before = (await storage(page))[done];
+  await page.evaluate(id => window.BrainDumpUI.sortInto(id, 'do-first'), done);
+  expect((await storage(page))[done]).toEqual(before);
+  await expect(page.locator('#bd-live')).toHaveText('This item was already archived.');
+  await page.locator('#bd-capture-text').fill('Account A draft');
+  await page.evaluate(async uid => {
+    const form = document.getElementById('bd-capture-form');
+    window.__signInAs(uid);
+    for (let n = 0; n < 40; n++) { if (form.isConnected) form.requestSubmit(); await null; }
+  }, OTHER_UID);
+  await page.waitForFunction(uid => globalThis.getChronaSenseRoomCode?.() === `uid_${uid}`, OTHER_UID);
+  await expect(page.locator('#bd-capture-text')).toHaveValue('');
+  const other = await page.evaluate(uid => localStorage.getItem(`ta3-brain-dump-v1:uid_${uid}`) || '', OTHER_UID);
+  expect(other).not.toContain('Account A draft');
 });
 
 // ── Escaping, long lists, sizes ─────────────────────────────────────────────

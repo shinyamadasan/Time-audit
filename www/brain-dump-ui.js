@@ -135,7 +135,7 @@ function shellHtml() {
     ${section('new', 'New')}
     ${GROUPS.map(group => section(group.key, group.name)).join('')}
     <section class="bd-section bd-handled" data-bd-section="handled" aria-labelledby="bd-h-handled" hidden>
-      <h3 class="bd-handled-head"><button type="button" id="bd-h-handled" aria-expanded="false" aria-controls="bd-handled-list" onclick="window.BrainDumpUI.toggleHandled()"><span>Handled <span class="bd-count"></span></span>${CHEVRON}</button></h3>
+      <h3 class="bd-handled-head" tabindex="-1"><button type="button" id="bd-h-handled" aria-expanded="false" aria-controls="bd-handled-list" onclick="window.BrainDumpUI.toggleHandled()"><span>Handled <span class="bd-count"></span></span>${CHEVRON}</button></h3>
       <ul class="bd-card" id="bd-handled-list" role="list" hidden></ul>
       <p class="bd-list-note" hidden></p>
     </section>`;
@@ -155,15 +155,17 @@ const textHtml = item => `<p class="bd-text" id="bd-text-${item.id}">${escapeHtm
 
 /** The actions a sorted item offers, by kind. `withPlan` is false while a promotion's
  *  outcome is unknown: never launch a SECOND, possibly-incompatible promotion before
- *  the first's authority is known. Archive/Hand off stay available on purpose: the
+ *  the first's authority is known. Archive/Give to someone stay available on purpose: the
  *  authoritative remote ordering (never which local toast appeared first) is what
  *  decides that race, and a user is allowed to try (see brain-dump-sync.js's file
- *  banner, "Archive wins before the late transaction runs"). */
+ *  banner, "Archive wins before the late transaction runs").
+ *  The hand-off ACTION is called "Give to someone": "Hand off" is the group's name, and
+ *  under More the two stand next to each other. */
 function actionHtml(kind, item, cls = '') {
   const name = label => `${label}: ${shortText(item.text)}`;
   if (kind === 'today') return buttonHtml({ act: 'today', call: `doToday('${item.id}')`, label: 'Do today', name: name('Do today'), cls });
   if (kind === 'schedule') return buttonHtml({ act: 'schedule', call: `toggleSchedule('${item.id}')`, label: 'Pick a day', name: name('Pick a day'), cls, attrs: `aria-expanded="${panelOpen(item.id, 'schedule')}"` });
-  if (kind === 'handoff') return buttonHtml({ act: 'handoff', call: `toggleHandoff('${item.id}')`, label: 'Hand off', name: name('Hand off'), cls, attrs: `aria-expanded="${panelOpen(item.id, 'handoff')}"` });
+  if (kind === 'handoff') return buttonHtml({ act: 'handoff', call: `toggleHandoff('${item.id}')`, label: 'Give to someone', name: name('Give to someone'), cls, attrs: `aria-expanded="${panelOpen(item.id, 'handoff')}"` });
   return buttonHtml({ act: 'archive', call: `archive('${item.id}')`, label: 'Archive', name: name('Archive'), cls });
 }
 const PLAN_ACTIONS = new Set(['today', 'schedule']);
@@ -198,7 +200,7 @@ function sortedRow(item, group) {
         <div class="bd-more-row">${kinds.filter(kind => kind !== main).map(kind => actionHtml(kind, item)).join('')}</div>
         ${movable ? `<p class="bd-more-label" id="bd-move-${item.id}">Move to</p>
         <div class="bd-more-row" role="group" aria-labelledby="bd-move-${item.id}">${GROUPS.filter(other => other.key !== group.key).map(other =>
-          buttonHtml({ act: `move-${other.key}`, call: `sortInto('${item.id}','${other.key}')`, label: `<span class="bd-dot" aria-hidden="true"></span>${other.name}`, attrs: `data-bd-group="${other.key}"` })).join('')}</div>` : ''}
+          buttonHtml({ act: `move-${other.key}`, call: `sortInto('${item.id}','${other.key}')`, label: `<span class="bd-dot" aria-hidden="true"></span>${other.name}`, name: `Move to ${other.name}: ${shortText(item.text)}`, attrs: `data-bd-group="${other.key}"` })).join('')}</div>` : ''}
       </div>` };
   } else if (panelOpen(item.id, 'schedule')) {
     // Held back while pending, like the button that opens it; the filled-in form
@@ -220,12 +222,12 @@ function scheduleFormHtml(item) {
   const id = item.id;
   const today = localPlanDate(Date.now(), resolveAccountingTimezone());
   return `
-    <form class="bd-form" aria-label="Pick a day for: ${shortText(item.text)}" onsubmit="event.preventDefault();window.BrainDumpUI.confirmSchedule('${id}')">
+    <form class="bd-form" aria-label="Pick a day for: ${shortText(item.text)}" novalidate onsubmit="event.preventDefault();window.BrainDumpUI.confirmSchedule('${id}')">
       <label class="bd-field bd-field-date"><span>Day</span><input type="date" id="bd-sched-date-${id}" data-bd-act="field-date" value="${today}" min="${today}" /></label>
       <label class="bd-field"><span>Time (optional)</span><input type="time" id="bd-sched-time-${id}" data-bd-act="field-time" /></label>
       <label class="bd-field"><span>Minutes (optional)</span><input type="number" id="bd-sched-duration-${id}" data-bd-act="field-duration" min="1" max="720" inputmode="numeric" /></label>
       <div class="bd-form-actions">
-        <button type="button" class="bd-btn bd-primary" data-bd-act="confirm" onclick="window.BrainDumpUI.confirmSchedule('${id}')">Add to plan</button>
+        <button type="submit" class="bd-btn bd-primary" data-bd-act="confirm">Add to plan</button>
         <button type="button" class="bd-btn bd-quiet" data-bd-act="cancel" onclick="window.BrainDumpUI.toggleSchedule('${id}')">Cancel</button>
       </div>
     </form>`;
@@ -234,10 +236,10 @@ function scheduleFormHtml(item) {
 function handoffFormHtml(item) {
   const id = item.id;
   return `
-    <form class="bd-form" aria-label="Hand off: ${shortText(item.text)}" onsubmit="event.preventDefault();window.BrainDumpUI.delegate('${id}')">
+    <form class="bd-form" aria-label="Give to someone: ${shortText(item.text)}" novalidate onsubmit="event.preventDefault();window.BrainDumpUI.delegate('${id}')">
       <label class="bd-field bd-field-wide"><span>Who takes this? (optional)</span><input type="text" id="bd-handoff-to-${id}" data-bd-act="field-to" maxlength="200" autocomplete="off" /></label>
       <div class="bd-form-actions">
-        <button type="button" class="bd-btn bd-primary" data-bd-act="confirm" onclick="window.BrainDumpUI.delegate('${id}')">Hand off</button>
+        <button type="submit" class="bd-btn bd-primary" data-bd-act="confirm">Give to someone</button>
         <button type="button" class="bd-btn bd-quiet" data-bd-act="cancel" onclick="window.BrainDumpUI.toggleHandoff('${id}')">Cancel</button>
       </div>
     </form>`;
@@ -280,7 +282,7 @@ function dispositionLabel(item) {
     return label;
   }
   if (item.status === 'archived') return 'Archived';
-  if (item.status === 'delegated') return item.delegatedTo ? `Handed off to ${escapeHtml(item.delegatedTo)}` : 'Handed off';
+  if (item.status === 'delegated') return item.delegatedTo ? `Given to ${escapeHtml(item.delegatedTo)}` : 'Given to someone';
   return '';
 }
 
@@ -291,12 +293,13 @@ let editingHandledId = null;
 function handledEditFormHtml(item) {
   const id = item.id;
   const delegated = item.status === 'delegated';
+  const conflict = field => `<div class="bd-conflict" id="bd-conflict-${field}-${id}" data-bd-conflict="${field}" hidden></div>`;
   return `
-    <form class="bd-form" aria-label="Edit: ${shortText(item.text)}" onsubmit="event.preventDefault();window.BrainDumpUI.saveHandledEdit('${id}')">
-      <label class="bd-field bd-field-wide"><span>Text</span><input type="text" id="bd-edit-text-${id}" data-bd-act="field-text" value="${escapeHtml(item.text)}" maxlength="1000" autocomplete="off" /></label>
-      ${delegated ? `<label class="bd-field bd-field-wide"><span>Handed off to (optional)</span><input type="text" id="bd-edit-delegated-${id}" data-bd-act="field-to" value="${escapeHtml(item.delegatedTo || '')}" maxlength="200" autocomplete="off" /></label>` : ''}
+    <form class="bd-form" aria-label="Edit: ${shortText(item.text)}" novalidate onsubmit="event.preventDefault();window.BrainDumpUI.saveHandledEdit('${id}')">
+      <label class="bd-field bd-field-wide"><span>Text</span><input type="text" id="bd-edit-text-${id}" data-bd-act="field-text" value="${escapeHtml(item.text)}" maxlength="1000" autocomplete="off" aria-describedby="bd-conflict-text-${id}" /></label>${conflict('text')}
+      ${delegated ? `<label class="bd-field bd-field-wide"><span>Given to (optional)</span><input type="text" id="bd-edit-delegated-${id}" data-bd-act="field-to" value="${escapeHtml(item.delegatedTo || '')}" maxlength="200" autocomplete="off" aria-describedby="bd-conflict-to-${id}" /></label>${conflict('to')}` : ''}
       <div class="bd-form-actions">
-        <button type="button" class="bd-btn bd-primary" data-bd-act="confirm" onclick="window.BrainDumpUI.saveHandledEdit('${id}')">Save</button>
+        <button type="submit" class="bd-btn bd-primary" data-bd-act="confirm">Save</button>
         <button type="button" class="bd-btn bd-quiet" data-bd-act="cancel" onclick="window.BrainDumpUI.toggleHandledEdit('${id}')">Cancel</button>
       </div>
     </form>`;
@@ -331,22 +334,105 @@ function handledRow(item) {
   };
 }
 
-/** Handled items, most recently captured first, at most HANDLED_ROWS. An item whose
- *  edit form holds unsaved text stays in the list even when another device reopened
- *  it or put it in the plan, so the text is never thrown away. */
-function handledItems(disposed, all) {
-  const items = disposed.slice(0, HANDLED_ROWS);
+/** Handled items, most recently captured first, at most HANDLED_ROWS, plus the one being
+ *  edited and the one with the focus. An item whose edit form holds unsaved text stays in
+ *  the list even when another device reopened it or put it in the plan, so the text is
+ *  never thrown away. */
+function handledItems(disposed, all, focusedId) {
+  const items = disposed.filter((item, n) => n < HANDLED_ROWS || item.id === editingHandledId || item.id === focusedId);
   if (!editingHandledId || items.some(item => item.id === editingHandledId && isEditable(item))) return items;
   const item = normalizeCapture(all[editingHandledId]);
   if (!item || !editHasUnsavedText(editingHandledId)) { editingHandledId = null; return items; }
   return items.some(other => other.id === item.id) ? items : [item, ...items];
 }
 
+// ── The open edit form while another device changes the same item ────────────
+// Each field's defaultValue is the stored value the user last saw in it. Save sends only
+// the fields that differ from it, so a change another device made to the other field is
+// kept (the form stays open through a sync, so its other values can be old).
+
+const oneLine = value => String(value ?? '').replace(/[\r\n]/g, ''); // what a one-line field can hold
+const isTouched = input => input.value !== oneLine(input.defaultValue);
+const EDIT_FIELDS = [
+  { key: 'text', input: id => `bd-edit-text-${id}`, stored: item => item.text },
+  // null: only an item that was given to someone can hold a name.
+  { key: 'to', input: id => `bd-edit-delegated-${id}`, stored: item => (item.status === 'delegated' ? item.delegatedTo || '' : null) },
+];
+const editInput = (id, field) => document.getElementById(field.input(id));
+const conflictNote = (id, field) => document.getElementById(`bd-conflict-${field.key}-${id}`);
+const inConflict = id => EDIT_FIELDS.some(field => conflictNote(id, field)?.hidden === false);
+
 function editHasUnsavedText(id) {
-  return [`bd-edit-text-${id}`, `bd-edit-delegated-${id}`].some(field => {
-    const input = document.getElementById(field);
-    return !!input && input.value !== input.defaultValue;
-  });
+  return inConflict(id) || EDIT_FIELDS.some(field => { const input = editInput(id, field); return !!input && isTouched(input); });
+}
+
+/** Brings the open edit form up to date with the stored item: a field nobody touched takes
+ *  the new value; a field changed on both sides keeps what was typed and says so. */
+function followEdit(item) {
+  if (!item || !isEditable(item)) return;
+  let news = false;
+  for (const field of EDIT_FIELDS) {
+    const input = editInput(item.id, field);
+    const note = conflictNote(item.id, field);
+    if (!input || !note) continue;
+    const stored = field.stored(item);
+    const same = stored !== null && input.value === oneLine(stored);
+    const both = !same && (!note.hidden || (isTouched(input) && oneLine(stored) !== oneLine(input.defaultValue)) || (stored === null && isTouched(input)));
+    if (both) {
+      if (note.hidden || note._stored !== stored) {
+        note._stored = stored;
+        note.innerHTML = conflictHtml(item.id, field.key, stored);
+        note.hidden = false;
+        news = true;
+      }
+      continue;
+    }
+    if (!note.hidden) { note.hidden = true; note.replaceChildren(); }
+    if (stored === null || stored === input.defaultValue) continue;
+    const caret = document.activeElement === input && !same ? input.selectionStart : null;
+    const typed = input.value;
+    const follows = !isTouched(input);
+    input.defaultValue = stored;
+    input.value = follows ? stored : typed;
+    if (caret !== null) input.setSelectionRange(caret, caret);
+  }
+  if (news) notify('Another device also changed what you are editing. Yours is still here: choose which one to keep.');
+}
+
+function conflictHtml(id, key, stored) {
+  const button = (call, label) => `<button type="button" class="bd-btn" data-bd-act="${call}-${key}" onclick="window.BrainDumpUI.settleConflict('${id}','${key}',${call === 'keep'})">${label}</button>`;
+  if (stored === null) return `<p>Another device archived this item, so it can't hold a name.</p><div class="bd-form-actions">${button('other', 'Remove the name')}</div>`;
+  return `<p>${stored ? 'Another device also changed this. It now says:' : 'Another device removed the name.'}</p>
+    ${stored ? `<p class="bd-conflict-text">${escapeHtml(stored)}</p>` : ''}
+    <div class="bd-form-actions">${button('keep', 'Keep mine')}${button('other', 'Use the other one')}</div>`;
+}
+
+/** The user has seen the other device's value and chose. Nothing is stored before Save. */
+function settleConflict(id, key, keepMine) {
+  const field = EDIT_FIELDS.find(each => each.key === key);
+  const input = field && editInput(id, field);
+  const note = field && conflictNote(id, field);
+  if (!input || !note || note.hidden) return;
+  const typed = input.value;
+  input.defaultValue = note._stored ?? '';
+  input.value = keepMine ? typed : input.defaultValue;
+  note.hidden = true;
+  note.replaceChildren();
+  followEdit(normalizeCapture(repository().read(id)));
+  input.focus({ preventScroll: true });
+}
+
+/** Midnight passed under an open day picker: yesterday can no longer be picked. A later day
+ *  that was chosen stays. Returns true when the day in the field changed. */
+function followDay(id) {
+  const input = rowNodes.get(id)?._bdPanel?.node.querySelector('[data-bd-act="field-date"]');
+  const today = localPlanDate(Date.now(), resolveAccountingTimezone());
+  if (!input || input.min === today) return false;
+  const was = input.value;
+  const follows = was === input.defaultValue || (was && was < today);
+  input.min = input.defaultValue = today;
+  input.value = follows ? today : was;
+  return input.value !== was;
 }
 
 // ── Drawing: build the shell once, then patch rows ──────────────────────────
@@ -381,34 +467,51 @@ function mountShell(root) {
   if (root.dataset.bdGuarded) return;
   root.dataset.bdGuarded = '1';
   root.addEventListener('click', guardDoubleTap, true);
-  // A held Enter key repeats its click; focus moves on after each action, so the
-  // repeats would run through the whole list.
   root.addEventListener('keydown', e => {
+    // A held Enter key repeats its click; focus moves on after each action, so the
+    // repeats would run through the whole list.
     if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('button')) e.preventDefault();
+    // The field or button someone was using is gone (see park). What they go on typing is
+    // meant for it: not for the page, and not for the app's one-letter shortcuts.
+    if (parked && e.target === parked.at && (e.key.length === 1 || e.key === 'Enter') && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); }
   }, true);
+  root.addEventListener('focusin', e => { if (e.target !== parked?.at) parked = null; });
 }
 
-// Rows move up when one is sorted or handled, so the second half of a double tap
-// lands on a different item's button. Ignore a tap in the same spot, on a different
-// button, right after another one. (event.timeStamp: not affected by the wall clock.)
+// Rows move up when one is sorted or handled, so the second half of a double tap, or an
+// impatient second tap on a slow phone, lands on a different item's button. Ignore a tap in
+// the same spot, on a different control, until TAP_QUIET_MS after the last change was
+// PAINTED: before that nobody can have read what is under the finger. (event.timeStamp is
+// when the finger was there, on performance.now()'s clock, however late the event runs.)
+const TAP_QUIET_MS = 350;
 let lastTap = null;
+let drew = false; // did this redraw change anything on screen?
+
+function quietAfterPaint() {
+  const tap = lastTap;
+  if (!tap) return;
+  tap.quietUntil = Infinity;
+  const turn = tap.turn = (tap.turn || 0) + 1;
+  requestAnimationFrame(() => setTimeout(() => { if (tap.turn === turn) tap.quietUntil = globalThis.performance.now() + TAP_QUIET_MS; }, 0));
+}
+
 function guardDoubleTap(event) {
   const button = event.target.closest?.('button');
-  if (!button || event.detail === 0) return; // detail 0: keyboard or a script
-  const control = button.getAttribute('onclick') || button.className;
-  const tap = { x: event.clientX, y: event.clientY, at: event.timeStamp, control };
-  if (lastTap && tap.at - lastTap.at < 350 && control !== lastTap.control && Math.hypot(tap.x - lastTap.x, tap.y - lastTap.y) < 24) {
+  if (!button || event.detail === 0) return; // detail 0: keyboard, assistive technology or a script
+  const control = button.getAttribute('onclick') || button.form?.getAttribute('onsubmit') || button.className;
+  if (lastTap && control !== lastTap.control && event.timeStamp < lastTap.quietUntil && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 24) {
     event.preventDefault();
     event.stopPropagation();
     return;
   }
-  lastTap = tap;
+  lastTap = { x: event.clientX, y: event.clientY, control };
+  quietAfterPaint();
 }
 
 /** Applies one row to its <li>, touching only the parts that changed. */
 function patchRow(li, row) {
-  if (li.className !== row.cls) li.className = row.cls;
-  if (li._bdMain !== row.main) { li.firstElementChild.innerHTML = row.main; li._bdMain = row.main; }
+  if (li.className !== row.cls) { li.className = row.cls; drew = true; }
+  if (li._bdMain !== row.main) { drew = true; li.firstElementChild.innerHTML = row.main; li._bdMain = row.main; }
   const old = li._bdPanel;
   let panel = old;
   if (!row.panel) panel = null;
@@ -418,6 +521,7 @@ function patchRow(li, row) {
     node.innerHTML = row.panel.html;
     panel = { key: row.panel.key, html: row.panel.html, node };
   }
+  if (old !== panel) drew = true;
   if (old && old !== panel) old.node.remove();
   if (panel) {
     if (row.panel.held) panel.node.remove();
@@ -444,8 +548,8 @@ function rowNode(key, row) {
  *  a moved node loses its focus, its caret and an open native date picker. */
 function patchList(list, nodes) {
   const wanted = new Set(nodes);
-  for (const child of [...list.children]) if (!wanted.has(child)) child.remove();
-  nodes.forEach((node, n) => { if (list.children[n] !== node) list.insertBefore(node, list.children[n] || null); });
+  for (const child of [...list.children]) if (!wanted.has(child)) { child.remove(); drew = true; }
+  nodes.forEach((node, n) => { if (list.children[n] !== node) { list.insertBefore(node, list.children[n] || null); drew = true; } });
 }
 
 function setText(node, text) { if (node.textContent !== text) node.textContent = text; }
@@ -454,7 +558,10 @@ const EMPTY_FIRST_USE = '<p class="bd-empty-title">Nothing here yet</p><p>Type w
 const EMPTY_ALL_HANDLED = '<p class="bd-empty-title">All clear</p><p>Everything you wrote down is handled.</p>';
 const EMPTY_NOTHING_NEW = '<p>Nothing new to sort.</p>';
 
-export function render({ anchored = false } = {}) {
+/** `anchored`: a sync update, keep the reading position. `next`: the user just finished
+ *  with a row themselves, so focus goes on to the next one; in every other redraw a row
+ *  that goes away leaves the focus on something that does nothing (see rememberFocus). */
+export function render({ anchored = false, next = false } = {}) {
   // Every Brain Dump state change already ends in render(); refreshing the My Day
   // tray here keeps both surfaces showing the same pending/promoted truth.
   renderTray();
@@ -471,9 +578,11 @@ export function render({ anchored = false } = {}) {
   const disposed = disposedCaptures(all).slice().reverse();
 
   if (!untriaged.some(item => item.id === openNewId)) openNewId = untriaged[0]?.id || null;
-  if (openPanel && !triaged.some(item => item.id === openPanel.id)) openPanel = null;
+  const lost = openPanel && !triaged.some(item => item.id === openPanel.id) ? { id: openPanel.id, words: unsavedWords(openPanel) } : null;
+  if (lost) openPanel = null;
 
-  const keepFocus = rememberFocus(root);
+  const focusedId = root.contains(document.activeElement) ? document.activeElement.closest('[data-bd-row]')?.dataset.bdRow : null;
+  const keepFocus = rememberFocus(root, next);
   const keepPlace = anchored ? rememberPlace(root) : null;
 
   const lists = [{ key: 'new', rows: untriaged.map(newRow), count: untriaged.length }];
@@ -481,16 +590,17 @@ export function render({ anchored = false } = {}) {
     const items = triaged.filter(item => quadrantOf(item) === group.key);
     lists.push({ key: group.key, rows: items.map(item => sortedRow(item, group)), count: items.length });
   }
-  const handled = handledItems(disposed, all);
+  const handled = handledItems(disposed, all, focusedId);
   if (!disposed.length && !handled.length) handledOpen = false;
   lists.push({ key: 'handled', rows: handledOpen || editingHandledId ? handled.map(handledRow) : [], count: disposed.length });
 
   const used = new Set();
   const placed = lists.map(({ key, rows, count }) => {
-    // The open row is always drawn, so a long list never hides what is being worked on.
+    // The open row and the one with the focus are always drawn, so a long list never
+    // hides what is being worked on.
     const open = key === 'new' ? openNewId : openPanel?.id;
     const capped = key !== 'handled' && !expandedSections.has(key) && rows.length > LIST_ROWS + 2;
-    const shown = capped ? rows.filter((row, n) => n < LIST_ROWS || row.id === open) : rows;
+    const shown = capped ? rows.filter((row, n) => n < LIST_ROWS || row.id === open || row.id === focusedId) : rows;
     const nodes = shown.map(row => {
       const nodeKey = key === 'handled' ? `handled:${row.id}` : row.id;
       used.add(nodeKey);
@@ -521,33 +631,95 @@ export function render({ anchored = false } = {}) {
   empty.hidden = !message;
   empty.classList.toggle('bd-empty-big', message === EMPTY_FIRST_USE || message === EMPTY_ALL_HANDLED);
 
-  keepFocus();
+  if (openPanel?.kind === 'schedule') followDay(openPanel.id);
+  const displaced = keepFocus();
   keepPlace?.();
+  if (drew) { drew = false; quietAfterPaint(); }
+
+  const before = shownAs;
+  shownAs = new Map([...untriaged, ...triaged, ...disposed].map(item => [item.id, shownAsOf(item)]));
+  const changedId = lost?.id || (displaced ? focusedId : null);
+  // Not for the user's own action: that one reports its own outcome.
+  if (changedId && !next && !inFlightPromotionIds.has(changedId) && shownAs.has(changedId) && before.get(changedId) !== shownAs.get(changedId)) {
+    notify([describeChange(normalizeCapture(all[changedId])), lost?.words].filter(Boolean).join(' '));
+  }
+  if (editingHandledId) followEdit(normalizeCapture(all[editingHandledId]));
 }
 
-/** Focus and caret, before a redraw. The returned function puts them back: on the
- *  same field or button; else the same row; else the row that took its place; else
- *  the title. Does nothing when focus was elsewhere or is still where it was. */
-function rememberFocus(root) {
+// id -> its status and group at the last redraw, to tell someone what became of the item
+// they were working on.
+let shownAs = new Map();
+const shownAsOf = item => `${item.status}:${item.status === 'triaged' ? quadrantOf(item) : ''}`;
+
+function describeChange(item) {
+  const chars = [...item.text];
+  const name = `"${chars.length > 40 ? `${chars.slice(0, 40).join('')}…` : item.text}"`;
+  if (item.status === 'promoted') return `${name} was added to your plan.`;
+  if (item.status === 'archived') return `${name} was archived on another device.`;
+  if (item.status === 'delegated') return `${name} was given to someone on another device.`;
+  return `${name} was moved to ${groupOf(quadrantOf(item))?.name || 'New'} on another device.`;
+}
+
+/** What is about to be lost with a panel whose item is gone; '' when nothing was filled in. */
+function unsavedWords({ id, kind }) {
+  const inputs = [...(rowNodes.get(id)?._bdPanel?.node.querySelectorAll('input') || [])].filter(input => input.value !== input.defaultValue);
+  if (!inputs.length) return '';
+  return kind === 'handoff' ? `The name "${inputs[0].value}" was not saved.` : 'What you filled in was not saved.';
+}
+
+/** Focus and caret, before a redraw. The returned function puts them back on the same
+ *  field or button. If that is gone:
+ *  - after the user's own action (`next`): the same row, else the row that took its place;
+ *  - in any other redraw the user may be in the middle of typing or pressing, so never a
+ *    control that would act: the same button if the row still has it, else that row's More,
+ *    else the heading of the group (see park).
+ *  Returns true when the focus had to leave its control in such a redraw. */
+function rememberFocus(root, next) {
   const el = document.activeElement;
-  if (!el || el === document.body || !root.contains(el)) return () => {};
+  if (!el || el === document.body || !root.contains(el)) return () => false;
   let caret = null;
   try { if (el.selectionStart !== null && el.selectionStart !== undefined) caret = [el.selectionStart, el.selectionEnd, el.selectionDirection]; } catch { /* no caret in this input type */ }
+  const visible = node => node?.isConnected && !node.closest('[hidden]');
+  const back = (node, at) => {
+    node.focus({ preventScroll: true });
+    if (at) try { node.setSelectionRange(...at); } catch { /* the field changed type */ }
+    return false;
+  };
+  if (parked && el === parked.at) {
+    const { from, caret: at } = parked;
+    return () => {
+      if (visible(from)) return back(from, at); // a form held back while its action was unconfirmed is on screen again
+      if (!visible(el)) park(root.querySelector('#bd-title'), from, at); // the group is empty now
+      return false;
+    };
+  }
   const row = el.closest('[data-bd-row]');
   const rows = row ? [...root.querySelectorAll('[data-bd-row]')] : [];
   const at = rows.indexOf(row);
+  const inForm = !!el.closest('.bd-form');
+  const heading = el.closest('[data-bd-section]')?.querySelector('h3');
   return () => {
-    if (document.activeElement === el) return;
-    if (el.isConnected && !el.closest('[hidden]')) {
-      el.focus({ preventScroll: true });
-      if (caret) try { el.setSelectionRange(...caret); } catch { /* the field changed type */ }
-      return;
+    if (document.activeElement === el) return false;
+    if (visible(el)) return back(el, caret);
+    const act = node => el.dataset.bdAct && node.querySelector(`[data-bd-act="${el.dataset.bdAct}"]`);
+    if (next) {
+      const near = visible(row) ? row : [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse()].find(visible);
+      (near && ((near === row && act(near)) || near.querySelector('button')) || root.querySelector('#bd-title')).focus({ preventScroll: true });
+      return false;
     }
-    const visible = node => node?.isConnected && !node.closest('[hidden]');
-    const near = visible(row) ? row : [...rows.slice(at + 1), ...rows.slice(0, Math.max(at, 0)).reverse()].find(visible);
-    const target = near && ((near === row && el.dataset.bdAct && near.querySelector(`[data-bd-act="${el.dataset.bdAct}"]`)) || near.querySelector('button'));
-    (target || root.querySelector('#bd-title')).focus({ preventScroll: true });
+    const safe = visible(row) && !inForm && (act(row) || row.querySelector('[data-bd-act="more"]'));
+    if (safe) safe.focus({ preventScroll: true });
+    else park(visible(heading) ? heading : root.querySelector('#bd-title'), el, caret);
+    return !!row;
   };
+}
+
+// Where the focus waits after its field or button went away: a heading, which does nothing.
+// While it is there, keys still meant for the old place are swallowed (see mountShell).
+let parked = null;
+function park(at, from, caret) {
+  parked = { at, from, caret };
+  at.focus({ preventScroll: true });
 }
 
 /** A sync update may add or remove rows above what someone is reading. Keeps the
@@ -591,6 +763,9 @@ export function capture(text) {
 function submitCapture() {
   const input = document.getElementById('bd-capture-text');
   if (!input) return;
+  // Another account became active in this very moment: the draft was not written for it.
+  const owner = currentOwner();
+  if (owner && lastOwner && owner !== lastOwner) { render(); return; }
   const text = input.value;
   input.focus();
   if (!text.trim()) return;
@@ -617,6 +792,7 @@ function sortInto(id, key) {
   if (!group) return;
   const before = repository().read(id);
   const wasNew = before?.status === 'untriaged';
+  if (before && !wasNew && before.status !== 'triaged') { notify(alreadyHandledMessage(before)); render(); return; }
   // An outstanding promotion owns a sorted item until it settles (see sortedRow).
   if (!wasNew && (promotionPending(id) || before?.promotionClaim)) { notify('This item is being added to your plan, so it can\'t be moved.'); render(); return; }
   const waiting = untriagedCaptures(repository().listAllRaw()).map(item => item.id);
@@ -627,7 +803,7 @@ function sortInto(id, key) {
   if (wasNew && openNewId === id) openNewId = waiting[waiting.indexOf(id) + 1] || null;
   if (window.BrainDumpSync) window.BrainDumpSync.syncCapture(id);
   notify(`Moved to ${group.name}.`);
-  render();
+  render({ next: true });
   if (!wasNew) focusIn(id, 'button');
   else if (openNewId) focusIn(openNewId, '.bd-choice');
   else document.getElementById('bd-title')?.focus({ preventScroll: true });
@@ -671,7 +847,7 @@ function claimPromotionRemote(id, promotion) {
 function alreadyHandledMessage(record) {
   if (record?.status === 'promoted') return 'Already added to your plan.';
   if (record?.status === 'archived') return 'This item was already archived.';
-  if (record?.status === 'delegated') return 'This item was already handed off.';
+  if (record?.status === 'delegated') return 'This item was already given to someone.';
   return 'Already handled.';
 }
 
@@ -751,6 +927,8 @@ async function confirmSchedule(id) {
   const dateInput = document.getElementById(`bd-sched-date-${id}`);
   const timeInput = document.getElementById(`bd-sched-time-${id}`);
   const durationInput = document.getElementById(`bd-sched-duration-${id}`);
+  // Midnight passed with nothing redrawing the page: show the new day before using it.
+  if (followDay(id)) { notify('The day just changed. Check the day, then press Add to plan again.'); return; }
   const dateKey = dateInput ? dateInput.value : '';
   if (!dateKey) { notify('Pick a date first.'); return; }
   const when = timeInput && timeInput.value ? timeInput.value : '';
@@ -854,20 +1032,21 @@ function archive(id) {
   if (!result.ok && result.reason === 'promotion-claimed') { notify('This item is being added to your plan, so it can\'t be archived.'); render(); return; }
   if (!result.ok && result.reason !== 'already-disposed') { notify('Could not archive that item.'); return; }
   if (window.BrainDumpSync) window.BrainDumpSync.syncCapture(id);
-  if (result.ok) notify('Archived. You can reopen it under Handled.');
-  render();
+  notify(result.ok ? 'Archived. You can reopen it under Handled.' : alreadyHandledMessage(result.record));
+  render({ next: true });
 }
 
-/** Hands the item off to whoever is named in the row's Hand off form ('' = nobody named). */
+/** Gives the item to whoever is named in the row's form ('' = nobody named). */
 function delegate(id) {
   const input = document.getElementById(`bd-handoff-to-${id}`);
   const delegatedTo = input ? input.value : null;
   const result = repository().delegate(id, { delegatedTo, now: Date.now(), updatedBy: deviceId() });
-  if (!result.ok && result.reason === 'promotion-claimed') { notify('This item is being added to your plan, so it can\'t be handed off.'); render(); return; }
-  if (!result.ok && result.reason !== 'already-disposed') { notify('Could not hand off that item.'); return; }
+  if (!result.ok && result.reason === 'promotion-claimed') { notify('This item is being added to your plan, so it can\'t be given to someone.'); render(); return; }
+  if (!result.ok && result.reason !== 'already-disposed') { notify('Could not save that. Try again.'); return; }
   if (window.BrainDumpSync) window.BrainDumpSync.syncCapture(id);
-  if (result.ok) notify(result.record.delegatedTo ? `Handed off to ${result.record.delegatedTo}.` : 'Handed off. You can reopen it under Handled.');
-  render();
+  if (result.ok) notify(result.record.delegatedTo ? `Given to ${result.record.delegatedTo}. You can reopen it under Handled.` : 'Given to someone. You can reopen it under Handled.');
+  else notify(alreadyHandledMessage(result.record));
+  render({ next: true });
 }
 
 function toggleHandledEdit(id) {
@@ -880,11 +1059,12 @@ function toggleHandledEdit(id) {
 }
 
 function saveHandledEdit(id) {
-  const textInput = document.getElementById(`bd-edit-text-${id}`);
-  const delegatedInput = document.getElementById(`bd-edit-delegated-${id}`);
-  const patch = { text: textInput ? textInput.value : undefined, now: Date.now(), updatedBy: deviceId() };
-  if (delegatedInput) patch.delegatedTo = delegatedInput.value;
-  const result = repository().editHandled(id, patch);
+  // Against what is stored now, not what the form opened with.
+  followEdit(normalizeCapture(repository().read(id)));
+  if (inConflict(id)) { notify('Another device also changed this. Choose which one to keep, then press Save.'); return; }
+  const changed = field => { const input = editInput(id, field); return input && isTouched(input) ? input.value : undefined; };
+  const [text, delegatedTo] = EDIT_FIELDS.map(changed);
+  const result = repository().editHandled(id, { text, delegatedTo, now: Date.now(), updatedBy: deviceId() });
   if (!result.ok) {
     notify(result.field === 'text' ? 'The text can\'t be empty.' : result.reason === 'promoted' ? 'Edit this item in your plan instead.' : 'Could not save that change.');
     render();
@@ -893,7 +1073,7 @@ function saveHandledEdit(id) {
   editingHandledId = null;
   if (!result.unchanged && window.BrainDumpSync) window.BrainDumpSync.syncCapture(id);
   if (!result.unchanged) notify('Saved.');
-  render();
+  render({ next: true });
 }
 
 async function reopen(id) {
@@ -904,7 +1084,7 @@ async function reopen(id) {
     return;
   }
   if (editingHandledId === id) editingHandledId = null;
-  render();
+  render({ next: true });
   // Optimistic like every other non-promotion write. If the remote record
   // already holds a promotion claim (or is promoted), that truth wins the merge
   // and the push brings it back here. Say so instead of claiming the reopen
@@ -1027,7 +1207,7 @@ export function renderTray() {
     return;
   }
   const expanded = isTrayExpanded();
-  const toTriage = untriaged.length ? ` · ${untriaged.length} to triage` : '';
+  const toTriage = untriaged.length ? ` · ${untriaged.length} new to sort` : '';
   let body = '';
   if (expanded) {
     const days = trayDays();
@@ -1038,7 +1218,7 @@ export function renderTray() {
     const preview = untriaged.length ? `
       <div class="bdt-untriaged">
         <ul class="bdt-preview">${untriaged.slice(0, TRAY_PREVIEW).map(item => `<li>${escapeHtml(item.text)}</li>`).join('')}</ul>
-        <button type="button" class="btn sm ghost bdt-more" onclick="showView('braindump')">${untriaged.length} to triage</button>
+        <button type="button" class="btn sm ghost bdt-more" onclick="showView('braindump')">${untriaged.length} new to sort</button>
       </div>` : '';
     body = `
       <div class="bdt-body">
@@ -1074,7 +1254,7 @@ async function trayPlace(button, kind) {
 }
 
 if (typeof window !== 'undefined') {
-  window.BrainDumpUI = { render, capture, openNew, sortInto, showAll, toggleMore, toggleHandoff, toggleHandled, doToday, toggleSchedule, confirmSchedule, archive, delegate, toggleHandledEdit, saveHandledEdit, reopen, openInPlan, renderTray, toggleTray, showAllTray, trayPlace };
+  window.BrainDumpUI = { render, capture, openNew, sortInto, showAll, toggleMore, toggleHandoff, toggleHandled, doToday, toggleSchedule, confirmSchedule, archive, delegate, toggleHandledEdit, saveHandledEdit, settleConflict, reopen, openInPlan, renderTray, toggleTray, showAllTray, trayPlace };
   // My Day's plan surfaces refresh on every authoritative plan change; the tray's
   // day labels and Tomorrow availability depend on that same state.
   globalThis.refreshBrainDumpTray = renderTray;

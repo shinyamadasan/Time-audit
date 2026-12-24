@@ -154,8 +154,8 @@ async function captureOne(page, text) {
 async function triage(page, id, important, urgent) {
   const group = important ? (urgent ? 'do-first' : 'schedule') : (urgent ? 'delegate-candidate' : 'archive-candidate');
   await page.locator(`button[onclick="window.BrainDumpUI.sortInto('${id}','${group}')"]`).click();
-  // The next button may sit where this one was; the view ignores a tap there for 350 ms (a double tap).
-  await page.waitForTimeout(400);
+  // The next button may sit where this one was; the view ignores a tap there until 350 ms after it was painted.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400)))));
 }
 
 /** The Handled list is one closed row until it is opened (TASK-108). */
@@ -242,7 +242,7 @@ test('Schedule with only a date (no time) promotes an untimed item onto that dat
   await triage(page, id, true, false);
   await page.locator(`button[onclick="window.BrainDumpUI.toggleSchedule('${id}')"]`).click();
   await page.locator(`#bd-sched-date-${id}`).fill('2026-10-10');
-  await page.locator(`button[onclick="window.BrainDumpUI.confirmSchedule('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="confirmSchedule('${id}')"] button[type="submit"]`).click();
   await openHandled(page);
   await expect(root(page)).toContainText('Scheduled');
 
@@ -262,7 +262,7 @@ test('Schedule with a time and duration carries both onto the plan item', async 
   await page.locator(`#bd-sched-date-${id}`).fill('2026-10-12');
   await page.locator(`#bd-sched-time-${id}`).fill('14:30');
   await page.locator(`#bd-sched-duration-${id}`).fill('45');
-  await page.locator(`button[onclick="window.BrainDumpUI.confirmSchedule('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="confirmSchedule('${id}')"] button[type="submit"]`).click();
 
   const plans = await page.evaluate(() => JSON.parse(localStorage.getItem('ta3-plans:uid_bdemd-user')));
   const item = plans['2026-10-12'].items.find(i => i.task === 'Dentist follow-up');
@@ -323,9 +323,9 @@ test('Delegate records an optional free-text note as a terminal disposition, not
   await triage(page, id, false, true);
   await page.locator(`button[onclick="window.BrainDumpUI.toggleHandoff('${id}')"]`).first().click();
   await page.locator(`#bd-handoff-to-${id}`).fill('Alex');
-  await page.locator(`button[onclick="window.BrainDumpUI.delegate('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="delegate('${id}')"] button[type="submit"]`).click();
   await openHandled(page);
-  await expect(root(page)).toContainText('Handed off to Alex');
+  await expect(root(page)).toContainText('Given to Alex');
 
   const captures = await brainDumpStorage(page);
   expect(captures[id].status).toBe('delegated');

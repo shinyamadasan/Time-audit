@@ -155,8 +155,8 @@ async function captureOne(page, text) {
 async function triage(page, id, important, urgent) {
   const group = important ? (urgent ? 'do-first' : 'schedule') : (urgent ? 'delegate-candidate' : 'archive-candidate');
   await page.locator(`button[onclick="window.BrainDumpUI.sortInto('${id}','${group}')"]`).click();
-  // The next button may sit where this one was; the view ignores a tap there for 350 ms (a double tap).
-  await page.waitForTimeout(400);
+  // The next button may sit where this one was; the view ignores a tap there until 350 ms after it was painted.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400)))));
 }
 
 /** The Handled list is one closed row until it is opened (TASK-108). */
@@ -170,7 +170,7 @@ const group = (page, section) => page.locator(`#bd-root [data-bd-section="${sect
 async function schedule(page, id, dateKey) {
   await page.locator(`button[onclick="window.BrainDumpUI.toggleSchedule('${id}')"]`).click();
   await page.locator(`#bd-sched-date-${id}`).fill(dateKey);
-  await page.locator(`button[onclick="window.BrainDumpUI.confirmSchedule('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="confirmSchedule('${id}')"] button[type="submit"]`).click();
 }
 
 const FALSE_CONFLICT = /elsewhere|another device/i;
@@ -281,15 +281,15 @@ test('G+H+I. delegated: edit text and person keeps it delegated; Reopen returns 
   await page.locator(`button[onclick="window.BrainDumpUI.toggleMore('${id}')"]`).click();
   await page.locator(`button[onclick="window.BrainDumpUI.toggleHandoff('${id}')"]`).first().click();
   await page.locator(`#bd-handoff-to-${id}`).fill('Alex');
-  await page.locator(`button[onclick="window.BrainDumpUI.delegate('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="delegate('${id}')"] button[type="submit"]`).click();
   await openHandled(page);
-  await expect(root(page)).toContainText('Handed off to Alex');
+  await expect(root(page)).toContainText('Given to Alex');
 
   await page.locator(`button[onclick="window.BrainDumpUI.toggleHandledEdit('${id}')"]`).click();
   await page.locator(`#bd-edit-text-${id}`).fill('Call roofing contractor');
   await page.locator(`#bd-edit-delegated-${id}`).fill('Sam');
-  await page.locator(`button[onclick="window.BrainDumpUI.saveHandledEdit('${id}')"]`).click();
-  await expect(root(page)).toContainText('Handed off to Sam');
+  await page.locator(`form[onsubmit*="saveHandledEdit('${id}')"] button[type="submit"]`).click();
+  await expect(root(page)).toContainText('Given to Sam');
   let record = (await storage(page))[id];
   expect(record.status).toBe('delegated');
   expect(record.text).toBe('Call roofing contractor');
@@ -319,7 +319,7 @@ test('J+K. archived: edit keeps it archived; Reopen returns it to triage', async
   await page.locator(`button[onclick="window.BrainDumpUI.toggleHandledEdit('${id}')"]`).click();
   await expect(page.locator(`#bd-edit-delegated-${id}`)).toHaveCount(0);
   await page.locator(`#bd-edit-text-${id}`).fill('Old idea, reworded');
-  await page.locator(`button[onclick="window.BrainDumpUI.saveHandledEdit('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="saveHandledEdit('${id}')"] button[type="submit"]`).click();
   await expect(root(page)).toContainText('Old idea, reworded');
   expect((await storage(page))[id].status).toBe('archived');
 
@@ -336,7 +336,7 @@ test('M. a promoted item shows where it went and offers Open in plan, never Edit
   await page.locator(`button[onclick="window.BrainDumpUI.toggleSchedule('${id}')"]`).click();
   await page.locator(`#bd-sched-date-${id}`).fill('2026-10-12');
   await page.locator(`#bd-sched-time-${id}`).fill('14:30');
-  await page.locator(`button[onclick="window.BrainDumpUI.confirmSchedule('${id}')"]`).click();
+  await page.locator(`form[onsubmit*="confirmSchedule('${id}')"] button[type="submit"]`).click();
   await openHandled(page);
   await expect(root(page)).toContainText('Scheduled · Mon, Oct 12 at 14:30');
   const row = page.locator(`[data-bd-handled="${id}"]`);
