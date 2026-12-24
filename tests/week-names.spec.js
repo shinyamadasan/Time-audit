@@ -27,7 +27,7 @@ const firebaseStub = `
     sessionStorage.setItem('fb-tree', JSON.stringify(tree));
   };
   const snap = v => ({ val: () => clone(v), exists: () => v != null });
-  // "Not loaded yet": until release() the server's weekly records are unknown to this page, and transactions wait for them.
+  // "Not loaded yet": until release() the server's weekly records are unknown to this page, and saves are not confirmed.
   let held = !!sessionStorage.getItem('fb-hold'); const waiting = [];
   const fireUp = p => { if (held && p.includes('/weeklyReviews')) return; for (let q = p; q; q = q.includes('/') ? q.slice(0, q.lastIndexOf('/')) : '') (listeners.get(q) || []).forEach(cb => cb(snap(get(q)))); };
   const write = (p, v) => { writes.push({ path: p, value: clone(v) }); put(p, v); fireUp(p); };
@@ -38,15 +38,16 @@ const firebaseStub = `
     once(ev, cb) { const s = snap(get(p)); if (typeof cb === 'function') setTimeout(() => cb(s), 0); return Promise.resolve(s); },
     update(map) { // atomic, as in Firebase: listeners see all of it or nothing
       const all = Object.entries(map || {}).map(([k, v]) => [p + '/' + k, v]);
-      all.forEach(([path, value]) => { writes.push({ path, value: clone(value) }); put(path, value); }); all.forEach(([path]) => fireUp(path)); return Promise.resolve();
+      all.forEach(([path, value]) => { writes.push({ path, value: clone(value) }); put(path, value); }); all.forEach(([path]) => fireUp(path));
+      return held && all.some(([path]) => path.includes('/weeklyReviews')) ? new Promise(done => waiting.push(done)) : Promise.resolve();
     },
     set(v) { write(p, v); return Promise.resolve(); }, remove() { write(p, null); return Promise.resolve(); },
-    transaction(fn) { if (held && p.includes('/weeklyReviews')) return new Promise(done => waiting.push(() => done(ref(p).transaction(fn)))); const next = fn(clone(get(p))); if (next !== undefined) write(p, next); return Promise.resolve({ committed: next !== undefined, snapshot: snap(get(p)) }); },
+    transaction(fn) { const next = fn(clone(get(p))); if (next !== undefined) write(p, next); return Promise.resolve({ committed: next !== undefined, snapshot: snap(get(p)) }); },
     push(v) { const r = ref(p + '/pushed'); if (v !== undefined) r.set(v); return r; },
     onDisconnect: () => ({ set: async () => {}, remove: async () => {}, cancel: async () => {} }),
   });
   window.__fb = { get: p => clone(get(p)), writes, remote(p, v) { put(p, v); fireUp(p); },
-    release(room) { held = false; sessionStorage.removeItem('fb-hold'); fireUp('rooms/' + room + '/weeklyReviews'); waiting.splice(0).forEach(run => run()); } };
+    release(room) { held = false; sessionStorage.removeItem('fb-hold'); fireUp('rooms/' + room + '/weeklyReviews'); waiting.splice(0).forEach(done => done()); } };
   const user = { uid: 'owner', displayName: 'owner', email: 'owner@example.test', photoURL: '' };
   const auth = () => ({ onAuthStateChanged(cb) { setTimeout(() => cb(user), 0); return () => {}; }, signOut: async () => {}, signInWithPopup: async () => {}, signInWithCredential: async () => {} });
   auth.GoogleAuthProvider = function () {}; auth.GoogleAuthProvider.credential = () => ({});
@@ -259,17 +260,18 @@ test('a review saved without signal, then a plan for the same week: the whole re
   await openApp(page, DEC(26), { weekly: { [W]: { ...review('Older review', DEC(23)), priorities: 'gone' } }, local: { [W]: mine } });
   await page.locator('#wp-p1').fill('Plan online');
   await savePlan(page);
-  const record = (await stored(page)).remote[W], partial = (await weeklyWrites(page)).filter(w => w.path.endsWith('/_savedAt')).pop();
+  const record = (await stored(page)).remote[W], stamps = (await weeklyWrites(page)).filter(w => w.path.endsWith('/_savedAt')).map(w => w.value);
   expect(record).toMatchObject({ overall: 'Offline review', drain: 'Phone', savedAt: mine.savedAt, stats: mine.stats, plan: { p1: 'Plan online' } });
   expect(record.priorities).toBeUndefined();
-  expect(record._savedAt).toBeGreaterThan(partial.value);
+  expect(stamps).toEqual([record._savedAt - 1, record._savedAt]); // an older version takes the completed record too
 });
 
 for (const [name, server, expected] of [['none', null, 'Offline plan'], ['a newer one', plan('Newer', DEC(24)), 'Newer']]) {
   test(`the server's copy is not loaded yet: it decides when it answers (it has ${name})`, async ({ page }) => {
     await openApp(page, DEC(29), { weekly: server ? { [W]: server } : {}, local: { [W]: plan('Offline plan', DEC(23)) }, hold: true });
     await saveReview(page, 'Review online');
-    expect((await weeklyWrites(page)).filter(w => /W53$|plan/.test(w.path))).toEqual([]); // unknown is not empty
+    await saveReview(page, 'Review online');
+    expect((await weeklyWrites(page)).filter(w => /plan/.test(w.path))).toEqual([]); // unknown is not empty
     await page.evaluate(room => __fb.release(room), ROOM);
     await expect.poll(async () => (await stored(page)).remote[W].plan?.p1).toBe(expected);
     expect((await stored(page)).remote[W].overall).toBe('Review online');

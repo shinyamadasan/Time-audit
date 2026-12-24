@@ -764,24 +764,24 @@ function mergeWeeklyRecord(local, remote) {
 
 let weeklyOnServer = null; // the joined room's weeklyReviews as last reported by Firebase; null = not known yet
 
-/** Part of a save: sends what else this device holds for that week when the server has none or an older one, for
- *  example a plan saved without signal before the app was closed. The server's own copy decides (a transaction), so
- *  an unknown or outdated copy here never replaces a newer one. Only a save calls this, never a connection alone.
+/** Second half of a save, run when the server has confirmed it: sends what else this device holds for that week when
+ *  the server has none or an older one, for example a plan saved without signal before the app was closed. Firebase
+ *  answers in order, so by then weeklyOnServer is the server's current copy, also after a time without signal.
+ *  Only a save leads here: connecting alone sends nothing (a device whose clock is ahead would overwrite newer edits).
  *  A record under an old name is only completed, never replaced (DECISIONS #78). */
 function sendUnsentWeekly(weekKey) {
-  const room = ownedRoomRef();
-  if (!room) return;
+  const update = {};
+  if (!weeklyOnServer) return;
   Object.keys(weeklyReviews).filter(name => canonicalWeekKey(name) === weekKey).forEach(name => {
-    const mine = weeklyReviews[name];
-    const complete = server => {
-      const merged = mergeWeeklyRecord(server, mine);
-      const replaces = part => weeklyPartTime(server, part) && weeklyPartTime(mine, part) > weeklyPartTime(server, part);
-      if (merged === server || (name !== weekKey && (replaces('review') || replaces('plan')))) return undefined;
-      return server ? { ...merged, _savedAt: merged._savedAt + 1 } : merged; // + 1: an older version looks only at this field
-    };
-    if (weeklyOnServer && !complete(weeklyOnServer[name])) return;
-    room.child(`weeklyReviews/${name}`).transaction(complete, null, false)?.catch?.(() => {}); // a later save repeats it
+    const { plan, ...review } = weeklyReviews[name], server = weeklyOnServer[name];
+    const lacks = part => weeklyPartTime(weeklyReviews[name], part) > weeklyPartTime(server, part) && (name === weekKey || !weeklyPartTime(server, part));
+    const fields = { ...(lacks('review') && { overall: null, priorities: null, drain: null, nextweek: null, stats: null, ...review }), ...(lacks('plan') && { plan }) };
+    if (!Object.keys(fields).length) return;
+    // An older version takes a record only when this field moved.
+    fields._savedAt = server ? Math.max(review._savedAt || 0, server._savedAt || 0) + 1 : review._savedAt ?? null;
+    Object.entries(fields).forEach(([field, value]) => { update[`weeklyReviews/${name}/${field}`] = value; });
   });
+  if (Object.keys(update).length) ownedRoomRef()?.update(update);
 }
 
 /** @returns {string} the ISO week key ("2026-W15") for "today" in the account timezone */
@@ -1444,6 +1444,7 @@ function startSync() {
   // TASK-084 — Learning Plans and SOPs at uid_<uid>/learning (outside the room; learning-sync.js).
   if (globalThis.LearningSync) globalThis.LearningSync.attach();
 
+  weeklyOnServer = null;
   fbDb.ref('.info/connected').on('value', snap => {
     if (!isCurrentSync()) return;
     const online = snap.val();
@@ -1604,7 +1605,6 @@ function startSync() {
     applyRemoteFencedLegacyItems(val);
   });
 
-  weeklyOnServer = null;
   fbDb.ref(`rooms/${roomCode}/weeklyReviews`).on('value', snap => {
     if (!isCurrentSync()) return;
     const val = snap.val();

@@ -14556,8 +14556,9 @@ function weeklyFormToSave(part, weekKey) {
 function storeWeekly(part, weekKey, fields) {
   weeklyReviews[weekKey] = { ...weeklyReviews[weekKey], ...fields };
   persist();
-  ownedRoomRef()?.update(Object.fromEntries(Object.entries(fields).map(([field, value]) => [`weeklyReviews/${weekKey}/${field}`, value])));
-  sendUnsentWeekly(weekKey);
+  const room = ownedRoomRef();
+  room?.update(Object.fromEntries(Object.entries(fields).map(([field, value]) => [`weeklyReviews/${weekKey}/${field}`, value])))
+    .then(() => { if (room === ownedRoomRef()) sendUnsentWeekly(weekKey); });
   const shown = _weeklyFormShown[part], [record] = weeklyVersions(weekKey, part);
   Object.entries(readWeeklyForm(part)).forEach(([field, text]) => {
     shown.saved[field] = String(record?.[field] ?? '').trim();
