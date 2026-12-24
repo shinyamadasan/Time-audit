@@ -1814,7 +1814,7 @@ Depends on: existing date plans, entries, Plan Tomorrow projections, date-window
 ## [Reflect View]
 Lines: 6465–7085
 Purpose: Reflect tab render — honest summary card, week-over-week comparison, streak calendar (60-day heatmap), focus heatmap (hour×day), daily reflection cards, reflections history modal.
-Functions: `renderReflectView()`, `renderHonestSummary()`, `renderWeekComparison()`, `renderStreakCalendar()`, `renderFocusHeatmap()`, `renderDailyReflections()`, `openReflectionsHistory()`, `renderReflectHistory()`, `readWeeklyForm()`, `fillWeeklyForm()`, `syncWeeklyForm()`, `showWeeklySaved()`, `weeklyFormToSave()`, `storeWeekly()` (TASK-113, DECISIONS #78), `saveWeeklyReview()`, `saveWeeklyPlan()`
+Functions: `renderReflectView()`, `renderHonestSummary()`, `renderWeekComparison()`, `renderStreakCalendar()`, `renderFocusHeatmap()`, `renderDailyReflections()`, `openReflectionsHistory()`, `renderReflectHistory()`, `readWeeklyForm()`, `fillWeeklyForm()`, `syncWeeklyForm()`, `heldWeeklyFields()`, `showWeeklySaved()`, `weeklyFormToSave()`, `storeWeekly()` (TASK-113, DECISIONS #78), `saveWeeklyReview()`, `saveWeeklyPlan()`
 Variables: —
 Depends on: `entries`, `reviews`, `weeklyReviews`, Statistics section, `computeInsights()`, `getDateInTZ()`, `tzDow()`, `tzHour()`
 

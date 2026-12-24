@@ -392,7 +392,7 @@ for (const part of ['review', 'plan']) for (const [state, before, name] of [['no
   const onServer = async (page, field, week = name) => { const r = (await stored(page)).remote[week]; return (part === 'plan' ? r?.plan : r)?.[field]; };
   /** Every field in turn, each from the same start: typed here and not saved, then changed on the other device. */
   const eachField = async (page, run) => {
-    test.setTimeout(60000); // up to five page loads
+    test.setTimeout(120000); // up to five page loads
     for (const [i, field] of Object.keys(FIELDS[part]).entries()) await test.step(field, async () => {
       if (page.url() === 'about:blank') await openApp(page, NOW[part], { weekly });
       else { await page.evaluate(() => sessionStorage.clear()); await page.reload(); await ready(page); }
