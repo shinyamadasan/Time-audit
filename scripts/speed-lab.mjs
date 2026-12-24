@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import http2 from 'node:http2';
 import net from 'node:net';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { startEmulator, token } from '../rtdb-emulator-support.js';
 import { buildCapture, triageCapture } from '../brain-dump-model.js';
@@ -69,7 +70,14 @@ app=real({apiKey:'demo',projectId:'demo-speed',databaseURL:'http://127.0.0.1:${r
 app.auth().useEmulator('${google}',{disableWarnings:true});app.database().useEmulator('127.0.0.1',${rtdbPort});app.database().INTERNAL.forceWebSockets();return app;};
 })();</script>`;
 
+/** A build may be `dir+changes.mjs`: the changes ([{ file, from, to }]) are made only in the served copy, to measure what a fix would gain before it is written. */
+async function whatIf(builds) {
+  const changes = {}; for (const [name, spec] of Object.entries(builds)) { const [dir, file] = spec.split('+'); builds[name] = dir; changes[name] = file ? (await import(pathToFileURL(file))).default : []; }
+  return (name, file, text) => { for (const c of changes[name]) if (c.file === file) { if (text.split(c.from).length !== 2) throw new Error(`what-if ${name}: ${file} does not hold this text once: ${c.from.slice(0, 80)}`); text = text.replace(c.from, () => c.to); } return text; };
+}
+
 export async function startLab({ builds, assets, authThinkMs = 100 }) {
+  const change = await whatIf(builds), changed = (name, file, full) => change(name, file, readFileSync(full, 'utf8').replace(/\r\n/g, '\n'));
   const link = new Link(), emulator = await startEmulator(), worlds = {};
   const tls = { key: readFileSync(path.join(assets, 'key.pem')), cert: readFileSync(path.join(assets, 'cert.pem')), allowHTTP1: true };
   ARGS.push(`--ignore-certificate-errors-spki-list=${createHash('sha256').update(new X509Certificate(tls.cert).publicKey.export({ type: 'spki', format: 'der' })).digest('base64')}`);
@@ -107,8 +115,8 @@ export async function startLab({ builds, assets, authThinkMs = 100 }) {
       const file = decodeURIComponent(new URL(request.url, 'https://127.0.0.1').pathname).slice(1) || 'index.html', full = path.join(dir, file);
       if (file.includes('..') || !TYPES[path.extname(file)] || !existsSync(full)) { response.writeHead(404); response.end(); return; }
       const ns = worlds[name]?.name || 'none';
-      answer(request, response, `${name}/${file}${file === 'index.html' ? ns : ''}`, () => file !== 'index.html' ? readFileSync(full)
-        : Buffer.from(readFileSync(full, 'utf8').replace(/https:\/\/fonts\.googleapis\.com\/css2[^"]*/, `${google}/fonts.css`)
+      answer(request, response, `${name}/${file}${file === 'index.html' ? ns : ''}`, () => file !== 'index.html' ? /\.(js|css)$/.test(file) ? Buffer.from(changed(name, file, full)) : readFileSync(full)
+        : Buffer.from(changed(name, file, full).replace(/https:\/\/fonts\.googleapis\.com\/css2[^"]*/, `${google}/fonts.css`)
           .replace(/(<script src=")https:\/\/www\.gstatic\.com\/firebasejs\/10\.12\.2\/(firebase-auth-compat\.js"><\/script>)/, `$1${google}/sdk/$2${bootstrap({ google, rtdbPort, ns })}`)
           .split(SDK).join(`${google}/sdk/`)),
       { 'content-type': TYPES[path.extname(file)], 'cache-control': `max-age=${state.maxAge}` });
