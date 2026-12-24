@@ -5545,7 +5545,7 @@ rework (review 2026-12-23, REVIEW.md "TASK-099 review"; runbook text only, the c
   Recheck 2026-12-23 (3100119): approved, all six fixed; held for the owner, the merge only. Each deploy needs separate owner approval.
 
 ### TASK-102 - Finish a learning session: reflection, evidence and Done or Continue (L4a)
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-102, milestone L4 of the learning plan the owner approved 2026-12-11. The four defaults below are the
   orchestrator's proposals; the owner confirms or changes them before the merge.
@@ -5587,11 +5587,11 @@ rework 2 (review 2026-12-23, REVIEW.md "TASK-102 review, round 2"):
   - [x] Must fix: with no room to keep the text, a second Escape never closes the sheet after the owner answers Cancel. Test it in the form
         and while sending.
   - [x] Nit 1: test added. Nit 2: honest wording, and known limit 6. Nit 3: known limit 7 (DECISIONS 71).
-default 3 (Done also writes the step to Life history): confirmed by the owner on 2026-12-24 (UTC). This is not a merge approval.
+default 3 (Done also writes the step to Life history): confirmed by the owner on 2026-12-24 (UTC). This is not a merge approval. Defaults 1, 2 and 4: confirmed by the owner on 2026-12-24 (UTC), as proposed.
   Recheck 2026-12-24 UTC (84597f0): approved with two nits (REVIEW.md, round 3); held for the owner, who merges.
 
 ### TASK-103 - An ordinary timer left running asks before it logs a very long block
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-103 (owner report and approval 2026-12-23; limit 4 hours).
 priority: P0 (wrong logged durations)
@@ -5623,7 +5623,7 @@ constraints:
   - Red zone (timer state): gate `approved`, owner merge. No entry schema, rules, functions, Worker or extension change. No past record changed.
 
 ### TASK-104 - A partner's last plan stays visible after midnight until the next one
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-104 (owner approved 2026-12-23).
 priority: P1
@@ -5650,7 +5650,7 @@ constraints:
   - Gate `approved`, owner merge.
 
 ### TASK-101 - Focus and My Day controls stay visible and reachable by keyboard
-status: approved
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-101 (owner approved 2026-12-23, "yes to all"; started early the same day when the owner asked for non-blocking work).
 priority: P2 (usability, accessibility)

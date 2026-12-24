@@ -2016,7 +2016,7 @@ writes it: once, final, `{ gaps, difficulties?, evidence?, summary?, recordedAt,
   in the form, while it is being sent, and after a refusal.
 - **Many long objectives.** If their labels alone pass the 14 KB limit (non-Latin text), the labels are shortened further. What the owner typed never is.
 
-**Four defaults** (proposed by the orchestrator; default 3 changed after the review). The owner confirmed default 3 on 2026-12-24 (UTC); defaults 1, 2 and 4 are not confirmed yet. Each is one switch in `LEARNING_FINISH_DEFAULTS` (`learning-finish-ui.js`):
+**Four defaults** (proposed by the orchestrator; default 3 changed after the review). The owner confirmed all four on 2026-12-24 (UTC). Each is one switch in `LEARNING_FINISH_DEFAULTS` (`learning-finish-ui.js`):
 1. `opensAfterRun: true`: the sheet opens when the run reaches its end, or from "Finish session" on the row. Never on Exit.
 2. `canSkip: true`: "Not now" and Esc close it. The row says "Reflection waiting" and the step stays open.
 3. `recordsStepHistory: true`: Done also writes the existing `plan_step_completed` event, the one a tick in Learning Plans writes: same fields, same key, so it exists once

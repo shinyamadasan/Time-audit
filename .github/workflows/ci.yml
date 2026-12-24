@@ -107,7 +107,8 @@ env:
   # TASK-102 round 3: 1203 -> 1213 (ten more in learning-finish.spec.js).
   # TASK-104: 1167 -> 1179 (12 cases in the new tests/partner-plan-after-midnight.spec.js).
   # TASK-101: 1167 -> 1243 (76 cases in the new tests/focus-my-day-controls.spec.js).
-  WIDER_COUNT: 1243
+  # Release 2026-12-24 (TASK-101, 102, 103, 104 combined): 1301 (1167 + 76 + 46 + 12; playwright --list).
+  WIDER_COUNT: 1301
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -219,8 +220,9 @@ env:
   # TASK-104 (1f14bdd): household-my-day-model.js, household-my-day.js (+ ?v= 20261223-task104 in index.html), root and www/.
   # Was web fec210d1..., bundle d4892416... at 1f325a1 (D:/t/pins.mjs). Rules unchanged.
   # TASK-101 (2a7cb8c): index.html and focus-mode.js (+ ?v= 20261223-task101), root and www/. Was web fec210d1..., bundle d4892416... at 1f325a1.
-  RELEASE_WEB_TREE: 57d44201d94ed638d1075a851e80bfef524eca52cb6036354ca312bda383446f
-  RELEASE_BUNDLE_TREE: e760a748b7658a477cfe4a7b46a88215c933e068463774f9b7dfc8b589dff0bd
+  # Release 2026-12-24 (combined): recomputed on the merged tree with the release builder (D:/t/pins.mjs). Rules unchanged.
+  RELEASE_WEB_TREE: 474420edc13ac1a8e91eafeafe008f47a8ed05eb7f75544f4b68f081e2ddb474
+  RELEASE_BUNDLE_TREE: ccb933232eebe900acf254a83b0e1e707db5c8f399637359f943efb1b8f49fa5
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
