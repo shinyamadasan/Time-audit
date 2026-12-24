@@ -364,6 +364,127 @@ test('plan: Save changes only what was typed here; a priority typed on both devi
   expect((await stored(page)).remote[W].plan).toMatchObject({ p1: 'P1 both', p2: '' });
 });
 
+// ── Round 3 (recheck of afe21ca) ── typed here, changed on another device, Trends opened again before any message.
+const FIELDS = { review: { overall: 'wr-overall', drain: 'wr-drain', nextweek: 'wr-nextweek' },
+  plan: { p1: 'wp-p1', p2: 'wp-p2', p3: 'wp-p3', deepgoal: 'wp-deepgoal', avoid: 'wp-avoid' } };
+const NOW = { review: DEC(29), plan: DEC(24) };
+const HELD = 'Not saved: another device changed this too';
+const TEXT = { start: ['Start', '10'], mine: ['Finish', '2'], theirs: ['Finish the tax form', '25'], later: ['Call Ana first', '31'] };
+const text = (kind, field) => TEXT[kind][field === 'deepgoal' ? 1 : 0];
+const record = (part, kind, t, only) => {
+  const fields = Object.fromEntries(Object.keys(FIELDS[part]).map(f => [f, (only && f !== only) || !kind ? '' : text(kind, f)]));
+  return part === 'plan' ? { plan: { ...fields, savedAt: t, _savedAt: t }, _savedAt: t } : { ...fields, savedAt: t, _savedAt: t };
+};
+const box = (page, part, field) => page.locator(`#${FIELDS[part][field]}`);
+/** Typing at the end of the field. Nothing is saved: a review field saves only when it is left. */
+const typeOn = async (page, part, field, more) => { await box(page, part, field).focus(); await page.keyboard.press('End'); await page.keyboard.type(more); };
+/** Another tab and back. A review field is not left for it, because leaving one saves it: there the page is drawn again in place. */
+const reopen = (page, part) => page.evaluate(part => { if (part === 'plan') { showView('today'); showView('reflect'); } renderReflectView(); }, part);
+/** Saves as a person does and returns the message that this save showed. */
+const save = async (page, part, field) => {
+  await page.evaluate(() => { document.getElementById('toast').textContent = ''; });
+  if (part === 'plan') await savePlan(page); else { await box(page, part, field).focus(); await box(page, part, field).blur(); }
+  return page.locator('#toast').textContent();
+};
+
+for (const part of ['review', 'plan']) for (const [state, before, name] of [['no earlier text', null, W], ['an earlier text', 'start', W], ['an earlier text under the old name', 'start', '2027-W00']]) {
+  const weekly = before ? { [name]: record(part, before, NOW[part] - 864e5) } : {};
+  const onServer = async (page, field, week = name) => { const r = (await stored(page)).remote[week]; return (part === 'plan' ? r?.plan : r)?.[field]; };
+  /** Every field in turn, each from the same start: typed here and not saved, then changed on the other device. */
+  const eachField = async (page, run) => {
+    test.setTimeout(60000); // up to five page loads
+    for (const [i, field] of Object.keys(FIELDS[part]).entries()) await test.step(field, async () => {
+      if (page.url() === 'about:blank') await openApp(page, NOW[part], { weekly });
+      else { await page.evaluate(() => sessionStorage.clear()); await page.reload(); await ready(page); }
+      await box(page, part, field).fill(text('mine', field));
+      await arrive(page, record(part, 'theirs', NOW[part] - 36e5, before ? null : field), name);
+      await reopen(page, part);
+      await expect(box(page, part, field)).toHaveValue(text('mine', field));
+      await run(field, i);
+    });
+  };
+
+  test(`${part}, ${state}: typing on after Trends was opened again replaces nothing before the message; after it, it does`, async ({ page }) => {
+    await eachField(page, async (field, i) => {
+      if (i % 2) await reopen(page, part); // opened again once, or twice
+      await typeOn(page, part, field, '1');
+      expect(await save(page, part, field)).toContain(HELD);
+      expect(await onServer(page, field)).toBe(text('theirs', field));
+      expect((await cards(page))[0]).toContain(text('theirs', field));
+      // Shown: typing now replaces it, also when Trends is opened again first.
+      await reopen(page, part);
+      await typeOn(page, part, field, '2');
+      await reopen(page, part);
+      expect(await save(page, part, field)).not.toContain(HELD);
+      expect(await onServer(page, field, W)).toBe(text('mine', field) + '12');
+      if (name !== W) expect(await onServer(page, field)).toBe(text('theirs', field)); // the old record is never rewritten
+    });
+  });
+
+  test(`${part}, ${state}: a newer text that arrives after the message is shown too before it can be replaced`, async ({ page }) => {
+    await eachField(page, async (field, i) => {
+      expect(await save(page, part, field)).toContain(HELD);
+      await typeOn(page, part, field, '2');
+      await arrive(page, record(part, 'later', NOW[part] - 18e5, before ? null : field), name);
+      if (i % 2) await reopen(page, part);
+      await typeOn(page, part, field, '3');
+      expect(await save(page, part, field)).toContain(HELD);
+      expect(await onServer(page, field)).toBe(text('later', field));
+      expect((await cards(page))[0]).toContain(text('later', field));
+      await typeOn(page, part, field, '4');
+      expect(await save(page, part, field)).not.toContain(HELD);
+      expect(await onServer(page, field, W)).toBe(text('mine', field) + '234');
+    });
+  });
+
+  for (const [when, left] of before ? [['after the message', before], ['after the message', null], ['before the message', before]] : [['after the message', null], ['before the message', null]]) {
+    test(`${part}, ${state}: own words ${left ? 'changed back' : 'removed'} ${when}: the other device's text comes back and stays`, async ({ page }) => {
+      await eachField(page, async field => {
+        if (when.startsWith('after')) expect(await save(page, part, field)).toContain(HELD);
+        await box(page, part, field).fill(left ? text(left, field) : '');
+        expect(await save(page, part, field)).not.toContain(HELD);
+        await expect(box(page, part, field)).toHaveValue(text('theirs', field));
+        await save(page, part, field);
+        expect(await onServer(page, field)).toBe(text('theirs', field));
+        // Now it is in the field, so it can be emptied on purpose.
+        await box(page, part, field).fill('');
+        await save(page, part, field);
+        expect(await onServer(page, field, W)).toBe('');
+      });
+    });
+  }
+}
+
+for (const part of ['review', 'plan']) {
+  test(`${part}: a field emptied here before the message is held, and the user is not stuck`, async ({ page }) => {
+    const field = Object.keys(FIELDS[part])[0], server = async () => { const r = (await stored(page)).remote[W]; return (part === 'plan' ? r.plan : r)[field]; };
+    await openApp(page, NOW[part], { weekly: { [W]: record(part, 'start', NOW[part] - 864e5) } });
+    await box(page, part, field).fill('');
+    await arrive(page, record(part, 'theirs', NOW[part] - 36e5));
+    await reopen(page, part);
+    for (let i = 0; i < 2; i++) { expect(await save(page, part, field)).toContain(HELD); expect(await server()).toBe('Finish the tax form'); }
+    await typeOn(page, part, field, 'Mine');
+    expect(await save(page, part, field)).not.toContain(HELD);
+    expect(await server()).toBe('Mine');
+  });
+
+  test(`${part}: a reload shows the other device's text, before and after the message; then typing replaces it`, async ({ page }) => {
+    const [field, other] = Object.keys(FIELDS[part]), server = async () => { const r = (await stored(page)).remote[W]; return (part === 'plan' ? r.plan : r); };
+    await openApp(page, NOW[part], { weekly: { [W]: record(part, 'start', NOW[part] - 864e5) } });
+    for (const [told, kind] of [[false, 'theirs'], [true, 'later']]) {
+      await box(page, part, field).fill('Finish');
+      await arrive(page, record(part, kind, NOW[part] + (told ? 36e5 : -36e5)));
+      await reopen(page, part);
+      if (told) expect(await save(page, part, field)).toContain(HELD);
+      await moveTo(page, NOW[part] + (told ? 72e5 : 0));
+      await expect(box(page, part, field)).toHaveValue(text(kind, field));
+      await typeOn(page, part, field, ', more');
+      expect(await save(page, part, field)).not.toContain(HELD);
+      expect(await server()).toMatchObject({ [field]: text(kind, field) + ', more', [other]: text(kind, other) });
+    }
+  });
+}
+
 test('two names: a field filled elsewhere under the right name is taken in while the old text is on screen', async ({ page }) => {
   const old = plan('Old name', DEC(25));
   await openApp(page, DEC(26), { weekly: { '2027-W00': old } });
