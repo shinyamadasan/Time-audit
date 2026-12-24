@@ -108,6 +108,15 @@ const savingLine = (page, shown) => page.evaluate(async shown => {
 const begin = async (page, id, name) => { await openCard(page, id); await press(page, id, name); await inWork(page); await drain(page); };
 const screen = page => page.locator('#focus-overlay');
 const button = (page, name) => screen(page).getByRole('button', { name, exact: true });
+/** A learning run that reaches its end opens the reflection sheet (TASK-102) over the Break. Closed with "Not now", the way the owner does, it gives
+ *  the keyboard back to Focus. */
+const closeReflection = async page => {
+  const sheet = page.locator('dialog.learning-finish[open]');
+  await expect(sheet, 'the reflection sheet opens at the end of a learning run').toBeVisible();
+  await sheet.getByRole('button', { name: 'Not now', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await inFocus(page);
+};
 const learningItem = page => addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
 const textSize = (page, zoom) => page.addStyleTag({ content: `html{font-size:${zoom}%}` });
 const settled = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -206,6 +215,7 @@ for (const [width, height] of SHORT) for (const kind of ['regular', 'learning'])
   await expectControls(page, 'work, saving', WORK);
   await savingLine(page, false);
   await toBreak(page); await notSaving();
+  if (kind === 'learning') await closeReflection(page);
   await expectControls(page, 'Break', BREAK);
   await shot(page, `short-${width}x${height}-${kind}-break`);
   await savingLine(page, true);

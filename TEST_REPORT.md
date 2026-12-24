@@ -6469,3 +6469,11 @@ found in the spec while repeating it, and fixed: the periodic alarm could ring i
 simulated: the idle state and its events, faster time, sleep (a jump of the clock).
 untested: desktop Chrome or Edge, the installed extension, real idle, lock, sleep and sign-in, macOS, a `queryState` that never answers.
 evidence: D:/ChronaSenseQualificationEvidence/20261223-task100/round2/
+
+## Release 2026-12-24 (TASK-100 to 104 combined)
+
+- Unit suite on 08de19b: 3,083 tests, 3,082 passed, 1 skipped, 0 failed. Counts listed: 891 mandatory, 1,314 wider.
+- Hosted CI 51507899328 on 08de19b: failed. Five cases of `tests/focus-my-day-controls.spec.js` (short screens, learning run) could not tap Skip break,
+  because the TASK-102 reflection sheet opens over the Break when a learning run ends (intended). Both task branches passed alone.
+- Test-only change: these cases first check that the sheet opens, close it with "Not now", check that the keyboard is back in Focus, then run every
+  original check unchanged. 5 of 5 pass locally. No app file changed; web, bundle and rules pins are the same.
