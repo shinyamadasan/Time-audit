@@ -5650,7 +5650,7 @@ constraints:
   - Gate `approved`, owner merge.
 
 ### TASK-105 - An empty new day does not erase the partner's plan from the night before
-status: codex
+status: review
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-105 (owner approved 2026-12-24 UTC). Building is approved; merge and Function deploy are not.
 priority: P1

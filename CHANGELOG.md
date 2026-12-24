@@ -7890,3 +7890,25 @@ known limits of the logged time (not changed here):
   The spec case "leaving the browser ends the site..." has two separate entries only because it also sends an idle event. Without one, they join.
 tests: see TEST_REPORT.md "TASK-100 round 2". Nothing deployed or merged.
 → status `review`; suggested gate `approved` (logged time).
+
+## TASK-105 · 2026-12-23 · An empty new day keeps last night's plan on the partner card (built by Claude, claude1)
+base: 94d3872 (main 3f0160b plus the task entry).
+rule changed (owner decision, DECISIONS #74, supersedes that part of #73): an EMPTY new-day plan no longer replaces the kept plan.
+changed:
+  - New optional field `previousDay` {dateKey, tasks: id, title, done, when}: in the app's partnerView and in the Function's planUpdate. Each
+    publisher reads it from its own plan records, never back from `/shared`.
+  - Sent only while daily sharing is on, today's list is EMPTY and it is before noon in the publisher's timezone. This is less than the approach
+    in the task ("beside today's"): the viewer would never use it beside a list with tasks.
+  - index.html: partnerPreviousDay(); partner-plan-update-model.js now loads before partner-view-model.js; ?v= 20261224-task105 on four files.
+  - partner-view-model.js, partner-plan-update-model.js (+ functions/shared mirror): build, validate and compare the field.
+  - household-my-day-model.js: the source that decides today also decides the previous list; day and noon are checked again on every read.
+  - functions/src/partner-plan-update.js: adds the list from the records already loaded, no extra database read. functions/src/plan-read.js (not in
+    the task's file list): dayAtNoon(), so that the Function picks the same previous day as the app with a personal-day boundary.
+  - household-my-day.js: the hidden partner card is emptied after sign-out or withdrawn sharing (TASK-104 review nit 1).
+  - Tests: new tests/partner-plan-empty-day.spec.js (11) and unit cases. ci.yml: WIDER_COUNT 1314 -> 1325, web and bundle pins.
+    No existing assertion changed: a node without the new field still reads as an empty day.
+unchanged: storage.js, rules, Worker, CSS, entries, plans, timer state, other cards.
+needs a Function deploy (separate approval): the AI cases only. The app cases work with the web release alone.
+known limit: if yesterday's record cannot be read, the Function writes the empty new day without the list, and the kept plan is lost.
+tests: see TEST_REPORT.md "TASK-105". Nothing merged or deployed; no production data or real account.
+→ status `review`; suggested gate `approved`.

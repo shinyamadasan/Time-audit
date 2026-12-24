@@ -225,8 +225,10 @@ env:
   # Was web fec210d1..., bundle d4892416... at 1f325a1 (D:/t/pins.mjs). Rules unchanged.
   # TASK-101 (2a7cb8c): index.html and focus-mode.js (+ ?v= 20261223-task101), root and www/. Was web fec210d1..., bundle d4892416... at 1f325a1.
   # Release 2026-12-24 (combined): recomputed on the merged tree with the release builder (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: 474420edc13ac1a8e91eafeafe008f47a8ed05eb7f75544f4b68f081e2ddb474
-  RELEASE_BUNDLE_TREE: ccb933232eebe900acf254a83b0e1e707db5c8f399637359f943efb1b8f49fa5
+  # TASK-105 (2d59e5a): partner-view-model.js, partner-plan-update-model.js, household-my-day-model.js, household-my-day.js, index.html
+  # (+ ?v= 20261224-task105), root and www/. Was web 474420ed..., bundle ccb93323... (D:/t/pins.mjs). Rules unchanged.
+  RELEASE_WEB_TREE: 225284ba45a606e559debef94f7e1ee2bb7810912b6eae030b1bb2115d8513d3
+  RELEASE_BUNDLE_TREE: 373e29e63d01e1bec3808d94d5fcf82ac080613f461a17d9d063f80098fdb6dc
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
