@@ -54,6 +54,10 @@
 - source: owner report 2026-12-23 ("why did we track this long? i thought we fixed this already?", timer at 116 h 25 min); approved 2026-12-23 (owner, "yes to 2 quiestions"; limit 4 hours)
 - build: → TASK-103
 
+### BQ-104 — A partner's last plan stays visible after midnight until the next one
+- source: owner 2026-12-23 ("on alyssas task, icant see them anymore"; both plan around 05:00-11:00 before sleeping); approved 2026-12-23 (owner, "yes to both")
+- build: → TASK-104
+
 ### BQ-096 — Learning-sync emulator 'Error disconnect' flake
 - source: TASK-093 CI 51271089885 (learning-sync-emulator.test.js test 127; main 2/10, TASK-093 head 0/10) · priority: P3 (release-gate reliability) · approved: 2026-12-23 (owner, "queue the learning-sync flaky test task")
 - build: → TASK-096.

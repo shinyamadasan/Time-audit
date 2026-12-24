@@ -26,46 +26,77 @@
    * after the app publish beside it, carries the full daily list (a priorities-only publisher has
    * none), and its own stamp is sane (isPlanUpdateCurrent: finite, at most 5 min ahead). Its rows
    * say "Done" or "Planned", never a time or progress.
+   * TASK-104: from the publisher's midnight until their noon, the immediately previous day's plan is returned as its
+   * own state, `previous` ({dateKey, today, items}), never as `ready`: a reader of the current day cannot mistake it.
+   * Any plan for the new day (an empty one too) replaces it. It is derived from the same two records on every read;
+   * nothing is stored.
    */
   function partner({linked, readState, summary, view, update, nowMs}) {
     if (!linked) return fail('not-linked');
     if (!readState || readState === 'loading') return fail('loading');
     if (readState === 'denied') return fail('unavailable');
     const planned = fromPlanUpdate(update, summary, nowMs);
-    if (planned) return planned;
-    if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) return fail('not-published');
+    if (planned && planned.dateKey === planned.today) {
+      return {state:'ready', source:planned.source, name:planned.name, updatedAt:planned.updatedAt, items:planRows(planned.items)};
+    }
+    if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) {
+      return planned ? notCurrent(planned, nowMs) : fail('not-published');
+    }
     const tz = summary.publisher.timezone;
     let today;
     try { today = dateIn(nowMs, tz); } catch { return fail('error'); }
     if (!Number.isFinite(summary.publisher.updatedAt) || summary.publisher.updatedAt > nowMs + 5 * 60000) return fail('error');
     const name = text(summary.publisher.displayName, 80) ? summary.publisher.displayName : null;
-    if (view.today.dateKey !== today) return {state:'stale', name, updatedAt:summary.publisher.updatedAt};
+    if (view.today.dateKey !== today) {
+      // An app publish that does not share the list keeps nothing, not even a plan update beside it (fails closed).
+      if (view.today.dailyTasksShared !== true) return {state:'stale', name, updatedAt:summary.publisher.updatedAt};
+      // `planned` was computed after this app publish, so it is the newer of the two unless it names an earlier day.
+      return notCurrent(planned && planned.dateKey >= view.today.dateKey ? planned
+        : {dateKey:view.today.dateKey, today, timezone:tz, name, updatedAt:summary.publisher.updatedAt, items:view.today.dailyTasks}, nowMs);
+    }
     if (view.today.dailyTasksShared !== true) return {state:'not-shared', name};
     const items = Array.isArray(view.today.dailyTasks) ? view.today.dailyTasks : [];
-    const ids = new Set();
-    for (const item of items) {
-      if (!object(item) || !text(item.id) || ids.has(item.id) || !text(item.title) || typeof item.done !== 'boolean') return fail('error');
-      ids.add(item.id);
-    }
+    if (!validItems(items)) return fail('error');
     return {state:'ready', name, updatedAt:summary.publisher.updatedAt,
       items:items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.statusLabel || (item.done ? 'Done' : 'Not started')}))};
   }
 
+  function validItems(items) {
+    const ids = new Set();
+    for (const item of items) {
+      if (!object(item) || !text(item.id) || ids.has(item.id) || !text(item.title) || typeof item.done !== 'boolean') return false;
+      ids.add(item.id);
+    }
+    return true;
+  }
+  /** Rows of a plan whose progress is not known: Done or Planned only. */
+  const planRows = items => items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.done ? 'Done' : 'Planned'}));
+
+  const dayBefore = dateKey => new Date(Date.parse(dateKey) - 86400000).toISOString().slice(0, 10); // calendar arithmetic: no zone, no DST
+  const hourIn = (nowMs, timezone) => Number(new Intl.DateTimeFormat('en-GB', {timeZone: timezone, hour:'2-digit', hourCycle:'h23'}).format(nowMs));
+
+  /** TASK-104: the newest plan is not for the publisher's current day. Yesterday's is kept until their noon; any other is stale. */
+  function notCurrent({dateKey, today, timezone, source, name, updatedAt, items}, nowMs) {
+    if (dateKey !== dayBefore(today) || hourIn(nowMs, timezone) >= 12) return {state:'stale', name, updatedAt};
+    const list = Array.isArray(items) ? items : [];
+    if (!validItems(list)) return fail('error');
+    return {state:'previous', ...(source ? {source} : {}), dateKey, today, name, updatedAt, items:planRows(list)};
+  }
+
+  /** The plan update, when it is usable beside this app publish, with the day it describes and the publisher's today. */
   function fromPlanUpdate(update, summary, nowMs) {
     const PU = globalThis.PartnerPlanUpdateModel;
     if (!object(update) || !PU || update.dailyTasksShared !== true) return null;
     const summaryUpdatedAt = object(summary) && object(summary.publisher) && Number.isFinite(summary.publisher.updatedAt)
       ? summary.publisher.updatedAt : null;
-    if (!PU.isPlanUpdateCurrent(update, {summaryUpdatedAt, nowMs})) return null;
+    let today;
+    try { today = dateIn(nowMs, update.timezone); } catch { return null; }
+    // The one gate (bound to this app publish, sane stamp) with the day question taken out: the caller compares the days.
+    if (!PU.isPlanUpdateCurrent({...update, dateKey: today}, {summaryUpdatedAt, nowMs})) return null;
     const items = Array.isArray(update.tasks) ? update.tasks : [];
-    const ids = new Set();
-    for (const item of items) {
-      if (!object(item) || !text(item.id) || ids.has(item.id) || !text(item.title) || typeof item.done !== 'boolean') return null;
-      ids.add(item.id);
-    }
+    if (!validItems(items)) return null;
     const name = summaryUpdatedAt !== null && text(summary.publisher.displayName, 80) ? summary.publisher.displayName : null;
-    return {state:'ready', source:'plan-update', name, updatedAt:update.updatedAt,
-      items:items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.done ? 'Done' : 'Planned'}))};
+    return {source:'plan-update', dateKey:update.dateKey, today, timezone:update.timezone, name, updatedAt:update.updatedAt, items};
   }
 
   function quantityLabel(p) {

@@ -120,12 +120,15 @@ test('owner report: a projection last published four days ago reads as stale, wh
   assert.equal(card.items, undefined, 'the previous list is never shown as today\'s work');
 });
 
-test('a plan prepared in the app the evening before is still stale the next morning until the app republishes', () => {
+test('a plan prepared in the app the evening before is still not shown the next morning until the app republishes', () => {
   const lastEvening = Date.parse('2026-12-06T13:00:00Z'); // 21:00 on 2026-12-06 in Manila
   const node = publishedNode({ dateKey: '2026-12-06', updatedAt: lastEvening, dailyTasks: [],
     tomorrowDateKey: TODAY, tomorrowPriorities: [{ title: 'Groceries', plannedTime: '10:00' }] });
   assert.equal(node.view.tomorrow.dateKey, TODAY, 'last night\'s "upcoming" block names today');
-  assert.equal(viewerCard(node).state, 'stale', 'the card judges only today.dateKey');
+  // TASK-104: until noon the card holds yesterday's (empty) list, labelled; it still never reads the "upcoming" block.
+  const card = viewerCard(node);
+  assert.deepEqual([card.state, card.dateKey, card.items], ['previous', '2026-12-06', []], 'the card judges only today.dateKey');
+  assert.ok(!JSON.stringify(card).includes('Groceries'));
 });
 
 test('counterfactual: the same plan, published with today\'s dateKey, is shown immediately', () => {

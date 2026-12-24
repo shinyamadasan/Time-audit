@@ -35,6 +35,10 @@
   uid>/partnerUid|shared` only) and `withRequestTokenScope()` (one ordinary owner token per plan command). storage.js
   `initPartnerSharedListener` sets `partnerPlanUpdateShared`; `HouseholdMyDayModel.partner({update})` →
   `fromPlanUpdate()` (`source:'plan-update'`, Planned/Done rows); `household-my-day.js` `partnerTasks()` renders it.
+  TASK-104 (DECISIONS #73): from the publisher's midnight to their noon `HouseholdMyDayModel.partner()` returns the immediately
+  previous day's plan as its own state `previous` ({dateKey, today, items}; Done/Planned rows), never `ready`: `notCurrent()`,
+  `dayBefore()`, `hourIn()`, `planRows()`, `validItems()`. `partnerTasks()` names the day (`weekday()`). Only that card reads
+  the model. Browser tests: `tests/partner-plan-after-midnight.spec.js` (household env with `meals: false`, runs in hosted CI).
   The app publisher is unchanged; its `.set()` removes planUpdate. Tests: `partner-plan-update-model.test.js`,
   `functions/test/partner-plan-update.test.js`, `partner-plan-update-emulator.test.js`, household spec TASK-067 case.
 

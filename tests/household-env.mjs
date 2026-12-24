@@ -162,9 +162,10 @@ function bootstrap({who, rtdbPort, ns, seed}) {
 
 const CONTENT_TYPES = {'.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png'};
 
-/** Starts everything. Returns {url(who), rtdb, stop}. */
-export async function startHouseholdEnv({port = 0, seed = true, link = true} = {}) {
-  const mealChild = await ensureMealEmulators();
+/** Starts everything. Returns {url(who), rtdb, stop}. `meals: false` leaves Meal Prep out (food reads "not connected"),
+ *  so a spec that needs only the partner card also runs in hosted CI, which has no Meal Prep emulators. */
+export async function startHouseholdEnv({port = 0, seed = true, link = true, meals = true} = {}) {
+  const mealChild = meals ? await ensureMealEmulators() : null;
   const emulator = await startEmulator();
   const rtdb = await emulator.fresh(readFileSync(path.join(ROOT, 'firebase.rules.json'), 'utf8'));
   if (link) {
@@ -172,13 +173,13 @@ export async function startHouseholdEnv({port = 0, seed = true, link = true} = {
     await rtdb.seed(`uid_${PEOPLE.alyssa.uid}/partnerUid`, PEOPLE.me.uid);
   }
   const meal = {};
-  for (const who of ['me', 'alyssa']) {
+  for (const who of meals ? ['me', 'alyssa'] : []) {
     meal[who] = await mealSignIn(PEOPLE[who].email);
     await mealPut(meal[who].uid, FOOD[who]());
   }
   const allowed = new Set(computeClosure({rootDir: ROOT}).files);
   const sdk = name => readFileSync(path.join(ROOT, `node_modules/firebase/firebase-${name}-compat.js`), 'utf8');
-  const mealConfig = `HouseholdFoodSource.configure(${JSON.stringify({firebase: {apiKey: 'demo-local', projectId: MEAL.project, authDomain: `${MEAL.project}.firebaseapp.com`},
+  const mealConfig = !meals ? '' : `HouseholdFoodSource.configure(${JSON.stringify({firebase: {apiKey: 'demo-local', projectId: MEAL.project, authDomain: `${MEAL.project}.firebaseapp.com`},
     emulator: {auth: `${LOCAL}:${MEAL.authPort}`, firestoreHost: '127.0.0.1', firestorePort: MEAL.firestorePort}})});`;
   const csp = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; `
     + `connect-src 'self' ${LOCAL}:${emulator.port} ws://127.0.0.1:${emulator.port} ${LOCAL}:${MEAL.authPort} ${LOCAL}:${MEAL.firestorePort}; worker-src 'none'; frame-src 'none'`;

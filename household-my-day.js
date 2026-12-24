@@ -378,12 +378,16 @@
       view: live && typeof partnerViewShared !== 'undefined' ? partnerViewShared : null,
       update: live && typeof partnerPlanUpdateShared !== 'undefined' ? partnerPlanUpdateShared : null, nowMs: Date.now()});
   }
+  /** A calendar date's weekday. The date is the partner's, so no timezone is applied to it. */
+  const weekday = dateKey => new Date(`${dateKey}T00:00:00Z`).toLocaleDateString('en-US', {weekday:'long', timeZone:'UTC'});
   function partnerTasks() {
     const body = byId('household-partner-body');
     const view = partnerState();
     if (!changed(body,[owner(),view])) return tickStamps(body);
     const name = view.name || 'Your partner';
-    byId('household-partner-title').textContent = view.name ? `${view.name}’s daily tasks` : 'Partner’s daily tasks';
+    // TASK-104: after the partner's midnight their previous day's plan stays until noon. The heading names its day.
+    const previous = view.state === 'previous';
+    byId('household-partner-title').textContent = `${view.name || 'Partner'}’s ${previous ? `plan for ${weekday(view.dateKey)}` : 'daily tasks'}`;
     const messages = {
       'not-linked':'Connect a partner in Settings › Partner to see their day here.',
       loading:`Loading ${name}’s shared day…`,
@@ -393,19 +397,21 @@
       'not-shared':`${name} isn’t sharing their full daily list, only their top 3 priorities. They can turn it on in their own Settings › Partner.`,
       error:'The shared list could not be read safely. Nothing is shown rather than a partial list.'
     };
-    if (view.state === 'ready') {
+    if (view.state === 'ready' || previous) {
       // TASK-067: a plan-only refresh written after a plan change made outside the app. It knows the plan, not
       // the time: rows say Done or Planned, and the card says when progress will appear.
       const fromPlan = view.source === 'plan-update';
+      if (previous) note(body, `This is not today’s plan. ${name} hasn’t shared a plan for ${weekday(view.today)} yet.`);
       stamp(body, fromPlan ? 'Read only · Plan updated: ' : 'Read only · Last shared update: ', view.updatedAt);
       const completed = view.items.filter(item => item.done).length;
-      note(body, `${completed} of ${view.items.length} shared tasks completed.`);
-      if (fromPlan) note(body, `Progress appears when ${view.name || 'your partner'} opens ChronaSense.`);
-      if (!view.items.length) note(body,'Nothing planned for their current day.');
+      // Only the current day has a completion count: an old plan is not progress.
+      if (!previous) note(body, `${completed} of ${view.items.length} shared tasks completed.`);
+      if (fromPlan && !previous) note(body, `Progress appears when ${view.name || 'your partner'} opens ChronaSense.`);
+      if (!view.items.length) note(body, previous ? `Nothing was planned for ${weekday(view.dateKey)}.` : 'Nothing planned for their current day.');
       const list = node('ul',null,'household-list household-tasks'); body.append(list);
       const completedList = node('details',null,'household-completed'); completedList.append(node('summary',`Completed (${completed})`));
       const doneList = node('ul',null,'household-list household-tasks'); completedList.append(doneList);
-      if (view.items.length && completed === view.items.length) note(body,'All shared tasks completed.');
+      if (!previous && view.items.length && completed === view.items.length) note(body,'All shared tasks completed.');
       for (const item of view.items) {
         const row = taskRow(item.title,`${item.when || 'Anytime'} · ${item.done ? 'Done' : item.status}`, item.done);
         const mark = node('span', item.done ? '✓' : '', 'household-check household-check-static'); mark.setAttribute('aria-hidden','true');

@@ -36,7 +36,7 @@ test('partner: an hour-old publish on the same day is current (publishing is eve
 
 test('partner: day is judged in the publisher timezone, not the viewer timezone', () => {
   assert.equal(partner({...shared({dateKey: '2026-11-26', timezone: 'Asia/Manila'})}).state, 'ready');
-  assert.equal(partner({...shared({dateKey: '2026-11-25', timezone: 'Asia/Manila'})}).state, 'stale');
+  assert.equal(partner({...shared({dateKey: '2026-11-25', timezone: 'Asia/Manila'})}).state, 'previous'); // 02:00 on 11-26 there
 });
 
 test('partner: not linked, loading, refused, unpublished, yesterday, not opted in and malformed never show tasks', () => {
@@ -45,7 +45,9 @@ test('partner: not linked, loading, refused, unpublished, yesterday, not opted i
   assert.deepEqual(partner({readState: undefined}), {state: 'loading'});
   assert.deepEqual(partner({readState: 'denied'}), {state: 'unavailable'});
   assert.deepEqual(partner({summary: null, view: null}), {state: 'not-published'});
-  const stale = partner({...shared({dateKey: '2026-11-24'})});
+  // It is 11:00 in Phoenix: until noon the previous day is TASK-104's separate, labelled state (never `ready`).
+  assert.equal(partner({...shared({dateKey: '2026-11-24'})}).state, 'previous');
+  const stale = partner({...shared({dateKey: '2026-11-24'}), nowMs: nowMs + 3600000});
   assert.equal(stale.state, 'stale'); assert.equal(stale.items, undefined);
   const off = partner({...shared({dailyTasks: undefined})});
   assert.equal(off.state, 'not-shared'); assert.equal(off.items, undefined);

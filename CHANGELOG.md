@@ -7783,3 +7783,17 @@ changed:
 unchanged: entry schema, rules, functions, Worker, extension, focus-mode.js, storage.js, past records.
 tests: see TEST_REPORT.md "TASK-103". Nothing merged or deployed.
 → status `review`; suggested gate `approved` (timer state).
+
+## TASK-104 · 2026-12-23 · A partner's last plan stays visible after midnight (built by Claude, claude1)
+base: e4e83c2 (origin/main 1f325a1 plus the task entry). Cherry-picked first: 415775e, the test-only midnight clock fix.
+changed:
+  - household-my-day-model.js: new state `previous` for the immediately previous day, from the publisher's midnight to their noon, for the app
+    publish and the plan update alike. From noon the "no update" message carries the age of the newest plan, also when that is a plan update.
+  - household-my-day.js: heading "Alyssa’s plan for Wednesday", a line that it is not today's plan, Done/Planned rows, no completion count.
+  - index.html: ?v= 20261223-task104 on those two files. www/ copies match.
+  - Tests: 24 model cases; new tests/partner-plan-after-midnight.spec.js (12); tests/household-env.mjs `meals: false`. ci.yml: WIDER_COUNT
+    1167 -> 1179, web and bundle pins. CODEMAP, DECISIONS #73 (#72 on the task branch; renumbered at the release merge).
+  - Four older assertions said "stale" for the previous day before noon. They now expect `previous`, and still require that it is never `ready`.
+unchanged: partner-plan-update-model.js and its functions/shared mirror, storage.js, publishing, rules, Functions, Worker, CSS, other cards.
+tests: see TEST_REPORT.md "TASK-104". No merge, deployment, production or real account.
+→ status `review`; suggested gate `approved`.

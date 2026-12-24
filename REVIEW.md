@@ -3211,3 +3211,56 @@ A real phone, the Android app, a real PC sleep, a screen reader, production data
 
 **Gate: `approved`, held for the owner's merge.** It changes timer state, the remote Stop command and what is written to logged time (Hard Rule 9), which cannot be reconstructed if wrong.
 Nothing was merged or deployed.
+
+## TASK-104 review — APPROVED WITH NITS (2026-12-23, head f1147c1, code 1f14bdd)
+
+Reviewer: independent Claude session (claude2; built by claude1). Base main 1f325a1. Evidence: D:/ChronaSenseQualificationEvidence/20261223-review-104/.
+**No must-fix.** Emulators and fake accounts only.
+
+### Runs (Windows, f1147c1)
+- `npm test`: 3,028 tests, 3,027 passed, 1 skipped, 0 failed. Lint 0 errors. www/ parity, rules builder and functions/shared match.
+- Pins recomputed: web 24da6b1f, bundle 92d19503, rules 14031b8f, equal to ci.yml. Hosted run 51484505902: 16/16, attempt 1, on this head.
+- New browser spec: 12/12 here, 0/12 with 1f325a1's two product files. Model tests on the old model: 16 new cases and the 4 changed ones fail.
+- household-my-day with the Meal Prep emulators 21/21; learning-my-day-focus 46/46; partner-view, its phone spec and wife-shared 25/25; plan-update emulator 10/10.
+- Six deliberate faults in the model (noon, day before, sharing check, newest wins, timezone, `ready` for `previous`): the new tests catch each one.
+
+### Checked against behaviour
+- **Both sources, newest wins:** 60,000 random cases in 11 timezones over three years, against rules I wrote from the task text: 0 differences.
+- **Bad data:** missing, empty or invalid timezone, impossible or junk dates, future stamps and two-day-old plans never show an old plan as current or show a partial list.
+- **Privacy on an open page:** sign-out, direct account switch, viewer or partner relinked to someone else, unlinked, priorities only, node deleted: no task text in
+  the document (attributes included) or in browser storage. One exception, on main too, is nit 1.
+- **Clock:** midnight and noon on an untouched page. A tab asleep since 23:50 that wakes at 03:00 shows the labelled plan; at 12:30, or two days later, "no update".
+- **Nobody else reads it:** `HouseholdMyDayModel.partner` has one caller, the partner card. Nothing in publishing, storage, rules, Functions or the Worker changed.
+- **Rendered:** PC, 360 and 320 px, 360x480, 640x360, 200% text, a 69-character name, 40 rows, unbroken words, all done, empty: nothing cut off, no sideways scroll,
+  contrast at least 7:1. The one control is reached by Tab with a visible outline and stays open across refreshes. The app has one theme. It never reads as today's plan.
+- **The four changed assertions** follow the new requirement. Each still requires "not ready", and three also gained the later "stale" case or a check that no task leaks.
+
+### The builder's points
+- a. Agreed: a separate state is the safe choice. b. Agreed: both dates come from the same instant and timezone, so only the day question is removed; binding and stamp checks still run.
+- c. Agreed: it fails closed, and needs two devices that disagree about sharing. d. Agreed. e. Confirmed out of scope.
+
+### Known limit: confirmed, and likely in normal use
+`publishSharedAccountability()` replaces the whole `/shared` node (storage.js:1945). Tested from the partner's own app after her midnight, with nothing planned for the new day:
+
+| Her app | Kept plan |
+|---|---|
+| Left open and untouched, hidden then shown while still connected, Plan Tomorrow opened, Quick capture used | stays |
+| Opened or reloaded; connection drops and returns, as when a phone resumes; logged time changes; a plan item is added | replaced at once |
+
+There is no timer trigger. For logged time I called the publish that a changed entry list triggers (index.html:2671), not a full Stop.
+**Also by AI:** any plan command after midnight, even ticking off yesterday's task, writes an empty plan for the new day, which replaces the kept one
+(functions/src/partner-plan-update.js; shown with the real function over in-memory data).
+So the plan survives the night only if she does not open ChronaSense or change a plan by AI before planning. If both use the app at night, the card will often still
+read "Nothing planned for their current day." Keeping it through that needs a change to what is published: a new task and an owner decision.
+
+### Nits (optional, not blocking)
+1. household-my-day.js, `refresh()`: while the viewer has a past day open, the card is hidden and not updated. After sign-out or withdrawn sharing its task text stays in
+   the hidden page until they return to today or reload; it is never visible. Same on main. Worth a small follow-up: empty the partner card when the dashboard is hidden.
+2. DECISIONS #72, known limit 1, should name the AI case above.
+3. "This is not today’s plan" uses the partner's day. A viewer far to the west, for whom it is still Wednesday, may find it odd. "Not Thursday’s plan" would be exact.
+4. A plan update with a future or impossible date hides a valid plan from yesterday (shows "no update"). Our Function cannot write an impossible date. It fails closed.
+
+### Not verified
+Real phones, real accounts, production data, Safari, Firefox, a screen reader. The other wider and accounting specs ran only in hosted CI.
+
+**Gate: `approved`, held for the owner** (partner-shared data, and the task asks for it). The owner should read the known limit first. Nothing was merged or deployed.

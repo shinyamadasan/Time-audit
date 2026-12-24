@@ -5622,6 +5622,33 @@ acceptance:
 constraints:
   - Red zone (timer state): gate `approved`, owner merge. No entry schema, rules, functions, Worker or extension change. No past record changed.
 
+### TASK-104 - A partner's last plan stays visible after midnight until the next one
+status: approved
+owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
+source: BQ-104 (owner approved 2026-12-23).
+priority: P1
+depends-on: TASK-067 viewer code (on main). Branch task-104-partner-plan-after-midnight. Web only; no Function change.
+context:
+  The partner card shows shared tasks only while their dateKey is the publisher's current calendar day. Both people are awake at
+  night and plan around 05:00-11:00, so the card empties at midnight, in the middle of their waking day, until the next plan.
+files:
+  household-my-day-model.js; household-my-day.js; partner-plan-update-model.js only if needed (then its functions/shared mirror and
+  parity test); www/ copies; tests; ci.yml pins and counts; DECISIONS.md; CODEMAP.md; CHANGELOG.md; TEST_REPORT.md; TASKS.md (status).
+objective:
+  After midnight the card keeps showing the partner's previous-day plan, clearly labelled, until a plan for the new day arrives.
+acceptance:
+  - [ ] Both sources behave the same: the app's own publish and the AI plan update (planUpdate). The newest valid one wins.
+  - [ ] Only the immediately previous day in the publisher's timezone is kept, and only until noon of the new day. Older shows
+        today's "no update" message with its age. The label names the day, for example "Wednesday's plan"; it never reads as today's.
+  - [ ] A new-day plan replaces it at once, an empty new-day plan included. Rows keep Done or Planned and claim no progress.
+  - [ ] Sharing turned off, partner unlinked, or priorities only: nothing is kept and no task text shows.
+  - [ ] No other card, total, recommendation or household decision treats the old plan as the partner's current one.
+  - [ ] It changes by itself at midnight and noon on an open page; different viewer and publisher timezones, and DST, tested.
+  - [ ] PC and 360 px, 200% text, screenshots; tests fail before and pass after; npm test; pins; hosted CI 16/16.
+constraints:
+  - Privacy: no new data is published, stored or cached on the viewer's device. No rules, Function or Worker change.
+  - Gate `approved`, owner merge.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
