@@ -239,8 +239,8 @@ env:
   # ccb93323... at 3f0160b (D:/t/pins.mjs). Rules unchanged.
   # TASK-105 and TASK-106 combined: recomputed on the merged tree (D:/t/pins.mjs). Rules unchanged.
   # TASK-108 merged with main 9b61183: recomputed on the merged tree (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: 686d4c7ed3e92374b771e47cf6b0f567e5325ba5f99bf36c1ce8ad3a1674a589
-  RELEASE_BUNDLE_TREE: d332b2fe34f4b6481c136b6be7941d366ee0c0eebf53b5d2e012146fa3be0f04
+  RELEASE_WEB_TREE: 95421c179007a316471cd6e9f724e5e4e1ce5736c26389343a4ec8a719a1d3bf
+  RELEASE_BUNDLE_TREE: 28e260b586c51d07a3991b6308fdbd8f9b46302469f5efd6a4c1f1c176bf8a17
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
