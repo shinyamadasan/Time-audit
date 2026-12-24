@@ -5831,7 +5831,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-107 - Planning streak and action percentage for both people
-status: review
+status: codex
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-107 (owner 2026-12-24 05:03 UTC: "i want to know our planning streak and also our action percentage. Meaning how many percent do we
   action on what we plan"). The one exception to "bug fixes only". Build after TASK-105 and TASK-106 are done; then HOLD.
@@ -5891,16 +5891,16 @@ Tech Lead defaults (report to the owner with the result; not owner decisions):
   - Settings suggests 08:00 when no deadline is set; suggest 12:00 instead, and say that noon applies until one is saved.
   - One planning streak on every screen (My Day, Settings, partner card). planningStreak() and PlanAuthority.streak() stay as functions.
 acceptance:
-  - [ ] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
-  - [ ] Test for the trap: an AI item planned at 09:00 and ticked at 20:00 is planned and done; the same item unticked is planned and not done.
-  - [ ] Tests at 11:59 and 12:00 for making a plan and for finishing; moved, removed, carried, Brain Dump, legacy and empty-record items.
-  - [ ] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
+  - [x] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
+  - [x] Test for the trap: an AI item planned at 09:00 and ticked at 20:00 is planned and done; the same item unticked is planned and not done.
+  - [x] Tests at 11:59 and 12:00 for making a plan and for finishing; moved, removed, carried, Brain Dump, legacy and empty-record items.
+  - [x] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
   - [ ] The partner's numbers follow the sharing setting, disappear when it is off, never contain task text, and say when they were updated.
         An old partner app ignores the new field; malformed or impossible numbers are refused on read.
-  - [ ] Tasks added during the day are shown separately. Tasks removed after the cutoff still count as planned; removed before it, they do not.
-  - [ ] Changing the deadline changes the cutoff from then on and never re-judges earlier days.
-  - [ ] No stored plan, entry or total changes. No new write for logged time.
-  - [ ] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
+  - [x] Tasks added during the day are shown separately. Tasks removed after the cutoff still count as planned; removed before it, they do not.
+  - [x] Changing the deadline changes the cutoff from then on and never re-judges earlier days.
+  - [x] No stored plan, entry or total changes. No new write for logged time.
+  - [x] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
 constraints:
   - Derive from existing data first. A new stored or shared field needs a DECISIONS entry. No rules, Function or Worker deploy without separate approval.
   - Gate `approved`, held for the owner.

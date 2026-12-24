@@ -3798,3 +3798,57 @@ that it moved, but the task is in neither day and returns to Unfinished. Nothing
 A real phone, the Android app, a screen reader, real accounts, a real completion service, a browser run with a full year of plans (it did not finish in my time limit on either version), tests/household-my-day.spec.js (Meal Prep emulators).
 
 **Gate: back to `codex`.** After the fixes the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
+## TASK-107 recheck, round 2 — BACK TO `codex`, 1 MUST-FIX (2026-12-24, head fd0898d)
+Reviewer: a different Claude account than the builder. Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/`. Synthetic data only.
+
+All round 1 must-fix and should-fix items are fixed, the delete rule is right, and the merge is clean. One case is left in which ordinary sharing, which works on main, stops without a message.
+
+### Must-fix
+1. **On a device with full storage, nothing is shared with the partner any more** (storage.js:1467-1468, gate at 2030).
+   When the account's settings arrive, `applyRemoteSettings()` saves them on the device (storage.js:1090). When storage is full, that save throws, so the next line never notes that the settings have arrived.
+   The new gate then returns on every publish.
+   - Steps (`probes/full3.mjs`, storage really filled; the daily-list choice was never made, which is the default): use the app once, fill the device's storage, change a setting on another device, open the app again.
+   - Branch: no write to `/shared`, also not on the next publish. Main, same steps: the day is shared. The app gives no message, and it happens at every start until there is space.
+   - With the daily list on (`probes/full3s.mjs`), the list is still sent, but the planning numbers never are.
+   - Fix idea: a failed save must not hide that the settings arrived: catch the error of that save, note `settings` and publish as usual. I tried this on a throwaway copy, and both cases then share the same as main, with the numbers
+     (`full3-fixtry.txt`). Add a test that fails on fd0898d. Look at the other sources too: a failed save of `plans` (storage.js:1506-1535) skips its note in the same way, which holds back only the numbers.
+
+### Nits (no change required)
+1. If the first full read of the plans fails, it is not repeated on reconnect. The own column then says "Loading your plans" until the app is started again, and the partner keeps the old numbers. Ordinary sharing goes on (`probes/stuck.mjs`, case 14).
+   Main also reads only once.
+2. A phone that still has an old app version writes the whole shared node, so the numbers disappear until the new app sends again. Read in the code, not run. Update both apps in the same period.
+3. While two devices disagree about the deadline, the partner reads "No numbers yet. They appear after ChronaSense is opened". The real reason is the conflict on the other side.
+
+### The two effects the builder raised: both acceptable
+- **(a) All morning tasks deleted, then an AI task in the afternoon: the day still counts as planned.** It can raise a streak by accident, but it needs every task deleted before the cutoff, nothing new before it, and AI or Brain Dump afterwards. A task typed
+  by hand does not do it. The records cannot tell this apart from a normal day, "unknown" would hit every AI day with one deletion, and the help text and DECISIONS #76 name the limit.
+- **(b) Moved to another day and deleted there before its cutoff: counts nowhere.** This is what rules 4 and 7 say together. It gives no more than moving the task does, and the first day keeps its place in the streak.
+
+### Can ordinary sharing get stuck? (branch and main side by side, `probes/stuck.mjs`)
+- Same result as main: an account without settings, sharing never chosen, a start without a connection, a connection lost with a task added, the completion server down, a failed plan read. Signing out and in, and slow settings, work on the branch.
+- With slow settings the branch is better: main first sends "not shared" and removes the list.
+- Refused read of the settings alone, on a new device with no choice made: nothing is sent, main sends the top 3. The rules allow or refuse the whole room, so this does not happen by itself.
+- Turning sharing off: the partner's column changed after 0.2 s, no numbers were left in the database, and the person's other open device did not put them back.
+
+### Verified
+- Round 1 cases again: first deadline saved in the afternoon, late confirmation of an old day, moved away and back, carried and taken back: all right. New device: the builder's test passed (120 days, numbers sent once), and in my runs with 60 and 180 days too.
+- Delete rule: 39 cases through the real authority (before, exactly at and after noon, 08:00 and 20:00; by hand and AI; restored, typed again, done, moved, carried, planned for tomorrow, first store without a removal time, personal day): no difference.
+  750 random 12-day histories with deletions, moves and first and later deadline saves against a separate ledger: no difference. Clock changes in New York and an account timezone change: right.
+- Two devices and the partner, live: deleted on one, both show the same and the partner's numbers follow. 30 minutes idle over noon: 0 writes. Past midnight: 0 writes, no loop.
+- Speed, 180 days, 36 old unfinished tasks, 5,000 entries: the sharing check takes about 17 ms, a repeated publish 23 ms (main 4 ms), a publish after a change 59 ms (main 14 ms), a My Day refresh 42 ms (main 46 ms). With 537 old unfinished tasks the check
+  takes 30 ms. Acceptable, since it runs on changes and not on a timer.
+- Merge f72d40a: every change of main survives (compared file by file without release tokens; only counts and pins in ci.yml differ), Brain Dump and its tests are identical to main, `www/` matches. Changed tests: none is weakened.
+- `npm test` chain: 3,157 tests, 3,156 passed, 0 failed, 1 skipped. Lint: 0 errors.
+- 348 browser cases in 18 files: 329 passed, 19 failed. 18 are the remaining-remote-account-isolation cases, and the same 18 fail on main (run again here). The other, focus-my-day-controls:709, failed once while the computer was busy and then passed 3 of 3.
+- Hosted CI 51594613211 is for fd0898d: 16 of 16 jobs succeeded, including the release pins.
+- UI verification (Playwright, 320, 390, 1280 px, and 320 and 1280 px with 200% text): "known", "At least N" with unknown days and "not shared" are readable and honest, and nothing is cut off.
+
+### Old bug, also on main (needs its own task)
+When a new deadline replaces one that has not started yet, the older choice can win. Saved 20:00 at 05:00, then 07:00 at 06:00: that day uses 07:00, and every later day uses 20:00 (`probes/oldbug.mjs`, plan-by-deadline-model.js, not changed here).
+The new numbers use these times, so the wrong choice now also affects the percentage.
+
+### Not verified
+A real phone, the Android app, a screen reader, real accounts, the real completion service, a full year of plans in a browser, tests/household-my-day.spec.js (Meal Prep emulators), and round 1 nit 4 (hidden old text after signing out).
+
+**Gate: back to `codex`.** After the fix a short recheck of storage.js is enough. Then the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.
