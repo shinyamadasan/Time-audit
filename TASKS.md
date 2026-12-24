@@ -5832,6 +5832,55 @@ constraints:
   - Derive from existing data first. A new stored or shared field needs a DECISIONS entry. No rules, Function or Worker deploy without separate approval.
   - Gate `approved`, held for the owner.
 
+### TASK-109 - One professional look for Week, Trends, Life, Learning and Career
+status: codex
+owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
+source: BQ-109 (owner 2026-12-24, after seeing the new Brain Dump (TASK-108): "This is good for now. Also look at other tabs look and improve and polish it")
+priority: P2
+depends-on: none (TASK-108 is the visual reference, not a code dependency)
+files: index.html (#view-week, #view-reflect, #view-life, #view-learning, #view-career and their render functions), style.css, learning-ui.css,
+  capability-career.css, a new shared stylesheet if useful, the render code of these five tabs, DESIGN.md (new), www/ mirrors, tests, docs
+context (audit at 390 and 1280 px, D:/ChronaSenseQualificationEvidence/20261224-tabs-audit):
+  - My Day and Brain Dump have the newer look. These five tabs still have the older one: titles in tiny grey monospace, headings fainter than
+    their content, most text under 12 px. Texts under 4.5:1 contrast: Week 36 of 56, Trends 24 of 25, Life 15 of 22, Career 12 of 35. Most controls are
+    under 44 px. Week scrolls 5 px sideways at 390 px.
+  - BUG: the Week title and range read "Dec 21 - 2026 (day: 27)" when both ends are in one month (getRangeLabel()).
+  - Week with no data shows a column of empty cards, "$0" in red and 24.0h unlogged per day. Career repeats its add buttons as a list of bare
+    nouns under two blue main buttons. Learning says twice that there are no plans.
+design brief:
+  - Same visual language as TASK-108 (branch task-108-brain-dump-polish: brain-dump.css and its after/ screenshots): clear page title with one short
+    line, calm cards, readable headings, one main button per screen, secondary actions quieter, 44 px controls.
+  - Write DESIGN.md: the tokens the app already uses, the type sizes, spacing, card, button, chip, form and empty-state patterns. Reuse them in all
+    five tabs. No new colours or fonts, no library.
+  - Week: the range and its arrows in one clear row; Share and Export quiet; the key numbers first, then the chart, then details.
+  - Trends: what the week says first; the weekly review and next week's plan as clearly separate forms.
+  - Life, Learning, Career: grouped, plain words ("LOW CONFIDENCE" and similar need plain wording or a short explanation), one obvious next step.
+  - Empty states: one friendly line and the action that fills it, instead of rows of zeros and dashes. A real zero still shows as zero;
+    unknown stays unknown.
+acceptance:
+  - [ ] The date range reads correctly within a month, across months and across years, in every place that uses it.
+  - [ ] Every number, action, filter, export and saved field works as before. Same calculations, same stored data. No sync, rules or server change.
+  - [ ] Text at least 12 px and 4.5:1 contrast; controls at least 44 px; keyboard and screen-reader names; charts do not rely on colour alone.
+  - [ ] 320, 360, 390, 768, 1280 px and 200% text: no sideways scroll, nothing cut off or hidden under the bottom bar.
+  - [ ] Checked with a full week of data, an empty account, one entry, long activity names, and saved reviews and plans.
+  - [ ] Captured and saved text is escaped as before; text being typed survives a redraw at least as well as now.
+  - [ ] Other tabs, dialogs and My Day look the same as before (screenshots compared). Tests for the date fix and for changed structure; edited
+        tests listed; npm test; pins and counts; hosted CI 16/16.
+constraints:
+  - Look, layout and wording only, plus the date fix. Not in this task: My Day, Brain Dump, Settings, the timer, Focus, dialogs.
+  - Hard Rules stand. Do not touch timer state, entries, planning streak code (TASK-107 is changing it) or Life Ledger data.
+  - Gate `approved`: held for the owner's merge. No deploy, no production data.
+
+### TASK-110 - Settings in clear groups, and a calmer tools area in My Day
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-109 (same owner message)
+priority: P2
+depends-on: TASK-107, TASK-109 (same files and the DESIGN.md patterns)
+context: Settings is one 5,300 px page with 434 controls; the older "Personal day" settings sit between everyday ones. In My Day, the opened "Timeline,
+  tracking, planning and other tools" area holds an unstyled "New SOP" form and a long evidence list in technical words.
+acceptance: written before dispatch, after TASK-107 and TASK-109 are on main.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
