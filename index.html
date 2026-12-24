@@ -1569,12 +1569,23 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
      back, which `inert` on their ancestor would not allow, and no state is left behind however Focus closes. The same goes for closed
      overlays, which are only transparent; an overlay that opens over Focus gets its class and is back at once.
      A run without a learning session has no bar at the bottom, so the status notice goes there and the screen keeps room above it.
-     The room does not change while a background save makes the notice a line taller; a notice taller than that gets what it needs. -->
+     The room does not change while a background save makes the notice a line taller; a notice taller than that gets what it needs.
+     The room is a border, so what does not fit scrolls above it, and Skip break, Hide and Exit stay at the bottom of that (sticky).
+     Closed, the screen is hidden at once: it only turned transparent, and its controls could still be reached with Tab and Enter. -->
 <style>
 body:has(#focus-overlay.open) :is(#desktop-layout, .nav, .review-overlay, .overlay:not(.open), .quicklog-overlay:not(.open), .ob-overlay:not(.open), .focus-block-overlay:not(.show)) { visibility: hidden; }
 body:has(#focus-overlay.open) :is(#partner-view-screen, #week-share-overlay.open, #plan-tomorrow-overlay.open, .pc-completion-toast, dialog[open]) { visibility: visible; }
 .focus-overlay:focus { outline: none; }
-.focus-overlay:not(.has-learning) { --focus-notice-room: max(24px, min(var(--status-dock-h, 0px) * 99, 136px + var(--safe-bottom)), var(--status-dock-h, 0px)); justify-content: safe center; overflow-y: auto; padding-bottom: var(--focus-notice-room); scroll-padding-bottom: var(--focus-notice-room); }
+.focus-overlay:not(.open) { visibility: hidden; }
+/* Many controls have "transition: all", which would keep them visible, so reachable, a moment longer. */
+body:has(#focus-overlay.open) :is(#desktop-layout, .nav, .review-overlay:not(.open), .overlay:not(.open), .quicklog-overlay:not(.open), .ob-overlay:not(.open), .focus-block-overlay:not(.show)) *, .focus-overlay:not(.open) * { transition: none !important; }
+#desktop-layout :focus-visible { scroll-margin-top: 8px; }
+.focus-overlay:not(.has-learning) { --focus-notice-room: max(24px, min(var(--status-dock-h, 0px) * 99, 136px + var(--safe-bottom)), var(--status-dock-h, 0px)); justify-content: safe center; overflow-y: auto; padding-bottom: 0; border-bottom: var(--focus-notice-room) solid transparent; --focus-actions: calc(68px + 3em); scroll-padding-bottom: var(--focus-actions); }
+.focus-overlay:not(.has-learning) > :is(#focus-start-btn, :has(> #focus-hide-btn)) { position: sticky; bottom: calc(26px + 1.34em); z-index: 2; flex-shrink: 0; scroll-margin-bottom: -200px; }
+.focus-overlay:not(.has-learning) > :has(> #focus-hide-btn) { bottom: 0; z-index: 1; align-self: stretch; margin-inline: -12px; justify-content: center; }
+.focus-overlay:not(.has-learning) > :has(> #focus-hide-btn) .btn { scroll-margin-bottom: -200px; }
+.focus-overlay:not(.has-learning) > :has(> #focus-hide-btn)::before { content: ''; position: absolute; inset: -8px 0 0; background: var(--bg); z-index: -1; }
+.focus-overlay:not(.has-learning) > #focus-start-btn:not([style*="display: none"]) + :has(> #focus-hide-btn)::before { top: calc(-46px - 1.34em); font-size: 15px; }
 body:has(#focus-overlay.open:not(.has-learning)) #status-dock { bottom: calc(16px + var(--safe-bottom)) !important; }
 </style>
 <div class="focus-overlay" id="focus-overlay" tabindex="-1" aria-label="Focus">

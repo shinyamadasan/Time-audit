@@ -9,12 +9,15 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addLesson, addPhase, addStep, createLearningPlan } from '../learning-plan-model.js';
 import { ackRoom, ackReady } from './ack-room.js';
+import { holdEvaluates } from './accounting-retained-action.js';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UID = 'learner', ROOM = `uid_${UID}`, DAY = 86400000;
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
 const PC = { name: 'PC', size: { width: 1280, height: 900 } }, PHONE = { name: 'phone', size: { width: 360, height: 740 } };
 let server, appUrl;
+// Chromium can lose the reply of an evaluate that waits on the app, which Playwright reports as a destroyed context; see the helper.
+holdEvaluates(test);
 
 test.beforeAll(async () => {
   server = http.createServer(async (request, response) => {
@@ -156,7 +159,7 @@ const controls = page => page.evaluate(() => {
   }), hideAt: Math.round(hide.getBoundingClientRect().top) };
 });
 
-for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind of ['regular', 'learning']) test(`${device.name}, ${zoom}% text, ${kind} run: the notice covers no Focus control, in work and in the Break, also with a line more`, async ({ page }) => {
+for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind of ['regular', 'learning']) test(`${device.name}, ${zoom === 100 ? 'normal size' : 'html font size 200% (only a learning run grows with it)'}, ${kind} run: the notice covers no Focus control, in work and in the Break, also with a line more`, async ({ page }) => {
   await openApp(page, { size: device.size, sessions: [prepared('s-ready', 1)] });
   const id = kind === 'regular' ? await addItem(page, 'Laundry') : await learningItem(page);
   await textSize(page, zoom);
@@ -174,6 +177,83 @@ for (const device of [PC, PHONE]) for (const zoom of [100, 200]) for (const kind
     expect(after.notice, 'the notice grew').toBeGreaterThan(before.notice);
     expect(after.hidden, `${phase}, saving`).toEqual([]);
     expect(after.hideAt, 'the screen does not move during a save').toBe(before.hideAt);
+  }
+});
+
+// Short screens (review round 2). 360x560 is a 360x640 phone with the browser's bars, 1280x600 a small laptop, 640x450 a 1280x900 window at
+// 200% browser zoom. Measured as the screen opens, before anyone scrolls. "Unconfirmed" is the app's own notice when the server does not answer.
+const SHORT = [[360, 560], [360, 616], [360, 640], [1280, 600], [640, 450]];
+const unanswered = page => page.evaluate(() => { window.__timeAckDropPatch = true; });
+const unconfirmed = page => expect(page.locator('#status-dock')).toContainText('Accounting is unconfirmed', { timeout: 15000 });
+async function expectControls(page, state, names) {
+  await settled(page);
+  let seen = await controls(page);
+  // A line of the app's own can arrive in the very moment of measuring; the screen makes room before that frame is drawn. So look once more.
+  if (seen.hidden.length) { await settled(page); seen = await controls(page); }
+  expect(seen.notice, `${state}: the notice is on the screen`).toBeGreaterThan(0);
+  expect(seen.hidden, state).toEqual([]);
+  expect(await screen(page).evaluate(el => el.scrollTop), `${state}: not scrolled`).toBe(0);
+  for (const name of names) expect(await button(page, name).evaluate(el => { const box = el.getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el; }), `${state}: ${name} takes a tap`).toBe(true);
+}
+const WORK = ['Hide · keep running', 'Exit'], BREAK = ['Skip break', ...WORK];
+for (const [width, height] of SHORT) for (const kind of ['regular', 'learning']) test(`${width}x${height}, ${kind} run: Hide, Exit and Skip break are clear without scrolling, with no line, "Saving…" and an unconfirmed save`, async ({ page }) => {
+  await openApp(page, { size: { width, height }, sessions: [prepared('s-ready', 1)] });
+  await begin(page, kind === 'regular' ? await addItem(page, 'Laundry') : await learningItem(page), kind === 'regular' ? 'Start Focus' : 'Start session');
+  const notSaving = () => page.waitForFunction(() => !/Saving/.test(document.getElementById('status-dock').innerText));
+  await savingLine(page, false); await notSaving();
+  await expectControls(page, 'work', WORK);
+  await savingLine(page, true);
+  await expectControls(page, 'work, saving', WORK);
+  await savingLine(page, false);
+  await toBreak(page); await notSaving();
+  await expectControls(page, 'Break', BREAK);
+  await shot(page, `short-${width}x${height}-${kind}-break`);
+  await savingLine(page, true);
+  await expectControls(page, 'Break, saving', BREAK);
+  await savingLine(page, false);
+  await unanswered(page);
+  await page.evaluate(() => { void skipBreak(); });
+  await unconfirmed(page);
+  await expectControls(page, 'Skip break not confirmed', await button(page, 'Skip break').isVisible() ? BREAK : WORK);
+});
+for (const [width, height] of SHORT) test(`${width}x${height}: the end of a run that is not confirmed leaves Hide and Exit clear`, async ({ page }) => {
+  await openApp(page, { size: { width, height } });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await unanswered(page);
+  await page.clock.setFixedTime(await page.evaluate(() => focusStartTime + pomodoroWorkMin * 60000 + 1000));
+  await page.evaluate(() => { void endWorkSession(); });
+  await unconfirmed(page);
+  await expectControls(page, 'unconfirmed', WORK);
+  await shot(page, `short-${width}x${height}-unconfirmed`);
+});
+test('360x560, Break: music and volume reached with Tab are not under Skip break, Hide and Exit', async ({ page }) => {
+  await openApp(page, { size: { width: 360, height: 560 } });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus'); await toBreak(page);
+  for (const key of ['Tab', 'Shift+Tab']) {
+    const seen = new Set();
+    for (let i = 0; i < 14; i++) {
+      await page.keyboard.press(key); await settled(page);
+      const stop = await page.evaluate(() => { const el = document.activeElement, box = el.getBoundingClientRect(); return { id: el.id, inFocus: !!el.closest('#focus-overlay') && el.id !== 'focus-overlay', top: [0.1, 0.5, 0.9].every(at => { const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height * at); return hit === el || el.contains(hit); }) }; });
+      if (stop.inFocus) { seen.add(stop.id); expect(stop, `${key} ${stop.id}`).toMatchObject({ top: true }); }
+    }
+    expect([...seen]).toEqual(expect.arrayContaining(['focus-playlist-btn', 'focus-vol-slider', 'focus-start-btn', 'focus-hide-btn']));
+  }
+});
+// The text itself twice as large, as Android's text size does it. A larger html font size does not change a regular run, which is sized in px.
+const doubleText = page => page.evaluate(() => {
+  const all = [...document.querySelectorAll('#focus-overlay *, #status-dock, #status-dock *')];
+  for (const el of all) if (el.dataset.ownSize !== undefined) el.style.fontSize = el.dataset.ownSize;
+  for (const [el, px] of all.map(el => [el, parseFloat(getComputedStyle(el).fontSize)])) { el.dataset.ownSize ??= el.style.fontSize; el.style.fontSize = `${px * 2}px`; }
+});
+for (const [width, height] of [[360, 740], [360, 560], [1280, 900], [640, 450]]) test(`${width}x${height}, text twice as large, regular run: Hide, Exit and Skip break are clear of the notice and of each other`, async ({ page }) => {
+  await openApp(page, { size: { width, height } });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  for (const phase of ['work', 'break']) {
+    if (phase === 'break') await toBreak(page);
+    await quiet(page); await doubleText(page);
+    expect(await page.locator('#focus-hide-btn').evaluate(el => getComputedStyle(el).fontSize)).toBe('24px');
+    await expectControls(page, phase, phase === 'break' ? BREAK : WORK);
+    if (phase === 'break') expect(await page.evaluate(() => document.getElementById('focus-hide-btn').getBoundingClientRect().top - document.getElementById('focus-start-btn').getBoundingClientRect().bottom), 'one below the other').toBeGreaterThan(0);
   }
 });
 
@@ -314,6 +394,123 @@ for (const kind of ['regular', 'learning']) test(`${kind} run by keyboard: Start
   await expect(screen(page)).not.toHaveClass(/open/);
   await drain(page);
   await onMyDay(page, title);
+});
+
+// Every way out of Focus (review round 2): the keyboard ends on a control of My Day that is really there, and never in the closed screen.
+/** The task's own row, what My Day offers next, or the My Day tab: not just the first button of the page. */
+const SENSIBLE = '[data-plan-item-id], #household-next, #household-timer, #nav-today';
+const closeAgenda = page => page.evaluate(() => { for (let el = document.getElementById('timeline-anytime'); el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = false; });
+async function expectOut(page) {
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await page.evaluate(() => { document.getElementById('focus-hide-btn').focus(); });
+  expect((await keyboard(page)).on, 'a control of the closed screen does not take the keyboard').not.toBe('focus');
+  await drain(page);
+  await page.waitForTimeout(1300);
+  const there = await page.evaluate(sensible => ({ sensible: !!document.activeElement.closest(sensible), really: document.activeElement.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }), focused: document.activeElement.matches(':focus') }), SENSIBLE);
+  expect({ ...await keyboard(page), ...there }).toMatchObject({ on: 'my-day', sensible: true, shown: true, really: true, focused: true });
+  for (const key of ['Tab', 'Shift+Tab']) for (let i = 0; i < 12; i++) { await page.keyboard.press(key); expect((await keyboard(page)).on, `${key} ${i + 1}`).not.toBe('focus'); }
+}
+async function start(page, { kind = 'regular', reload = false } = {}) {
+  await openApp(page, { sessions: [prepared('s-ready', 1)] });
+  await begin(page, kind === 'regular' ? await addItem(page, 'Laundry') : await learningItem(page), kind === 'regular' ? 'Start Focus' : 'Start session');
+  if (reload) { await page.reload(); await ready(page); await expect(screen(page)).toHaveClass(/open/); await inFocus(page); }
+}
+/** Presses a Focus control with the keyboard or the mouse; its question is accepted once, and none may come after that. */
+async function leaveBy(page, how, name) {
+  if (how === 'mouse') await button(page, name).click();
+  else { await button(page, name).focus(); await page.keyboard.press('Enter'); }
+  await expect(screen(page)).not.toHaveClass(/open/);
+}
+for (const how of ['keyboard', 'mouse']) {
+  for (const kind of ['regular', 'learning']) test(`Exit by ${how} after a reload, ${kind} run, agenda closed: the keyboard leaves Focus, and Enter asks nothing`, async ({ page }) => {
+    await start(page, { kind, reload: true });
+    await leaveBy(page, how, 'Exit');
+    await drain(page); await page.waitForTimeout(1300);
+    const asked = []; page.removeAllListeners('dialog'); page.on('dialog', dialog => { asked.push(dialog.message()); return dialog.dismiss(); });
+    expect((await keyboard(page)).on).toBe('my-day');
+    await page.evaluate(() => document.activeElement.addEventListener('click', event => { event.preventDefault(); event.stopImmediatePropagation(); }, { capture: true, once: true }));
+    await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    expect(asked).toEqual([]);
+    await expectOut(page);
+  });
+  test(`Exit by ${how}, agenda closed again during the run`, async ({ page }) => { await start(page); await closeAgenda(page); await leaveBy(page, how, 'Exit'); await expectOut(page); });
+  test(`Hide by ${how} after a reload`, async ({ page }) => { await start(page, { reload: true }); await leaveBy(page, how, 'Hide · keep running'); await expectOut(page); });
+  test(`Exit by ${how} in the Break, agenda closed`, async ({ page }) => { await start(page); await toBreak(page); await closeAgenda(page); await leaveBy(page, how, 'Exit'); await expectOut(page); });
+  test(`Exit by ${how} before any Start`, async ({ page }) => { await openApp(page); await page.evaluate(() => enterFocusMode()); await expect(page.locator('#focus-task-input')).toBeFocused(); await leaveBy(page, how, 'Exit'); await expectOut(page); });
+}
+test('the run ends after a reload and nobody pressed Exit', async ({ page }) => { await start(page, { reload: true }); await page.evaluate(() => confirmExitFocus()); await expectOut(page); });
+test('the run ends on another device after a reload', async ({ page }) => {
+  await start(page);
+  const timer = () => page.evaluate(room => __fbTest.get(`rooms/${room}/timer`), ROOM), write = value => page.evaluate(([room, value]) => __fbTest.remoteWrite(`rooms/${room}/timer`, { ...value, updatedAt: Date.now() }), [ROOM, value]);
+  const running = await timer();
+  await page.evaluate(() => confirmExitFocus()); await drain(page); await page.waitForTimeout(1100);
+  const idle = await timer();
+  await page.evaluate(() => document.activeElement.blur());
+  await write({ ...running, ownerDeviceId: 'other-device', updatedBy: 'other-device' });
+  await expect(screen(page)).toHaveClass(/open/);
+  await page.reload(); await ready(page); await expect(screen(page)).toHaveClass(/open/); await inFocus(page);
+  await write(idle);
+  await expectOut(page);
+});
+// Opened over Focus with the keyboard in it, closed after the run ended: it gives the keyboard back to a screen that is gone.
+const OVER = {
+  'Plan tomorrow': [page => page.evaluate(() => openPlanTomorrow()), page => page.evaluate(() => document.querySelector('#plan-tomorrow-overlay [data-pt="close"], #plan-tomorrow-overlay .pt-close, #plan-tomorrow-overlay button').click()), '#plan-tomorrow-title'],
+  'a dialog': [page => page.evaluate(() => document.getElementById('nav-more-dialog').showModal()), page => page.keyboard.press('Escape'), '#nav-more-dialog button >> nth=0'],
+  'a dialog a script adds and removes': [page => page.evaluate(() => { const dialog = document.createElement('dialog'); dialog.id = 'test-dialog'; dialog.innerHTML = '<button type="button">OK</button>'; document.body.append(dialog); dialog.showModal(); }), page => page.evaluate(() => document.getElementById('test-dialog').remove()), '#test-dialog button'],
+  'log past': [page => page.evaluate(() => document.getElementById('retro-overlay').classList.add('open')), page => page.evaluate(() => closeModal('retro-overlay')), '#retro-start'],
+  'crash recovery': [page => page.evaluate(() => { document.getElementById('recovery-overlay').style.display = 'flex'; }), page => page.evaluate(() => { document.getElementById('recovery-overlay').style.display = 'none'; }), '#recovery-overlay button >> nth=1'],
+};
+for (const [name, [open, close, inside]] of Object.entries(OVER)) test(`${name} closed after the run ended: the keyboard goes to My Day, and not before`, async ({ page }) => {
+  await start(page, { reload: true });
+  await button(page, 'Exit').focus();
+  await open(page);
+  await page.locator(inside).focus();
+  await page.evaluate(() => confirmExitFocus()); await drain(page);
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await page.waitForTimeout(1300);
+  await expect(page.locator(inside), 'what is above keeps the keyboard').toBeFocused();
+  await page.evaluate(() => document.activeElement.blur()); // a click on its empty part
+  await page.waitForTimeout(500);
+  expect(['none', 'my-day'].indexOf((await keyboard(page)).on), 'nothing behind it takes the keyboard').not.toBe(1);
+  await close(page);
+  await expectOut(page);
+});
+test('after a dialog closed, a field the user goes to keeps the keyboard and the page stays', async ({ page }) => {
+  await start(page, { reload: true });
+  await page.evaluate(() => document.getElementById('nav-more-dialog').showModal());
+  await page.evaluate(() => confirmExitFocus()); await drain(page);
+  await page.keyboard.press('Escape');
+  const field = page.locator('#command-capture-text');
+  await field.click();
+  // The browser itself may bring the caret above the notice, so the app's own scrolling is what counts.
+  await page.evaluate(() => { window.__scrolled = 0; const real = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (...args) { window.__scrolled++; return real.apply(this, args); }; });
+  await page.keyboard.type('buy milk and eggs', { delay: 80 });
+  await expect(field).toBeFocused(); await expect(field).toHaveValue('buy milk and eggs');
+  expect(await page.evaluate(() => window.__scrolled), 'the app does not move the page').toBe(0);
+});
+test('what Focus hides, and Focus when it closes, is out of reach in the same moment', async ({ page }) => {
+  await start(page);
+  // Every control that still takes the keyboard straight after the class changes, before any frame is drawn.
+  const reachable = (open, inside) => page.evaluate(([open, inside]) => {
+    document.activeElement.blur();
+    document.getElementById('focus-overlay').classList.toggle('open', open);
+    return [...document.querySelectorAll(inside)].filter(el => { el.focus({ preventScroll: true }); return document.activeElement === el; }).map(el => el.id || el.className || el.textContent.trim().slice(0, 20));
+  }, [open, inside]);
+  const stops = area => ['button', 'a[href]', 'input', 'select', 'textarea', 'summary', '[tabindex]'].map(kind => `${area} ${kind}`).join(', ');
+  expect(await reachable(false, `#focus-overlay, ${stops('#focus-overlay')}`)).toEqual([]);
+  await page.waitForTimeout(500);
+  expect((await reachable(false, stops('#desktop-layout'))).length, 'My Day can be used').toBeGreaterThan(3);
+  expect(await reachable(true, [stops('#desktop-layout'), stops('.nav'), stops('.overlay:not(.open)'), stops('.quicklog-overlay:not(.open)')].join(', '))).toEqual([]);
+});
+test('phone: the ring around "Open focus" is whole after Hide by keyboard', async ({ page }) => {
+  await openApp(page, { size: PHONE.size });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await openAgenda(page); await page.evaluate(() => scrollTo({ top: 1e6, behavior: 'instant' }));
+  await leaveBy(page, 'keyboard', 'Hide · keep running');
+  await onMyDay(page, /^Open focus$/);
+  const ring = await page.evaluate(() => { const el = document.activeElement, style = getComputedStyle(el); return { visible: el.matches(':focus-visible'), room: el.getBoundingClientRect().top - (parseFloat(style.outlineWidth) || 0) - (parseFloat(style.outlineOffset) || 0) }; });
+  expect(ring.visible).toBe(true);
+  expect(ring.room).toBeGreaterThanOrEqual(0);
 });
 
 test('saying no to the Exit question leaves the keyboard on Exit', async ({ page }) => {

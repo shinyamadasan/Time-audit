@@ -1427,32 +1427,45 @@ function handleFocusKey(e) {
   if (!screen || typeof MutationObserver !== 'function') return;
   const isOpen = () => screen.classList.contains('open');
   let wasOpen = false, opener = null, itemId = null;
-  const usable = el => !!el?.isConnected && !el.disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility === 'visible';
+  const shown = el => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility({ checkOpacity: !isOpen(), checkVisibilityCSS: true })); // a closed panel is only transparent
+  const above = () => !!document.querySelector('[class*="overlay"].open, .focus-block-overlay.show, dialog[open]') ||
+    ['recovery-overlay', 'signin-overlay', 'partner-view-screen'].some(id => document.getElementById(id)?.getClientRects().length > 0);
   // Nowhere, on a control that is gone, or behind the screen. Anything else (a dialog, a prompt above Focus) keeps the keyboard.
   const adrift = () => {
     const at = document.activeElement;
-    return !at || at === document.body || !at.getClientRects().length || (isOpen()
+    return !at || at === document.body || !shown(at) || (isOpen()
       ? !!at.closest('#desktop-layout, .nav') && !at.closest('dialog, #partner-view-screen, #week-share-overlay, .pc-completion-toast')
       : screen.contains(at));
   };
   const enter = () => { if (isOpen() && adrift()) screen.focus({ preventScroll: true }); };
   const leave = () => {
-    if (isOpen() || !adrift()) return;
+    if (isOpen() || above()) return; // what is above keeps the keyboard; `closing` tries again when it goes
+    if (!adrift()) { if (document.activeElement.closest('#desktop-layout, .nav')) closing.disconnect(); return; }
     const row = itemId && document.querySelector(`[data-plan-item-id="${CSS.escape(itemId)}"]`);
+    // A control in a closed section has a size but cannot take the keyboard, so the first one that really takes it counts.
     const target = [...(isFocusSessionRunning() ? document.querySelectorAll('#household-timer button, #today-action-primary') : []),
       opener, ...(row ? row.querySelectorAll('.btn.primary, summary') : []),
-      ...document.querySelectorAll('#household-next button, .nav-btn.active')].find(usable);
+      ...['#household-next button', '.nav-btn.active', '.nav-btn, #desktop-layout button'].flatMap(choice => [...document.querySelectorAll(choice)])].find(el => {
+      if (!el?.isConnected || !shown(el)) return false;
+      el.focus({ preventScroll: true });
+      return document.activeElement === el;
+    });
     if (!target) return;
-    target.focus({ preventScroll: true });
+    closing.disconnect();
     if (target.matches(':focus-visible')) target.scrollIntoView({ block: 'nearest' }); // never after a tap or a click
   };
+  // A dialog or panel that was above Focus when it closed: some fade out, so look again a moment later too.
+  const closing = new MutationObserver(() => { for (const wait of [50, 400]) setTimeout(leave, wait); });
   const follow = () => {
     if (isOpen() === wasOpen) return;
     wasOpen = isOpen();
+    closing.disconnect();
     if (!wasOpen) {
       screen.removeAttribute('role');
       // My Day draws itself again as the end of a run is saved, which can take the control away once more.
-      for (const wait of [0, 300, 1000]) setTimeout(leave, wait);
+      // The first try waits a few frames: a control that fades in is not there yet when the class changes.
+      for (const wait of [50, 300, 1000]) setTimeout(leave, wait);
+      if (above()) closing.observe(document.body, { subtree: true, childList: true, attributeFilter: ['class', 'open', 'hidden', 'style'] });
       return;
     }
     screen.setAttribute('role', 'dialog');
