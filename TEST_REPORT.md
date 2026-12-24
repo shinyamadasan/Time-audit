@@ -6594,3 +6594,15 @@ speed, 140 days with 12 tasks each and hundreds unfinished, round 1 / now: publi
 screenshots looked at by the builder: loading, unknown days, old numbers, both numbers at 360 and 1280 px, long name at 320 px, and 200% text. Nothing overflows or is cut off.
 untested: a real phone, the Android app, a screen reader, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md
+
+## TASK-107 round 2, part 2 · 2026-12-24 · Deleted tasks (owner), and the merge with main a5634ee (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the merged code (f72d40a): npm test chain 3,157 tests, 3,156 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass.
+  Counts: 905 mandatory, 1,390 wider (main 1,375 + 15).
+fails first: 7 new cases in planning-numbers.test.js failed before the change: removed before, at and after the cutoff (by hand and by AI); a day with only removed tasks; removed and
+  added again; a changed cutoff; removed on the other device; no removal time; a move or a carried copy that is taken back. An eighth records the known limit for AI tasks.
+random histories against a separate ledger (the reviewer's oracle.mjs with the owner's rule added): 500 runs without AI tasks, no difference; 750 with AI tasks, no difference apart from that limit.
+browser, on the merged code: tests/planning-numbers.spec.js 15 of 15 (one case now deletes today's only task before the deadline and adds another); Brain Dump and partner
+  neighbours, 7 files, 115 of 115.
+hosted run 51587433226 (3c7f20e) failed in one unit case, the new retry test. The app was right; the test did not wait for the end of the check. Repeated locally with a slowed hash, then fixed.
+speed was not measured again after the change for deleted tasks.
