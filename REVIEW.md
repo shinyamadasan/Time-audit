@@ -3735,6 +3735,53 @@ Real phones and their keyboards, Safari, Firefox, a screen reader by ear, a real
 
 **Gate: `approved`**, held for the owner's merge as TASKS.md asks. The should-fix and the nits can go into a later small-fix task. Nothing was pushed, merged or deployed.
 
+## TASK-107 short recheck, round 3 — `approved`, HELD FOR THE OWNER (2026-12-24, head ac57694)
+Reviewer: a different Claude account than the builder. Reviewed: `git diff 8b342f4 ac57694`. Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-107-r3/`. Synthetic data only.
+
+The must-fix of round 2 is closed, no wrong number was sent in any case I tried, and local and server data are as safe as on main. No must-fix.
+
+### The must-fix (storage really full, branch and main a5634ee side by side: `probes/full3.mjs`, `full3s.mjs`, `full4.mjs`)
+- Daily list never chosen: the day is shared, the same as main. Daily list on: the list and the numbers are sent.
+- New device with full storage, reconnect after changes elsewhere, storage freed later, signing out and in: what the partner gets is the same as on main, or better. A direct change of account sent nothing about the first person to the second one's node.
+- Better than main: sharing turned off on another device. This full device now removes the list at once; main kept it until the app was opened again. Turned on again elsewhere: the list comes back at once; main did not send it.
+
+### Numbers
+- One change at a time that cannot be saved: an older plan, a deadline, an off-day, a day boundary, an activation fact; each while the app is open and after opening it again (`probes/full5.mjs`; for a plan while the app is open, today's plan in `full4.mjs B`).
+  Every time the partner kept the last good numbers with their own time, and the day was still sent. With space and the app opened again, the right numbers came: the same as on a new device for deadline, off-day, boundary and activation.
+- Older plans in memory only are counted. A mark "could not be saved" of one account does not hold back another (`probes/switch.mjs`).
+- Repeated read: once a minute for each plan store, also when it is refused for 20 minutes; none while signed out; it stops after the first answer; no second read while one is open; late answers of another account are ignored. Main already did this for calendar plans.
+- 20 idle minutes with full storage: 0 writes and 0 reads.
+
+### Local data
+- What is in memory after a failed save is the same as on main; only the steps after it are new. Older plans and settings, full storage, then an offline start from the old copy with space, then online: no task lost, nothing older or empty on the server, the same as main step by step (`full4.mjs E`).
+- A task added while storage is full is still refused with an error, as on main. The held-accounting message still shows.
+
+### "Loading your plans" on a new device with full storage: acceptable
+The sentence is true ("The numbers appear when all of them are on this device"), no wrong number is shown, and the app says below it that it waits for storage. It does not say that full storage is the reason; see nit 1.
+
+### Nits (no change required)
+1. The own card could say that storage is full, instead of "Loading your plans", which sounds as if waiting helps.
+2. On a device that held all plans before, the own card keeps showing numbers without the plan that could not be saved, and does not say so (storage.js:1993-1996 answers `cached`). The partner is not affected.
+3. Only the settings part shares after a drawing error. When a changed plan arrives and `renderToday()` fails, the publish after it is skipped (storage.js:1539-1546; the same at 2452-2457). Main does the same, and the next change sends it. Read in the code, not run.
+4. An older day's plan changed on another device while this app stays open is not heard until the app is opened again (only today and later have a listener), so this device can send numbers without that change. Not from this round and not about storage.
+
+### Verified
+- `npm test` chain: 3,163 tests, 3,162 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and rules checks pass. Web, bundle and rules pins recomputed: equal to ci.yml. Hosted CI 51616140105 is for ac57694: 16 of 16.
+- Browser: 323 cases in 18 planning, sharing, storage and account files: 295 passed (all 21 in planning-numbers.spec.js), 28 failed. The 28 are 18 in remaining-remote-account-isolation, 8 in plan-linkage-up-next and 2 in plan.spec.js.
+  The linkage and plan cases fail the same on main (run again here), the isolation cases are the same 18 as in the round 2 run of main, and all 28 are on the known-failures list.
+- The new tests on the round 2 code: 5 new unit cases for full storage and the one for the repeated read fail, and so do 4 of the 6 new browser cases. The other two pass there, as the builder reported: the screen error, and the plan that cannot be kept (that one guards against half of the fix).
+- No test is weakened (only additions), and the list of known failures is the same as on main.
+- The new export in personal-day-boundary-repository.js is safe after an update: its address has the new version tag, so an old cached copy is not used with it.
+- TASK-114 is only recorded. No rules, Functions or Worker change.
+
+### Old, also on main (needs its own task)
+TASK-114: a new deadline can lose to an older one that has not started yet.
+
+### Not verified
+A real phone, the Android app, other browsers' storage limits, real accounts, the real completion service, a completely full device that never opened the app before (I left 900 characters free), tests/household-my-day.spec.js (Meal Prep emulators), and linking a partner for the first time while storage is full.
+
+**Gate: `approved`, held for the owner**, because sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
 ## TASK-107 review — BACK TO `codex`, 3 MUST-FIX (2026-12-24, head fb94764, code c20bdde)
 Reviewer: a different Claude account than the builder. Probes and screenshots: `D:/ChronaSenseQualificationEvidence/20261224-review-107/` (scripts in `probes/`). Synthetic data only.
 

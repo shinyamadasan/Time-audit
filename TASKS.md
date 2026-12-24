@@ -5831,7 +5831,7 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-107 - Planning streak and action percentage for both people
-status: review
+status: approved
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-107 (owner 2026-12-24 05:03 UTC: "i want to know our planning streak and also our action percentage. Meaning how many percent do we
   action on what we plan"). The one exception to "bug fixes only". Build after TASK-105 and TASK-106 are done; then HOLD.
@@ -5895,7 +5895,7 @@ acceptance:
   - [x] Test for the trap: an AI item planned at 09:00 and ticked at 20:00 is planned and done; the same item unticked is planned and not done.
   - [x] Tests at 11:59 and 12:00 for making a plan and for finishing; moved, removed, carried, Brain Dump, legacy and empty-record items.
   - [x] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
-  - [ ] The partner's numbers follow the sharing setting, disappear when it is off, never contain task text, and say when they were updated.
+  - [x] The partner's numbers follow the sharing setting, disappear when it is off, never contain task text, and say when they were updated.
         An old partner app ignores the new field; malformed or impossible numbers are refused on read.
   - [x] Tasks added during the day are shown separately. Tasks removed after the cutoff still count as planned; removed before it, they do not.
   - [x] Changing the deadline changes the cutoff from then on and never re-judges earlier days.
