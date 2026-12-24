@@ -397,8 +397,8 @@ for (const kind of ['regular', 'learning']) test(`${kind} run by keyboard: Start
 });
 
 // Every way out of Focus (review round 2): the keyboard ends on a control of My Day that is really there, and never in the closed screen.
-/** The task's own row, what My Day offers next, or the My Day tab: not just the first button of the page. */
-const SENSIBLE = '[data-plan-item-id], #household-next, #household-timer, #nav-today';
+/** "Open focus", the task's own row or the My Day tab: not just the first button of the page, and not "Start" of the next task. */
+const SENSIBLE = '[data-plan-item-id], #household-timer, #nav-today';
 const closeAgenda = page => page.evaluate(() => { for (let el = document.getElementById('timeline-anytime'); el; el = el.parentElement) if (el.tagName === 'DETAILS') el.open = false; });
 async function expectOut(page) {
   await expect(screen(page)).not.toHaveClass(/open/);
@@ -422,15 +422,15 @@ async function leaveBy(page, how, name) {
   await expect(screen(page)).not.toHaveClass(/open/);
 }
 for (const how of ['keyboard', 'mouse']) {
-  for (const kind of ['regular', 'learning']) test(`Exit by ${how} after a reload, ${kind} run, agenda closed: the keyboard leaves Focus, and Enter asks nothing`, async ({ page }) => {
+  for (const kind of ['regular', 'learning']) test(`Exit by ${how} after a reload, ${kind} run, agenda closed: the keyboard leaves Focus, and Enter asks and starts nothing`, async ({ page }) => {
     await start(page, { kind, reload: true });
     await leaveBy(page, how, 'Exit');
     await drain(page); await page.waitForTimeout(1300);
     const asked = []; page.removeAllListeners('dialog'); page.on('dialog', dialog => { asked.push(dialog.message()); return dialog.dismiss(); });
     expect((await keyboard(page)).on).toBe('my-day');
-    await page.evaluate(() => document.activeElement.addEventListener('click', event => { event.preventDefault(); event.stopImmediatePropagation(); }, { capture: true, once: true }));
-    await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    await page.keyboard.press('Enter'); await page.waitForTimeout(500);
     expect(asked).toEqual([]);
+    expect(await page.evaluate(() => isFocusSessionRunning() || running), 'a second Enter starts nothing').toBe(false);
     await expectOut(page);
   });
   test(`Exit by ${how}, agenda closed again during the run`, async ({ page }) => { await start(page); await closeAgenda(page); await leaveBy(page, how, 'Exit'); await expectOut(page); });

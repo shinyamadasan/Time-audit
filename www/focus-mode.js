@@ -1443,9 +1443,10 @@ function handleFocusKey(e) {
     if (!adrift()) { if (document.activeElement.closest('#desktop-layout, .nav')) closing.disconnect(); return; }
     const row = itemId && document.querySelector(`[data-plan-item-id="${CSS.escape(itemId)}"]`);
     // A control in a closed section has a size but cannot take the keyboard, so the first one that really takes it counts.
+    // Not "Start" of the next task: a second Enter after Exit would start a run. The My Day tab is safe to press.
     const target = [...(isFocusSessionRunning() ? document.querySelectorAll('#household-timer button, #today-action-primary') : []),
       opener, ...(row ? row.querySelectorAll('.btn.primary, summary') : []),
-      ...['#household-next button', '.nav-btn.active', '.nav-btn, #desktop-layout button'].flatMap(choice => [...document.querySelectorAll(choice)])].find(el => {
+      ...['.nav-btn.active', '.nav-btn, #desktop-layout button'].flatMap(choice => [...document.querySelectorAll(choice)])].find(el => {
       if (!el?.isConnected || !shown(el)) return false;
       el.focus({ preventScroll: true });
       return document.activeElement === el;
