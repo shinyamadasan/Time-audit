@@ -1,7 +1,7 @@
 // TASK-112 — saved text on My Day is shown as text and never becomes part of the page.
 // "Yesterday's accountability" put yesterday's waste and avoid text and the names of yesterday's waste entries into
 // innerHTML unescaped. An entry takes its name from the plan item it was started from, and a plan item's title can
-// come from an AI action (up to 80 characters, any characters). Only Firebase and the clock are faked.
+// come from an AI action (up to 200 characters, not filtered). Only Firebase and the clock are faked.
 
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
