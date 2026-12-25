@@ -279,8 +279,10 @@ env:
   # The same review fixes with TASK-107: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-streak. Was web 3b7ab9c6..., bundle 97264899... at e5b8378. Rules unchanged.
   # TASK-115 (2ee0f69): accounting-command.js, calendar-plan-sync.js, household-my-day.js, index.html, root and www/, token 20261225-task115 (also on accounting-command.js).
   # Was web 07ccff49..., bundle 42f4c843... at 5288b29. Rules unchanged.
-  RELEASE_WEB_TREE: eac18af9dd5da33f27dbfea9655af367799ce6e0a4aa4bc09279ba3e8e78da0c
-  RELEASE_BUNDLE_TREE: fb39772bcc0625950729d06687e77141b05f1665e4a206ce2e2ac14e2510b10f
+  # TASK-116 (23d9317): planning-continuity-ui.js/.css, household-my-day.js/.css, daily-command-center.js, index.html (tokens), root and www/, token 20261225-task116.
+  # Was web eac18af9..., bundle fb39772b... at 2ee0f69. Rules unchanged.
+  RELEASE_WEB_TREE: 7e9a1b8c82b265a733c44bcd2f4b9d24836fa832b2752b5ab6ceae1b60e82c01
+  RELEASE_BUNDLE_TREE: ce513c71a5dbfeec3411031d5be84c2fa51082fdb2adb3379e0ce43aa9a54e09
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
