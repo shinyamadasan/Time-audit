@@ -6968,3 +6968,20 @@ rollback: 50cf576 opens with all settings; changes made there arrive after going
 layout: card at 320 to 1280 px, 100% and 200% text, ON and OFF: nothing outside the card, smallest target 44 px. Settings scrolls 25 px sideways at 320 px, as on the live version. Messages at 390, 320 and 320 px with 200% text: inside, buttons pressable.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and assistant server.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy/
+
+## Privacy release, fixes after the review of 1a4d2bf · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+failing first: the 13 new cases of tests/settings-sync.spec.js on 1a4d2bf: 13 of 13 fail (old-red.txt). Now: the whole spec 44 of 44, settings-sync.test.js 23 of 23 (was 20).
+planted faults (mut.mjs): 15, one line removed or undone each, all caught. Among them the four lines of S4 (storage.js 416, 1279, 1335, 1379 at 1a4d2bf). The fault at 1279 was first not caught, because the server's answer
+  cleared the message as well; the case now presses without a connection.
+must-fix 1: a lost ON and a lost OFF, left open and after a restart; partner removed here, and elsewhere while this device was closed; the switch instead of the button; another message on the screen; another account.
+must-fix 2: only block deleted, one of two deleted, edited, added, each offline and slow online: device, settings and second copy are right, also after a restart. Another account in between, and a refused write: it stays deleted, no loop.
+the review's probes on this code: p1 no false message in 4 of 4; p2 and p4 the same as live in every line; p5 all devices end with the last sender; p3 the full device says it; p8 as before, no message after the partner was removed.
+random histories: 1,000 with saves at equal times on 2 to 4 devices: all end the same, with the last sender, and the writing stops. Sharing, 4,000 per row, 12 rows: 0 wrong with updated devices; the other rows as before the fixes (Decision 82, limit 6).
+card against what the partner reads, random steps, a new seed: 122 comparisons, 0 say less, 0 page errors.
+npm test chain: 117 commands, 3,209 tests, 3,208 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser, local: partner specs with settings-sync and partner-sharing-text 97 of 97; week and saved text 70 of 70; tabs-look 31 of 31; household-my-day 21 of 21 (Meal Prep emulators).
+  Planning and plan specs 254 of 268; My Day and learning 221 of 246; account, pairing and phone navigation 55 of 94; smoke 51 of 77. All 104 failures are on the known-failures list, which is unchanged.
+layout: all messages and the card on a full device at 390, 320 and 320 px with 200% text: inside the screen, buttons 44 px high and pressable.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in for it).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r2/
