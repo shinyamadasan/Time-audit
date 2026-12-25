@@ -2,7 +2,7 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  timerRunsForPlanItem, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+  runningPlanItemId, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -275,7 +275,7 @@
     try { items = planDisplayOrder(items); } catch { /* keep stored order */ }
     const labels = items.map(item => getPlanItemStatus(item,target,planTrackedMinFor(target,item.task,item.id)).label);
     // Same test the hero and Mark done use, so an offline (provisional) Start also shows Stop.
-    const timerItem = items.find(item => timerRunsForPlanItem(item.id))?.id || null;
+    const runningId = runningPlanItemId(), timerItem = items.find(item => item.id === runningId)?.id || null;
     const focusItem = focusModeOn ? activeFocusPlanItemId : null;
     let remote = null;
     try { remote = getActiveTimerOwnerSnapshot(); } catch { remote = null; }

@@ -4562,7 +4562,8 @@ function detachOrdinaryProvisional() {
 function ordinaryProvisionalState() {
   const context = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!context || !coordinator) return null;
-  const state = coordinator.snapshot();
+  const state = coordinator.waitingSnapshot(context.owner);
+  if (!state) return null; // no command waits on this device, so there is nothing provisional to show
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id));
   const operations = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
     .filter((item, index, all) => item.input.ordinary && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
@@ -8781,10 +8782,14 @@ function toggleTimelineAnytime() {
  *  Away/Break are left alone. Returns false when the timer could not be stopped: the caller then
  *  does NOT mark the task done, so the two never disagree. */
 function timerRunsForPlanItem(itemId) {
-  if (!itemId || focusModeOn || awayActive || breakActive) return false;
-  if (running) return currentTaskPlanItemId === itemId;
+  return !!itemId && runningPlanItemId() === itemId;
+}
+/** The plan item of the running ordinary timer, or null. A list asks once, not once per row (TASK-115). */
+function runningPlanItemId() {
+  if (focusModeOn || awayActive || breakActive) return null;
+  if (running) return currentTaskPlanItemId || null;
   // Offline, a Start is provisional until it syncs; it still runs and must stop too.
-  try { const frame = ordinaryProvisionalState()?.frame; return !!frame?.running && frame.currentTaskPlanItemId === itemId; } catch { return false; }
+  try { const frame = ordinaryProvisionalState()?.frame; return (frame?.running && frame.currentTaskPlanItemId) || null; } catch { return null; }
 }
 async function stopTimerForCompletedPlanItem(itemId) {
   if (!timerRunsForPlanItem(itemId)) return true;
