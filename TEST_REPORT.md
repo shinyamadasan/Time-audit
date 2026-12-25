@@ -7061,3 +7061,14 @@ browser, local: partner specs with settings-sync and partner-sharing-text 104 of
   All failures are on the known-failures list, which is unchanged. On 0d659fa two plan cases failed once in a long run; alone, and in the next full run, they pass.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in for it). Clocks were moved in the page, not on the PC.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r3/
+
+## Privacy release merged with live 6ae42cb (TASK-116) · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. All results here are from the merged code e701c6d; only this section came after it.
+my-day-morning, settings-sync and partner-sharing-text together: 119 of 119 (53, 51 and 15).
+npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+other browser specs, local: partner specs 38 of 38; week and saved text 70 of 70; tabs-look 31 of 31; household-my-day 21 of 21 (Meal Prep emulators).
+  Planning and plan 254 of 268; My Day and learning 220 of 246; accounts, pairing and phone navigation 55 of 94; smoke 51 of 77. Of these 105 failures 104 are on the known-failures list, which is unchanged.
+  The other one, focus-my-day-controls "1280x600, learning run", ran into its 30 s limit with four lanes side by side; alone it passes 5 of 5.
+not repeated after the merge: the table of day templates, the planted faults and the review's probes. storage.js is the same file as in b8a58f9, and TASK-116 does not touch it.
+untested: as in the section above.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r3/
