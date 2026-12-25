@@ -16897,10 +16897,11 @@ setInterval(() => {
   window.addEventListener('offline', showOffline);
   showOffline();
   if (fromSet || isNative || !ownScript || !('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => {
-    const tags = [...document.querySelectorAll('script[src], link[rel="stylesheet"]')].map(el => el.src || el.href);
-    const loaded = performance.getEntriesByType('resource').map(entry => entry.name).filter(url => url.startsWith(location.origin + '/'));
+  // All scripts and modules have run by now. Not 'load': a font server that does not answer holds that up.
+  document.addEventListener('DOMContentLoaded', () => {
     const tell = async () => {
+      const tags = [...document.querySelectorAll('script[src], link[rel="stylesheet"]')].map(el => el.src || el.href);
+      const loaded = performance.getEntriesByType('resource').map(entry => entry.name).filter(url => url.startsWith(location.origin + '/'));
       const html = await (await fetch(location.href.split('#')[0], { cache: 'force-cache' })).text(), text = html.replaceAll('\r\n', '\n');
       // Another tab may have fetched a newer page meanwhile: only the page that is running here goes with these files.
       if (![ownScript, document.querySelector('script[type="importmap"]').textContent].every(part => text.includes(part))) return;

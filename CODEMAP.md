@@ -1933,7 +1933,7 @@ Depends on: Timer section, Ping section, Capacitor `App` plugin
 
 ## [Opening without a network]
 Lines: right before the Service Worker section (search "OPENING WITHOUT A NETWORK")
-Purpose: TASK-121, DECISIONS #83. An unnamed function that (1) sets `<html data-no-internet>` for the line `#signin-offline` on the sign-in screen and (2) 3 s after `load` posts `store-app-files` ({html, urls, openedAt}) to sw.js.
+Purpose: TASK-121, DECISIONS #83. An unnamed function that (1) sets `<html data-no-internet>` for the line `#signin-offline` on the sign-in screen and (2) 3 s after `DOMContentLoaded` posts `store-app-files` ({html, urls, openedAt}) to sw.js.
 It does nothing on a page that came from the set (`<html data-app-files="stored">`, written by sw.js) or in the Android app.
 `sw.js` side: `OFFLINE_OPENING` (off switch), `APP_FILES_ON`, `openAppSafely()` → `openApp()` (network first, 4 s), `fileOfSet()`, `storeAppFiles()` → `writeSet()`, `currentSet()`, `setPatient()`, `dropSets()`.
 Caches: `chrona-app-files-<time>` (one set; complete only with its `__app-files-set` record), `chrona-audio-v1` (sounds).

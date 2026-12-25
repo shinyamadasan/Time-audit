@@ -15,6 +15,7 @@ const WAIT_MS = 4000;           // no answer for this long: open the stored set
 const PATIENT_WAIT_MS = 20000;  // once, after an answer that did come but too late: a slow line must not stay on an old version
 const BELT_MS = 30000;          // longer than any wait in openApp()
 const STORE_LIMIT_MS = 120000;
+const FONT_SHEET_LIMIT_MS = 10000;
 const ROOM_TO_LEAVE = 50 * 1024 * 1024; // with less than this free for the site, no app files are stored
 
 let _pingTimer = null;
@@ -216,7 +217,7 @@ async function writeSet({ html, urls, openedAt }) {
   const page = html.replace('<html ', '<html data-app-files="stored" ');
   const stop = new AbortController(), limit = setTimeout(() => stop.abort(), STORE_LIMIT_MS);
   // A file with a version in its address is the one this page has just used, so it comes from the browser's cache. A file without one is checked with the server.
-  const get = (url, cache) => fetch(url, { cache, signal: stop.signal });
+  const get = (url, cache, signal = stop.signal) => fetch(url, { cache, signal });
   const versioned = url => !url.startsWith(scope) || url.includes('?v=');
   if (current && sameItems(wanted, current.info.wanted) && await current.page.text() === page) {
     const same = await Promise.all(wanted.filter(url => !versioned(url)).map(async url => {
@@ -232,14 +233,15 @@ async function writeSet({ html, urls, openedAt }) {
   const name = SET_PREFIX + Date.now(), cache = await caches.open(name), stored = [];
   try {
     const files = wanted.map(async url => {
+      // The font sheet of another site is not needed to open the app, so it may fail and may not hold up the rest. Everything else is needed.
+      const needed = url.startsWith(scope) || new URL(url).pathname.endsWith('.js');
       try {
-        const answer = await get(url, versioned(url) ? 'force-cache' : 'no-cache');
+        const answer = await get(url, versioned(url) ? 'force-cache' : 'no-cache', needed ? stop.signal : AbortSignal.timeout(FONT_SHEET_LIMIT_MS));
         if (!answer.ok || /text\/html/.test(answer.headers.get('content-type'))) throw Error(`${answer.status} ${url}`);
         await cache.put(url, answer);
         stored.push(url);
       } catch (error) {
-        // The font sheet of another site is not needed to open the app; everything else is.
-        if (error?.name === 'QuotaExceededError' || url.startsWith(scope) || new URL(url).pathname.endsWith('.js')) throw error;
+        if (needed || error?.name === 'QuotaExceededError') throw error;
       }
     });
     await Promise.all(files).catch(async error => { stop.abort(); await Promise.allSettled(files); throw error; }); // nothing is still writing when the half set is deleted

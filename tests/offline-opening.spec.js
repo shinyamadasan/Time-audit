@@ -164,7 +164,8 @@ test('the font sheet does not hold up the page', async () => {
   d = await L.device(lab, 'anna'); lab.state.fontHangs = true; await d.context.clearCookies(); lab.state.age = 90000; // older than the day a font sheet may be kept
   const session = await d.context.newCDPSession(await d.page()); await session.send('Network.clearBrowserCache');
   const { page, error, ms } = await d.open({ count: 12, timeout: 20000 }); expect(error).toBeNull(); expect(ms).toBeLessThan(15000);
-  await expect(page.locator('#task-input, .page-title').first()).toBeAttached();
+  expect(await L.stored(page, 'ChronaSense', 40000), 'the app files are stored without the font sheet').toBe(true); await page.close();
+  await d.net('offline'); expect((await d.open({ count: 12 })).error).toBeNull();
 });
 
 test('sounds: a played track is kept, also next to the app files', async () => {
