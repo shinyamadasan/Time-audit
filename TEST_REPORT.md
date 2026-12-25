@@ -6859,3 +6859,34 @@ UI verification: Playwright, touch phone profile. Whole message on the screen or
 SMOKETEST.md: not walked by hand. New section 12d is covered by the browser cases. The rest is for the owner's check.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/
+
+## TASK-120 round 2 · 2026-12-25 (tested by Claude, the builder)
+hosted: the run on the final commit is in the evidence folder (CI.txt). An earlier run on 90a880a (51747308567) was red: one failure outside the list, accounting-storage-durability "failed capture shows the
+  actual count", also red 6 of 6 here and green on 6bfabec. Nothing was lost (both changes stayed held); the message counts the person's changes only. The test now names both held changes: 4 of 4. scripts/ci-known-failures.json is unchanged.
+local: npm test chain 117 commands, 3,202 tests, 3,201 passed, 0 failed, 1 skipped (as before). www parity.
+failing first, each on the code before its fix: the unreadable line and "0" (120-4); 20 readings of the record against 8, and with refreshes 33 against 9 (120-3); "Saving…" for ever instead of the
+  message on a new device, and on a stuck one without IndexedDB (120-1); six of the seven new refusal cases (120-2; the seventh keeps what must stay); an IndexedDB that never answers (nit 2).
+unit: accounting-room.test.js 19, accounting-first-download.test.js 13.
+browser, real app, Firebase emulator, Chromium's real limit: full-storage 15, full-storage-history 8 (with the previous version before and after), full-storage-message 19. All pass.
+symmetric paths of the refusal: ten actions in a row with the running session, entries, screen and server compared before and after; Start and Stop before, between and after; offline; second tab; reload;
+  room again; session changed while room is being made; nothing running; a Stop waiting; a break that waited offline before the device was full; typed text of an edit.
+rollback, a separate run: waiting Start and Stop beside a refused break, opened by 5288b29 with room again and still full; and a break that 5288b29 kept, opened by this version. Each arrived once (3 of 3).
+two devices (2 cases in full-storage-message): taking over a session and a Focus session, a Data Doctor repair and a rename are refused with the right words, nothing is kept and the other device's session is unchanged; a Stop
+  for a session of another device is kept and arrives once.
+safeguards removed one at a time in a copy: 14 of 16 turned a test red. For one of the others (the Focus screen from idle) a check was added and it is red now; the last had no effect and was taken out.
+  One more changes speed only and is covered by the count of readings.
+full device, 4,000 entries, 51 finished changes, two presses waiting, middle of 7, PC under full load from other work, before (6bfabec) and after: one try to send 1,663 and 237 ms; the 30-second check
+  4,832 and 1,445 ms; Start 4,277 and 2,245 ms; Stop 4,067 and 2,284 ms; longest freeze 2,606 and 1,445 ms. A refused break answers in 120 ms. Only the comparison counts.
+sessions stored until a press exists only in the page: 27 from 230,000 free, 17 from 100,000, 11 from 120,000 on a device that drew its line late (64,036), 8 from 60,000.
+focus and My Day specs: 220 cases, 186 passed, 34 failed, all 34 in scripts/ci-known-failures.json.
+accounting specs, all 861 on one PC: 851 passed, 10 failed. Six are in the list. One is the page-held test above, now corrected. The other three also fail on main 7cea182 with the same message:
+  first-start-upgrade "a browser upgraded from the previous version settles": 4 of 24 here, 4 of 24 on 6bfabec, 3 of 24 on main; the time is saved, the test looks while an automatic refresh is queued.
+  staged-effects "pending-span Switch and Break refuse a different owning device": 1 of 16 here, 2 of 48 on main; the press is refused either way, the old wait answer returns undefined instead of false.
+  qualification-closure "G1 renderer termination before-capture": 9 of 30 here, 8 of 30 on main; the page does crash, the browser tool on this PC does not always report it.
+  These three are not in the list and were not changed; they are test timing, for a separate task.
+looked at: the refusal alone, over an edit form, on the Focus screen and beside the lasting message at 320, 390 and 1,280 px, 100% and 200% text; the new device over the limit; the page-held message.
+  Inside the screen, no cut words, no sideways scroll. At 320 px and 200% text the refusal lies over a part of the lasting message for up to 12 seconds.
+seen, not changed: after Stop waits (offline too, in the live version as well) the My Day card still reads "Tracking now · provisional".
+SMOKETEST.md: not walked by hand; section 12d has one more line. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the
+  Meal Prep emulators), speed on a quiet PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/ (round2/)

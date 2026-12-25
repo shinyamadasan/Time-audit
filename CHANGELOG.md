@@ -8302,5 +8302,7 @@ branch: task-120-full-storage, on 6bfabec with the review (c5d6ed8) and main 7ce
 found while building: `lastDrainFull` read the record again and an unreadable record then hid the "storage full" answer; the older tests caught it, fixed before the commit's push.
 adapted tests: tests/full-storage.spec.js: Focus, break, Away and Undo pressed on a full device were expected to be kept, now to be refused (Tech Lead decision); Focus that already runs is still kept to its end.
   full-storage-message.spec.js: the blocked message is shown after the end of Away instead of after a break; the server is waited for instead of read once.
+  accounting-storage-durability.spec.js (found by hosted CI on 90a880a, one failure): a page whose last try ended full now shows the full-storage message, which counts the person's changes and not an
+    automatic refresh. Two are held as before and the test now names both; the words say 1 change instead of 2.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json. Tokens unchanged (never shipped).
-files: accounting-command.js, index.html, focus-mode.js, style.css, www/ copies, ci.yml (count 1537, pins), tests, records.
+files: accounting-command.js, index.html, focus-mode.js, style.css, www/ copies, ci.yml (count 1539, pins), tests, records.
