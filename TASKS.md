@@ -6373,6 +6373,19 @@ steps:
   1. Audit and plan (documents only): gaps, smallest plan, risks. Short plain summary to the owner BEFORE building.
   2. Build and test with emulators and synthetic data. 3. Independent review. 4. Ask the owner about production.
 
+### TASK-126 - Small faults found while other work was reviewed (collection, not started)
+status: todo
+owner: Claude (split into own tasks before any build)
+source: findings of builders and reviewers, 2026-12-25; not approved as features, only recorded
+priority: P3
+items:
+  1. focus-my-day-controls.spec.js:350 fails now and then in hosted CI: after Tab the notice covers the Capture field by 13 px; the browser's smooth scroll undoes the app's move. Same code on 6ae42cb.
+  2. "Personal day": a Save press is lost when the panel is drawn again in the middle of the press (live too).
+  3. A partner code such as "ABC.12" fails without a message.
+  4. A sending reserve that lets only waiting Starts and Stops through would let a nearly full device send longer (see TASK-120, round 3).
+  5. Settings form on a device that is out of date can bring older settings back (live too).
+  6. Day templates: the only block, deleted offline, returns if the app is closed before it is sent; a new block of a device with a slow clock can be lost (live too; table in 20261225-release-privacy-r3).
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
