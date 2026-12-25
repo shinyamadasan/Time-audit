@@ -13,8 +13,8 @@ async function device(context, uid, { count = 20, items = [] } = {}) {
   const who = { uid }, world = await lab.world(uid, shortEntries(count)), page = await context.newPage();
   page.on('dialog', dialog => dialog.accept().catch(() => {}));
   await lab.prepare(context, world, who);
-  // The harness cuts requests only; a page that is opened offline has no live connection either.
-  await context.routeWebSocket('**/*', socket => { if (who.offline) socket.close(); else socket.connectToServer(); });
+  // `who.offline` cuts requests only: the live connection still brings the plan, but nothing is sent. `who.alone`: no connection at all.
+  await context.routeWebSocket('**/*', socket => { if (who.offline && who.alone) socket.close(); else socket.connectToServer(); });
   await lab.open(page, who); await settle(page);
   if (items.length) await page.evaluate(async items => {
     for (let i = 0; i < 100 && !globalThis.PlanAuthority?.current(); i++) await new Promise(done => setTimeout(done, 100));
@@ -35,7 +35,7 @@ async function cut(d, how) {
 }
 /** Room and connection are back; everything that waited is sent. */
 async function back(d) {
-  d.how = 'online'; d.who.offline = false;
+  d.how = 'online'; d.who.offline = d.who.alone = false;
   await d.page.evaluate(() => localStorage.removeItem('zz-filler'));
   await reload(d); await checkNow(d.page);
   expect(await waiting(d.page)).toEqual({ stored: [], page: [] });
@@ -79,6 +79,19 @@ for (const how of ['full', 'offline']) for (const reloads of [false, true]) test
   await expect(card).toBeHidden(); await expect(page.locator('#household-next')).toContainText(/Call the bank.*Logged/s);
 });
 
+test('opened again with no connection at all after a Stop: nothing runs, and a typed task starts and stops with the right times', async ({ context }) => {
+  test.setTimeout(90_000);
+  const d = await device(context, 'alone', { items: ['Write the report'] }), { page } = d, card = page.locator('#household-timer');
+  await press(page, /^Start: Write the report/); await advance(page, 20); await cut(d, 'offline'); d.who.alone = true;
+  await press(page, /^Stop$/); await reload(d); await expect(card).toBeHidden();
+  await advance(page, 5); await press(page, /^Start timer$/); // the task list itself needs the connection
+  await page.locator('#hero-task-input').fill('Call the bank'); await page.locator('#hero-task-input').press('Enter'); await settle(page);
+  await expect(card).toContainText('Call the bank'); await reload(d); await expect(card).toContainText('Started offline — waiting to sync');
+  await advance(page, 30); await press(page, /^Stop$/); await expect(card).toBeHidden(); await reload(d); await expect(card).toBeHidden();
+  await advance(page, 60); await back(d);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Write the report', 0, 20], ['Call the bank', 25, 55]]);
+});
+
 for (const how of ['full', 'offline']) test(`${how}: marking the running task done stops it once, a common activity then starts, and a second one is refused plainly`, async ({ context }) => {
   test.setTimeout(120_000);
   const d = await device(context, `chips_${how}`, { items: ['Write the report', 'Call the bank'] }), { page } = d, card = page.locator('#household-timer');
@@ -102,7 +115,7 @@ for (const how of ['full', 'offline']) for (const [answer, minutes] of [['accide
   await act(page, () => { _startTimer('Session 1'); }); await advance(page, 20);
   if (how === 'full') await fillTo(page, 30_000);
   await page.goto('about:blank'); await page.goto(lab.url + 'style.css'); await advance(page, minutes); // the page was closed for a while
-  d.how = how; d.who.offline = how === 'offline'; await reload(d);
+  d.how = how; d.who.offline = d.who.alone = how === 'offline'; await reload(d);
   await expect(question).toBeVisible();
   // Both buttons in one go: only the first counts.
   await page.evaluate(first => { const buttons = [...document.querySelectorAll('#recovery-overlay button')], one = buttons.find(b => b.getAttribute('onclick').includes(`(${first})`)), other = buttons.find(b => b.getAttribute('onclick').includes(`(${!first})`)); one.click(); one.click(); other.click(); }, !accidental);
@@ -207,13 +220,13 @@ test('with no room for one more Start and Stop the refusal does not promise them
   await expect(toast).toContainText('There is no room for a new Start and Stop either'); await expect(toast).not.toContainText('still work');
 });
 
-test('a Stop that only the open page can hold is a Stop on every screen too, and is sent once when there is room', async ({ context }) => {
+test('a Stop that only the open page can hold: the card says it is not saved yet, never "Tracking now", and it is sent once when there is room', async ({ context }) => {
   test.setTimeout(60_000);
   const d = await device(context, 'page_stop', { items: ['Write the report'] }), { page } = d, card = page.locator('#household-timer');
   await press(page, /^Start: Write the report/); await advance(page, 20); await fillTo(page, 1_000);
   await press(page, /^Stop$/);
   expect(await waiting(page)).toEqual({ stored: [], page: ['stop-and-log'] });
-  await expect(card).toBeHidden(); await expect(page.locator('#time-ack-status')).toContainText('held in this page only. Keep this page open.');
+  await expect(card).toContainText('Stop not saved yet · keep this page open'); await expect(page.locator('#time-ack-status')).toContainText('held in this page only. Keep this page open.');
   await expect(page.locator('body')).not.toContainText(/Tracking now|Working now/, { useInnerText: true });
   await page.evaluate(() => localStorage.removeItem('zz-filler')); await checkNow(page);
   expect(await waiting(page)).toEqual({ stored: [], page: [] });
