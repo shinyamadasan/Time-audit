@@ -20,7 +20,8 @@
   `meal-ready-food.js` supplies the existing prepared-meal ranking. Sign-in and sharing remain explicit.
 - `partner-view-model.js` projects full tasks only with `settings.partnerShareDailyTasks`; Settings ›
   Partner retains `setPartnerDailyTaskSharing()`. TASK-118 (DECISIONS #80): beside it in index.html, `PARTNER_SEES` (one line per
-  thing that is sent), `renderPartnerSees()` (`#partner-sees`), `askWhatPartnerSees()` (what the server really has). Look:
+  thing that is sent), `renderPartnerSees()` (`#partner-sees`), `askWhatPartnerSees()` (what the server really has: partner, record,
+  saved tick), `watchPartnerSees()` (listens only while the card is on the screen). Look:
   `.partner-settings`, `.partner-share-daily`, `.partner-sees*` in `partner-view.css`. **Whoever adds a field to `/shared` or
   `/public` adds its line there**; `tests/partner-sharing-text.spec.js` fails otherwise (hosted CI, no Meal Prep). Generic `sendNudge()` is short-lived in-app
   encouragement, not dependable task delivery; task-specific nudges remain separately scoped.

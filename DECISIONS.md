@@ -2225,15 +2225,26 @@ Number 71 belongs to TASK-102.
 **Decision.** Words only; nothing that is sent changes.
 - `PARTNER_SEES` in index.html holds one line for each thing that is sent. `tests/partner-sharing-text.spec.js` reads the record as the partner, through the real rules, and maps every field to a line. A field without a line fails, and so does a line without a field.
 - "Not shared" names only things the test finds missing from the record: with OFF the rest of the task list and the planning numbers; always Brain Dump, reflections and the notes in the time log.
-- **The list shows what the server has, not what the tick says.** After a change it is redrawn when the server has answered. Offline or refused, the old list stays and a line says so. Not known yet: the text says the partner may see more, never less.
+- **The list shows what the server has, not what the tick says.** After a change it is redrawn when the server has answered. Not known yet: the text says the partner may see more, never less.
+- **An answer has an age (review, round 2).** An answer that says "more is shared" may be kept. An answer that says "less" counts only while it is known to be true now: the card is open, there is a connection, and the server has answered since both began. Otherwise the text is "Checking. ...". This holds for "the full list is off" and for "there is no partner".
+- **Three things are asked, not one:** the own `partnerUid`, the own `/shared`, and the saved tick `rooms/uid_<own>/settings/partnerShareDailyTasks`. "Nothing is shared until then" needs the first to be empty on the server. "Saved" needs the third to equal the tick; if it does not, another device or the assistant's server may send the full list again, and the text says so.
+- **The card listens while it is on the screen** (connection, own `/shared`, saved tick) and asks again after each change, because another device or the server can write the record. It stops when the card leaves the screen (`ResizeObserver`: hidden means no size), at sign-out and at a change of account (both redraw Settings). Back on the screen after the phone slept, it asks again. If the server refuses to let it listen, nothing counts as true now.
+- "Not shared" is followed by one sentence, because an activity name or a title can carry something over: a task with logged time is in the timeline, and a Brain Dump note made into a task is a task.
 - The question to the server is `onDisconnect().cancel()` on the own `/shared` (there is none, so it changes nothing), then `get()`. `get()` alone is wrong here: while a complete record waits to be sent, SDK 10.12.2 answers with the device's own unsent copy. The server answers in order, so after the first answer nothing older is waiting. A publish that starts in between is noticed by `_lastSharedPayloadSignature`, and the question is asked again.
 
 **Known limits.**
 1. With ON, the planning numbers are named also in the short time in which a new device does not know them yet.
 2. If only one side is connected, the text says what the partner can see, although the rules still refuse them.
-3. Internal fields have no line of their own: the task ids (an id made in the app contains the time it was made) and the format number. The pair record holds the two account ids and the time of the code. A nudge carries the sender's name.
+3. Internal fields have no line of their own: the task ids (an id made in the app contains the time it was made; an id that starts with `bdp1|` shows that the task came from the Brain Dump) and the format number. The pair record holds the two account ids and the time of the code. A nudge carries the sender's name.
+
+4. While the card is open, a connection that died without a sign counts as alive until the SDK notices it or a question stays without an answer for 5 seconds.
+5. The choice is not saved when an activity name cannot be a database key (TASK-123). The card then says so; it does not repair it.
+
+**For TASK-124** (OFF will also stop activities, times and priorities): move those lines in `PARTNER_SEES` from `always` to `list` and change `listInShort` and `notWithoutList`; the test then asks for the matching record.
 
 **Alternatives rejected.**
+- Ask the server every few seconds: traffic without an end, and still late.
+- Show nothing until the answer is there: the card would be empty exactly when the reader is offline.
 - Return the write's promise from `publishSharedAccountability()`: storage.js is the publishing code and stays untouched, and the promise says nothing about a change made before a reload.
 - Make the list from the record on the screen: a new field would appear by its technical name, or not at all.
 - Turn the tick back when the server refuses: the choice is saved on this device and is sent later, so an unticked box would be false.

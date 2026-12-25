@@ -6157,6 +6157,8 @@ context (checked in the publishing code and by reading the partner's copy on the
   - My Day tells the partner "only their top 3 priorities", also wrong.
 design brief: under the tick, a list "What <partner> can see now" that changes with the tick, one plain line each, then what is not shared. No new switch.
 result: branch task-118-true-sharing, built 2026-12-25; see CHANGELOG.md, TEST_REPORT.md and DECISIONS.md #80. Gate stays `approved` (privacy, held for the owner).
+  Review 2026-12-25 (REVIEW.md, head e078a52): changes required, 4 must-fix and 2 low points. Round 2 answers all six; status `review` again. The owner decided that OFF will also stop activities, times
+  and priorities: that is TASK-124, after this task and TASK-123, and not part of it.
 acceptance:
   - [x] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
   - [x] "Not shared" names only things a test proves are absent from the published record.

@@ -602,7 +602,11 @@ test('the card listens only while it is on the screen: left, signed out, another
     await expect(her.card).toBeHidden();
     await page.evaluate(uid => __householdTest.auth.switchTo(uid), HER);
     await listens(HER, 1);
-    await expect(her.lines.filter({hasText: ALL_TASKS})).toHaveCount(1);
+    await expect(async () => { // the first person again: the card equals the record, whatever the app has sent at this new start
+      const {full} = await truth(her, 'the first person again');
+      expect(await page.evaluate(() => _partnerSeesWatch.fresh)).toBe(true);
+      expect(await her.lines.filter({hasText: ALL_TASKS}).count()).toBe(full ? 1 : 0);
+    }).toPass({timeout: 20000});
     await page.evaluate(() => __householdTest.auth.signOut());
     await listens(HER, 0);
   } finally { await her.context.close(); }

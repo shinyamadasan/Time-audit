@@ -6830,3 +6830,22 @@ old bug found, also on main, not changed: with an activity whose name has a "/" 
   turning OFF, the partner still had the full list, and the saved setting stayed ON. After a reload the partner no longer had the list, but the setting saved online was still ON (names.mjs). The new text shows the real state in that time.
 untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase. The app is dark only, so there is no light look to check.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/ (pair-settings-phone.png, pair-myday-phone.png, shots/, payload/)
+
+## TASK-118 round 2 · 2026-12-25 · The card never says less than the partner can read (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (round2/CI.txt), because the run is on this commit.
+new cases, tests/partner-sharing-text.spec.js 9 -> 15. All were written first and failed on e078a52. They compare the card with what the partner's account reads at that moment:
+  Remove while offline, a Remove that was lost by closing the app, removed online, connected again by another device, a new device before the answer; a remembered OFF and ON offline, opened again and
+  left open, with a second device that changes the tick, and back on the screen; a choice that is not saved online, for OFF and ON, with the list sent again by the second device and by a server
+  record, and a reload; listening (counted on the wire) starts and stops with the card, at sign-out and at a change of account; logged time on a task and a Brain Dump note made into a task.
+changed cases: an offline device with a remembered OFF now expects "Checking" (review point 2); line texts and counts (review point 5); the case "cannot save" checks with a connection first.
+result: 15 of 15 in one run. Repeats under load found two wrong assumptions in my tests (a second device, and the app after a new sign-in, send their record again by themselves). Corrected; the two cases
+  then passed 6 times each. The other two cases with a second device or a Remove passed 5 times each.
+the reviewer's own probes on this code (p-offline, p-names, p-server, p-accounts, p-stale, p-dump): in every line the card says at least what the partner reads (round2/review-probes/).
+sent, before and after: payload.mjs, d22adf7 against this code, with the card open: 10 steps, byte for byte the same (sha256 0d6c89a8..., as in round 1).
+npm test: 3,170 tests, 3,169 passed, 1 skipped (as before), 0 failed. Lint 0 errors, 181 warnings (as before).
+browser: pairing, partner-view, mobile navigation, shared accountability, partner plans, planning-numbers, start-saved-text 75 of 75; household-my-day 21 of 21 (Meal Prep emulators; a first start ran into
+  the 30 s limit because the emulators were slow, no test ran then); 11 other files that open Settings: 156 passed, 25 failed, all 25 titles are in scripts/ci-known-failures.json.
+rendered, 320, 360, 390, 1280 px at 100% and 200% text, looked at: nothing sticks out, at least 12 px, 4.5:1, 44 px, keyboard and names. Height at 390 px: see round2/pair-settings-phone.png.
+not proven here: the end state after a change of account with a connection (the test database keeps the first person's token, so the card stays at "Checking").
+untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase, the real assistant server.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/round2/
