@@ -243,6 +243,18 @@ test('a drain says when it ended full, for that account only, and no longer once
   assert.equal(c.lastDrainFull(), false);
 });
 
+test('"ended full" belongs to the account that was full, also when the other account has as many finished changes', async () => {
+  const l = lab({ free: 26_000 }), c = l.create();
+  let i = 0; while ((await l.press(c, ++i)).status === 'drained' && i < 50);
+  assert.equal(c.lastDrainFull(), true);
+  // The other account's record on this device stands at the same count.
+  l.values.delete('other'); l.identity = { owner: 'uid_bob', uid: 'bob', device: 'd1', generation: 2 };
+  while (c.snapshot('uid_bob').generation < l.record().generation && i < 90) await l.press(c, ++i);
+  assert.equal(c.snapshot('uid_bob').generation, l.record().generation);
+  assert.equal(c.lastDrainFull('uid_bob'), false);
+  assert.equal(c.lastDrainFull(OWNER), true);
+});
+
 test('a change too large for a device whose record is small: still known as full after an offline try, and over once something is stored', async () => {
   const l = lab({ free: 45_000, grow: 30_000 }), c = l.create();
   assert.equal((await l.press(c, 1)).status, 'storage-full');
@@ -266,6 +278,44 @@ test('room for a change is asked before it is kept: what can be freed is freed, 
   spare.values.set('spare', 's'.repeat(30_000)); spare.fill(21_000);
   assert.equal(await s.makeRoom(16_000), true); assert.equal(spare.released, 1);
   assert.equal(await lab({ free: 100, room: null }).create().makeRoom(16_000), true);
+});
+
+test('room is not freed for an account that was left while it was being freed', async () => {
+  const seen = [], l = lab({ free: 21_000, release: (lab, owner) => { seen.push(owner); return false; }, room: ROOM });
+  const c = l.create({ lightInput: () => null, retain: async (_, record) => record });
+  const asked = c.makeRoom(16_000); // the question waits for the lock; then the person signs in to another account
+  l.identity = { owner: 'uid_bob', uid: 'bob', device: 'd1', generation: 2 };
+  assert.equal(await asked, false);
+  assert.deepEqual(seen, []); assert.equal(l.values.get(ROOM_SLOT), undefined, 'no line is decided either');
+});
+
+test('finishing what was sent uses a small part of the kept room, never all of it', async () => {
+  for (const [under, status] of [[1_000, 'drained'], [9_000, 'storage-full']]) {
+    const l = lab({ free: 50_000 }), c = l.create();
+    assert.equal((await l.press(c, 1)).status, 'drained');
+    // While the change is on its way, other data of the app uses up part of the kept room.
+    l.values.set(ROOM_SLOT, String(ROOM.keep)); l.fill(ROOM.keep + 8_000); l.onPatch = () => { l.fill(ROOM.keep - under); };
+    assert.equal((await l.press(c, 2)).status, status, `${under} under the line`);
+    assert.ok(l.free() >= ROOM.keep - under - ROOM.finish, `${l.free()} free`);
+    l.onPatch = null; l.fill(80_000); assert.equal((await c.drain()).status, 'drained');
+    assert.deepEqual([ids(l), l.patches.length], [['e_1', 'e_2'], 2], 'finished later without being sent again');
+  }
+});
+
+test('several waiting changes are taken over one by one, each against the room that is left after the one before', async () => {
+  const l = lab({ free: 50_000 }), c = l.create();
+  await l.press(c, 0);
+  l.online = false; l.failWrite = k => k === `${BASE}:${OWNER}`; // the record cannot be written: they stay in their own slots
+  for (let i = 1; i <= 6; i++) await l.press(c, i, 2_000);
+  assert.equal(l.intake().length, 6); l.failWrite = null; l.online = true;
+  const slot = l.values.get(l.intake()[0]).length;
+  l.values.set(ROOM_SLOT, String(ROOM.keep)); l.fill(ROOM.keep); l.fill(ROOM.keep + 2 * slot + 1_000 - c.recordRoom()); // presses do not count
+  assert.equal(c.recordRoom(), 2 * slot + 1_000);
+  let tried = 0; const stringify = JSON.stringify;
+  JSON.stringify = (...args) => { if (args[0]?.history && args[0]?.queue) tried++; return stringify(...args); };
+  try { l.online = false; await c.drain(); } finally { JSON.stringify = stringify; l.online = true; }
+  assert.equal(l.record().queue.length, 2); assert.ok(tried <= 3, `${tried} rewrites: what cannot fit any more is not tried`);
+  assert.equal(c.stuckCaptures().length, 4);
 });
 
 test('with TASK-115: at every storage write on a full device, both tabs are told about every waiting change, also when the record was idle before', async () => {

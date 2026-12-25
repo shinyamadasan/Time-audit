@@ -24,8 +24,9 @@ function browser() {
     const coordinator = AccountingCommand.createCoordinator({ storage, identity: () => identity.uid && { ...identity }, lock: async (_, work) => work(),
       transport: {}, randomId: () => `idle_test_${String(++sequence).padStart(5, '0')}`, same: TimeAckCore.same, prepare: () => ({ status: 'wait' }), project: () => null, reconcile: () => null, apply: () => {} });
     const app = { _accountingCoordinator: coordinator, accountingIdentity: () => identity.uid && { ...identity }, AccountingCommand, cloneUndoValue: structuredClone,
-      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTaskPlanItemId: null };
-    const source = slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
+      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTask: null, currentTaskPlanItemId: null,
+      roomCode: `uid_${uid}`, _shownTimer: null, queueMicrotask: work => work() }; // every question here is a drawing of its own
+    const source = slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('shownTimer') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
     const run = src => new Function('app', `with (app) { ${src}; return { view: ordinaryProvisionalState, row: timerRunsForPlanItem, item: typeof runningPlanItemId === 'function' ? runningPlanItemId : null }; }`)(app);
     const now = run(source);
     // The same function, but the record is parsed on every question.
@@ -178,7 +179,7 @@ test('2,000 random changes by two tabs, reloads, switches, damage and full stora
   assert.ok(Object.values(seen).every(n => n > 300), JSON.stringify(seen));
 });
 
-test('Focus, Away, Break and a running timer give every row the same answer as before', () => {
+test('Focus, Away, Break, a running timer and a waiting Start or Stop: which row shows Stop', () => {
   const pc = browser(), tab = pc.tab(), slot = recordSlot('uid_alice');
   for (const text of [record('alice'), record('alice', [start('alice')]), record('alice', [start('alice', { item: null })]), '{']) for (let bits = 0; bits < 16; bits++) for (const current of ['plan-item-1', 'plan-item-2', null, undefined]) {
     pc.values.set(slot, text);
@@ -187,8 +188,10 @@ test('Focus, Away, Break and a running timer give every row the same answer as b
     for (const id of ['plan-item-1', 'plan-item-2', null, undefined, '']) {
       const before = (() => {
         if (!id || state.focusModeOn || state.awayActive || state.breakActive) return false;
-        if (state.running) return current === id;
-        try { const frame = tab.always()?.frame; return !!frame?.running && frame.currentTaskPlanItemId === id; } catch { return false; }
+        // TASK-120 (120-6): what waits here (a Stop, or a Stop and the next Start) counts before the confirmed session, for days if need be.
+        let frame = null; try { frame = tab.always()?.frame; } catch { /* unreadable: the confirmed session counts */ }
+        if (frame) return !!frame.running && frame.currentTaskPlanItemId === id;
+        return state.running && current === id;
       })();
       assert.equal(tab.row(id), before, JSON.stringify({ state, id }));
     }

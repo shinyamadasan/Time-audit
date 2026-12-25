@@ -132,6 +132,32 @@ test('a leftover slot of the same command beside its record is left alone, so re
   assert.deepEqual(l.intake(), []);
 });
 
+test('slot: another tab takes the first download over while its copy is being archived: its slot is not written again', async () => {
+  const l = lab(), at = await places.slot(l), before = at(), slot = `${INTAKE}:${OWNER}:${before.id}`, written = [];
+  l.retained = record => { l.values.delete(slot); l.values.set(`${BASE}:${OWNER}`, JSON.stringify({ v: 1, owner: OWNER, generation: 0, queue: [before], history: [], committed: null })); return structuredClone(record); };
+  l.fail = key => { written.push(key); };
+  await l.now().makeRoom(90_000);
+  assert.equal(written.includes(slot), false); assert.deepEqual(l.intake(), []);
+});
+
+test('history: a change of another tab arrives while the copy is being archived: the record stays as that tab wrote it', async () => {
+  const l = lab(), at = await places.history(l), op = at(); let theirs;
+  l.retained = record => { // that change still builds on the first download
+    const state = l.record(); state.queue.push({ ...op, id: 'command_other', input: { name: 'save-entry', id: 7, text: 't' }, phase: 'captured', dependsOn: op.id });
+    for (const field of ['proposal', 'authority', 'settledWrites', 'appliedGeneration', 'evidence']) delete state.queue[0][field];
+    theirs = JSON.stringify(state); l.values.set(`${BASE}:${OWNER}`, theirs); return structuredClone(record);
+  };
+  await l.now().makeRoom(16_000);
+  assert.ok(theirs); assert.equal(l.values.get(`${BASE}:${OWNER}`), theirs);
+});
+
+test('a write that makes the record smaller is never refused, although the device stays under its line', async () => {
+  const l = lab(), at = await places.history(l), c = l.now({ room: { ...ROOM, keep: 45_000, low: 60_000 } });
+  l.values.set('ta3-accounting-room-v1', '45000');
+  assert.equal(await c.makeRoom(1_000), false); // some 30,000 characters are given back; the line is at 45,000
+  assert.equal(at().input.compacted, 1);
+});
+
 test('an account switch while the copy is being archived changes nothing', async () => {
   const l = lab(), at = await places.history(l), before = JSON.stringify(at());
   l.retained = record => { l.identity = { owner: 'uid_bob', uid: 'bob', device: 'd1', generation: 2 }; return structuredClone(record); };
