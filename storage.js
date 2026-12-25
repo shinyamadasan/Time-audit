@@ -1077,6 +1077,7 @@ let _templatesEmptied = { at: 0, sent: true }; // the last list whose last block
 const _templatesKnownBy = {}; // one for each account that was signed in since the start
 let _templatesKnown = { upTo: 0, also: new Set() }; // the versions of the list (their times) that this device had or heard; upTo: before the server is heard, all up to the stored one
 const templatesKnown = stamp => stamp <= _templatesKnown.upTo || _templatesKnown.also.has(stamp);
+let _templatesHeard = null; // the newest second copy of the list that arrived. Its time is read after it; if another list arrived meanwhile, that time is not this list's
 /** Call after every change to the day templates made here. Later than the version it replaces, whatever this device's clock says. */
 function templatesChanged() {
   settings._templatesSavedAt = Math.max(Date.now(), templateSyncStamp(settings) + 1);
@@ -1826,8 +1827,9 @@ function startSync() {
 
   fbDb.ref(`rooms/${roomCode}/templates`).on('value', snap => {
     if (!isCurrentSync()) return;
+    _templatesHeard = snap;
     fbDb.ref(`rooms/${syncRoom}/templatesSavedAt`).once('value').then(stampSnap => {
-      if (!isCurrentSync()) return;
+      if (!isCurrentSync() || _templatesHeard !== snap) return;
       const changed = applyRemoteTemplates(snap.val(), stampSnap.val());
       if (changed) {
         _todayRenderKey = '__FORCE__';
@@ -2014,6 +2016,7 @@ async function forceSyncNow() {
   const btn = document.getElementById('sync-now-btn');
   if (btn) btn.disabled = true;
   updateSyncPill('syncing', 'syncing...');
+  const heard = _templatesHeard;
   try {
     const [confirmed, settingsSnap, templatesSnap, stampSnap] = await Promise.all([
       syncAccountingCompatibility('forceSyncNow'), ref.child('settings').once('value'),
@@ -2021,7 +2024,7 @@ async function forceSyncNow() {
     ]);
     if (!current()) return false;
     const settingsChanged = applyRemoteSettings(settingsSnap.val());
-    const templatesChanged = applyRemoteTemplates(templatesSnap.val(), stampSnap.val());
+    const templatesChanged = _templatesHeard === heard && applyRemoteTemplates(templatesSnap.val(), stampSnap.val());
     const sent = await Promise.all([syncSettings(), syncTemplates()]);
     if (!current()) return false;
     if (settingsChanged || templatesChanged) { persist(); scheduleRenderToday(); renderSettings(); }

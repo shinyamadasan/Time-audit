@@ -942,6 +942,55 @@ test('a change on a device whose clock is behind the list it changes holds: dele
   });
 });
 
+/** From now on every read of the time of the second copy waits on this device until answer(n): the n-th of them. */
+const holdTimes = device => device.page.evaluate(() => { window.__times = []; const real = fbDb.ref.bind(fbDb); fbDb.ref = path => { const ref = real(path);
+  if (String(path).endsWith('/templatesSavedAt')) { const once = ref.once.bind(ref); ref.once = (...args) => new Promise(go => { __times.push(go); }).then(() => once(...args)); }
+  return ref; }; const child = fbRoomRef.child.bind(fbRoomRef); fbRoomRef.child = path => (path === 'templatesSavedAt' ? fbDb.ref(`rooms/${roomCode}/templatesSavedAt`) : child(path)); });
+const heldTimes = device => device.page.evaluate(() => __times.length), answer = async (device, n) => { await device.page.evaluate(n => __times[n](), n); await device.page.waitForTimeout(300); };
+
+for (const [order, first] of [['the answers in order', 0], ['the later answer first', 1]]) test(`two lists arrive before the time of the first is read, ${order}: the older list is not taken with the time of the newer one, and the next block added keeps all`, async ({browser}) => {
+  const stored = await twoCopies(ONE), a = await open(browser, {stored}), b = await open(browser, {stored}), c = await open(browser, {stored});
+  try {
+    await holdTimes(a);
+    await addBlock(c, 'c'); await expect.poll(() => heldTimes(a)).toBe(1);
+    await expect.poll(() => left(c, b)).toEqual(Array(4).fill(['t1 08:00', 'c 08:00']));
+    await addBlock(b, 'b'); await expect.poll(() => heldTimes(a)).toBe(2);
+    const want = ['t1 08:00', 'c 08:00', 'b 08:00'];
+    await answer(a, first); expect(blocks(await a.get(() => settings.templates))).toEqual(want);
+    await answer(a, 1 - first); expect(await left(a, b, c)).toEqual(Array(5).fill(want));
+    await addBlock(a, 'a');
+    await expect.poll(() => left(a, b, c)).toEqual(Array(5).fill([...want, 'a 08:00']));
+  } finally { await a.close(); await b.close(); await c.close(); }
+});
+
+test('another device adds a block while "Sync now" waits for the time of the list: the block stays on all devices', async ({browser}) => {
+  const stored = await twoCopies(ONE), a = await open(browser, {stored}), b = await open(browser, {stored});
+  try {
+    await holdTimes(a);
+    await a.page.evaluate(() => { window.__sync = forceSyncNow(); }); await expect.poll(() => heldTimes(a)).toBe(1);
+    await addBlock(b, 'b'); await expect.poll(() => heldTimes(a)).toBe(2);
+    await answer(a, 0); await a.page.evaluate(() => __sync); await answer(a, 1);
+    for (let n = 2; n < await heldTimes(a); n++) await answer(a, n);
+    await a.page.waitForTimeout(500);
+    expect(await left(a, b)).toEqual(Array(4).fill(['t1 08:00', 'b 08:00']));
+  } finally { await a.close(); await b.close(); }
+});
+
+test('two devices change the list with the very same time, online and one of them offline: all end with the list the server got last', async ({browser}) => {
+  for (const offline of [false, true]) await test.step(offline ? 'one offline' : 'both online', async () => {
+    const stored = await twoCopies(ONE), devices = await Promise.all([0, 1, 2].map(() => open(browser, {stored}))), [a, b, c] = devices, at = Date.now() + 5000;
+    const add = (device, id) => device.page.evaluate(([id, at]) => { settings.templates = [...settings.templates, {...settings.templates[0], id}]; settings._templatesSavedAt = at; persist(); syncTemplates(); }, [id, at]);
+    try {
+      if (offline) await b.offline();
+      await Promise.all([add(a, 'a'), add(b, 'b')]);
+      if (offline) { await expect.poll(async () => blocks(await c.get(() => settings.templates))).toEqual(['t1 08:00', 'a 08:00']); await b.online(); }
+      await a.page.waitForTimeout(1500);
+      const got = blocks((await server()).templates); if (offline) expect(got).toEqual(['t1 08:00', 'b 08:00']);
+      expect(await left(...devices)).toEqual(Array(5).fill(got));
+    } finally { for (const device of devices) await device.close(); }
+  });
+});
+
 test('one block was deleted without a connection and the app closed; started again, the last one is deleted before the server is heard: nothing comes back', async ({browser}) => {
   await twoCopies([...ONE, template('t2', 'Choir', {startTime: '09:00'})]);
   const a = await open(browser, {stored: {_savedAt: T, _templatesSavedAt: T + 1000, templates: ONE}, slow: true});

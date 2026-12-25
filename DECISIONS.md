@@ -2314,6 +2314,8 @@ the partner's update. Such devices drifted apart for weeks: each holds changes, 
      Every change made here gets a time later than the version it replaces (`templatesChanged()`), whatever the device's clock says: so a device that heard a list and then changes it always comes after it.
      An empty list normally never wins, because it can be a missing copy. One whose last block was deleted by hand (`_templatesEmptied`) wins until the server has it, and only against versions this device had or heard (`_templatesKnown`,
      in memory, for each account). It also holds against a list with the same time: the time is read after the list, so an old list can come with the time of the empty one that replaced it. Any other empty list still takes the blocks.
+     The second copy of the list and its time are two places in the database and are read one after the other. So a list counts only if no other list arrived before its time was read (`_templatesHeard`); the later list then brings its own time. With really equal times
+     the list the server got last holds on all devices.
      A list it has never seen is kept, whatever its time: a block too many can be deleted again, a lost one is lost.
 
 **The first start after the update, for devices that drifted apart.** In any order: sharing is OFF if any of them says OFF; reminder times, goals and the like come from the device that changed them last; presets, budgets and hidden
@@ -2340,7 +2342,8 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 12. A publish to the partner that was sent, but not answered when the connection broke, is sent again by Firebase: after an OFF the partner can have the list for 11 to 65 ms. Older than this task.
 13. The day templates of two devices changed at the same moment, or while one is offline: without a waiting settings write the last sender wins, as before the task; a block added on the other device can then be lost,
     when it was added before the deletion, or when that device's clock is behind.
-    A block deleted and another one added on two devices in the same millisecond: one device can keep the list while the other and the server are empty, until the next change.
+    With a waiting settings write it is the other way round: a deletion is undone when another device changed the list and this device had not heard of it. The deleted block comes back together with the new one ("a block too many can be deleted again").
+    A block deleted and another one added on two devices in the same millisecond, also when both are online: one device can keep the list while the other and the server are empty, until the next change.
 14. A lost OFF is not said to a person who had no partner, started the app again and only then links one. The card and the tick show ON.
 15. Messages use 12 px and do not grow with larger text, like all messages of the app.
 

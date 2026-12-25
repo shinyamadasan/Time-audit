@@ -8456,3 +8456,13 @@ token unchanged (never shipped). Rules, functions, extension, entries and timer 
 A normal merge of origin/main after the fixes above (last own commit afffd44). Conflicts: version tokens in index.html, the token test, count and pins in ci.yml, and this log, REVIEW.md and TEST_REPORT.md, where both sides are kept, those of main first.
 token: one new token for everything, `20261225-morning-privacy`. `20261225-task116` was shipped and `20261225-privacy` was published on the candidate branch, so both are retired. partner-view.css keeps the common token (TASK-118).
 count: 905 mandatory, 1,621 wider (1,502 + 53 of TASK-116 + 66 of this release). Pins recomputed, www/ written from the merged files. No code of either side was changed.
+
+## Privacy release, fix after the third recheck of 4f0118e · 2026-12-25 (built by Claude, the builder)
+base: 4f0118e with the recheck aaccceef (CHANGES REQUIRED). Its section in REVIEW.md is unchanged. Decision 82: point 3 and known limit 13 (the two nits).
+the fault: with three devices open, one could keep an old list of day templates with the time of the newer one, and its next change deleted the newer block everywhere.
+cause, traced: the second copy of the list arrives, and its time is read after that. The device hears the old list and at once sends its own newer one again. Both reads of the time then answer with the newer time, and the answer for the old list can be the last one.
+fix, storage.js: the listener notes the newest list that arrived (`_templatesHeard`). When the time comes and another list has arrived meanwhile, the pair is dropped; the later list brings its own. `forceSyncNow()` ("Sync now") read the two apart in the same way and
+  could delete another device's new block; it has the same check. The settings copy holds list and time in one place and needs none. No other value of the app is read apart from its time.
+  Not `>=` in `applyRemoteTemplates()`: it covers the symptom, but with really equal times every device would keep its own list. `>` lets the list the server got last hold on all.
+tests: 4 more cases in tests/settings-sync.spec.js. Nothing weakened.
+files: storage.js, www/storage.js, tests/settings-sync.spec.js, ci.yml (count, pins), DECISIONS.md, CODEMAP.md. Token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,625 wider (1,621 + 4).
