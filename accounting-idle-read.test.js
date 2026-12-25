@@ -24,9 +24,12 @@ function browser() {
     const coordinator = AccountingCommand.createCoordinator({ storage, identity: () => identity.uid && { ...identity }, lock: async (_, work) => work(),
       transport: {}, randomId: () => `idle_test_${String(++sequence).padStart(5, '0')}`, same: TimeAckCore.same, prepare: () => ({ status: 'wait' }), project: () => null, reconcile: () => null, apply: () => {} });
     const app = { _accountingCoordinator: coordinator, accountingIdentity: () => identity.uid && { ...identity }, AccountingCommand, cloneUndoValue: structuredClone,
-      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTask: null, currentTaskPlanItemId: null,
+      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTask: null, currentTaskPlanItemId: null, settings: { intervalMin: 30 },
       roomCode: `uid_${uid}`, _shownTimer: null, queueMicrotask: work => work() }; // every question here is a drawing of its own
-    const source = slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('shownTimer') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
+    // TASK-120 round 4: what an end or a log by hand leaves is part of the answer, with its own three lists of names.
+    const names = html.match(/\nconst WAITING_ENDS = [\s\S]*?\nconst WAITING_FOCUS = .*/)[0];
+    const source = names + slice('accountingFollowable') + slice('draftBreakResumed') + slice('accountingLeftBehind') + slice('accountingWaitingBefore')
+      + slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('shownTimer') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
     const run = src => new Function('app', `with (app) { ${src}; return { view: ordinaryProvisionalState, row: timerRunsForPlanItem, item: typeof runningPlanItemId === 'function' ? runningPlanItemId : null }; }`)(app);
     const now = run(source);
     // The same function, but the record is parsed on every question.
@@ -187,10 +190,11 @@ test('Focus, Away, Break, a running timer and a waiting Start or Stop: which row
     Object.assign(tab.app, state);
     for (const id of ['plan-item-1', 'plan-item-2', null, undefined, '']) {
       const before = (() => {
-        if (!id || state.focusModeOn || state.awayActive || state.breakActive) return false;
+        if (!id || state.focusModeOn) return false;
         // TASK-120 (120-6): what waits here (a Stop, or a Stop and the next Start) counts before the confirmed session, for days if need be.
         let frame = null; try { frame = tab.always()?.frame; } catch { /* unreadable: the confirmed session counts */ }
         if (frame) return !!frame.running && frame.currentTaskPlanItemId === id;
+        if (state.awayActive || state.breakActive) return false; // round 4: confirmed as on, but over here once its end, or the next Start, waits
         return state.running && current === id;
       })();
       assert.equal(tab.row(id), before, JSON.stringify({ state, id }));

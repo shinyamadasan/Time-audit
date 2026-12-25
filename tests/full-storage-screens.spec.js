@@ -139,7 +139,7 @@ for (const how of ['full', 'offline']) for (const [answer, minutes] of [['accide
 test('Focus from a running session: near the line either both steps are done, or nothing is changed', async ({ context }) => {
   test.setTimeout(170_000);
   const d = await device(context, 'two_steps', { count: 300 }), { page } = d, seen = [];
-  for (const over of [17_000, 22_000, 28_000, 34_000]) {
+  for (const over of [17_000, 34_000, 46_000, 52_000]) { // three changes: the session's end, Focus, and the end of Focus
     await act(page, () => { _startTimer('Session'); }); await advance(page, 10); await nearLine(page, over);
     const sent = (await serverSince(d.world, d.uid)).length;
     const started = await act(page, () => enterFocusMode({ task: 'Focus session', workMinutes: 25, autoStart: true }));
@@ -154,13 +154,29 @@ test('Focus from a running session: near the line either both steps are done, or
     await advance(page, 5); await reload(d);
     expect(await waiting(page)).toEqual({ stored: [], page: [] });
   }
-  expect(seen).toEqual([[17_000, false], [22_000, false], [28_000, false], [34_000, true]]);
+  expect(seen).toEqual([[17_000, false], [34_000, false], [46_000, false], [52_000, true]]);
 });
 
-test('Focus from a break near the line: the break ends and is kept, and the message says so', async ({ context }) => {
+test('Focus from a break near the line: without room for its end too nothing is changed', async ({ context }) => {
+  test.setTimeout(90_000);
+  const d = await device(context, 'two_break_no'), { page } = d;
+  await act(page, async () => { await _startTimer('Work'); await startBreak(30); }); await advance(page, 7);
+  for (const over of [17_000, 34_000, 46_000]) {
+    await nearLine(page, over);
+    expect(await act(page, () => enterFocusMode({ task: 'Focus session', workMinutes: 25, autoStart: true }))).toBe(false);
+    expect(await page.evaluate(() => [breakActive, pomodoroPhase])).toEqual([true, 'idle']);
+    await expect(page.locator('#toast')).toContainText('Your break is still running.');
+  }
+  await back(d);
+  expect((await serverSince(d.world, d.uid)).filter(entry => entry[2] === 7)).toHaveLength(0);
+});
+
+test('Focus from a break, when another tab takes the room in the middle: the break ends and is kept, and the message says so', async ({ context }) => {
   test.setTimeout(90_000);
   const d = await device(context, 'two_break'), { page } = d;
-  await act(page, async () => { await _startTimer('Work'); await startBreak(30); }); await advance(page, 7); await nearLine(page, 17_000);
+  await act(page, async () => { await _startTimer('Work'); await startBreak(30); }); await advance(page, 7); await nearLine(page, 52_000);
+  await page.evaluate(() => { const real = stageAccountingChange; stageAccountingChange = async (name, ...rest) => { const done = await real(name, ...rest);
+    if (name === 'enter-focus') localStorage.setItem('zz-filler', localStorage.getItem('zz-filler') + 'x'.repeat(40_000)); return done; }; });
   const started = await act(page, () => enterFocusMode({ task: 'Focus session', workMinutes: 25, autoStart: true }));
   expect(started).toBe(false);
   expect(await page.evaluate(() => breakActive)).toBe(false);

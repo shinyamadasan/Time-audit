@@ -270,7 +270,9 @@
       if (EDIT_REASONS.has(reason) && !isTimerCommand(op)) return held('edit-source-changed', 'U', op);
       // Any other staged timer change (switch, Away, Break, reset) planned on a stale timer, or whose own entry path
       // changed on the server: no automatic rule in M2. Held, never a blocking conflict with "Keep server version".
-      if ((STALE_REASONS.has(reason) || SERVER_SOURCE(reason)) && op.input.timer && !isFocus(op)) {
+      // The end of an Away names no timer, but another device can have ended that Away too (TASK-120 round 4): what was pressed
+      // after it here waits behind it, so it may not block either.
+      if ((STALE_REASONS.has(reason) || SERVER_SOURCE(reason)) && (op.input.timer || op.input.name === 'end-away') && !isFocus(op)) {
         const land = landing(op, raw, same);
         if (land.landed === true) return verdict('applied', 'operation-on-server', land.proof, { serverTimer: summarize(raw?.timer) });
         return held('timer-command-stale', land.proof, op, { serverTimer: summarize(raw?.timer), span: entrySpan() });

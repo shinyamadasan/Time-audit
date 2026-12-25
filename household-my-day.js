@@ -129,7 +129,8 @@
     const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
       : mode === 'away' ? byId('hero-away-label')?.textContent || 'Away' : mode === 'break' ? 'Break'
       : waiting && timer.task || byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
-    const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
+    const state = mode === 'remote' ? 'Running on another device' : mode !== 'work' && timer.endHeld ? `${timer.endHeld} is not saved yet · keep this page open`
+      : mode === 'focus' ? 'Focus session'
       : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
       : timer.stopHeld ? 'Stop not saved yet · keep this page open' : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
     // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.

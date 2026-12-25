@@ -80,7 +80,7 @@ async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = fal
     },
     ordinaryCaptureAllowed: () => settled, timeAckOpenOperation: noop, accountingHeld: noop,
     accountingCoordinator: () => coordinator, accountingIdentity: () => identity,
-    ordinaryProvisionalState: noop, captureAccountingFrame: () => ({ ...frame }), cloneUndoValue: structuredClone,
+    ordinaryProvisionalState: noop, accountingWaitingBefore: noop, captureAccountingFrame: () => ({ ...frame }), cloneUndoValue: structuredClone,
     TimeAckCore: { same: (a, b) => isDeepStrictEqual(structuredClone(a), structuredClone(b)) },
     timeAckBlocks: noop, entries, focusRedemptions: [], _accountingRawEntries: {}, _accountingRawTimer: null,
     document: { getElementById: () => ({ value: '30' }) }, canonicalizeActivityInput: x => x,
