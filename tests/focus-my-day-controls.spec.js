@@ -13,6 +13,9 @@ import { holdEvaluates } from './accounting-retained-action.js';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UID = 'learner', ROOM = `uid_${UID}`, DAY = 86400000;
+/** When every test starts, on the page's clock. A run started late in the evening passes midnight when the clock moves to its end, and My Day
+ *  then shows the new day, without the task of the run (TASK-122). */
+const NOON = Date.parse('2026-12-10T12:00:00Z');
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
 const PC = { name: 'PC', size: { width: 1280, height: 900 } }, PHONE = { name: 'phone', size: { width: 360, height: 740 } };
 let server, appUrl;
@@ -44,8 +47,8 @@ function learningPlan() {
 const prepared = (id, age, changes = {}) => ({ id, learningPlanId: 'plan', stepId: 'step-1', objectives: ['Write a tool definition a model can call'],
   prerequisites: ['An API key'], tools: ['Editor'], exercises: ['Define a weather tool', 'Call it with a wrong city and read the error'], verification: ['The model calls the tool with the right arguments'],
   recall: ['Why does the description matter?'], expectedOutcome: 'A working tool with a clear description', timebox: { learn: 20, do: 25, verify: 10, teach: 5 },
-  materials: [{ title: 'Tool use guide', url: 'https://example.org/tools', kind: 'doc', access: 'open', reachable: true, checkedAt: Date.now() - age * DAY },
-    { title: 'Course video', url: 'https://example.org/course', kind: 'video', access: 'login', reachable: true, checkedAt: Date.now() },
+  materials: [{ title: 'Tool use guide', url: 'https://example.org/tools', kind: 'doc', access: 'open', reachable: true, checkedAt: NOON - age * DAY },
+    { title: 'Course video', url: 'https://example.org/course', kind: 'video', access: 'login', reachable: true, checkedAt: NOON },
     { title: 'Printed notes, page 12', url: '', kind: 'doc', access: 'offline', reachable: false }], ...changes });
 
 async function openApp(page, { sessions = [], size = PC.size } = {}) {
@@ -53,6 +56,11 @@ async function openApp(page, { sessions = [], size = PC.size } = {}) {
   page.on('dialog', dialog => dialog.accept());
   await page.route('https://**/*', route => route.abort());
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  // The page's clock runs on from noon at its normal speed, also over a reload; page.clock takes over where a test moves it.
+  await page.addInitScript(skew => {
+    const Real = Date;
+    window.Date = class Date extends Real { constructor(...args) { super(...(args.length ? args : [Real.now() + skew])); } static now() { return Real.now() + skew; } };
+  }, NOON - Date.now());
   await page.addInitScript(({ room, seed }) => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     if (localStorage.getItem('__l3-seeded')) return;
