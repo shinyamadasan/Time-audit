@@ -196,3 +196,14 @@ test('many waiting presses cost one look each, not one rewrite of the record eac
   try { await c.drain(); } finally { JSON.stringify = stringify; }
   assert.ok(records <= 4, `${records} rewrites`);
 });
+
+test('a key of another feature that cannot be read never stops the accounting record', async () => {
+  const l = lab(), c = l.create((() => { const values = l.values;
+    return { storage: { get length() { return values.size; }, key: i => [...values.keys()][i], removeItem: k => { values.delete(k); },
+      setItem: (k, v) => { values.set(k, String(v)); },
+      getItem: k => { if (k === 'ta3-broken') throw Error('injected'); return values.get(k) ?? null; } } }; })());
+  l.values.set('ta3-broken', 'x'.repeat(100));
+  assert.equal((await l.press(c, 1)).status, 'drained');
+  assert.deepEqual(ids(l), ['e_1']);
+  assert.ok(Number.isFinite(c.recordRoom()));
+});

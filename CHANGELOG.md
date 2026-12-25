@@ -8251,7 +8251,9 @@ count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deploye
 
 ## TASK-120 · 2026-12-25 · A full device never loses a press, and a new device loads a large history (built by Claude)
 branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits: 0d69834 (part 1), 18e27bb (part 2), 9403b3a (part 3). Parts 2 and 3 can each be
-  reverted alone; part 1 after both.
+  reverted alone; part 1 after both, together with the fix below.
+found by the first CI run (51708544737): the count of used characters read every key, so one key of any feature that cannot be read stopped every accounting write. Such a key now
+  counts by its name only. Its unit test failed before the fix, and learning-finish.spec.js:397, which had failed for this reason, passes.
 changed:
   - accounting-command.js, storage.js, index.html (part 1): the accounting record leaves the last 200,000 characters of storage to presses. A device already past that
     line keeps half of what it has left. The spare entry cache is removed before anything waits. Check-in pings, live PC time, scheduled blocks and phone usage stand back

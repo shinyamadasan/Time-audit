@@ -6812,10 +6812,11 @@ untested: a real phone, the Android app, a screen reader, other browsers, real a
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/
 
 ## TASK-120 · 2026-12-25 (tested by Claude, the builder)
-hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
-local: npm test chain 117 commands, 3,194 tests, 3,193 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+hosted: first run 51708544737 on a48f210: 12 of 16 jobs passed; two browser shards, and the two jobs that sum them up, failed on two cases outside the baseline. learning-finish.spec.js:397 was a real fault of this task, fixed (CHANGELOG).
+  brain-dump-organised.spec.js:634 is the unreliable test of TASK-122, not changed here. The final run is in the evidence folder (CI.txt), because it is on this commit.
+local: npm test chain 117 commands, 3,195 tests, 3,194 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
 failing first: on 4e8662b the third press of "an almost full device" was gone after a reload; all five first cases of full-storage-history.spec.js failed (one because of its own fixture, corrected).
-new unit tests, coordinator with a storage that really refuses: accounting-room.test.js 12, accounting-first-download.test.js 12 (stopped at every write, no archive, another copy read back, account switch).
+new unit tests, coordinator with a storage that really refuses: accounting-room.test.js 13, accounting-first-download.test.js 12 (stopped at every write, no archive, another copy read back, account switch).
 new browser cases, real app, Firebase emulator, Chromium's real limit: full-storage 10, full-storage-history 8, full-storage-message 7.
   80 sessions at 4,190 entries: run once at the real size (15 minutes, 80 of 80 on the server, exact, nothing waiting). The routine case gives a small history the same free room, because a
   session takes some eight seconds at that size. FULL_STORAGE=1 runs the real one.

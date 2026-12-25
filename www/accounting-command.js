@@ -122,7 +122,9 @@
     for (let i = 0, n = storage.length; i < n; i++) {
       const slot = storage.key(i);
       if (slot == null) continue;
-      const size = slot.length + (storage.getItem(slot)?.length || 0);
+      let size = slot.length;
+      // Counting must never be the reason that a write fails: a key that cannot be read counts by its name.
+      try { size += storage.getItem(slot)?.length || 0; } catch { /* its owner reports it */ }
       if (slot.startsWith(`${INTAKE}:`)) presses += size; else used += size;
     }
     return { used, presses };
