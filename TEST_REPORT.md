@@ -6623,3 +6623,33 @@ two devices with the real Firebase SDK, the real rules and the emulator (the rev
   see DECISIONS #78 limit 7.
 untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/round3/
+
+## TASK-122 · 2026-12-25 · Three tests that failed now and then (tested by Claude, the builder)
+hosted: the CI run of the branch head (not written here, because the run is on this commit).
+how the conditions were forced, from outside the specs (force.cjs in the evidence folder): the clock of Node and the browser moved to a time near midnight UTC; frames that reach
+  the page 300 ms late; a background save that starts right after one of the first six frames painted since the keyboard landed on "Do".
+before (specs of b9aba54) and after, same condition:
+| test | condition | before | after |
+|---|---|---|---|
+| reflection sheet, keyboard and mouse | 23:40 UTC | 6 of 6 failed | 40 of 40 passed (20 each) |
+| Brain Dump day picker after midnight | frames 300 ms late | 6 of 6 failed (2 of 5 in an earlier run) | 20 of 20 passed |
+| keyboard position, PC, 100% text | a save starts on "Do" | 9 of 40 failed, "Do25 min" covered as in CI | 60 of 60 passed (the last 20 on the final file) |
+| Resume after an Exit (PC, phone), refused start | 23:50 UTC | 6 of 6 failed | 60 of 60 passed (20 each) |
+| four "status notice taller" cases | the app's own save confirmed late | 10 of 80 failed | 80 of 80 passed |
+  Slowed CPU alone did not reproduce the keyboard failure (6 times slower only reached the 30 s limit), so the save was timed instead.
+still catches the fault it was written for (throwaway copies, app code broken on purpose):
+  - reflection sheet: no scroll to the button: keyboard case fails; focus that scrolls: mouse case fails; no focus at all: both fail.
+  - Brain Dump: no check of the day on the press, or an open picker that does not follow the day: fails each time.
+  - keyboard position: without the scroll margin for the bar and the notice all four cases fail (PC, phone, 100%, 200%). Without the move away from a growing notice both
+    "moves clear" cases fail, and so does the CI case when a save is forced (1 of 5). Moving the page after a tap: both "tapped heading" cases fail.
+  - Resume button never offered, Work length not given back: the matching cases fail.
+other specs that move the clock, run near midnight UTC on the old code: learning-finish, learning-sync, focus-reload-recovery, daily-routines-ui, intelligence and partner-view fail only in tests that
+  scripts/ci-known-failures.json already lists. Sixteen more browser specs that use the real time, at 23:50 UTC: the same. The rest set their own date or time. Not run:
+  household-my-day.spec.js, which moves the clock from the real time and needs the Meal Prep emulators; it is not part of CI.
+full runs: the three spec files 90, 35 and 46 passed, 0 failed. npm test: 3,120 tests, 3,119 passed, 1 skipped, 0 failed.
+App fault found (small, on live main, not fixed here): a real press in Brain Dump can be lost without a word. The double-tap guard ignores a press at the same spot as the last one when
+  the list was redrawn less than 350 ms before, however long ago the last press was and also when nothing under the finger changed. Reproduction: sort one thought, wait 2 s, let another
+  device change a row in another group, press at the same spot within 350 ms. Lost 5 of 5 (pressed 25 to 36 ms after the change); without the change taken 5 of 5. Nothing is
+  stored wrongly; the person has to press again. Script: lost-press-reproduction.spec.js in the evidence folder.
+untested: a real phone, Safari, Firefox; a real wait until midnight UTC (the clock was moved).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task122/

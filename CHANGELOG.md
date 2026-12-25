@@ -8071,3 +8071,20 @@ records: DECISIONS #78 limits 6 (app closed between the two sends) and 7 (a save
 left open: the nits listed in round 2; from the recheck: an equal save time with different text, and "Not saved" also when other typed fields were saved.
 files: index.html, www/index.html, tests/week-names.spec.js, tests/start-saved-text.spec.js, ci.yml (count, pins).
 → TASK-113 `review`; TASK-112 stays `approved`, with the escaped numbers to be looked at in the same recheck.
+
+## TASK-122 · 2026-12-25 · Three tests that failed now and then are reliable (built by Claude)
+base: b9aba54 (live main). Test files and records only; no app code, no new or removed test, so no count or pin changes.
+changed:
+  - tests/focus-my-day-controls.spec.js: every test starts at a fixed noon. Before, a run started after about 23:35 UTC passed midnight when the test moved the clock to its
+    end; My Day then shows the new day, without the task whose button the test looks for. The clock still runs at its normal speed.
+  - tests/learning-my-day-focus.spec.js: the same fixed noon. The same mistake was in three more cases there: "an Exit during the first part offers Resume" (PC and phone) and
+    "a refused start gives the owner's Work length back" (clock behind the last entry). The time test that already pinned noon itself uses this one now.
+  - tests/brain-dump-organised.spec.js: the second day picker is opened by pressing "Pick a day", as a person does. The test opened it from a script, so the last press
+    the double-tap guard knew was the first "Add to plan", at the very same spot. A redraw less than 350 ms before the second press made the guard swallow it.
+  - tests/learning-my-day-focus.spec.js, keyboard position: the test waited until the page had answered the height of the status notice and then measured in a second step. A
+    background save that started between the two made the notice taller before the page's next frame, so the test saw an overlap that was never on the screen. Both are now
+    read in one moment; the last check of the test too. The checks themselves are the same.
+  - tests/learning-my-day-focus.spec.js, the four "status notice taller" cases: they wait until the app's own "Saving…" is gone and keep it away, as focus-my-day-controls
+    already does. The app's line going away just as the line of the test came hid the growth they measure (seen once in a run here).
+app fault found, not fixed: see TEST_REPORT.md "TASK-122".
+→ status `review`; suggested gate `done` (only tests change).
