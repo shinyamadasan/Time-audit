@@ -6385,6 +6385,8 @@ items:
   4. A sending reserve that lets only waiting Starts and Stops through would let a nearly full device send longer (see TASK-120, round 3).
   5. Settings form on a device that is out of date can bring older settings back (live too).
   6. Day templates: the only block, deleted offline, returns if the app is closed before it is sent; a new block of a device with a slow clock can be lost (live too; table in 20261225-release-privacy-r3).
+  7. P2, accounting red zone, own task needed: when a 30-minute check-in comes due while offline, the next Stop is refused and not kept until the app is online.
+     Found by the TASK-121 builder; reported the same on live 6ae42cb in a tab that never closed. The TASK-121 reviewer checks it on both versions.
 
 <!-- Paste new tasks above this line. -->
 
