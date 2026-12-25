@@ -4929,3 +4929,76 @@ A real phone, the Android app itself (live website code stood in for it), Safari
 - As before: turn sharing on and off on the website only, until the Android app has its own update.
 
 Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
+
+## Privacy release, third recheck, with TASK-116 merged — CHANGES REQUIRED, one must-fix (2026-12-25, head 4f0118e)
+Reviewer: a Claude session that built none of this. Scope: 2678410..afffd44 and the merge with live 6ae42cb. Evidence, probes, output, pictures: `D:/ChronaSenseQualificationEvidence/20261225-release-privacy-review/round3/`. Synthetic people, RTDB emulator, real rules, live 6ae42cb beside it.
+
+The four must-fixes of d97c304 are fixed on every path I tried, the privacy core holds and the merge is right. One fault is left, in the day templates. It was already in 2678410 and my last review did not find it.
+
+### Must fix
+1. **Data of another device, worse than live: a device is left with an old list of day templates, and its next change deletes the newer block on all devices** (storage.js:1406, reached from the listener at 1827).
+   - Three open devices, clocks right. C changes the list offline. A or B then changes it online. C comes back. Expected: the later list everywhere.
+     The server ends right. In 17 of 70 rounds on this head, A or B is left with C's older list, although it has the time of the newer one (r2-apart.mjs, r4-next.mjs). At 2678410 7 of 16. **Live: 0 of 76.** With two devices I did not see it (0 of 22).
+   - It says nothing and does not correct itself: 6 s later the same. A restart heals it (r3-after.mjs, 1 of 1). Without a restart the next block added on that device sends the old list with a new time: the newer block is gone on all three devices, in the settings
+     and in the second copy, 2 of 2 (r4.txt).
+   - Cause: `templates` arrives with C's list and its time is read after that. Meanwhile this device sends its own list again, so the time that comes back is its own. `localStamp > incomingStamp` is false for equal times, so the old list is taken. It is must-fix 2 of the
+     last review again, for a list that is not empty. The line is the same on live, but here the device sends its list again later (`syncSettings()`, then `syncTemplates()`), and that fits my measurements; I did not trace the messages one by one.
+   - Fix, tried in a scratch copy: `>=` in place of `>` in `if (localTemplates.length && localStamp > incomingStamp) return false;`. Then 0 of 48. settings-sync.spec.js 51 of 51 and settings-sync.test.js pass; smoke "sync now": 2 of 3, the one that fails is on the known list.
+     It also cures two histories in which live itself drifts apart (705 and 712 below). Add a test with three devices, or one that hands an old list with the time of the newer one to `applyRemoteTemplates`.
+
+### Should fix
+- None.
+
+### Nits
+- Decision 82, limit 13: with a waiting settings write, a deletion is undone when another device changed the list and this device had not heard it (table 41, 125, 209, 293: the deleted block comes back together with the new one; live deletes both). It is the stated rule "a block too many can be deleted again", and it saves
+  the new block. Limit 13 speaks only of the case without a waiting write. One sentence more would make it complete.
+- "Both online, the same moment" (q3): one device kept the list, the other and the server were empty. It is the known case of one millisecond in limit 13; live empties all.
+
+### Checked, and right
+- **Point 1 of d97c304, full device** (q1, n1, n2, both directions): online no message. Offline the message and the card's sentence, both gone with "Saved". Back online before the message is due: never shown. Pressed again while it is on the screen: the old one goes, one for the new press comes.
+  Another device's choice arrives first: it goes, and a lost ON is told. Another message that took its place stays. Refused by the server: said; allowed again: gone. Another account: shown nothing; back again, the choice still arrives.
+  No "Saved" while the server had something else.
+- **Point 2** (q8): empty everywhere in 4 of 4, also after a restart. **Point 3** (q3): the new block is kept with a clock 20 and 120 s behind. **Point 4**: the sentence is right.
+- **The new rule for day templates**
+  - The builder's table: 44 of 294 combinations repeated by me on this head and on live. All 44 give the builder's result on both sides: 24 as live, 20 better, 0 worse.
+  - Not in the table: random histories with three devices, one or two blocks, skip a date, update from an entry, form, restart, another account, clocks off by up to 1 h. 40 on both versions: 34 end as on live (3 of them drift apart on both), 5 better, 1 worse (700, the must-fix).
+    A first run of 16 on an overloaded PC was cut off after 13, 11 of them complete: 7 as live, 2 better, 507 drifts apart on both, 511 here only (not in 4 repeats).
+  - No list wandered: 0 writes at rest in every complete history. Only in memory: which versions are known, and the mark of an emptied list. After a restart an unsent deletion of the last block comes back, as on live (limit 10).
+  - "Add back" uses the same function; it is covered by the builder's spec, not by a probe of mine.
+- **Privacy core**, new seeds, 20,000 histories each, model brought up to the new rule. "Accepted" = the server had that OFF.
+
+| Histories | Last press OFF, ends ON | accepted by the server | without a message | devices differ |
+|---|---|---|---|---|
+| right clocks | 0 of 10,024 | 0 | 0 | 0 |
+| right clocks, cut off | 0 of 9,963 | 0 | 0 | 0 |
+| 2 s off | 0 of 10,036 | 0 | 0 | 0 |
+| 1 h off | 0 of 9,917 | 0 | 0 | 0 |
+| 1 h off, moved, cut off | 95 of 9,993 | 0 | 0 | 0 |
+| 1 h off, with old versions | 393 of 10,038 | 0 | 0 | 3 |
+| full devices | 178 of 9,951 | 0 | 178 (not in the model; the app says it at the press) | 0 |
+
+  95 is known limit 6. With old versions an accepted OFF was undone for a time in 861 histories, known limit 1. The model has no second copy of the templates, so it cannot show the must-fix.
+  Card, new seed: 70 steps, 140 comparisons with what the partner reads, 0 say less, 0 page errors.
+- **Merge**: every code line and test line of 50cf576..6ae42cb is in the merge once; apart from the token index.html differs only in the order of one line. My Day files, my-day-morning.spec.js and docs/RELEASE_20261225d_MORNING.md are the same. One token, 20261225-morning-privacy; the older names stand in comments and in the retired list.
+  Pins recomputed: web 6df2e699, bundle 4cfb0d88, rules 14031b8f, equal to ci.yml. Count 1,621 = 1,502 + 53 + 66. www/ equal. Known-failures list unchanged. No test weakened.
+  Messages together at 390, 320 and 320 with 200% text: "Not saved. You are offline" below and the sharing or full message at the top stand apart, all buttons can be pressed, no sideways scroll (`probes/notice/`).
+- **Rollback** to 6ae42cb and forward: settings kept, sharing stays OFF, goals saved by live arrive, 0 writes in 8 s idle, no page errors. storage.js at 6ae42cb is byte for byte that of 50cf576, so the sentence on the owner's page is true.
+- **Owner's page**: every sentence true and plain. It says nothing about the must-fix, and needs nothing when that is fixed.
+- **Faults planted by me**: 6 of 6 caught (`mut-0.txt` to `mut-3.txt`). In mut-0 the line "SURVIVED" for fault 2 is a run that my own time limit cut off; repeated to the end it is caught.
+- **focus-my-day-controls:350**: the builder says it can fail now and then, on live as well. It passes 10 of 10 here and 10 of 10 on live 6ae42cb, so I did not see it fail on live. But it failed in the builder's CI and once in the evidence of TASK-120, a branch without this release
+  (the field was 13 px under the notice, line 363). So it is an unsteady case that this release does not cause. It is worth a look of its own, not here.
+
+### Tests
+- npm test: 3,210 tests, 3,209 passed, 1 skipped, 0 failed (117 commands). Lint 0 errors. Hosted CI 51832994817: 16 of 16 on this head, as checked by the coordinator; an earlier run on this head, 51826566136, ended red after two attempts; the first had case 350.
+- settings-sync, partner-sharing-text and my-day-morning 119 of 119. Partner specs 52 of 52. household-my-day 21 of 21 (Meal Prep emulators).
+- Planning and plan specs 164 of 164, My Day, routines and Focus 147 of 150, account specs 59 of 98, smoke 51 of 77. All failures are on the known-failures list.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in). Clocks were moved in the page. The PC was very busy; the rate of the must-fix depends on timing.
+
+### For the owner
+- Not ready yet: one small fix in one line of code, a test, new pins, then a short recheck of that point.
+- Sharing itself is safe in this version. The fault is about the list of day templates when three devices or tabs are open.
+- As before: turn sharing on and off on the website only, until the Android app has its own update.
+
+Gate after the fix: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
