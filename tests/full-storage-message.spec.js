@@ -1,7 +1,7 @@
 // TASK-120: a full device says so in one lasting message, in plain words, on any phone and at large text.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { advance, checkNow, fillTo, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { PREVIOUS, advance, checkNow, fillTo, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 let lab;
 test.use({ serviceWorkers: 'block' });
@@ -87,8 +87,9 @@ test('when the kept room is used up too, the message says what only this page ho
   await expect(message(page)).toBeHidden();
   expect(await waiting(page)).toEqual({ stored: [], page: [] });
   await advance(page, 10); await stop(page);
-  const saved = Object.values(await d.world.read(`rooms/uid_${d.uid}/entries`)).map(entry => entry.activity).filter(name => /^Session/.test(name)).sort();
-  expect(saved).toEqual(['Session 1', 'Session 2']);
+  // The last Stop may still be on its way: wait for the server instead of reading it once.
+  await expect.poll(async () => Object.values(await d.world.read(`rooms/uid_${d.uid}/entries`)).map(entry => entry.activity).filter(name => /^Session/.test(name)).sort(),
+    { timeout: 20_000 }).toEqual(['Session 1', 'Session 2']);
   await d.context.close();
 });
 
@@ -132,3 +133,43 @@ test('one early notice when little room is left; OK puts it away, also after a r
   await expect(message(page)).toContainText('almost full');
   await d.context.close();
 });
+
+/** A device on which only `free` characters are left before the app opens for the first time. */
+async function smallDevice(browser, uid, free, { build = null, entries = 1_000 } = {}) {
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  await context.addInitScript(([free, noIndexedDb]) => {
+    if (noIndexedDb) Object.defineProperty(window, 'indexedDB', { value: undefined });
+    if (location.protocol === 'http:' && !localStorage.getItem('zz-filler')) localStorage.setItem('zz-filler', 'f'.repeat(5 * 1024 * 1024 - 9 - free));
+  }, [free, !!build]);
+  const who = { uid }, world = await lab.world(uid, shortEntries(entries)), page = await context.newPage();
+  page.on('dialog', dialog => dialog.accept().catch(() => {}));
+  await lab.prepare(context, world, who); lab.build = build;
+  try { await lab.open(page, who); await settle(page); } finally { lab.build = null; }
+  if (build) { await lab.open(page, who); await settle(page); }
+  return { who, world, page, uid, context };
+}
+for (const [name, build, free] of [['a new device whose history does not fit even once', null, 700_000], ['a device the previous version left stuck, in a browser without IndexedDB', PREVIOUS, 1_150_000]]) {
+  test(`${name}: says that storage is full, how many changes wait and what not to do, also after a reload`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    const d = await smallDevice(browser, `message_first_${build ? 'stuck' : 'new'}`, free, { build }), { page } = d;
+    expect(await page.evaluate(() => accountingHasRoom()), 'the record itself is small').toBe(true);
+    await expect(message(page)).toContainText('Storage on this device is full. Everything you logged here is sent. Time from your other devices may be missing.');
+    await start(page, 'Session 1');
+    await expect(message(page)).toContainText("Storage on this device is full. 1 change is saved here but not sent yet. Don't clear your browser data.");
+    await advance(page, 20); await stop(page);
+    const both = async () => {
+      await expect(message(page)).toContainText("Storage on this device is full. 2 changes are saved here but not sent yet. Don't clear your browser data.");
+      await expect(message(page).getByRole('button')).toHaveText(['Check now', 'Show']); // nothing to discard: it only waits
+      expect(await wholeMessage(page)).toMatchObject({ inside: true, cut: false, button: true, sideways: false });
+    };
+    await both();
+    await lab.open(page, d.who); await settle(page); await both();
+    await picture(page, `first-download-${build ? 'stuck' : 'new'}-320px`);
+    await message(page).getByRole('button', { name: 'Check now' }).tap(); await settle(page); await both();
+    await roomAgain(page);
+    await expect(message(page)).toBeHidden();
+    await expect.poll(async () => Object.values(await d.world.read(`rooms/uid_${d.uid}/entries`)).filter(entry => entry.activity === 'Session 1').length, { timeout: 20_000 }).toBe(1);
+    expect(await waiting(page)).toEqual({ stored: [], page: [] });
+    await d.context.close();
+  });
+}

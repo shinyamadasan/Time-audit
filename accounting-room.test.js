@@ -230,3 +230,15 @@ test('a line below the smallest room, or no number at all, is not taken over: pr
     assert.ok(l.free() >= ROOM.minKeep, `${value}: ${l.free()} free`);
   }
 });
+
+test('a drain says when it ended full, for that account only, and no longer once there is room', async () => {
+  const l = lab({ free: 26_000 }), c = l.create();
+  assert.equal(c.lastDrainFull(), false);
+  let i = 0; while ((await l.press(c, ++i)).status === 'drained' && i < 50);
+  assert.equal(c.lastDrainFull(), true);
+  assert.equal(c.lastDrainFull('uid_bob'), false);
+  const again = l.create(); assert.equal(again.lastDrainFull(), false);
+  await again.drain(); assert.equal(again.lastDrainFull(), true);
+  l.fill(50_000); await c.drain();
+  assert.equal(c.lastDrainFull(), false);
+});

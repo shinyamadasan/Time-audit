@@ -4377,7 +4377,8 @@ function accountingFullState() {
   const coordinator = _accountingCoordinator;
   if (!coordinator || !roomCode) return null;
   try {
-    if (accountingHasRoom() && !coordinator.stuckCaptures().length) return null;
+    // A first download that does not fit leaves a small record with room in it: there only the last drain knows.
+    if (accountingHasRoom() && !coordinator.stuckCaptures().length && !coordinator.lastDrainFull(roomCode)) return null;
     const waiting = [...coordinator.snapshot(roomCode).queue.filter(operation => !accountingHeld(operation)),
       ...coordinator.captures(roomCode).map(item => item.captured).filter(operation => operation.phase !== 'provisional-observation')];
     const changes = list => new Set(list.filter(operation => operation.input.name !== 'hydrate-accounting').map(operation => operation.id)).size;
@@ -5726,7 +5727,7 @@ function renderTimeAckStatus(override = null) {
     try { keepHead = _accountingCoordinator?.snapshot().queue[0]?.id ?? null; } catch { keepHead = null; }
     // A change that only waits for room is not a disagreement with the server: discarding it is not offered.
     let onlyWaits = false;
-    try { onlyWaits = !!full && _accountingCoordinator.snapshot().queue[0]?.phase === 'captured'; } catch { /* as before */ }
+    try { onlyWaits = !!full && (_accountingCoordinator.snapshot().queue[0]?.phase ?? 'captured') === 'captured'; } catch { /* as before */ }
     const keepMode = !onlyWaits && accountingKeepServerOffered();
     keep.onclick = async () => {
       if (keepMode === 'backed-up') {

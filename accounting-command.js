@@ -1359,6 +1359,9 @@
       owner => relieveHistory(owner) > 0,
       () => settleKeptRoom()
     ];
+    // The account whose last drain on this page ended full. A first download too large for this device leaves a small record
+    // with room in it, so only the drain itself knows (TASK-120 round 2).
+    let fullOwner = null;
     function drainOnce(context) {
       return lock(context.owner, async () => {
         const steps = [...relief];
@@ -1370,6 +1373,7 @@
             result = { status: 'storage-full', reason: 'local-storage-full', retained: true, stuck: pruneStuck() };
           }
           const full = result.status === 'storage-full' || result.status === 'capture-unconfirmed' && result.quota === true;
+          if (full) fullOwner = context.owner; else if (fullOwner === context.owner) fullOwner = null;
           if (!full) return result;
           let freed = false;
           while (!freed && steps.length && attached(context)) freed = await steps.shift()(context.owner, context);
@@ -1627,6 +1631,8 @@
       // undefined = not classified in this page yet; null = M2 could not classify it; else the last outcome.
       verdictOf: id => verdicts.has(id) ? verdicts.get(id) : undefined,
       stuckCaptures: () => pruneStuck().map(clone),
+      /** TASK-120: the last drain of this account on this page ended because the device is full. */
+      lastDrainFull: (owner = identity()?.owner) => !!owner && fullOwner === owner,
       /** TASK-120: characters the record may still grow by before its next command waits (null = no line). */
       recordRoom };
   }
