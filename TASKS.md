@@ -6089,7 +6089,7 @@ constraints: red zone (accounting reads, plan sync). Reads and redraws only: no 
   on PC), the storage limit of a new device, offline opening. Gate `approved`, held for the owner.
 
 ### TASK-116 - My Day in the morning: add a task and tick yesterday's tasks without searching
-status: codex
+status: review
 owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
 source: BQ-116 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; details confirmed by the owner 2026-12-25: "yes to all three")
 priority: P2
@@ -6111,26 +6111,27 @@ design brief:
   - A past day opens with its timeline and tasks visible.
   - States: empty, loading (no "0" before the data is there), saving, save failed, offline, long task names, more than 5 tasks. Existing tokens and parts only (DESIGN.md).
 acceptance:
-  - [ ] At 390 x 844 with today empty and with 3 priorities, "+ Add a task for today" is visible or reachable with at most one screen of scrolling; the task is added with
+  - [x] At 390 x 844 with today empty and with 3 priorities, "+ Add a task for today" is visible or reachable with at most one screen of scrolling; the task is added with
         2 taps plus typing. The whole form, with its Add button, is above the bottom bar at 320, 360 and 390 px.
-  - [ ] After Add: "Added to today" with the task's name, focus stays at a sensible place, and a second task can be added right away. A failed or refused add keeps the typed text and says so.
-  - [ ] Yesterday's unticked tasks (all of them, not only priorities) each take one tap to tick from My Day, with no fold to open. Undo works as it does in Unfinished. The count matches the full list.
-  - [ ] Before noon a tick counts for yesterday's plan exactly as now. Streak, percentage and stored records are the same as when the same task is ticked in Unfinished (test compares both).
-  - [ ] A past day shows its timeline without opening a fold. No control there is greyed out without a reason beside it and a way that works.
-  - [ ] Every tool, button and stored text reachable before is still reachable, with the same or fewer taps (list checked in the test). Links and shortcuts that open the tools still work.
-  - [ ] "1 task left", not "1 tasks left". No jargon in new text.
-  - [ ] New and moved controls at least 44 px, text at least 12 px in rem, 4.5:1; keyboard order and screen-reader names; no sideways scroll at 320, 360, 390, 768 and 1280 px, and at
+  - [x] After Add: "Added to today" with the task's name, focus stays at a sensible place, and a second task can be added right away. A failed or refused add keeps the typed text and says so.
+  - [x] Yesterday's unticked tasks (all of them, not only priorities) each take one tap to tick from My Day, with no fold to open. Undo works as it does in Unfinished. The count matches the full list.
+  - [x] Before noon a tick counts for yesterday's plan exactly as now. Streak, percentage and stored records are the same as when the same task is ticked in Unfinished (test compares both).
+  - [x] A past day shows its timeline without opening a fold. No control there is greyed out without a reason beside it and a way that works.
+  - [x] Every tool, button and stored text reachable before is still reachable, with the same or fewer taps (list checked in the test). Links and shortcuts that open the tools still work.
+  - [x] "1 task left", not "1 tasks left". No jargon in new text.
+  - [x] New and moved controls at least 44 px, text at least 12 px in rem, 4.5:1; keyboard order and screen-reader names; no sideways scroll at 320, 360, 390, 768 and 1280 px, and at
         200% text none caused by the new parts (the old causes are in TASK-119).
-  - [ ] No jump of a control under the finger when partner, timer or task data arrives (layout shift while loading not higher than before; measure both).
+  - [x] No jump of a control under the finger when partner, timer or task data arrives (layout shift while loading not higher than before; measure both).
 constraints:
   - Place, look and wording only. No stored data, number, sync, rules or server change. One list of rules for "unfinished": reuse the existing one, do not write a second.
   - Hard Rules 1, 2, 3 (display helpers are read-only copies, gaps start at the work day), 5 (setViewDate writes '__FORCE__') and 8 (timer restored before renderToday) stand.
   - Night shift: "yesterday" and "today" follow the app's own work day and the noon rule, never a new date calculation.
   - Not in this task: Settings, dialogs, Brain Dump, the SOP form and "Intelligence" list (TASK-110). Gate `approved`: held for the owner's merge.
 test steps:
-  - [ ] Test first: add from an empty My Day; tick yesterday's tasks at 08:00 and 13:00 Manila; Undo; past day opens with its timeline; reachability list
-  - [ ] npm test; household-my-day, daily-command-center, planning-continuity, unfinished-ux, partner-plan specs; pins and counts; hosted CI
-  - [ ] Rendered check against the brief at 320, 360, 390, 768, 1280 px and 200% text, before and after; SMOKETEST.md items for My Day
+  - [x] Test first: add from an empty My Day; tick yesterday's tasks at 08:00 and 13:00 Manila; Undo; past day opens with its timeline; reachability list
+  - [x] npm test; household-my-day, daily-command-center, planning-continuity, unfinished-ux, partner-plan specs; pins and counts; hosted CI
+  - [x] Rendered check against the brief at 320, 360, 390, 768, 1280 px and 200% text, before and after; SMOKETEST.md items for My Day
+result: 2026-12-25 (claude): built and measured, see CHANGELOG.md and TEST_REPORT.md "TASK-116" (hosted result: evidence folder CI.txt).
 
 ### TASK-117 - Messages stay long enough to read, and no save passes in silence
 status: todo
