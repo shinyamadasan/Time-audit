@@ -13137,14 +13137,16 @@ function renderSettings() {
   renderPerfDebug();
   renderActivityCleanup();
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const datesWithEntries = [...new Set(entries.filter(e=>!e.deleted).map(e=>getDateInTZ(e.tsStart||e.ts,tz)))].sort().reverse();
+  // One pass (TASK-115): this list is also drawn while Settings is hidden, and a day per entry is the expensive part.
+  const entriesPerDay = new Map();
+  for (const e of entries) if (!e.deleted) { const d = getDateInTZ(e.tsStart||e.ts,tz); entriesPerDay.set(d, (entriesPerDay.get(d) || 0) + 1); }
+  const datesWithEntries = [...entriesPerDay.keys()].sort().reverse();
   const todayKey = toDateKey(new Date());
   const clearSel = document.getElementById('clear-day-select');
   clearSel.innerHTML = datesWithEntries.length
     ? datesWithEntries.map(d => {
         const label = d === todayKey ? 'Today' : new Date(d+'T12:00:00').toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
-        const count = entries.filter(e=>!e.deleted && getDateInTZ(e.tsStart||e.ts,tz)===d).length;
-        return `<option value="${d}">${label} (${count} entries)</option>`;
+        return `<option value="${d}">${label} (${entriesPerDay.get(d)} entries)</option>`;
       }).join('')
     : '<option value="">No entries</option>';
   const pe=document.getElementById('presets-editor');
