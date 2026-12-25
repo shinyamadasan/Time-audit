@@ -6185,6 +6185,8 @@ context (measured on e5b8378; pictures: pair-119.png):
   - Most My Day text is in px, so it does not follow a reader who sets larger text in the browser.
   - Brain Dump, open follow-ups from REVIEW.md "TASK-108 recheck (round 2)", read in the code, not rendered again: focus falls to the page when the other text changes again while focus
     is on "Keep mine" or "Use the other one"; the conflict note pushes the field 134 px down; a focused group heading shows no focus mark; after a click on empty space that heading still swallows `l`.
+  - Brain Dump, found by TASK-122: the double-tap guard (brain-dump-ui.js, near line 502) drops a real press at the spot of the last press when the list was redrawn less than 350 ms earlier,
+    even if that last press was seconds ago. Reproduced 5 of 5 (D:/ChronaSenseQualificationEvidence/20261225-task122/lost-press-reproduction.spec.js). Nothing is stored wrongly; the person must press again.
 design brief: same dialogs, same fields and order. Sentence-case labels, two columns of categories on a phone, DESIGN.md sizes. One main button per dialog.
 acceptance:
   - [ ] In the three dialogs: controls at least 44 px, text at least 12 px in rem, contrast at least 4.5:1, a visible label for each field.
@@ -6192,6 +6194,7 @@ acceptance:
   - [ ] Save and Cancel are reachable with the phone keyboard open at 320, 360 and 390 px. Exactly one category looks selected (Edit once showed two; find out if that is real first).
   - [ ] A review of a past day names that day and uses normal dates.
   - [ ] No sideways scroll and nothing cut off at 320 and 390 px with 200% text in My Day (tools closed and open), the bottom bar and the three dialogs. My Day text follows a larger browser text size.
+  - [ ] A real press in Brain Dump is never dropped because another device changed the list; a true double tap still acts once.
   - [ ] The four Brain Dump follow-ups are fixed or shown to be no longer real, each with a test.
   - [ ] Other tabs look the same as before at normal size (pictures compared).
 constraints:
