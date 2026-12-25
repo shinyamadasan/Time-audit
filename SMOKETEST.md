@@ -129,6 +129,14 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 
 ---
 
+## 12a. My Day in the morning (TASK-116)
+
+- [ ] Empty day: "+ Add a task for today" is on the first screen → type, Add → "Added to today · <name>", and the button is ready for the next one
+- [ ] "Not ticked on <weekday>": one tap ticks a task, the row stays with Undo, the other rows do not move; Undo brings it back
+- [ ] "N older unfinished tasks" opens the full Unfinished list
+- [ ] Open yesterday from the date → its timeline is there at once; an open task has a working "Mark done" with a line that says why the date is today's
+- [ ] Airplane mode, tick one → "Still checking"; back online, press it → saved once
+
 ## 12b. Learning sessions in My Day and Focus (TASK-095)
 
 - [ ] Add a task, Activity: Learn → it shows ○ Not prepared on the My Day home and in the timeline

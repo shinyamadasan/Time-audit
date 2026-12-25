@@ -58,6 +58,7 @@ const state = {
   formPending: null,   // a DST-ambiguous submission awaiting an explicit choice
   selectedDayId: null,
   notice: null,        // { text, tone } — the recovery actions' one status line
+  fromCard: false,     // TASK-116: the last unfinished action came from the My Day card, so its result is shown there
 };
 
 function authority() {
@@ -84,6 +85,70 @@ function section() {
 
 function staleSection() {
   return typeof document !== 'undefined' ? document.getElementById('unfinished-recovery-section') : null;
+}
+
+// ── TASK-116: parts of these surfaces that stand near the top of My Day (household-my-day.js makes the empty hosts) ──
+const cardSection = () => document.getElementById('household-yesterday');
+const addHost = () => document.getElementById('household-add-form');
+/** The completion message lives outside the closed tools, so it is seen wherever the tick was made. */
+function noticeHost() {
+  let host = document.getElementById('pc-completion-notice');
+  if (!host && document.getElementById('view-today')) {
+    host = document.createElement('div'); host.id = 'pc-completion-notice';
+    document.getElementById('view-today').append(host);
+  }
+  return host;
+}
+const wired = new WeakSet();
+function wire(host) {
+  if (!host || wired.has(host)) return host;
+  wired.add(host);
+  host.addEventListener('click', onClick); host.addEventListener('input', onInput); host.addEventListener('submit', onSubmit);
+  // A folded field that is not valid cannot be pointed at by the browser: open its fold first.
+  host.addEventListener('invalid', event => { const fold = event.target.closest('details'); if (fold) fold.open = true; }, true);
+  return host;
+}
+const painted = new WeakMap(); // host -> { html, form }: an unchanged surface is not rebuilt
+/** Redraws a surface that can hold the open form, without losing what was typed or the keyboard's place (DESIGN.md rule 5). */
+function paint(host, html) {
+  const last = painted.get(host);
+  if (last?.html === html && last.form === state.itemForm && (host.childElementCount || !html)) return;
+  const form = host.querySelector('form'), active = document.activeElement;
+  const kept = form && state.itemForm && last?.form === state.itemForm
+    ? { values: [...form.elements].filter(field => field.name).map(field => [field.name, field.value]), open: !!form.querySelector('details')?.open } : null;
+  const focused = host.contains(active) ? { name: active.name, action: active.dataset.pcAction, at: active.type === 'text' || active.type === 'textarea' ? [active.selectionStart, active.selectionEnd] : null } : null;
+  host.innerHTML = html; painted.set(host, { html, form: state.itemForm });
+  const next = host.querySelector('form');
+  if (kept && next) {
+    for (const [name, value] of kept.values) {
+      // An untouched date follows the plan day, so only a date the owner chose is put back.
+      const field = next.elements[name];
+      if (!field || (name === 'date' && state.itemForm.type === 'task' && !state.itemForm.dateTouched) || (name === 'kind' && state.itemForm.typeReset)) continue;
+      field.value = value;
+    }
+    state.itemForm.typeReset = false;
+    next.elements.activity?.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
+    const fold = next.querySelector('details'); if (fold && kept.open) fold.open = true;
+  }
+  if (focused) {
+    const target = (focused.name && next?.elements[focused.name]) || [...host.querySelectorAll('[data-pc-action]')].find(el => focused.action && el.dataset.pcAction === focused.action);
+    target?.focus({ preventScroll: true });
+    if (focused.at && target?.setSelectionRange) target.setSelectionRange(...focused.at);
+  }
+}
+/** The same for a list of rows: the keyboard stays on the same control, else in the same row. */
+function paintRows(host, html, owner) {
+  const last = painted.get(host);
+  if (last?.html === html && host.dataset.pcOwner === owner && (host.childElementCount || !html)) return;
+  const active = host.contains(document.activeElement) && host.dataset.pcOwner === owner ? { ...document.activeElement.dataset } : null;
+  // A ticked row keeps the height of the open one, so the next tick is still under the finger.
+  const heights = new Map([...host.querySelectorAll('.pc-row')].map(row => [row.dataset.pcStale || row.dataset.pcCompleted, row.offsetHeight]));
+  host.innerHTML = html; host.dataset.pcOwner = owner; painted.set(host, { html });
+  if (heights.size) for (const row of host.querySelectorAll('.pc-completed-row, .pc-row[aria-busy]')) row.style.minHeight = `${heights.get(row.dataset.pcStale || row.dataset.pcCompleted) || 0}px`;
+  if (!active) return;
+  const controls = [...host.querySelectorAll('[data-pc-action]')].filter(el => !el.disabled);
+  const row = controls.filter(el => el.dataset.id === active.id && el.dataset.day === active.day);
+  (row.find(el => el.dataset.pcAction === active.pcAction) || row[0] || controls[0])?.focus({ preventScroll: true });
 }
 
 /** index.html's own app context — the SAME accessor plan-authority.js composes. Used
@@ -248,24 +313,31 @@ function taskFormValue() {
   return { sourceTarget, anchorTarget, item, date, endTime, quick };
 }
 
+/** Is the day's Top 3 already full? The default type is then "Other task": the plan would refuse a fourth priority. */
+function topPrioritiesFull(target) {
+  try { return !!target && authority().items(target).filter(item => item.kind !== 'task').length >= (appContext()?.maxItems || 3); } catch { return false; }
+}
+
 function taskFormHtml() {
   const { item, date, endTime, quick } = taskFormValue();
-  const kind = item?.kind === 'task' ? 'task' : 'priority';
+  const short = state.itemForm?.host === 'today' && !item; // the fields most adds do not need are folded, so the whole form fits a phone
+  const kind = (item ? item.kind === 'task' : short && topPrioritiesFull(quick.today.target)) ? 'task' : 'priority';
   // A Brain Dump or ChatGPT-added task stays on the day it was created in (plan-item-origin.js): its date is shown, not offered.
   const pinned = isFencedItem(item);
-  return `<form class="pc-form pc-item-form" id="pc-task-form">
-    <div class="pc-head"><h3>${item ? 'Edit planned task' : 'Add to My Day'}</h3><button type="button" class="pc-icon" data-pc-action="close-item-form" aria-label="Close add task">✕</button></div>
-    ${item ? '' : `<div class="pc-entry-types" role="group" aria-label="What to add"><button type="button" class="btn sm primary" aria-pressed="true">Task</button><button type="button" class="btn sm ghost" data-pc-action="add-commitment" aria-pressed="false">Commitment</button></div>`}
-    <label>What do you want to do?<input name="title" maxlength="200" value="${escape(item?.task || '')}" required autofocus></label>
-    <label>Description (optional)<textarea name="description" maxlength="1000">${escape(typeof item?.description === 'string' ? item.description : '')}</textarea></label>
+  const rest = `<label>Description (optional)<textarea name="description" maxlength="1000">${escape(typeof item?.description === 'string' ? item.description : '')}</textarea></label>
     <fieldset class="pc-when"><legend>When?</legend>${pinned ? '' : `<div class="pc-quick-dates">
       <button type="button" class="btn sm ghost" data-pc-action="set-date" data-day="${escape(quick.today.target?.id || '')}" data-date="${escape(quick.today.date)}">Today</button>
       <button type="button" class="btn sm ghost" data-pc-action="set-date" data-day="${escape(quick.tomorrow.target?.id || '')}" data-date="${escape(quick.tomorrow.date)}">Tomorrow</button>
     </div>`}<input name="date" type="date" value="${escape(date)}" required aria-label="Task date"${pinned ? ' readonly' : ''}>${pinned ? `<p class="pc-muted pc-hint">${escape(fencedMoveRefusal(item))}</p>` : ''}</fieldset>
     <div class="pc-form-row"><label>Start <input name="time" type="time" value="${escape(item?.when || '')}" aria-label="Task start time, optional"></label><label>End <input name="endTime" type="time" value="${escape(endTime)}" aria-label="Task end time, optional"></label></div>
-    <p class="pc-muted pc-hint">Leave Start blank for Anytime. End is optional; an earlier End continues after midnight.</p>
-    <label>Type <select name="kind"><option value="priority"${kind === 'priority' ? ' selected' : ''}>Top Priority</option><option value="task"${kind === 'task' ? ' selected' : ''}>Other task</option></select></label>
-    ${globalThis.LearningUI?.formHtml(item) || ''}
+    <p class="pc-muted pc-hint">Leave Start blank for Anytime. End is optional; an earlier End continues after midnight.</p>`;
+  const type = `<label>Type <select name="kind"><option value="priority"${kind === 'priority' ? ' selected' : ''}>Top Priority</option><option value="task"${kind === 'task' ? ' selected' : ''}>Other task</option></select></label>`;
+  const activity = globalThis.LearningUI?.formHtml(item) || '';
+  return `<form class="pc-form pc-item-form" id="pc-task-form">
+    <div class="pc-head"><h3>${item ? 'Edit planned task' : short ? 'Add a task for today' : 'Add to My Day'}</h3><button type="button" class="pc-icon" data-pc-action="close-item-form" aria-label="Close add task">✕</button></div>
+    ${item ? '' : `<div class="pc-entry-types" role="group" aria-label="What to add"><button type="button" class="btn sm primary" aria-pressed="true">Task</button><button type="button" class="btn sm ghost" data-pc-action="add-commitment" aria-pressed="false">Commitment</button></div>`}
+    <label>What do you want to do?<input name="title" maxlength="200" value="${escape(item?.task || '')}" required autofocus></label>
+    ${short ? `${type}<details class="pc-more-fields"><summary>Day, time and details</summary>${rest}${activity}</details>` : `${rest}${type}${activity}`}
     ${state.formError ? `<p class="pc-error" role="alert">${escape(state.formError)}</p>` : ''}
     <div class="pc-form-actions"><button type="submit" class="btn sm primary">${item ? 'Save' : 'Add'}</button><button type="button" class="btn sm ghost" data-pc-action="close-item-form">Cancel</button></div>
   </form>`;
@@ -275,8 +347,17 @@ function taskFormHtml() {
  *  scheduling mode must reset with the visible date hint. Keeping
  *  dateTouched=true here would make the hint act like an explicit reschedule. */
 function refuseTaskForm(message) {
-  state.formError = message;
-  if (state.itemForm?.type === 'task') state.itemForm.dateTouched = false;
+  // The typed text stays (paint), only the date goes back. Say so, or the next Add would land on another day unseen.
+  const task = state.itemForm?.type === 'task';
+  const edited = task && !!state.itemForm.itemId; // a refused edit also goes back to the saved type, as before
+  state.formError = task && state.itemForm.dateTouched ? `${message} The date${edited ? ' and type are' : ' is'} back to the first one${edited ? 's: choose them' : ': choose it'} again if you want another day.` : message;
+  if (task) { state.itemForm.dateTouched = false; state.itemForm.typeReset = edited; }
+}
+
+/** The word for the day a task was added to, as the owner would say it. */
+function addedDayWord(target) {
+  const quick = quickTaskTargets();
+  return target.id === quick.today.target?.id ? 'today' : target.id === quick.tomorrow.target?.id ? 'tomorrow' : dayWindowLabel(target);
 }
 
 function submitTaskForm(form) {
@@ -332,9 +413,12 @@ function submitTaskForm(form) {
       layer.addItem({ destination: resolved.target, item: { ...item, ...activity?.fields } });
     }
     activity?.done();
+    const added = !state.itemForm?.itemId, inCard = state.itemForm?.host === 'today';
     state.itemForm = null;
     state.formError = '';
     globalThis.refreshAuthoritativePlanSurfaces?.();
+    if (added && typeof globalThis.showToast === 'function') globalThis.showToast(`Added to ${addedDayWord(resolved.target)} · ${title}`);
+    if (inCard) focusAddButton();
   } catch (err) { try { activity?.undo(); } catch { /* the unused session stays; it is never shown on an item */ } refuseTaskForm(err.message); }
 }
 
@@ -488,6 +572,7 @@ function prepareDay(dayId) {
 let completionPopover = null, completionAnchor = null, completionDialog = null, completionNoticeTimer = null;
 let completionQuery = '', completionLimit = 50, completionOwnerGeneration = 0;
 const completions = () => globalThis.TaskCompletions;
+const taskCount = count => `${count} ${count === 1 ? 'task' : 'tasks'}`;
 // Done earlier's date picker uses the ACCOUNT's authoritative zone when known (device zone only as a display fallback);
 // the zone actually sent is chosen by TaskCompletions.complete() after its own refresh, never pre-captured here.
 function completionZone() { return completions()?.accountTimezone?.() || null; }
@@ -496,7 +581,8 @@ function completionEntry(id, day) { return authority()?.rawStaleUnfinished().ite
 function completionPlannedDate(entry) {
   return entry.target.dateKey || localDateKey(entry.target.startMs, entry.target.timezone || accountTimezone());
 }
-function completionRowHtml(entry) {
+/** `extra` (TASK-116, the My Day card): one more fact beside the date, and one more button before the menu. */
+function completionRowHtml(entry, { fact = null, button = '' } = {}) {
   const { item, sourceDayId } = entry, view = completions()?.view(entry);
   let pending = null;
   try { pending = completions()?.pending(entry); } catch { /* receipt storage failure is surfaced on action */ }
@@ -507,10 +593,10 @@ function completionRowHtml(entry) {
   return `<div class="pc-row pc-stale-row pc-completion-row" data-pc-stale="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
     <label class="pc-complete-target"><input type="checkbox" data-pc-action="complete-today" ${data} aria-label="Complete today: ${escape(item.task)}"${busy || pending || conflict ? ' disabled' : ''}></label>
     <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="reveal-stale-title" ${data} aria-expanded="false"><span class="pc-complete-task">${escape(item.task)}</span>
-    <span class="pc-complete-date">Planned ${escape(date)}${busy ? ' · Saving…' : ''}</span></button>
+    <span class="pc-complete-date">${fact === null ? `Planned ${escape(date)}${busy ? ' · Saving…' : ''}` : busy ? 'Saving…' : fact}</span></button>
     ${pending && !busy ? `<button type="button" class="pc-completion-retry" data-pc-action="retry-completion" ${data}>Still checking · Retry</button>` : ''}
-    ${conflict ? '<span class="pc-completion-warning">Changed or ambiguous · refresh before resolving</span>' : ''}</div>
-    <button type="button" class="pc-complete-more" data-pc-action="completion-menu" ${data} aria-haspopup="menu" aria-expanded="false" aria-label="More actions: ${escape(item.task)}">···</button>
+    ${conflict ? '<span class="pc-completion-warning">Changed or ambiguous · refresh before resolving</span>' : ''}</div>${button ? `<span class="pc-row-end">${button}` : ''}
+    <button type="button" class="pc-complete-more" data-pc-action="completion-menu" ${data} aria-haspopup="menu" aria-expanded="false" aria-label="More actions: ${escape(item.task)}">···</button>${button ? '</span>' : ''}
   </div>`;
 }
 function closeCompletionPopover(restore = false) {
@@ -522,7 +608,7 @@ function closeCompletionPopover(restore = false) {
 function positionCompletionPopover() {
   if (!completionPopover) return;
   if (!completionAnchor?.isConnected) {
-    const selector = completionDialog?.open ? completionDialog : staleSection();
+    const selector = completionDialog?.open ? completionDialog : state.fromCard ? cardSection() : staleSection();
     completionAnchor = [...(selector?.querySelectorAll('.pc-complete-more') || [])].find(button => button.dataset.id === completionPopover.dataset.id && button.dataset.day === completionPopover.dataset.day);
   }
   if (!completionAnchor) { closeCompletionPopover(); return; }
@@ -535,6 +621,7 @@ function openCompletionPopover(control, dateForm = false) {
   const entry = completionEntry(control.dataset.id, control.dataset.day);
   if (!entry) return;
   closeCompletionPopover(); completionAnchor = control;
+  if (!completionDialog?.open) state.fromCard = !!control.closest('#household-yesterday');
   control.setAttribute('aria-expanded', 'true');
   const pop = document.createElement(dateForm ? 'form' : 'div');
   pop.className = 'pc-completion-popover'; pop.dataset.id = entry.item.id; pop.dataset.day = entry.sourceDayId;
@@ -564,7 +651,7 @@ function openCompletionPopover(control, dateForm = false) {
 function closeCompletionBacklog() {
   if (completionDialog?.contains(completionPopover)) closeCompletionPopover();
   const toast = completionDialog?.querySelector('.pc-completion-toast');
-  if (toast) staleSection()?.append(toast);
+  if (toast) noticeHost()?.append(toast);
   completionDialog?.close(); completionDialog?.remove(); completionDialog = null; completionQuery = '';
 }
 function renderCompletionBacklog() {
@@ -572,10 +659,10 @@ function renderCompletionBacklog() {
   const items = authority().staleUnfinished().items;
   const focused = completionDialog.querySelector('.pc-backlog-rows')?.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
   const filtered = items.filter(entry => entry.item.task.toLocaleLowerCase().includes(completionQuery.toLocaleLowerCase()));
-  completionDialog.querySelector('.pc-backlog-count').textContent = `${items.length} tasks`;
+  completionDialog.querySelector('.pc-backlog-count').textContent = taskCount(items.length);
   completionDialog.querySelector('.pc-backlog-rows').innerHTML = filtered.slice(0, completionLimit).map(completionRowHtml).join('') || '<p class="pc-muted">No matching tasks</p>';
   completionDialog.querySelector('.pc-backlog-footer').innerHTML = `${Math.min(filtered.length, completionLimit)} of ${filtered.length} matching tasks${filtered.length > completionLimit ? '<button type="button" data-pc-action="more-backlog">Show 50 more</button>' : ''}`;
-  const toast = staleSection()?.querySelector('.pc-completion-toast');
+  const toast = noticeHost()?.querySelector('.pc-completion-toast');
   if (toast) { completionDialog.querySelector('.pc-completion-toast')?.remove(); completionDialog.append(toast); }
   if (focused) {
     const controls = [...completionDialog.querySelectorAll('[data-pc-action]')];
@@ -652,8 +739,9 @@ function handleCompletionAction(action, control) {
     case 'completion-date': openCompletionPopover(completionAnchor, true); return true;
     case 'completion-yesterday': completionPopover.querySelector('input').value = addCalendarDays(completionToday(), -1); return true;
     case 'close-completion-popover': closeCompletionPopover(true); return true;
-    case 'view-all-stale': openCompletionBacklog(); return true;
-    case 'close-completion-backlog': closeCompletionBacklog(); staleSection()?.querySelector('[data-pc-action="view-all-stale"]')?.focus(); return true;
+    case 'view-all-stale': state.fromCard = !!control.closest('#household-yesterday'); openCompletionBacklog(); return true;
+    case 'close-completion-backlog': closeCompletionBacklog(); (state.fromCard ? cardSection() : staleSection())?.querySelector('[data-pc-action="view-all-stale"]')?.focus(); return true;
+    case 'carry-today': globalThis.DailyCommandCenter?.addUnfinishedToToday(control.dataset.carry); return true;
     case 'more-backlog': completionLimit += 50; renderCompletionBacklog(); return true;
     case 'undo-completion': {
       const receipt = state.completionReceipt;
@@ -715,11 +803,9 @@ if (typeof document !== 'undefined') {
 const completionReceiptOf = record => record?.operations?.[record.completionOpId] || null;
 // Keep the UI guard while dispatch begins; the sync layer also coalesces Undo and recovery.
 const undoInFlight = new Set();
-function completedEntries(nowMs) {
-  const layer = authority(), api = completions();
-  if (!layer || !api || typeof layer.rawStaleUnfinished !== 'function') return [];
-  let items = [];
-  try { items = layer.rawStaleUnfinished(nowMs).items || []; } catch { return []; }
+function completedEntries(raw) {
+  const api = completions(), items = raw?.items || [];
+  if (!api) return [];
   const out = [];
   for (const entry of items) {
     let view = null;
@@ -734,6 +820,7 @@ function completedRowHtml({ entry, receipt }) {
   const { item, sourceDayId } = entry;
   const data = `data-id="${escape(item.id)}" data-day="${escape(sourceDayId)}"`;
   const busy = completions()?.busy(entry) || undoInFlight.has(`${sourceDayId}\u0000${item.id}`);
+  const checking = !busy && completions()?.view(entry)?.state !== 'completed'; // saved, and being checked again after a change
   let pending = null;
   try { pending = completions()?.pending(entry); } catch { /* receipt storage failure is surfaced on action */ }
   const when = receipt.date
@@ -742,12 +829,12 @@ function completedRowHtml({ entry, receipt }) {
   return `<div class="pc-row pc-completed-row" data-pc-completed="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
     <span class="pc-completed-mark" aria-hidden="true">✓</span>
     <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="reveal-stale-title" ${data} aria-expanded="false"><span class="pc-complete-task">${escape(item.task)}</span>
-    <span class="pc-complete-date">Completed ${escape(when)}${busy ? ' · Saving…' : pending ? ' · Still checking…' : ''}</span></button></div>
-    <button type="button" class="pc-completed-undo" data-pc-action="undo-completed" ${data}${busy ? ' disabled' : ''} aria-label="${pending && !busy ? 'Check status' : 'Undo completion'}: ${escape(item.task)}">${pending && !busy ? 'Check status' : 'Undo'}</button>
+    <span class="pc-complete-date">${busy ? 'Saving…' : checking && !pending ? 'Checking…' : `Completed ${escape(when)}${pending ? ' · Still checking…' : ''}`}</span></button></div>
+    <button type="button" class="pc-completed-undo" data-pc-action="undo-completed" ${data}${busy || (checking && !pending) ? ' disabled' : ''} aria-label="${pending && !busy ? 'Check status' : 'Undo completion'}: ${escape(item.task)}">${pending && !busy ? 'Check status' : 'Undo'}</button>
   </div>`;
 }
-function completedHtml(nowMs) {
-  const all = completedEntries(nowMs);
+function completedHtml(raw) {
+  const all = completedEntries(raw);
   if (!all.length) return '';
   if (!state.expanded.completed) {
     return `<section class="pc-block pc-completed-compact"><button type="button" class="pc-stale-trigger" data-pc-action="expand-completed" aria-expanded="false"><span>Completed · ${all.length}</span><span aria-hidden="true">›</span></button></section>`;
@@ -756,22 +843,77 @@ function completedHtml(nowMs) {
   const more = all.length > shown.length
     ? `<div class="pc-preview-footer"><span>Showing ${shown.length} of ${all.length}</span><button type="button" data-pc-action="more-completed">Show more</button></div>` : '';
   return `<section class="pc-block">
-    <div class="pc-head"><h3>Completed</h3><span class="pc-muted">${all.length} tasks</span><button type="button" class="btn sm ghost" data-pc-action="collapse-completed" aria-label="Collapse Completed">⌄</button></div>
+    <div class="pc-head"><h3>Completed</h3><span class="pc-muted">${taskCount(all.length)}</span><button type="button" class="btn sm ghost" data-pc-action="collapse-completed" aria-label="Collapse Completed">⌄</button></div>
     <p class="pc-muted">Resolved from earlier days. Undo restores the task; the original completion receipt is kept.</p>
     ${shown.map(completedRowHtml).join('')}
     ${more}
   </section>`;
 }
 
-function staleHtml(nowMs) {
+/** TASK-116: "Not ticked on <weekday>", near the top of My Day. A shorter view of the SAME projection as Unfinished, with its
+ *  rows, menu, completion and Undo: no second rule for what is unfinished, and none for which day was yesterday.
+ *  A row that was open while the card stood here stays in its place once ticked, with Undo, so nothing moves under the finger. */
+const yesterday = { day: null, seen: new Set(), checked: false };
+function yesterdayHtml(stale, raw, feedback) {
   const layer = authority();
-  if (!layer) return '';
-  let projection;
-  try {
-    projection = layer.staleUnfinished(nowMs);
-  } catch (err) {
-    return `<section class="pc-block"><h3>Unfinished from previous days</h3><p class="pc-muted" role="alert">${escape(err.message)}</p></section>`;
+  let prior = null;
+  try { const today = layer.current(); prior = today && layer.previous(today); } catch { /* the day is not known yet: no card */ }
+  if (!prior) return '';
+  if (yesterday.day !== prior.id) Object.assign(yesterday, { day: prior.id, seen: new Set(), checked: false });
+  const all = raw.items.filter(entry => entry.sourceDayId === prior.id);
+  const kept = entry => yesterday.seen.has(entry.item.id) && !!completions()?.settled?.(entry.target, entry.item);
+  const open = new Set(stale.items.filter(entry => entry.sourceDayId === prior.id && !kept(entry)));
+  const openIds = new Set([...open].map(entry => entry.item.id));
+  // Before the first answer it is not known which of them were ticked earlier. If that was all of them, there is no card.
+  if (!yesterday.checked && all.length && all.every(entry => completions()?.view(entry))) {
+    yesterday.checked = true;
+    if (!open.size) yesterday.seen.clear();
   }
+  const carry = new Map((globalThis.DailyCommandCenter?.unfinishedFromYesterday() || { rows: [] }).rows?.map(row => [row.item.id, row.id]));
+  const rows = all.map(entry => {
+    const { item } = entry;
+    if (!openIds.has(item.id)) return kept(entry) ? completedRowHtml({ entry, receipt: completions().settled(entry.target, item) }) : '';
+    yesterday.seen.add(item.id);
+    const id = carry.get(item.id);
+    return completionRowHtml(entry, { fact: entry.kind === 'task' ? '' : 'Top priority', // the heading already names the day
+      button: id ? `<button type="button" class="btn sm ghost" data-pc-action="carry-today" data-id="${escape(item.id)}" data-day="${escape(entry.sourceDayId)}" data-carry="${escape(id)}" aria-label="Add to today: ${escape(item.task)}">Add to today</button>` : '' });
+  }).join('');
+  if (!rows && !feedback) return '';
+  let day = 'the day before';
+  try { day = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${prior.dateKey || prior.ref?.boundaryStartDate}T12:00:00Z`)); } catch { /* keep the plain words */ }
+  const older = stale.items.filter(entry => entry.sourceDayId !== prior.id).length;
+  return `<div class="pc-yesterday-head"><h2 id="household-yesterday-title">Not ticked on ${escape(day)}</h2><span class="pc-yesterday-count">${openIds.size ? `${openIds.size}<span class="sr-only"> ${openIds.size === 1 ? 'task' : 'tasks'} left</span>` : 'All ticked'}</span></div>
+    ${openIds.size ? '<p class="household-note">Tick what you finished.</p>' : ''}${feedback}${rows}
+    ${older ? `<button type="button" class="btn sm ghost pc-yesterday-older" data-pc-action="view-all-stale">${older} older unfinished ${older === 1 ? 'task' : 'tasks'} <span aria-hidden="true">›</span></button>` : ''}`;
+}
+
+/** TASK-116: on a day that is over the plan itself no longer changes, so the timeline shows no dead "Mark done" button.
+ *  daily-command-center.js leaves a slot instead; it gets the Unfinished tick, or the reason why there is none. */
+let lastRaw = null;
+function fillLateTicks() {
+  const slots = document.querySelectorAll('#timeline-details .command-late');
+  if (!slots.length) return;
+  wire(document.getElementById('timeline-details'));
+  try { lastRaw ||= authority()?.rawStaleUnfinished(); } catch { /* the reason below is shown */ }
+  for (const slot of slots) {
+    const { id, day } = slot.dataset, entry = lastRaw?.items.find(found => found.item.id === id && found.sourceDayId === day);
+    const task = entry && escape(entry.item.task), data = `data-id="${escape(id)}" data-day="${escape(day)}"`;
+    const settled = entry && completions()?.settled?.(entry.target, entry.item), busy = entry && completions()?.busy(entry);
+    let pending = null; try { pending = entry && completions()?.pending(entry); } catch { /* surfaced on action */ }
+    const late = settled && !busy;
+    paintRows(slot, slot.dataset.done ? '<span>This day is over, so a finished task stays finished.</span>'
+      : busy ? '<span role="status">Saving…</span>'
+        : pending ? `<span>Still checking.</span><button type="button" class="btn sm" data-pc-action="retry-completion" ${data} aria-label="Check status: ${task}">Check status</button>`
+          : late ? `<span>Ticked later, on ${escape(formatCalendarDate(settled.date))}.</span><button type="button" class="btn sm" data-pc-action="undo-completed" ${data} aria-label="Undo completion: ${task}">Undo</button>`
+            : entry ? `<button type="button" class="btn sm" data-pc-action="complete-today" ${data} aria-label="Mark done: ${task}">Mark done</button><span>This day is over: the tick is saved with today’s date.</span>`
+              : '<span>This day is over. This task was moved or closed, so there is nothing to tick.</span>', repository()?.ownerRoomId?.() || '');
+    const label = slot.closest('.command-card')?.querySelector('.command-source');
+    if (label) { label.dataset.text ||= label.textContent; const text = label.dataset.text + (late ? ' · Done later' : ''); if (label.textContent !== text) label.textContent = text; }
+  }
+}
+
+function staleHtml(projection) {
+  const layer = authority();
   const { items, unresolvable } = projection;
   const conflicts = layer.recoveryConflicts?.() || [];
   if (!items.length && !unresolvable.length && !conflicts.length) return '';
@@ -798,7 +940,7 @@ function staleHtml(nowMs) {
     return `<div class="pc-block" data-pc-recovery-conflict="${escape(conflict.sourceItemId)}"><div class="pc-head"><h3>Recovery conflict</h3></div><p class="pc-muted">Two devices edited this recovered task differently. Choose the version to keep; both candidates remain preserved in history.</p>${candidates}</div>`;
   }).join('');
   return `<section class="pc-block">
-    <div class="pc-head"><h3>Unfinished</h3><span class="pc-muted">${items.length} tasks</span><button type="button" class="btn sm ghost" data-pc-action="collapse-stale" aria-label="Collapse Unfinished">⌄</button></div>
+    <div class="pc-head"><h3>Unfinished</h3><span class="pc-muted">${taskCount(items.length)}</span><button type="button" class="btn sm ghost" data-pc-action="collapse-stale" aria-label="Collapse Unfinished">⌄</button></div>
     ${conflictRows}
     ${rows}
     ${more}
@@ -806,13 +948,11 @@ function staleHtml(nowMs) {
   </section>`;
 }
 
-function staleCompactHtml(nowMs) {
+function staleCompactHtml(projection) {
   const layer = authority();
-  if (!layer) return '';
-  const projection = layer.staleUnfinished(nowMs);
   const count = projection.items.length + projection.unresolvable.reduce((sum, day) => sum + day.items.length, 0) + (layer.recoveryConflicts?.().length || 0);
   if (!count) return '';
-  if (state.expanded.stale) return staleHtml(nowMs);
+  if (state.expanded.stale) return staleHtml(projection);
   return `<section class="pc-block pc-stale-compact"><button type="button" class="pc-stale-trigger" data-pc-action="expand-stale" aria-expanded="false"><span>Unfinished · ${count}</span><span aria-hidden="true">›</span></button></section>`;
 }
 
@@ -846,6 +986,8 @@ function stampStaleMutation(value) {
 function staleAction(action, itemId, dayId) {
   const layer = authority();
   if (!layer) return;
+  const inCard = state.fromCard;
+  if (inCard && completionDialog?.open && action !== 'dismiss') closeCompletionBacklog(); // what follows is on the page behind it
   const sourceTarget = layer.targetById(dayId);
   if (!sourceTarget) { setNotice('That day cannot be resolved right now.', 'error'); render(); return; }
   try {
@@ -865,20 +1007,36 @@ function staleAction(action, itemId, dayId) {
       state.browseOpen = true;
       state.detail = 'browse';
       state.pendingMove = { itemId, dayId };
-      setNotice('');
+      setNotice(inCard ? 'Choose a day for this task: press Prepare beside it.' : '');
       render();
+      if (inCard) globalThis.HouseholdMyDay?.openTools(SECTION_ID);
       return;
     } else {
       const destination = layer.current();
       const result = layer.moveStaleItem({ sourceTarget, itemId, destination, stamp });
       setNotice(noticeFor(result));
-      if (action === 'move-edit') state.itemForm = { type: 'task', dayId: destination.id, anchorDayId: destination.id, itemId: result.item.id, dateTouched: false };
+      if (action === 'move-edit') state.itemForm = { type: 'task', dayId: destination.id, anchorDayId: destination.id, itemId: result.item.id, dateTouched: false, ...(inCard ? { host: 'today' } : {}) };
     }
   } catch (err) {
     setNotice(err.message, 'error');
   }
+  // The section's own status line is inside the closed tools: say it where the owner is.
+  if (inCard && state.notice) { globalThis.showToast?.(state.notice.text); setNotice(''); }
   globalThis.refreshAuthoritativePlanSurfaces?.();
   render();
+  if (inCard && action === 'move-edit' && state.itemForm?.host === 'today') showAddForm();
+}
+
+/** Brings the form in the My priorities card into view, whole, with the keyboard in its first field. */
+function showAddForm() {
+  const form = addHost()?.querySelector('form');
+  form?.querySelector('input')?.focus({ preventScroll: true });
+  form?.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+function focusAddButton() {
+  const button = document.getElementById('household-add-button');
+  button?.focus({ preventScroll: true });
+  button?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
 
 function undoStaleDismissal() {
@@ -946,14 +1104,14 @@ export function render() {
   const root = section();
   if (!root) return;
   const recovery = staleSection();
-  const focused = recovery?.contains(document.activeElement) ? document.activeElement : null;
-  const focusedOwner = recovery?.dataset.pcOwner;
-  const focusedMenu = focused?.matches('summary') ? focused.closest('details')?.dataset : null;
   const layer = authority();
   if (!layer) { root.hidden = true; root.innerHTML = ''; return; }
   const owner = repository()?.ownerRoomId?.() || null;
   if (owner !== state.staleOwner) {
     completionOwnerGeneration++;
+    // What one account typed is never kept for another. (No owner yet = the same person's page is still signing in.)
+    if (state.staleOwner) { state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; }
+    yesterday.day = null; state.fromCard = false;
     state.staleOwner = owner;
     state.staleUndo = null;
     state.staleStatus = '';
@@ -966,44 +1124,58 @@ export function render() {
     state.pendingMove = null;
   }
   const nowMs = Date.now();
-  globalThis.TaskCompletions?.ensure((layer.rawStaleUnfinished?.(nowMs) || layer.staleUnfinished(nowMs)).items);
-  let html = '';
+  // Read once and shared by every part below (TASK-115: no repeated full reads in one redraw).
+  const raw = lastRaw = layer.rawStaleUnfinished?.(nowMs) || layer.staleUnfinished(nowMs);
+  globalThis.TaskCompletions?.ensure(raw.items);
+  const stale = layer.staleUnfinished(nowMs);
+  const inCard = state.itemForm?.host === 'today' && !!addHost();
+  let html = '', editor = '';
   try {
     const notice = state.notice
       ? `<p class="pc-notice${state.notice.tone === 'error' ? ' pc-error' : ''}" role="status">${escape(state.notice.text)}</p>`
       : '';
-    const editor = state.itemForm
+    editor = state.itemForm
       ? (state.itemForm.type === 'commitment' ? commitmentFormHtml() : taskFormHtml())
       : '';
     const detail = state.detail === 'browse' ? browseHtml(nowMs)
       : state.detail === 'commitments' ? upcomingHtml(nowMs) : '';
     html = notice
       + '<div class="pc-command-row"><button type="button" class="btn primary" data-pc-action="open-item-form">＋ Add</button></div>'
-      + editor + detail;
+      + (inCard ? '' : editor) + detail;
   } catch (err) {
     html = `<section class="pc-block"><p class="pc-muted" role="alert">Planning surfaces are unavailable right now. (${escape(err.message)})</p></section>`;
   }
   root.hidden = false;
-  root.innerHTML = html;
-  if (recovery) {
-    const feedback = state.staleStatus ? `<div class="pc-notice pc-stale-feedback" role="status"><span>${escape(state.staleStatus)}</span>
+  paint(root, html);
+  if (addHost()) {
+    paint(wire(addHost()), inCard ? editor : '');
+    const button = document.getElementById('household-add-button');
+    if (button) button.hidden = inCard;
+  }
+  const feedback = state.staleStatus ? `<div class="pc-notice pc-stale-feedback" role="status"><span>${escape(state.staleStatus)}</span>
       ${state.staleUndo ? `<span class="pc-stale-full-title">${escape(state.staleUndo.task)}</span><button type="button" class="btn sm ghost" data-pc-action="undo-dismiss">Undo</button>` : ''}
       <button type="button" class="pc-icon" data-pc-action="close-stale-status" aria-label="Dismiss unfinished notice">Close</button></div>` : '';
-    const recoveryHtml = feedback + completionNoticeHtml() + staleCompactHtml(nowMs) + completedHtml(nowMs);
+  if (recovery) {
+    const recoveryHtml = (state.fromCard ? '' : feedback) + staleCompactHtml(stale) + completedHtml(raw);
     recovery.hidden = !recoveryHtml;
-    recovery.dataset.pcOwner = owner || '';
-    recovery.innerHTML = recoveryHtml;
-    renderCompletionBacklog();
-    positionCompletionPopover();
-    if (focused && focusedOwner === (owner || '')) {
-      const controls = [...recovery.querySelectorAll('[data-pc-action]')];
-      const replacement = focusedMenu
-        ? [...recovery.querySelectorAll('details')].find(menu => menu.dataset.id === focusedMenu.id && menu.dataset.day === focusedMenu.day)?.querySelector('summary')
-        : controls.find(button => button.dataset.pcAction === focused.dataset.pcAction
-          && button.dataset.id === focused.dataset.id && button.dataset.day === focused.dataset.day && !button.disabled);
-      (replacement || controls.find(button => !button.disabled))?.focus({ preventScroll: true });
-    }
+    paintRows(recovery, recoveryHtml, owner || '');
   }
+  const card = wire(cardSection());
+  if (card) {
+    const cardHtml = yesterdayHtml(stale, raw, state.fromCard ? feedback : '');
+    card.hidden = !cardHtml;
+    paintRows(card, cardHtml, owner || '');
+  }
+  const message = wire(noticeHost());
+  // While the full list is open its message stands inside it: a dialog covers the page.
+  if (message) {
+    const messageHtml = completionNoticeHtml();
+    if (completionDialog?.open) { completionDialog.querySelector('.pc-completion-toast')?.remove(); painted.delete(message); }
+    paintRows(message, messageHtml, owner || '');
+  }
+  renderCompletionBacklog();
+  positionCompletionPopover();
+  fillLateTicks();
 }
 
 function onClick(event) {
@@ -1012,7 +1184,8 @@ function onClick(event) {
   const action = control.dataset.pcAction;
   const id = control.dataset.id;
   event.preventDefault();
-  if (control.closest('#unfinished-recovery-section') && staleSection().dataset.pcOwner !== (repository()?.ownerRoomId?.() || '')) {
+  const owned = control.closest('[data-pc-owner]');
+  if (owned && owned.dataset.pcOwner !== (repository()?.ownerRoomId?.() || '')) {
     render();
     return;
   }
@@ -1023,8 +1196,13 @@ function onClick(event) {
       state.itemForm = { type: 'task', anchorDayId: current?.id, dateTouched: false };
       state.formOpen = false; state.formError = ''; render(); break;
     }
-    case 'add-commitment': state.itemForm = { type: 'commitment' }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
-    case 'close-item-form': case 'close-form': state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; render(); break;
+    case 'add-commitment': state.itemForm = { type: 'commitment', ...(state.itemForm?.host ? { host: state.itemForm.host } : {}) }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
+    case 'close-item-form': case 'close-form': {
+      const inCard = state.itemForm?.host === 'today';
+      state.itemForm = null; state.formOpen = false; state.formError = ''; state.formPending = null; render();
+      if (inCard) focusAddButton();
+      break;
+    }
     case 'open-form': state.itemForm = { type: 'commitment' }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
     case 'edit-commitment': state.itemForm = { type: 'commitment' }; state.formOpen = id; state.formError = ''; state.formPending = null; render(); break;
     case 'delete-commitment': deleteCommitment(id); break;
@@ -1039,7 +1217,7 @@ function onClick(event) {
     case 'undo-dismiss': undoStaleDismissal(); break;
     case 'close-stale-status': state.staleUndo = null; state.staleStatus = ''; render(); break;
     case 'set-date': {
-      const input = section()?.querySelector('#pc-task-form [name="date"]');
+      const input = document.querySelector('#pc-task-form [name="date"]');
       if (input) input.value = control.dataset.date;
       if (state.itemForm?.type === 'task') {
         state.itemForm.anchorDayId = control.dataset.day;
@@ -1070,6 +1248,9 @@ function onSubmit(event) {
     event.preventDefault();
     submitTaskForm(taskForm);
     render();
+    const open = document.getElementById('pc-task-form'); // still open = refused: the typed text is kept, and the reason is shown
+    if (open && !state.itemForm?.dateTouched) followTime(open);
+    open?.querySelector('.pc-error')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     return;
   }
   const form = event.target.closest('#pc-commitment-form');
@@ -1087,11 +1268,16 @@ function onInput(event) {
     return;
   }
   if (input.name !== 'time' || state.itemForm.dateTouched) return;
+  followTime(input.form);
+}
+
+/** An untouched date shows the calendar date that the typed Start falls on inside the chosen My Day. */
+function followTime(form) {
+  const input = form.elements.time, dateInput = form.elements.date;
+  if (!input || !dateInput) return;
   const editing = taskFormValue();
-  const dateInput = section()?.querySelector('#pc-task-form [name="date"]');
-  if (!dateInput) return;
   if (!input.value) {
-    const endInput = section()?.querySelector('#pc-task-form [name="endTime"]');
+    const endInput = form.elements.endTime;
     if (endInput) endInput.value = '';
     dateInput.value = taskDateHint(editing.anchorTarget);
     return;
@@ -1130,17 +1316,20 @@ if (typeof window !== 'undefined') {
       render();
       section()?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     },
+    /** TASK-116: the same form, opened in the My priorities card instead of inside the closed tools. */
+    addForToday() {
+      state.itemForm = { type: 'task', host: 'today', anchorDayId: authority()?.current()?.id, dateTouched: false };
+      state.formOpen = false; state.formError = ''; state.formPending = null;
+      render(); showAddForm();
+    },
+    fillLateTicks,
     openDetails(detail) { state.detail = detail; render(); section()?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   };
   window.refreshCommitmentSurfaces = refreshPlanningContinuityIfMounted;
   window.openPlanningDetails = detail => window.PlanningContinuityUI.openDetails(detail);
   const root = section();
-  if (root) {
-    root.addEventListener('click', onClick);
-    root.addEventListener('input', onInput);
-    root.addEventListener('submit', onSubmit);
-  }
-  staleSection()?.addEventListener('click', onClick);
+  wire(root);
+  wire(staleSection());
   render();
   globalThis.refreshMyDayTimeline?.();
 }
