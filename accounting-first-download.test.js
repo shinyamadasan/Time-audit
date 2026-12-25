@@ -140,13 +140,16 @@ test('an account switch while the copy is being archived changes nothing', async
   assert.deepEqual(l.patches, []);
 });
 
-test('finished changes that are not a first download cost no extra reading of the record on a full device', async () => {
+test('finished changes and later refreshes cost no extra reading of the record on a full device', async () => {
   const run = async count => {
     const l = lab(), c = l.now();
     assert.equal((await l.old().submit(first())).status, 'drained');
     for (let i = 0; i < count; i++) assert.equal((await l.press(c, 100 + i)).status, 'drained');
     const record = l.record(); // the first download was lightened long ago
     record.history[0].input = { compacted: 1, digestV: 1, name: 'hydrate-accounting', digest: 'a'.repeat(64) };
+    // Refreshes from the server have the same name as a first download, and a used device has dozens of them.
+    const { proposal, ...last } = record.history.at(-1);
+    for (let i = 0; i < count; i++) record.history.push({ ...last, id: `refresh_${i}`, input: { name: 'hydrate-accounting', confirmedOnly: true, frame: { entries: [], running: false } } });
     l.values.set(`${BASE}:${OWNER}`, JSON.stringify(record));
     l.fill(3_100); l.values.set('ta3-accounting-room-v1', '3000');
     const parse = JSON.parse; let reads = 0;

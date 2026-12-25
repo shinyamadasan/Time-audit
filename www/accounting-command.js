@@ -1321,29 +1321,33 @@
       const owner = context.owner;
       let freed = false;
       try {
-        // Asked first, before anything is read again: reading the record takes long, and this runs for every press on a full device.
+        // Reading the record takes long and this runs for every press on a full device: it is read once for all that is looked at
+        // (`all`), and again only after a copy was archived, before it replaces anything.
         const first = op => op.input.name === 'hydrate-accounting' && !op.input.compacted && !op.proposal && !op.hold;
-        const records = () => { const state = load(owner); return [...state.queue, ...state.sources || [], ...state.history,
-          ...captures(owner).map(item => item.captured), ...[...failed.values()].map(item => item.record).filter(item => item.owner === owner)]; };
-        const light = op => lightInput(clone(op), records().filter(item => item.id !== op.id));
-        const alone = id => records().filter(item => item.id === id).length === 1;
-        for (const { slot, captured } of captures(owner)) {
-          const input = captured.phase === 'captured' && first(captured) && alone(captured.id) ? light(captured) : null;
+        const records = (state = load(owner)) => [...state.queue, ...state.sources || [], ...state.history,
+          ...captures(owner).map(item => item.captured), ...[...failed.values()].map(item => item.record).filter(item => item.owner === owner)];
+        const light = (op, all) => lightInput(clone(op), all.filter(item => item.id !== op.id));
+        const alone = (id, all) => all.filter(item => item.id === id).length === 1;
+        const slots = captures(owner).filter(({ captured }) => captured.phase === 'captured' && first(captured));
+        let all = slots.length ? records() : null;
+        for (const { slot, captured } of slots) {
+          const input = alone(captured.id, all) ? light(captured, all) : null;
           if (!input) continue;
           const raw = readStored(slot);
-          if (!await archived(owner, captured, 'original') || !attached(context) || readStored(slot) !== raw || !alone(captured.id)) continue;
+          if (!await archived(owner, captured, 'original') || !attached(context) || readStored(slot) !== raw || !alone(captured.id, all = records())) continue;
           storage.setItem(slot, JSON.stringify({ ...captured, input }));
-          freed = true;
+          freed = true; all = records();
         }
         const raw = readStored(key(owner));
         const found = load(owner);
+        all = records(found);
         for (const op of [...found.queue, ...found.history].filter(first)) {
           const waiting = found.queue.includes(op);
           // A leftover intake slot of the same command is compared with this record when it is replayed: leave both alone.
-          if (!alone(op.id) || !waiting && (op.phase !== 'local-applied' || dependedOn(found, op.id))) continue;
-          const input = light(op);
+          if (!alone(op.id, all) || !waiting && (op.phase !== 'local-applied' || dependedOn(found, op.id))) continue;
+          const input = light(op, all);
           if (!input) continue;
-          if (!await archived(owner, op, 'original') || !attached(context) || readStored(key(owner)) !== raw || !alone(op.id)) break;
+          if (!await archived(owner, op, 'original') || !attached(context) || readStored(key(owner)) !== raw || !alone(op.id, records())) break;
           const next = load(owner), record = [...next.queue, ...next.history].find(item => item.id === op.id);
           record.input = waiting ? input : compactedHydrateInput(op);
           save(next); freed = true;
