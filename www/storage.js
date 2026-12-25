@@ -416,7 +416,7 @@ function bindAccountLocalState(room) {
   _settingsHeard = Number(settings._savedAt || 0);
   clearTimeout(_settingsRetry); _settingsRetry = null; _settingsRetryMs = 30000; _settingsSending = null; // those were for the account before
   ensureTemplateSyncStamp();
-  _templatesKnown = { upTo: templateSyncStamp(settings), also: new Set() };
+  _templatesKnown = _templatesKnownBy[room || ''] ||= { upTo: templateSyncStamp(settings), also: new Set() };
   // Dedicated timezone key wins over everything (Firebase can't overwrite it)
   const savedTz = read('ta3-tz');
   if (savedTz) {
@@ -1074,6 +1074,7 @@ let _settingsRetry = null;   // set while a refused send waits for its next turn
 let _settingsRetryMs = 30000;
 let _settingsSending = null; // the settings writes under way
 let _templatesEmptied = null; // the time of a list whose last block was deleted here, until the server has it: a choice, not a missing copy
+const _templatesKnownBy = {}; // one for each account that was signed in since the start
 let _templatesKnown = { upTo: 0, also: new Set() }; // the versions of the list (their times) that this device had or heard; upTo: before the server is heard, all up to the stored one
 const templatesKnown = stamp => stamp <= _templatesKnown.upTo || _templatesKnown.also.has(stamp);
 /** Call after every change to the day templates made here. Later than the version it replaces, whatever this device's clock says. */

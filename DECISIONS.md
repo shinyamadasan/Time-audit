@@ -2313,7 +2313,7 @@ the partner's update. Such devices drifted apart for weeks: each holds changes, 
      makes Firebase (10.12.2) forget the transaction, and the change then stayed on the device without a word. 
      Every change made here gets a time later than the version it replaces (`templatesChanged()`), whatever the device's clock says: so a device that heard a list and then changes it always comes after it.
      An empty list normally never wins, because it can be a missing copy. One whose last block was deleted by hand (`_templatesEmptied`) wins until the server has it, and only against versions this device had or heard (`_templatesKnown`,
-     in memory). A list it has never seen is kept, whatever its time: a block too many can be deleted again, a lost one is lost.
+     in memory, for each account). A list it has never seen is kept, whatever its time: a block too many can be deleted again, a lost one is lost.
 
 **The first start after the update, for devices that drifted apart.** In any order: sharing is OFF if any of them says OFF; reminder times, goals and the like come from the device that changed them last; presets, budgets and hidden
 suggestions of all are kept; the newest day templates hold and the others are named. `settings-sync.test.js` runs 400 random histories of 2 to 4 devices; all end equal, stop writing, and never turn an OFF into ON.
@@ -2337,7 +2337,8 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 10. The only day template, deleted without a connection, comes back if the app is closed before the deletion was sent. This is the same as before the task.
 11. On a full device, an OFF pressed without a connection is lost if the app is closed before it was sent. The device says so when it is pressed. If not even a few bytes are free, Firebase cannot connect again and nothing is sent, as before the task.
 12. A publish to the partner that was sent, but not answered when the connection broke, is sent again by Firebase: after an OFF the partner can have the list for 11 to 65 ms. Older than this task.
-13. The day templates of two devices changed at the same moment, or while one is offline: without a waiting settings write the last sender wins, as before the task; a block added on the other device can then be lost.
+13. The day templates of two devices changed at the same moment, or while one is offline: without a waiting settings write the last sender wins, as before the task; a block added on the other device can then be lost,
+    when it was added before the deletion, or when that device's clock is behind.
     A block deleted and another one added on two devices in the same millisecond: one device can keep the list while the other and the server are empty, until the next change.
 14. A lost OFF is not said to a person who had no partner, started the app again and only then links one. The card and the tick show ON.
 15. Messages use 12 px and do not grow with larger text, like all messages of the app.

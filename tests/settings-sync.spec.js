@@ -916,12 +916,14 @@ test('the only block is deleted, and a device whose clock is behind adds a new o
   });
 });
 
-test('the only block, deleted offline with a settings change that waits; a list this device never saw comes from a device whose clock is behind: it is kept', async ({browser}) => {
+for (const other of [false, true]) test(`the only block, deleted offline with a settings change that waits; a list this device never saw comes from a device whose clock is behind: it is kept${other ? ', also when another account was signed in between' : ''}`, async ({browser}) => {
   const stored = await twoCopies(ONE), a = await open(browser, {stored}), b = await open(browser, {stored, skew: -3_600_000});
   try {
     await a.offline(); await form(a, 41); await a.page.evaluate(() => removeTemplate(0)); await settled(a);
     await addBlock(b, 'new'); await expect.poll(async () => blocks((await server()).templates)).toEqual(['t1 08:00', 'new 08:00']);
+    if (other) await a.page.evaluate(uid => __householdTest.auth.switchTo(uid), ME);
     await a.online();
+    if (other) { await a.page.waitForTimeout(1000); await a.page.evaluate(uid => __householdTest.auth.switchTo(uid), HER); }
     await expect.poll(() => left(a, b)).toEqual(Array(4).fill(['t1 08:00', 'new 08:00'])); // in doubt nothing is lost
     await a.page.waitForTimeout(800);
     expect(await left(a, b)).toEqual(Array(4).fill(['t1 08:00', 'new 08:00']));
