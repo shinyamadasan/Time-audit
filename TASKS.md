@@ -5995,6 +5995,25 @@ rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 an
   Ready for the recheck.
 constraints: red zone (stored keys and sync): read old names, never migrate. No rules or server change. Gate `approved`, held for the owner.
 
+### TASK-122 - Three tests that fail now and then become reliable, without checking less
+status: done
+owner: this Claude account; independent review by another account
+source: BQ-122 (unreliable tests that block releases; bug fix)
+priority: P1
+depends-on: none
+files: tests/focus-my-day-controls.spec.js, tests/brain-dump-organised.spec.js, tests/learning-my-day-focus.spec.js, records
+context: on live main b9aba54, (1) focus-my-day-controls "the run ends elsewhere while the reflection sheet is open" (keyboard and mouse) fails from about 23:00 UTC to
+  midnight; (2) brain-dump-organised "after midnight an open day picker offers the new day" sometimes adds nothing; (3) learning-my-day-focus "the keyboard
+  position is never under the Hide / Exit bar" (PC, 100% text) failed attempt 1 of CI run 51674041587.
+acceptance:
+  - [x] The cause of each is shown, not guessed. Each fails before in a forced condition and passes at least 20 times in a row after, in the same condition.
+  - [x] The same midnight mistake is looked for in the rest of the file and in the other specs that move the clock.
+  - [x] Each still fails when the app fault it was written for is put back (throwaway copies).
+  - [x] No added retry, skip, softened assertion or longer timeout; nothing added to scripts/ci-known-failures.json; no app code.
+  - [x] npm test, the three spec files in full, CI 16/16 on the final commit (hosted result: CI run of the branch head).
+found, not fixed (needs its own task): a real press in Brain Dump can be lost. See TEST_REPORT.md "TASK-122", "App fault found".
+constraints: test files and records only. Suggested gate `done` (only tests change).
+
 ### TASK-111 - A task moved to tomorrow and then back to today disappears from both days
 status: todo
 owner: allocated at dispatch; independent review by the other Claude account

@@ -645,7 +645,9 @@ test('after midnight an open day picker offers the new day; a later day that was
   await page.getByRole('button', { name: 'Add to plan' }).click();
   await expect.poll(async () => (await storage(page))[a].status).toBe('promoted');
   await settle(page);
-  await page.evaluate(id => window.BrainDumpUI.toggleSchedule(id), b);
+  // Opened by a press, as a person does it. Opened by a script, the last press the double-tap guard knows is still the first Add to plan,
+  // in the very place of the second one below, and it swallows that one when the page was redrawn less than 350 ms before (TASK-122).
+  await rowIn(page, 'schedule', b).getByRole('button', { name: 'Pick a day' }).click();
   await day(b).fill('2026-10-12');
   await skipTime(page, 24 * 3600e3);
   await expect(day(b)).toHaveValue('2026-10-12');

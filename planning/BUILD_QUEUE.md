@@ -86,6 +86,11 @@
 - source: TASK-109 review 2026-12-24, reproduced on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-113
 
+### BQ-122 — Unreliable tests that block releases
+- source: release checks of 2026-12-24 (CI run 51674041587 attempt 1; the Focus and Brain Dump specs also fail now and then on live main b9aba54); a bug fix in tests,
+  allowed by the owner's "bug fixes only". No app code.
+- build: → TASK-122
+
 ### BQ-111 — A task moved to tomorrow and back to today disappears from both days
 - source: TASK-107 review 2026-12-24, confirmed on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-111
