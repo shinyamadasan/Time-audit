@@ -8445,4 +8445,22 @@ for the later merges, keep what round 3 lists, and:
     full-storage-ends.spec.js must pass on the merged tree.
   with the privacy release: a new kind of end or log by hand goes into `WAITING_ENDS` or `WAITING_LOGS`.
 unchanged: the reserve of 200,000, entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
-files: index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, www/ copies, ci.yml (counts 907 and 1615, pins), tests, records.
+files: index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, www/ copies, ci.yml (counts 907 and 1619, pins), tests, records.
+last commit of this round before the merge below: bc58078.
+
+## TASK-120 combined with TASK-116 · 2026-12-25 (Claude, builder)
+branch: task-120-full-storage, live main 6ae42cb (TASK-116, the morning in My Day) merged into bc58078 as 9e1fa4a, a normal merge. For the independent recheck; held for the owner.
+conflicts:
+  household-my-day.js, the one the review named: both lines stay. The redraw key asks `shownTimer().stopHeld`; the empty list says "Nothing planned for today yet."
+  index.html: only the release token on both sides. One new token, 20261225-storage-morning. 20261225-task116 (shipped) is now on the list of earlier ones in personal-day-boundary-web-runtime.test.js.
+  ci.yml: both sides' notes; counts 907 and 1672, then 1682 with the new checks; pins computed on the merged tree. CHANGELOG, REVIEW, TEST_REPORT: both kept, main's first.
+kept from this task: `shownTimer()` in the card and the rows, "Saved, not sent yet", the last rule of household-my-day.css. Kept from TASK-116: the message about a tick in #status-dock. Both rules that send short messages to the top.
+  The new parts of TASK-116 read no timer state of their own, so nothing there needed `shownTimer()`.
+new: tests/full-storage-morning.spec.js, 10 cases: the card "Not ticked on <weekday>" beside a waiting Stop, on a full device and offline: tick, Undo, "Add to today", a reload, the next session, and the three messages together at 320 and
+  390 px, 100% and 200% text. No app code was changed for it.
+seen, not changed, the same in 6ae42cb:
+  offline at 200% text the list of what waits stands between the two lasting messages. Together they are taller than their space: the message about the tick is reached by its button (keyboard, screen reader) or when the list goes. At 100% and
+    on a full device at both sizes all three are readable at once.
+  with almost no character of storage left (20 in the test) "Add to today" adds nothing and shows the browser's own English error instead of plain words. The tick says it plainly.
+for the privacy release: the notes of round 3 and round 4 stay as they are.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
