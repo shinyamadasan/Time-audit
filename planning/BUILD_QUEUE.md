@@ -14,6 +14,22 @@
 - build: docs-only governance change — an explicit owner instruction may authorize a bounded task directly (`source: owner-direct`) without a BUILD_QUEUE relay; agents still may never self-authorize work.
 - detail: scope = CLAUDE.md, AGENTS.md, TASKS.md, planning/BUILD_QUEUE.md, WORKFLOW.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, DECISIONS.md. No runtime code, tools/, deploy, push, or Firebase/production change.
 
+### BQ-116 — My Day in the morning: add a task and tick yesterday's tasks without searching
+- source: owner 2026-12-24 ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal from the UI audit of 2026-12-24, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-116
+
+### BQ-117 — Messages stay long enough to read, and no save passes in silence
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-117
+
+### BQ-118 — Settings says truthfully what your partner can see
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-118 (words only; whether OFF should send less is a separate owner decision)
+
+### BQ-119 — Log past time, Edit and End of day are easy to read and tap, also with large text
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-119
+
 ### BQ-109 — The other tabs get the same professional look as Brain Dump
 - source: owner 2026-12-24 ("Also look at other tabs look and improve and polish it"); look only; held for merge approval
 - build: → TASK-109 (Week, Trends, Life, Learning, Career), then TASK-110 (Settings, My Day tools)

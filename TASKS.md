@@ -6062,6 +6062,145 @@ constraints: red zone (accounting reads, plan sync). Reads and redraws only: no 
   framework, no build step. The three parts are separate commits so one can be reverted alone. Not in this task: saving, starting and stopping (2 to 4 s
   on PC), the storage limit of a new device, offline opening. Gate `approved`, held for the owner.
 
+### TASK-116 - My Day in the morning: add a task and tick yesterday's tasks without searching
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-116 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P2
+depends-on: TASK-107 and TASK-109 (both on main first)
+files: household-my-day.js (mount, priorities card, toolbar), household-my-day.css, planning-continuity-ui.js (render, completionRowHtml, completeHistorical,
+  showCompletionNotice), planning-continuity.css, daily-command-center.js (refreshUnfinished), index.html (My Day / Timeline section, see CODEMAP), www/ mirrors, tests, CODEMAP.md
+context (measured at 390 px on e5b8378; AUDIT.md and pictures: D:/ChronaSenseQualificationEvidence/20261224-daily-polish, before and proposed side by side in pair-116.png):
+  - Adding a task for today is 3 taps and about 2,900 px of scrolling: "+ Add" is inside the closed "Timeline, tracking, planning and other tools". The form opens half
+    under the bottom bar. After Add there is no message, and the new task is about 2,060 px higher up. An empty morning says "Use Plan Tomorrow or + Add" with no + Add in sight.
+  - Yesterday: the date picker opens an almost blank page. Its rows have a greyed-out "Mark done" with no reason. The way that works, Unfinished, is about 2,900 px down inside
+    the closed tools. My Day itself showed 1 of 5 unticked tasks (priorities only).
+  - Log past time, Review day and Timeline & tracking are about 2,100 px down.
+design brief:
+  - Goal: in the morning, see what is left from yesterday, tick it, and add today's tasks, all near the top of My Day.
+  - My priorities gets "+ Add a task for today". It is the main button only while today is empty and no timer runs; otherwise it is quiet. It opens the existing form.
+  - Under it, a card "Not ticked on <weekday>" with a count. Same tick, menu and Undo as Unfinished today. "Add to today" stays for priorities, "Move to today" stays in the
+    menu: they do different things. Last row: "N older unfinished tasks", which opens the full Unfinished list. No card when nothing is left.
+  - The four buttons (Log past time, Review day, Timeline & tracking, Brain Dump) move up under that card. The tools fold stays, with everything in it.
+  - A past day opens with its timeline and tasks visible.
+  - States: empty, loading (no "0" before the data is there), saving, save failed, offline, long task names, more than 5 tasks. Existing tokens and parts only (DESIGN.md).
+acceptance:
+  - [ ] At 390 x 844 with today empty and with 3 priorities, "+ Add a task for today" is visible or reachable with at most one screen of scrolling; the task is added with
+        2 taps plus typing. The whole form, with its Add button, is above the bottom bar at 320, 360 and 390 px.
+  - [ ] After Add: "Added to today" with the task's name, focus stays at a sensible place, and a second task can be added right away. A failed or refused add keeps the typed text and says so.
+  - [ ] Yesterday's unticked tasks (all of them, not only priorities) each take one tap to tick from My Day, with no fold to open. Undo works as it does in Unfinished. The count matches the full list.
+  - [ ] Before noon a tick counts for yesterday's plan exactly as now. Streak, percentage and stored records are the same as when the same task is ticked in Unfinished (test compares both).
+  - [ ] A past day shows its timeline without opening a fold. No control there is greyed out without a reason beside it and a way that works.
+  - [ ] Every tool, button and stored text reachable before is still reachable, with the same or fewer taps (list checked in the test). Links and shortcuts that open the tools still work.
+  - [ ] "1 task left", not "1 tasks left". No jargon in new text.
+  - [ ] New and moved controls at least 44 px, text at least 12 px in rem, 4.5:1; keyboard order and screen-reader names; no sideways scroll at 320, 360, 390, 768 and 1280 px, and at
+        200% text none caused by the new parts (the old causes are in TASK-119).
+  - [ ] No jump of a control under the finger when partner, timer or task data arrives (layout shift while loading not higher than before; measure both).
+constraints:
+  - Place, look and wording only. No stored data, number, sync, rules or server change. One list of rules for "unfinished": reuse the existing one, do not write a second.
+  - Hard Rules 1, 2, 3 (display helpers are read-only copies, gaps start at the work day), 5 (setViewDate writes '__FORCE__') and 8 (timer restored before renderToday) stand.
+  - Night shift: "yesterday" and "today" follow the app's own work day and the noon rule, never a new date calculation.
+  - Not in this task: Settings, dialogs, Brain Dump, the SOP form and "Intelligence" list (TASK-110). Gate `approved`: held for the owner's merge.
+test steps:
+  - [ ] Test first: add from an empty My Day; tick yesterday's tasks at 08:00 and 13:00 Manila; Undo; past day opens with its timeline; reachability list
+  - [ ] npm test; household-my-day, daily-command-center, planning-continuity, unfinished-ux, partner-plan specs; pins and counts; hosted CI
+  - [ ] Rendered check against the brief at 320, 360, 390, 768, 1280 px and 200% text, before and after; SMOKETEST.md items for My Day
+
+### TASK-117 - Messages stay long enough to read, and no save passes in silence
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-117 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P2
+depends-on: TASK-107 and TASK-109 (both on main first); build after TASK-116 (same My Day files)
+files: index.html (CODEMAP: toast element, showToast, showActionToast, saveReview, saveWeeklyReview, saveWeeklyPlan, setPartnerDailyTaskSharing, the three "Pick an energy type" texts,
+  the offline start texts, the sleep reminder text), style.css (.toast), www/ mirrors, tests, DESIGN.md (message pattern)
+context (measured on e5b8378; pictures: pair-117.png in the same folder):
+  - Every message without Undo is gone after 2.2 s, whatever its length. Of 165 fixed messages 56 are longer than 40 characters and 13 longer than 80.
+  - "Not saved: another device changed this too..." (118 characters) was replaced by "Plan saved" after 11 ms, when the conflict was in a weekly review box and the next tap was Save plan.
+  - BUG: type in Weekly review, then tap Save plan: leaving the box shows a "Saved" badge, the button moves 44 px down and the tap misses. The plan is not saved and nothing says so.
+  - No message at all after Save reflection and after changing the sharing tick. "Pick an energy type" asks for something labelled "Category", and covers the category buttons.
+  - Message text is 13 px and stays 13 px when the reader's text is 200%. The message has no role, so a screen reader is not told.
+  - A timer started offline shows two stacked boxes, one saying "Provisional only. Excluded from confirmed totals, exports and Undo."
+design brief:
+  - One message at a time at the bottom, above the bar, never over the control it speaks about. Two kinds: done (quiet, goes away) and not done (amber edge, stays until closed).
+  - Words: what happened, then what to do. Plain words, no system terms.
+acceptance:
+  - [ ] A message stays at least 4 s, and longer with its length (118 characters: at least 8 s). Messages with Undo keep at least today's time. The time stops while it is touched, hovered or focused.
+  - [ ] "Not saved" and other failures stay until closed or solved. A later "saved" message does not replace or cover them; two failures are both readable. Close button 44 px, works by keyboard.
+  - [ ] Typing in a weekly review box and tapping Save plan once saves both. The button does not move under the finger. Test first, on the real screen.
+  - [ ] Save reflection, the sharing tick and every weekly save say so, only after the save was accepted; a failed save says that it failed.
+  - [ ] The missing-category message says "category", stands beside the category buttons and does not cover them.
+  - [ ] Offline start shows one message in plain words. Its promise matches what the code does, including the case where the server later refuses the start (read accounting docs first).
+  - [ ] Text in rem, at least 14 px at normal size; at 200% text and 320 px the whole message is readable. role=status for done, role=alert for not done, each read once.
+  - [ ] All existing Undo messages and actions work as before; the list of messages with changed words is in CHANGELOG.md. Captured text in messages is escaped as before.
+constraints:
+  - Messages only. Do not touch timer, accounting, sync or conflict decisions: only how and how long their result is shown, and its words.
+  - No stored data change. Hard Rules 4, 7 and 9 stand. Gate `approved`: held for the owner's merge.
+test steps:
+  - [ ] Fake-clock tests for times, replace order, pause and close; first-tap test for Save plan; conflict followed by a save
+  - [ ] npm test; specs that read toast text (list them); pins and counts; hosted CI
+  - [ ] Rendered check at 320, 390, 1280 px and 200% text, with the bottom bar and with a dialog open
+
+### TASK-118 - Settings says truthfully what your partner can see
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-118 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P1 (it is a privacy statement and it is false; smallest of the four, may go first)
+depends-on: TASK-107 and TASK-109 (both on main first)
+files: index.html (Settings, Accountability Partner card: the sentence and the tick text; setPartnerDailyTaskSharing), household-my-day.js (partner card message),
+  www/ mirrors, tests. Read only: storage.js publishSharedAccountability, buildPartnerViewProjectionForPublish, partner-view-model.js, shared-accountability-model.js
+context (checked in the publishing code and by reading the partner's copy on the test database; pictures: pair-118.png):
+  - Settings says "Only your deep hours today are shared, no task names, no categories" and "Off shares only my top 3 priorities". Both are false.
+  - Sharing OFF still sends: today's timeline with activity names, times and categories, including automatically recorded items; deep and waste minutes; the top 3 priorities
+    of today and tomorrow; whether tomorrow is planned; name, time zone, time of the last update. The partner page shows the timeline.
+  - Sharing ON adds: the full task list (name, time, done; before noon yesterday's list if today is empty), the planning streak and the planned and done counts.
+  - My Day tells the partner "only their top 3 priorities", also wrong.
+design brief: under the tick, a list "What <partner> can see now" that changes with the tick, one plain line each, then what is not shared. No new switch.
+acceptance:
+  - [ ] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
+  - [ ] "Not shared" names only things a test proves are absent from the published record.
+  - [ ] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
+  - [ ] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
+  - [ ] What is sent is byte for byte the same as before, for ON and for OFF.
+  - [ ] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
+constraints:
+  - Words only. No change to what is shared, to the default, to rules or to the server.
+  - Open question for the owner, not part of this task: should OFF also stop sending activity names and times? That changes behaviour and needs its own decision and task.
+  - Gate `approved`: held for the owner's merge (privacy).
+test steps:
+  - [ ] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
+
+### TASK-119 - Log past time, Edit and End of day are easy to read and tap, also with large text
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-119 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P3
+depends-on: TASK-107 and TASK-109 (both on main first); build after TASK-116 (My Day) and TASK-117 (messages in these dialogs)
+files: index.html (CODEMAP: Log past block, Edit entry and End of day dialogs, header and bottom bar markup), style.css, household-my-day.css, brain-dump-ui.js (followEdit, parked), brain-dump.css
+  (.bd-heading:focus), www/ mirrors, tests
+context (measured on e5b8378; pictures: pair-119.png):
+  - Log past time and Edit: 8 to 13 controls under 44 px, 26 to 30 texts under 4.5:1 (lowest 2.2:1), 10 px labels in capitals. At 200% text the End time is cut off.
+  - End of day: 14 to 20 small controls, 15 to 16 weak texts. Yesterday's review asks "How did today feel?" and says "Prepare tomorrow (2026-12-25, relative to today)".
+  - 200% text: My Day with tools open is 418 px wide on a 390 px screen; closed it is 330 px on a 320 px screen. Causes: logo, bottom bar, "Nudge" button, End time field.
+  - Most My Day text is in px, so it does not follow a reader who sets larger text in the browser.
+  - Brain Dump, open follow-ups from REVIEW.md "TASK-108 recheck (round 2)", read in the code, not rendered again: focus falls to the page when the other text changes again while focus
+    is on "Keep mine" or "Use the other one"; the conflict note pushes the field 134 px down; a focused group heading shows no focus mark; after a click on empty space that heading still swallows `l`.
+design brief: same dialogs, same fields and order. Sentence-case labels, two columns of categories on a phone, DESIGN.md sizes. One main button per dialog.
+acceptance:
+  - [ ] In the three dialogs: controls at least 44 px, text at least 12 px in rem, contrast at least 4.5:1, a visible label for each field.
+  - [ ] All 9 categories, recent activities, project or client, optional details, full analysis and Prepare tomorrow are still there and work as before. What Save stores is identical for the same input.
+  - [ ] Save and Cancel are reachable with the phone keyboard open at 320, 360 and 390 px. Exactly one category looks selected (Edit once showed two; find out if that is real first).
+  - [ ] A review of a past day names that day and uses normal dates.
+  - [ ] No sideways scroll and nothing cut off at 320 and 390 px with 200% text in My Day (tools closed and open), the bottom bar and the three dialogs. My Day text follows a larger browser text size.
+  - [ ] The four Brain Dump follow-ups are fixed or shown to be no longer real, each with a test.
+  - [ ] Other tabs look the same as before at normal size (pictures compared).
+constraints:
+  - Look and wording only. Do not touch stopAndLog, resetTimer, confirmExitFocus, entry fields, categories, defaults, gap or overlap logic (Hard Rules 1 to 4, 8 and 9).
+  - Settings stays in TASK-110. Gate `approved`: held for the owner's merge.
+test steps:
+  - [ ] Save the same past block, edit and reflection before and after, compare the stored records; npm test; dialog, tabs-look, brain-dump and accounting specs; pins; hosted CI
+  - [ ] Rendered check at 320, 360, 390, 768, 1280 px and 200% text; SMOKETEST.md items for logging and editing
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
