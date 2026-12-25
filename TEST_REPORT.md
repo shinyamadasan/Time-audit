@@ -6840,3 +6840,29 @@ adapted tests: none in this merge.
 not repeated locally: the full-storage and two-device probes, the renders, and the Brain Dump, plan, Career and Learning specs. They ran on the first merge; the specs also run in CI.
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/
+
+## TASK-115 · 2026-12-25 · The app opens faster and stops freezing (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. An earlier run, 51705246412, is on 3594ac5 (the same app code): all jobs passed.
+local: npm test chain 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass. Counts: 905 mandatory, 1,502 wider.
+speed, main 5288b29 against this branch, made-up data of size m6, builds alternating, same computer. Median (range):
+  Reopen, PC (7 runs, computer 23 to 57 % busy): usable 2,868 (2,655-3,124) -> 1,745 (1,553-2,250) ms, -39 %; longest freeze 2,009 (1,828-2,248) -> 848 (754-1,302) ms, -58 %.
+  Reopen, slowed phone (7 runs): usable 13,666 (12,440-24,393) -> 8,904 (7,281-9,709) ms, -35 %; longest freeze 10,829 (9,109-12,726) -> 5,867 (4,041-6,179) ms, -46 %.
+    One run of main stayed on a 95 % busy computer after three tries; without it -34 % and -43 %. All others were below 60 %.
+  Mark a task done, slowed phone (7 runs): 4,315 (4,119-5,058) -> 1,639 (1,555-2,716) ms, 38 % of main (one run of main at 70 % busy).
+  Settings opens, PC (15 times, 3 page loads): 522 (502-726) -> 99 (80-118) ms.
+  First sign-in on a new device, PC (3 runs): longest freeze 24.2 (21.5-27.7) -> 0.53 (0.49-0.56) s (one run of main at 67 % busy).
+  Counts of one reopen, PC: accounting `load` 277 -> 57, `getDateInTZ` 545,280 -> 97,777.
+  Noisy blocks from before (computer at 90 to 100 %) are kept in raw/ with NOISY in the name and are not used. The first PC block (launch-m6-pc-block1.json) had runs above 60 % and
+  showed the same: -44 % and -61 %.
+fails first:
+  - settings-day-counts.test.js: the old code asked for the day 82,080 times for 600 entries, now 600. The list itself is the same on old and new code (deleted entries, midnight in Manila).
+  - calendar-plan-sync.test.js, five cases. On the old code four of them failed; the fifth first had a mistake in the test, corrected.
+  - accounting-idle-read.test.js, nine cases: seven fail on main. The other two compare with a full read (2,000 random changes by two tabs, reloads, switches, damage, full storage;
+    and Focus, Away, Break), and pass on both. Six deliberate mistakes in the new code were each caught.
+  - tests/my-day-daily-workflow.spec.js, five cases in the browser. "One refresh with ten tasks" gives 10 parses on main when idle, 0 now, and one at most while a Start waits. The five
+    cases passed 25 of 25 when repeated.
+adapted tests: personal-day-boundary-web-runtime.test.js (new token, the old one on the retired list, a check for accounting-command.js). No test was weakened, dropped or skipped.
+SMOKETEST.md: page load, timer, log, day navigation, day bar, side panels and Focus are covered by the browser specs in CI (smoke.spec.js included); not walked through by hand.
+untested: a real phone, the Android app, other browsers, real accounts, live Firebase, tests/household-my-day.spec.js (needs the Meal Prep emulators). "Phone" is a desktop Chromium with
+  a slowed processor and network.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task115/

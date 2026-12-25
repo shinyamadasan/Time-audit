@@ -4318,3 +4318,111 @@ Real accounts and live data, real phones and tablets, the installed Android app,
 does not touch). The full browser suite was not rerun here; that is the CI run. The later release candidate with other tasks was not reviewed.
 
 **Gate: `approved`**, held for the owner's merge (red zone: stored keys and sync; `main` is production). TASKS.md already says so, with all boxes ticked. If main moves, recompute pins and counts. Nothing was pushed, merged or deployed.
+
+## TASK-107 with the five tabs, second merge — `approved`, HELD FOR THE OWNER (2026-12-24, head 4608249; same code as release candidate 5288b29)
+Reviewer: a different Claude account than the one that made the merge. Reviewed: the merge of e5b8378 and 2850683 only; both were approved before. Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261224-review-streak-combined-r2/`. Synthetic data only.
+
+No must-fix. Nothing from either side was lost or added.
+
+### The merge
+- App files: e5b8378..4608249 equals 6fcd830..2850683 line for line, and 2850683..4608249 equals 6fcd830..e5b8378 apart from CI counts, pins and their comments. No conflict in app code.
+- Web tree, bundle tree and rules pins recomputed: equal. Count 1,497 = 1,489 + 8, and CI ran 1,497. One token, 20261224-tabs-streak. www/ mirrors, rules and shared copies in order. The known-failures file equals b9aba54.
+- No test dropped or weakened: each test file equals the side that changed it last.
+- 5288b29 contains 4608249 and main b3c8cf0. Against 4608249 it changes only REVIEW.md and TASKS.md (TASK-107 and TASK-109 to `done`).
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 0 failed, 1 skipped. Lint 0 errors.
+- Browser specs of TASK-107, 109, 112, 113 and the partner, plan, Learning and Career specs: 347 cases, 322 passed. The 25 failures are all in learning-plan-ui.spec.js and all in the known-failures list. planning-numbers 21, tabs-look 31, week-names 62, my-day-saved-text 6 and start-saved-text 2: all passed.
+- Hosted CI 51682374676: 16 of 16 on 4608249 on attempt 2. In attempt 1 exactly three cases failed outside the known list: focus-my-day-controls.spec.js:709 (two) and brain-dump-organised.spec.js:634 (one).
+- focus-my-day-controls.spec.js:709 passes 4 of 4 here and 4 of 4 on b9aba54 at 01:14 UTC. The failure before midnight UTC was not repeated here.
+
+### Behaviour and pictures, repeated on this code
+- Full-storage sharing probes, new device, account switch, loops, weekly text with full storage, and the marker test: the same results as the approved e5b8378 record, apart from clock times, line numbers, which key hit the full storage first, and one number that was still empty in the older run. The marker ran 0 times; the control ran.
+- Two-device weekly probes p1, p2, p4b, r1 to r7 and the random walks: the same results as the record; 0 violations in 16,000 walks. One step of p4b (X3) stops on an error in the probe itself, as in both earlier rounds.
+- My Day with the streak card, partner card and Settings at 390, 768 and 1280 px, 100% and 200% text: the streak card never sticks out. Where My Day (28 px) or Settings (182 px) is wider than the screen at 390 px and 200%, it is so by the same amount without TASK-107.
+- Week, Month, Trends, Life, Learning, Career and Brain Dump: 42 of 42 pictures, layouts and texts identical to 2850683.
+- Month and Week range, 12 months and 53 weeks, 11 widths, 4 text sizes: no fault with normal fonts. The same probe finds the old fault on e5b8378 (6 cases).
+
+### brain-dump-organised.spec.js:634
+- As unreliable on both: 6 of 10 failed here, 6 of 10 on b9aba54, run side by side. The Brain Dump code is the same.
+- Cause, traced: the double-tap guard (brain-dump-ui.js:502). The test presses "Add to plan" where it pressed for the previous item, less than 350 ms after the list was redrawn. Ignored at 265 ms, counted at 360 ms; with a 600 ms pause it counts.
+- **A real press can be ignored too**, on live main as well. All of this must be true: mouse or touch; within 24 px of the last press that counted; now on a different button; and less than 350 ms after something in the list visibly changed. The last press never expires, so a change from another device or a finished save can start those 350 ms much later.
+  Reproduced on both builds: "Do today" on One, 3 s pause, another device changes the text of Three, a press on Two at the same spot 20 or 150 ms later is ignored without a message. At 500 ms it counts.
+- Harm: small. Nothing is lost or saved wrongly, and a second press works. The keyboard is not affected. The exact steps of the test do not happen by mouse, because opening the second day picker needs a press elsewhere.
+
+### Nits (all older than this merge, none blocks)
+1. The guard above: let the last press expire, or say that the press was ignored.
+2. Two unreliable tests need a test-only fix: :634 (wait for `settle` before the last press) and focus-my-day-controls.spec.js:709 (fixed clock). Until then CI can fail again without a fault in the app.
+3. The nits of the e5b8378 and 2850683 reviews stay open.
+
+### Not verified
+A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators). The full browser suite was not rerun here; that is the CI run. Hosted CI of 5288b29 was not read.
+
+Gate: `approved`, held. It touches sync and what the partner sees. Nothing was pushed, merged or deployed.
+
+## TASK-115, the app opens faster and stops freezing — `approved`, HELD FOR THE OWNER (2026-12-25, head 5036b29, base 4e8662b)
+Reviewer: a different agent than the builder. Synthetic data and the emulator only. Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261225-task115-review/`.
+
+No must-fix. Nothing found that loses, doubles or hides logged time.
+
+### Should-fix (none blocks)
+1. `tests/accounting-staged-effects.spec.js:103` ("O1 recovery expiry ...; ACK before choice true") depends on speed. On this busy computer it failed 8 of 8 on the branch and 4 of 8 on the base.
+   Cause: the test moves the clock past the 30-minute ping while the 1-second ticker (index.html:2772) runs. If one tick comes before the test stops the ticker, a ping that is due is sent. That code is unchanged. With the ticker held, both builds
+   keep the block start (2 of 2 each); with the ticker let run, both ping (2 of 2 each). Hosted CI passed it. The faster build seems to hit it more often, so CI can fail on it without a fault in the app. Hold the ticker in the test.
+2. `accounting-idle-read.test.js`: two protections of A have no test. Both mistakes survived the unit tests:
+   - accounting-command.js:1493-1494, slots looked at before the record (DECISIONS #80 calls this order essential): swapping the lines. In my probe that doubles the questions that miss a Stop, 6 to 12 of 400.
+   - accounting-command.js:1498, only the text that load() accepted is remembered: `idleRaw.set(owner, raw)`.
+   Both need another tab to write between two reads of one question. The code itself is right.
+
+### Nits
+1. DECISIONS #80 is also used by TASK-118. Give one of them another number (also in CODEMAP.md).
+2. index.html:4565 needs the new accounting-command.js. `coordinator.waitingSnapshot ? ... : coordinator.snapshot()` would keep logging working with an old cached file. See A below for what happens now.
+
+### A, accounting reads
+- Commands wait in three places: page-held captures, intake slots, the queue. All three are asked on every call; the memory is per account and compares the whole text. No other place found. Hard Rules 4 to 8: the code they protect is not in the diff.
+- Probe: after every storage write of the existing accounting tests, the page itself and a second page asked, and each answer was compared with a full read. Unit tests 15,360 answers, 0 wrong. Real pages (452 pages: two tabs, reloads, offline, full storage,
+  account switches, long timer, held commands, rollback) 139,052 answers, 0 wrong. The trial merge with TASK-120: 19,844 answers, 0 wrong.
+- Another tab writing between two reads of one question (400 cases): branch and base each miss the Stop in 6, and both are right at the next question. The branch refuses to answer in 12, the base in 8. Artificial; I did not see it in a real browser.
+- The mixed-build specs with older version 7e86d4a pass.
+- **Old cached accounting-command.js beside the new page**: Start and Stop are refused with "Stored time needs recovery. Its original data is retained; logging is paused". After the right file loaded, the 20-minute session was logged once with 20 minutes, for a timer
+  started online and one started offline. No time lost, but no logging until then. The new token on that file makes this unlikely.
+
+### B, "clear a day"
+The real renderSettings() and getDateInTZ() of both builds, random entries around midnight, two clock changes and year end, 8 time zones: 320 lists, 0 different. 867 options: each count is exactly what Clear deletes. The deleting code is unchanged.
+The list goes by calendar day, before and now; the work-day boundary plays no part in it.
+
+### C, first plan download
+3,000 random downloads, old against new (bad records, full storage, failing subscribers and redraws, account switch, a change during the download): stored text, what subscribers hear, results and history flags are the same in all.
+Redraws 19,722 to 5,504; the last redraw always saw the final state. Only `kind` is used by the app's redraw. The partner's data is published from that same redraw, once instead of per day. Planning-numbers and partner specs pass.
+
+### My deliberate mistakes
+21 in A, B and C: 16 caught, 5 survived. Two are should-fix 2. The other three change nothing the app can show.
+
+### Speed
+Computer 100 % busy during all runs, so only direction and rough size count. Builds alternating.
+- Reopen, PC, 4 runs each: usable 5,427 to 3,129 ms (-42 %), longest freeze 3,357 to 1,453 ms (-57 %). The ranges do not overlap.
+- Mark done, slowed phone: 6,636 (1 run; in the other 2 the click was not answered within 8 s) to 1,770 ms (3 runs, 615 to 3,421). Direction only.
+- Calls in one reopen: getDateInTZ 548,338 to 85,340.
+- This supports the builder's claims in direction and size. The exact milliseconds, Settings opening and the first sign-in were not measured again.
+
+### Tests
+- npm test: 3,186 tests, 3,185 passed, 0 failed, 1 skipped. Lint 0 errors; www, functions/shared and rules checks pass.
+- Hosted CI 51730687010 on 5036b29: 16 of 16, checked with gh. It also checks the web and bundle pins and the counts 905 and 1,502.
+- Browser, accounting, My Day, calendar-plan, partner, planning and smoke specs, 1,124 cases: 1,086 passed, 38 failed. 32 of these are in the known-failures list. The other 6:
+  - extension-mv3 "actual MV3 stop" (2): a missing test-results folder here; 2 of 2 pass with it.
+  - "O1 recovery expiry" (1): should-fix 1.
+  - stale-command "already inside the confirmed parent" and my-day-timeline "selected Sep 25" (2): each passed when repeated alone, once.
+  - undo-refusal-retry "while a Ping is in flight" (1): the 30-second limit on a busy computer; side by side 2 of 10 fail here, 7 of 10 on the base.
+- The probe copy had 303 passed and 11 failed. One is the test that counts parses (the probe parses too). Of the rest, 5 stale-command cases were repeated on the branch itself and pass, and so does the account-successors case; the other 4 passed in the run above.
+- Known-failures list unchanged. No test weakened or removed. One token, 20261225-task115; the shipped one is retired. www/ mirrors equal.
+
+### Trial merges (git merge-tree only)
+- origin/main 7cea182: clean.
+- TASK-118 786d157, TASK-123 d3248d4, TASK-120 6bf62bd: conflicts in ci.yml, CHANGELOG, DECISIONS, TEST_REPORT, index.html and its www/ copy; with 123 and 120 also package.json and personal-day-boundary-web-runtime.test.js. In index.html every conflict is only the release token.
+  package.json: keep the added tests of both sides. Token, counts and pins must be made new.
+- TASK-120 in accounting-command.js: merges without conflict, and no logic conflict found. It adds no new place where a command waits. On the merged tree the accounting unit tests gave 220 of 223; the 3 failures read an old commit with git, which that copy does not have.
+
+### Not verified
+tests/household-my-day.spec.js (needs the Meal Prep emulators), a real phone, the Android app, other browsers, real accounts, the live database, exact speed on a calm computer.
+
+Gate: `approved`, held for the owner, because it touches accounting reads and plan sync. Nothing was merged or deployed.

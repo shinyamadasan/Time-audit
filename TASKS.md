@@ -6042,6 +6042,256 @@ acceptance:
   - [ ] Failing test first, with the example above and with the two choices saved on two devices; npm test, pins, CI 16/16.
 constraints: no stored history is rewritten or deleted; records of older app versions stay readable. Gate `approved`, held for the owner.
 
+### TASK-115 - The app opens faster and stops freezing: three small fixes
+status: review
+owner: Claude (implementer, branch task-115-speed-build); independent review by the other Claude account
+source: BQ-115 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise")
+priority: P1
+depends-on: the pending releases (the version of e5b8378) are on main
+files: household-my-day.js, accounting-command.js, index.html (ordinaryProvisionalState, renderSettings), calendar-plan-sync.js, www/, tests, records
+context: measured 2026-12-24 with made-up data, main b9aba54 and e5b8378 side by side (they do not differ beyond noise, and the version of Dec 7 is as
+  slow). 2,500 entries, 60 plan days. Report, raw numbers and what-if copies: D:/ChronaSenseQualificationEvidence/20261224-speed/REPORT.md.
+  Today -> with these three fixes tried in a served copy: reopen until My Day answers a tap, PC 2.5 -> 1.5 s, slowed phone 12.6 -> 9.1 s; longest
+  freeze, PC 1.7 -> 0.7 s, phone 9.6 -> 6.3 s; mark a task done, phone 4.4 -> 1.8 s; first sign-in on a new device, longest freeze on PC 21-47 s -> about 1 s.
+  Line numbers are those of e5b8378.
+  A. The whole accounting record (2.5 million characters) is read and parsed once per planned task on every My Day refresh, also every 2 seconds:
+     household-my-day.js:278 -> timerRunsForPlanItem (index.html:8783) -> ordinaryProvisionalState (index.html:4562) -> load (accounting-command.js:155).
+     30 % of the busy time of a reopen. Fix: ask once per refresh which plan item runs; answer "nothing waits" without parsing while the stored text
+     is identical to one already found to have an empty queue (the rule validatedRaw already uses).
+  B. Settings, although hidden, goes through all entries again for every day of history (index.html:13139). 12 % of a reopen and most of the wait
+     when Settings opens. Fix: count the entries per day in one pass.
+  C. On a new device each downloaded plan day redraws every surface (calendar-plan-sync.js hydrateAll -> announce -> onRemoteChange:488). Fix: merge
+     all days of one download first, then call onRemoteChange once, in the same turn.
+acceptance:
+  - [x] Same run, main and branch interleaved, 7 runs, computer below 60 % busy (scripts/speed-profile.mjs, size m6): `launch` reopen median usable at
+        least 35 % lower on PC and 20 % lower on phone; longest freeze at least 50 % lower on PC and 25 % lower on phone.
+  - [x] `use --done-only`, phone: marking a task done at most half of main's median. Settings opens in at most 150 ms on PC (main about 550 ms).
+  - [x] `first`, PC: longest freeze after sign-in at most 1.5 s (main 21 s or more). Counts of one reopen (`trace`): accounting `load` at most 80
+        (main 190-231), `getDateInTZ` at most 150,000 (main about 540,000).
+  - [x] A: the row of a running task still shows Stop, and Mark done still stops it: online, with an offline Start, after a reload, with a page-held
+        capture, in Focus, Away and Break, and after an account switch. An unreadable record still fails closed. Failing test first: one refresh with
+        ten tasks parses the record at most once, and a queued Start written by another tab is seen at the next refresh.
+  - [x] B: the list "clear a day" has the same days, order, labels and counts as before, with deleted entries and across midnight in Asia/Manila.
+  - [x] C: after one download every day holds the same stored bytes as before, internal subscribers still hear every day, the app-level redraw runs
+        once, an unreadable day or a redraw that throws never blocks the rest, an account switch in between writes nothing to the other account, and
+        a single day that changes later still redraws at once.
+  - [x] npm test, SMOKETEST.md, pins, version tokens and www/ mirror, CI 16/16. The startup marks keep their meaning.
+result: 2026-12-25 (claude): built and measured, see CHANGELOG.md and TEST_REPORT.md "TASK-115" (hosted result: evidence folder CI.txt). Every speed target is met.
+constraints: red zone (accounting reads, plan sync). Reads and redraws only: no stored format, sync write, restore order (Hard Rule 8), heartbeat or
+  '__FORCE__' change. Hidden tabs are still drawn at sign-in: skipping them could leave another account's text behind. No new cache of entries, no
+  framework, no build step. The three parts are separate commits so one can be reverted alone. Not in this task: saving, starting and stopping (2 to 4 s
+  on PC), the storage limit of a new device, offline opening. Gate `approved`, held for the owner.
+
+### TASK-116 - My Day in the morning: add a task and tick yesterday's tasks without searching
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-116 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P2
+depends-on: TASK-107 and TASK-109 (both on main first)
+files: household-my-day.js (mount, priorities card, toolbar), household-my-day.css, planning-continuity-ui.js (render, completionRowHtml, completeHistorical,
+  showCompletionNotice), planning-continuity.css, daily-command-center.js (refreshUnfinished), index.html (My Day / Timeline section, see CODEMAP), www/ mirrors, tests, CODEMAP.md
+context (measured at 390 px on e5b8378; AUDIT.md and pictures: D:/ChronaSenseQualificationEvidence/20261224-daily-polish, before and proposed side by side in pair-116.png):
+  - Adding a task for today is 3 taps and about 2,900 px of scrolling: "+ Add" is inside the closed "Timeline, tracking, planning and other tools". The form opens half
+    under the bottom bar. After Add there is no message, and the new task is about 2,060 px higher up. An empty morning says "Use Plan Tomorrow or + Add" with no + Add in sight.
+  - Yesterday: the date picker opens an almost blank page. Its rows have a greyed-out "Mark done" with no reason. The way that works, Unfinished, is about 2,900 px down inside
+    the closed tools. My Day itself showed 1 of 5 unticked tasks (priorities only).
+  - Log past time, Review day and Timeline & tracking are about 2,100 px down.
+design brief:
+  - Goal: in the morning, see what is left from yesterday, tick it, and add today's tasks, all near the top of My Day.
+  - My priorities gets "+ Add a task for today". It is the main button only while today is empty and no timer runs; otherwise it is quiet. It opens the existing form.
+  - Under it, a card "Not ticked on <weekday>" with a count. Same tick, menu and Undo as Unfinished today. "Add to today" stays for priorities, "Move to today" stays in the
+    menu: they do different things. Last row: "N older unfinished tasks", which opens the full Unfinished list. No card when nothing is left.
+  - The four buttons (Log past time, Review day, Timeline & tracking, Brain Dump) move up under that card. The tools fold stays, with everything in it.
+  - A past day opens with its timeline and tasks visible.
+  - States: empty, loading (no "0" before the data is there), saving, save failed, offline, long task names, more than 5 tasks. Existing tokens and parts only (DESIGN.md).
+acceptance:
+  - [ ] At 390 x 844 with today empty and with 3 priorities, "+ Add a task for today" is visible or reachable with at most one screen of scrolling; the task is added with
+        2 taps plus typing. The whole form, with its Add button, is above the bottom bar at 320, 360 and 390 px.
+  - [ ] After Add: "Added to today" with the task's name, focus stays at a sensible place, and a second task can be added right away. A failed or refused add keeps the typed text and says so.
+  - [ ] Yesterday's unticked tasks (all of them, not only priorities) each take one tap to tick from My Day, with no fold to open. Undo works as it does in Unfinished. The count matches the full list.
+  - [ ] Before noon a tick counts for yesterday's plan exactly as now. Streak, percentage and stored records are the same as when the same task is ticked in Unfinished (test compares both).
+  - [ ] A past day shows its timeline without opening a fold. No control there is greyed out without a reason beside it and a way that works.
+  - [ ] Every tool, button and stored text reachable before is still reachable, with the same or fewer taps (list checked in the test). Links and shortcuts that open the tools still work.
+  - [ ] "1 task left", not "1 tasks left". No jargon in new text.
+  - [ ] New and moved controls at least 44 px, text at least 12 px in rem, 4.5:1; keyboard order and screen-reader names; no sideways scroll at 320, 360, 390, 768 and 1280 px, and at
+        200% text none caused by the new parts (the old causes are in TASK-119).
+  - [ ] No jump of a control under the finger when partner, timer or task data arrives (layout shift while loading not higher than before; measure both).
+constraints:
+  - Place, look and wording only. No stored data, number, sync, rules or server change. One list of rules for "unfinished": reuse the existing one, do not write a second.
+  - Hard Rules 1, 2, 3 (display helpers are read-only copies, gaps start at the work day), 5 (setViewDate writes '__FORCE__') and 8 (timer restored before renderToday) stand.
+  - Night shift: "yesterday" and "today" follow the app's own work day and the noon rule, never a new date calculation.
+  - Not in this task: Settings, dialogs, Brain Dump, the SOP form and "Intelligence" list (TASK-110). Gate `approved`: held for the owner's merge.
+test steps:
+  - [ ] Test first: add from an empty My Day; tick yesterday's tasks at 08:00 and 13:00 Manila; Undo; past day opens with its timeline; reachability list
+  - [ ] npm test; household-my-day, daily-command-center, planning-continuity, unfinished-ux, partner-plan specs; pins and counts; hosted CI
+  - [ ] Rendered check against the brief at 320, 360, 390, 768, 1280 px and 200% text, before and after; SMOKETEST.md items for My Day
+
+### TASK-117 - Messages stay long enough to read, and no save passes in silence
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-117 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P2
+depends-on: TASK-107 and TASK-109 (both on main first); build after TASK-116 (same My Day files)
+files: index.html (CODEMAP: toast element, showToast, showActionToast, saveReview, saveWeeklyReview, saveWeeklyPlan, setPartnerDailyTaskSharing, the three "Pick an energy type" texts,
+  the offline start texts, the sleep reminder text), style.css (.toast), www/ mirrors, tests, DESIGN.md (message pattern)
+context (measured on e5b8378; pictures: pair-117.png in the same folder):
+  - Every message without Undo is gone after 2.2 s, whatever its length. Of 165 fixed messages 56 are longer than 40 characters and 13 longer than 80.
+  - "Not saved: another device changed this too..." (118 characters) was replaced by "Plan saved" after 11 ms, when the conflict was in a weekly review box and the next tap was Save plan.
+  - BUG: type in Weekly review, then tap Save plan: leaving the box shows a "Saved" badge, the button moves 44 px down and the tap misses. The plan is not saved and nothing says so.
+  - No message at all after Save reflection and after changing the sharing tick. "Pick an energy type" asks for something labelled "Category", and covers the category buttons.
+  - Message text is 13 px and stays 13 px when the reader's text is 200%. The message has no role, so a screen reader is not told.
+  - A timer started offline shows two stacked boxes, one saying "Provisional only. Excluded from confirmed totals, exports and Undo."
+design brief:
+  - One message at a time at the bottom, above the bar, never over the control it speaks about. Two kinds: done (quiet, goes away) and not done (amber edge, stays until closed).
+  - Words: what happened, then what to do. Plain words, no system terms.
+acceptance:
+  - [ ] A message stays at least 4 s, and longer with its length (118 characters: at least 8 s). Messages with Undo keep at least today's time. The time stops while it is touched, hovered or focused.
+  - [ ] "Not saved" and other failures stay until closed or solved. A later "saved" message does not replace or cover them; two failures are both readable. Close button 44 px, works by keyboard.
+  - [ ] Typing in a weekly review box and tapping Save plan once saves both. The button does not move under the finger. Test first, on the real screen.
+  - [ ] Save reflection, the sharing tick and every weekly save say so, only after the save was accepted; a failed save says that it failed.
+  - [ ] The missing-category message says "category", stands beside the category buttons and does not cover them.
+  - [ ] Offline start shows one message in plain words. Its promise matches what the code does, including the case where the server later refuses the start (read accounting docs first).
+  - [ ] Text in rem, at least 14 px at normal size; at 200% text and 320 px the whole message is readable. role=status for done, role=alert for not done, each read once.
+  - [ ] All existing Undo messages and actions work as before; the list of messages with changed words is in CHANGELOG.md. Captured text in messages is escaped as before.
+constraints:
+  - Messages only. Do not touch timer, accounting, sync or conflict decisions: only how and how long their result is shown, and its words.
+  - No stored data change. Hard Rules 4, 7 and 9 stand. Gate `approved`: held for the owner's merge.
+test steps:
+  - [ ] Fake-clock tests for times, replace order, pause and close; first-tap test for Save plan; conflict followed by a save
+  - [ ] npm test; specs that read toast text (list them); pins and counts; hosted CI
+  - [ ] Rendered check at 320, 390, 1280 px and 200% text, with the bottom bar and with a dialog open
+
+### TASK-118 - Settings says truthfully what your partner can see
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-118 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P1 (it is a privacy statement and it is false; smallest of the four, may go first)
+depends-on: TASK-107 and TASK-109 (both on main first)
+files: index.html (Settings, Accountability Partner card: the sentence and the tick text; setPartnerDailyTaskSharing), household-my-day.js (partner card message),
+  www/ mirrors, tests. Read only: storage.js publishSharedAccountability, buildPartnerViewProjectionForPublish, partner-view-model.js, shared-accountability-model.js
+context (checked in the publishing code and by reading the partner's copy on the test database; pictures: pair-118.png):
+  - Settings says "Only your deep hours today are shared, no task names, no categories" and "Off shares only my top 3 priorities". Both are false.
+  - Sharing OFF still sends: today's timeline with activity names, times and categories, including automatically recorded items; deep and waste minutes; the top 3 priorities
+    of today and tomorrow; whether tomorrow is planned; name, time zone, time of the last update. The partner page shows the timeline.
+  - Sharing ON adds: the full task list (name, time, done; before noon yesterday's list if today is empty), the planning streak and the planned and done counts.
+  - My Day tells the partner "only their top 3 priorities", also wrong.
+design brief: under the tick, a list "What <partner> can see now" that changes with the tick, one plain line each, then what is not shared. No new switch.
+acceptance:
+  - [ ] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
+  - [ ] "Not shared" names only things a test proves are absent from the published record.
+  - [ ] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
+  - [ ] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
+  - [ ] What is sent is byte for byte the same as before, for ON and for OFF.
+  - [ ] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
+constraints:
+  - Words only. No change to what is shared, to the default, to rules or to the server.
+  - Open question for the owner, not part of this task: should OFF also stop sending activity names and times? That changes behaviour and needs its own decision and task.
+  - Gate `approved`: held for the owner's merge (privacy).
+test steps:
+  - [ ] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
+
+### TASK-119 - Log past time, Edit and End of day are easy to read and tap, also with large text
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+source: BQ-119 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+priority: P3
+depends-on: TASK-107 and TASK-109 (both on main first); build after TASK-116 (My Day) and TASK-117 (messages in these dialogs)
+files: index.html (CODEMAP: Log past block, Edit entry and End of day dialogs, header and bottom bar markup), style.css, household-my-day.css, brain-dump-ui.js (followEdit, parked), brain-dump.css
+  (.bd-heading:focus), www/ mirrors, tests
+context (measured on e5b8378; pictures: pair-119.png):
+  - Log past time and Edit: 8 to 13 controls under 44 px, 26 to 30 texts under 4.5:1 (lowest 2.2:1), 10 px labels in capitals. At 200% text the End time is cut off.
+  - End of day: 14 to 20 small controls, 15 to 16 weak texts. Yesterday's review asks "How did today feel?" and says "Prepare tomorrow (2026-12-25, relative to today)".
+  - 200% text: My Day with tools open is 418 px wide on a 390 px screen; closed it is 330 px on a 320 px screen. Causes: logo, bottom bar, "Nudge" button, End time field.
+  - Most My Day text is in px, so it does not follow a reader who sets larger text in the browser.
+  - Brain Dump, open follow-ups from REVIEW.md "TASK-108 recheck (round 2)", read in the code, not rendered again: focus falls to the page when the other text changes again while focus
+    is on "Keep mine" or "Use the other one"; the conflict note pushes the field 134 px down; a focused group heading shows no focus mark; after a click on empty space that heading still swallows `l`.
+design brief: same dialogs, same fields and order. Sentence-case labels, two columns of categories on a phone, DESIGN.md sizes. One main button per dialog.
+acceptance:
+  - [ ] In the three dialogs: controls at least 44 px, text at least 12 px in rem, contrast at least 4.5:1, a visible label for each field.
+  - [ ] All 9 categories, recent activities, project or client, optional details, full analysis and Prepare tomorrow are still there and work as before. What Save stores is identical for the same input.
+  - [ ] Save and Cancel are reachable with the phone keyboard open at 320, 360 and 390 px. Exactly one category looks selected (Edit once showed two; find out if that is real first).
+  - [ ] A review of a past day names that day and uses normal dates.
+  - [ ] No sideways scroll and nothing cut off at 320 and 390 px with 200% text in My Day (tools closed and open), the bottom bar and the three dialogs. My Day text follows a larger browser text size.
+  - [ ] The four Brain Dump follow-ups are fixed or shown to be no longer real, each with a test.
+  - [ ] Other tabs look the same as before at normal size (pictures compared).
+constraints:
+  - Look and wording only. Do not touch stopAndLog, resetTimer, confirmExitFocus, entry fields, categories, defaults, gap or overlap logic (Hard Rules 1 to 4, 8 and 9).
+  - Settings stays in TASK-110. Gate `approved`: held for the owner's merge.
+test steps:
+  - [ ] Save the same past block, edit and reflection before and after, compare the stored records; npm test; dialog, tabs-look, brain-dump and accounting specs; pins; hosted CI
+  - [ ] Rendered check at 320, 360, 390, 768, 1280 px and 200% text; SMOKETEST.md items for logging and editing
+
+### TASK-120 - A full device never loses a press, and a new device loads a large history
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-120 (bug found in TASK-115's measurement, reproduced 2026-12-24 on e5b8378 and on main b9aba54; bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (north star 3: never lose logged time)
+depends-on: TASK-107, TASK-109
+files: accounting-command.js, index.html (accountingCompactionFlags, hydrateAccounting, showAccountingStorageFull, renderTimeAckStatus), www/, tests, records
+context: report, runs and harness: D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md. Line numbers are those of e5b8378.
+  A browser gives the app 5,242,880 characters of local storage. The accounting record holds every entry twice (view and server form), and on a new
+  device a third time (the first download, kept in history[0].input.frame). A new device holds 4,190 short entries, 3,530 browser entries or 2,740
+  long ones with notes, and fails at 4,250, 3,580 and 2,790. A device in use reached 6,295 short entries with nothing else stored.
+  A. Loss: when the record is almost full, a Start or Stop no longer fits beside it and exists only in the open page (capture, accounting-command.js:278).
+     After a reload the Stop was gone and the session still ran on the server. The app warns, but every later press goes the same way.
+  B. A device whose history jumps past the limit keeps new sessions but sends nothing. They arrived exactly once there was room.
+  C. A new device over the limit shows no entries, and stays stuck after a restart.
+  Tried without changing the app: 200,000 characters kept free: 3 of 3 sessions kept through a reload and sent later, exact. The switches
+  ref-first-hydrate and strip-first-hydrate (both exist, off): 6,000 entries load, and a stuck device recovered and sent its waiting session.
+change:
+  1. Keep room for presses: a write of the accounting record that would leave less than 200,000 characters free counts as "storage full" (the existing
+     path: nothing deleted, the change waits, retried). Captured presses may use that room.
+  2. A first download is not stored a second time when the device has no older local time of its own (all source caches empty). Otherwise the full form
+     stays as evidence (Decision 44). The rule also cures a device that is already stuck.
+  3. One lasting message while the device is full: how many changes wait on this device, that they are not sent yet, and not to clear browser data.
+     An early notice when less than 600,000 characters are free. Final words with the ui-design skill.
+acceptance:
+  - [ ] Failing test first: an almost full device, three sessions, a reload after each press: every press is in storage after the reload (today a Stop
+        is lost); with room again all three are on the server once, start and end within 1 s.
+  - [ ] The same with Focus, a break, Away and Undo, with two tabs, offline, and after an account switch (nothing crosses accounts).
+  - [ ] A new device loads 5,800 short entries with nothing else stored and shows all of them; then 80 sessions can be logged at 4,190 entries.
+  - [ ] A device stuck by the current version (fixture: 5,200 entries, one waiting session) shows all entries after the update and sends the session once.
+  - [ ] A device with older local time keeps its full evidence, byte for byte.
+  - [ ] When the 200,000 are used up too, the page-held path of Decision 45 still works, and the message says so.
+  - [ ] The full-device message is there after a reload, on phone width and at 200% text, and disappears when nothing waits.
+  - [ ] The previous version still opens a record written by this one. npm test, SMOKETEST.md, a DECISIONS entry, pins, version tokens, www/ mirror, CI 16/16.
+constraints: red zone (accounting record, never lose time). No entry, rules or sync format change. Nothing on the device is deleted without a verified copy.
+  This does not raise the limit of a device in use: that is TASK-055 step B2 (one stored copy), needed on main before mid-February 2027. TASK-055's step B1
+  adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.
+
+### TASK-121 - The app opens without a network, also long after the last visit
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-121 (bug found in TASK-115's measurement, reproduced 2026-12-24; bug fixes are allowed in the freeze; held for merge approval)
+priority: P2
+depends-on: TASK-107, TASK-109
+files: sw.js, index.html (worker messages, font sheet link), www/, tests, records
+context: report, runs and trial worker: D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md. Line numbers are those of e5b8378.
+  sw.js answers only sound files (sw.js:111). Everything else depends on the browser cache, which GitHub Pages limits to 10 minutes. With no network the
+  app does not open 11 minutes, 1 hour or 1 day after the last visit. On a network that never answers it stays blank. Once open, time is safe: a
+  running timer and sessions stopped and started offline arrived once and exact. An older offline copy was removed on Jul 8 (bdb479c) because it was stale.
+  The trial worker opened the app after 11 minutes and 1 day in 0.7 s with no network, and in 35 s on a network that never answers (30 s of that is
+  Firebase asking about the sign-in; not part of this task). Android app, by its code: opens with no network, but the font sheet (index.html:154) can
+  block it on a network that never answers.
+change:
+  1. Network first, as today. Only when opening the page fails, or gets no answer in 4 seconds, the worker opens the last complete set of app files.
+  2. After a complete online start the page names the files it used, with the Firebase scripts and the font sheet. The worker stores them as a new set and
+     makes it current only when every file is there. One set per version, never mixed. A page that came from the network is not touched by the worker.
+  3. The font sheet no longer blocks the page.
+  4. An off switch: a released sw.js with one constant changed deletes all sets and returns to today's behaviour.
+acceptance:
+  - [ ] Failing test first, real sw.js and header max-age=600: a repeat visit after 11 minutes, 1 hour and 1 day, and after a browser restart, opens in at
+        most 3 s with no network and at most 36 s on a network that never answers, with all stored entries and the running timer.
+  - [ ] Online, the newest version always opens: after a release the first normal reload shows it. Requests and time of an online start as before (within 5%).
+  - [ ] A release between two visits, a download cut in the middle, and two tabs with different versions: offline opens one complete set, never a mix.
+  - [ ] Start online, close, open offline, stop, start, close, open offline, go online, stop: every session once, start and end within 1 s.
+  - [ ] Signed out and offline shows the sign-in screen with an honest line, and no other account's data. Sounds and notifications work as before.
+  - [ ] The off switch is tested. Only the current set and one being stored exist. Nothing is added to local storage.
+  - [ ] npm test, SMOKETEST.md, a DECISIONS entry (why an offline copy returns), pins, version tokens, www/ mirror, CI 16/16. The worker's effect
+        inside the Android app is checked, or it is off there.
+constraints: vanilla JS, no build step, no library. Only app files are stored, never answers from the database or the sign-in service. Restore order (Hard
+  Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

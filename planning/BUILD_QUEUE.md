@@ -14,6 +14,22 @@
 - build: docs-only governance change — an explicit owner instruction may authorize a bounded task directly (`source: owner-direct`) without a BUILD_QUEUE relay; agents still may never self-authorize work.
 - detail: scope = CLAUDE.md, AGENTS.md, TASKS.md, planning/BUILD_QUEUE.md, WORKFLOW.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, DECISIONS.md. No runtime code, tools/, deploy, push, or Firebase/production change.
 
+### BQ-116 — My Day in the morning: add a task and tick yesterday's tasks without searching
+- source: owner 2026-12-24 ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal from the UI audit of 2026-12-24, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-116
+
+### BQ-117 — Messages stay long enough to read, and no save passes in silence
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-117
+
+### BQ-118 — Settings says truthfully what your partner can see
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-118 (words only; whether OFF should send less is a separate owner decision)
+
+### BQ-119 — Log past time, Edit and End of day are easy to read and tap, also with large text
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- build: → TASK-119
+
 ### BQ-109 — The other tabs get the same professional look as Brain Dump
 - source: owner 2026-12-24 ("Also look at other tabs look and improve and polish it"); look only; held for merge approval
 - build: → TASK-109 (Week, Trends, Life, Learning, Career), then TASK-110 (Settings, My Day tools)
@@ -79,9 +95,21 @@
 - source: TASK-107 review 2026-12-24, confirmed on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-111
 
+### BQ-115 — The app opens slowly and freezes, on phone and PC
+- source: owner 2026-12-24, "continue improvements with chronasense like polishing ui wise and speed wise"; measured the same day (D:/ChronaSenseQualificationEvidence/20261224-speed/REPORT.md); held for merge approval
+- build: → TASK-115 (three small fixes, no storage change). Code starts only after the pending releases are on main
+
 ### BQ-114 — A new planning deadline can lose to an older one that has not started yet
 - source: TASK-107 recheck 2026-12-24, an old bug, also on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-114
+
+### BQ-120 — A full device can lose a Stop, and a new device cannot load a very large history
+- source: TASK-115 measurement 2026-12-24, reproduced the same day, also on main (D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md); a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-120 (small first step). The lasting fix for devices in use is TASK-055 step B2, needed before mid-February 2027
+
+### BQ-121 — The app does not open offline more than 10 minutes after the last visit
+- source: TASK-115 measurement 2026-12-24, reproduced the same day (same report); a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-121
 
 ### BQ-107 — Planning streak and action percentage for both people
 - source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold

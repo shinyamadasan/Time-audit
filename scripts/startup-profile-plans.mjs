@@ -27,7 +27,7 @@ function memoryStorage() {
 }
 
 /** @param {{uid:string, nowMs:number, plans?:number, items?:number}} options */
-export function realisticPlanSeed({ uid, nowMs, plans = 28, items = 150, deadlineDays = 60 }) {
+export function realisticPlanSeed({ uid, nowMs, plans = 28, items = 150, deadlineDays = 60, priorities = Infinity }) {
   const room = `uid_${uid}`;
   const storage = memoryStorage();
   const today = localPlanDate(nowMs, TZ);
@@ -48,7 +48,7 @@ export function realisticPlanSeed({ uid, nowMs, plans = 28, items = 150, deadlin
         item.when = `${String(hour).padStart(2, '0')}:${n % 2 ? '30' : '00'}`;
         item.durationMinutes = [30, 45, 60, 90][n % 4];
       }
-      if (n % 5 === 0) item.kind = 'task';
+      if (n % 5 === 0 || list.filter(x => x.kind !== 'task').length >= priorities) item.kind = 'task';
       list.push(item);
     }
     made += count;
