@@ -19,8 +19,8 @@ A rare risk exists today: if the browser itself crashes, taps from the last minu
 
 **The risks**
 - We are changing where your time is kept. A full, checked copy must exist at every moment, and each step is tested with crashes, two open windows and no internet.
-- If the browser deletes the app's data, your history loads again when you are online, but taps that were not sent yet are gone. That is already so today. Question 3 makes it less likely.
-- Once every entry is kept only once, versions from before the January update that prepares this can no longer log time on that device. They say so and delete nothing.
+- If the browser deletes the app's data, your history loads again when you are online, but taps that were not sent yet are gone. Question 3 makes it less likely.
+- Once every entry is kept only once, versions from before the January update that prepares this can no longer log time on that device. They say so and delete nothing. After that update, close or reload other open ChronaSense windows. We release it only when tests show that a forgotten old window cannot stop the new version.
 - We have not tested on a real phone yet. That happens before each release.
 
 **What stays the same.** Your entries, your screens, your account, your other devices and the browser extension.
@@ -29,6 +29,6 @@ A rare risk exists today: if the browser itself crashes, taps from the last minu
 1. May we build it in this order? *We suggest yes.*
 2. Is it all right that we cannot go back to those older versions after that? *We suggest yes.*
 3. May the app ask the browser to protect its data? Only Firefox would show you a question. *We suggest yes.*
-4. How many entries do you have? (Already asked; the number is enough.) Up to 2,650: February 1 is early enough. More, or no answer by January 8: we aim for January 22.
+4. How many entries do you have? Settings shows it: "... total entries". Up to 2,650: February 1 is early enough. More, or no answer by January 8: we aim for January 22. Above about 3,160, even that can be about a week late. New time then waits on the device, which has room for about 20 more sessions; after that, a session is safe only while the page stays open.
 
 You approve every step again before it goes live. Until then, please do not clear the browser data on a device that says it is full.
