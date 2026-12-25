@@ -4232,3 +4232,46 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined/` (
 Real accounts and live data, real phones and tablets, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked here). The full browser suite was not rerun here; that is the CI run. The later candidate e5b8378 (with TASK-107) was not reviewed; its tabs.css still has the same rule.
 
 **Gate:** not ready to release. After the fix: new pins, CI, and a recheck of this item only; then `approved`, held for the owner's merge (red zone: stored keys and sync). Nothing was pushed, merged or deployed.
+
+---
+
+## TASK-109 with TASK-112 and TASK-113, combined, recheck — `approved`, held for the owner's merge (2026-12-24, head 2850683, main b9aba54 merged in)
+Independent recheck by one Claude account; the other made the change. Reviewed: `git diff fc208d2 2850683` only. Made-up data, stubbed Firebase or the local emulator.
+Evidence and probes: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined-r2/`.
+
+**Verdict: the must-fix and the should-fix are closed. No new must-fix. Nothing that is saved changed.**
+
+### The items
+- **Must-fix closed (tabs.css:116).** 12 months and 53 weeks at 320, 360, 390, 699, 700, 701, 768, 820, 900, 1024 and 1280 px, each with 100, 150, 175 and 200% text, by page size and by the browser's own font setting: no sideways
+  scroll, both arrows on screen, uncovered and at least 44 px, order Week, Month, earlier, later. The same probe finds the old fault on 6fcd830 at 700 to 820 px. At large text the range has its own row.
+- **100% text: nothing moved.** 364 full-page pictures of the five tabs (full and empty account, seven widths, 12 months, 4 weeks) against 6fcd830. All equal except two of the Career project form, where the page was still scrolling;
+  taken again after it stopped, all 42 Learning, Career and form pictures are equal. A pair was retried until equal, because 6fcd830 against itself also differs now and then for a moment.
+- **Should-fix closed (index.html:12564, 14395, 14409).** A closed week opens with the "Not saved" message (review and plan) and when the note first says that something is not saved or another version exists. Closed again, it stayed closed through
+  saving the plan, leaving and opening Trends, 20 redraws and an unrelated change from another device; the next message opens it. While typing: focus, caret and scroll position stay. Mouse or touch press on that closed week while leaving
+  the held field: it ends open with the other text visible, and a second press closes it. Keyboard only works too.
+- **Saving is untouched.** The same random walk on 6fcd830 and 2850683, with presses on saved weeks mixed in: 2,800 walks each, 64,804 steps, the same stored text, form, note and message at every step; 0 texts replaced unseen, 0 users stuck.
+  Two-device probes (real SDK and rules, emulator) p1, p2, p4b, r1 to r7: the same results as last round apart from clock times and counters. One old-version timing case differed once and not in three repeats; two cases failed once because the
+  emulator stopped answering, and passed when run again.
+
+### Nits (may wait)
+1. As before and noted by the builder: a press on another, lower saved week is lost while the held week opens above it. This now also happens when the held week had been closed; before this fix that press worked. A second press works.
+2. A week with two versions that the user closed opens once more after a held text in it is settled, because the note then says "another version is below" again.
+3. The older open nits of the three tasks stay open.
+
+### Hosted CI
+51674041587 read back: 16/16 on 2850683, attempt 2. Attempt 1 failed only `learning-my-day-focus.spec.js:227` (PC, 100% text): "Do 25 min" was under the status notice or the Hide / Exit bar. **This branch is very unlikely to be the cause.**
+- Against b9aba54 it adds no key or focus listener and does not touch focus-mode.js, learning-ui.css or the status notice; tabs.css is limited to the five tabs. All 103 elements of the Focus screen and the notice have the same size, place and
+  styles in both builds, except the name of the randomly chosen music track.
+- The test passed 20 of 20 on each build, and 7 of 7 on each with the browser slowed 4 times. At 8 times, 2 of 6 runs here and 0 of 6 on main hit the 30-second test limit, not this check. I could not reproduce the CI failure on either build.
+- TEST_REPORT "TASK-098" already records this test as load-sensitive (2 of 20 on older code).
+
+### Also checked
+- npm test: 3,120 tests, 3,119 passed, 1 skipped, 0 failed. tabs-look, week-names, start-saved-text, my-day-saved-text: 101 of 101. Lint 0 errors.
+- The diff holds only the fixes, tests, pins and records; storage.js is one comment. Pins recomputed and equal; WIDER_COUNT 1476 = 1468 + 8 new cases; www/ equal; one token; scripts (known failures), rules, functions and workers equal main. The
+  test files only gained cases.
+
+### Not verified
+Real accounts and live data, real phones and tablets, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked here; with a much wider test font "November 2026" is cut slightly at 320 px and 200%, a size this fix
+does not touch). The full browser suite was not rerun here; that is the CI run. The later release candidate with other tasks was not reviewed.
+
+**Gate: `approved`**, held for the owner's merge (red zone: stored keys and sync; `main` is production). TASKS.md already says so, with all boxes ticked. If main moves, recompute pins and counts. Nothing was pushed, merged or deployed.
