@@ -6201,6 +6201,77 @@ test steps:
   - [ ] Save the same past block, edit and reflection before and after, compare the stored records; npm test; dialog, tabs-look, brain-dump and accounting specs; pins; hosted CI
   - [ ] Rendered check at 320, 360, 390, 768, 1280 px and 200% text; SMOKETEST.md items for logging and editing
 
+### TASK-120 - A full device never loses a press, and a new device loads a large history
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-120 (bug found in TASK-115's measurement, reproduced 2026-12-24 on e5b8378 and on main b9aba54; bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (north star 3: never lose logged time)
+depends-on: TASK-107, TASK-109
+files: accounting-command.js, index.html (accountingCompactionFlags, hydrateAccounting, showAccountingStorageFull, renderTimeAckStatus), www/, tests, records
+context: report, runs and harness: D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md. Line numbers are those of e5b8378.
+  A browser gives the app 5,242,880 characters of local storage. The accounting record holds every entry twice (view and server form), and on a new
+  device a third time (the first download, kept in history[0].input.frame). A new device holds 4,190 short entries, 3,530 browser entries or 2,740
+  long ones with notes, and fails at 4,250, 3,580 and 2,790. A device in use reached 6,295 short entries with nothing else stored.
+  A. Loss: when the record is almost full, a Start or Stop no longer fits beside it and exists only in the open page (capture, accounting-command.js:278).
+     After a reload the Stop was gone and the session still ran on the server. The app warns, but every later press goes the same way.
+  B. A device whose history jumps past the limit keeps new sessions but sends nothing. They arrived exactly once there was room.
+  C. A new device over the limit shows no entries, and stays stuck after a restart.
+  Tried without changing the app: 200,000 characters kept free: 3 of 3 sessions kept through a reload and sent later, exact. The switches
+  ref-first-hydrate and strip-first-hydrate (both exist, off): 6,000 entries load, and a stuck device recovered and sent its waiting session.
+change:
+  1. Keep room for presses: a write of the accounting record that would leave less than 200,000 characters free counts as "storage full" (the existing
+     path: nothing deleted, the change waits, retried). Captured presses may use that room.
+  2. A first download is not stored a second time when the device has no older local time of its own (all source caches empty). Otherwise the full form
+     stays as evidence (Decision 44). The rule also cures a device that is already stuck.
+  3. One lasting message while the device is full: how many changes wait on this device, that they are not sent yet, and not to clear browser data.
+     An early notice when less than 600,000 characters are free. Final words with the ui-design skill.
+acceptance:
+  - [ ] Failing test first: an almost full device, three sessions, a reload after each press: every press is in storage after the reload (today a Stop
+        is lost); with room again all three are on the server once, start and end within 1 s.
+  - [ ] The same with Focus, a break, Away and Undo, with two tabs, offline, and after an account switch (nothing crosses accounts).
+  - [ ] A new device loads 5,800 short entries with nothing else stored and shows all of them; then 80 sessions can be logged at 4,190 entries.
+  - [ ] A device stuck by the current version (fixture: 5,200 entries, one waiting session) shows all entries after the update and sends the session once.
+  - [ ] A device with older local time keeps its full evidence, byte for byte.
+  - [ ] When the 200,000 are used up too, the page-held path of Decision 45 still works, and the message says so.
+  - [ ] The full-device message is there after a reload, on phone width and at 200% text, and disappears when nothing waits.
+  - [ ] The previous version still opens a record written by this one. npm test, SMOKETEST.md, a DECISIONS entry, pins, version tokens, www/ mirror, CI 16/16.
+constraints: red zone (accounting record, never lose time). No entry, rules or sync format change. Nothing on the device is deleted without a verified copy.
+  This does not raise the limit of a device in use: that is TASK-055 step B2 (one stored copy), needed on main before mid-February 2027. TASK-055's step B1
+  adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.
+
+### TASK-121 - The app opens without a network, also long after the last visit
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-121 (bug found in TASK-115's measurement, reproduced 2026-12-24; bug fixes are allowed in the freeze; held for merge approval)
+priority: P2
+depends-on: TASK-107, TASK-109
+files: sw.js, index.html (worker messages, font sheet link), www/, tests, records
+context: report, runs and trial worker: D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md. Line numbers are those of e5b8378.
+  sw.js answers only sound files (sw.js:111). Everything else depends on the browser cache, which GitHub Pages limits to 10 minutes. With no network the
+  app does not open 11 minutes, 1 hour or 1 day after the last visit. On a network that never answers it stays blank. Once open, time is safe: a
+  running timer and sessions stopped and started offline arrived once and exact. An older offline copy was removed on Jul 8 (bdb479c) because it was stale.
+  The trial worker opened the app after 11 minutes and 1 day in 0.7 s with no network, and in 35 s on a network that never answers (30 s of that is
+  Firebase asking about the sign-in; not part of this task). Android app, by its code: opens with no network, but the font sheet (index.html:154) can
+  block it on a network that never answers.
+change:
+  1. Network first, as today. Only when opening the page fails, or gets no answer in 4 seconds, the worker opens the last complete set of app files.
+  2. After a complete online start the page names the files it used, with the Firebase scripts and the font sheet. The worker stores them as a new set and
+     makes it current only when every file is there. One set per version, never mixed. A page that came from the network is not touched by the worker.
+  3. The font sheet no longer blocks the page.
+  4. An off switch: a released sw.js with one constant changed deletes all sets and returns to today's behaviour.
+acceptance:
+  - [ ] Failing test first, real sw.js and header max-age=600: a repeat visit after 11 minutes, 1 hour and 1 day, and after a browser restart, opens in at
+        most 3 s with no network and at most 36 s on a network that never answers, with all stored entries and the running timer.
+  - [ ] Online, the newest version always opens: after a release the first normal reload shows it. Requests and time of an online start as before (within 5%).
+  - [ ] A release between two visits, a download cut in the middle, and two tabs with different versions: offline opens one complete set, never a mix.
+  - [ ] Start online, close, open offline, stop, start, close, open offline, go online, stop: every session once, start and end within 1 s.
+  - [ ] Signed out and offline shows the sign-in screen with an honest line, and no other account's data. Sounds and notifications work as before.
+  - [ ] The off switch is tested. Only the current set and one being stored exist. Nothing is added to local storage.
+  - [ ] npm test, SMOKETEST.md, a DECISIONS entry (why an offline copy returns), pins, version tokens, www/ mirror, CI 16/16. The worker's effect
+        inside the Android app is checked, or it is off there.
+constraints: vanilla JS, no build step, no library. Only app files are stored, never answers from the database or the sign-in service. Restore order (Hard
+  Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

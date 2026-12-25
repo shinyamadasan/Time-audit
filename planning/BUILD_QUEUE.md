@@ -98,6 +98,14 @@
 - source: TASK-107 recheck 2026-12-24, an old bug, also on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-114
 
+### BQ-120 — A full device can lose a Stop, and a new device cannot load a very large history
+- source: TASK-115 measurement 2026-12-24, reproduced the same day, also on main (D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md); a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-120 (small first step). The lasting fix for devices in use is TASK-055 step B2, needed before mid-February 2027
+
+### BQ-121 — The app does not open offline more than 10 minutes after the last visit
+- source: TASK-115 measurement 2026-12-24, reproduced the same day (same report); a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-121
+
 ### BQ-107 — Planning streak and action percentage for both people
 - source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold
 - build: → TASK-107
