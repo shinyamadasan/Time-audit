@@ -4235,9 +4235,43 @@ Real accounts and live data, real phones and tablets, the installed Android app,
 
 ---
 
-## TASK-107 with the five tabs, second merge (head 4608249) — interim findings, no verdict yet (2026-12-24)
-- App files: the change e5b8378..4608249 equals 6fcd830..2850683 line for line, and 2850683..4608249 equals 6fcd830..e5b8378; only CI counts and pins differ. Token, pins (recomputed), www/ and count 1,497 are right. Known-failures file unchanged.
-- npm test: 3,170 tests, 3,169 passed, 0 failed, 1 skipped.
-- CI attempt 1: exactly three failures outside the known list, the reported ones.
-- brain-dump-organised.spec.js:634: 6 of 10 failed here and 6 of 10 on b9aba54. Cause traced: the double-tap guard (brain-dump-ui.js:502).
-- Full-storage sharing probes and the marker test: the same results as for e5b8378.
+## TASK-107 with the five tabs, second merge — `approved`, HELD FOR THE OWNER (2026-12-24, head 4608249; same code as release candidate 5288b29)
+Reviewer: a different Claude account than the one that made the merge. Reviewed: the merge of e5b8378 and 2850683 only; both were approved before. Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261224-review-streak-combined-r2/`. Synthetic data only.
+
+No must-fix. Nothing from either side was lost or added.
+
+### The merge
+- App files: e5b8378..4608249 equals 6fcd830..2850683 line for line, and 2850683..4608249 equals 6fcd830..e5b8378 apart from CI counts, pins and their comments. No conflict in app code.
+- Web tree, bundle tree and rules pins recomputed: equal. Count 1,497 = 1,489 + 8, and CI ran 1,497. One token, 20261224-tabs-streak. www/ mirrors, rules and shared copies in order. The known-failures file equals b9aba54.
+- No test dropped or weakened: each test file equals the side that changed it last.
+- 5288b29 contains 4608249 and main b3c8cf0. Against 4608249 it changes only REVIEW.md and TASKS.md (TASK-107 and TASK-109 to `done`).
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 0 failed, 1 skipped. Lint 0 errors.
+- Browser specs of TASK-107, 109, 112, 113 and the partner, plan, Learning and Career specs: 347 cases, 322 passed. The 25 failures are all in learning-plan-ui.spec.js and all in the known-failures list. planning-numbers 21, tabs-look 31, week-names 62, my-day-saved-text 6 and start-saved-text 2: all passed.
+- Hosted CI 51682374676: 16 of 16 on 4608249 on attempt 2. In attempt 1 exactly three cases failed outside the known list: focus-my-day-controls.spec.js:709 (two) and brain-dump-organised.spec.js:634 (one).
+- focus-my-day-controls.spec.js:709 passes 4 of 4 here and 4 of 4 on b9aba54 at 01:14 UTC. The failure before midnight UTC was not repeated here.
+
+### Behaviour and pictures, repeated on this code
+- Full-storage sharing probes, new device, account switch, loops, weekly text with full storage, and the marker test: the same results as the approved e5b8378 record, apart from clock times, line numbers, which key hit the full storage first, and one number that was still empty in the older run. The marker ran 0 times; the control ran.
+- Two-device weekly probes p1, p2, p4b, r1 to r7 and the random walks: the same results as the record; 0 violations in 16,000 walks. One step of p4b (X3) stops on an error in the probe itself, as in both earlier rounds.
+- My Day with the streak card, partner card and Settings at 390, 768 and 1280 px, 100% and 200% text: the streak card never sticks out. Where My Day (28 px) or Settings (182 px) is wider than the screen at 390 px and 200%, it is so by the same amount without TASK-107.
+- Week, Month, Trends, Life, Learning, Career and Brain Dump: 42 of 42 pictures, layouts and texts identical to 2850683.
+- Month and Week range, 12 months and 53 weeks, 11 widths, 4 text sizes: no fault with normal fonts. The same probe finds the old fault on e5b8378 (6 cases).
+
+### brain-dump-organised.spec.js:634
+- As unreliable on both: 6 of 10 failed here, 6 of 10 on b9aba54, run side by side. The Brain Dump code is the same.
+- Cause, traced: the double-tap guard (brain-dump-ui.js:502). The test presses "Add to plan" where it pressed for the previous item, less than 350 ms after the list was redrawn. Ignored at 265 ms, counted at 360 ms; with a 600 ms pause it counts.
+- **A real press can be ignored too**, on live main as well. All of this must be true: mouse or touch; within 24 px of the last press that counted; now on a different button; and less than 350 ms after something in the list visibly changed. The last press never expires, so a change from another device or a finished save can start those 350 ms much later.
+  Reproduced on both builds: "Do today" on One, 3 s pause, another device changes the text of Three, a press on Two at the same spot 20 or 150 ms later is ignored without a message. At 500 ms it counts.
+- Harm: small. Nothing is lost or saved wrongly, and a second press works. The keyboard is not affected. The exact steps of the test do not happen by mouse, because opening the second day picker needs a press elsewhere.
+
+### Nits (all older than this merge, none blocks)
+1. The guard above: let the last press expire, or say that the press was ignored.
+2. Two unreliable tests need a test-only fix: :634 (wait for `settle` before the last press) and focus-my-day-controls.spec.js:709 (fixed clock). Until then CI can fail again without a fault in the app.
+3. The nits of the e5b8378 and 2850683 reviews stay open.
+
+### Not verified
+A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators). The full browser suite was not rerun here; that is the CI run. Hosted CI of 5288b29 was not read.
+
+Gate: `approved`, held. It touches sync and what the partner sees. Nothing was pushed, merged or deployed.
