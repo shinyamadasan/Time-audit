@@ -4739,3 +4739,78 @@ Text conflicts: ci.yml, CHANGELOG, REVIEW, TEST_REPORT, package.json, entry-vali
 A real phone, the Android app itself (the live website code stood in for it), Safari, Firefox, a screen reader, real accounts, the live database, the real assistant server, a really full browser storage (a failing save stood in). The draft fixes passed the probes named above, not the whole suite.
 
 Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
+
+## Privacy release, recheck of the fixes — CHANGES REQUIRED (2026-12-25, head 2678410)
+Reviewer: a Claude session that built none of this. Scope: 1a4d2bf..2678410 and what it reaches. Evidence, probes, output, pictures: `D:/ChronaSenseQualificationEvidence/20261225-release-privacy-review/round2/`. Synthetic people, RTDB emulator, real rules, live 50cf576 beside it.
+
+The privacy core holds: no OFF that the server had accepted was turned back by updated devices, and the kept sharing message now goes and comes as it should. S1, S2 and S4 are fixed.
+Four small things must change: one false message, two faults with the last day template, one sentence on the owner's page. I tried the three code fixes together in a scratch copy (`probes/fix-tried.patch`, storage.js and index.html).
+
+### Must fix
+1. **False sentence, every time: a full device that is online says "sharing may stay on" while the server already has OFF** (index.html:15583). q1-full.mjs:
+   - The message is started by a timer 1.5 s after the press, whatever the server has answered. In both directions it came at 1.5 s, when the server and the partner's record were already right, and it was still there when sampling stopped at 6 s (it is set for 30 s).
+     In 35 of 47 samples the message ("It could not save that you turned sharing off, so sharing may stay on. Keep the app open ... until Settings says "Saved"") stood beside the card's "Saved. This list is up to date."
+   - Pressed offline it is true, but it stays after the connection is back and the card says "Saved".
+   Fix, tried: show it only if the press is still not on the server and the same account is signed in, and take it from the screen where the card clears `full`. Then: online no message, offline the message, gone with "Saved".
+   The online case at tests/settings-sync.spec.js:829 demands the false message. It has to expect none; the offline cases stay.
+2. **Data, worse than live: the deleted only block comes back on the device when another account was signed in in between, and it stays** (storage.js:1396, reached from the listener on `templates`, 1812). q8-account.mjs, 3 of 3 cases with a settings change:
+   - Change a goal, delete the only block, sign in as the other account (connection back before or after that), return to the first account. The device has the block, the settings and the second copy on the server are empty, also after a restart. Live: empty everywhere, 3 of 3.
+   - Cause: the old list arrives, then its time is read separately, and by then it is already the time of the new, empty list. With equal times the empty list does not hold. After that both sides have the same time, so nothing is ever sent or corrected. A block with automatic logging logs time again.
+   Fix, tried: in `applyRemoteTemplates`, an empty list here with the same time (not 0) as the arriving one holds. 4 of 4 as live. The builder's case for another account goes online only after returning, so it does not see this.
+3. **Data of another device, worse than live: a new block is deleted without a word when that device's clock is behind** (storage.js:1168, 1396). q3-blocks.mjs, clocks 20 s and 120 s behind, 2 of 2:
+   - A deletes the only block. B hears it, and 1.5 s later the person adds a new block on B. A still holds its empty list, because `_templatesEmptied` lasts as long as the app is open, and sends it again. The new block is gone on B, A and the server. Live keeps it everywhere, 2 of 2.
+   - It needs a clock that is further behind than the time between the two actions. It is the loss the emptied mark must not cause.
+   Fix, tried: the mark ends when the server has confirmed the empty list (`syncTemplates`, after the update). It is only needed while the deletion waits, as Decision 82 says.
+4. **Owner's page, one sentence is not true** (docs/RELEASE_20261225c_PRIVACY.md, "What may look different"): "ON pressed without internet may not hold, if another device had turned it OFF. The website tells you."
+   q9-on2.mjs: A turns OFF offline, B turns ON offline and connects, so ON is saved. Then A connects: OFF everywhere, which is the right side, but B is told nothing. In my histories 216 to 267 of about 10,000 last ONs end so. "Nearly always tells you", as before, was right. Better: "The website usually tells you. Look at the tick."
+
+With the tried fixes: q1, q3, q8, p2 and p4 as wanted or as live, settings-sync.test.js passes, settings-sync.spec.js 43 of 44 (the one is the online case of point 1). Not run on the whole suite.
+
+### Should fix
+- Tests for points 1 to 3: online and full, no message; offline and full, message gone with "Saved"; the other account while the connection returns; a block added on a device with a slow clock.
+
+### Nits
+- A block deleted and another one added on two devices in the same millisecond: one device keeps the list, the other and the server are empty (q5-moment.mjs). Also at 1a4d2bf, not seen on live. A window of 1 ms.
+- A lost OFF is not said to a person who had no partner, started the app again, and only then links one. The card and the tick show ON. It is the later choice of the other device, so it is not against a choice.
+
+### Checked, and right
+- **Must-fix 1 of the last review**: p1 4 of 4, no false message, open and after a restart, both directions. A needed message is still there: open, after a restart, and when the partner link is not on the device yet at the start. It goes when the partner is removed, after two changes elsewhere, and after "Keep on".
+  With another account signed in: nothing shown in 4.5 s and nothing in that account's storage; back again, it is shown.
+- **Must-fix 2 of the last review, without another account**: p2 (offline, closed early) and p4 (slow) equal live in every line. A block that B added after A's deletion survives; one that A did not know of when it deleted later is lost, as on live.
+- **`_savedId`**: 4 new devices saving at equal times for 32 s, 1 new with 1 live, 2 new with 1 live: all end the same, 0 settings writes in 12 s idle, no page errors, real rules accept it. A live version copies a stale id and changes the time: no harm.
+  Rollback to 50cf576 and forward: settings kept, goals saved by live arrive, sharing stays OFF, 0 writes idle.
+- **Random histories**, new seeds, 20,000 each. "Accepted" = the server had that OFF.
+
+| Histories | Last press OFF, ends ON | accepted by the server | without a message | devices differ |
+|---|---|---|---|---|
+| right clocks | 0 of 10,115 | 0 | 0 | 0 |
+| right clocks, writes cut off | 0 of 9,819 | 0 | 0 | 0 |
+| clocks off by up to 1 h | 0 of 10,140 | 0 | 0 | see below |
+| off, and moved while offline | 113 of 10,053 | 0 | 0 | see below |
+| the same, cut off | 129 of 9,977 | 0 | 0 | see below |
+| with day templates, settings and sleep times mixed in: right | 0 of 10,014 | 0 | 0 | 0 |
+| the same, cut off | 0 of 10,017 | 0 | 0 | 0 |
+| the same, 1 h off, moved, cut off | 109 of 9,956 | 0 | 0 | 0 |
+| the same, 2 s off | 0 of 9,922 | 0 | 0 | 0 |
+
+  The 109 to 129 are known limit 6. In the first five rows my older model gives saves no id, so 20 to 46 differ with moved clocks; with ids it is 0. With old versions among them 385 of 10,039 end ON and 901 times an accepted OFF was undone for a time, the same numbers as at 1a4d2bf (known limit 1).
+  Full devices: 173 of 9,875, not said in the model; the app now says it at the press. My model has no second copy of the templates, so it cannot show point 2.
+- **Card**: a new seed, 75 steps, 150 comparisons with what the partner reads: 0 say less, 0 page errors; 250 quick samples 0; refused listeners and connection loss as before.
+- **Faults planted by me**: 10 of 10 caught, among them the four lines of S4 (`mut-0.txt`, `mut-1.txt`).
+- **Records**: pins recomputed (web 631430d8, bundle ecb63318, rules 14031b8f), equal to ci.yml. www/ equal. 1,561 = 1,548 + 13. No old token. Known-failures list unchanged. No test weakened.
+- **Owner's page**: the rest is true and plain, and the part about the old Android app is now complete (p8 confirms both sentences on OFF and ON).
+
+### Tests
+- npm test: 3,209 tests, 3,208 passed, 1 skipped, 0 failed (117 commands). Lint 0 errors. Hosted CI 51794090292: success, 16 of 16, on 2678410, read from GitHub.
+- settings-sync and partner-sharing-text 59 of 59. Partner specs 52 of 52. household-my-day 21 of 21 (Meal Prep emulators).
+- Planning and plan specs 162 of 164, My Day, routines and Focus 147 of 150, account specs 59 of 98, smoke 51 of 77. All failures are on the known-failures list.
+
+### Not verified
+A real phone, the Android app itself (live website code stood in for it), Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in). Clocks were moved in the page, not on the PC.
+
+### For the owner
+- Not ready yet: three small code fixes and one sentence, then a short recheck of these points.
+- Sharing itself is safe in this version: what went wrong here is a message that says too much is shared, and the list of day templates.
+- As before: turn sharing on and off on the website only, until the Android app has its own update.
+
+Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
