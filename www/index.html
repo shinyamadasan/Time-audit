@@ -4887,14 +4887,21 @@ function ordinaryProvisionalState() {
     || state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
   const frame = cloneUndoValue(last.input.after);
   const lineage = [], ancestry = new Set(), targetAnchor = frame.taskStartTime || last.input.before.taskStartTime;
-  let start = null, cursor = last;
+  let start = null, cursor = last, undecided = false;
   while (cursor) {
     if (ancestry.has(cursor.id)) throw Error('Cyclic provisional source');
     ancestry.add(cursor.id); lineage.push(cursor);
     if (cursor.input.ordinary?.kind === 'start' && !cursor.input.compacted && cursor.input.after.taskStartTime === targetAnchor) { start = cursor; break; }
     if (!cursor.dependsOn || before?.ids.has(cursor.dependsOn)) break;
-    cursor = [...ordered, ...state.history].find(item => item.id === AccountingCommand.resolveDropped(state, cursor.dependsOn));
-    if (!cursor) throw Error('Missing provisional source');
+    const id = AccountingCommand.resolveDropped(state, cursor.dependsOn);
+    cursor = [...ordered, ...state.history].find(item => item.id === id);
+    if (!cursor) {
+      // What it follows is still here but gives no basis: kept for review because another device was first (this one is kept next), or
+      // the person has yet to decide about it. Neither is an unreadable record. That would lock this device for good (review 120-13).
+      const parent = [...state.queue, ...coordinator.captures(context.owner).map(item => item.captured)].find(item => item.id === id);
+      if (!parent) throw Error('Missing provisional source');
+      undecided = !accountingHeld(parent); break;
+    }
     if (!cursor.input.ordinary) break; // it follows an end or a log, not a Start of its own
   }
   const observations = coordinator.captures(context.owner).map(item => item.captured)
@@ -4903,7 +4910,7 @@ function ordinaryProvisionalState() {
       && item.input.sourceId === start?.id && Number.isSafeInteger(item.at) && item.at >= start.at);
   const observedAt = start ? Math.max(state.provisionalObserved?.[start.id] || start.at, ...observations.map(item => item.at),
     ...lineage.filter(item => item.input.ordinary?.kind === 'resume').map(item => item.at)) : last.at;
-  return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || frame.running && !start,
+  return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || undecided || frame.running && !start,
     command: { kind: last.input.ordinary.kind, task: last.input.before.currentTask || last.input.after.currentTask,
       endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before,
     pendingEntries: [...before?.entries || [], ...ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
