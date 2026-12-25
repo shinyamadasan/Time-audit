@@ -4327,8 +4327,8 @@ needs a fix or the owner's written yes.**
 
 ### Must-fix
 - **120-1. A new device over the limit does not say that it is full** (index.html:4380, `accountingFullState`).
-  Repro: new device, 7,200 short entries (also 1,000 entries with 700,000 characters free), Start, Stop, reload. The app shows no entries, two changes wait, and the only text is "Accounting is unconfirmed.
-  Your original pending operation is retained; saving and editing wait for confirmation", with "Check now" and "Keep server version". No count, no "not sent yet", no "Don't clear your browser data".
+  Repro: new device, 7,200 short entries (also 1,000 entries with 700,000 characters free), Start, Stop, reload. The app shows no entries, two changes wait, and the message is "Accounting is unconfirmed.
+  Your original pending operation is retained; saving and editing wait for confirmation", with "Check now" and "Keep server version". The older card below it does say "Saved on this device — awaiting sync" with the session. Nothing says that the device is full, why the history is missing, or not to clear browser data.
   The same on a stuck device where IndexedDB does not work. Pictures: `over-limit-new.png`, `far-over-limit-as-built.png`.
   Why: the first download waits in its slot, the record itself is small, so `accountingHasRoom()` is true and nothing counts as stuck. The function then says "not full", though the last drain ended `storage-full`.
   Harm: an empty app without a reason invites clearing the data or reinstalling, and that deletes the waiting sessions. Change 3 of the task asks for exactly this message.
