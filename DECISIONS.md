@@ -2352,3 +2352,21 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 - Not sending colours at all: they depend on the order in which names were first seen, so every device would show other ones.
 - Newest wins for sharing too: a reminder changed later on a device with the old choice would turn sharing ON again.
 - A save time per setting: safer for limit 2, but a larger change than this bug needs.
+
+---
+
+## 83. The way back from TASK-120 is a build of its own, not the earlier release (review 120-14, December 25, 2026)
+
+(#79 is TASK-120's and is only in that version.)
+
+**Context.** Since its fourth round TASK-120 takes a Start or Stop behind an end of Away, a break or Focus, or behind a log by hand, that still waits on the device. The release before it knows only a Start or Stop as what a press may follow. With such data it sends the end, refuses the press behind it (`ordinary-predecessor-unproven`) and then sends and takes nothing more. A plain revert would therefore stop logging on some devices.
+
+**Decision.** This branch is the privacy release e83c715 plus only what is needed to go on with that data:
+- *Sending:* `prepareOrdinaryAccounting` accepts such an end or log as the predecessor and takes the server basis from what it left (`accountingLeftBehind`). Same code as in TASK-120.
+- *Reading and pressing:* `accountingWaitingBefore`, `ordinaryProvisionalState` and `ordinaryCaptureAllowed` as in TASK-120, so the next Start and Stop are taken. The fix of 120-13 is in it, so a phone that locked itself gets free.
+- *On the screen:* `waitedEndFrame()` says what is on now. Without it My Day shows "Away" with "Back to work", or the Focus screen covers everything, and the session behind it has no Stop until the device is on line. Found with real clicks; the reviewer's proposed 25 lines did not have it.
+- *Two small rules of TASK-120 that such data needs:* an end of Away that another device overtook is kept for review instead of blocking (timer-command.js), and "Keep server version" is not offered for an end or a log that can still be sent.
+
+**Not in it, on purpose:** the reserve of storage, the refusals in words, the light first download. So this build itself keeps nothing behind an end pressed here, and on a device that is really full a press can again exist only in the open page, as in the release before.
+
+**Known limits.** (1) Focus' own phases that waited (its work ended, its break) are sent in order, also when Focus was left in its break or in the next round. A Focus that is still *on* behind such phases goes on here only after they are sent. (2) The Android app is not part of it. (3) If TASK-120 changes what may wait in front of a Start or Stop, the lists `WAITING_ENDS` and `WAITING_LOGS` here must follow, and tests/full-storage-way-back.spec.js must name the new build (`NEWER`).

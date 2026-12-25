@@ -26,7 +26,7 @@ const open = async (d, build = lab.build) => { lab.build = build; await lab.open
 async function cut(d, how) {
   d.how = how;
   // Full as the newer version means it: it stops sending with 200,000 characters left and keeps those for presses. This build does not.
-  if (how === 'full') { await d.page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000')); return fillTo(d.page, 150_000); }
+  if (how === 'full') { await d.page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000')); return fillTo(d.page, 100_000); } // far over the line: a device frees some room by itself
   d.who.offline = true; await d.page.evaluate(() => firebase.database().goOffline());
   await expect.poll(() => d.page.evaluate(() => _timeAckOnline.online)).toBe(false);
 }
@@ -136,4 +136,18 @@ for (const name of ['Away', 'break', 'Focus']) test(`offline, on the screen: aft
   await card.getByRole('button', { name: 'Stop' }).click(); await settle(page); expect(await runs(page)).toBe(null); await expect(card).toBeHidden();
   await advance(page, 5); await page.getByRole('button', { name: /^Start: Second/ }).filter({ visible: true }).first().click(); await settle(page); expect(await runs(page)).toBe('Second'); await expect(card).toContainText('Second'); await advance(page, 10); await card.getByRole('button', { name: 'Stop' }).click(); await settle(page);
   await back(d, null); expect(await serverSince(d.world, d.uid)).toEqual([...STATES[name].logged, ['First', 25, 35], ['Second', 40, 50]]);
+});
+
+// Focus ran through its own phases while nothing could be sent, and was left there: several ends of Focus wait in front of the next session.
+for (const phase of ['break', 'next round']) test(`offline: Focus left in its ${phase} with the newer version, while its own phases waited: this build closes it, takes every press and sends all of it`, async ({ context }) => {
+  test.setTimeout(120_000);
+  const next = phase === 'next round', d = await device(context, `phases_${phase.length}`, NEWER), { page } = d; await page.evaluate(auto => { _pomodoroAutoStart = auto; }, next);
+  await act(page, () => { enterFocusMode({ task: 'Deep reading', workMinutes: 25, autoStart: true }); }); await expect.poll(() => pending(page)).toBe(false); await advance(page, 5); await cut(d, 'offline');
+  await advance(page, 20); await expect.poll(() => kept(page)).toBe(1); if (next) { await advance(page, 5); await expect.poll(() => kept(page)).toBe(2); await advance(page, 10); } else await advance(page, 2);
+  await act(page, () => { confirmExitFocus(); }); await advance(page, 5); await act(page, () => { _startTimer('First'); }); expect(await runs(page)).toBe('First');
+  await open(d, null); await free(page); expect(await runs(page)).toBe('First'); await expect(page.locator('#focus-overlay')).toBeHidden();
+  await advance(page, 10); await end(d); await advance(page, 5); await begin(d, 'Second'); await advance(page, 10); await end(d);
+  await back(d, null); await free(page); expect(await pending(page)).toBe(false); const at = next ? 45 : 32;
+  expect(await serverSince(d.world, d.uid)).toEqual([['Deep reading', 0, 25], ...(next ? [['Deep reading', 30, 40]] : []), ['First', at, at + 10], ['Second', at + 15, at + 25]]);
+  await open(d, NEWER); await free(page); expect(await page.evaluate(() => accountingReviewItems().length)).toBe(0); expect(d.errors).toEqual([]);
 });

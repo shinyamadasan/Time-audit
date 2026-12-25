@@ -8466,3 +8466,15 @@ fix, storage.js: the listener notes the newest list that arrived (`_templatesHea
   Not `>=` in `applyRemoteTemplates()`: it covers the symptom, but with really equal times every device would keep its own list. `>` lets the list the server got last hold on all.
 tests: 4 more cases in tests/settings-sync.spec.js. Nothing weakened.
 files: storage.js, www/storage.js, tests/settings-sync.spec.js, ci.yml (count, pins), DECISIONS.md, CODEMAP.md. Token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,625 wider (1,621 + 4).
+
+## The way back from TASK-120 (review 120-14) · 2026-12-25 (built by Claude, the builder)
+branch: way-back-task-120, from the privacy release e83c715. It is released only if the storage release (TASK-120) has to be taken back; the steps are in docs/RELEASE_WAY_BACK_TASK_120.md. For independent review; held for the owner. Decision 83.
+why: TASK-120 takes a Start or Stop behind an end of Away, a break or Focus, or behind a log by hand, that still waits. The release before it sends that end, stops at the press behind it and then takes nothing more.
+what: index.html sends such presses in order and takes new ones on top (`accountingFollowable`, `accountingLeftBehind`, `accountingWaitingBefore`, `prepareOrdinaryAccounting`, `ordinaryProvisionalState`, `ordinaryCaptureAllowed`, `captureOrdinaryTimer`), all as in TASK-120
+  979de77 with the cure for the phone that locks itself. The reviewer's 25 lines were the start; pressed on a real screen they were not enough: My Day still showed "Away" with "Back to work", and the Focus screen covered everything, with no Stop for the running session.
+  `waitedEndFrame()` (index.html, focus-mode.js, household-my-day.js, daily-command-center.js) cures that. timer-command.js: an end of Away that another device overtook is kept for review. "Keep server version" is not offered for an end or a log that can still be sent.
+  The row that shows Stop reads the record once per question, as before.
+not in it: the reserve of storage, the refusals in words, the light first download. On a device that is really full a press may exist only in the open page, as in the release before.
+tests: tests/full-storage-way-back.spec.js (new, 23 cases) and full-storage-support.js. Data written by the real code of 979de77, f4779a4 and live 6ae42cb, taken from git. accounting-idle-read.test.js and accounting-wall-observation.test.js: their harness names the new functions; no expectation changed.
+token: 20261225-way-back; the tokens of e83c715, of TASK-120 and of the merged storage release are on the list of earlier ones. Counts 905 and 1648, pins recomputed, www/ identical.
+unchanged: entry, rules and sync format, Functions, Worker, rules, storage.js, scripts/ci-known-failures.json.
