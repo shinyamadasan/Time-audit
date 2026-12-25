@@ -15608,9 +15608,13 @@ function watchPartnerSees() {
     undo.forEach(off => off());
   } };
   const listen = (path, heard) => {
-    const ref = fbDb.ref(path), on = snap => { if (watch === _partnerSeesWatch) heard(snap.val()); };
-    undo.push(() => ref.off('value', on));
-    ref.on('value', on, () => { watch.deaf = true; renderPartnerSees(); }); // refused: changes would go unseen, so nothing counts as true now
+    const on = snap => { if (watch === _partnerSeesWatch) heard(snap.val()); };
+    const deaf = () => { watch.deaf = true; renderPartnerSees(); }; // changes would go unseen, so nothing counts as true now
+    try {
+      const ref = fbDb.ref(path);
+      ref.on('value', on, deaf);
+      undo.push(() => ref.off('value', on));
+    } catch { deaf(); } // the rest of Settings must still be drawn
   };
   const left = new ResizeObserver(() => { if (!el.offsetParent) watch.stop(); }); // another screen, or signed out
   left.observe(el);
