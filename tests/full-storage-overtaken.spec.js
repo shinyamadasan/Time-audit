@@ -147,3 +147,33 @@ for (const how of ['full', 'offline']) test(`${how}: a session that was resumed 
   await expect.poll(() => offered(page).then(list => list.filter(item => item[2] === 15)), { timeout: 20_000 }).toEqual([['Next', 11, 15]]);
   await act(page, ...start('Later')); await advance(page, 10); await act(page, stop); expect(await serverSince(d.world, d.uid)).toContainEqual(['Later', 20, 30]);
 });
+
+// Review of round 4, should-fix: "Keep server version" was offered offline on an end or log by hand that was never sent. It could never be
+// completed (the time in it is on no server), so the device took nothing any more, and what was pressed after it stayed behind it.
+for (const name of ['Away', 'Focus', 'session after a log by hand']) test(`offline: "Keep server version" is not offered for ${name === 'Away' || name === 'Focus' ? `the end of ${name}` : 'a log by hand'} that can still be sent, and everything pressed after it arrives`, async ({ context }) => {
+  test.setTimeout(90_000);
+  const state = ENDS[name], d = await device(context, `keep_${Object.keys(ENDS).indexOf(name)}`), { page } = d;
+  await act(page, ...start('Work')); await advance(page, 10); if (state.begin) await act(page, state.begin); await sent(page); await advance(page, 5); await cut(d, 'offline');
+  await advance(page, 5); await act(page, state.end[0]); const only = await waiting(page);
+  const refused = async () => {
+    await checkNow(page); expect(await page.evaluate(() => accountingKeepServerOffered())).toBe(false);
+    await expect(page.locator('#time-ack-status').getByRole('button', { name: /server version/i })).toHaveCount(0);
+    const before = await waiting(page); await page.evaluate(() => timeAckUserAction('keep-server')); await settle(page); expect(await waiting(page)).toEqual(before);
+  };
+  await refused(); expect(only.stored).toHaveLength(1);
+  if (state.end[1]) await act(page, state.end[1]);
+  await advance(page, 5); await act(page, ...start('Next')); await advance(page, 10); await act(page, stop); await refused();
+  await advance(page, 5); await back(d); await sent(page);
+  expect(await serverSince(d.world, d.uid)).toEqual([...state.rest(20), ['Next', 25, 35]]);
+});
+
+// Where that button was pressed with an earlier build, the log stays undecided. A Stop behind it is kept readable, with its own times, instead of locking the device.
+test('a log by hand whose "Keep server version" was pressed with the fourth round\'s build does not lock the Stop behind it', async ({ context }) => {
+  test.setTimeout(90_000);
+  const d = await device(context, 'undecided', 'f4779a46'), { page } = d;
+  await act(page, ...start('Work')); await sent(page); await advance(page, 15); await cut(d, 'offline'); await act(page, ENDS['session after a log by hand'].end[0]);
+  await advance(page, 5); await act(page, stop); await act(page, () => timeAckUserAction('keep-server')); expect(await locked(page)).not.toBeNull();
+  lab.build = null; await reload(d); await free(page); await back(d); await free(page);
+  expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.map(item => [item.input.name, item.phase]))).toEqual([['retro-log', 'cancelling'], ['stop-and-log', 'captured']]);
+  expect(await page.evaluate(T0 => { const view = ordinaryProvisionalState(); return [view.conflict, view.pendingEntries.map(entry => [entry.activity, (entry.tsStart - T0) / 60_000, (entry.ts - T0) / 60_000])]; }, T0)).toEqual([true, [['Work', 0, 20]]]);
+});

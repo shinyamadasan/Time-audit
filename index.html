@@ -5625,6 +5625,9 @@ function accountingKeepServerEligible(operation) {
   // uncovered block. The next drain re-reads it; a block that lost a race is then offered (any flag state).
   if (operation.input.name === 'scheduled-log' && operation.proposal
     && (['sealed', 'pending'].includes(operation.phase) || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed')) return false;
+  // An end or a log by hand that was never sent is sent as it is. Fenced instead, its time is on no server, so the choice could never be
+  // completed: the device would take nothing any more, and what was pressed after it would stay behind it (review of TASK-120, round 4).
+  if (operation.phase === 'captured' && !operation.proposal && accountingFollowable(operation)) return false;
   if (!accountingAutoSettle()) return true;
   const focus = !!operation.input.focus || String(operation.input.name || '').startsWith('focus-') || operation.input.timer?.mode === 'focus';
   if (focus || !(globalThis.TimerCommand ? TimerCommand.isTimerCommand(operation) : operation.input.timer || operation.input.ordinary)) return true;
