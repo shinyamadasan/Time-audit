@@ -6272,6 +6272,8 @@ acceptance:
         what remains visible to an old partner app is stated in the report.
   - [ ] The partner's page and My Day card have a clear, neutral empty state: "not shared", never "nothing done". No false zero, no broken old viewer.
   - [ ] The lists in Settings are true again for OFF and ON; the field-by-field test of TASK-118 stays green with the new lines.
+  - [ ] The sign-in page says "Your data is private to your Google account. No one else can see it." That is not true with a linked partner: true words, still short.
+  - [ ] While the partner card is visible it asks the server again about once a minute (S1 of the TASK-118 recheck, 778fe95).
   - [ ] 320, 360, 390, 1280 px and 200% text without sideways scroll in the changed cards.
 constraints:
   - No rules, server or live data change. The own time record, plans and entries are not touched (Hard Rule 9). No new switch.
