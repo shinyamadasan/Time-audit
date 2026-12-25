@@ -4781,11 +4781,11 @@ function shownTimer() {
   let view = null;
   try { view = ordinaryProvisionalState(); } catch { /* an unreadable record is reported by the status line */ }
   if (view?.conflict && running) view = null; // the server says something else: it counts until the person decides
-  // A Stop that only the open page holds (not even its own few characters fit) is a Stop too; the status line says where it is.
+  // A Stop that only the open page holds (not even its own few characters fit) is lost if the page closes, so the timer still runs and
+  // keeps its Stop (TASK-115). `stopHeld` lets the card say what became of the press.
   const held = _accountingCoordinator?.failedCaptures(roomCode).findLast(item => item.input.ordinary);
-  const stop = held?.input.ordinary.kind === 'stop' ? held.input.after : null;
-  const frame = stop || view?.frame || { running, currentTask, currentTaskPlanItemId };
-  const now = _shownTimer = { waits: !!(view || stop), running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,
+  const frame = view?.frame || { running, currentTask, currentTaskPlanItemId };
+  const now = _shownTimer = { waits: !!view, stopHeld: held?.input.ordinary.kind === 'stop', running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,
     pending: view ? view.pendingEntries : [], from: [running, currentTask, currentTaskPlanItemId] };
   queueMicrotask(() => { _shownTimer = null; });
   return now;

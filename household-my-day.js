@@ -131,7 +131,7 @@
       : waiting && timer.task || byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
     const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
       : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
-      : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
+      : timer.stopHeld ? 'Stop not saved yet · keep this page open' : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
     // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.
     const remoteStop = !!remote && !!guided?.remoteStop;
     if (changed(bar,[owner(),title,state,!!remote,remoteStop])) {
@@ -304,7 +304,7 @@
     const stop = item => () => invoke(item, () => stopAndLog()); // the hero's own Stop path
     const toggle = item => () => invoke(item, () => toggleTimelinePlanDone(target.id,item.id));
     const status = (item, index) => item.done ? 'Done'
-      : item.id === timerItem ? (elsewhere ? 'Tracking on another device' : 'Tracking now')
+      : item.id === timerItem ? (elsewhere ? 'Tracking on another device' : shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now')
       : item.id === focusItem ? 'In focus session' : labels[index];
 
     // Up Next hero.
@@ -327,7 +327,7 @@
       } else {
         const tracking = next.id === timerItem;
         hero.classList.toggle('is-tracking', tracking);
-        hero.append(node('p', tracking ? 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
+        hero.append(node('p', tracking ? shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
           node('div', next.task, 'household-next-title'),
           node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} tasks left in full plan`, 'household-next-meta'));
         if (learning(next)) hero.insertAdjacentHTML('beforeend', globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false));
@@ -341,7 +341,7 @@
 
     // Full list: compact rows.
     const restOpen = byId('household-rest')?.dataset.day === target.id && byId('household-rest')?.dataset.owner === owner() && byId('household-rest').open;
-    if (!changed(body,[owner(),target.id,items,labels,timerItem,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
+    if (!changed(body,[owner(),target.id,items,labels,timerItem,!!shownTimer().stopHeld,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
     if (!items.length) { note(body,'Nothing planned for your current day. Use Plan Tomorrow or + Add.'); return; }
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
     const rest = node('details',null,'household-rest'); rest.id = 'household-rest';
