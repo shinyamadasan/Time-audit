@@ -285,8 +285,8 @@ env:
   # www/. Was web 07ccff49..., bundle 42f4c843... at 5288b29 (D:/t/pins.mjs). Rules unchanged.
   # TASK-120 round 2 (4a5abca): accounting-command.js, index.html, focus-mode.js, style.css, root and www/; tokens unchanged (never shipped). Was web fd13cae6..., bundle ea534a16... at 0ccd95e. Rules unchanged.
   # TASK-120 with TASK-115 (live, main 50cf576): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-speed-storage. Was web eac18af9..., bundle fb39772b... at 50cf576. Rules unchanged.
-  RELEASE_WEB_TREE: PINWEB
-  RELEASE_BUNDLE_TREE: PINBUNDLE
+  RELEASE_WEB_TREE: c2c3ca51836a6e60f77591d4160b6b4e4f3fd9d418da44f5a49cb2d94740ac46
+  RELEASE_BUNDLE_TREE: 9a19f982c53c0352b7505c928cdcefde4ca887cda3a885ee5e66723f32fba80a
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

@@ -2257,6 +2257,13 @@ Number 71 belongs to TASK-102.
 
 One that needs more than the 16,000 characters of a normal change (very many entries at once) is measured by its own size: about 1.5 times that, measured with 10, 100 and 400 entries. So a very large delete is refused also where a small one still fits. Before, it existed only in the page and blocked everything.
 
+**With the skipped readings of #80 (TASK-115).** The two do not hide anything from each other.
+- A command still waits in the same three places: held by the page, an intake slot, the queue of the record. This decision adds none. A refused action is in none of them, because it was never kept. So `waitingSnapshot()` needs no new place.
+- #80 remembers one thing: this exact text was read, validated and had an empty queue. Everything here that changes the record (`lighten`, the history cut, a send) writes another text, and a waiting command is in the queue or in a slot at every moment of it. So the next question reads again, in every tab.
+- "The record is read once per look" (`lightenFirstDownload`) never uses that memory. It reads the record itself, and again after every step that waited for something, before it replaces anything.
+- `lastDrainFull` compares the record's generation, not a remembered answer.
+- Tests: `accounting-room.test.js` ("with TASK-115") asks both tabs after every storage write on a full device; `accounting-idle-read.test.js` lets another tab write between the two reads of one question.
+
 **What the previous version sees.** The record's format is unchanged. The light first download is an ordinary one, and the digest form is known since storage-growth A1. It ignores the two new small keys (`ta3-accounting-room-v1`, `ta3-room-notice`). It does not keep the room, so the old loss is possible again there, also in an old tab beside a new one.
 
 **Known limits.**
