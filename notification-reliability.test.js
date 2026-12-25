@@ -36,7 +36,7 @@ async function world({pendingReady=false,pendingRegister=false,rejectNotificatio
     timerOwnerDeviceId:'device-a',syncedDeviceId:'device-a',trackingStartedAt:null,taskStartTime:now,
     totalSecs:60,timerStartedAt:now,remaining:60,blockStartTime:now,pingCount:0,currentState:null,
     blockSegments:[],lastStateChange:now,quiet:false,isInQuietHours:()=>app.quiet,
-    accountingPendingStop:()=>false,accountingHasRoom:()=>true,_timeAckOnline:null,timerStateOwnedByCurrentAccount:()=>true,
+    accountingPendingStop:()=>false,accountingHasRoom:()=>true,_timeAckOnline:{room:'uid_test',online:true},timerStateOwnedByCurrentAccount:()=>true,
     clockBehind:false,accountingClockBehindAt:()=>app.clockBehind,
     _accountingNativePingTail:undefined,_accountingNativePingKey:undefined,
     updateRing:()=>{},scheduleNativePing:()=>{},playAlert:()=>{},persist:()=>{},syncTimerState:()=>{},
@@ -84,6 +84,20 @@ test('a ping fired with the clock behind the recorded session time changes nothi
   w.app.clockBehind=false;
   assert.equal(await w.run('doPing()'),true,'with the clock right again the due ping fires');
   assert.equal(w.run('pingCount'),1);
+});
+
+test('without a connection a due check-in sounds once per interval and records nothing; back online it is made at once, with no second sound (TASK-127)',async()=>{
+  const w=await world();let sounds=0;w.app.playAlert=()=>{sounds++;};
+  for(const lost of [{room:'uid_test',online:false},null,{room:'uid_other',online:true}]){
+    w.app._timeAckOnline=lost;w.run('_pingSounded=null;_pingStoodBack=null');sounds=0;
+    w.app.timerStartedAt=w.run('Date.now()')-60000;
+    for(let second=0;second<59;second++){assert.equal(await w.run('doPing()'),false);w.advance(1000);}
+    assert.equal(sounds,1);assert.equal(w.run('pingCount'),0);
+    w.advance(1000);await w.run('doPing()');assert.equal(sounds,2,'the next interval');
+  }
+  w.advance(1000);w.app._timeAckOnline={room:'uid_test',online:true};
+  assert.equal(await w.run('doPing()'),true);assert.equal(w.run('pingCount'),1);assert.equal(sounds,2);
+  w.advance(60000);assert.equal(await w.run('doPing()'),true);assert.equal(sounds,3,'online each check-in sounds');
 });
 
 test('foreground cancellation allows the same session to resume after hiding',async()=>{

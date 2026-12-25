@@ -436,3 +436,39 @@ test('TASK-086: only a proven End of this same Break supersedes a competing End'
   assert.equal(T.classify(late, { ...pinged, entries: {} }), null);
   assert.equal(T.classify(late, { ...pinged, timer: { ...pinged.timer, taskStartTime: AT + 1 } }), null);
 });
+
+// TASK-127: a check-in, or an answer to "Timer was running", that an earlier version kept offline.
+const observed = (name, facts, { timer, dependsOn = null, at = AT, phase = 'conflict', id = `op_${name}_phone01` }) => ({ v: 1, owner: OWNER, uid: 'alice', device: PHONE, id, at,
+  dependsOn, phase, reason: 'observation-session-changed', input: { name, observation: { facts, frame: {}, source: { timer, awayState: null, breakState: null } } } });
+test('TASK-127: "I closed it" and then "accidental": the second answer is archived, the first one stands', () => {
+  const start = AT - 3600000, closed = AT - 1200000, basis = running(null, { device: PHONE, start });
+  const stopped = stamp(basis, { ...stoppedTimer(1), _csWrite: undefined, updatedBy: PHONE, updatedAt: AT - 60000 }, 'op_recovery_yes01');
+  const entry = { id: closed, ts: closed, tsStart: start, activity: 'Work', energy: 'deep' }, raw = { timer: stopped, entries: { [`e_${closed}`]: entry } };
+  const yes = { ...observed('recovery', { entry, intentional: true, session: start }, { timer: basis, id: 'op_recovery_yes01' }), phase: 'local-applied', reason: null };
+  const no = observed('recovery', { entry: null, intentional: false, session: start }, { timer: basis, dependsOn: yes.id, id: 'op_recovery_no001' });
+  const classify = history => T.classify(no, raw, { reason: no.reason, history });
+  assert.deepEqual([classify([yes]).outcome, classify([yes]).reason, classify([yes]).span], ['superseded', 'answered-before', null]);
+  // Without proof that this device's own first answer ended it, nothing is dropped: the time after it stays for the person to decide.
+  for (const other of [[], [{ ...yes, device: PC }], [{ ...yes, phase: 'conflict' }], [{ ...yes, input: { ...yes.input, observation: { facts: { ...yes.input.observation.facts, session: start - 1 } } } }]]) {
+    const kept = classify(other); assert.equal(kept.outcome, 'held'); assert.deepEqual(kept.gaps, [[closed, AT]]);
+  }
+});
+test('TASK-127: an answer kept offline is held or archived when another device ended the session, never a blocking conflict', () => {
+  const start = AT - 3600000, closed = AT - 1200000, basis = running(null, { device: PHONE, start });
+  const facts = { entry: { id: closed, ts: closed, tsStart: start, activity: 'Work', energy: 'deep' }, intentional: true, session: start };
+  const ended = end => ({ timer: stamp(basis, { running: false, stopped: true, ownerRoom: OWNER, updatedBy: PC, updatedAt: end }, 'op_pc_stop_0001'),
+    entries: { [`e_${end}`]: { id: end, ts: end, tsStart: start, activity: 'Work', energy: 'deep' } } });
+  const yes = observed('recovery', facts, { timer: basis }), at = end => T.classify(yes, ended(end), { reason: yes.reason, history: [] });
+  assert.equal(at(AT).outcome, 'superseded'); assert.equal(at(closed - 600000).outcome, 'held'); assert.deepEqual(at(closed - 600000).gaps, [[closed - 600000, closed]]);
+});
+test('TASK-127: a Stop behind an overtaken check-in is judged by itself; behind anything else that did not apply it is held as before', () => {
+  const start = AT - 1800000, basis = running(null, { device: PHONE, start }), end = AT + 600000;
+  const raw = { timer: stamp(basis, { running: false, stopped: true, ownerRoom: OWNER, updatedBy: PC, updatedAt: end }, 'op_pc_stop_0002'),
+    entries: { [`e_${end}`]: { id: end, ts: end, tsStart: start, activity: 'Work', energy: 'deep' } } };
+  const ping = { ...observed('ping', { session: start }, { timer: basis }), phase: 'fenced-reconciled' };
+  const stop = { ...stopOp({ start, timerBefore: basis }), dependsOn: ping.id }, reason = history => T.classify(stop, raw, { reason: stop.reason, history }).reason;
+  assert.equal(reason([ping]), 'already-logged-by-another-device');
+  assert.equal(reason([]), 'predecessor-not-applied');
+  assert.equal(reason([{ ...ping, device: PC }]), 'predecessor-not-applied');
+  assert.equal(reason([{ ...ping, input: { name: 'end-away', timer: {} } }]), 'predecessor-not-applied');
+});
