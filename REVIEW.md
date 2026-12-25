@@ -4522,7 +4522,7 @@ None.
    At 1280 px, 200% text was checked by the builder's test only, which passes here. Undo stays 48 x 44 px and can be pressed. Focus, learning Focus, the row menu and the full Unfinished list are good.
    With the lasting offline message, every control of My Day (34, and 71 with the tools open) can be scrolled free at 320, 390 and 1280 px and at 320 px with 200% text. By Tab, 30 stops at each size: none was behind it.
 2. Hold-back: once per start. Plans after 1.5 s show at once; plans that never come show the cards after 3 s with "Loading your plan…" and no "0". Week and back, and another account, hide nothing again. The running timer stays visible (test and mutant).
-3. Safeguards: each of the four was removed in a copy, and exactly its own test failed. Four more mutants (hold on every return, the two midnight rules, the place of the short message) were caught too.
+3. Safeguards: each of the four was removed in a copy and 8 matching cases were run: only its own test failed. Four more mutants (hold on every return, the two midnight rules, the place of the short message) were caught too.
 4. Midnight: typed text, typed time, a chosen date, Today and Tomorrow, the older "+ Add", three presses at once with and without a redraw, and a work day that starts at 18:00 (17:50, 18:05, 00:05). Always one task, on the day the form shows.
 5. Offline tick (request lost): rows do not move. "Check again" is 47 px high or more. It saved one record with one operation. The two changed expectations are right: the first looks for the new words in the card, and the message is still checked for "Still checking".
 6. "Done <date>" is only on the finished row in the card. The Completed list still says "Completed", and its tests pass. Same date, not less clear.
