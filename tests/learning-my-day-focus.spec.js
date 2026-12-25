@@ -8,6 +8,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { addLesson, addPhase, addStep, createLearningPlan } from '../learning-plan-model.js';
+import { holdEvaluates } from './accounting-retained-action.js';
 import { ackRoom, ackReady } from './ack-room.js';
 import { revealAgendaItem } from './agenda-actions.js';
 
@@ -20,6 +21,7 @@ const SESSIONS = `ta3-learning-sessions-v1:${ROOM}`;
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
 const PC = { name: 'PC', size: { width: 1280, height: 900 } }, PHONE = { name: 'phone', size: { width: 360, height: 740 } };
 let server, appUrl;
+holdEvaluates(test);
 
 test.beforeAll(async () => {
   server = http.createServer(async (request, response) => {

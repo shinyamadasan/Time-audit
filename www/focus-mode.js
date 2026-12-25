@@ -646,9 +646,9 @@ function detachFocusSessionForAccountSwitch() {
 function restoreFocusSession() {
   const at = Date.now();
   const coordinator = accountingCoordinator(), committed = coordinator?.snapshot().committed;
-  const waited = coordinator?.captures(roomCode).length || 0;
   if (committed) {
-    try { retainUnconfirmedCompatibilityCaches(coordinator); validateFocusAccountingFrame(committed.value.focus); }
+    let waited = 0;
+    try { waited = coordinator.captures(roomCode).length; retainUnconfirmedCompatibilityCaches(coordinator); validateFocusAccountingFrame(committed.value.focus); }
     catch (error) {
       stopFocusProducer();
       if (!error.accountingStorageRead) window._accountingLegacyLoadError = 'focus-cache-unreadable';
@@ -657,7 +657,9 @@ function restoreFocusSession() {
     applyFocusAccountingFrame(committed.value.focus);
     restoreFocusProducer(coordinator.snapshot(), coordinator, at);
     // Ended here before: it stays closed. If it ran out while the app was closed, that was only noted just now: tickFocusProducer() goes on.
-    if (coordinator.captures(roomCode).length === waited && focusEndWaits()) { closeEndedFocus(); requestAccountingRefresh(); return false; }
+    let ended = false;
+    try { ended = coordinator.captures(roomCode).length === waited && focusEndWaits(); } catch { /* not readable for a moment: the confirmed Focus is shown, the next look closes it */ }
+    if (ended) { closeEndedFocus(); requestAccountingRefresh(); return false; }
     materializeFocusAccountingFrame(committed.value.focus, null, { ...committed, effectName: 'focus-restored' });
     requestAccountingRefresh();
     return !!committed.value.focus;
@@ -1338,7 +1340,7 @@ function focusWaitsForItself() {
   if (!_focusProducer || !TimeAckCore.same(_focusProducer.context, accountingIdentity()) || timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId
     || window._accountingLegacyLoadError || focusCaptureIsPaused()) return false;
   const coordinator = accountingCoordinator();
-  if (!coordinator || coordinator.failedCaptures(roomCode).length || accountingTransportRefused() || timeAckOpenOperation()) return false;
+  if (!coordinator || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting') || accountingTransportRefused() || timeAckOpenOperation()) return false;
   const waits = [...coordinator.snapshot().queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)]
     .filter(item => item.input.name !== 'hydrate-accounting' && item.phase !== 'provisional-observation');
   return waits.some(item => item.input.name.startsWith('focus-')) && waits.every(item => accountingFollowable(item)

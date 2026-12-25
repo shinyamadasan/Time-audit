@@ -249,6 +249,28 @@ test('an end that not even fits on the device says so: the state stays on, nothi
   }
 });
 
+test('an automatic refresh that found no room itself does not stand in the way: the end of Away, a break, Focus or a session is taken all the same', async ({ context }) => {
+  test.setTimeout(150_000);
+  const states = { ...STATES, session: { begin: () => { _startTimer('Work'); }, end: () => { stopAndLog(); }, logged: 'Work' } };
+  for (const [name, state] of Object.entries(states)) {
+    const d = await device(context, `refresh_${name}`), { page } = d, heldNames = () => page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).map(operation => operation.input.name));
+    if (name === 'break') await act(page, () => { _startTimer('Work'); });
+    await act(page, state.begin); await advance(page, 10);
+    await expect(async () => {
+      await fillTo(page, 100); await page.evaluate(() => accountingCoordinator().makeRoom(1_000_000)); await fillTo(page, 100);
+      await page.evaluate(() => hydrateAccounting()); await fillTo(page, 100);
+      expect(await heldNames()).toEqual(['hydrate-accounting']);
+    }).toPass({ timeout: 20_000 });
+    await expect(page.locator('#time-ack-status')).toContainText('Storage on this device is full'); // it is, though nothing of the person waits
+    await act(page, state.end); expect((await waiting(page)).page).toHaveLength(1);
+    await expect(page.locator('#time-ack-status')).toContainText('1 change is held in this page only. Keep this page open.');
+    await page.evaluate(() => localStorage.removeItem('zz-filler')); await checkNow(page); await settle(page);
+    expect(await waiting(page)).toEqual({ stored: [], page: [] }); expect(await heldNames()).toEqual([]);
+    expect(await serverSince(d.world, d.uid)).toEqual([[state.logged, 0, 10]]); expect(d.errors).toEqual([]);
+    await page.evaluate(() => localStorage.clear()); await page.close();
+  }
+});
+
 test('the end of a break that fits only after the app has freed room is kept at once, and the message says so', async ({ context }) => {
   const d = await device(context, 'freed'), { page } = d;
   await act(page, () => { _startTimer('Work'); }); await act(page, STATES.break.begin); await advance(page, 10); await fillTo(page, 300);
@@ -275,8 +297,9 @@ test('another device ended the same Away while this one was offline: its time is
   await advance(page, 5); await act(page, () => { _startTimer('Next'); }); await advance(page, 10); await act(page, () => { stopAndLog(); });
   d.how = 'online'; d.who.offline = false; await reload(d); await checkNow(page); await settle(page);
   expect(await serverSince(d.world, d.uid)).toEqual([['Lunch', 0, 15]]);
-  // Each listed with exactly the time that no session on the server covers.
-  expect(await page.evaluate(T0 => accountingReviewItems().filter(item => item.loggable).map(item => [item.activity, item.gaps.map(gap => gap.map(at => (at - T0) / 60_000))]), T0))
+  // Each listed with exactly the time that no session on the server covers. The page may hear of the other device's entry a moment after
+  // its own changes have settled; until then the list still names the whole time.
+  await expect.poll(() => page.evaluate(T0 => accountingReviewItems().filter(item => item.loggable).map(item => [item.activity, item.gaps.map(gap => gap.map(at => (at - T0) / 60_000))]), T0), { timeout: 20_000 })
     .toEqual([['Lunch', [[15, 20]]], ['Next', [[25, 35]]]]);
   expect(await page.evaluate(() => accountingHasPending())).toBe(false);
   await act(page, () => { _startTimer('After'); }); await advance(page, 5); await act(page, () => { stopAndLog(); }); expect(await serverSince(d.world, d.uid)).toContainEqual(['After', 35, 40]);

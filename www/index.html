@@ -4391,7 +4391,7 @@ function accountingFullState() {
     const before = accountingWaitingBefore(record);
     state.blocked = state.page > 0 || waiting.some(operation => !operation.input.ordinary && operation.input.name !== 'hydrate-accounting' && !accountingFollowable(operation))
       || !!before && (before.conflict || !before.plain && !waiting.some(operation => operation.input.ordinary));
-    return state.stored || state.page || waiting.length ? state : null;
+    return state.stored || state.page || waiting.length || coordinator.failedCaptureCount(roomCode) ? state : null;
   } catch { return null; }
 }
 /** Draws the lasting message now. True when it is on the screen: a toast would only repeat it, and lie over it. */
@@ -4834,7 +4834,8 @@ function accountingWaitingBefore(known = null) {
 function accountingEndFollows() {
   try {
     const coordinator = accountingCoordinator();
-    if (!coordinator || window._accountingLegacyLoadError || accountingTransportRefused() || timeAckOpenOperation() || coordinator.failedCaptures(roomCode).length) return false;
+    if (!coordinator || window._accountingLegacyLoadError || accountingTransportRefused() || timeAckOpenOperation()
+      || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting')) return false; // a refresh that found no room is nobody's press
     const state = coordinator.snapshot();
     // As a Stop: also offline after a reload, from what was last confirmed. It is sent only if that is still so.
     if (window._accountingSourcesSeen?.size !== 4 && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
@@ -5006,7 +5007,7 @@ function prepareOrdinaryAccounting(operation, raw, history, maps = {}) {
 function ordinaryCaptureAllowed() {
   if (window._accountingLegacyLoadError || timeAckOpenOperation()) return false;
   const coordinator = accountingCoordinator();
-  if (!coordinator || coordinator.failedCaptures(roomCode).length) return false;
+  if (!coordinator || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting')) return false;
   const state = coordinator.snapshot(), view = ordinaryProvisionalState();
   // Offline intents can extend their proven local lineage; publication still needs exact server guards.
   if (window._accountingSourcesSeen?.size !== 4 && !view
