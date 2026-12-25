@@ -4359,3 +4359,89 @@ No must-fix. Nothing from either side was lost or added.
 A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators). The full browser suite was not rerun here; that is the CI run. Hosted CI of 5288b29 was not read.
 
 Gate: `approved`, held. It touches sync and what the partner sees. Nothing was pushed, merged or deployed.
+
+## TASK-055 storage plan — CHANGES REQUIRED (2026-12-25, plan at a35d0de)
+Independent review of `docs/STORAGE_OPTION_B_PLAN.md` and the owner page; the reviewer wrote neither. Plan only, no app code. Made-up data, database emulator, throw-away profiles, PC at 100% load from other work.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task055-plan-review/` (`harness/`, `raw/`).
+
+**Verdict: the direction is right. One stored copy first, settled history to IndexedDB later, presses and the timer in local storage. The capacity numbers and dates are correct.
+Four must-fixes, all in the text of the plan. The most important: the safety copy of presses (055-2), built as written, stops logging on the device. It must not be released before one copy (R3).**
+
+### Must-fix
+- **055-A. The safety copy as designed locks the app.** Rule in section 6: a press missing from the record is put back with the same id; a copy is deleted only once its change is settled "in a record seen at a later browser start". So presses the server already has are put back too.
+  Tried on the real app (TASK-115 + TASK-120 merged). Local storage was set back to an older state, as after a killed browser, and the missing presses were put back:
+
+  | Local storage went back to | Put back | Result |
+  |---|---|---|
+  | before Start; Start and Stop were confirmed | both | **Logging paused**, "Stored time on this device could not be confirmed", also after a reload |
+  | the same, then Undo / deleted / a newer session running | all, or Start and Stop only | **Logging paused** (3 of 3). Nothing came back on the server |
+  | before Start; Start confirmed, Stop never sent | both, as the plan says | **Logging paused, the Stop is not sent** |
+  | the same | only the Stop | Stop on the server once, exact. The device stays blocked: `local-projection-unconfirmed`, also when put back after the first server read |
+  | before Start; neither was sent | both | Correct, each once |
+  | just after the confirmed Start; Stop never sent | both, or only the Stop | Correct, once. With both, the first opening showed the pause; one reload cured it |
+  | before Start; both confirmed | nothing | Correct. The server already has the time |
+
+  Cause of the pause: confirmed presses carry no link to each other (`dependsOn` is empty), and `ordinaryProvisionalState` refuses two waiting presses without an order ("Unproven provisional causal order").
+  No case doubled a session, brought back a deleted one or changed time on the server. A settled Stop put back after the server read stays in the queue as a conflict (`operation-identity-ambiguous`).
+  Fix: delete the copy as soon as the server has confirmed the press. Put back only unconfirmed presses, after the first server read, in their order, and check each id against the server first. The case "Start confirmed, Stop lost, record older than both" needs its own solution.
+  All rows above become acceptance points of 055-2, plus account A to B, sign-out, and restore or erase of data.
+- **055-B. Record versions are incomplete.**
+  1. Form 2 has no version of its own. R3 reads version 2, so after a rollback from R5 it would read `{base, changed, removed}` as if those were entries. Form 2 needs version 3, and R1 to R3 need a test that they pause on it and leave it unchanged.
+  2. Only the record may change its version. Each queued change and each captured press also carries `v`, and `load` and `captures` refuse any other value. They stay at 1. The plan must say so.
+  3. `accountingHasPending()` in index.html reads the record directly and answers "something is waiting" for any version but 1. It is missing from 055-1. The trial never ran a new build on a version 2 record: it wrote version 1 with a marker, and version 2 was only shown to the old build.
+- **055-C. The rollback table is only true for small histories.** R1 and R2 write the two-copy form, which ends at 4,560 mixed entries. After R3 passes that, going back to R2 gives a full device: presses wait and nothing is sent. The same from R5 to R4 above 8,970 entries, because R4 "writes none" of form 2.
+  A device whose IndexedDB does not work has the same limit after R5. Nothing is lost, but "safe" is wrong, and it is wrong exactly on the devices this plan is for.
+  Fix: a reader release keeps the form it finds (R1 writes version 2 back only if the record already is version 2; R4 keeps an existing base and writes only changes beside it). Otherwise write the limit in the table. Test rollback above both limits.
+- **055-D. A web page cannot see a "browser start", and the time until local storage is on disk is longer than the plan says.** Two rules depend on it: deleting press copies and removing old bases. A page cannot tell a browser start from a reload, and after a reload it still reads the browser's memory, not the disk.
+  Chromium's source gives the real rule: first write after 5 s, then at most 60 writes and 10,485,760 bytes an hour. A record of 2.5 million characters therefore blocks the next write for about 14 minutes, today's 2.9 million for about 17 (C), and twice that if the text holds any character outside Latin-1, such as an emoji.
+  Measured with 2.5 million characters: killed 10 minutes after the last press, 3 of 8 presses found; killed after 18 minutes, 8 of 8 (one run each).
+  Fix: state this rule in place of "2 to 182 s". Keep an old base for 7 days **counted from when it was replaced**, not from when it was written. In a model of the plan (60,000 random runs, two tabs, kills) counting from the writing once left a record that names a deleted base; counting from the replacement never did.
+
+### Should-fix
+1. **Two tabs, one missing rule.** The base is written before the lock is taken, so the record can change meanwhile. Under the lock, compare the base with the record as it is then, or start again. Without this check a confirmed session vanished from the record in 16,103 of 60,000 model runs (it is still on the server).
+   A tab that writes with the base it happens to have: 2,579. With both rules: 0. Add both to 055-4 and 055-5.
+2. **Order: R1, R3, then the safety copy.** R3 has the hard date and does not need R2. R3 also halves the bytes per write, and so the time a press is at risk. The January date for R2 is not realistic after 055-A.
+3. **Start R3 earlier if the owner's number is high.** The larger-entry row uses the only size measured on the November test data (1,151 characters), so January 14 to February 20 is as likely as February 11 to April 8. "10 days margin" counts from the better row. The reader is passive and can go out in the release right after TASK-120; then R3 can be live about January 22.
+4. Two device cases have no acceptance point: a new device whose IndexedDB fails and whose history is above 8,970 entries (must show the full-device message of TASK-120), and a device id that is lost because the browser was killed in the first seconds (its presses would belong to "another device").
+5. Section 7 says a silent IndexedDB may hold the lock for 5 s. Say that the write of a base is never done while holding it.
+6. 055-6 and 055-8 are speed work and can leave this plan without any effect on capacity. Keep 055-7, or the device is full again after about 2 years.
+
+### Nits
+- "10,000 entries, 13.2 to 3.5 s": the 3.5 is in the raw files, the 13.2 is not.
+- Section 4: the profile gives 1.0 s copying, 0.54 s reading and 0.11 s writing, as stated. The two look-ups are 0.59 s including everything they call, so "about 0.2 s" is only their own part; say which is meant.
+- 055-1 to 055-3 must keep the text comparison of TASK-115 (`waitingSnapshot`) working on the new form; name its test.
+- TASK-120's early notice can appear as soon as it is released (larger entries: from about December 31). Tell the owner beforehand.
+
+### Numbers and dates
+| | Plan | Checked |
+|---|---|---|
+| Limit, mixed, two copies / one copy | 4,560 / 8,970 | same (4,565 / 8,970) |
+| Limit, short, nothing else stored | 6,060 / 11,870 | same (6,064 / 11,869) |
+| Full today, mixed | Feb 11 to Apr 8, 2027 | same |
+| Full today, larger | Jan 14 to Feb 20, 2027 | same |
+| Full with one copy | Jun 15, 2027 to Jan 27, 2028 | same |
+| Record at 3,000 mixed: today, one copy, mix | 2,921,615 / 1,488,370 / 2,650 | same in the raw files |
+| Stop on the PC at 3,000 and 9,000; 40,000 entries loaded | as given | same in the raw files; one run each at 9,000 and 40,000 |
+| R1 latest Jan 24, R3 latest Feb 1, R5 latest May 15 | | right for the mixed row. In the worst case presses wait up to 18 days |
+
+### The questions of the brief
+- **Is the kill finding real?** Yes. The test ends the browser process with all its children, and normal Chrome loses the same: after 7 s, 3 of 8 presses found, with a small and a large record (one run each). A reload or going to another page does not write to disk; closing the tab does (8 of 8).
+  It needs three things at once: the browser process dies, the press is not on the server, and the disk is behind. So it is rare. It deserves its own task, but not before R3, and not with the rule as written.
+- **Order and smaller steps.** One copy first is right; no smaller step buys comparable time. Only the owner's number of entries can move the date.
+- **Moments without a complete copy.** None found in the design for confirmed entries: the server always has them. Entries that are waiting stay in local storage in every form.
+- **Tasks.** Atomic, testable, gates right (`approved`, held). 055-1 to 055-5 need the changes above. TASK-115 and TASK-120 first is right; 055-1 must be written against the round 2 code of TASK-120.
+- **Owner page.** One page and plain. The four questions are the owner's. Six wordings were wrong or too good and are corrected in this commit:
+  1. "no longer loses a tap" (TASK-120 keeps a limited number);
+  2. "Room for many years" by May (section 5: full again after about 2 years without R7);
+  3. the safety copy "planned for January" (055-A);
+  4. deleted browser data: presses not sent yet are gone too;
+  5. and 6. "very old versions" means every version from before January 2027 (in the risks and in question 2).
+
+### For the owner
+Not yet a decision to build; first the corrected plan. Useful now: question 4, the number of entries. Questions 1 to 3 can be answered as recommended once 055-A to 055-D are corrected.
+
+### Not verified
+A real phone, the Android app and its WebView, Safari, Firefox, eviction, private windows, real accounts. Account switch with a safety copy and a silent IndexedDB were not run; both stay required tests. The two-tab and base results come from a model of the rules, not from app code. Rollback above the limits is calculated.
+The trial set local storage back by script, not by a kill. Each replay case ran once, the pause after both confirmed presses twice.
+
+Gate: `approved`, held, for every build task. Set the plan back to its author with 055-A to 055-D.
