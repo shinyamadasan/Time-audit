@@ -4762,7 +4762,7 @@ The builder's points 1 to 5 hold in what I ran, and 48 random mixed histories ca
 - **120-13. A full phone can lock itself for good when another device ends the same session** (index.html:4897 `throw Error('Missing provisional source')`; the error is kept at 5040, and then nothing is taken or sent).
   Repro: phone, session running, storage full. Stop it (or end Away or a break), Start "Next". On the PC, end the same session and log something. On the phone, Stop "Next". Then make room.
   The phone says "Stored time on this device could not be confirmed. Its original data is retained; logging is paused." It stays so after Check now, after reloads and with all storage free. No Start works any more. "Next" is not on the server, and the list offers no "Log this time" for it.
-  Seen in 14 of 14 runs with the phone's Stop after the PC's work (a plain Stop, Away and a break). With the Stop before it: Away and a break lock too, a plain Stop does not.
+  Seen in 18 of 18 runs with the phone's Stop after the PC's (a plain Stop, Away and a break). With the Stop before it: Away and a break lock too, a plain Stop does not.
   Live, the same clicks and the same free space: everything is sent, nothing locks. 50b6ae1 locks as well; round 3 did not find it.
   Cause: an automatic refresh waits between that Start and that Stop. It is applied when the Start is already kept for review and the Stop is not yet. The drawing then looks for the Start, does not find it and throws.
   The line itself is old. Live can reach it too, but only offline, with a reload or refresh between Start and Stop (reproduced on 6ae42cb). On a full device it is now the normal course.
@@ -4770,11 +4770,11 @@ The builder's points 1 to 5 hold in what I ran, and 48 random mixed histories ca
 - **120-14. There is no safe way back yet.** See "Going back" below. Needed before the release: a way-back build, tested and ready, and #79 limit 15 corrected.
 
 ### Going back to live 6ae42cb
-**Plain rollback is not safe.** Reproduced with data written by f4779a46 (13 histories that had something waiting, and 2 with nothing waiting).
+**Plain rollback is not safe.** Reproduced with data written by f4779a46: 13 histories stopped logging, 9 others went on.
 - *What happens:* online, live sends the end (or the log by hand). It then refuses the press after it (`ordinary-predecessor-unproven`) and keeps that and all that follows.
 - *What the person sees:* "Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation." Check now changes nothing. Every Start answers "Changing time waits for your retained accounting operation". In some cases the card shows a session that cannot be stopped.
 - *Is time lost?* What was pressed before is kept and arrives, with the right times, when this version is back (all cases). **What the person does while live is back is recorded nowhere.**
-- *Who is hit:* any device, also with plenty of storage. It is enough to have ended Away, a break or Focus, or logged by hand, offline or on a full device, and then pressed Start or Stop before that was sent. Seen offline and full for Away, a break, Focus with its own rounds and a log by hand, offline for Focus, full for a switch out of Away.
+- *Who is hit:* any device, also with plenty of storage. It is enough to have ended Away, a break or Focus, or logged by hand, offline or on a full device, and then pressed Start or Stop before that was sent. Seen offline and full for Away, a break, Focus and a log by hand, and full for a switch out of Away.
 - *Who is not hit:* a device with nothing waiting, with only Starts and Stops waiting, or with an end and nothing after it.
 - *Cause:* live index.html:4650 accepts only a Start or Stop as what a press follows. This version keeps presses behind an end. A phone locked by 120-13 stays locked on live too.
 - *The safe way back:* not 6ae42cb, but 6ae42cb with a small forward fix in index.html (about 25 lines, `suggested-way-back.diff`): `prepareOrdinaryAccounting` as in this version, with `accountingLeftBehind` and the two lists of names, and the line of 120-13. Tried on the same data: nothing blocked, all times right, new sessions recorded, locked phones freed. It also frees a device that plain live had already stopped. It needs its own release token, the `www/` copy, pins and a test run.
