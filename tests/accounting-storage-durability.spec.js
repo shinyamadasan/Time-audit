@@ -148,7 +148,9 @@ test('failed capture shows the actual count and retries the exact facts without 
     return coordinator.failedCaptures(roomCode).find(op => op.input.name === 'start-timer');
   });
   const status = page.locator('#time-ack-status');
-  await expect(status).toContainText('2 changes are held in this page only');
+  // Both are held. The words count what the person did: an automatic refresh is not a change of theirs (DECISIONS #79).
+  expect(await page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).map(op => op.input.name).sort())).toEqual(['hydrate-accounting', 'start-timer']);
+  await expect(status).toContainText('Storage on this device is full. 1 change is held in this page only. Keep this page open.');
   await expect(page.locator('#toast')).not.toContainText('kept safely');
   expect(await beforeUnloadWarns(page)).toBe(true);
   // A trusted click lets Chromium present its native unload confirmation.
