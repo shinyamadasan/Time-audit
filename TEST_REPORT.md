@@ -6941,3 +6941,28 @@ seen, not changed: after Stop waits the My Day card still reads "Tracking now ·
 owner pictures: the early notice, the full-device message, a refused Break, 390 px phone (round3/owner/).
 SMOKETEST.md: not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators), speed on a quiet PC.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round3/
+
+## TASK-120 round 3 · 2026-12-25 (tested by Claude, the builder)
+hosted: an early run on 88bc562 and its records (51790458380) was red, and useful. Accounting: 4 of the "offline with a ping waiting" cases (TASK-106); the change that skipped every offline check-in was too wide and
+  is now only for a session resumed offline with "it was accidental". Wider: my page-held Stop broke a rule of TASK-115, taken back; two of my own new cases (one counted on the plan list without any connection, one on
+  this PC's time zone); and one closed browser on the runner (guided-measurement "planned routine activity"), which passes here. The run on the final commit is in the evidence folder (CI.txt).
+local: npm test chain 116 commands, 3,229 tests, 3,228 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+real clicks, tests/full-storage-screens.spec.js (20 cases): full and offline, with and without reloads: Stop, Start other, Mark done of the first while the second runs, Stop; the server then has 0-20 and 25-55. Mark done on the
+  running task, chips, a refused switch. "Timer was running": both answers, full and offline, also after the interval ran out, both buttons pressed in one go: one answer, closed at once, then Stop, Start and Stop with the
+  right times. Focus from a running session at 17,000, 22,000 and 28,000 above the line: nothing done and said so; at 34,000 both steps done. From a break, the edit with "the others too", the two notices, the words with no room
+  for a press. The quick bar on a full device: kept, there after a reload, sent once with 08:30-08:50 (the row the review could not finish).
+the seven uncovered faults: each put into a copy of accounting-command.js; each turns exactly one new unit test red, and none without it.
+120-10: staged-effects:1355, 18 times for each of its two accounts, alone: 36 of 36.
+browser: all full-storage files on the final code 62 of 62. household-my-day (with the Meal Prep emulators) 21 of 21.
+Focus, My Day, planning and time-ack files: 322 cases, 255 passed, 67 failed. 65 are in the list. One is the page-held rule above, now passing. focus-my-day-controls:350 (Tab key) passed 6 of 6 alone.
+accounting, all 861, on a busy PC and partly before the two corrections: 846 passed, 15 failed, 6 of them in the list. Four are the offline check-in cases, now passing. extension-mv3:249 ran out of its 2 minutes; 4 of 4 alone.
+  stale-command 337, 768 and 909: the check-in length typed by the test is put back by a redraw; alone, two at a time, 18 of 18 here and 18 of 18 on 50cf576 (768 failed once more here while another suite ran). stale-command 516: 3 of 6 failed here and 3 of 6 on 50cf576 (known, an
+  automatic refresh arrives between two looks of the test). None is in the list; the list and these tests were not changed.
+measured for the reserve, 20 and 500 entries: a session that waits takes 7,900 characters; one that is sent 25,500 while its evidence cannot be trimmed yet. With the numbers of the review (8,700; 830 to 1,290 once trimmed) this is
+  why the reserve stays (DECISIONS #79).
+found by an older test and corrected: at 320 x 568 and 200% text the running card and the lasting message covered "Tracking tools".
+seen, not changed: opened again with no connection at all, My Day keeps saying "Loading your plan" (50cf576 too); "Start timer" works there. On the Android app a check-in that was already scheduled can still sound once after a Stop
+  that waits (by reading; the live version too).
+owner pictures, 390 px phone: full device after Stop, the next task running, "Timer was running", after the answer, the notice at the line (round4/owner/).
+SMOKETEST.md: two more lines in 12d, not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, speed on a quiet PC, the tree merged with TASK-116 and the privacy release.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round4/

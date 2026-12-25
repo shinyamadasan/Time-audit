@@ -441,7 +441,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   `accountingFullRefusalText`, `showAccountingFullRefusal`, `accountingMakesRoom`; asked by `stageAccountingChange`, `enterFocusMode` (focus-mode.js) and `timeAckBlocks`.
   A new kind of user change goes into that list only if the person can simply do it again later (table in DECISIONS #79).
 - `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
-- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, running, task, planItemId, pending }`. Every screen and
+- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, stopHeld, running, task, planItemId, pending }`. Every screen and
   every guard for a new Start asks it, never `running`: `runningPlanItemId`, `todayGuidedAction`, `renderTodayActionStrip`, `toggleTimer`, `openLog`, `openBreakModal`, `isPlanTaskActive`, `getPlanItemStatus`,
   `getIntelligenceAppContext`, `startOrSwitchTask` (`startPlanItem`, `useChip`, the start link), daily-command-center.js, household-my-day.js (card), learning-ui.js `itemBeingTimed`. `computeGaps` and
   everything that writes stay with `running`. `waitingStartWords` (before `renderTodayActionStrip`) names a Start that waits.

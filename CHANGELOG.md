@@ -8339,3 +8339,28 @@ unsteady tests (the app is unchanged in all three):
   qualification-closure "renderer termination": the page's process is ended directly. 'Page.crash' goes through the crash reporter of the computer, which on a busy Windows PC did not finish in time.
 the rollback tests take the live 50cf576 as the previous version.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
+
+## TASK-120 round 3 · 2026-12-25 · What the recheck of dc6e98b asked for (built by Claude)
+branch: task-120-full-storage, on the review a7e2478. For another independent recheck; held for the owner.
+  120-6  index.html, daily-command-center.js, household-my-day.js, learning-ui.js: a Stop that waits (full device or offline) is a Stop on every screen. New `shownTimer()` = what a waiting Start or Stop
+    leaves, else the confirmed session. All readers of `running` were looked at, not only the four named: My Day card and rows, Start on another task, chips, the start link, Mark done, the big button, the break
+    and log dialogs, the "Timer running" panel, the glow, the desktop bar, the leave-page question, learning items, the backup check-in of a hidden page. A row whose time still waits says "Saved, not sent yet". The gaps of untracked
+    time stay with the confirmed session, or the waiting time would be offered to be logged a second time. A Stop that only the open page can hold keeps its
+    Stop button, as decided in TASK-115, and the card says "Stop not saved yet · keep this page open" instead of "Tracking now".
+  120-7  index.html: "Timer was running" takes one answer and closes at once. Without room or offline, "accidental" keeps nothing; "I closed it" is kept as an ordinary Stop at the time of closing, so the next
+    Start and Stop follow it. In a session resumed that way offline the check-in ping is not recorded: often due at once, it would wait and refuse the person's Stop. DECISIONS #79 has the corrected rows.
+  120-8  focus-mode.js, index.html: Focus from a running session, Away or a break asks for the room of both commands before the first. If an earlier step was done all the same, the words say which one. The other
+    action of two steps, "update the others too" after an edit, now says that the edit itself is saved. All other actions are one command.
+  120-9  index.html: "almost full, still saved and sent" only while there is room to send. At the line, while nothing waits, other words. OK puts each away by itself.
+  120-10 index.html: phone usage tries to send once before it gives up on a device whose last try ended full.
+  nits   seven unit tests, one for each uncovered fault. "Start and Stop still work" only while both fit. Waiting for room is no longer called "offline".
+  also   household-my-day.css: on a screen up to 640 px high the running card scrolls away while the full-device message is shown. At 320 x 568 and 200% text the two covered "Tracking tools" (an older test found it).
+not changed: the reserve of 200,000 characters. A smaller one is not provably safe; DECISIONS #79 has the numbers.
+adapted tests: accounting-idle-read.test.js: with a waiting command its Start or Stop decides which row shows Stop, before it was the confirmed session (that was the fault). notification-reliability.test.js: one
+  more name in its bench. No other expectation changed.
+for the later merges, keep:
+  with TASK-116 (My Day): the completion message moves so that the lasting message in the status dock stays readable; keep that, and keep `shownTimer()` in the card and rows of household-my-day.js and
+    daily-command-center.js, "Saved, not sent yet", and the last rule of household-my-day.css. tests/full-storage-message.spec.js and full-storage-screens.spec.js must pass on the merged tree.
+  with the privacy release (storage.js): keep `releaseSpareEntryCache` and its two helpers, both name lists in entry-validation.test.js and both sides' test files in package.json. One new release token, new count and pins.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
+files: index.html, focus-mode.js, household-my-day.js, household-my-day.css, daily-command-center.js, learning-ui.js, www/ copies, ci.yml (count 1564, pins), tests, records.

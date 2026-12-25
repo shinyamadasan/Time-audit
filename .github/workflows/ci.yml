@@ -136,8 +136,8 @@ env:
   # TASK-120: 1497 -> 1522 (25 cases in the new tests/full-storage.spec.js, full-storage-history.spec.js and full-storage-message.spec.js; playwright --list).
   # TASK-120 round 2: 1522 -> 1539 (17 more cases in tests/full-storage.spec.js and tests/full-storage-message.spec.js; playwright --list).
   # TASK-120 with TASK-115 (live, main 50cf576): 1539 + 5 = 1544 (playwright --list).
-  # TASK-120 round 3: 1544 -> 1563 (19 cases in the new tests/full-storage-screens.spec.js; playwright --list).
-  WIDER_COUNT: 1563
+  # TASK-120 round 3: 1544 -> 1564 (20 cases in the new tests/full-storage-screens.spec.js; playwright --list).
+  WIDER_COUNT: 1564
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -286,9 +286,9 @@ env:
   # www/. Was web 07ccff49..., bundle 42f4c843... at 5288b29 (D:/t/pins.mjs). Rules unchanged.
   # TASK-120 round 2 (4a5abca): accounting-command.js, index.html, focus-mode.js, style.css, root and www/; tokens unchanged (never shipped). Was web fd13cae6..., bundle ea534a16... at 0ccd95e. Rules unchanged.
   # TASK-120 with TASK-115 (live, main 50cf576): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-speed-storage. Was web eac18af9..., bundle fb39772b... at 50cf576. Rules unchanged.
-  # TASK-120 round 3 (9710062): index.html, focus-mode.js, household-my-day.js/.css, daily-command-center.js, learning-ui.js, root and www/; token unchanged (never shipped). Was web c2c3ca51..., bundle 9a19f982... at dc6e98b. Rules unchanged.
-  RELEASE_WEB_TREE: 2c52313d1653243643c9de0d97a3bb537bc964077a04181c2f44c89d286cdcc6
-  RELEASE_BUNDLE_TREE: 6bfab3e421b1ed73412e5e95668c47dc7725dd2d558e715297b788397deb8cac
+  # TASK-120 round 3 (fd6d86a): index.html, focus-mode.js, household-my-day.js/.css, daily-command-center.js, learning-ui.js, root and www/; token unchanged (never shipped). Was web c2c3ca51..., bundle 9a19f982... at dc6e98b. Rules unchanged.
+  RELEASE_WEB_TREE: e8481db946153d4d4ce8a572cfd4756fad992bf282990724b9d4572db55a604f
+  RELEASE_BUNDLE_TREE: ff463d62d2b57d4306a01d7dfa0d30c4a29ca049bb13e8ae9569c8f6f393b722
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
