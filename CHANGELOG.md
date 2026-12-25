@@ -8397,4 +8397,4 @@ point 4: the release page. Also two other sentences that promised too much: shar
 changed tests: tests/settings-sync.spec.js, full device: the online case demanded the wrong message; it now demands none, in both directions, and the message when the write is refused. The offline cases demand more.
   settings-sync.test.js, the emptied list: the harness says which versions are known; two checks more. entry-validation.test.js: three names for its stand-in browser. Nothing weakened.
 files: storage.js, index.html, www/ copies, the three test files, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, the release page.
-token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,567 wider (1,561 + 6).
+token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,568 wider (1,561 + 7).

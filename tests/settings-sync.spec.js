@@ -941,3 +941,15 @@ test('a change on a device whose clock is behind the list it changes holds: dele
     } finally { await a.close(); await b.close(); }
   });
 });
+
+test('one block was deleted without a connection and the app closed; started again, the last one is deleted before the server is heard: nothing comes back', async ({browser}) => {
+  await twoCopies([...ONE, template('t2', 'Choir', {startTime: '09:00'})]);
+  const a = await open(browser, {stored: {_savedAt: T, _templatesSavedAt: T + 1000, templates: ONE}, slow: true});
+  try {
+    await form(a, 41); await a.page.evaluate(() => removeTemplate(0)); await settled(a);
+    a.release(); await a.ready();
+    await expect.poll(() => everywhere(a)).toEqual([[], [], [], 41]);
+    await a.page.waitForTimeout(800);
+    expect(await everywhere(a)).toEqual([[], [], [], 41]);
+  } finally { await a.close(); }
+});

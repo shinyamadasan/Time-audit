@@ -134,6 +134,15 @@ test('the last block, deleted here, stays deleted in every merge until a newer l
   } finally { M.emptied(null, 0); }
 });
 
+test('an emptied list holds until the server has it; then an old list counts again, but not one that was read with the time of the empty one', async () => {
+  const run = vm.runInNewContext(`${part('function normalizeTemplates(', '/** Compares with the server')} ${part('function syncTemplates(', '// ── What the owner must not miss')} ${part('function applyRemoteTemplates(', 'function applyRemoteSettings(')}
+const DEFAULT_PRESETS = [], setAccountLocal = () => {}, old = [{ id: 'a', activity: 'Gym', days: [1] }]; let settings = { templates: old, _templatesSavedAt: 2, _savedAt: 5 }, answer;
+const room = { update: () => new Promise(resolve => { answer = resolve; }) }, ownedRoomRef = () => room;
+_templatesKnown.also.add(2); settings.templates = []; templatesChanged(); const time = settings._templatesSavedAt, sent = syncTemplates();
+(async () => { await null; const waiting = applyRemoteTemplates(old, 2); answer(); await sent; const together = applyRemoteTemplates(old, time), later = applyRemoteTemplates(old, 2); return { waiting, together, later, left: settings.templates.length }; })()`);
+  assert.deepEqual(plain(await run), { waiting: false, together: false, later: true, left: 1 });
+});
+
 test('two saves with the same time: the one that comes last goes on top, for a whole copy and for settings on their own; then it is quiet', () => {
   const a = { deepGoal: 41, timezone: 'Asia/Manila', _savedAt: 7, _savedId: 'a' }, b = { deepGoal: 52, timezone: 'Asia/Tokyo', _savedAt: 7, _savedId: 'b' };
   const second = merge(b, wire(a)), sent = wire(second.settings);
