@@ -6869,7 +6869,8 @@ evidence: D:/ChronaSenseQualificationEvidence/20261225-task115/
 
 ## TASK-116 · 2026-12-25 · My Day in the morning (tested by Claude, the builder)
 hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Run 51762788830 on an earlier commit (f62f150) had one failure outside the known list, which was real; see
-  "faults found".
+  "faults found". Run 51769321880 on c29dfd6 (the final app code) had one: a case of my-day-morning.spec.js ended while a mocked answer was still on its way. Cleanup added; the file then
+  passed 54 of 54 (each case twice).
 local, on the final app code (5ad8e40): npm test chain 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. tests/my-day-morning.spec.js 27 cases. tests/household-my-day.spec.js with the Meal Prep
   emulators: 21 of 21. ESLint: no message for the three changed scripts. www parity passes. Counts: 905 mandatory, 1,529 wider; the known-failures list is unchanged.
 local, on an earlier state of this branch: 34 spec files that touch My Day, 666 cases, 648 passed, 18 failed. 16 are on the known-failures list. One was a real change of a tested rule (below). One, "rendered before/after

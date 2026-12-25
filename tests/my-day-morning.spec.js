@@ -112,6 +112,9 @@ test.beforeAll(async () => {
   appUrl = `http://127.0.0.1:${appServer.address().port}/index.html`;
 });
 
+// A status check can still be on its way when the last assertion is done.
+test.afterEach(async ({ context }) => { for (const tab of context.pages()) await tab.unrouteAll({ behavior: 'ignoreErrors' }); });
+
 test.afterAll(async () => {
   if (appServer) await new Promise(resolve => appServer.close(resolve));
 });
