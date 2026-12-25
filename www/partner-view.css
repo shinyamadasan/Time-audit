@@ -70,3 +70,19 @@
 .pv-evidence-tag{font-size:9px;color:var(--muted);font-weight:700;letter-spacing:.03em;
   opacity:0.75;margin-left:4px}
 .pv-template-tag{color:var(--deep);font-weight:600}
+
+/* ── Settings › Accountability Partner: the tick and what the partner can see (TASK-118) ──
+ * Sizes in rem (DESIGN.md). The quiet colour is tabs.css's --tb-quiet, which exists only inside the five tabs. */
+.partner-share-daily{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 0;cursor:pointer;
+  font:600 .9375rem/1.4 var(--ui);color:var(--text)}
+.partner-share-daily input{flex:none;width:22px;height:22px;accent-color:var(--deep);cursor:pointer}
+.partner-share-daily input:focus-visible{outline:2px solid var(--deep);outline-offset:3px}
+.partner-share-daily span{min-width:0;overflow-wrap:anywhere}
+.partner-sees{--ps-quiet:color-mix(in srgb,var(--text) 66%,var(--bg));margin-top:12px;font:400 .9375rem/1.45 var(--ui);color:var(--text);overflow-wrap:anywhere}
+.partner-sees h3{font:600 1rem/1.35 var(--ui)}
+.partner-sees-note{margin-top:4px;font-size:.8125rem;color:var(--ps-quiet)}
+.partner-sees-note:empty{display:none}
+.partner-sees ul{margin:8px 0 0;padding:0 0 0 1.1em}
+.partner-sees li{margin-top:6px}
+.partner-sees li::marker{color:var(--ps-quiet)}
+.partner-sees-not{margin-top:12px;font-size:.8125rem;color:var(--ps-quiet)}

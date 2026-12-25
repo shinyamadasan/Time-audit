@@ -157,7 +157,7 @@
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
 <link rel="stylesheet" href="capability-career.css?v=20261224-tabs-streak">
-<link rel="stylesheet" href="partner-view.css?v=20260912-partner-view-v1">
+<link rel="stylesheet" href="partner-view.css?v=20261225-task118">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
 <link rel="stylesheet" href="planning-continuity.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
@@ -1096,7 +1096,6 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
     <div class="settings-title">Accountability Partner</div>
     <div id="partner-signin-prompt" style="display:none;font-size:12px;color:var(--muted);padding:4px 0">Sign in to connect an accountability partner.</div>
     <div id="partner-settings-body">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">Only your deep hours today are shared — no task names, no categories.</div>
       <!-- No partner yet -->
       <div id="partner-no-pair">
         <div style="margin-bottom:14px">
@@ -1130,11 +1129,18 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
           </div>
           <button class="btn sm danger" onclick="removePair()">Remove</button>
         </div>
-        <label class="partner-share-daily" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="partner-share-daily-tasks" onchange="setPartnerDailyTaskSharing(this.checked)">
-          <span>Share my full daily task list and my planning numbers with my partner (read only). Off shares only my top 3 priorities.</span>
+        <label class="partner-share-daily">
+          <input type="checkbox" id="partner-share-daily-tasks" aria-describedby="partner-sees-note" onchange="setPartnerDailyTaskSharing(this.checked)">
+          <span>Share my full task list and planning numbers</span>
         </label>
       </div>
+      <!-- What the partner can see: drawn by renderPartnerSees() from PARTNER_SEES (TASK-118) -->
+      <section id="partner-sees" class="partner-sees" aria-labelledby="partner-sees-title">
+        <h3 id="partner-sees-title"></h3>
+        <p id="partner-sees-note" class="partner-sees-note" role="status"></p>
+        <ul id="partner-sees-list" role="list"></ul>
+        <p class="partner-sees-not"></p>
+      </section>
     </div>
   </div>
 
@@ -15556,11 +15562,90 @@ function renderPartnerViewScreen() {
 function setPartnerDailyTaskSharing(on) {
   settings.partnerShareDailyTasks = on === true;
   settings._savedAt = Date.now();
-  persist();
-  pushSettings();
-  if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
-  renderPartnerSettings();
+  _partnerSeesChanged = partnerSeesKey();
+  try {
+    persist();
+    pushSettings();
+    if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
+  } finally { // also when this device could not save: the text shows what the server has
+    renderPartnerSettings();
+  }
   globalThis.HouseholdMyDay?.refresh();
+}
+
+// ── What the partner can see (TASK-118, DECISIONS #79) ──────────────────────
+/** One line for each thing that is sent. The text is a privacy promise: tests/partner-sharing-text.spec.js compares it field by
+ *  field with the record the partner receives. Whoever sends something new adds its line here. */
+const PARTNER_SEES = {
+  list: [ // only while the full list is shared
+    'All your tasks today: name, time, and if you started or finished them',
+    'Before noon, if today has no tasks yet: yesterday’s tasks',
+    'Your planning streak, and how many planned tasks you finished, finished late or added in the last 7 and 30 days'
+  ],
+  always: [
+    'Today’s timeline: what you did, when, and its category',
+    'Computer time, apps and websites that were recorded for you',
+    'Blocks from your day templates, and times with nothing recorded',
+    'Your deep work and waste time today',
+    'Your top 3 priorities today: name, time, and if you started or finished them',
+    'Your top 3 priorities tomorrow: name and time, and if tomorrow is planned'
+  ]
+};
+let _partnerSees = null;     // {key, list}: what the server has for this account and partner; `list` = the full list is shared
+let _partnerSeesAsk = 0;     // only the newest question counts
+let _partnerSeesTimer = null;
+let _partnerSeesChanged = ''; // the key for which the tick was changed here: then the note also says when it is saved
+const partnerSeesKey = () => `${currentUser?.uid}|${localStorage.getItem('ta3-partner-uid')}`;
+
+/** Asks the server which day record it holds. get() alone is not enough: while a change waits, it answers with this device's own
+ *  copy. So first a request that changes nothing (there is no onDisconnect on this record). The server answers in order, after
+ *  every change sent before it, so a change that was refused or that waits for a connection is never shown as done. */
+async function askWhatPartnerSees() {
+  const key = partnerSeesKey(), ask = ++_partnerSeesAsk, sent = _lastSharedPayloadSignature;
+  clearTimeout(_partnerSeesTimer);
+  // Asked again while the screen is open and there is no answer (a lost connection drops the question) or not the wanted one.
+  const again = () => {
+    if (ask !== _partnerSeesAsk || !document.getElementById('partner-sees')?.offsetParent) return;
+    if (_timeAckOnline?.online === false) _partnerSeesTimer = setTimeout(again, 2000);
+    else askWhatPartnerSees();
+  };
+  _partnerSeesTimer = setTimeout(again, 5000);
+  let shared;
+  try {
+    const own = fbDb.ref(`uid_${currentUser.uid}/shared`);
+    await own.onDisconnect().cancel();
+    shared = (await own.get()).val();
+  } catch { return; } // not known: the text says so
+  if (ask !== _partnerSeesAsk || !currentUser || key !== partnerSeesKey()) return;
+  if (sent !== _lastSharedPayloadSignature) return askWhatPartnerSees(); // something newer went out meanwhile
+  _partnerSees = { key, list: shared?.partnerView?.today?.dailyTasksShared === true || shared?.planUpdate?.dailyTasksShared === true };
+  if (_partnerSees.list === (settings.partnerShareDailyTasks === true)) clearTimeout(_partnerSeesTimer);
+  renderPartnerSees();
+}
+
+function renderPartnerSees() {
+  const el = document.getElementById('partner-sees');
+  if (!el || !currentUser) return;
+  const connected = !!localStorage.getItem('ta3-partner-uid'), wanted = settings.partnerShareDailyTasks === true;
+  const known = !connected || _partnerSees?.key === partnerSeesKey();
+  const list = !connected ? wanted : known && _partnerSees.list;
+  const found = partnerData?.name || partnerShared?.publisher?.displayName, name = connected && found && found !== 'Partner' ? found : 'your partner';
+  const who = name === 'your partner' ? 'Your partner' : name;
+  const say = (id, text) => { const node = document.getElementById(id); if (node.textContent !== text) node.textContent = text; };
+  say('partner-sees-title', connected ? `What ${name} can see now` : 'What your partner will see once you are connected');
+  say('partner-sees-note', !connected ? 'Nothing is shared until then.'
+    : !known ? `Checking. ${who} may also see your full task list and planning numbers.`
+    : list !== wanted ? `Your choice is not online yet. Until then, ${name} sees this list.`
+    : _partnerSeesChanged === partnerSeesKey() ? 'Saved. This list is up to date.' : '');
+  const me = currentUser.displayName ? 'Your name, avatar and time zone, and when your app last updated'
+    : 'The start of your email address as your name, your avatar and time zone, and when your app last updated';
+  const lines = [...(list ? PARTNER_SEES.list : []), ...PARTNER_SEES.always, me], ul = document.getElementById('partner-sees-list');
+  if (ul.dataset.lines !== lines.join('|')) {
+    ul.replaceChildren(...lines.map(text => Object.assign(document.createElement('li'), { textContent: text })));
+    ul.dataset.lines = lines.join('|');
+  }
+  el.querySelector('.partner-sees-not').textContent = `Not shared: ${known && !list ? 'the rest of your task list, your planning streak and numbers, ' : ''}`
+    + 'your Brain Dump, your reflections, and the notes in your time log.';
 }
 
 function renderPartnerSettings() {
@@ -15595,7 +15680,7 @@ function renderPartnerSettings() {
   } else if (claim) {
     show(noPair, false); show(connected, false); show(pending, true);
     document.getElementById('partner-pending-body').innerHTML =
-      `<div style="font-size:13px;line-height:1.5;margin-bottom:10px">Someone entered your pair code and is waiting to connect. Only accept if you know this is your partner.</div>
+      `<div style="font-size:13px;line-height:1.5;margin-bottom:10px">Someone entered your pair code and is waiting to connect. Only accept if you know this is your partner. What they will see is listed below.</div>
        <div style="display:flex;gap:8px">
          <button class="btn sm" onclick="acceptPairClaim()">Accept</button>
          <button class="btn sm ghost" onclick="rejectPairClaim()">Reject</button>
@@ -15608,6 +15693,8 @@ function renderPartnerSettings() {
   } else {
     show(noPair, true); show(pending, false); show(connected, false);
   }
+  renderPartnerSees();
+  if (partnerUid && document.getElementById('partner-sees')?.offsetParent) askWhatPartnerSees(); // only while it is on the screen
 }
 
 function generateMyPairCode() {
@@ -17315,6 +17402,6 @@ initPhoneUsageTracking();
 <script defer src="household-my-day-model.js?v=20261224-tabs-streak"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261224-tabs-streak"></script>
+<script defer src="household-my-day.js?v=20261225-task118"></script>
 </body>
 </html>
