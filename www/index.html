@@ -1127,7 +1127,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
             <div id="partner-settings-name"></div>
             <div class="hint">Accountability partner · active</div>
           </div>
-          <button class="btn sm danger" onclick="removePair()">Remove</button>
+          <button class="btn sm danger" onclick="removePair()">Remove partner</button>
         </div>
         <label class="partner-share-daily">
           <input type="checkbox" id="partner-share-daily-tasks" aria-describedby="partner-sees-note" onchange="setPartnerDailyTaskSharing(this.checked)">
@@ -15562,7 +15562,7 @@ function renderPartnerViewScreen() {
 function setPartnerDailyTaskSharing(on) {
   settings.partnerShareDailyTasks = on === true;
   settings._savedAt = Date.now();
-  _partnerSeesChanged = partnerSeesKey();
+  _partnerSeesChanged = currentUser?.uid;
   try {
     persist();
     pushSettings();
@@ -15583,60 +15583,106 @@ const PARTNER_SEES = {
     'Your planning streak, and how many planned tasks you finished, finished late or added in the last 7 and 30 days'
   ],
   always: [
-    'Today’s timeline: what you did, when, and its category',
-    'Computer time, apps and websites that were recorded for you',
-    'Blocks from your day templates, and times with nothing recorded',
+    'Today’s timeline: what you did and when, its category, recorded computer time, apps and websites, blocks from your day templates, and empty times',
     'Your deep work and waste time today',
-    'Your top 3 priorities today: name, time, and if you started or finished them',
-    'Your top 3 priorities tomorrow: name and time, and if tomorrow is planned'
-  ]
+    'Your top 3 priorities today and tomorrow: name, time, if you started or finished them, and if tomorrow is planned'
+  ],
+  listInShort: 'your full task list and planning numbers', // what `list` is called while it is not known if it is shared
+  notWithoutList: 'the rest of your task list, your planning streak and numbers',
+  never: 'your Brain Dump, your reflections, and the notes in your time log',
+  canMove: 'A task you log time on, or a Brain Dump note you turn into a task, can show up above.'
 };
-let _partnerSees = null;     // {key, list}: what the server has for this account and partner; `list` = the full list is shared
-let _partnerSeesAsk = 0;     // only the newest question counts
-let _partnerSeesTimer = null;
-let _partnerSeesChanged = ''; // the key for which the tick was changed here: then the note also says when it is saved
-const partnerSeesKey = () => `${currentUser?.uid}|${localStorage.getItem('ta3-partner-uid')}`;
+let _partnerSees = null;       // the server's last answer: {uid, partner, list, choice}. `list`: the full list is shared; `choice`: the saved tick
+let _partnerSeesWatch = null;  // only while the card is on the screen: {uid, room, online, fresh, deaf, ask, timer, stop}. `fresh`: the answer is still true
+let _partnerSeesChanged = null; // the account that changed the tick here: then the note also says when it is saved
 
-/** Asks the server which day record it holds. get() alone is not enough: while a change waits, it answers with this device's own
- *  copy. So first a request that changes nothing (there is no onDisconnect on this record). The server answers in order, after
- *  every change sent before it, so a change that was refused or that waits for a connection is never shown as done. */
-async function askWhatPartnerSees() {
-  const key = partnerSeesKey(), ask = ++_partnerSeesAsk, sent = _lastSharedPayloadSignature;
-  clearTimeout(_partnerSeesTimer);
-  // Asked again while the screen is open and there is no answer (a lost connection drops the question) or not the wanted one.
-  const again = () => {
-    if (ask !== _partnerSeesAsk || !document.getElementById('partner-sees')?.offsetParent) return;
-    if (_timeAckOnline?.online === false) _partnerSeesTimer = setTimeout(again, 2000);
-    else askWhatPartnerSees();
+/** Starts or stops listening. On the screen, the card follows the connection, the own record and the saved tick. */
+function watchPartnerSees() {
+  const el = document.getElementById('partner-sees'), uid = currentUser?.uid, old = _partnerSeesWatch;
+  const shown = !!uid && !!fbDb && !!el?.offsetParent;
+  if (old && (!shown || old.uid !== uid || old.room !== roomCode)) old.stop();
+  if (!shown || _partnerSeesWatch) return;
+  const undo = [], watch = _partnerSeesWatch = { uid, room: roomCode, online: false, fresh: false, deaf: false, ask: 0, timer: null, stop() {
+    if (_partnerSeesWatch === watch) _partnerSeesWatch = null;
+    clearTimeout(watch.timer);
+    undo.forEach(off => off());
+  } };
+  const listen = (path, heard) => {
+    const ref = fbDb.ref(path), on = snap => { if (watch === _partnerSeesWatch) heard(snap.val()); };
+    undo.push(() => ref.off('value', on));
+    ref.on('value', on, () => { watch.deaf = true; renderPartnerSees(); }); // refused: changes would go unseen, so nothing counts as true now
   };
-  _partnerSeesTimer = setTimeout(again, 5000);
-  let shared;
+  const left = new ResizeObserver(() => { if (!el.offsetParent) watch.stop(); }); // another screen, or signed out
+  left.observe(el);
+  const back = () => { if (document.visibilityState === 'visible') { watch.fresh = false; renderPartnerSees(); askWhatPartnerSees(); } }; // the phone may have slept
+  document.addEventListener('visibilitychange', back);
+  undo.push(() => left.disconnect(), () => document.removeEventListener('visibilitychange', back));
+  listen('.info/connected', online => {
+    watch.online = online === true;
+    if (!online) watch.fresh = false;
+    renderPartnerSees();
+    askWhatPartnerSees();
+  });
+  listen(`uid_${uid}/shared`, shared => { // also a change by another device or by the server, and an own one that is not sent yet
+    if (sharesFullList(shared) && !_partnerSees?.list) { watch.fresh = false; renderPartnerSees(); }
+    askWhatPartnerSees();
+  });
+  listen(`rooms/uid_${uid}/settings/partnerShareDailyTasks`, askWhatPartnerSees);
+}
+const sharesFullList = shared => shared?.partnerView?.today?.dailyTasksShared === true || shared?.planUpdate?.dailyTasksShared === true;
+
+/** Asks the server which partner, day record and tick it holds. get() alone is not enough: while a change waits, it answers with
+ *  this device's own copy. So first a request that changes nothing (there is no onDisconnect on this record). The server answers in
+ *  order, after every change sent before it, so a change that was refused or that waits for a connection is never shown as done. */
+async function askWhatPartnerSees() {
+  const watch = _partnerSeesWatch;
+  if (!watch?.online) return; // asked when the connection is back
+  const ask = ++watch.ask, sent = _lastSharedPayloadSignature, current = () => watch === _partnerSeesWatch && ask === watch.ask;
+  clearTimeout(watch.timer);
+  watch.timer = setTimeout(() => { // no answer yet: what was true before may be old now. A late answer still counts.
+    watch.fresh = false;
+    renderPartnerSees();
+  }, 5000);
   try {
-    const own = fbDb.ref(`uid_${currentUser.uid}/shared`);
-    await own.onDisconnect().cancel();
-    shared = (await own.get()).val();
-  } catch { return; } // not known: the text says so
-  if (ask !== _partnerSeesAsk || !currentUser || key !== partnerSeesKey()) return;
-  if (sent !== _lastSharedPayloadSignature) return askWhatPartnerSees(); // something newer went out meanwhile
-  _partnerSees = { key, list: shared?.partnerView?.today?.dailyTasksShared === true || shared?.planUpdate?.dailyTasksShared === true };
-  if (_partnerSees.list === (settings.partnerShareDailyTasks === true)) clearTimeout(_partnerSeesTimer);
-  renderPartnerSees();
+    const own = `uid_${watch.uid}`;
+    await fbDb.ref(`${own}/shared`).onDisconnect().cancel();
+    if (!current()) return;
+    const [partner, shared, choice] = (await Promise.all([`${own}/partnerUid`, `${own}/shared`, `rooms/${own}/settings/partnerShareDailyTasks`]
+      .map(path => fbDb.ref(path).get()))).map(snap => snap.val());
+    if (!current()) return;
+    if (sent !== _lastSharedPayloadSignature) return askWhatPartnerSees(); // something newer went out meanwhile
+    clearTimeout(watch.timer);
+    _partnerSees = { uid: watch.uid, partner: partner || null, list: sharesFullList(shared), choice: choice === true };
+    watch.fresh = true;
+    renderPartnerSees();
+  } catch { // refused: not known, and asked again later
+    if (!current()) return;
+    clearTimeout(watch.timer);
+    watch.fresh = false;
+    renderPartnerSees();
+    watch.timer = setTimeout(askWhatPartnerSees, 5000);
+  }
 }
 
+/** Says never less than the partner may read. An old answer counts only when it says that more is shared. */
 function renderPartnerSees() {
   const el = document.getElementById('partner-sees');
   if (!el || !currentUser) return;
-  const connected = !!localStorage.getItem('ta3-partner-uid'), wanted = settings.partnerShareDailyTasks === true;
-  const known = !connected || _partnerSees?.key === partnerSeesKey();
-  const list = !connected ? wanted : known && _partnerSees.list;
+  const chosen = settings.partnerShareDailyTasks, wanted = chosen === true, connected = !!localStorage.getItem('ta3-partner-uid');
+  const answer = _partnerSees?.uid === currentUser.uid ? _partnerSees : null, fresh = !!answer && _partnerSeesWatch?.fresh === true && !_partnerSeesWatch.deaf;
+  const nobody = !connected && fresh && !answer.partner; // the server said so, not only this device
+  const list = nobody ? wanted : answer?.list === true, without = !list && (nobody || fresh);
   const found = partnerData?.name || partnerShared?.publisher?.displayName, name = connected && found && found !== 'Partner' ? found : 'your partner';
   const who = name === 'your partner' ? 'Your partner' : name;
   const say = (id, text) => { const node = document.getElementById(id); if (node.textContent !== text) node.textContent = text; };
-  say('partner-sees-title', connected ? `What ${name} can see now` : 'What your partner will see once you are connected');
-  say('partner-sees-note', !connected ? 'Nothing is shared until then.'
-    : !known ? `Checking. ${who} may also see your full task list and planning numbers.`
-    : list !== wanted ? `Your choice is not online yet. Until then, ${name} sees this list.`
-    : _partnerSeesChanged === partnerSeesKey() ? 'Saved. This list is up to date.' : '');
+  say('partner-sees-title', connected ? `What ${name} can see now` : nobody ? 'What your partner will see once you are connected' : 'What your partner can see');
+  say('partner-sees-note', nobody ? 'Nothing is shared until then.'
+    : !connected ? `Checking. If you have a partner, they may still see your day, ${PARTNER_SEES.listInShort}.`
+    : !list && !fresh ? `Checking. ${who} may also see ${PARTNER_SEES.listInShort}.`
+    : chosen !== undefined && list !== wanted ? `Your choice is not online yet. Until then, ${name} sees this list.`
+    : !fresh ? ''
+    : chosen !== undefined && answer.choice !== wanted ? `Your choice is not saved online yet. Your full list may ${wanted ? 'stop being shared' : 'be shared again'}.`
+    : _partnerSeesChanged === currentUser.uid ? 'Saved. This list is up to date.' : '');
   const me = currentUser.displayName ? 'Your name, avatar and time zone, and when your app last updated'
     : 'The start of your email address as your name, your avatar and time zone, and when your app last updated';
   const lines = [...(list ? PARTNER_SEES.list : []), ...PARTNER_SEES.always, me], ul = document.getElementById('partner-sees-list');
@@ -15644,8 +15690,7 @@ function renderPartnerSees() {
     ul.replaceChildren(...lines.map(text => Object.assign(document.createElement('li'), { textContent: text })));
     ul.dataset.lines = lines.join('|');
   }
-  el.querySelector('.partner-sees-not').textContent = `Not shared: ${known && !list ? 'the rest of your task list, your planning streak and numbers, ' : ''}`
-    + 'your Brain Dump, your reflections, and the notes in your time log.';
+  el.querySelector('.partner-sees-not').textContent = `Not shared: ${without ? `${PARTNER_SEES.notWithoutList}, ` : ''}${PARTNER_SEES.never}. ${PARTNER_SEES.canMove}`;
 }
 
 function renderPartnerSettings() {
@@ -15657,6 +15702,7 @@ function renderPartnerSettings() {
   if (!currentUser) {
     signInPrompt.style.display = 'block';
     body.style.display = 'none';
+    watchPartnerSees(); // stops
     return;
   }
   signInPrompt.style.display = 'none';
@@ -15693,8 +15739,9 @@ function renderPartnerSettings() {
   } else {
     show(noPair, true); show(pending, false); show(connected, false);
   }
+  watchPartnerSees();
   renderPartnerSees();
-  if (partnerUid && document.getElementById('partner-sees')?.offsetParent) askWhatPartnerSees(); // only while it is on the screen
+  askWhatPartnerSees();
 }
 
 function generateMyPairCode() {
