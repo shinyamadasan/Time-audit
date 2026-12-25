@@ -290,8 +290,9 @@ env:
   # TASK-118 review round 2 (8c08155): index.html, root and www/; token unchanged (never shipped). Was web 6712ebfd..., bundle f653ee30... Rules unchanged.
   # TASK-123 (9f6ed06): storage.js, index.html (+ ?v= 20261225-settings-sync on the governed group), root and www/. Was web 07ccff49..., bundle 42f4c843... (D:/t/pins.mjs). Rules unchanged.
   # TASK-123 round 2 (bf78af0): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 58453b6d..., bundle 6124ecec... Rules unchanged.
-  RELEASE_WEB_TREE: eac18af9dd5da33f27dbfea9655af367799ce6e0a4aa4bc09279ba3e8e78da0c
-  RELEASE_BUNDLE_TREE: fb39772bcc0625950729d06687e77141b05f1665e4a206ce2e2ac14e2510b10f
+  # Privacy release, TASK-118 and 123 on 50cf576 (89fe2b7): token 20261225-privacy. Was web eac18af9..., bundle fb39772b... at 50cf576. Rules unchanged.
+  RELEASE_WEB_TREE: 8c0e527f73b11080b65d4f804af899424ffe1c06f16da216389d8048a45ace97
+  RELEASE_BUNDLE_TREE: fb63a9d7a47db206441da64d06e081569f1ca16adeb210f96b70605fdc750479
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
