@@ -2236,7 +2236,7 @@ Number 71 belongs to TASK-102.
 
 **Known limits.**
 - While a command waits (offline, or held for a decision) every refresh still parses the record once.
-- Comparing the text still reads it from storage on every question; that costs about a millisecond on a PC.
+- Comparing the text still reads it from storage on every question; in the measured reopen on a PC that took about 1 ms in total (cpu-branch-m6-pc.cpuprofile).
 - `accounting-command.js` got a new release token. With the old file from a browser cache the page would call a function that is not there, and logging would pause.
 
 **Alternatives rejected.** Remembering the parsed record (a caller could change it, and it is large); a changed-counter in storage (every writer, also an old app version in another tab, would have to keep it); skipping hidden tabs at sign-in (another account's text could stay behind).
