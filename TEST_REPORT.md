@@ -7072,3 +7072,19 @@ other browser specs, local: partner specs 38 of 38; week and saved text 70 of 70
 not repeated after the merge: the table of day templates, the planted faults and the review's probes. storage.js is the same file as in b8a58f9, and TASK-116 does not touch it.
 untested: as in the section above.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r3/
+
+## Privacy release, fix after the third recheck of 4f0118e · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. All results are from 51b5855; only this section came after it.
+cause: traced on 4f0118e (trace-1.txt, trace-2.txt): 4 or more cases, each time the answer for the old list came last and carried the newer time.
+failing first: the 4 new cases of tests/settings-sync.spec.js on 4f0118e: 4 of 4 fail (old-red.txt); they hold back the answers, so the order is fixed. Now 4 of 4 pass. Each of the two checks taken out alone is caught by its own case (mut-ge.txt, mut-old.txt).
+  With `>=` alone the case with really equal times fails (ge-cases.txt).
+random, three open devices, right clocks (random.mjs), after every round all lists have to be the one changed last: this code 0 wrong of 194 rounds (3 seeds, 600 changes); 4f0118e 9 of 20; live 8 of 25.
+  One device on live beside two new ones: 6 of 38; five times only the live device was wrong, once its own "Sync now" sent an old list again. The reviewer's scenario (apart.mjs): 0 of 26.
+day templates, all paths beside live: 294 combinations, 182 as live, 112 better, 0 worse, every row the same as before this fix (table.md). The live side is the run of 50cf576, whose storage.js is the live one.
+npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser, local: my-day-morning, settings-sync and partner-sharing-text 123 of 123 (53, 55, 15); partner specs 38 of 38; household-my-day 21 of 21 (Meal Prep emulators).
+  Planning and plan 252 of 268; accounts, pairing and phone navigation 55 of 94; smoke 51 of 77. All 81 failures are on the known-failures list, which is unchanged.
+  Two of them, plan.spec.js 220 and 322, passed in the round before; at the same moment they also failed on live, 2 of 4 (plan-rel15live.txt).
+not run here, only hosted: My Day and learning, week, tabs-look.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r4/
