@@ -6926,3 +6926,22 @@ adapted test: task-completion.spec.js "known offline click" expects the full new
 without a test: the form's words just after a time zone change (one condition, read in the code only).
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (offline-real-390.png, offline-real-320-200.png, CI-offline.txt)
+
+## TASK-121 · 2026-12-25 · Opening without a network (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+local, on the final app code (e6d7ab6): npm test 116 commands (three at a time), 3,190 tests, 3,189 passed, 0 failed, 1 skipped. offline-opening.spec.js 15 of 15. ESLint 0 errors. www/ parity passes.
+  Counts: 905 mandatory, 1,555 -> 1,570 wider; the known-failures list is unchanged.
+fails first, on 6ae42cb: ERR_INTERNET_DISCONNECTED after 11 minutes; with a font server that does not answer the page is not usable.
+how: real sw.js, header max-age=600, real Firebase SDK, database emulator with the real rules, Chromium. The time since the last visit is given with the standard Age header, not waited for.
+times (600 made-up entries, 1 day after the last visit):
+  - No network: 1.1 to 1.3 s (6 openings, the browser restarted in between). A network that never answers: 35.0 s; the page itself after 4.0 s.
+  - Online, 11 minutes after the last visit, 100 ms delay, 6 alternating runs, median (range): 1,832 (1,773-1,934) -> 1,826 (1,708-1,884) ms; 125 requests before and after.
+  - Online again within 10 minutes, 100 ms delay, 5 runs: 1,448 (1,421-1,549) -> 1,653 (1,508-1,784) ms, requests to the app's site 1 -> 2. This is over the 5 % of the acceptance (DECISIONS #83 says why).
+size: 129 items, 4,272,500 bytes; the browser counts 4,375,040.
+covered by a test each: release shown at once and in an open tab; cut download; two tabs with two versions; release while the page is slow; 5xx; no room; font server hangs; two accounts; signed out; stop and start offline, 0-1 s off;
+  6ae42cb -> this -> 6ae42cb; a worker that never answers, then the off switch; sounds. Unit tests: only the app page is answered, off in the Android app, off switch.
+the new line on the sign-in screen: 320, 360, 390, 768, 1280 px and 200 % text at 320 and 390: 13 px (26), nothing cut, no sideways scroll.
+found, not changed: offline, after a check-in has come due, Stop is refused and not kept until online. Same on 6ae42cb in a tab that never closed (harness/p4-stop-after-checkin.mjs).
+SMOKETEST.md 12.1 is covered by the specs; not walked through by hand.
+untested: a real phone, the Android app (judged from its code and a unit test), Safari, Firefox, real accounts, GitHub Pages itself, a device that is really full (a refused write was simulated).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task121/ (harness/, raw/, signin-offline-*.png, CI.txt)

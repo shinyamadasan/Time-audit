@@ -2251,7 +2251,8 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
 **Decision.** The copy returns with other rules, all in `sw.js`:
 - **Network first.** The stored set opens only when the page request fails, the server answers 5xx, or nothing arrives in 4 seconds. Online the server's answer goes straight to the page; nothing in the worker is waited for.
 - **The page is always checked with the server** (`no-cache`, normally a 304). Without that the browser hands out a page of the last 10 minutes with no network at all, also one of a release whose files never
-  finished downloading. So a release shows at the first opening. Cost: one small request when the app is opened again within 10 minutes.
+  finished downloading. So a release shows at the first opening. Cost: one small request when the app is opened again within 10 minutes (1,448 -> 1,653 ms on a line
+  with 100 ms delay). A later visit asks for the page anyway and is unchanged.
 - **One set is one cache, written after a complete start.** The page names its files 3 s after all its scripts have run; the worker stores them, the page last but one, and an info record last. Without the record a set does not count. If a file
   fails (only the font sheet may), or the page on the server changed meanwhile, everything of that attempt is deleted and the old set stays.
 - **No mix.** A page from the set gets its files only from that set; a file that is not in it fails instead of coming from the network. A page from the network gets nothing from the set. Files with a version come from the
