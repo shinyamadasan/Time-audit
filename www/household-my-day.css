@@ -56,6 +56,18 @@
 .household-numbers .household-help li{display:list-item;font-size:inherit}
 .household-connect{display:grid;gap:8px;max-width:440px}
 .household-connect input{min-height:44px;font:16px var(--ui);padding:8px 10px;border-radius:var(--r);border:1px solid var(--border2);background:var(--bg2);color:var(--text);min-width:0}
+/* TASK-116: first column of My Day. rem sizes (DESIGN.md) for the new parts. */
+.household-column{display:grid;gap:12px;min-width:0}
+.household-column .household-toolbar .btn{border-color:var(--border2)}
+/* On a PC the four tools stand on one row beside the partner card. */
+@media(min-width:1025px){#view-today .household-column .household-toolbar .btn{padding-inline:9px}}
+/* Held back while the account and its plans are still loading (nothing to press or jump yet): once for each start, 3 s at most (holdBack() in household-my-day.js). */
+#household-dashboard.is-loading>:not(#household-planning,#household-timer){visibility:hidden}
+.household-next:has(>.household-next-empty){border-left:0;padding:0;margin:0}
+.household-next>.household-next-empty{margin:0;font:.9375rem/1.5 var(--ui);color:var(--text)}
+.household-add{margin-top:8px}
+#view-today .household-toolbar .btn{font-size:.875rem}
+#view-today #household-add-button{font-size:.875rem;scroll-margin:88px 0 calc(96px + var(--safe-bottom))}
 #household-secondary{margin:4px 0 20px}
 #household-secondary>summary{font:600 14px/1.5 var(--ui);padding:12px;cursor:pointer;border:1px solid var(--border2);border-radius:var(--r)}
 body.household-on #command-priorities,body.household-on .household-legacy-summary,body.household-on #command-next,body.household-on #partner-card .partner-name{display:none!important}

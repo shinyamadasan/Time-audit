@@ -58,6 +58,20 @@
   listeners and by `historyLoaded()` of the calendar, operational and deadline sync bridges). Full storage: `keepRemoteCopy()` (storage.js), `isStorageFull()`
   (personal-day-boundary-repository.js), `historyKept()` (calendar and boundary bridges); until then `PartnerViewModel.sharedUpdateKeepingPlanning()`. Tests: `planning-numbers.test.js`, `tests/planning-numbers.spec.js` (runs in hosted CI; `watchDatabase()` there lists every write to `/shared` and can hold back the plans).
 
+- TASK-116 My Day in the morning (place, look and wording only; no stored value, rule or number of its own):
+  - `household-my-day.js` `mount()`: `.household-column` = `#household-mine` (with `#household-add`: `#household-add-button`, `#household-add-form`), `#household-yesterday`, the toolbar.
+    `ownTasks()` makes "+ Add a task for today" the main button only while the day is empty and nothing runs. `placeTimeline()` moves `#timeline-details` in front of the closed tools on a
+    day that is not today, and back. `HouseholdMyDay.openTools(id)` opens a tool in the fold.
+  - `planning-continuity-ui.js` fills both places. `addForToday()` opens the one task form with `state.itemForm.host = 'today'` (short: `.pc-more-fields` holds day, time and details).
+    `yesterdayHtml()` = "Not ticked on <weekday>", from the same `rawStaleUnfinished()` / `staleUnfinished()` as Unfinished, for `PlanAuthority.previous()`; a row ticked while the card is shown
+    keeps its place with Undo. `fillLateTicks()` fills the `.command-late` slots that `daily-command-center.js` `enhanceRow()` puts where a past day had a greyed-out "Mark done".
+    `paint()` / `paintRows()` write only changed HTML and keep typed text, focus and (for a ticked row) height. `noticeHost()` puts the "Completion saved" message in `#status-dock`
+    (seen on My Day only; planning-continuity.css sends `.toast` to the top meanwhile). `followToday()` moves an open add form to the new day and says so. `closeEmptyForm()`: Escape. `refusalText()`: plain words for a refused tick or Undo; the code stays in `data-reason`.
+  - While the account or its plans load, `refresh()` → `holdBack()` sets `#household-dashboard.is-loading`, once for each start and 3 s at most; household-my-day.css hides the cards, so none jumps when the data arrives.
+    The timer strip is never hidden (Hard Rule 8).
+  - `daily-command-center.js`: `#unfinished-carry` now lists only priorities whose own time still runs past midnight; the card offers all others (`unfinishedFromYesterday`, `addUnfinishedToToday`).
+  - Tests: `tests/my-day-morning.spec.js`.
+
 - TASK-115 speed, three parts, one commit each (DECISIONS #80):
   - A, accounting reads: `accounting-command.js` `waitingSnapshot(owner)` = `snapshot()`, or null while no command of that owner waits on this device. It looks at the
     page-held captures and the intake slots on every call, and parses the record only if its text is not the one last found with an empty queue (`idleRaw`). Any new place
