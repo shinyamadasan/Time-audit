@@ -4316,3 +4316,67 @@ No must-fix. Nothing from either side was lost or added.
 A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators). The full browser suite was not rerun here; that is the CI run. Hosted CI of 5288b29 was not read.
 
 Gate: `approved`, held. It touches sync and what the partner sees. Nothing was pushed, merged or deployed.
+
+## TASK-118 - Settings says truthfully what your partner can see — CHANGES REQUIRED (2026-12-25, head e078a52)
+Reviewer: a different Claude account than the builder. Base d22adf7 (app files as on main 5288b29). Evidence, probes, output and pictures: `D:/ChronaSenseQualificationEvidence/20261225-task118-review/`. Synthetic people, RTDB emulator, real rules.
+
+The list itself is right, and what is sent did not change. But in four situations the card says less is shared than the partner can really read. For a privacy text that is a blocker. No data is lost and nothing extra is sent.
+
+### Must fix
+1. **HIGH: "Nothing is shared until then" while the partner still reads everything** (index.html:15629, 15636). "Not connected" is read only from this device (`ta3-partner-uid`), not from the server. Seen twice, with the full task list
+   readable by the partner's account each time:
+   - Remove pressed while offline (p-offline.txt A1, shots/A1-remove-offline.png). True again once the device is online; if the app is closed before that, the removal is lost.
+   - A new device whose server answer has not come (B1). It also lists 7 lines instead of 10 and says "Not shared: the rest of your task list".
+   Smallest fix: say it only after the server has confirmed that the own `partnerUid` is empty, asked the same way as `/shared` (cancel, then get). Until then: "Checking. If you have a partner, they may still see your day." Do not say "Not shared: the rest of your task list" then.
+2. **HIGH: an old OFF answer is shown as "now"** (index.html:15618, 15630). Once `_partnerSees` is known it stays known. Device A saw OFF and went offline; device B turned ON; Settings opened on A shows the OFF list without any note, also after
+   7 s, while the partner has the full list (C3).
+   Smallest fix: when the question gets no answer, or the device is offline, treat a remembered OFF as not known, so the existing "Checking. … may also see …" appears. A remembered ON may stay: it says too much, never too little.
+3. **HIGH: "Saved. This list is up to date." when the choice is not saved and the list is old** (index.html:15621-15622, 15639). "Saved" looks only at `/shared`, not at the saved setting, and the question stops after the first matching answer.
+   With an activity called "Email / admin" (the older bug below) on two devices: A turns OFF; the next change on A sends the OFF record; A says "Saved." although the setting online is still ON. Then B changes a task and the partner has the full list again,
+   while A, still open, says "Saved. This list is up to date." with the OFF list (N2, N3, shots/N3-saved-but-full-list.png). After a reload of A the same happens without the word "Saved" (N5, N6). Opening Settings again shows the truth (N4).
+   One device is enough too: the real server refresh that follows a plan change by the assistant (functions/src/partner-plan-update.js) reads the saved setting and sent the full list again; 7 s later the open card still said "Saved." (p-server.txt).
+   Without the name bug I could not produce this: a second device that still had ON in memory did not send the list again (p-stale.txt).
+   Smallest fix: (a) say "Saved" only if `rooms/<own>/settings/partnerShareDailyTasks` online equals the tick, otherwise "Your choice is not saved online yet. Your full list may be shared again."; (b) while the card is on the screen, listen to the own
+   `/shared` and ask again when it changes.
+4. **MEDIUM: "Not shared" is too absolute** (index.html:15647).
+   - OFF: "the rest of your task list" is not shared, but as soon as time is logged on such a task its name is in the timeline the partner reads (p-private.txt P1).
+   - ON: "your Brain Dump" is not shared, but after "Do today" the text of the note is in the shared task list (p-dump.txt). With OFF it is not sent, unless it becomes a priority or time is logged on it.
+   Smallest fix, one sentence after the list: "A task you log time on, or a Brain Dump note you turn into a task, can show up above."
+   Each of the four needs a test that compares the card with what the partner's account reads.
+
+### Low, no need to wait
+5. Length: 623 px with OFF and 797 px with ON at 390 px wide, 894 px with ON at 320 px. Readable, in plain words, but ON fills a phone screen. Shorter and still true: one timeline line ("Today's timeline: what you did and when, its category, recorded
+   computer time, apps and websites, template blocks and empty times") and one priority line ("Your top 3 priorities today and tomorrow, with times; if today's are started or finished; and if tomorrow is planned"). That gives 4 lines with OFF and 7 with ON.
+6. "Remove" has no object in its accessible name; "Remove partner" is clearer (older than this task).
+
+### The questions of the brief
+- **What the partner can read.** Rules: only `/public` and `/shared` of a partner linked on both sides, and the pair record (two account ids, accepted, time). Nothing else, and no path from older versions. Every field in `/public` and `/shared` has a true line,
+  OFF and ON. After OFF the full list, yesterday's list, the numbers and `planUpdate` are gone from the record. Notes, project, client, rate and reflections were never in it.
+- **Text that names more than is visible** (planning numbers on a new device; connected on one side only): acceptable. It errs on the safe side and corrects itself.
+- **Technical data without a line** (task ids that can hold a creation time, and `bdp1|` ids that show the task came from Brain Dump; account ids; format number): acceptable. No screen shows them, they hold no private text, and naming them would make the card
+  harder to understand. DECISIONS #80 lists them; add the `bdp1|` ids there.
+- **Sent data.** Read from the WebSocket on both trees, OFF, ON, OFF, ON, OFF, afternoon and empty morning, with and without planning numbers: 20 of 20 steps identical byte for byte, settings writes included. New traffic: one read and one cancel that changes nothing.
+  storage.js, the models, the rules and the functions are unchanged.
+- **Guard test.** Fails for a new top-level field in `/shared`, a new field in `/public`, a new field in a timeline row, a new planning number, a removed OFF line and a removed ON line. The unchanged copy passes.
+- **Other states.** Right: invitation pending, accepted here only, both sides, partner name missing, tick changed offline, change on another device while online (0.2 s), signed out (card hidden). Account switch while offline: names too much, never too little; the harness keeps the
+  first person's token, so the end state is not proven. Refused writes: covered by the builder's spec, which passes here.
+- **Rendered UI**, 320, 360, 390, 768, 1280 px at 100% and 200%, OFF and ON: nothing sticks out of the card, lowest contrast 5.99:1, smallest text 13 px, smallest target 44 px, clear focus mark, Tab and Space work, names and status are right. Dark only. At 320 px Settings
+  scrolls sideways by 25 px; the same on base, from other buttons.
+- **Merge** (`git merge-tree`). main 5288b29: already contained, no conflict. task-115-speed-build 3594ac5: ci.yml, DECISIONS.md, index.html, www/index.html. task-120-full-storage 6bfabec: the same four, CHANGELOG.md and TEST_REPORT.md. Recompute pins and counts then.
+
+### Older bug, confirmed on base d22adf7 (TASK-123, not fixed here)
+Cause: `settings.activityColors` (index.html:8264, 8270) uses the activity name as a database key, and `pushSettings()` (storage.js:1098) sends the whole settings object. Firebase refuses keys with `.` `#` `$` `/` `[` `]` and throws. Names with each of them were tried on base (p-base-names.txt); one such name on the timeline is enough.
+- The settings save of that device then fails every time. Hit: the sharing tick, everything saved with the Settings form (interval, time zone, goals and so on), and sleep setup, where the window also stays open (read, not run). `syncSettings()` (storage.js:1061) fails at each start without a message.
+  `settings.learnedEnergy` (index.html:6592) has the same fault for waste names (read). Day templates have their own path and are not hit.
+- The card is true directly after the failed tick ("Your choice is not online yet", full list). It is not true in the cases of must-fix 3.
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 1 skipped, 0 failed. Lint 0 errors. www/ copies equal.
+- partner-sharing-text 9 of 9. partner-plan-after-midnight, partner-plan-empty-day and planning-numbers 44 of 44. household-my-day 21 of 21 (Meal Prep emulators). partner-view, mobile navigation,
+  pairing, shared accountability and start-saved-text 31 of 31. A first run of those last five failed at page start because I started it from the wrong folder; it is no result.
+- Hosted CI 51713740475: 16 of 16 on e078a52. scripts/ci-known-failures.json unchanged.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader by ear, real accounts, the live database, the real assistant server. Pins were not recomputed here; the CI job that checks them passed.
+
+Gate after the fixes: `approved` = held for the owner (privacy). TASKS.md is not changed here: set TASK-118 back to `status: codex`, or to its builder. Nothing was merged or deployed.
