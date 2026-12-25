@@ -173,6 +173,11 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] Reload → the message and the number are the same; Show lists the sessions; a small phone and large text cut nothing off
 - [ ] Remove the filler, Check now → the message goes, and each session is in the timeline once with its own times
 
+## 12e. Offline while a session runs (TASK-127)
+
+- [ ] Start a session online, network off, wait until the 30-minute check-in is due → one sound, not every second; Stop → the card goes at once; Start and Stop another task; network on → both are in the timeline with the times of the presses
+- [ ] Start a session online, close the app, network off, open it after more than 2 minutes → "Timer was running" closes with either answer; after "accidental" Stop works; network on → one entry, nothing asks for "Check now"
+
 ---
 
 ## 13. Console — Final Check

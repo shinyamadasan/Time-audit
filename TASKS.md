@@ -6365,6 +6365,25 @@ acceptance:
 constraints: vanilla JS, no build step, no library. Only app files are stored, never answers from the database or the sign-in service. Restore order (Hard
   Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
 
+### TASK-127 - Without a network, a check-in or the "Timer was running" question never blocks Start and Stop
+status: review
+owner: allocated at dispatch; independent review by the other Claude account
+source: bug found by TASK-121's builder and confirmed on live 6ae42cb by its reviewer, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (the moment of a Stop is lost and too much time is logged)
+depends-on: TASK-120 (same code; built on its branch); TASK-121 may not go live before this
+files: index.html (doPing, ordinaryCaptureAllowed, handleRecovery), accounting-command.js only if needed, www/, tests, records
+context: REVIEW.md at 3d1ce673 (branch review/task-121), M1 and "Check-in fault"; evidence D:/ChronaSenseQualificationEvidence/20261225-task121-review/.
+  1. A 30-minute check-in that comes due offline is queued; every Start and Stop is then refused until the server answers. A Stop at 31 min was logged as 51.
+  2. Opened offline more than 2 min after closing with a running timer, "Timer was running" cannot be closed by "Yes" or "No". "Yes" then "No" leaves the account blocked online too.
+acceptance:
+  - [ ] Failing tests first, with real clicks, for both faults, in an open tab and after close and reopen.
+  - [ ] Offline, or on a network that never answers: Stop and Start are taken at once with the exact moment, kept over a reload, and arrive once each when online.
+  - [ ] "Yes" and "No" both close the question offline, in either order and pressed twice; nothing stays blocked online; the entry is right.
+  - [ ] The check-in reminder still comes, without repeating every second; doPing's device guard and the exactly-once rules are kept; two devices; a full device (TASK-120).
+  - [ ] Online behaviour unchanged. Devices already stuck from the old version get free without losing anything.
+  - [ ] npm test, CI 16/16, DECISIONS entry, pins, token, www/ mirror.
+constraints: Hard Rules 4, 6, 7, 8, 9. Do not merely loosen ordinaryCaptureAllowed (tried: the device stays unconfirmed). Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

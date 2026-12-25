@@ -2225,7 +2225,7 @@ Number 71 belongs to TASK-102.
 - A write that does not grow is never refused. A write that finishes a change the server already has may use up to 30,000 of the room, because planning and sending needed full room before.
 - **A device already past the line when it updates** keeps half of what is left, at least 60,000. What it could send yesterday it can send today. The line is stored in `ta3-accounting-room-v1` while less than 600,000 are free, and decided anew after that. Below 60,000 it only keeps presses. A stored line that cannot be read, or is below 60,000, counts as not decided.
 - Before anything waits, the record is made smaller, one step at a time: the copy of the first download, the spare entry cache (`releaseSpareEntryCache`, only when the confirmed log is proven to hold it), the verified history cut of Decision 47.
-- The app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back while the record has no room. Waiting, it would make the app refuse the person's Stop. Nothing is lost: the running session keeps its start. The check-in ping also stands back offline in a session that was just resumed with "it was accidental", because it is often due at once; otherwise an offline ping is kept as before (TASK-106). Phone usage first tries to send once, because "full" may be over by then.
+- The app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back while the record has no room. Waiting, it would make the app refuse the person's Stop. Nothing is lost: the running session keeps its start. Offline the check-in ping stands back too (#84). Phone usage first tries to send once, because "full" may be over by then.
 - Heartbeats of a waiting Start are reduced to the newest, so a long session cannot use up the room.
 
 **Decision 2: a device with no older local time stores the first download once.**
@@ -2336,3 +2336,28 @@ One that needs more than the 16,000 characters of a normal change (very many ent
 - `accounting-command.js` got a new release token. With the old file from a browser cache the page would call a function that is not there, and logging would pause.
 
 **Alternatives rejected.** Remembering the parsed record (a caller could change it, and it is large); a changed-counter in storage (every writer, also an old app version in another tab, would have to keep it); skipping hidden tabs at sign-in (another account's text could stay behind).
+
+## 84. Offline, a check-in is only a sound, and Start and Stop follow a check-in or an answer that was kept (TASK-127, December 25, 2026)
+
+(#81 to #83 are used on other branches.)
+
+**Context.** A 30-minute check-in that came due offline was kept as a command that waits for the server. So was an answer to "Timer was running". Start and Stop waited for it: they were refused, and the moment of a Stop was lost (pressed at 31 minutes, logged at 51). The answers "Yes" and then "No" left a command that could never be applied, so the account was blocked online too. TASK-120 (#79) had already made both answers close at once and keep nothing that blocks when the app knows that it is offline.
+
+**Decision.**
+1. **Known to be offline: nothing is kept.** A check-in logs no time, it only moves the block clock. It sounds once when it is due and once per interval after that, and is made as soon as the connection is back. Live PC time stands back in the same way; the running session keeps its start, so the next Stop logs all of it. "Offline" is what the database connection says (`accountingOnline()`), not `navigator.onLine`. Until the connection of this account is known to be up it counts as offline.
+2. **Kept all the same** (the connection went in the middle, a network that never answers, an earlier version): Start and Stop follow it, as they follow a waiting end since #79 decision 5. This device made it, so it knows what it leaves: a check-in moves the block clock, "I closed it" stops the session, "accidental" changes nothing or is a check-in. The list is `WAITING_CHECKS`.
+3. **Both buttons pressed on an earlier version:** the first answer counts, as since #79. "Yes", then "No": the second one is archived with a notice, and nothing follows it. Only when this device's own first answer is proven to have ended that session; else it is held for review.
+4. **Another device ended the session meanwhile:** an answer is judged like a check-in or an automatic log. Archived when the time is already logged, else held for review with "Log this time". Before, it blocked. A Stop behind a check-in that was archived this way is judged by itself, because the check-in carried no time.
+5. After "accidental" the session notes at once again that it is open, not when the server has answered. Otherwise a second close would be asked about from the first one.
+
+**One difference online.** A Stop pressed in the moment in which this device's own check-in is being sent is now kept at once, with the time of the press. Before it waited up to 5 seconds, took the time of the answer, and was refused when none came. A network that never answers looks the same as a slow one, so there is no way to keep only the old behaviour.
+
+**Rejected.** Only allowing the press in `ordinaryCaptureAllowed()`: the Stop is then planned on the clock before the check-in, and the device stays at "unconfirmed". Taking a waiting check-in back: it may already be on the server.
+
+**Going back to the released version while such a check-in and presses wait** (tested on 6ae42cb): offline it keeps them. Online it sends the check-in, then stops at the press that follows it and takes no new time until this version is back; then everything arrives with its own times. The same as #79, limit 15. The stored format is unchanged. When nothing waits, nothing differs.
+
+**Known limits.**
+1. A device that an earlier version already blocked *online* ("Yes", then "No") needs one start of this version online before Start and Stop work. Opened offline before that, it stays refused.
+2. Live PC time that an earlier version kept offline still blocks until it is sent, as before.
+3. Break, Away, Switch and edits are still refused while something waits offline (#79).
+4. While the check-in only sounds, the ring stays at zero.
