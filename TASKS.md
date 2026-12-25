@@ -6089,9 +6089,9 @@ constraints: red zone (accounting reads, plan sync). Reads and redraws only: no 
   on PC), the storage limit of a new device, offline opening. Gate `approved`, held for the owner.
 
 ### TASK-116 - My Day in the morning: add a task and tick yesterday's tasks without searching
-status: todo
+status: codex
 owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
-source: BQ-116 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
+source: BQ-116 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; details confirmed by the owner 2026-12-25: "yes to all three")
 priority: P2
 depends-on: TASK-107 and TASK-109 (both on main first)
 files: household-my-day.js (mount, priorities card, toolbar), household-my-day.css, planning-continuity-ui.js (render, completionRowHtml, completeHistorical,
