@@ -538,6 +538,14 @@ td.act{font-family:var(--head);font-size:12px;max-width:160px;white-space:nowrap
 /* The pending-sync stack only informs: taps pass through it except on its own buttons. */
 div:has(> #time-ack-status),#time-ack-status,#ordinary-provisional,#focus-recovery-status{pointer-events:none}
 #time-ack-status button{pointer-events:auto}
+/* TASK-120: the full-device message follows the reader's text size; with it the dock may be taller (the page keeps that room free) */
+/* The dock takes touches then, so a finger can scroll it when very large text needs more than its height. */
+#time-ack-status.is-room{font-size:.875rem;flex-shrink:0}
+.time-ack-status.is-room span{overflow-wrap:anywhere;flex-basis:12rem}
+.time-ack-status.is-room .btn{font-size:.8125rem;padding-inline:9px;min-height:44px;min-width:44px;color:var(--text);border-color:var(--border3)}
+.time-ack-status.is-room:not([hidden],.is-open) ~ #ordinary-provisional{display:none}
+.time-ack-status.is-open ~ #ordinary-provisional{pointer-events:auto;flex-shrink:0}
+#status-dock:has(> .is-room:not([hidden])){max-height:60vh!important;pointer-events:auto}
 .toast.show.has-undo{pointer-events:auto}
 .toast-undo-btn{background:none;border:none;color:var(--deep);font-family:var(--head);font-size:12px;
   font-weight:700;cursor:pointer;padding:0 6px;flex-shrink:0;

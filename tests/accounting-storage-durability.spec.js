@@ -148,7 +148,7 @@ test('failed capture shows the actual count and retries the exact facts without 
     return coordinator.failedCaptures(roomCode).find(op => op.input.name === 'start-timer');
   });
   const status = page.locator('#time-ack-status');
-  await expect(status).toContainText('2 accounting changes are held in this page');
+  await expect(status).toContainText('2 changes are held in this page only');
   await expect(page.locator('#toast')).not.toContainText('kept safely');
   expect(await beforeUnloadWarns(page)).toBe(true);
   // A trusted click lets Chromium present its native unload confirmation.

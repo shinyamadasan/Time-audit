@@ -4363,22 +4363,78 @@ function buildAccountingInput(name, before, after, { timer = false, extra = {}, 
 }
 
 function pageHeldAccountingText(count) {
-  return `${count} accounting change${count === 1 ? ' is' : 's are'} held in this page. Keep this page open while storage recovers.`;
+  return `${count} change${count === 1 ? ' is' : 's are'} held in this page only. Keep this page open.`;
+}
+
+// ── A full device says so (TASK-120, DECISIONS #79) ─────────────────────────────────────────────
+// One lasting message in the status dock while something waits because this device has no room, built from what is stored, so it is
+// there after a reload and gone when nothing waits any more. Before that, one early notice the person can put away for a week.
+const ROOM_NOTICE_KEY = 'ta3-room-notice', ROOM_NOTICE_REST = 7 * 86_400_000;
+let _roomNoticeAt = 0, _roomLow = { at: 0, low: false }, _roomDetails = false;
+
+/** What waits on this device because it is full: { stored, page, blocked }, or null when it is not full or nothing waits. */
+function accountingFullState() {
+  const coordinator = _accountingCoordinator;
+  if (!coordinator || !roomCode) return null;
+  try {
+    if (accountingHasRoom() && !coordinator.stuckCaptures().length) return null;
+    const waiting = [...coordinator.snapshot(roomCode).queue.filter(operation => !accountingHeld(operation)),
+      ...coordinator.captures(roomCode).map(item => item.captured).filter(operation => operation.phase !== 'provisional-observation')];
+    const changes = list => new Set(list.filter(operation => operation.input.name !== 'hydrate-accounting').map(operation => operation.id)).size;
+    const state = { stored: changes(waiting), page: changes(coordinator.failedCaptures(roomCode)) };
+    // As ordinaryCaptureAllowed(): only Start and Stop may follow each other; behind anything else no new change is taken.
+    state.blocked = state.page > 0 || waiting.some(operation => !operation.input.ordinary && operation.input.name !== 'hydrate-accounting');
+    return state.stored || state.page || waiting.length ? state : null;
+  } catch { return null; }
+}
+/** Draws the lasting message now. True when it is on the screen: a toast would only repeat it, and lie over it. */
+function accountingFullShown() {
+  renderTimeAckStatus();
+  const el = document.getElementById('time-ack-status');
+  return !!el && !el.hidden && el.classList.contains('is-room') && !!accountingFullState();
+}
+function accountingFullText({ stored, page, blocked }) {
+  const waits = blocked ? 'New changes are not possible until there is room. ' : '';
+  const saved = `${stored}${page ? ' more' : ''} change${stored === 1 ? ' is' : 's are'} saved here but not sent yet. ${waits}Don't clear your browser data.`;
+  return 'Storage on this device is full. ' + (page ? pageHeldAccountingText(page) + ' ' + (stored ? saved : waits)
+    : stored ? saved : 'Everything you logged here is sent. Time from your other devices may be missing.');
+}
+/** Little room is left even without the spare copy of the time log, which the app gives back by itself (looked at once a minute). */
+function accountingRoomLow() {
+  if (Date.now() - _roomLow.at >= 60_000 || Date.now() < _roomLow.at) {
+    _roomLow = { at: Date.now(), low: false };
+    try {
+      const { used, presses } = AccountingCommand.storageUse(localStorage);
+      const spare = localStorage.getItem(accountLocalKey('ta3-entries'))?.length || 0;
+      _roomLow.low = AccountingCommand.ROOM.limit - used - presses + spare < AccountingCommand.ROOM.low;
+    } catch { /* storage cannot be read: other messages say so */ }
+  }
+  return _roomLow.low;
+}
+function roomNoticeWanted() {
+  let seen = _roomNoticeAt;
+  try { seen = Math.max(seen, Number(localStorage.getItem(ROOM_NOTICE_KEY)) || 0); } catch { /* this page remembers it */ }
+  return !!roomCode && !!_accountingCoordinator && accountingRoomLow() && Math.abs(Date.now() - seen) >= ROOM_NOTICE_REST;
+}
+function dismissRoomNotice() {
+  _roomNoticeAt = Date.now();
+  try { localStorage.setItem(ROOM_NOTICE_KEY, String(_roomNoticeAt)); } catch { /* this page remembers it */ }
+  renderTimeAckStatus();
 }
 
 let _accountingStorageFullShownAt = 0;
 function showAccountingStorageFull() {
   const held = _accountingCoordinator?.failedCaptureCount(roomCode);
+  if (accountingFullShown()) return;
   if (held) { showToast(pageHeldAccountingText(held)); return; }
   if (Date.now() - _accountingStorageFullShownAt < 10 * 60_000) return;
   _accountingStorageFullShownAt = Date.now();
-  showToast("This device's storage is full. Use Check now to retry accounting when space is available.");
+  showToast('Storage on this device is full. Your change is saved here and is sent when there is room.');
 }
 
 function showAccountingCaptureFailure(fallback) {
   const held = _accountingCoordinator?.failedCaptureCount(roomCode);
-  showToast(held ? pageHeldAccountingText(held) : fallback);
-  renderTimeAckStatus();
+  if (!accountingFullShown()) showToast(held ? pageHeldAccountingText(held) : fallback);
 }
 
 function accountingOutcome(submitted, onOutcome = null) {
@@ -5635,7 +5691,11 @@ function renderTimeAckStatus(override = null) {
   if (typeof renderFocusRecoveryStatus === 'function') renderFocusRecoveryStatus();
   const el = document.getElementById('time-ack-status');
   if (!el) return;
-  if (!override && (accountingHasPending() || phoneUsageHasRequest())) {
+  const pending = !override && (accountingHasPending() || phoneUsageHasRequest());
+  const full = pending ? accountingFullState() : null;
+  el.classList.toggle('is-room', !!full);
+  if (!full) _roomDetails = false;
+  if (pending) {
     if (!_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
     el.hidden = false; el.dataset.phase = 'unconfirmed'; el.textContent = '';
     const text = document.createElement('span');
@@ -5644,14 +5704,15 @@ function renderTimeAckStatus(override = null) {
     let legacy = false;
     try { legacy = [..._accountingCoordinator.snapshot().queue, ..._accountingCoordinator.captures(roomCode).map(item => item.captured)]
       .some(operation => operation.input.name.startsWith('legacy-')); } catch {}
-    text.textContent = pageHeld ? pageHeldAccountingText(pageHeld)
+    text.textContent = pageHeld ? full ? accountingFullText(full) : pageHeldAccountingText(pageHeld)
       : window._accountingLegacyLoadError
       ? _accountingLegacyCaptureJobs.get(roomCode)?.length
         ? 'Legacy time could not be stored. Its original record is held in this page; logging is paused until storage recovers.'
         : 'Stored time on this device could not be confirmed. Its original data is retained; logging is paused.'
-      : legacy ? 'Legacy time needs recovery review. Its original record is retained unchanged; this version does not resend legacy writes.'
+      : legacy && !full ? 'Legacy time needs recovery review. Its original record is retained unchanged; this version does not resend legacy writes.'
       : focusPaused ? 'Focus could not be stored. Its original event is held in this page; logging waits for recovery. Use Check now to retry.'
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
+      : full ? accountingFullText(full)
       : !accountingHasPending() && phoneUsageHasRequest() ? 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.'
       : accountingSaving() ? 'Saving…'
       : accountingBackupFailed() ? ACCOUNTING_BACKUP_UNAVAILABLE_TEXT
@@ -5663,7 +5724,10 @@ function renderTimeAckStatus(override = null) {
     keep.type = 'button'; keep.className = 'btn sm ghost'; keep.textContent = 'Keep server version';
     let armed = false, keepHead = null;
     try { keepHead = _accountingCoordinator?.snapshot().queue[0]?.id ?? null; } catch { keepHead = null; }
-    const keepMode = accountingKeepServerOffered();
+    // A change that only waits for room is not a disagreement with the server: discarding it is not offered.
+    let onlyWaits = false;
+    try { onlyWaits = !!full && _accountingCoordinator.snapshot().queue[0]?.phase === 'captured'; } catch { /* as before */ }
+    const keepMode = !onlyWaits && accountingKeepServerOffered();
     keep.onclick = async () => {
       if (keepMode === 'backed-up') {
         let head = null;
@@ -5675,6 +5739,17 @@ function renderTimeAckStatus(override = null) {
       keep.disabled = true; timeAckUserAction('keep-server', keepHead);
     };
     el.append(text, check);
+    // The list of what waits can fill a small phone: beside the full-device message it opens on request.
+    if (full && document.getElementById('ordinary-provisional')?.hidden === false) {
+      const details = document.createElement('button');
+      details.type = 'button'; details.className = 'btn sm ghost'; details.textContent = _roomDetails ? 'Hide' : 'Show';
+      details.setAttribute('aria-label', `${details.textContent} changes that wait`);
+      details.setAttribute('aria-expanded', String(_roomDetails)); details.setAttribute('aria-controls', 'ordinary-provisional');
+      details.onclick = () => { _roomDetails = !_roomDetails; renderTimeAckStatus(); el.querySelector('[aria-expanded]')?.focus({ preventScroll: true });
+        document.getElementById(_roomDetails ? 'ordinary-provisional' : 'time-ack-status').scrollIntoView({ block: 'nearest', behavior: 'instant' }); };
+      el.append(details);
+    }
+    el.classList.toggle('is-open', _roomDetails);
     let hasCommand = false;
     try { hasCommand = !focusPaused && (_accountingCoordinator?.snapshot().queue.length
       || accountingCapturedCommands(_accountingCoordinator, roomCode).length); } catch { /* keep recovery visible when storage cannot be read */ }
@@ -5719,6 +5794,14 @@ function renderTimeAckStatus(override = null) {
   if (recheck && !_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
   if (!recheck && _timeAckRecheck) { clearInterval(_timeAckRecheck); _timeAckRecheck = null; }
   el.textContent = '';
+  if (!op && roomNoticeWanted()) {
+    el.hidden = false; el.dataset.phase = 'room-low'; el.classList.add('is-room');
+    const text = document.createElement('span'), ok = document.createElement('button');
+    text.textContent = 'Storage on this device is almost full. Your time is still saved and sent.';
+    ok.type = 'button'; ok.className = 'btn sm ghost'; ok.textContent = 'OK'; ok.onclick = dismissRoomNotice;
+    el.append(text, ok);
+    return;
+  }
   if (!op) { el.hidden = true; el.removeAttribute('data-phase'); return; }
   el.hidden = false;
   el.dataset.phase = op.phase;
