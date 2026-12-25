@@ -232,8 +232,10 @@
     }
     // The room this device keeps free (see ROOM_SLOT), or null while that is not decided.
     function keptRoom() {
-      const raw = readStored(ROOM_SLOT), value = /^\d{1,9}$/.test(raw || '') ? Number(raw) : null;
-      return value != null && value <= room.keep ? value : null;
+      let raw = null;
+      try { raw = readStored(ROOM_SLOT); } catch { /* one unreadable key never stops accounting: not decided */ }
+      const value = /^\d{1,9}$/.test(raw || '') ? Number(raw) : null;
+      return value != null && value <= room.keep && value >= room.minKeep ? value : null;
     }
     // Free characters beside the record as it is stored now. Captured presses do not count: they live in the kept room.
     const freeNow = () => room.limit - storageUse(storage).used;
@@ -1319,13 +1321,14 @@
       const owner = context.owner;
       let freed = false;
       try {
+        // Asked first, before anything is read again: reading the record takes long, and this runs for every press on a full device.
+        const first = op => op.input.name === 'hydrate-accounting' && !op.input.compacted && !op.proposal && !op.hold;
         const records = () => { const state = load(owner); return [...state.queue, ...state.sources || [], ...state.history,
           ...captures(owner).map(item => item.captured), ...[...failed.values()].map(item => item.record).filter(item => item.owner === owner)]; };
-        const light = op => op.input.name === 'hydrate-accounting' && !op.input.compacted && !op.proposal && !op.hold
-          ? lightInput(clone(op), records().filter(item => item.id !== op.id)) : null;
+        const light = op => lightInput(clone(op), records().filter(item => item.id !== op.id));
         const alone = id => records().filter(item => item.id === id).length === 1;
         for (const { slot, captured } of captures(owner)) {
-          const input = captured.phase === 'captured' && alone(captured.id) ? light(captured) : null;
+          const input = captured.phase === 'captured' && first(captured) && alone(captured.id) ? light(captured) : null;
           if (!input) continue;
           const raw = readStored(slot);
           if (!await archived(owner, captured, 'original') || !attached(context) || readStored(slot) !== raw || !alone(captured.id)) continue;
@@ -1334,7 +1337,7 @@
         }
         const raw = readStored(key(owner));
         const found = load(owner);
-        for (const op of [...found.queue, ...found.history]) {
+        for (const op of [...found.queue, ...found.history].filter(first)) {
           const waiting = found.queue.includes(op);
           // A leftover intake slot of the same command is compared with this record when it is replayed: leave both alone.
           if (!alone(op.id) || !waiting && (op.phase !== 'local-applied' || dependedOn(found, op.id))) continue;

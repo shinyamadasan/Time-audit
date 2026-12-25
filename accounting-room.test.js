@@ -10,9 +10,9 @@ const OWNER = 'uid_alice', ROOM = { limit: 100_000, keep: 20_000, minKeep: 6_000
 
 function lab({ free = 50_000, room = ROOM, compaction = {}, release = null, grow = 900 } = {}) {
   const values = new Map(), size = () => [...values].reduce((sum, [k, v]) => sum + k.length + v.length, 0);
-  const lab = { values, size, writes: [], failWrite: null, afterWrite: null, online: true, server: { entries: {}, fences: {} }, patches: [], released: 0,
+  const lab = { values, size, writes: [], failWrite: null, failRead: null, reads: 0, afterWrite: null, online: true, server: { entries: {}, fences: {} }, patches: [], released: 0,
     free: () => ROOM.limit - size() };
-  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i], getItem: k => values.get(k) ?? null,
+  const storage = { get length() { return values.size; }, key: i => [...values.keys()][i], getItem: k => { if (lab.failRead?.(k)) throw Error('unreadable key'); if (k === `${BASE}:${OWNER}`) lab.reads++; return values.get(k) ?? null; },
     removeItem: k => { values.delete(k); },
     setItem(k, v) { v = String(v);
       if (lab.failWrite?.(k, v)) throw Object.assign(Error('stopped here'), { name: 'Crash' });
@@ -206,4 +206,27 @@ test('a key of another feature that cannot be read never stops the accounting re
   assert.equal((await l.press(c, 1)).status, 'drained');
   assert.deepEqual(ids(l), ['e_1']);
   assert.ok(Number.isFinite(c.recordRoom()));
+});
+
+for (const free of [50_000, 12_000]) test(`the line itself cannot be read (${free} free): it counts as not decided and presses are still sent`, async () => {
+  const l = lab({ free: 50_000 }), c = l.create();
+  assert.equal((await l.press(c, 1)).status, 'drained');
+  l.values.set(ROOM_SLOT, '6000'); l.fill(free); l.failRead = k => k === ROOM_SLOT;
+  const result = await l.press(c, 2);
+  // Below the strict line it waits, stored; it is never thrown away or sent half.
+  assert.deepEqual([result.status, l.waiting()], free === 50_000 ? ['drained', 0] : ['storage-full', 1]);
+  l.failRead = null;
+  assert.equal((await c.drain()).status, 'drained');
+  assert.deepEqual(ids(l), ['e_1', 'e_2']);
+});
+
+test('a line below the smallest room, or no number at all, is not taken over: presses keep their room', async () => {
+  for (const value of ['0', '5999', '-1', 'x', '20001', '99999999999']) {
+    const l = lab({ free: 12_000 }), c = l.create();
+    l.values.set(ROOM_SLOT, value);
+    await l.press(c, 1);
+    const line = Number(l.values.get(ROOM_SLOT));
+    assert.ok(line >= ROOM.minKeep && line <= ROOM.keep, `${value} became ${line}`);
+    assert.ok(l.free() >= ROOM.minKeep, `${value}: ${l.free()} free`);
+  }
 });
