@@ -4316,3 +4316,70 @@ No must-fix. Nothing from either side was lost or added.
 A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators). The full browser suite was not rerun here; that is the CI run. Hosted CI of 5288b29 was not read.
 
 Gate: `approved`, held. It touches sync and what the partner sees. Nothing was pushed, merged or deployed.
+
+## TASK-115, the app opens faster and stops freezing — `approved`, HELD FOR THE OWNER (2026-12-25, head 5036b29, base 4e8662b)
+Reviewer: a different agent than the builder. Synthetic data and the emulator only. Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261225-task115-review/`.
+
+No must-fix. Nothing found that loses, doubles or hides logged time.
+
+### Should-fix (none blocks)
+1. `tests/accounting-staged-effects.spec.js:103` ("O1 recovery expiry ...; ACK before choice true") depends on speed. On this busy computer it failed 8 of 8 on the branch and 4 of 8 on the base.
+   Cause: the test moves the clock past the 30-minute ping while the 1-second ticker (index.html:2772) runs. If one tick comes before the test stops the ticker, a ping that is due is sent. That code is unchanged. With the ticker held, both builds
+   keep the block start (2 of 2 each); with the ticker let run, both ping (2 of 2 each). Hosted CI passed it. The faster build seems to hit it more often, so CI can fail on it without a fault in the app. Hold the ticker in the test.
+2. `accounting-idle-read.test.js`: two protections of A have no test. Both mistakes survived the unit tests:
+   - accounting-command.js:1493-1494, slots looked at before the record (DECISIONS #80 calls this order essential): swapping the lines. In my probe that doubles the questions that miss a Stop, 6 to 12 of 400.
+   - accounting-command.js:1498, only the text that load() accepted is remembered: `idleRaw.set(owner, raw)`.
+   Both need another tab to write between two reads of one question. The code itself is right.
+
+### Nits
+1. DECISIONS #80 is also used by TASK-118. Give one of them another number (also in CODEMAP.md).
+2. index.html:4565 needs the new accounting-command.js. `coordinator.waitingSnapshot ? ... : coordinator.snapshot()` would keep logging working with an old cached file. See A below for what happens now.
+
+### A, accounting reads
+- Commands wait in three places: page-held captures, intake slots, the queue. All three are asked on every call; the memory is per account and compares the whole text. No other place found. Hard Rules 4 to 8: the code they protect is not in the diff.
+- Probe: after every storage write of the existing accounting tests, the page itself and a second page asked, and each answer was compared with a full read. Unit tests 15,360 answers, 0 wrong. Real pages (452 pages: two tabs, reloads, offline, full storage,
+  account switches, long timer, held commands, rollback) 139,052 answers, 0 wrong. The trial merge with TASK-120: 19,844 answers, 0 wrong.
+- Another tab writing between two reads of one question (400 cases): branch and base each miss the Stop in 6, and both are right at the next question. The branch refuses to answer in 12, the base in 8. Artificial; I did not see it in a real browser.
+- The mixed-build specs with older version 7e86d4a pass.
+- **Old cached accounting-command.js beside the new page**: Start and Stop are refused with "Stored time needs recovery. Its original data is retained; logging is paused". After the right file loaded, the 20-minute session was logged once with 20 minutes, for a timer
+  started online and one started offline. No time lost, but no logging until then. The new token on that file makes this unlikely.
+
+### B, "clear a day"
+The real renderSettings() and getDateInTZ() of both builds, random entries around midnight, two clock changes and year end, 8 time zones: 320 lists, 0 different. 867 options: each count is exactly what Clear deletes. The deleting code is unchanged.
+The list goes by calendar day, before and now; the work-day boundary plays no part in it.
+
+### C, first plan download
+3,000 random downloads, old against new (bad records, full storage, failing subscribers and redraws, account switch, a change during the download): stored text, what subscribers hear, results and history flags are the same in all.
+Redraws 19,722 to 5,504; the last redraw always saw the final state. Only `kind` is used by the app's redraw. The partner's data is published from that same redraw, once instead of per day. Planning-numbers and partner specs pass.
+
+### My deliberate mistakes
+21 in A, B and C: 16 caught, 5 survived. Two are should-fix 2. The other three change nothing the app can show.
+
+### Speed
+Computer 100 % busy during all runs, so only direction and rough size count. Builds alternating.
+- Reopen, PC, 4 runs each: usable 5,427 to 3,129 ms (-42 %), longest freeze 3,357 to 1,453 ms (-57 %). The ranges do not overlap.
+- Mark done, slowed phone: 6,636 (1 run; in the other 2 the click was not answered within 8 s) to 1,770 ms (3 runs, 615 to 3,421). Direction only.
+- Calls in one reopen: getDateInTZ 548,338 to 85,340.
+- This supports the builder's claims in direction and size. The exact milliseconds, Settings opening and the first sign-in were not measured again.
+
+### Tests
+- npm test: 3,186 tests, 3,185 passed, 0 failed, 1 skipped. Lint 0 errors; www, functions/shared and rules checks pass.
+- Hosted CI 51730687010 on 5036b29: 16 of 16, checked with gh. It also checks the web and bundle pins and the counts 905 and 1,502.
+- Browser, accounting, My Day, calendar-plan, partner, planning and smoke specs, 1,124 cases: 1,086 passed, 38 failed. 32 of these are in the known-failures list. The other 6:
+  - extension-mv3 "actual MV3 stop" (2): a missing test-results folder here; 2 of 2 pass with it.
+  - "O1 recovery expiry" (1): should-fix 1.
+  - stale-command "already inside the confirmed parent" and my-day-timeline "selected Sep 25" (2): each passed when repeated alone, once.
+  - undo-refusal-retry "while a Ping is in flight" (1): the 30-second limit on a busy computer; side by side 2 of 10 fail here, 7 of 10 on the base.
+- The probe copy had 303 passed and 11 failed. One is the test that counts parses (the probe parses too). Of the rest, 5 stale-command cases were repeated on the branch itself and pass, and so does the account-successors case; the other 4 passed in the run above.
+- Known-failures list unchanged. No test weakened or removed. One token, 20261225-task115; the shipped one is retired. www/ mirrors equal.
+
+### Trial merges (git merge-tree only)
+- origin/main 7cea182: clean.
+- TASK-118 786d157, TASK-123 d3248d4, TASK-120 6bf62bd: conflicts in ci.yml, CHANGELOG, DECISIONS, TEST_REPORT, index.html and its www/ copy; with 123 and 120 also package.json and personal-day-boundary-web-runtime.test.js. In index.html every conflict is only the release token.
+  package.json: keep the added tests of both sides. Token, counts and pins must be made new.
+- TASK-120 in accounting-command.js: merges without conflict, and no logic conflict found. It adds no new place where a command waits. On the merged tree the accounting unit tests gave 220 of 223; the 3 failures read an old commit with git, which that copy does not have.
+
+### Not verified
+tests/household-my-day.spec.js (needs the Meal Prep emulators), a real phone, the Android app, other browsers, real accounts, the live database, exact speed on a calm computer.
+
+Gate: `approved`, held for the owner, because it touches accounting reads and plan sync. Nothing was merged or deployed.
