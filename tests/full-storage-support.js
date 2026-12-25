@@ -11,7 +11,7 @@ import { computeClosure } from '../scripts/runtime-mirror.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const rules = readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
 export const LIMIT = 5 * 1024 * 1024; // characters one site may store in Chromium
-export const PREVIOUS = '5288b29'; // the released build this one replaces
+export const PREVIOUS = '50cf576'; // the released build this one replaces
 export const T0 = Date.parse('2026-10-28T16:00:00Z'), MIN = 60_000;
 
 export async function startHarness() {
