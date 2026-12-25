@@ -15567,7 +15567,7 @@ function setPartnerDailyTaskSharing(on) {
   settings._partnerShareChoice = newSharingChoice(on === true); // reads the choice before this one
   settings.partnerShareDailyTasks = on === true;
   settings._savedAt = Date.now();
-  _partnerSeesChanged = currentUser?.uid;
+  _partnerSeesChanged = { uid: currentUser?.uid, on: on === true };
   try {
     persist();
   } finally { // TASK-123: also when this device could not save it, the choice reaches the partner and the server
@@ -15600,7 +15600,7 @@ const PARTNER_SEES = {
 };
 let _partnerSees = null;       // the server's last answer: {uid, partner, list, choice}. `list`: the full list is shared; `choice`: the saved tick
 let _partnerSeesWatch = null;  // only while the card is on the screen: {uid, room, online, fresh, deaf, ask, timer, stop}. `fresh`: the answer is still true
-let _partnerSeesChanged = null; // the account that changed the tick here: then the note also says when it is saved
+let _partnerSeesChanged = null; // the last press on the tick here: {uid, on}. The note says when it is saved, but not when another device's choice held (TASK-123)
 
 /** Starts or stops listening. On the screen, the card follows the connection, the own record and the saved tick. */
 function watchPartnerSees() {
@@ -15692,7 +15692,7 @@ function renderPartnerSees() {
     : chosen !== undefined && list !== wanted ? `Your choice is not online yet. Until then, ${name} sees this list.`
     : !fresh ? ''
     : chosen !== undefined && answer.choice !== wanted ? `Your choice is not saved online yet. Your full list may ${wanted ? 'stop being shared' : 'be shared again'}.`
-    : _partnerSeesChanged === currentUser.uid ? 'Saved. This list is up to date.' : '');
+    : _partnerSeesChanged?.uid === currentUser.uid && _partnerSeesChanged.on === wanted ? 'Saved. This list is up to date.' : '');
   const me = currentUser.displayName ? 'Your name, avatar and time zone, and when your app last updated'
     : 'The start of your email address as your name, your avatar and time zone, and when your app last updated';
   const lines = [...(list ? PARTNER_SEES.list : []), ...PARTNER_SEES.always, me], ul = document.getElementById('partner-sees-list');

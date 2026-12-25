@@ -537,6 +537,52 @@ test('a change here holds although the clock of the device that saved before is 
 });
 
 // ── The version before the fix, side by side ────────────────────────────────
+for (const [what, pressed] of [['ON', true], ['OFF', false]]) {
+  test(`the card in Settings and the message agree when another device's choice holds over an offline ${what}: the card never says "Saved"`, async ({browser}) => { // TASK-118 with TASK-123
+    const shared = {partnerShareDailyTasks: true, _savedAt: T};
+    await seed(shared);
+    const a = await open(browser, {stored: shared}), b = await open(browser, {stored: shared}), note = b.page.locator('#partner-sees-note'), toast = b.page.locator('#toast');
+    try {
+      await b.get(() => showView('settings'));
+      await expect(b.page.locator('#partner-sees li').filter({hasText: 'All your tasks today'})).toHaveCount(1); // the server has answered
+      await b.offline();
+      if (pressed) { await share(b, false); await share(b, true); await share(a, false); }
+      else { await b.get(() => { window.__skew = -7_200_000; }); await share(b, false); await share(a, false); await share(a, true); await b.get(() => { window.__skew = 0; }); }
+      await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(!pressed);
+      await b.online();
+      await expect.poll(() => on(b)).toBe(!pressed);
+      await expect(toast).toContainText(pressed ? 'Sharing with your partner stays off.' : 'Your partner can see your daily list.');
+      await expect(b.page.locator('#partner-share-daily-tasks')).toBeChecked({checked: !pressed});
+      await expect(b.page.locator('#partner-sees li').filter({hasText: 'All your tasks today'})).toHaveCount(pressed ? 0 : 1);
+      await expect(note).toHaveText(''); // the list is true, but the choice made here was not saved
+      await b.get(() => showView('today')); await b.get(() => showView('settings'));
+      await b.page.waitForTimeout(1500); await expect(note).toHaveText('');
+      await share(b, pressed); // pressed again, with a connection: now it holds, and that is said
+      await expect(note).toHaveText('Saved. This list is up to date.');
+      expect((await server()).partnerShareDailyTasks).toBe(pressed);
+    } finally { await a.close(); await b.close(); }
+  });
+}
+
+test('settings refused: the message and the card say the same, and the card says "Saved" when the waiting send got through', async ({browser}) => { // TASK-118 with TASK-123
+  const shared = {partnerShareDailyTasks: true, _savedAt: T};
+  await seed(shared);
+  const a = await open(browser, {stored: shared, clock: true}), note = a.page.locator('#partner-sees-note'), list = a.page.locator('#partner-sees li').filter({hasText: 'All your tasks today'});
+  try {
+    await a.get(() => showView('settings'));
+    await expect(list).toHaveCount(1);
+    await rules(r => { r.rooms.$roomId.settings['.write'] = false; });
+    await share(a, false);
+    await expect(a.page.locator('#toast')).toContainText('Sync failed');
+    await expect(note).toHaveText('Your choice is not saved online yet. Your full list may be shared again.');
+    await expect(list).toHaveCount(0);
+    await rules();
+    await a.page.clock.fastForward(31_000);
+    await expect(note).toHaveText('Saved. This list is up to date.');
+    expect((await server()).partnerShareDailyTasks).toBe(false);
+  } finally { await rules(); await a.close(); }
+});
+
 test('old and new version side by side: both keep working, the names survive, and the writing stops', async ({browser}) => {
   await seed({_savedAt: T, partnerShareDailyTasks: true});
   const a = await open(browser, {stored: {_savedAt: T, partnerShareDailyTasks: true, activityColors: {[NAME]: COLOR, Reading: '#aaaaaa'}}});

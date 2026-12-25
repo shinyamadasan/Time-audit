@@ -251,3 +251,13 @@ test('any number of drifted devices, in any order and with changes in between, e
     if (lastChoice?.on === false || (!lastChoice && anyOff)) assert.equal(server.partnerShareDailyTasks, false, `run ${run}: OFF holds`);
   }
 });
+
+test('every OFF has a time of its own, also when the clock stands still: an ON in between does not count as knowing the next OFF', () => {
+  const copy = { partnerShareDailyTasks: false, _savedAt: 1000 };
+  let server = copy;
+  for (const on of [true, false, true, false, true, false]) {
+    const next = { ...server, partnerShareDailyTasks: on, _savedAt: server._savedAt + 1, _partnerShareChoice: M.press(server, on, 5000, 0, true) };
+    server = M.merge(next, M.toWire(server)).settings;
+    assert.equal(server.partnerShareDailyTasks, on);
+  }
+});

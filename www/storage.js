@@ -1277,7 +1277,11 @@ function newSharingChoice(on) {
   const was = sharingChoice(settings), now = serverTimeNow();
   const over = was ? [...new Set([...was.over, ...(was.on ? [] : [was.at])])].slice(-12) : [];
   keepSettingsNotice({ sharing: null });
-  if (!on) return { on, here: true, at: now === null ? 8e15 + Date.now() : Math.max(now, (was?.at || 0) + 1), over };
+  if (!on) {
+    let at = now === null ? 8e15 + Date.now() : Math.max(now, (was?.at || 0) + 1);
+    while (over.includes(at)) at++; // a time of its own: an ON that knew an earlier OFF must not seem to know this one
+    return { on, here: true, at, over };
+  }
   return { on, here: true, at: now !== null && _planningSync?.heard.has('live') ? now : 0, over };
 }
 
