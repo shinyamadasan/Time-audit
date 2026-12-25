@@ -3881,3 +3881,46 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r3/` (f1, r1 
 Real accounts and live data, real phones (including what a phone does with the message when it is locked), the installed Android app, Safari, Firefox, screen readers. The full browser suite was not rerun here; that is the CI run.
 
 **Gate: `approved` for both (red zone: stored keys and sync), held for the owner's merge.** Main is still a5634ee. Live main starts hiding the texts on 2026-12-25. Nothing was pushed, merged or deployed.
+
+## TASK-122 — APPROVED, gate `done` (2026-12-25, head cd7744b, base b9aba54)
+Independent review by one Claude account; the other built it. Own worktree, own forcing script (`rforce.cjs`) and own app faults. All counts below are this review's runs, except the CI run.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task122-review/` (scripts, logs, npm.txt, ci-legacy.txt).
+**No must-fix. No check is weaker in a way that matters. The three causes are right.**
+
+### Should-fix (records only, not blocking; correct it when the record conflicts are resolved)
+- **The time window is wrong.** CHANGELOG.md:8078 says the reflection-sheet test failed "after about 23:35 UTC", TASKS.md:5924 "from about 23:35 UTC to midnight". The run in that test is 60 minutes long,
+  so it fails from about 23:00 UTC. The old test failed 4 of 4 at 23:05 and passed 2 of 2 at 22:50. The fix itself covers the whole hour.
+
+### Notes
+- tests/learning-my-day-focus.spec.js:181 (one-moment read): it looks once, in the first settled frame after each Tab. The old second step also looked a few milliseconds later, by chance. With an app that moves
+  the covered row clear 300 ms late, and a save forced just after the keyboard lands, the old test failed 8 of 8 and the new one 6 of 8. The cases made for exactly that fault ("moves clear when a background save…", :765)
+  fail 4 of 4, so the fault is still caught. An overlap that is there when the page has settled is always seen.
+- tests/learning-my-day-focus.spec.js:592 "an error in place of the panel…" failed once in the full run here ("Execution context was destroyed", in `drain`), with the PC at about 99% load. It passed 5 of 5 again, 15 of 15 with its two
+  siblings. TEST_REPORT.md:6417 records the same lost reply in this file before this task. The branch did not cause it and does not cure it.
+- The fault in the app that the builder reports (a real press in Brain Dump can be lost) is real: 3 of 3 lost with a change from another device, 3 of 3 taken without. It needs its own task.
+
+### Verified
+| test | forced condition | base b9aba54 | cd7744b |
+|---|---|---|---|
+| reflection sheet, keyboard and mouse | 23:40 UTC | 6 of 6 failed | 30 of 30 passed |
+| Brain Dump day picker | frames 250 ms late | 6 of 6 failed ("Added to your plan.") | 15 of 15 passed |
+| keyboard position, PC, 100% | a save line exactly between "settled" and "measure" | 5 of 6 failed ("Do25 min", as in CI) | 15 of 15 passed |
+| the same | the builder's random save | not run | 15 of 15 passed |
+| Resume after an Exit (PC, phone) | 23:50 UTC | 4 of 4 failed | 10 of 10 passed |
+| refused start, clock behind | 23:50 UTC | 2 of 2 failed | 5 of 5 passed (all five variants: 25 of 25) |
+| four "status notice taller" cases | the app's save confirmed late | 1 of 40 failed | 40 of 40 passed |
+- **Fixed noon hides no fault found.** The clock runs at normal speed, survives a reload and gives way to `page.clock`. A probe took a learning run over midnight (23:42 to 00:42): all 60 minutes were logged once, and after the sheet closed
+  the keyboard was on My Day, in view, by keyboard and by mouse. My Day shows the new day, so the old test looked for a button that is rightly not there. No test in these files is about midnight.
+- **"Pick a day" by a press covers more, not less.** Every later check is unchanged. The button is far from both "Add to plan" presses, which are at the very same spot, so the guard cannot swallow the second one. With the button broken the new
+  test fails 3 of 3; the old one can pass.
+- **Faults the builder did not use, all caught:** the page scrolls to the button after a click too (mouse case 3 of 3 failed); the button ends up partly above the screen (keyboard case 3 of 3); a chosen later day is replaced by today (3 of 3);
+  the earliest day does not follow midnight (3 of 3); too little room kept for the Hide / Exit bar (3 of the 4 keyboard-position cases); Resume gives 4 minutes too many (PC and phone).
+- **Nothing softened:** no assertion removed, no retry, skip, longer timeout or wider tolerance; same number of tests (35, 90, 46); `scripts/` and `.github/` unchanged. `quiet` stops only the app's own "Saving…" line, in the cases that add their own.
+- **Full runs:** the three files 170 of 171, the one failure explained above. npm test 3,120: 3,119 passed, 1 skipped, 0 failed.
+- **CI 51700043063:** attempt 1, exact commit cd7744b, 16 of 16 jobs. Reports read back: mandatory 905 of 905, wider suite 1,442, nothing outside the recorded baseline, the three files without a failure.
+- **Merge into origin/main 5288b29:** conflicts only in CHANGELOG.md, TASKS.md, TEST_REPORT.md and planning/BUILD_QUEUE.md. On the merged code the three files pass, 171 of 171 (35, 90, 46).
+
+### Not verified
+The builder's near-midnight runs of the other specs, and the builder's own fault injections, were read but not repeated. A real wait until midnight, a real phone, Safari, Firefox. No CI run exists for the merged result.
+
+**Gate: `done`.** Only tests and records change; no app code, nothing in the red zone, and it can be taken back in a minute. TASKS.md is left at `review` for whoever merges. Nothing was merged or deployed.
