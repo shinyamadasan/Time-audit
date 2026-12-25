@@ -187,7 +187,7 @@ export function learnChoices({ sessions, plans, now = Date.now(), usedBy = () =>
 
 // ── the app ──────────────────────────────────────────────────────────────────
 
-/* global pomodoroPhase, pomodoroPhaseStartedAt, activeFocusPlanItemId, activeFocusLearningPlan, running, currentTaskPlanItemId, entries, setAccountLocal, accountLocalKey, Element, localStorage, queueMicrotask, MutationObserver, setTimeout */
+/* global pomodoroPhase, pomodoroPhaseStartedAt, activeFocusPlanItemId, activeFocusLearningPlan, entries, setAccountLocal, accountLocalKey, Element, localStorage, queueMicrotask, MutationObserver, setTimeout */
 /** Focus's own state, read only. These are top-level bindings of the classic focus-mode.js script. */
 function focusRun() {
   if (typeof pomodoroPhase === 'undefined' || pomodoroPhase !== 'work' || !activeFocusPlanItemId) return null;
@@ -198,7 +198,7 @@ const focusOnBreak = () => typeof pomodoroPhase !== 'undefined' && pomodoroPhase
 /** A run that Learning Plans or a routine started asks its own Done or Continue there (learning-plan-ui.js). */
 const focusAsksItself = () => typeof activeFocusLearningPlan !== 'undefined' && !!activeFocusLearningPlan;
 /** The plan item whose time is running now, in Focus or in the ordinary timer. */
-const itemBeingTimed = () => focusRun()?.itemId ?? (typeof running !== 'undefined' && running && typeof currentTaskPlanItemId !== 'undefined' ? currentTaskPlanItemId : null);
+const itemBeingTimed = () => { const now = globalThis.shownTimer?.(); return focusRun()?.itemId ?? (now?.running ? now.planItemId : null); };
 const loggedEntries = () => (typeof entries === 'undefined' ? [] : entries);
 /** The place in a session that is not on this device (yet): one per account, on this device only. */
 const POSITION_KEY = 'ta3-learning-position';

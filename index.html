@@ -2642,6 +2642,7 @@ function showUndoToast(msg, energy) {
 // Approved policy: Undo starts only while connected. While an Undo is unresolved, deliberate
 // Save/Stop/Undo/entry edit/delete are refused before they touch local state; the timer keeps
 // running; the operation survives reloads, reconciles automatically and is never discarded.
+let _shownTimer = null;       // shownTimer(), remembered while one drawing runs
 let _timeAckOnline = null;     // {room, online} from the joined room's .info/connected
 let _timeAckBusy = false;      // this tab is running a lifecycle step
 let _timeAckRecheck = null;    // periodic reconcile while an Undo is unconfirmed
@@ -4372,8 +4373,8 @@ function pageHeldAccountingText(count) {
 // ── A full device says so (TASK-120, DECISIONS #79) ─────────────────────────────────────────────
 // One lasting message in the status dock while something waits because this device has no room, built from what is stored, so it is
 // there after a reload and gone when nothing waits any more. Before that, one early notice the person can put away for a week.
-const ROOM_NOTICE_KEY = 'ta3-room-notice', ROOM_NOTICE_REST = 7 * 86_400_000;
-let _roomNoticeAt = 0, _roomLow = { at: 0, low: false }, _roomDetails = false;
+const ROOM_NOTICE_KEYS = { low: 'ta3-room-notice', full: 'ta3-room-notice-full' }, ROOM_NOTICE_REST = 7 * 86_400_000;
+let _roomNoticeAt = { low: 0, full: 0 }, _roomLow = { at: 0, low: false }, _roomDetails = false;
 
 /** What waits on this device because it is full: { stored, page, blocked }, or null when it is not full or nothing waits. */
 function accountingFullState() {
@@ -4414,14 +4415,17 @@ function accountingRoomLow() {
   }
   return _roomLow.low;
 }
+/** 'low' while there is still room to send, 'full' at the line while nothing waits, or null. Each can be put away for a week. */
 function roomNoticeWanted() {
-  let seen = _roomNoticeAt;
-  try { seen = Math.max(seen, Number(localStorage.getItem(ROOM_NOTICE_KEY)) || 0); } catch { /* this page remembers it */ }
-  return !!roomCode && !!_accountingCoordinator && accountingRoomLow() && Math.abs(Date.now() - seen) >= ROOM_NOTICE_REST;
+  if (!roomCode || !_accountingCoordinator || !accountingRoomLow()) return null;
+  const kind = accountingHasRoom() ? 'low' : 'full';
+  let seen = _roomNoticeAt[kind];
+  try { seen = Math.max(seen, Number(localStorage.getItem(ROOM_NOTICE_KEYS[kind])) || 0); } catch { /* this page remembers it */ }
+  return Math.abs(Date.now() - seen) >= ROOM_NOTICE_REST ? kind : null;
 }
-function dismissRoomNotice() {
-  _roomNoticeAt = Date.now();
-  try { localStorage.setItem(ROOM_NOTICE_KEY, String(_roomNoticeAt)); } catch { /* this page remembers it */ }
+function dismissRoomNotice(kind) {
+  _roomNoticeAt[kind] = Date.now();
+  try { localStorage.setItem(ROOM_NOTICE_KEYS[kind], String(_roomNoticeAt[kind])); } catch { /* this page remembers it */ }
   renderTimeAckStatus();
 }
 
@@ -4436,7 +4440,7 @@ const ACCOUNTING_FULL_WORDS = {
   'Taking over': ["this device can't take over", 'The session is still running on the other device.'],
   'Taking over Focus': ["this device can't take over", 'Focus is still running on the other device.'],
   Undo: ["Undo can't be saved"], Editing: ["this edit can't be saved", 'What you typed is still here.'],
-  'Updating entries': ["the other entries can't be updated"], Deleting: ['nothing can be deleted'], 'Clearing entries': ['nothing can be deleted'],
+  'Updating entries': ["the other entries can't be updated", 'Your change to this entry is saved.'], Deleting: ['nothing can be deleted'], 'Clearing entries': ['nothing can be deleted'],
   'Renaming activities': ["the new name can't be saved"], 'Repairing entries': ["the repair can't be saved"]
 };
 const ACCOUNTING_ROOM_REFUSED = {
@@ -4451,23 +4455,30 @@ function accountingRoomRefusable(name) {
   return Object.hasOwn(ACCOUNTING_ROOM_REFUSED, name)
     && !(['switch-task', 'start-away', 'enter-focus'].includes(name) && (awayActive || breakActive));
 }
-function accountingFullRefusalText(label, prefix = 'Storage is full') {
-  const [what, stays, works = ' Start and Stop still work.'] = ACCOUNTING_FULL_WORDS[label] || ["this can't be saved yet"];
+const ACCOUNTING_PRESSES_ROOM = 8_400; // one Start and one Stop take up to 4,200 characters each
+/** Whether one more Start and Stop can still be kept on this device, not only in the open page. */
+function accountingPressesFit() {
+  try { const { used, presses } = AccountingCommand.storageUse(localStorage); return AccountingCommand.ROOM.limit - used - presses >= ACCOUNTING_PRESSES_ROOM; } catch { return true; }
+}
+/** `done`: what an earlier step of the same press already did ("Away has ended."), so that the words stay true. */
+function accountingFullRefusalText(label, prefix = 'Storage is full', done = null) {
+  const [what, stays, still = ' Start and Stop still work.'] = ACCOUNTING_FULL_WORDS[label] || ["this can't be saved yet"];
+  const works = accountingPressesFit() ? still : ' There is no room for a new Start and Stop either: they are kept only while this page stays open.';
   const frame = { ...captureAccountingFrame(), ...ordinaryProvisionalState()?.frame };
   const other = frame.focus ? 'Focus is still running.' : frame.awayActive ? 'Away is still on.' : frame.breakActive ? 'Your break is still running.' : '';
-  const now = stays || other || (frame.running ? 'Your session is still running.' : 'Nothing was changed.');
+  const now = done || stays || other || (frame.running ? 'Your session is still running.' : 'Nothing was changed.');
   // A change that waited before the device became full, or was kept because it ended something, still stops new ones: say so.
   const next = accountingFullState()?.blocked ? ' New changes are not possible until there is room.'
     : other || frame.running && frame.timerOwnerDeviceId !== syncedDeviceId ? '' : works;
   return `${prefix}, so ${what}. ${now}${next}`;
 }
-function showAccountingFullRefusal(label, prefix) {
-  showActionToast(accountingFullRefusalText(label, prefix),
+function showAccountingFullRefusal(label, prefix, done) {
+  showActionToast(accountingFullRefusalText(label, prefix, done),
     label === 'Undo' && lastUndoAction ? [{ label: 'Undo', onClick: undoLastAction }] : [], null, 12_000);
   document.querySelector('#toast span').className = 'toast-room'; // follows the reader's text size, as the lasting message does
 }
 /** Before a refusable change is kept: tries to free the room it needs. False = refused in words, nothing kept or changed. */
-async function accountingMakesRoom(name, chars = ACCOUNTING_COMMAND_ROOM) {
+async function accountingMakesRoom(name, chars = ACCOUNTING_COMMAND_ROOM, done = null) {
   const pressed = ordinaryPressTarget();
   let room = false;
   try {
@@ -4476,7 +4487,7 @@ async function accountingMakesRoom(name, chars = ACCOUNTING_COMMAND_ROOM) {
     room = await coordinator.makeRoom(chars) && accountingHasRoom(chars);
   } catch (error) { console.warn('[accounting] no room could be made', error.message); }
   if (!TimeAckCore.same(pressed, ordinaryPressTarget())) { showToast('Your session has just changed, so nothing was changed. Try again.'); return false; }
-  if (!room) showAccountingFullRefusal(ACCOUNTING_ROOM_REFUSED[name], accountingHasRoom() ? 'There is too little storage left' : 'Storage is full');
+  if (!room) showAccountingFullRefusal(ACCOUNTING_ROOM_REFUSED[name], accountingHasRoom() ? 'There is too little storage left' : 'Storage is full', done);
   return room;
 }
 
@@ -4699,7 +4710,7 @@ function stageAccountingChange(name, reduce, options = {}) {
   if (accountingRoomRefusable(name)) {
     // One with many entries needs about one and a half times its own size in the record until it is settled (measured).
     const chars = Math.max(ACCOUNTING_COMMAND_ROOM, Math.ceil(JSON.stringify(input).length * 1.5));
-    if (!accountingHasRoom(chars)) return accountingMakesRoom(name, chars).then(room => room && !timeAckBlocks('Changing time') && send());
+    if (!accountingHasRoom(chars)) return accountingMakesRoom(name, chars, options.done).then(room => room && !timeAckBlocks('Changing time') && send());
   }
   return send();
 }
@@ -4760,6 +4771,28 @@ function ordinaryProvisionalState() {
       endpoint: last.input.ordinary.endpoint ?? last.at },
     pendingEntries: ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
       && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after))) };
+}
+/** The ordinary session as the person knows it: what a waiting Start or Stop leaves, else the confirmed one (`running`). Every screen, and
+ *  every guard for a NEW Start, asks this; a Stop can wait for days on a full device (DECISIONS #79). What changes a record, and the
+ *  unlogged gaps, still go by the confirmed `running`. A drawing asks many times: it is read once, until this task of the page ends. */
+function shownTimer() {
+  const last = _shownTimer;
+  if (last && last.from[0] === running && last.from[1] === currentTask && last.from[2] === currentTaskPlanItemId) return last;
+  let view = null;
+  try { view = ordinaryProvisionalState(); } catch { /* an unreadable record is reported by the status line */ }
+  if (view?.conflict && running) view = null; // the server says something else: it counts until the person decides
+  // A Stop that only the open page holds (not even its own few characters fit) is a Stop too; the status line says where it is.
+  const held = _accountingCoordinator?.failedCaptures(roomCode).findLast(item => item.input.ordinary);
+  const stop = held?.input.ordinary.kind === 'stop' ? held.input.after : null;
+  const frame = stop || view?.frame || { running, currentTask, currentTaskPlanItemId };
+  const now = _shownTimer = { waits: !!(view || stop), running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,
+    pending: view ? view.pendingEntries : [], from: [running, currentTask, currentTaskPlanItemId] };
+  queueMicrotask(() => { _shownTimer = null; });
+  return now;
+}
+/** A new task from a list, a chip or a link: a switch while something runs, else a Start. */
+function startOrSwitchTask(task, planItemId = null) {
+  return shownTimer().running ? switchToTask(task, planItemId) : _startTimer(task, planItemId);
 }
 function transferOrdinaryRecovery(frame) {
   const recovery = _ordinaryProvisionalRecovery;
@@ -4845,37 +4878,42 @@ async function observeOrdinaryProvisional() {
     return false;
   }
 }
+// Set with every drawing below: a Stop waits (so nothing runs for the person), and whether what waits is waiting for room.
+let _ordinaryStopShown = false, _ordinaryWaitsForRoom = false;
 function renderOrdinaryProvisional() {
   let view;
+  _shownTimer = null; // a press was just kept, sent or settled
   try { view = ordinaryProvisionalState(); }
   catch (error) {
     _ordinaryProvisionalPaused = true;
     if (!error.accountingStorageRead) window._accountingLegacyLoadError = 'ordinary-source-unreadable';
   }
   const panel = document.getElementById('ordinary-provisional');
+  _ordinaryStopShown = shownTimer().waits && !shownTimer().running;
   if (!view) {
     if (panel) { panel.hidden = true; panel.textContent = ''; }
     // TASK-065: once the provisional command settled (applied or archived), its status line no longer applies.
     const status = document.getElementById('timer-status');
-    if (status && /^(Tracking paused|Started offline|Saved on this device)/.test(status.textContent)) {
+    if (status && /^(Tracking paused|Started offline|Running, saved|Saved on this device)/.test(status.textContent)) {
       status.textContent = running ? `Pinging every ${Math.round(totalSecs / 60)} min` : 'Ready';
     }
     clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null; return false;
   }
   const paused = view.conflict || _ordinaryProvisionalPaused;
   const active = view.frame.running && !paused;
+  const words = _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
+    : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
     panel.hidden = false; panel.dataset.phase = paused ? 'paused' : active ? 'running' : 'stopped';
-    panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : active
-      ? 'Started offline — awaiting sync.' : 'Saved on this device — awaiting sync.')
+    panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : `${words}.`)
       + '\nProvisional only. Excluded from confirmed totals, exports and Undo.'
       + `\n${({ start: 'Start', stop: 'Stop', resume: 'Resume' })[view.command.kind]} · ${view.command.task || 'Work block'} · ${tzTime(view.command.endpoint)}`
       + view.pendingEntries.map(entry => `\n${entry.activity}: ${tzTime(entry.tsStart)} → ${tzTime(entry.ts)} · ${entry.blockIntervalMin} min pending`).join('');
   }
   showHeroState(active ? 'active' : 'idle');
   document.getElementById('hero-task-name').textContent = view.frame.currentTask || view.frame.lastTaskForRepeat || '';
-  document.getElementById('timer-status').textContent = paused ? 'Tracking paused — original offline time retained'
-    : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
+  document.getElementById('timer-status').textContent = paused ? 'Tracking paused — original offline time retained' : words;
+  document.getElementById('activity-hero').classList.toggle('tracking', active);
   const seconds = Math.max(0, Math.floor((Date.now() - (view.frame.taskStartTime || Date.now())) / 1000));
   document.getElementById('hero-ring-secs').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   document.getElementById('hero-elapsed').textContent = `${Math.floor(seconds / 60)}m · provisional`;
@@ -5013,7 +5051,8 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
         if (!TimeAckCore.same(source, accountingIdentity())) return;
         _ordinaryProvisionalPaused = false;
         _ordinaryProvisionalRecovery = null; document.getElementById('recovery-overlay').style.display = 'none';
-        renderOrdinaryProvisional(); renderTimeAckStatus(); } });
+        if (recovery && window._timerRecoveryState === recovery) window._timerRecoveryState = null;
+        renderOrdinaryProvisional(); renderTimeAckStatus(); setTimeout(renderTodayActionStrip, 0); } });
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
     if (result.status === 'storage-full') showAccountingStorageFull();
     if (result.ownApplied && !ordinaryProvisionalState()) {
@@ -5761,6 +5800,7 @@ function renderTimeAckStatus(override = null) {
   if (!el) return;
   const pending = !override && (accountingHasPending() || phoneUsageHasRequest());
   const full = pending ? accountingFullState() : null;
+  if (_ordinaryWaitsForRoom !== !!full) { _ordinaryWaitsForRoom = !!full; renderOrdinaryProvisional(); }
   el.classList.toggle('is-room', !!full);
   if (!full) _roomDetails = false;
   if (pending) {
@@ -5862,11 +5902,13 @@ function renderTimeAckStatus(override = null) {
   if (recheck && !_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
   if (!recheck && _timeAckRecheck) { clearInterval(_timeAckRecheck); _timeAckRecheck = null; }
   el.textContent = '';
-  if (!op && roomNoticeWanted()) {
-    el.hidden = false; el.dataset.phase = 'room-low'; el.classList.add('is-room');
+  const notice = op ? null : roomNoticeWanted();
+  if (notice) {
+    el.hidden = false; el.dataset.phase = `room-${notice}`; el.classList.add('is-room');
     const text = document.createElement('span'), ok = document.createElement('button');
-    text.textContent = 'Storage on this device is almost full. Your time is still saved and sent.';
-    ok.type = 'button'; ok.className = 'btn sm ghost'; ok.textContent = 'OK'; ok.onclick = dismissRoomNotice;
+    text.textContent = notice === 'low' ? 'Storage on this device is almost full. Your time is still saved and sent.'
+      : 'Storage on this device is full. Everything you logged here is sent. New time is saved here, but not sent until there is room.';
+    ok.type = 'button'; ok.className = 'btn sm ghost'; ok.textContent = 'OK'; ok.onclick = () => dismissRoomNotice(notice);
     el.append(text, ok);
     return;
   }
@@ -5975,7 +6017,7 @@ function updateRing() {
 
   // Tracking glow class
   const hero = document.getElementById('activity-hero');
-  if (hero) hero.classList.toggle('tracking', running);
+  if (hero) hero.classList.toggle('tracking', running && !_ordinaryStopShown);
 
   // Legacy compat
   const cdEl = document.getElementById('countdown');
@@ -5987,8 +6029,9 @@ function updateRing() {
 }
 
 async function toggleTimer() {
-  if (ordinaryProvisionalState()?.frame.running) return stopAndLog();
-  if (!running) {
+  const now = shownTimer();
+  if (now.waits && now.running) return stopAndLog();
+  if (!now.running) {
     if (!intention.trim()) {
       showToast('Set your focus first');
       return;
@@ -6042,7 +6085,7 @@ async function confirmPreCommit() {
 function updateTimerTaskLabel() {
   const el = document.getElementById('timer-current-task');
   if (!el) return;
-  if (currentTask && running) {
+  if (currentTask && running && !_ordinaryStopShown) {
     el.textContent = currentTask;
     el.style.display = 'block';
   } else {
@@ -6054,7 +6097,7 @@ function updateTimerTaskLabel() {
 // (windows-hud-bridge.js). Null unless THIS device owns a running, account-owned,
 // non-Focus timer. Never mutates state; the bridge also polls it once a second.
 function getHudTrackingFields() {
-  if (!running || !currentTask || !Number.isFinite(taskStartTime) || taskStartTime <= 0) return null;
+  if (!running || _ordinaryStopShown || !currentTask || !Number.isFinite(taskStartTime) || taskStartTime <= 0) return null;
   if (typeof pomodoroPhase !== 'undefined' && pomodoroPhase !== 'idle') return null;
   if (syncedFocusTimer && syncedFocusTimer.running) return null;
   if (breakActive || awayActive) return null;
@@ -6399,7 +6442,7 @@ async function switchTaskMidBlock() {
 // BREAK TRACKING
 // ══════════════════════════════════════════════════════
 function openBreakModal() {
-  if (!running && !breakActive) { showToast('Start the timer first'); return; }
+  if (!shownTimer().running && !breakActive) { showToast('Start the timer first'); return; }
   if (breakActive) { showToast('Break already in progress'); return; }
   document.getElementById('break-custom').value = '';
   document.getElementById('break-overlay').classList.add('open');
@@ -6515,13 +6558,14 @@ function draftPing(draft, at, quiet) {
   draft.blockStartTime = at;
 }
 
-// TASK-120: with no room for one more command the check-in still sounds, once per interval, but is not recorded. A ping logs
-// nothing; the session keeps its start, so the next Stop logs all of it. Asked again at most every 30 seconds.
+// TASK-120: with no room for one more command, or offline, the check-in still sounds, once per interval, but is not recorded: waiting,
+// it would keep the person's Stop from being taken. A ping logs nothing; the session keeps its start, so the next Stop logs all of it. Asked again at most every 30 seconds.
 let _pingWithoutRoom = null;
 function accountingPingFits(dueAt, quiet) {
   const now = Date.now(), session = `${roomCode}:${dueAt}`, last = _pingWithoutRoom;
   if (last?.session === session && now >= last.at && now - last.at < 30_000) return false;
-  if (accountingHasRoom()) { _pingWithoutRoom = null; return true; }
+  const offline = _timeAckOnline?.room === roomCode && !_timeAckOnline.online;
+  if (!offline && accountingHasRoom()) { _pingWithoutRoom = null; return true; }
   const round = Math.floor(Math.max(0, now - dueAt) / Math.max(60_000, totalSecs * 1000));
   if (!quiet && !(last?.session === session && last.round >= round)) playAlert(2, 400);
   _pingWithoutRoom = { session, round, at: now };
@@ -7036,7 +7080,16 @@ function showRecoveryModal(s = window._timerRecoveryState) {
   el.style.display = 'flex';
 }
 
+// One question, one answer: a second press (or the other button) while the first is being kept does nothing.
+let _recoveryAnswered = null;
 async function handleRecovery(intentional) {
+  const question = _ordinaryProvisionalRecovery || window._timerRecoveryState;
+  if (!question || question === _recoveryAnswered) return false;
+  _recoveryAnswered = question;
+  try { return await answerRecovery(intentional); }
+  finally { if (_recoveryAnswered === question) _recoveryAnswered = null; } // still open (the long-timer prompt was cancelled): ask again
+}
+async function answerRecovery(intentional) {
   if (_ordinaryProvisionalRecovery) {
     const view = ordinaryProvisionalState(), recovery = _ordinaryProvisionalRecovery;
     if (!view || view.operationId !== recovery.operationId || view.conflict) return false;
@@ -7048,6 +7101,14 @@ async function handleRecovery(intentional) {
   // TASK-103: [start, close] past the limit is a Stop that asks for the real end, not an automatic log.
   if (intentional && recovery.shutdownTs - (recovery.taskStartTime || recovery.timerStartedAt) > LONG_TIMER_LIMIT_MS) return captureOrdinaryTimer('stop', null, null, recovery);
   const task = recovery.task || 'Work block';
+  // TASK-120 (120-7): the question closes with the answer, not when the server has it; on a full device that never comes.
+  const closeQuestion = () => { if (window._timerRecoveryState === recovery) invalidateTimerRecovery(); };
+  if (!accountingHasRoom() || !(_timeAckOnline?.room === roomCode && _timeAckOnline.online)) {
+    // "It was accidental" records nothing. Kept, it would only wait and keep the person's Stop from being taken.
+    if (!intentional) { closeQuestion(); _startHeartbeat(); updateRing(); showToast(`Timer resumed · ${task}`); return true; }
+    // "I closed it" is a Stop at the time of closing. Kept as one, the next Start and Stop can follow it.
+    if (ordinaryCaptureAllowed()) return captureOrdinaryTimer('stop', null, null, recovery);
+  }
   const energy = entries.find(e => !e.missed && !e.deleted && !e.break && e.energy)?.energy || 'deep';
   const entry = intentional ? draftAutoLogBlock({ entries: [] }, task, energy,
     recovery.taskStartTime || recovery.timerStartedAt, recovery.shutdownTs) : null;
@@ -7056,7 +7117,7 @@ async function handleRecovery(intentional) {
   const accepted = await stageAccountingObservation('recovery', { entry, intentional: !!intentional,
     intervalMin, timerExpired: recovery.timerExpired, quiet: isInQuietHours(),
     session: trackingStartedAt || taskStartTime },
-    { eventKey: `recovery:${ownerRoom}:${recovery.taskStartTime || recovery.timerStartedAt}:${recovery.shutdownTs}:${!!intentional}` });
+    { eventKey: `recovery:${ownerRoom}:${recovery.taskStartTime || recovery.timerStartedAt}:${recovery.shutdownTs}:${!!intentional}`, onCaptured: closeQuestion });
   if (!accepted) return false;
   invalidateTimerRecovery();
   if (intentional) { _stopHeartbeat(ownerRoom); showStoppedTimerRuntime(); }
@@ -7075,6 +7136,7 @@ window.addEventListener('beforeunload', e => {
     const key = ownerRoom && typeof accountLocalKey === 'function' ? accountLocalKey('ta3-heartbeat-ts', ownerRoom) : null;
     if (key && timerOwnerDeviceId === syncedDeviceId && !window._accountingLegacyLoadError
       && !accountingPendingStop()) writeAccountingHeartbeat(key); // final observed timestamp before close
+    if (_ordinaryStopShown) return; // stopped and kept on this device: nothing is lost by leaving
     e.preventDefault(); e.returnValue = 'Your focus timer is running. Leave anyway?'; return e.returnValue;
   }
 });
@@ -7539,7 +7601,7 @@ function openLog(pingNum) {
       document.getElementById('retro-overlay').classList.contains('open') ||
       document.getElementById('quicklog-overlay').classList.contains('open')) return;
   // If no timer running and not a ping, send to retro log (has proper time inputs)
-  if (!pingNum && !running && !breakActive) {
+  if (!pingNum && !shownTimer().running && !breakActive) {
     openRetroLog();
     return;
   }
@@ -8983,9 +9045,9 @@ function timerRunsForPlanItem(itemId) {
 /** The plan item of the running ordinary timer, or null. A list asks once, not once per row (TASK-115). */
 function runningPlanItemId() {
   if (focusModeOn || awayActive || breakActive) return null;
-  if (running) return currentTaskPlanItemId || null;
-  // Offline, a Start is provisional until it syncs; it still runs and must stop too.
-  try { const frame = ordinaryProvisionalState()?.frame; return (frame?.running && frame.currentTaskPlanItemId) || null; } catch { return null; }
+  // A waiting Start runs and must stop too; after a waiting Stop nothing runs any more, although `running` is still true.
+  const now = shownTimer();
+  return now.running ? now.planItemId : null;
 }
 async function stopTimerForCompletedPlanItem(itemId) {
   if (!timerRunsForPlanItem(itemId)) return true;
@@ -9588,7 +9650,8 @@ function todayGuidedAction() {
   if (typeof focusModeOn !== 'undefined' && focusModeOn) return { title: 'Focus session running', sub: getFocusTaskLabel(), button: 'Open focus', action: 'enterFocusMode()' };
   if (breakActive) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
   if (awayActive) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
-  if (running) return { title: 'Working now', sub: currentTask, task: currentTask, button: 'Switch', action: 'openSwitchPanel()' };
+  const now = shownTimer();
+  if (now.running) return { title: 'Working now', sub: now.task, task: now.task, ...(now.waits ? { button: 'Stop', action: 'stopAndLog()' } : { button: 'Switch', action: 'openSwitchPanel()' }) };
   // A timed one-off priority that's actually due outranks a due-now routine — it was
   // deliberately scheduled by the user for this moment, not just "expected around now".
   const target = currentPlanTarget();
@@ -9612,6 +9675,11 @@ function focusTodayAction() {
   enterFocusMode();
 }
 
+/** Under a session whose Start is kept on this device and not sent yet. */
+function waitingStartWords() {
+  return _ordinaryWaitsForRoom ? 'Running · saved here, waiting for room' : 'Started offline — waiting to sync';
+}
+
 function renderTodayActionStrip() {
   const el = document.getElementById('today-action-strip');
   if (!el) return;
@@ -9619,21 +9687,20 @@ function renderTodayActionStrip() {
   const state = todayGuidedAction();
   const remote = !!getActiveTimerOwnerSnapshot();
   const focus = typeof focusModeOn !== 'undefined' && focusModeOn;
-  // An offline Start is provisional (not `running` until it syncs). Show it as running anyway,
-  // with Stop, so nobody thinks Start failed and presses it again.
-  let offline = null;
-  if (!running && !remote && !focus) { try { const view = ordinaryProvisionalState(); offline = view?.frame?.running ? view.frame : null; } catch { offline = null; } }
-  const active = remote || focus || breakActive || awayActive || running || !!offline;
+  // A Start that waits (offline, or on a full device) is not `running` until it is sent. Show it as running anyway,
+  // with Stop, so nobody thinks Start failed and presses it again. After a Stop that waits nothing runs, whatever `running` says.
+  const now = shownTimer(), waiting = !remote && !focus && now.waits && now.running ? now : null, tracked = running && now.running && !waiting;
+  const active = remote || focus || breakActive || awayActive || tracked || !!waiting;
   const free = !active && !state.task;
   const shell = document.getElementById('up-next');
   const previousState = shell.dataset.state;
-  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : breakActive ? 'break' : awayActive ? 'away' : running ? 'tracker' : free ? 'free' : 'known';
+  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : breakActive ? 'break' : awayActive ? 'away' : tracked ? 'tracker' : free ? 'free' : 'known';
   if (active) shell.classList.remove('choose-work');
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const nativeControls = !remote && !focus && (breakActive || awayActive || running);
+  const nativeControls = !remote && !focus && (breakActive || awayActive || tracked);
   el.style.display = 'flex';
-  if (offline) {
-    el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">Now</div><div class="today-action-title" id="today-action-title">${esc(offline.currentTask || 'Work block')}</div><div class="today-action-sub" id="today-action-sub">Started offline — waiting to sync</div></div>
+  if (waiting) {
+    el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">Now</div><div class="today-action-title" id="today-action-title">${esc(waiting.task || 'Work block')}</div><div class="today-action-sub" id="today-action-sub">${waitingStartWords()}</div></div>
     <button type="button" class="today-action-btn" id="today-action-primary" onclick="stopAndLog()">Stop</button>`;
   } else el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">${active ? 'Now' : 'Up next'}</div>
     ${nativeControls || free ? '' : `<div class="today-action-title" id="today-action-title">${esc(state.title.replace(/^Next: /, ''))}</div><div class="today-action-sub" id="today-action-sub">${esc(state.sub)}</div>`}</div>
@@ -10187,11 +10254,11 @@ function renderLeftPanel() {
           <span style="font-size:13px;font-weight:600;color:var(--deep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${taskText}</span>
         </div>
         <div class="hint">Pomodoro · Focus</div>`;
-    } else if (running && currentTask) {
+    } else if (shownTimer().running && shownTimer().task) {
       nowEl.innerHTML = `
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
           <span style="width:7px;height:7px;border-radius:50%;background:var(--deep);flex-shrink:0;animation:lpPulse 2s infinite"></span>
-          <span style="font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${currentTask}</span>
+          <span style="font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${shownTimer().task}</span>
         </div>
         <div class="hint">Timer running</div>`;
     } else {
@@ -10346,7 +10413,7 @@ function renderSidePanel() {
 globalThis.getIntelligenceAppContext = (now, recentDays) => {
   const timezone = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = getDateInTZ(now, timezone);
-  const activeTimer = running && timerStateOwnedByCurrentAccount();
+  const now_ = shownTimer(), activeTimer = now_.running && (now_.waits || timerStateOwnedByCurrentAccount());
   const activeAway = awayActive && awayStateOwnedByCurrentAccount();
   const activeBreak = breakActive && breakStateOwnedByCurrentAccount();
   return {
@@ -10364,7 +10431,7 @@ globalThis.getIntelligenceAppContext = (now, recentDays) => {
         eligible: !e.deleted && !e.missed && hasConfirmedEnergyClassification(e) };
     }),
     routineEntries: entries,
-    session: { active: activeTimer || activeAway || activeBreak, title: activeAway ? awayLabel : activeTimer ? currentTask : null,
+    session: { active: activeTimer || activeAway || activeBreak, title: activeAway ? awayLabel : activeTimer ? now_.task : null,
       state: activeAway ? 'Away state active' : activeBreak ? 'Break active' : 'Timer running' }
   };
 };
@@ -11835,13 +11902,16 @@ function fmtPlanMin(m) {
  *  block was started from this row) so a mid-run rename doesn't lose "in progress" status; falls
  *  back to text match only when the running block carries no plan link at all. */
 function isPlanTaskActive(task, planItemId = null) {
-  if (!running) return false;
-  if (currentTaskPlanItemId) return planItemId ? currentTaskPlanItemId === planItemId : false;
-  return normalizePlanTask(currentTask) === normalizePlanTask(task);
+  const now = shownTimer();
+  if (!now.running) return false;
+  if (now.planItemId) return planItemId ? now.planItemId === planItemId : false;
+  return normalizePlanTask(now.task) === normalizePlanTask(task);
 }
 
 function getPlanItemStatus(item, target, trackedMin) {
   if (isPlanTaskActive(item.task, item.id)) return { key: 'in-progress', label: 'In progress' };
+  // Its Stop is kept on this device and not sent yet, so its time is not in the totals.
+  if (shownTimer().pending.some(entry => entry.planItemId === item.id)) return { key: 'logged', label: 'Saved, not sent yet' };
   if (trackedMin > 0) return { key: 'logged', label: 'Logged' };
   return { key: 'not-started', label: 'Not started' };
 }
@@ -12198,8 +12268,7 @@ function togglePlanDone(id, timerHandled = false) {
 async function startPlanItem(id) {
   const it = planItemsFor(currentPlanTarget()).find(x => x.id === id);
   if (!it) return;
-  if (running) switchToTask(it.task, it.id);
-  else await _startTimer(it.task, it.id);
+  await startOrSwitchTask(it.task, it.id);
   renderTodayPlan();
 }
 
@@ -12238,11 +12307,7 @@ function renderRecentChips() {
 function useChip(idx) {
   const task = recentChipTasks[idx];
   if (!task) return;
-  if (running) {
-    switchToTask(task);
-  } else {
-    _startTimer(task);
-  }
+  startOrSwitchTask(task);
 }
 
 function renderDailyBasics() {
@@ -17015,7 +17080,7 @@ async function handleDeepLink(url) {
     const energy = u.searchParams.get('energy') || null;
     if (!task) return false;
     const action = u.host || u.pathname.replace(/^\/+/, '');
-    if (action === 'start') return running ? switchToTask(task) : _startTimer(task);
+    if (action === 'start') return startOrSwitchTask(task);
     if (action === 'quicklog') return _doQuickSave(task, energy || 'waste');
     return false;
   } catch(e) { showToast('This tracking link could not be applied'); return false; }
@@ -17434,6 +17499,11 @@ async function syncPhoneUsage(UsageStats) {
   const sourceKey = `${context.owner}:${context.device}`;
   let job = _phoneUsageCaptureFailures.get(sourceKey), reservation = job?.reservation;
   try {
+    // TASK-120 (120-10): "full" is what the last try to send found. Try once more before the usage is left for the next check.
+    if (!job && coordinator.lastDrainFull()) {
+      await coordinator.drain();
+      if (!TimeAckCore.same(accountingIdentity(), context)) return false;
+    }
     const sources = phoneUsageSources(coordinator, context.owner).filter(source => source.device === context.device);
     if (sources.some(source => source.phase === 'conflict')) { renderTimeAckStatus(); return false; }
     reservation ||= job ? sources.find(source => source.eventKey === job.options.eventKey)

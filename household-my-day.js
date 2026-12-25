@@ -1,5 +1,5 @@
 /* global PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
-  showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
+  showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
   runningPlanItemId, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
@@ -119,8 +119,8 @@
     if (streak) for (const el of document.querySelectorAll('[data-planning-streak]')) if (el.textContent !== streak.text) el.textContent = streak.text;
     const bar = byId('household-timer'), remote = getActiveTimerOwnerSnapshot();
     const shell = byId('up-next')?.dataset.state;
-    const active = owner() && (remote || running || focusModeOn || ['away','break'].includes(shell)
-      || byId('today-action-sub')?.textContent === 'Started offline — waiting to sync');
+    const timer = shownTimer(), waiting = timer.waits && timer.running; // a Start that waits here; after a waiting Stop nothing runs
+    const active = owner() && (remote || timer.running || focusModeOn || ['away','break'].includes(shell));
     bar.hidden = !active || !isViewingToday();
     const idle = byId('household-planning').querySelector('button:last-child'); idle.hidden = !!active;
     if (!active) { bar.replaceChildren(); delete bar.dataset.renderKey; return; }
@@ -128,10 +128,10 @@
     const mode = remote ? 'remote' : focusModeOn ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
     const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
       : mode === 'away' ? byId('hero-away-label')?.textContent || 'Away' : mode === 'break' ? 'Break'
-      : byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
+      : waiting && timer.task || byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
     const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
       : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
-      : byId('today-action-sub')?.textContent || 'Tracking now';
+      : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
     // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.
     const remoteStop = !!remote && !!guided?.remoteStop;
     if (changed(bar,[owner(),title,state,!!remote,remoteStop])) {
@@ -155,7 +155,7 @@
           bar.append(stop);
         }
       }
-      else if (mode === 'work' && (running || state.includes('waiting to sync'))) bar.append(action('Stop', guard(async () => {
+      else if (mode === 'work') bar.append(action('Stop', guard(async () => {
         const focused = bar.contains(document.activeElement);
         try { await stopAndLog(); } catch (err) { showToast(err.message); }
         refresh();

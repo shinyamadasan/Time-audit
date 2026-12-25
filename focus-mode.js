@@ -914,7 +914,7 @@ async function startPomodoro(options = {}) {
   const accepted = await stageAccountingChange('focus-start', draft => {
     if (draft.running || draft.awayActive || draft.breakActive || draft.focus) return false;
     draftFocusStart(draft, facts, at);
-  }, { timer: true, at, effects, onCaptured(operation) { adoptFocusProducer({ ...captureAccountingFrame(), ...operation.input.after }, { parentId: operation.id }); } });
+  }, { timer: true, at, effects, done: options.done, onCaptured(operation) { adoptFocusProducer({ ...captureAccountingFrame(), ...operation.input.after }, { parentId: operation.id }); } });
   if (!accepted) return false;
   pendingFocusLearningPlan = null; pendingFocusContext = ''; pendingFocusPlanItemId = null;
   await runFocusAccountingEffects();
@@ -1188,8 +1188,11 @@ async function enterFocusMode(options = {}) {
     showToast('Take over the active timer before starting Focus'); return false;
   }
   // TASK-120 round 2: on a full device the start would be refused; then this screen does not open as if Focus had begun.
-  if (accountingRoomRefusable('enter-focus') && !accountingHasRoom() && !await accountingMakesRoom('enter-focus')) return false;
-  if (running || awayActive || breakActive) {
+  // From a running session it takes two commands (that session's end, then Focus): both must fit before the first, or neither is done.
+  const steps = running || awayActive || breakActive ? 2 : 1, room = steps * ACCOUNTING_COMMAND_ROOM;
+  if (accountingRoomRefusable('enter-focus') && !accountingHasRoom(room) && !await accountingMakesRoom('enter-focus', room)) return false;
+  const ended = awayActive ? 'Away has ended.' : breakActive ? 'Your break has ended.' : running ? 'Your session was stopped and saved.' : null;
+  if (steps === 2) {
     const accepted = await stageAccountingChange('enter-focus', (draft, at) => {
       if (draft.awayActive) draftAwayEnd(draft, at);
       if (draft.breakActive) draftBreakEndEntry(draft, at);
@@ -1257,6 +1260,7 @@ async function enterFocusMode(options = {}) {
   scrollFocusToTop();
   syncFocusOverlayFromRemote();
   if (launch.autoStart) return startPomodoro({
+    done: ended,
     dailyRoutine: launch.dailyRoutine,
     task: launchTask,
     planItemId: pendingFocusPlanItemId,
