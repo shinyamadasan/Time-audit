@@ -546,6 +546,9 @@ div:has(> #time-ack-status),#time-ack-status,#ordinary-provisional,#focus-recove
 .time-ack-status.is-room:not([hidden],.is-open) ~ #ordinary-provisional{display:none}
 .time-ack-status.is-open ~ #ordinary-provisional{pointer-events:auto;flex-shrink:0}
 #status-dock:has(> .is-room:not([hidden])){max-height:60vh!important;pointer-events:auto}
+.toast-room{font-size:.8125rem;overflow-wrap:anywhere}
+/* The lasting message stands where the short one appears: then the short one goes to the top. */
+body:has(#time-ack-status.is-room:not([hidden])) .toast{top:calc(var(--safe-top) + 8px);bottom:auto}
 .toast.show.has-undo{pointer-events:auto}
 .toast-undo-btn{background:none;border:none;color:var(--deep);font-family:var(--head);font-size:12px;
   font-weight:700;cursor:pointer;padding:0 6px;flex-shrink:0;

@@ -93,11 +93,11 @@ test('when the kept room is used up too, the message says what only this page ho
   await d.context.close();
 });
 
-test('after a break pressed on a full device the message says that nothing new is taken; very large text can be scrolled', async ({ browser }) => {
+test('after Away ended on a full device the message says that nothing new is taken; very large text can be scrolled', async ({ browser }) => {
   test.setTimeout(90_000);
   const d = await device(browser, 'message_break', { width: 320, height: 568, text: 200 }), { page } = d;
-  await start(page, 'Session 1'); await advance(page, 20); await fillTo(page, 30_000);
-  await page.evaluate(() => { startBreak(10); }); await settle(page);
+  await page.evaluate(() => { startAway('Lunch'); }); await settle(page); await advance(page, 20); await fillTo(page, 30_000);
+  await page.evaluate(() => { toggleAway(); }); await settle(page);
   await expect(message(page)).toContainText("1 change is saved here but not sent yet. New changes are not possible until there is room. Don't clear your browser data.");
   const box = await page.locator('#status-dock').boundingBox(), touch = await d.context.newCDPSession(page), x = box.x + box.width / 2;
   const finger = (type, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
@@ -106,7 +106,7 @@ test('after a break pressed on a full device the message says that nothing new i
   await finger('touchEnd'); await page.waitForTimeout(300);
   expect(await page.evaluate(() => { const dock = document.getElementById('status-dock').getBoundingClientRect(), button = document.querySelector('#time-ack-status button').getBoundingClientRect();
     return button.bottom <= dock.bottom + 1 && button.top >= dock.top; })).toBe(true);
-  await picture(page, 'break-320px-200pct');
+  await picture(page, 'away-ended-320px-200pct');
   await d.context.close();
 });
 
@@ -134,13 +134,46 @@ test('one early notice when little room is left; OK puts it away, also after a r
   await d.context.close();
 });
 
+for (const [width, height, text] of [[320, 568, 100], [320, 568, 200], [390, 844, 100], [390, 844, 200], [1280, 800, 100], [1280, 800, 200]]) {
+  test(`${width} px, ${text}% text: a refused action says why in words that can be read, alone, over a form, on the Focus screen and beside the lasting message`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const d = await device(browser, `refused_${width}_${text}`, { width, height, text }), { page } = d, name = where => `refused-${where}-${width}px-${text}pct`;
+    /** The short message is whole on the screen, at the reader's text size, and stays long enough to be read. */
+    const readable = async words => {
+      await expect(page.locator('#toast')).toContainText(words); await expect(page.locator('#toast')).toHaveClass(/show/);
+      await page.waitForTimeout(400);
+      expect(await page.evaluate(() => { const toast = document.getElementById('toast'), box = toast.getBoundingClientRect(), span = toast.querySelector('span');
+        return { inside: box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight + 1 && box.right <= innerWidth + 1, cut: span.scrollWidth > span.clientWidth + 1,
+          onTop: toast.contains(document.elementsFromPoint(box.left + box.width / 2, box.top + 12).find(() => true)) || getComputedStyle(toast).pointerEvents === 'none',
+          size: parseFloat(getComputedStyle(span).fontSize), sideways: document.documentElement.scrollWidth > innerWidth }; }))
+        .toEqual({ inside: true, cut: false, onTop: true, size: 13 * text / 100, sideways: false });
+    };
+    await start(page, 'Session 1'); await advance(page, 20); await stop(page); await advance(page, 5);
+    await page.evaluate(() => { enterFocusMode({ task: 'Focus session', workMinutes: 25 }); }); await settle(page); await fillTo(page, 30_000);
+    await page.evaluate(() => { startPomodoro(); });
+    await readable("a Focus session can't be saved. Nothing was changed. Start and Stop on My Day still work."); await picture(page, name('focus'));
+    await page.evaluate(() => confirmExitFocus()); await page.evaluate(() => localStorage.removeItem('zz-filler'));
+    await start(page, 'Session 2'); await advance(page, 10); await fillTo(page, 30_000);
+    await page.evaluate(() => { startBreak(10); });
+    await readable("Storage is full, so a break can't be saved. Your session is still running. Start and Stop still work."); await picture(page, name('break'));
+    await page.evaluate(() => { openEditEntry(entries.find(entry => entry.activity === 'Session 1').id); saveRetroEntry(); });
+    await readable("this edit can't be saved. What you typed is still here."); await picture(page, name('edit'));
+    await page.evaluate(() => closeModal('retro-overlay'));
+    await stop(page); await expect(message(page)).toContainText('1 change is saved here');
+    await page.evaluate(() => { startAway('Lunch'); });
+    await readable("Away can't be saved. Nothing was changed. Start and Stop still work."); await picture(page, name('waiting'));
+    await d.context.close();
+  });
+}
+
 /** A device on which only `free` characters are left before the app opens for the first time. */
-async function smallDevice(browser, uid, free, { build = null, entries = 1_000 } = {}) {
+async function smallDevice(browser, uid, free, { build = null, archive = 'works', entries = 1_000 } = {}) {
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
-  await context.addInitScript(([free, noIndexedDb]) => {
-    if (noIndexedDb) Object.defineProperty(window, 'indexedDB', { value: undefined });
+  await context.addInitScript(([free, archive]) => {
+    if (archive === 'missing') Object.defineProperty(window, 'indexedDB', { value: undefined });
+    if (archive === 'silent') indexedDB.open = () => ({}); // never answers
     if (location.protocol === 'http:' && !localStorage.getItem('zz-filler')) localStorage.setItem('zz-filler', 'f'.repeat(5 * 1024 * 1024 - 9 - free));
-  }, [free, !!build]);
+  }, [free, archive]);
   const who = { uid }, world = await lab.world(uid, shortEntries(entries)), page = await context.newPage();
   page.on('dialog', dialog => dialog.accept().catch(() => {}));
   await lab.prepare(context, world, who); lab.build = build;
@@ -148,24 +181,31 @@ async function smallDevice(browser, uid, free, { build = null, entries = 1_000 }
   if (build) { await lab.open(page, who); await settle(page); }
   return { who, world, page, uid, context };
 }
-for (const [name, build, free] of [['a new device whose history does not fit even once', null, 700_000], ['a device the previous version left stuck, in a browser without IndexedDB', PREVIOUS, 1_150_000]]) {
+for (const [name, build, free, archive] of [['a new device whose history does not fit even once', null, 700_000],
+  ['a device the previous version left stuck, in a browser without IndexedDB', PREVIOUS, 1_150_000, 'missing']]) {
   test(`${name}: says that storage is full, how many changes wait and what not to do, also after a reload`, async ({ browser }) => {
     test.setTimeout(150_000);
-    const d = await smallDevice(browser, `message_first_${build ? 'stuck' : 'new'}`, free, { build }), { page } = d;
-    expect(await page.evaluate(() => accountingHasRoom()), 'the record itself is small').toBe(true);
-    await expect(message(page)).toContainText('Storage on this device is full. Everything you logged here is sent. Time from your other devices may be missing.');
+    const d = await smallDevice(browser, `message_first_${archive || 'new'}`, free, { build, archive }), { page } = d;
+    expect(await page.evaluate(() => accountingCoordinator().recordRoom()), 'the record itself is small').toBeGreaterThan(100_000);
+    await expect(message(page)).toContainText('Storage on this device is full. Everything you logged here is sent. Time from your other devices may be missing.', { timeout: 15_000 });
     await start(page, 'Session 1');
-    await expect(message(page)).toContainText("Storage on this device is full. 1 change is saved here but not sent yet. Don't clear your browser data.");
+    await expect(message(page)).toContainText("Storage on this device is full. 1 change is saved here but not sent yet. Don't clear your browser data.", { timeout: 15_000 });
+    // The record looks as if it had room: a break is refused all the same, and Stop goes on.
+    expect(await page.evaluate(() => startBreak(10))).toBeFalsy(); await settle(page);
+    expect(await waiting(page)).toEqual({ stored: ['start-timer'], page: [] });
     await advance(page, 20); await stop(page);
     const both = async () => {
-      await expect(message(page)).toContainText("Storage on this device is full. 2 changes are saved here but not sent yet. Don't clear your browser data.");
+      await expect(message(page)).toContainText("Storage on this device is full. 2 changes are saved here but not sent yet. Don't clear your browser data.", { timeout: 15_000 });
       await expect(message(page).getByRole('button')).toHaveText(['Check now', 'Show']); // nothing to discard: it only waits
       expect(await wholeMessage(page)).toMatchObject({ inside: true, cut: false, button: true, sideways: false });
     };
     await both();
     await lab.open(page, d.who); await settle(page); await both();
-    await picture(page, `first-download-${build ? 'stuck' : 'new'}-320px`);
+    await picture(page, `first-download-${archive || 'new'}-320px`);
     await message(page).getByRole('button', { name: 'Check now' }).tap(); await settle(page); await both();
+    // Nothing runs and nothing but the download and two presses wait: Away is refused too.
+    expect(await page.evaluate(() => startAway('Lunch'))).toBe(false); await settle(page);
+    expect((await waiting(page)).stored).toEqual(['start-timer', 'stop-and-log']);
     await roomAgain(page);
     await expect(message(page)).toBeHidden();
     await expect.poll(async () => Object.values(await d.world.read(`rooms/uid_${d.uid}/entries`)).filter(entry => entry.activity === 'Session 1').length, { timeout: 20_000 }).toBe(1);
@@ -173,3 +213,15 @@ for (const [name, build, free] of [['a new device whose history does not fit eve
     await d.context.close();
   });
 }
+
+test('a new device whose history does not fit: a break before anything else is pressed is refused, and Start and Stop go on', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const d = await smallDevice(browser, 'message_first_break', 700_000), { page } = d;
+  await expect(message(page)).toContainText('Everything you logged here is sent.');
+  expect(await page.evaluate(() => startAway('Lunch'))).toBe(false);
+  await expect(page.locator('#toast')).toContainText("Storage is full, so Away can't be saved. Nothing was changed. Start and Stop still work.");
+  await settle(page); expect(await waiting(page)).toEqual({ stored: [], page: [] });
+  await start(page, 'Session 1'); await advance(page, 20); await stop(page);
+  expect(await waiting(page)).toEqual({ stored: ['start-timer', 'stop-and-log'], page: [] });
+  await d.context.close();
+});

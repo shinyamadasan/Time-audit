@@ -1187,6 +1187,8 @@ async function enterFocusMode(options = {}) {
   if ((running || breakActive) && timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId) {
     showToast('Take over the active timer before starting Focus'); return false;
   }
+  // TASK-120 round 2: on a full device the start would be refused; then this screen does not open as if Focus had begun.
+  if (accountingRoomRefusable('enter-focus') && !accountingHasRoom() && !await accountingMakesRoom('enter-focus')) return false;
   if (running || awayActive || breakActive) {
     const accepted = await stageAccountingChange('enter-focus', (draft, at) => {
       if (draft.awayActive) draftAwayEnd(draft, at);

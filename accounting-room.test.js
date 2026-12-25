@@ -242,3 +242,28 @@ test('a drain says when it ended full, for that account only, and no longer once
   l.fill(50_000); await c.drain();
   assert.equal(c.lastDrainFull(), false);
 });
+
+test('a change too large for a device whose record is small: still known as full after an offline try, and over once something is stored', async () => {
+  const l = lab({ free: 45_000, grow: 30_000 }), c = l.create();
+  assert.equal((await l.press(c, 1)).status, 'storage-full');
+  assert.ok(c.recordRoom() > 16_000); assert.deepEqual(c.stuckCaptures(), []); assert.equal(c.lastDrainFull(), true);
+  l.online = false; assert.notEqual((await c.drain()).status, 'storage-full'); // no answer: that says nothing about the room
+  assert.equal(c.lastDrainFull(), true);
+  l.online = true; l.fill(70_000); assert.equal((await l.create().drain()).status, 'drained'); // another tab stores it
+  assert.equal(c.lastDrainFull(), false);
+});
+
+test('room for a change is asked before it is kept: what can be freed is freed, nothing is captured or sent', async () => {
+  const l = lab({ free: 50_000 }), c = l.create();
+  await l.press(c, 1); const before = l.values.get(`${BASE}:${OWNER}`);
+  assert.equal(await c.makeRoom(16_000), true);
+  l.fill(21_000); assert.equal(await c.makeRoom(16_000), false); // the line is 20,000: only 1,000 are left
+  assert.equal(l.values.get(`${BASE}:${OWNER}`), before); assert.equal(l.waiting(), 0);
+  // Not decided yet: the same half as a waiting press would get. Then a spare copy.
+  const late = lab({ free: 12_000 }), d = late.create();
+  assert.equal(await d.makeRoom(5_000), true); assert.equal(late.values.get(ROOM_SLOT), '6000');
+  const spare = lab({ free: 50_000, release: l => { const had = l.values.has('spare'); l.values.delete('spare'); l.released += had; return had; } }), s = spare.create();
+  spare.values.set('spare', 's'.repeat(30_000)); spare.fill(21_000);
+  assert.equal(await s.makeRoom(16_000), true); assert.equal(spare.released, 1);
+  assert.equal(await lab({ free: 100, room: null }).create().makeRoom(16_000), true);
+});

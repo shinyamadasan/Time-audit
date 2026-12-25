@@ -1359,9 +1359,15 @@
       owner => relieveHistory(owner) > 0,
       () => settleKeptRoom()
     ];
-    // The account whose last drain on this page ended full. A first download too large for this device leaves a small record
-    // with room in it, so only the drain itself knows (TASK-120 round 2).
-    let fullOwner = null;
+    // The last drain on this page that ended full: { owner, generation }. A first download too large for this device leaves a
+    // small record with room in it, so only the drain itself knows (TASK-120 round 2). It is over once a drain finds nothing
+    // left to do, or anything was applied since, in any tab; a drain without a connection says nothing about the room.
+    let lastFull = null;
+    // Only a note about the last try: a record that cannot be read here must not hide why that try ended (null = unreadable).
+    const generationOf = owner => { try { return load(owner).generation; } catch { return null; } };
+    function lastDrainFull(owner = identity()?.owner) {
+      return !!owner && lastFull?.owner === owner && generationOf(owner) === lastFull.generation;
+    }
     function drainOnce(context) {
       return lock(context.owner, async () => {
         const steps = [...relief];
@@ -1373,12 +1379,27 @@
             result = { status: 'storage-full', reason: 'local-storage-full', retained: true, stuck: pruneStuck() };
           }
           const full = result.status === 'storage-full' || result.status === 'capture-unconfirmed' && result.quota === true;
-          if (full) fullOwner = context.owner; else if (fullOwner === context.owner) fullOwner = null;
+          if (full) lastFull = { owner: context.owner, generation: generationOf(context.owner) };
+          else if (result.status === 'drained' && lastFull?.owner === context.owner) lastFull = null;
           if (!full) return result;
           let freed = false;
           while (!freed && steps.length && attached(context)) freed = await steps.shift()(context.owner, context);
           if (!freed) return result;
         }
+      });
+    }
+    /** TASK-120 round 2: true when the record can grow by `chars`, after freeing what a drain would free. Keeps and sends nothing,
+     *  so a change can be refused before it is kept: once kept it waits, and nothing pressed after it could be taken. */
+    function makeRoom(chars) {
+      const context = clone(identity());
+      if (!room || !context) return Promise.resolve(true);
+      return lock(context.owner, async () => {
+        for (const step of relief) {
+          if (recordRoom() >= chars) return true;
+          if (!attached(context)) return false;
+          await step(context.owner, context);
+        }
+        return recordRoom() >= chars;
       });
     }
     function drainLocked(context) {
@@ -1631,10 +1652,10 @@
       // undefined = not classified in this page yet; null = M2 could not classify it; else the last outcome.
       verdictOf: id => verdicts.has(id) ? verdicts.get(id) : undefined,
       stuckCaptures: () => pruneStuck().map(clone),
-      /** TASK-120: the last drain of this account on this page ended because the device is full. */
-      lastDrainFull: (owner = identity()?.owner) => !!owner && fullOwner === owner,
       /** TASK-120: characters the record may still grow by before its next command waits (null = no line). */
-      recordRoom };
+      recordRoom, makeRoom,
+      /** TASK-120: the last drain of this account on this page ended because the device is full, and nothing was applied since. */
+      lastDrainFull };
   }
   root.AccountingCommand = { VERSION, PROTOCOL, BASE, INTAKE, ROOM, ROOM_SLOT, storageUse, DIGEST_V, clone, pathValue, pathAllowed, createCoordinator,
     ANCESTOR_DIGEST, isAncestorDigest, resolveDropped, ancestorSame: (a, b) => ancestorSameWith(root.TimeAckCore.same, a, b),

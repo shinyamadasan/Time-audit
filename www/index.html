@@ -3069,7 +3069,8 @@ const ACCOUNTING_COMMAND_ROOM = 16_000;
  *  app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back: none of it is lost, because the
  *  running session keeps its start and the rest is found again later. Waiting, it would only keep the person's Stop from being taken. */
 function accountingHasRoom(chars = ACCOUNTING_COMMAND_ROOM) {
-  try { const left = _accountingCoordinator?.recordRoom?.(); return left == null || left >= chars; } catch { return true; }
+  // A first download that does not fit leaves a small record that looks as if it had room: there only the last drain knows.
+  try { const left = _accountingCoordinator?.recordRoom?.(); return (left == null || left >= chars) && !_accountingCoordinator?.lastDrainFull?.(roomCode); } catch { return true; }
 }
 
 /** Facts are retained either way; a refused capability also holds new deliberate actions. */
@@ -4377,8 +4378,7 @@ function accountingFullState() {
   const coordinator = _accountingCoordinator;
   if (!coordinator || !roomCode) return null;
   try {
-    // A first download that does not fit leaves a small record with room in it: there only the last drain knows.
-    if (accountingHasRoom() && !coordinator.stuckCaptures().length && !coordinator.lastDrainFull(roomCode)) return null;
+    if (accountingHasRoom() && !coordinator.stuckCaptures().length) return null;
     const waiting = [...coordinator.snapshot(roomCode).queue.filter(operation => !accountingHeld(operation)),
       ...coordinator.captures(roomCode).map(item => item.captured).filter(operation => operation.phase !== 'provisional-observation')];
     const changes = list => new Set(list.filter(operation => operation.input.name !== 'hydrate-accounting').map(operation => operation.id)).size;
@@ -4421,6 +4421,61 @@ function dismissRoomNotice() {
   _roomNoticeAt = Date.now();
   try { localStorage.setItem(ROOM_NOTICE_KEY, String(_roomNoticeAt)); } catch { /* this page remembers it */ }
   renderTimeAckStatus();
+}
+
+// A change kept on a full device waits there, and behind anything but Start and Stop no later press is taken. So a new action the
+// person can simply do again later is refused BEFORE it is kept (TASK-120 round 2, DECISIONS #79 has the whole table). Never
+// refused: what ends or records time already spent (Stop, end of Focus, Break or Away, a log by hand, check-in, recovery).
+// The key is what timeAckBlocks() calls the action: [what cannot be saved, what stays as it was (none: the session that runs), what still works].
+const ACCOUNTING_FULL_WORDS = {
+  'Starting a break': ["a break can't be saved"], 'Starting Away': ["Away can't be saved"], 'Switching tasks': ["the switch can't be saved"],
+  'Starting Focus': ["a Focus session can't be saved", null, ' Start and Stop on My Day still work.'], // that screen has a Start of its own
+  'Starting a sprint': ["the sprint can't be saved"],
+  'Taking over': ["this device can't take over", 'The session is still running on the other device.'],
+  'Taking over Focus': ["this device can't take over", 'Focus is still running on the other device.'],
+  Undo: ["Undo can't be saved"], Editing: ["this edit can't be saved", 'What you typed is still here.'],
+  'Updating entries': ["the other entries can't be updated"], Deleting: ['nothing can be deleted'], 'Clearing entries': ['nothing can be deleted'],
+  'Renaming activities': ["the new name can't be saved"], 'Repairing entries': ["the repair can't be saved"]
+};
+const ACCOUNTING_ROOM_REFUSED = {
+  'start-break': 'Starting a break', 'start-away': 'Starting Away', 'switch-task': 'Switching tasks', 'switch-mid-block': 'Switching tasks',
+  'enter-focus': 'Starting Focus', 'focus-start': 'Starting Focus', 'start-sprint': 'Starting a sprint',
+  'takeover-timer': 'Taking over', 'focus-takeover': 'Taking over Focus', undo: 'Undo', 'retro-edit': 'Editing',
+  'retro-bulk-category': 'Updating entries', 'delete-entry': 'Deleting', 'clear-selected-entries': 'Clearing entries', 'activity-cleanup': 'Renaming activities',
+  repairDataDoctorMetadata: 'Repairing entries', repairDataDoctorDuplicates: 'Repairing entries', repairDataDoctorFlaggedEntries: 'Repairing entries'
+};
+/** False for everything that is kept whatever the room; also for an action that ends a running Away or Break with it. */
+function accountingRoomRefusable(name) {
+  return Object.hasOwn(ACCOUNTING_ROOM_REFUSED, name)
+    && !(['switch-task', 'start-away', 'enter-focus'].includes(name) && (awayActive || breakActive));
+}
+function accountingFullRefusalText(label, prefix = 'Storage is full') {
+  const [what, stays, works = ' Start and Stop still work.'] = ACCOUNTING_FULL_WORDS[label] || ["this can't be saved yet"];
+  const frame = { ...captureAccountingFrame(), ...ordinaryProvisionalState()?.frame };
+  const other = frame.focus ? 'Focus is still running.' : frame.awayActive ? 'Away is still on.' : frame.breakActive ? 'Your break is still running.' : '';
+  const now = stays || other || (frame.running ? 'Your session is still running.' : 'Nothing was changed.');
+  // A change that waited before the device became full, or was kept because it ended something, still stops new ones: say so.
+  const next = accountingFullState()?.blocked ? ' New changes are not possible until there is room.'
+    : other || frame.running && frame.timerOwnerDeviceId !== syncedDeviceId ? '' : works;
+  return `${prefix}, so ${what}. ${now}${next}`;
+}
+function showAccountingFullRefusal(label, prefix) {
+  showActionToast(accountingFullRefusalText(label, prefix),
+    label === 'Undo' && lastUndoAction ? [{ label: 'Undo', onClick: undoLastAction }] : [], null, 12_000);
+  document.querySelector('#toast span').className = 'toast-room'; // follows the reader's text size, as the lasting message does
+}
+/** Before a refusable change is kept: tries to free the room it needs. False = refused in words, nothing kept or changed. */
+async function accountingMakesRoom(name, chars = ACCOUNTING_COMMAND_ROOM) {
+  const pressed = ordinaryPressTarget();
+  let room = false;
+  try {
+    const coordinator = accountingCoordinator();
+    if (coordinator.lastDrainFull()) await coordinator.drain(); // perhaps there is room by now
+    room = await coordinator.makeRoom(chars) && accountingHasRoom(chars);
+  } catch (error) { console.warn('[accounting] no room could be made', error.message); }
+  if (!TimeAckCore.same(pressed, ordinaryPressTarget())) { showToast('Your session has just changed, so nothing was changed. Try again.'); return false; }
+  if (!room) showAccountingFullRefusal(ACCOUNTING_ROOM_REFUSED[name], accountingHasRoom() ? 'There is too little storage left' : 'Storage is full');
+  return room;
 }
 
 let _accountingStorageFullShownAt = 0;
@@ -4634,9 +4689,17 @@ function stageAccountingChange(name, reduce, options = {}) {
   const input = buildAccountingInput(name, before, after, { ...options, at });
   // TASK-065: immutable intent fields the coordinator's prepare needs (one-press Stop, "Log this time").
   if (options.inputExtra) Object.assign(input, cloneUndoValue(options.inputExtra));
-  const dependsOn = accountingCommandDependency(coordinator, roomCode);
-  try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured: options.onCaptured })); }
-  catch (error) { showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
+  const send = () => {
+    const dependsOn = accountingCommandDependency(coordinator, roomCode);
+    try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured: options.onCaptured })); }
+    catch (error) { showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
+  };
+  if (accountingRoomRefusable(name)) {
+    // One with many entries needs about one and a half times its own size in the record until it is settled (measured).
+    const chars = Math.max(ACCOUNTING_COMMAND_ROOM, Math.ceil(JSON.stringify(input).length * 1.5));
+    if (!accountingHasRoom(chars)) return accountingMakesRoom(name, chars).then(room => room && !timeAckBlocks('Changing time') && send());
+  }
+  return send();
 }
 
 // O1: presentation derives from immutable captures; confirmed globals/caches remain ACK-only.
@@ -5185,7 +5248,8 @@ function timeAckBlocks(label, waits = `${label} waits for your retained accounti
           || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed');
     } catch {}
     if (!readOnly) {
-      if (!retryUndo) showToast(waits);
+      if (accountingFullState()) showAccountingFullRefusal(label);
+      else if (!retryUndo) showToast(waits);
       else if (inFlight) showToast('Undo did not run: an earlier change is still being confirmed. Nothing was changed — try Undo again', true);
       else showToast('Undo is unavailable until your retained time is resolved. Nothing was changed');
       return true;
@@ -7633,7 +7697,7 @@ function setRetroEnergy(type, fromAI) {
 }
 
 async function saveRetroEntry() {
-  if (typeof timeAckBlocks === 'function' && timeAckBlocks('Saving')) return;
+  if (typeof timeAckBlocks === 'function' && timeAckBlocks(editingEntryId === null ? 'Saving' : 'Editing')) return;
   const activity = canonicalizeActivityInput(document.getElementById('retro-activity').value.trim());
   if (!activity) { showToast('Add an activity description'); return; }
   if (!retroEnergy) { showToast('Pick an energy type'); return; }
@@ -8004,12 +8068,13 @@ async function deleteEntry(id) {
 async function startSprint() {
   if (timeAckBlocks('Starting a sprint')) return false;
   if (running && timerOwnerDeviceId !== syncedDeviceId) { showToast('Take over this timer first'); return false; }
+  const field = document.getElementById('interval-input'), before = [settings.intervalMin, field.value];
   settings.intervalMin = 25;
-  document.getElementById('interval-input').value = 25;
+  field.value = 25;
   if (running) {
     if (!await stageAccountingChange('start-sprint', draft => {
       draft.intervalMin = 25; draft.totalSecs = 25 * 60; draft.remaining = draft.totalSecs;
-    }, { timer: true })) return false;
+    }, { timer: true })) { [settings.intervalMin, field.value] = before; return false; }
   } else { totalSecs = 25 * 60; remaining = totalSecs; }
   updateRing(); closeModal('log-overlay');
   if (!running) toggleTimer();
