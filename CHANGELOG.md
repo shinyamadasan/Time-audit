@@ -8333,3 +8333,19 @@ base: 1d6f153. Answers the should-fix of the approved recheck (REVIEW.md, 7559f2
 release token: unchanged (never shipped).
 files: planning-continuity-ui.js, www/ copy, tests/my-day-morning.spec.js, tests/task-completion.spec.js (one expectation: the new words and the code in data-reason), ci.yml (count, pins), records.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-121 · 2026-12-25 · The app opens without a network, also long after the last visit (built by Claude)
+base: 6ae42cb (live). Reasons: DECISIONS.md #83.
+  - `sw.js` 1.2.0: network first; if the page does not come (error, 5xx, or no answer in 4 s) the last complete set of app files opens. One cache per version, complete only with its info record. Off switch:
+    `OFFLINE_OPENING`. Off inside the Android app. Safety belt of 30 s for faults in the worker's own code.
+  - `index.html`: 3 s after a complete online start the page names the files it used. New section "Opening without a network".
+  - The font sheet no longer blocks the page (`media="print"`, switched to `all` when it has arrived).
+  - Sign-in screen without a network: "No internet connection. You need one to sign in."
+  - Nothing is added to local storage. Notifications and sounds are unchanged.
+release token: 20261225-task116 -> 20261225-task121. No file with a token changed except the page itself.
+files: sw.js, index.html, www/ copies, tests/offline-opening.spec.js, tests/offline-lab.mjs, offline-opening.test.js, package.json (the new test), personal-day-boundary-web-runtime.test.js (token), ci.yml (count, pins), records.
+unchanged: stored formats, sync, rules, Functions, restore order, heartbeat, display helpers, '__FORCE__'.
+for the later merge with the privacy release and TASK-120: both also change the token lines in index.html, PREVIOUS_RELEASES, WIDER_COUNT and the pins. The code itself stands in a section of its own. No message is added to
+  `#status-dock`; the new line is on the sign-in screen, which covers the dock.
+CLAUDE.md is not changed. Proposed wording for its line about sw.js: "`sw.js` — the only service worker (pings, sounds, and opening the app without a network; registered in the Service Worker section)".
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.

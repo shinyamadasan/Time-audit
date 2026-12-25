@@ -107,7 +107,7 @@ export async function device(lab, uid) {
     await page.goto(lab.url + suffix, { waitUntil: 'commit', timeout }).catch(e => { error = String(e.message).split('\n')[0]; });
     const commit = Date.now() - from; if (!error && count !== null) await usable(page, count, timeout).catch(() => { error = 'opened, but not usable'; });
     return { page, error, commit, ms: Date.now() - from }; };
-  d.close = async () => { await d.context.close(); rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }); };
+  d.close = async () => { await d.context.close(); try { rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }); } catch { /* Windows may still hold a file of the closed browser; it is a temporary folder */ } };
   await d.start();
   if (uid) { const page = await d.page(); await page.goto(lab.url); await signIn(page, uid); await usable(page); await page.close(); }
   return d;
@@ -125,7 +125,7 @@ export const stored = async (page, text = 'ChronaSense', timeout = 20000) => { c
   return false; };
 /** Another release: a new token on every governed file, and a mark in the page, in a versioned file and in one without a version. */
 export const release = name => (file, text) => { const mark = `\n/* release ${name} */\n;(globalThis.__release ||= {})[${JSON.stringify(file)}] = ${JSON.stringify(name)};\n`;
-  if (file === 'index.html') return text.replaceAll('20261225-task1', `${name}-task1`).replace('<title>ChronaSense</title>', `<title>ChronaSense</title><meta name="lab-release" content="${name}">`);
+  if (file === 'index.html') return text.replaceAll(/name="pdb-release" content="([^"]+)"/.exec(text)[1], `release-${name}`).replace('<title>ChronaSense</title>', `<title>ChronaSense</title><meta name="lab-release" content="${name}">`);
   return ['storage.js', 'life-feed-model.js', 'plan-authority.js'].includes(file) ? text + mark : text; };
 export const running = page => page.evaluate(() => ({ page: document.querySelector('meta[name="lab-release"]')?.content || 'first', files: globalThis.__release || {} }));
 /** Waits until nothing waits on this device any more (online), or has stopped changing (offline). */

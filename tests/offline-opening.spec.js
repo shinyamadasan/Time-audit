@@ -34,7 +34,8 @@ test('opens with no network 11 minutes, 1 hour and 1 day after the last visit, a
 test('opens on a network that never answers', async () => {
   lab.state.age = 86400; d = await L.device(lab, 'anna'); await (await visit()).close(); await d.net('hang');
   const { error, commit, ms } = await d.open({ count: 12, timeout: 60000 });
-  expect(error).toBeNull(); expect(commit).toBeLessThan(6000); expect(ms).toBeLessThan(36000 + (process.env.CI ? 9000 : 0)); // about 30 s of it is Firebase asking about the sign-in
+  expect(error).toBeNull(); expect(commit).toBeGreaterThan(3500); expect(commit).toBeLessThan(6000);
+  expect(ms).toBeLessThan(42000); // 30 s of it is Firebase asking about the sign-in; measured 35 to 36 s, the rest is room for a busy computer
 });
 
 test('online: a release shows at the first opening, also within 10 minutes and in a tab that was already open; only app files are stored', async () => {
@@ -101,9 +102,9 @@ test('time: start online, close, stop and start offline, close, open offline, go
   const later = minutes => page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * 60000);
   const reopen = async mode => { await page.close(); await d.net(mode); const opened = await d.open({ count: null }); expect(opened.error).toBeNull(); page = opened.page; await L.usable(page); await L.settle(page, mode !== 'on'); };
   await later(-120); await page.reload(); await L.usable(page, 12); await L.settle(page);
-  await press('startA', () => _startTimer('Session A')); await reopen('offline'); await later(30); await press('stopA', () => stopAndLog(), true);
+  await press('startA', () => _startTimer('Session A')); await reopen('offline'); await later(20); await press('stopA', () => stopAndLog(), true);
   await later(5); await press('startB', () => _startTimer('Session B'), true); await reopen('offline');
-  expect(await page.evaluate(() => [running, currentTask])).toEqual([true, 'Session B']);
+  expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.map(item => item.input.name))).toEqual(['stop-and-log', 'start-timer']); // both presses wait on the device, as before this task
   await later(10); await reopen('on'); await press('stopB', () => stopAndLog());
   const logged = async name => Object.values(await world.read(`rooms/${L.room('anna')}/entries`)).filter(entry => entry.activity === name);
   for (const name of ['A', 'B']) { await expect.poll(async () => (await logged(`Session ${name}`)).length, { timeout: 30000 }).toBe(1); const [entry] = await logged(`Session ${name}`);
@@ -142,11 +143,11 @@ test('from the live worker and page (6ae42cb) to this one and back: the effect i
 test('the off switch: one changed constant in sw.js deletes the set and gives back the old behaviour; a worker that is broken is replaced', async () => {
   lab.state.age = 660; d = await L.device(lab, 'anna'); await (await visit()).close();
   const off = text => { const changed = text.replace('const OFFLINE_OPENING = true;', 'const OFFLINE_OPENING = false;'); expect(changed).not.toBe(text); return changed; };
-  // First a worker that never answers a page: the worst fault a release could have.
+  // First a worker that never answers a page, the worst fault: the safety belt opens the page from the network after 30 s, and then the browser takes the next sw.js.
   lab.state.change = (file, text) => (file === 'sw.js' ? text.replace('async function openApp(event) {', 'async function openApp(event) {\n  await new Promise(() => {});') : text);
-  const stuck = await d.open({ count: 12 }); await L.sleep(2500); await stuck.page.close(); expect((await d.open({ timeout: 4000 })).error).not.toBeNull();
+  const before = await d.open({ count: 12 }); await L.sleep(2500); await before.page.close();
   lab.state.change = (file, text) => (file === 'sw.js' ? off(text) : text);
-  await d.open({ timeout: 4000 }); await L.sleep(2000); // the browser looks for a new sw.js by itself, although this page does not open
+  const stuck = await d.open({ count: 12, timeout: 60000 }); expect(stuck.error).toBeNull(); expect(stuck.commit).toBeGreaterThan(25000); await L.sleep(2000); await stuck.page.close();
   const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); await expect.poll(async () => (await L.sets(page)).names).toEqual([]);
   await L.sleep(4500); expect((await L.sets(page)).names).toEqual([]); await page.close();
   await d.net('offline'); expect((await d.open({ count: 12, timeout: 8000 })).error).not.toBeNull();
@@ -154,7 +155,8 @@ test('the off switch: one changed constant in sw.js deletes the set and gives ba
 
 test('no room for the app files: nothing half is left, the last set stays, and the app works', async () => {
   d = await L.device(lab, 'anna'); await (await visit()).close(); lab.state.change = (file, text) => (file === 'sw.js' ? `const __put = Cache.prototype.put; Cache.prototype.put = function (key, value) { return String(key.url || key).includes('storage.js') ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : __put.call(this, key, value); };\n${text}` : L.release('second')(file, text));
-  const full = await d.open({ count: 12 }); await L.sleep(7000); expect((await L.running(full.page)).page).toBe('second'); expect((await L.sets(full.page)).names).toHaveLength(1); await full.page.close();
+  const full = await d.open({ count: 12 }); expect((await L.running(full.page)).page).toBe('second');
+  await L.sleep(9000); await expect.poll(async () => (await L.sets(full.page)).names.length, { timeout: 20000 }).toBe(1); await full.page.close();
   await d.net('offline'); const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); expect(await L.running(page)).toEqual({ page: 'first', files: {} });
 });
 

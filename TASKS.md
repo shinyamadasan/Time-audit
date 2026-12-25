@@ -6323,7 +6323,7 @@ constraints: red zone (accounting record, never lose time). No entry, rules or s
   adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.
 
 ### TASK-121 - The app opens without a network, also long after the last visit
-status: todo
+status: review
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-121 (bug found in TASK-115's measurement, reproduced 2026-12-24; bug fixes are allowed in the freeze; held for merge approval)
 priority: P2

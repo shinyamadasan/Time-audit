@@ -129,6 +129,15 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 
 ---
 
+## 12.1 Opening without a network (TASK-121)
+
+- [ ] Open the app online, wait 10 seconds, close it. Airplane mode → open it: the app opens with your entries and the running timer
+- [ ] Stop and start a timer there, close the app, switch the network on, open it → every session is there once, with the right times
+- [ ] After a release: a normal reload shows the new version
+- [ ] Signed out and in airplane mode → the sign-in screen says "No internet connection. You need one to sign in."; back online the line goes away
+
+---
+
 ## 12a. My Day in the morning (TASK-116)
 
 - [ ] Empty day: "+ Add a task for today" is on the first screen → type, Add → "Added to today · <name>", and the button is ready for the next one

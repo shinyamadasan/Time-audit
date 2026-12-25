@@ -2240,3 +2240,34 @@ Number 71 belongs to TASK-102.
 - `accounting-command.js` got a new release token. With the old file from a browser cache the page would call a function that is not there, and logging would pause.
 
 **Alternatives rejected.** Remembering the parsed record (a caller could change it, and it is large); a changed-counter in storage (every writer, also an old app version in another tab, would have to keep it); skipping hidden tabs at sign-in (another account's text could stay behind).
+
+## 83. The app opens from one stored set when the network does not answer (TASK-121, December 25, 2026)
+
+(#79 is taken by TASK-120, #81 and #82 by the privacy release.)
+
+**Context.** An offline copy was removed on July 8 (bdb479c). That worker kept every answer of every request in one cache, one file at a time, so a person could get an old or mixed version. Since then the app
+opened without a network only while the browser's own copy was fresh: GitHub Pages allows 10 minutes. A person in the metro could not press Start or Stop.
+
+**Decision.** The copy returns with other rules, all in `sw.js`:
+- **Network first.** The stored set opens only when the page request fails, the server answers 5xx, or nothing arrives in 4 seconds. Online the server's answer goes straight to the page; nothing in the worker is waited for.
+- **The page is always checked with the server** (`no-cache`, normally a 304). Without that the browser hands out a page of the last 10 minutes with no network at all, also one of a release whose files never
+  finished downloading. So a release shows at the first opening. Cost: one small request when the app is opened again within 10 minutes.
+- **One set is one cache, written after a complete start.** The page names its files 3 s after `load`; the worker stores them, the page last but one, and an info record last. Without the record a set does not count. If a file
+  fails, or the page on the server changed meanwhile, everything of that attempt is deleted and the old set stays.
+- **No mix.** A page from the set gets its files only from that set; a file that is not in it fails instead of coming from the network. A page from the network gets nothing from the set. Files with a version come from the
+  browser's cache, the 19 without one are checked with the server. A tab opened earlier never replaces the set of a later one.
+- **Only app files.** Scripts, styles and fonts of the app's own folder, and files of other sites only if the page itself names them in a tag (the Firebase scripts, the font sheet). Data and sign-in requests are never looked at.
+- **A slow line does not stay on an old version.** If the answer came, but too late, the next opening waits up to 20 seconds, once.
+- **It can always be removed.** `OFFLINE_OPENING = false` deletes every set. If the worker's own code fails or hangs, a safety belt gives the page to the plain network after 30 seconds, and the browser then takes the next `sw.js`.
+- **Off in the Android app** (`https://localhost`): its files are bundled.
+- **Storage.** 4.3 million bytes (129 items), for a moment twice that while a new set is stored. It is in Cache Storage, not in the 5 MB local storage that holds the person's data. Files are read with CORS, so they count with
+  their real size (browsers count an unreadable copy of another site's file as several MB). With less than 50 MB free for the site, or when a write is refused, nothing is stored and the last set stays.
+
+**Known limits.**
+- After a release the first start must be complete (about 5 seconds) before the new version opens offline. Until then the previous one opens.
+- On a network that never answers the app needs about 35 seconds: 4 here, 30 in Firebase, which asks about the sign-in.
+- If the browser stops the worker in the middle of an opening from the set, the remaining files come from the network. It keeps a worker alive while it answers requests, so this was not seen.
+- Rolling `sw.js` back to 6ae42cb removes the effect, but leaves the stored files (4.3 MB) unused on the device. The off switch deletes them.
+
+**Alternatives rejected.** A list of files with checksums inside `sw.js` (a generated step in every release, and every merge conflicts there); storing files as they pass (the July fault); answering from the set first and
+updating behind it (an old version while online); trusting `navigator.onLine` (it is true on networks that never answer).

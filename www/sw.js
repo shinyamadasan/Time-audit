@@ -13,6 +13,7 @@ const APP_FILES_ON = OFFLINE_OPENING && self.location?.origin !== 'https://local
 const SET_PREFIX = 'chrona-app-files-'; // one cache = one version of the app
 const WAIT_MS = 4000;           // no answer for this long: open the stored set
 const PATIENT_WAIT_MS = 20000;  // once, after an answer that did come but too late: a slow line must not stay on an old version
+const BELT_MS = 30000;          // longer than any wait in openApp()
 const STORE_LIMIT_MS = 120000;
 const ROOM_TO_LEAVE = 50 * 1024 * 1024; // with less than this free for the site, no app files are stored
 
@@ -165,12 +166,13 @@ async function openApp(event) {
   const first = await Promise.race([answered, set.then(found => found
     ? new Promise(done => { timer = setTimeout(() => { tooLate = true; done(null); }, found.info.patient ? PATIENT_WAIT_MS : WAIT_MS); })
     : network)]);
+  if (first) { // online: the answer of the server goes straight to the page and waits for nothing here
+    event.waitUntil(set.then(found => { clearTimeout(timer); return found && setPatient(found, false); }));
+    return first;
+  }
   const found = await set;
   clearTimeout(timer);
-  if (first || !found) {
-    if (found?.info.patient) event.waitUntil(setPatient(found, false));
-    return first || network;
-  }
+  if (!found) return network;
   event.waitUntil((async () => {
     await setPatient(found, false);
     if (!tooLate) return;
@@ -180,6 +182,15 @@ async function openApp(event) {
   if (openedFromSet.size >= 20) openedFromSet.delete(openedFromSet.keys().next().value);
   openedFromSet.set(event.resultingClientId, { cache: found.cache, urls: new Set(found.info.urls) });
   return found.page;
+}
+
+/** Safety belt: if openApp() fails or never ends, the page comes from the network as if it were not there. The browser replaces a faulty
+ *  sw.js only after a page has opened, so a page that never opens would keep the faulty file. */
+async function openAppSafely(event) {
+  let timer;
+  const plain = () => fetch(event.request), opened = openApp(event);
+  const belt = new Promise(done => { timer = setTimeout(done, BELT_MS); }).then(() => Promise.any([opened, plain()]));
+  return Promise.race([opened, belt]).catch(plain).finally(() => clearTimeout(timer));
 }
 
 /** The answer for a file of a page that was opened from a set, or null when it is not an app file. Never a newer file from the network: that would be a mix. */
@@ -203,9 +214,9 @@ async function writeSet({ html, urls, openedAt }) {
   if (current && openedAt < current.info.openedAt && current.info.openedAt <= Date.now()) return;
   const wanted = [...new Set(urls)].filter(url => isOwnFile(url) || (!url.startsWith(scope) && html.includes(`"${url}"`))).sort();
   const page = html.replace('<html ', '<html data-app-files="stored" ');
-  const deadline = AbortSignal.timeout(STORE_LIMIT_MS);
+  const stop = new AbortController(), limit = setTimeout(() => stop.abort(), STORE_LIMIT_MS);
   // A file with a version in its address is the one this page has just used, so it comes from the browser's cache. A file without one is checked with the server.
-  const get = (url, cache) => fetch(url, { cache, signal: deadline });
+  const get = (url, cache) => fetch(url, { cache, signal: stop.signal });
   const versioned = url => !url.startsWith(scope) || url.includes('?v=');
   if (current && sameItems(wanted, current.info.wanted) && await current.page.text() === page) {
     const same = await Promise.all(wanted.filter(url => !versioned(url)).map(async url => {
@@ -220,7 +231,7 @@ async function writeSet({ html, urls, openedAt }) {
   await dropSets(current?.name); // what an interrupted download left behind
   const name = SET_PREFIX + Date.now(), cache = await caches.open(name), stored = [];
   try {
-    await Promise.all(wanted.map(async url => {
+    const files = wanted.map(async url => {
       try {
         const answer = await get(url, versioned(url) ? 'force-cache' : 'no-cache');
         if (!answer.ok || /text\/html/.test(answer.headers.get('content-type'))) throw Error(`${answer.status} ${url}`);
@@ -230,7 +241,8 @@ async function writeSet({ html, urls, openedAt }) {
         // The font sheet of another site is not needed to open the app; everything else is.
         if (error?.name === 'QuotaExceededError' || url.startsWith(scope) || new URL(url).pathname.endsWith('.js')) throw error;
       }
-    }));
+    });
+    await Promise.all(files).catch(async error => { stop.abort(); await Promise.allSettled(files); throw error; }); // nothing is still writing when the half set is deleted
     // Still the same page on the server: no release came in while the files were fetched, so they belong together.
     if (await (await get(scope, 'no-cache')).text() !== html) throw Error('a release came in between');
     await cache.put(scope, new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8' } }));
@@ -238,6 +250,8 @@ async function writeSet({ html, urls, openedAt }) {
   } catch (error) {
     await caches.delete(name);
     throw error;
+  } finally {
+    clearTimeout(limit);
   }
   await dropSets(name);
 }
@@ -246,7 +260,7 @@ async function writeSet({ html, urls, openedAt }) {
 self.addEventListener('fetch', event => {
   if (APP_FILES_ON) {
     if (event.request.mode === 'navigate') {
-      if (event.request.method === 'GET' && isAppPage(event.request.url)) event.respondWith(openApp(event));
+      if (event.request.method === 'GET' && isAppPage(event.request.url)) event.respondWith(openAppSafely(event));
       return;
     }
     const file = fileOfSet(event);
