@@ -8288,3 +8288,24 @@ from the TASK-118 review (N2, N3, p-server.txt): four more cases, no app change 
   (functions/src/partner-plan-update.js, the real code) runs. The partner does not get the full list again and the saved choice stays OFF, also after a restart and with every device closed.
 main 7cea182 (TASK-122: tests and records) merged in, without conflicts.
 token: 20261225-settings-sync; 20261224-tabs-streak is on the retired list. Rules unchanged. Count: 905 mandatory, 1,512 wider (1,497 + 15).
+
+## TASK-123, round 2 · 2026-12-25 · Fixes after the review (built by Claude, another account than round 1)
+base: e5baa83 (review: CHANGES REQUIRED). Decision 82, points 3 and 5 to 7 and the known limits are rewritten.
+must-fix 1, a press never moves another setting back:
+  - index.html: presets, budgets and the avatar are no longer sent at once. As on main, they go with the device's next settings change.
+  - Sleep times of the set-up window: sent alone, on top of the server's newest copy (`pushSettings(keys)`, `_pressed`). On main they were sent with the old save time and other devices ignored them.
+  - Day templates: a press no longer moves the save time of all settings. In round 1 it did, and a held-up device then sent its whole old copy. Found here, not in the review.
+  - The Settings form and the sharing switch still send the whole copy, as on main (limit 2).
+must-fix 2, the sharing choice has the server's time (`_partnerShareChoice: {on, at, over}`): `.info/serverTimeOffset`, last value kept per device. ON holds only over the OFFs it knew, or when it is
+  more than a minute later. An OFF before the first value is known is later than any ON. A choice made here that does not hold is said, with buttons, until it is answered.
+should-fix 3: tests for the wait for the server, the publish after "live", and the other lines the review's mutants showed.
+should-fix 4: blocks that only the older schedule had stay in the account's storage (`ta3-settings-notice`) until "Add back" or "Dismiss". Three are named, "and N more". No "undefined".
+should-fix 5: after a refusal nothing is sent until the stated time, a new change here or a new connection. A waiting turn of one account no longer holds up the next account.
+should-fix 6: Decision 82, limit 1 corrected; the nits that are not fixed are limits 6 to 8 or below.
+also found and fixed: a settings change and a day template saved in the same moment, while another device had just changed something. Firebase forgot the settings write: it stayed on this device, nothing was
+  sent again and nothing was said. Not on main. Template writes now wait for a settings write under way.
+not changed, older than this task: OFF pressed offline in one of two tabs that is then closed is lost when the other tab saves; a silent loss of connection with a publish under way gives the partner the list back
+  for some 20 to 45 ms; deleting the last day template before the server was heard brings it back; a direct change of account stops with a page error in `startSync` (`deviceRef`); the partner code "ABC.12" throws.
+changed tests: entry-validation.test.js, the stand-in browser got `clearTimeout`. settings-sync.test.js and .spec.js: the budget case expects the behaviour of main again. Nothing weakened.
+files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js, settings-sync.test.js, entry-validation.test.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, TASKS.md.
+token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,525 wider (1,512 + 13).

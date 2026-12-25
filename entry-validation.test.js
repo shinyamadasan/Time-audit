@@ -73,7 +73,7 @@ function harness() {
     COMMON_LOG_OPTIONS: [], getViewingDateKey: () => '2026-10-24',
     learnWastePattern: noop, resetRetroBar: noop, checkBudget: noop, showToast: noop,
     breakStateOwnerRoom: () => context.roomCode, timerStateOwnerRoom: () => context.roomCode,
-    breakStateOwnedByCurrentAccount: () => true, clearInterval: noop, setInterval: () => 1,
+    breakStateOwnedByCurrentAccount: () => true, clearInterval: noop, setInterval: () => 1, clearTimeout: noop, _settingsRetry: null,
     updateRing: noop, doPing: noop, syncTimerState: noop, syncBreakState: noop,
     breakTicker: null, ticker: null, currentTask: 'Synthetic task', lastTaskForRepeat: '',
     releaseBreakStateOwnership: noop, playAlert: noop, syncedDeviceId: 'fixture-device',

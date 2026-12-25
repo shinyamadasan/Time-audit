@@ -7,10 +7,14 @@ import vm from 'node:vm';
 
 const storage = readFileSync(new URL('./storage.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const part = (from, to) => { const start = storage.indexOf(from), end = storage.indexOf(to, start); assert.ok(start >= 0 && end > start, from); return storage.slice(start, end); };
-const M = vm.runInNewContext(`${part('function normalizeTemplates(', 'function ensureTemplateSyncStamp(')}
+const M = vm.runInNewContext(`let clock = 0, _planningSync = null; const Date = { now: () => clock }, localStorage = { getItem: () => null, setItem() {} }, keepSettingsNotice = () => {};
+${part('function normalizeTemplates(', 'function ensureTemplateSyncStamp(')}
 const DEFAULT_PRESETS = [{label: 'Email / Slack', energy: 'shallow'}, {label: 'Deep work', energy: 'deep'}]; let settings = {};
 ${part('const NAMED_SETTINGS', '/** Compares with the server')}
-({ fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText })`);
+${part("/** The server's time, or null", 'function syncTemplates(')}
+/** A press of the switch at \`at\` (this device's clock). offset: the server's time minus that clock, null: never heard. */
+const press = (copy, on, at, offset, live) => { settings = copy; clock = at; _serverTimeOffset = offset; _planningSync = { heard: new Set(live ? ['live'] : []) }; return newSharingChoice(on); };
+({ press, arrived: arrivedSharingChoice, fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText })`);
 
 const plain = value => JSON.parse(JSON.stringify(value));
 /** What the database keeps: no empty objects, no nulls, sorted keys. It refuses what the Firebase SDK refuses. */
@@ -27,7 +31,7 @@ function stored(value) {
 const wire = source => plain(stored(plain(M.toWire(source))));
 const merge = (local, raw) => plain(M.merge(local, raw));
 const BAD = { activityColors: { 'Email / admin': '#1' } };
-const note = (on, at) => ({ partnerShareDailyTasks: on, _partnerShareChoice: { on, at } });
+const note = (on, at, ...over) => ({ partnerShareDailyTasks: on, _partnerShareChoice: { on, at, over } });
 
 test('names the database refuses, and names that would not come back, travel as text and return unchanged', () => {
   const names = ['', '.', '#', '$', '/', '[', ']', 'a.b', 'Email / admin', '\u0000', '\t', '\n', '\u001f', '\u007f', '.sv', '.value', '.priority', '__proto__', '\ud800', 'x\udfff', 'x'.repeat(129), '日'.repeat(400),
@@ -54,19 +58,25 @@ test('sharing: ON only if it was certainly chosen after the last OFF, whichever 
     [{ partnerShareDailyTasks: false }, { partnerShareDailyTasks: true }, false, 'both from before the fix'],
     [{ partnerShareDailyTasks: true }, { partnerShareDailyTasks: false }, false, 'the same, the other way'],
     [{}, { partnerShareDailyTasks: true }, true, 'never chosen here'],
-    [note(true, 9000), note(false, 8000), true, 'ON after OFF'],
+    [note(true, 9000, 8000), note(false, 8000), true, 'ON over this very OFF'],
+    [note(true, 0, 8000), note(false, 8000), true, 'the same, pressed without a connection'],
+    [note(true, 90000), note(false, 8000), true, 'ON clearly later than the OFF'],
+    [note(true, 9000), note(false, 8000), false, 'ON a second later, and it did not know the OFF: the clocks do not agree to the second'],
+    [note(true, 0, 7000), note(false, 8000), false, 'pressed without a connection, and it knew only an older OFF'],
     [note(false, 9000), note(true, 8000), false, 'OFF after ON'],
     [note(true, 8000), note(false, 8000), false, 'the same moment'],
-    [note(true, 9000), { partnerShareDailyTasks: false }, true, 'ON after everything in a copy with an old OFF'],
+    [note(true, 90000), { partnerShareDailyTasks: false }, true, 'ON after everything in a copy with an old OFF'],
     [note(true, 900), { partnerShareDailyTasks: false }, false, 'an OFF by an older version, perhaps later'],
     [note(false, 900), { partnerShareDailyTasks: true, _partnerShareChoice: { on: false, at: 900 } }, false, 'an ON by an older version has no time'],
     [note(true, 900), { partnerShareDailyTasks: false, _partnerShareChoice: { on: true, at: 900 } }, false, 'an OFF by an older version over a noted ON'],
+    [note(true, 90000), { partnerShareDailyTasks: false, _partnerShareChoice: { on: true, at: 90000 } }, false, 'the same, on a device whose clock is behind'],
   ];
   for (const [here, there, want, why] of cases) for (const [localAt, remoteAt] of [[1000, 2000], [2000, 1000], [2000, 2000]]) for (const [a, b] of [[here, there], [there, here]]) {
     const result = merge({ ...a, _savedAt: localAt }, wire({ ...b, _savedAt: remoteAt }));
     assert.equal(result.settings.partnerShareDailyTasks, want, `${why}, ${localAt}/${remoteAt}`);
     if (b.partnerShareDailyTasks !== want) { assert.ok(result.send, why); assert.ok(result.settings._savedAt > remoteAt || localAt > remoteAt, 'an older version takes it over too'); }
   }
+  assert.equal(merge({ ...note(true, 9e5), _savedAt: 1 }, { partnerShareDailyTasks: false, _savedAt: 2e6 }).settings.partnerShareDailyTasks, false); // an older version's OFF is as late as its copy
   assert.equal('partnerShareDailyTasks' in merge({ _savedAt: 1 }, { _savedAt: 2 }).settings, false);
 });
 
@@ -109,9 +119,8 @@ test('day templates: the newest list; blocks that only the other had are reporte
   assert.equal(merge({ templates: [], _templatesSavedAt: 9 }, { templates: list('a'), _templatesSavedAt: 2 }).settings.templates.length, 1);
 });
 
-test('removing the last budget arrives; nothing on the server, or only templates, counts as missing', () => {
-  assert.deepEqual(merge({ budgets: { deep: 5 }, _savedAt: 1 }, wire({ budgets: {}, _savedAt: 2 })).settings.budgets, {});
-  assert.deepEqual(merge({ budgets: { deep: 5 }, _savedAt: 1 }, { _savedAt: 2 }).settings.budgets, { deep: 5 }); // an older version may not know budgets
+test('a budget that waits here is not wiped by a copy without budgets; nothing on the server, or only templates, counts as missing', () => {
+  for (const copy of [{ _savedAt: 2 }, wire({ budgets: {}, _savedAt: 2 })]) assert.deepEqual(merge({ budgets: { deep: 5 }, _savedAt: 1 }, copy).settings.budgets, { deep: 5 });
   assert.deepEqual([null, {}, { templates: [], _templatesSavedAt: 1, _savedAt: 1 }, { deepGoal: 1 }].map(M.missing), [true, true, true, false]);
 });
 
@@ -121,6 +130,95 @@ test('colours: the names of both copies stay, in both directions, and the newest
   assert.deepEqual(merge(older, wire(newer)).settings.activityColors, all);
   assert.deepEqual(merge(newer, wire(older)).settings.activityColors, all);
 });
+
+test('settings pressed on their own go on top of a newer copy; a later change elsewhere wins; what is about this device stays here', () => {
+  const mine = { deepGoal: 1, timezone: 'Asia/Manila', sleepTime: '21:15', _savedAt: 10, _pressed: { at: 30, keys: ['sleepTime'] } }, server = { deepGoal: 2, timezone: 'Asia/Tokyo', sleepTime: '23:00', _savedAt: 20 };
+  const top = merge(mine, server), sent = wire(top.settings);
+  assert.deepEqual([top.send, sent.deepGoal, sent.timezone, sent.sleepTime, sent._savedAt, '_pressed' in sent], [true, 2, 'Asia/Tokyo', '21:15', 30, false]);
+  const echo = merge(top.settings, sent);
+  assert.deepEqual([echo.send, '_pressed' in echo.settings, echo.settings.sleepTime], [false, false, '21:15']);
+  const late = merge(mine, { ...server, _savedAt: 40 });
+  assert.deepEqual([late.send, late.settings.sleepTime, '_pressed' in late.settings], [false, '23:00', false]);
+  assert.deepEqual(wire(merge(mine, { ...server, _savedAt: 10 }).settings)._savedAt, 30); // equal copies: the press is still news
+  assert.equal('_pressed' in M.fromWire({ _pressed: { at: 1, keys: ['x'] } }), false); // sent along by an older version after a rollback
+  assert.equal('here' in wire({ partnerShareDailyTasks: true, _partnerShareChoice: { on: true, at: 1, here: true } })._partnerShareChoice, false);
+});
+
+test('the note of a press: server time, later than what is known, no time for an ON without a connection', () => {
+  const HOUR = 3600e3, known = note(false, 500, 100);
+  assert.deepEqual(plain(M.press({}, true, 2 * HOUR, -HOUR, true)), { on: true, here: true, at: HOUR, over: [] });
+  assert.deepEqual(plain(M.press(known, true, 2 * HOUR, -HOUR, false)), { on: true, here: true, at: 0, over: [100, 500] });
+  assert.deepEqual(plain(M.press(note(true, 9000, 500), false, 1000, 0, false)), { on: false, here: true, at: 9001, over: [500] }); // the clock was set back
+  assert.ok(M.press({}, false, 1000, null, false).at > 8e15); // before the server's time was ever heard: later than any ON
+  // An OFF from offline gets the time of its arrival, unless it was right to the minute.
+  const mine = { on: false, at: 1000, here: true, over: [] }, taken = { on: false, at: 1000, over: [7] };
+  assert.deepEqual(plain(M.arrived(mine, taken, HOUR)), { on: false, here: true, at: HOUR, over: [7, 1000] });
+  for (const [before, after, now] of [[mine, taken, 2000], [taken, taken, HOUR], [mine, mine, HOUR], [mine, { on: true, at: 9 }, HOUR], [mine, taken, null]]) assert.equal(M.arrived(before, after, now), after);
+  assert.equal(merge({ ...note(false, 1000), _partnerShareChoice: mine, _savedAt: 1 }, wire({ ...note(true, 90000), _savedAt: 2 })).lost, 'off');
+  assert.equal(merge({ ...note(true, 0), _partnerShareChoice: { on: true, at: 0, here: true }, _savedAt: 1 }, wire({ ...note(false, 5), _savedAt: 2 })).lost, 'on');
+});
+
+test('a send that runs again after a change of account writes nothing into the first account', async () => {
+  const run = vm.runInNewContext(`${part('function normalizeTemplates(', 'function ensureTemplateSyncStamp(')} const DEFAULT_PRESETS = []; let settings = { deepGoal: 1, _savedAt: 5 }, asked, answer;
+${part('const NAMED_SETTINGS', '/** Compares with the server')} ${part('/** Writes the settings to the joined room', '/** Says it, and tries again')}
+const room = { child: () => ({ transaction: change => { asked = change; return new Promise(resolve => { answer = resolve; }); } }) }; let owned = room; const ownedRoomRef = () => owned;
+const result = sendSettings(); ({ result, first: asked({ deepGoal: 9, _savedAt: 1 }), again: (owned = {}, settings = { deepGoal: 77, _savedAt: 9 }, asked({ deepGoal: 9, _savedAt: 1 })), done: answer(), after: settings })`);
+  assert.equal(run.first.deepGoal, 1);
+  assert.equal(run.again, undefined);
+  assert.equal(await run.result, false);
+  assert.equal('_joined' in run.after, false);
+});
+
+// The rule of the switch, checked against real time: 2 to 4 devices, each with its own clock, offline, sends that are cut off.
+for (const [label, skew, moves, old] of [['right clocks', 0], ['clocks off by up to an hour', 3600], ['clocks off by up to 2 years', 63e6], ['the same, and moved while offline', 63e6, true], ['beside the version before', 0, false, true], ['beside the version before, clocks off by up to 2 years', 63e6, false, true]]) {
+  test(`random presses of the sharing switch, ${label}: an OFF the server accepted holds, an OFF never goes without a message, ON can be set`, () => {
+    let seed = 7, dropped = 0, checked = 0;
+    const random = n => { seed = (seed * 48271 + 1) % 2147483647; return Math.floor(seed / 2147483648 * n); }, clock = () => skew ? (random(2 * skew) - skew) * 1000 : 0;
+    for (let run = 0; run < 700; run++) {
+      let real = 1e12, count = 0, server = wire({ ...note(true, real - 1e6), _savedAt: real - 1e6 }), last = null;
+      const accepted = new Set(), pressed = new Map(); // the time in the note -> which press
+      const store = copy => { server = plain(copy); const id = pressed.get(server._partnerShareChoice?.at); if (server.partnerShareDailyTasks === false && id) accepted.add(id); };
+      const devices = Array.from({ length: 2 + random(3) }, (_, i) => { const off = clock(), fresh = random(10) === 0; // fresh: opened for the first time without a connection
+        return { old: old && i > 0 && random(2) === 1, off, offset: fresh ? null : random(4000) - 2000 - off, online: !fresh, told: new Set(), s: { ...plain(server), _joined: true } }; });
+      const hear = d => {
+        if (!d.online) return;
+        if (d.old) { if (server._savedAt > d.s._savedAt) d.s = { ...d.s, ...plain(server) }; else if (d.s._savedAt > server._savedAt) store(d.s); return; }
+        const heard = merge(d.s, server), had = d.s._partnerShareChoice, now = real + d.off + d.offset, got = plain(M.arrived(had, heard.settings._partnerShareChoice, now));
+        if (heard.lost) d.told.add(d.press);
+        if (heard.changed) d.s = heard.settings;
+        if (got.at !== heard.settings._partnerShareChoice.at) pressed.set(got.at, pressed.get(had.at));
+        d.s._partnerShareChoice = got;
+        if (heard.send || got.here) { const send = merge(d.s, server); if (send.send) store(wire(send.settings)); }
+      };
+      const settle = () => { for (let round = 0; round < 4; round++) devices.forEach(hear); };
+      const press = (d, on, cut) => {
+        last = { on, d, id: ++count }; d.press = count;
+        if (!d.old) { d.s._partnerShareChoice = plain(M.press(d.s, on, real + d.off, d.offset, d.online)); pressed.set(d.s._partnerShareChoice.at, count); }
+        d.s.partnerShareDailyTasks = on; d.s._savedAt = Math.max(real + d.off, d.old ? 0 : d.s._savedAt + 1);
+        if (d.online && !cut) { if (d.old) store(d.s); else { const send = merge(d.s, server); if (send.send) store(wire(send.settings)); hear(d); } }
+      };
+      for (let step = 0; step < 16; step++) {
+        real += 1000 + random(random(3) ? 600e3 : 20e3);
+        const d = devices[random(devices.length)], what = random(10);
+        if (what < 2) hear(d);
+        else if (what < 4) { d.online = !d.online; if (!d.online && moves && random(3) === 0) d.off = clock(); if (d.online) { d.offset = random(4000) - 2000 - d.off; hear(d); } }
+        else if (what < 9) { if (d.online && random(3)) hear(d); press(d, random(2) === 1, random(10) === 0); }
+        else { d.s._savedAt = Math.max(real + d.off, d.old ? 0 : d.s._savedAt + 1); hear(d); }
+      }
+      for (const d of devices) { real += 1000; if (!d.online) { d.online = true; d.offset = -d.off; } hear(d); }
+      settle();
+      if (last && !last.on && !last.d.old) {
+        checked++;
+        if (server.partnerShareDailyTasks) { dropped++; assert.ok(!accepted.has(last.id), `run ${run}: the server had accepted this OFF`); assert.ok(last.d.told.has(last.id), `run ${run}: no message`); }
+      }
+      if (!old) assert.equal(new Set([server, ...devices.map(d => d.s)].map(copy => copy.partnerShareDailyTasks)).size, 1, `run ${run}: all the same`);
+      for (const on of old ? [false, true, true] : [false, true]) { real += 1000; press(devices[0], on); settle(); } // beside an old version with a wrong clock, sometimes a second press
+      assert.equal(server.partnerShareDailyTasks, true, `run ${run}: ON can be set`);
+    }
+    assert.ok(checked > 200);
+    if (moves) assert.ok(dropped > 0 && dropped < checked / 30, `${dropped} of ${checked}`); else assert.equal(dropped, 0);
+  });
+}
 
 test('any number of drifted devices, in any order and with changes in between, end the same and stop writing', () => {
   let seed = 20261225;
@@ -142,7 +240,7 @@ test('any number of drifted devices, in any order and with changes in between, e
       clock += 1 + random(50); // a change by hand, perhaps offline
       const device = devices[i], at = Math.max(clock, device._savedAt + 1);
       if (random(2)) device.deepGoal = random(99);
-      else { const on = random(2) === 1; Object.assign(device, note(on, Math.max(at, (device._partnerShareChoice?.at || 0) + 1))); if (!lastChoice || device._partnerShareChoice.at >= lastChoice.at) lastChoice = device._partnerShareChoice; }
+      else { const on = random(2) === 1; Object.assign(device, { _partnerShareChoice: plain(M.press(device, on, clock, 0, false)), partnerShareDailyTasks: on }); lastChoice = { on, at: clock }; }
       device._savedAt = at;
     }
     writes = 0;

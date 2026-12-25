@@ -6245,6 +6245,8 @@ result (builder, 2026-12-25; the reviewer decides): Decision 82, CHANGELOG.md, T
   - The Plan-by deadline is not in the settings. It has its own records (planByDeadlineRevisions), was never blocked by a name, and is not touched.
   - Other free-text key: only the partner code. connectPartner writes pairs/<code> with what was typed; "ABC.12" throws and nothing is shown. Reported, not changed.
   For the owner: two devices whose copies from before the update disagree about sharing end with sharing OFF, also when ON was the later wish.
+  Round 2 (2026-12-25, after CHANGES REQUIRED): both must-fix and all should-fix points of REVIEW.md, see CHANGELOG.md and Decision 82. For the owner as well: update every device, the Android app
+  included. A device on the old version can turn sharing ON again after an OFF, until a device with the new version is opened. An ON pressed without a connection may not hold; the app says so.
   From the TASK-118 review: after an OFF, neither another device nor the server's refresh after a plan change gives the list back (four cases). An OFF made before the update
   counts from the first start of that device with the new version.
 constraints:

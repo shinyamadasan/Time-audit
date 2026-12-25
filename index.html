@@ -13150,8 +13150,8 @@ function renderSettings() {
     : '<option value="">No entries</option>';
   const pe=document.getElementById('presets-editor');
   pe.innerHTML=settings.presets.map((p,i)=>`<div class="preset-edit-row">
-    <input type="text" value="${tabEsc(p.label)}" onchange="settings.presets[${i}].label=this.value;persist();pushSettings()">
-    <select onchange="settings.presets[${i}].energy=this.value;persist();pushSettings()">
+    <input type="text" value="${tabEsc(p.label)}" onchange="settings.presets[${i}].label=this.value;persist()">
+    <select onchange="settings.presets[${i}].energy=this.value;persist()">
       <option value="deep" ${p.energy==='deep'?'selected':''}>Deep work</option>
       <option value="shallow" ${p.energy==='shallow'?'selected':''}>Shallow work</option>
       <option value="nine5" ${p.energy==='nine5'?'selected':''}>9-5</option>
@@ -13194,7 +13194,6 @@ function saveBudget(energy, val) {
   if (mins > 0) settings.budgets[energy] = mins;
   else delete settings.budgets[energy];
   persist();
-  pushSettings();
 }
 
 function renderBudgets() {
@@ -13264,8 +13263,8 @@ function saveSettings(){
   renderToday();
   if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
 }
-function addPreset(){settings.presets.push({label:'New activity',energy:'shallow'});persist();pushSettings();renderSettings();}
-function removePreset(i){settings.presets.splice(i,1);persist();pushSettings();renderSettings();}
+function addPreset(){settings.presets.push({label:'New activity',energy:'shallow'});persist();renderSettings();}
+function removePreset(i){settings.presets.splice(i,1);persist();renderSettings();}
 
 
 // ══════════════════════════════════════════════════════
@@ -13685,14 +13684,14 @@ function saveSleepSetup() {
   settings.sleepReminderMin = parseInt(document.getElementById('setup-reminder-min').value) || 30;
   settings.sleepSetupDone = true;
   persist();
-  pushSettings();
+  pushSettings(['sleepTime', 'wakeTime', 'sleepReminderMin', 'sleepSetupDone']);
   document.getElementById('sleep-setup-overlay').style.display = 'none';
 }
 
 function skipSleepSetup() {
   settings.sleepSetupDone = true;
   persist();
-  pushSettings();
+  pushSettings(['sleepSetupDone']);
   document.getElementById('sleep-setup-overlay').style.display = 'none';
 }
 
@@ -14963,7 +14962,6 @@ function skipTemplateOnDate(templateId, dateKey) {
   if (!tpl || !dateKey) { showToast('Schedule block not found'); return; }
   if (!Array.isArray(tpl.skipDates)) tpl.skipDates = [];
   if (!tpl.skipDates.includes(dateKey)) tpl.skipDates.push(dateKey);
-  settings._savedAt = Date.now();
   settings._templatesSavedAt = Date.now();
   persist();
   syncTemplates();
@@ -15115,7 +15113,6 @@ function updateTemplateFromEntry(templateId, entry) {
   tpl.endTime = tzHHMM(entry.ts);
   tpl.autoLog = true;
   tpl.enabled = tpl.enabled !== false;
-  settings._savedAt = Date.now();
   settings._templatesSavedAt = Date.now();
   persist();
   syncTemplates();
@@ -15274,7 +15271,6 @@ function addTemplate() {
   } else {
     settings.templates.push({ id: Date.now().toString(36), ...candidate, enabled: true });
   }
-  settings._savedAt = Date.now();
   settings._templatesSavedAt = Date.now();
   // Clear and collapse the form instantly so settings stays focused on the selected day.
   resetTemplateForm();
@@ -15316,7 +15312,6 @@ function removeTemplate(i) {
     _editingTplIdx--;
   }
   settings.templates.splice(i, 1);
-  settings._savedAt = Date.now();
   settings._templatesSavedAt = Date.now();
   renderDayTemplatePanel();
   renderTemplateList();
@@ -15343,7 +15338,6 @@ function renderAvatarPicker() {
 function selectAvatar(emoji) {
   settings.avatar = emoji;
   persist();
-  pushSettings();
   publishPublicStats();
   document.querySelectorAll('.avatar-option').forEach(b => b.classList.toggle('selected', b.dataset.emoji === emoji));
   const display = document.getElementById('my-avatar-display');
@@ -15557,8 +15551,8 @@ function renderPartnerViewScreen() {
 /** Household My Day V1 — explicit, revocable consent for the full daily list.
  *  Stored in synced settings; republishing immediately adds or removes the list. */
 function setPartnerDailyTaskSharing(on) {
+  settings._partnerShareChoice = newSharingChoice(on === true); // reads the choice before this one
   settings.partnerShareDailyTasks = on === true;
-  settings._partnerShareChoice = { on: on === true, at: sharingChoiceTime() };
   settings._savedAt = Date.now();
   try {
     persist();
@@ -15785,6 +15779,7 @@ function showActionToast(msg, actions = [], energy, timeout = 9000) {
   t.textContent = '';
   const text = document.createElement('span');
   text.textContent = msg;
+  text.style.overflowWrap = 'anywhere'; // a long name must not push the buttons off the screen
   t.appendChild(text);
   t.classList.toggle('has-undo', actions.length > 0);
   actions.forEach(action => {

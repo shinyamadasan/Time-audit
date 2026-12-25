@@ -32,20 +32,30 @@ async function seed(settings) {
   await env.rtdb.seed(`${ROOM}/settings`, {...base, ...settings});
 }
 /** One device. `stored`: what it held before this start (a device before the update holds the names as they are). */
-async function open(browser, {who = 'alyssa', stored = {}, clock, old = false, offline = false} = {}) {
-  const context = await browser.newContext({viewport: {width: 390, height: 844}, timezoneId: ZONE, serviceWorkers: 'block'}), page = await context.newPage();
+async function open(browser, {who = 'alyssa', stored = {}, clock, old = false, skew = 0, zone = ZONE, slow = false} = {}) {
+  const context = await browser.newContext({viewport: {width: 390, height: 844}, timezoneId: zone, serviceWorkers: 'block'}), page = await context.newPage();
   if (clock) await page.clock.install();
+  // `skew`: this device's clock is wrong by so many ms (page: __skew). `slow`: the server's answers wait until release(), and again after hold().
+  await page.addInitScript(skew => { const Real = Date, now = Real.now.bind(Real); window.__skew = skew;
+    globalThis.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(now() + window.__skew); } static now() { return now() + window.__skew; } }; }, skew);
+  const waiting = []; let release = () => {}, hold = () => {}, sent = [];
+  page.on('websocket', socket => socket.on('framesent', frame => sent.push([Date.now(), String(frame.payload)])));
+  if (slow) await page.routeWebSocket(/.*/, socket => { const real = socket.connectToServer(); let through = false; socket.onMessage(m => real.send(m));
+    real.onMessage(m => { if (through) socket.send(m); else waiting.push(m); }); release = () => { through = true; waiting.splice(0).forEach(m => socket.send(m)); }; hold = () => { through = false; }; });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1|localhost)/, route => route.abort());
   if (old) await page.route('**/storage.js*', async route => { // a later function of the same name replaces the earlier one
     const response = await route.fetch();
     await route.fulfill({response, body: `${await response.text()}\n${readFileSync(new URL('../fixtures/settings-sync-before-task123.js.txt', import.meta.url), 'utf8')}`});
   });
-  await page.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); },
+  if (stored) await page.addInitScript(([key, value]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, value); },
     [`ta3-settings:uid_${PEOPLE[who].uid}`, JSON.stringify({...base, ...stored})]);
-  if (offline) await page.addInitScript(() => { window.__offline = true; });
   await page.goto(env.url(who));
-  await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() && _planningSync?.heard.has('settings') && _planningSync.heard.has('live'));
-  return {context, page, close: () => context.close(), get: read => page.evaluate(read)};
+  const ready = () => page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() && _planningSync?.heard.has('settings') && _planningSync.heard.has('live'));
+  if (slow) await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() && typeof _planningSync === 'object' && _planningSync); else await ready();
+  /** What was written to the settings or templates since then. */
+  const writes = since => sent.filter(([at, text]) => at >= since && /"a":"(p|m)"/.test(text) && /settings|templates/.test(text)).length;
+  return {context, page, ready, writes, release: () => release(), hold: () => hold(), close: () => context.close(), get: (read, arg) => page.evaluate(read, arg),
+    offline: () => page.evaluate(() => fbDb.goOffline()), online: () => page.evaluate(() => fbDb.goOnline())};
 }
 /** The partner, who writes down whether the full list was in every state of the record that arrived. */
 async function partner(browser) {
@@ -87,21 +97,66 @@ test('any activity name: a change in Settings reaches the server and the other d
   } finally { await a.close(); await b.close(); }
 });
 
-test('budgets, presets, the avatar and the sleep times reach the other device too', async ({browser}) => {
-  await seed({_savedAt: T, ...{}});
+// ── A press never moves another setting back ──
+const OWN = {timezone: ZONE, deepGoal: 33, sleepTime: '22:10', targetRate: 400, presets: [{label: 'Mine', energy: 'deep'}], budgets: {learning: 30}, avatar: '🐼', _savedAt: T};
+const pick = copy => ({zone: copy.timezone, goal: copy.deepGoal, sleep: copy.sleepTime, rate: copy.targetRate, presets: Object.values(copy.presets || {}).map(p => p.label), budgets: copy.budgets, avatar: copy.avatar});
+const DAY_BLOCK = {id: 'b1', activity: 'Choir', energy: 'social', days: [2], startTime: '19:00', endTime: '20:00', enabled: true, autoLog: false};
+const PRESSES = { // name: [the press, what it may change on the server]
+  preset: [() => addPreset(), {}], budget: [() => saveBudget('deep', '90'), {}], avatar: [() => selectAvatar('🦊'), {}],
+  'sleep times': [() => { document.getElementById('setup-sleep-time').value = '21:15'; saveSleepSetup(); }, {sleep: '21:15'}],
+  'day template': [block => { document.getElementById('tpl-activity').value = block.activity; document.getElementById('tpl-energy').value = block.energy; document.getElementById('tpl-start').value = block.startTime;
+    document.getElementById('tpl-end').value = block.endTime; document.querySelectorAll('#tpl-day-picker .tpl-day-btn').forEach(b => b.classList.toggle('on', b.dataset.day === '2')); addTemplate(); }, {}],
+};
+for (const [name, [press, own]] of Object.entries(PRESSES)) {
+  test(`a press on a device that has not heard the newest settings changes nothing else: ${name}`, async ({browser}) => {
+    await seed(OWN);
+    const a = await open(browser, {stored: OWN}), b = await open(browser, {stored: OWN});
+    try { // One device is offline while the other changes the time zone and the goal.
+      await b.offline();
+      await a.page.evaluate(room => { window.__times = []; fbDb.ref(`${room}/settings/_savedAt`).on('value', snap => __times.push(snap.val())); }, ROOM);
+      await a.page.evaluate(() => { showView('settings'); document.getElementById('set-timezone').value = 'Asia/Tokyo'; document.getElementById('set-deepgoal').value = '40'; saveSettings(); });
+      await expect.poll(async () => (await server()).deepGoal).toBe(40);
+      const want = {...pick(await server()), ...own}, savedAt = (await server())._savedAt;
+      expect(want).toMatchObject({zone: 'Asia/Tokyo', goal: 40});
+      await b.page.evaluate(press, DAY_BLOCK); await b.page.waitForTimeout(100); await b.online();
+      if (name === 'day template') await expect.poll(async () => Object.values((await server()).templates || {}).map(t => t.activity)).toEqual(['Choir']);
+      await expect.poll(() => b.get(() => [settings.timezone, settings.deepGoal])).toEqual(['Asia/Tokyo', 40]);
+      await b.page.waitForTimeout(700);
+      await expect.poll(async () => pick(await server())).toEqual(want);
+      expect(await a.get(() => [settings.timezone, settings.deepGoal])).toEqual(['Asia/Tokyo', 40]);
+      const times = await a.get(() => window.__times);
+      expect(times.slice(times.indexOf(savedAt)).filter(at => own.sleep ? at < savedAt : at !== savedAt), 'the settings time never goes back').toEqual([]);
+      if (own.sleep) for (const device of [a, b]) await expect.poll(() => device.get(() => settings.sleepTime)).toBe(own.sleep);
+    } finally { await a.close(); await b.close(); }
+
+    await seed(OWN); // A new device, in another time zone, pressed before the first answer.
+    const fresh = await open(browser, {stored: null, zone: 'America/New_York', slow: true});
+    try {
+      expect(await fresh.get(() => [..._planningSync.heard])).toEqual([]);
+      await fresh.page.evaluate(press, DAY_BLOCK); await fresh.page.waitForTimeout(100); fresh.release(); await fresh.ready();
+      await fresh.page.waitForTimeout(700);
+      expect(pick(await server())).toEqual({...pick(OWN), ...own});
+      expect(await fresh.get(() => [settings.timezone, settings.deepGoal, settings.targetRate])).toEqual([ZONE, 33, 400]);
+    } finally { await fresh.close(); }
+  });
+}
+
+test('sleep times are sent at once; budgets, presets and the avatar go with the next change in Settings, as before', async ({browser}) => {
+  await seed({_savedAt: T});
   const a = await open(browser, {stored: {_savedAt: T, ...bad}}), b = await open(browser, {stored: {_savedAt: T}});
   try {
-    const presets = await a.get(() => settings.presets.length);
-    for (const [step, change, read, value] of [
-      ['budget', () => saveBudget('deep', '90'), () => settings.budgets?.deep, 90],
-      ['preset', () => { addPreset(); }, () => settings.presets.length, presets + 1],
-      ['preset name', () => { const input = [...document.querySelectorAll('#presets-editor input')].at(-1); input.value = 'Phone calls'; input.dispatchEvent(new Event('change')); }, () => settings.presets.at(-1).label, 'Phone calls'],
-      ['avatar', () => selectAvatar('🦊'), () => settings.avatar, '🦊'],
-      ['sleep', () => { document.getElementById('setup-sleep-time').value = '21:15'; saveSleepSetup(); }, () => settings.sleepTime, '21:15'],
-    ]) {
-      await a.page.evaluate(change);
-      await expect.poll(() => b.get(read), {message: step}).toBe(value);
-    }
+    await a.page.evaluate(() => { saveBudget('deep', '90'); addPreset(); settings.presets.at(-1).label = 'Phone calls'; persist(); selectAvatar('🦊'); });
+    await a.page.waitForTimeout(500);
+    expect((await server()).budgets).toBeUndefined();
+    await a.page.reload(); await a.ready(); // kept on this device
+    await a.page.evaluate(() => { document.getElementById('setup-sleep-time').value = '21:15'; saveSleepSetup(); });
+    await expect.poll(() => b.get(() => [settings.sleepTime, settings.budgets?.deep, settings.presets.at(-1).label, settings.avatar])).toEqual(['21:15', 90, 'Phone calls', '🦊']);
+    expect(await a.get(() => settings._pressed)).toBeUndefined();
+    // Without a connection, and closed before it came back: sent at the next start, on top of what is there.
+    await a.offline();
+    await a.page.evaluate(() => { document.getElementById('setup-sleep-time').value = '20:45'; saveSleepSetup(); });
+    await a.page.reload(); await a.ready();
+    await expect.poll(() => b.get(() => settings.sleepTime)).toBe('20:45');
   } finally { await a.close(); await b.close(); }
 });
 
@@ -141,6 +196,76 @@ test('the settings are refused for another reason: the partner loses the list at
     await a.page.clock.fastForward(35_000); // no press, no reconnect
     await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(false);
   } finally { await rules(); await a.close(); await me.close(); }
+});
+
+// ── Clocks ──
+for (const [label, skew] of [['right clocks', 0], ['one clock 2 hours ahead', 7_200_000], ['one clock 2 hours behind', -7_200_000]]) {
+  test(`the last OFF holds, pressed online or offline, and ON can be set again: ${label}`, async ({browser}) => {
+    const shared = {partnerShareDailyTasks: true, _savedAt: T};
+    await seed(shared);
+    const me = await partner(browser), a = await open(browser, {stored: shared, skew}), b = await open(browser, {stored: shared});
+    try {
+      await expect.poll(me.now).toBe(true);
+      const all = async () => [(await server()).partnerShareDailyTasks, await on(a), await on(b), await me.now()];
+      // The other device tried it without a connection and turned it back ON, before this OFF was accepted.
+      await a.offline(); await share(a, false); await share(a, true); await a.page.waitForTimeout(50);
+      await share(b, false);
+      await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(false);
+      await expect.poll(me.now).toBe(false);
+      const states = (await me.seen()).length;
+      await a.online();
+      await expect.poll(all).toEqual([false, false, false, false]);
+      await a.page.waitForTimeout(500);
+      expect(await all()).toEqual([false, false, false, false]);
+      expect((await me.seen()).slice(states).filter(Boolean)).toEqual([]);
+      // ON again. Then this device is offline and still shows ON; the other one goes OFF and ON; the last press is OFF here.
+      await share(b, true); await expect.poll(all).toEqual([true, true, true, true]);
+      await b.offline(); await share(a, false); await share(a, true);
+      await a.page.waitForTimeout(400);
+      await share(b, false); await b.online();
+      await expect.poll(all).toEqual([false, false, false, false]);
+      await b.page.waitForTimeout(500);
+      expect(await all()).toEqual([false, false, false, false]);
+      for (const device of [a, b]) { await share(device, true); await expect.poll(all).toEqual([true, true, true, true]); await share(device, false); await expect.poll(all).toEqual([false, false, false, false]); }
+    } finally { await a.close(); await b.close(); await me.close(); }
+  });
+}
+
+test('an OFF pressed offline that a clearly later ON ends is never dropped without a message, also after a reload; one press turns it off', async ({browser}) => {
+  const shared = {partnerShareDailyTasks: true, _savedAt: T};
+  await seed(shared);
+  const a = await open(browser, {stored: shared}), b = await open(browser, {stored: shared});
+  try {
+    await b.offline(); await b.page.evaluate(() => { window.__skew = -7_200_000; }); // pressed two hours ago, by the clock it had
+    await share(b, false);
+    await share(a, false); await share(a, true); await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(true);
+    await b.page.evaluate(() => { window.__skew = 0; }); await b.online();
+    await expect.poll(() => on(b)).toBe(true);
+    const toast = b.page.locator('#toast');
+    await expect(toast).toContainText('Your partner can see your daily list. Another device turned sharing on after you turned it off here.');
+    await b.page.evaluate(() => showToast('Synced ✓'));
+    await b.page.reload(); await b.ready();
+    await b.page.getByRole('button', {name: 'Turn off'}).click();
+    await expect.poll(async () => [(await server()).partnerShareDailyTasks, await on(a)]).toEqual([false, false]);
+    await b.page.reload(); await b.ready(); await b.page.waitForTimeout(3500);
+    await expect(toast).not.toContainText('Your partner can see');
+  } finally { await a.close(); await b.close(); }
+});
+
+test('the server’s time is kept on the device; an OFF pressed before it was ever heard holds', async ({browser}) => {
+  const shared = {partnerShareDailyTasks: true, _savedAt: T};
+  await seed(shared);
+  const a = await open(browser, {stored: shared, skew: 7_200_000}), fresh = await open(browser, {stored: shared, slow: true, skew: -7_200_000});
+  try {
+    expect(Math.abs(await a.get(() => Number(localStorage.getItem('ta3-server-time-offset'))) + 7_200_000)).toBeLessThan(5000);
+    expect(await fresh.get(() => localStorage.getItem('ta3-server-time-offset'))).toBeNull();
+    await share(fresh, false);
+    await share(a, false); await share(a, true); await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(true);
+    fresh.release();
+    await expect.poll(async () => [(await server()).partnerShareDailyTasks, await on(a), await on(fresh)]).toEqual([false, false, false]);
+    await expect.poll(async () => (await server())._partnerShareChoice.at).toBeLessThan(Date.now() + 60_000); // it got the time of its arrival
+    await share(a, true); await expect.poll(() => on(fresh)).toBe(true);
+  } finally { await a.close(); await fresh.close(); }
 });
 
 // ── Nothing gives the list back after an OFF: not another device, not the server's own refresh after a plan change by the assistant ──
@@ -246,6 +371,14 @@ for (const [order, first, second] of [['OFF first', OFF_DEVICE, LATER_DEVICE], [
       for (const device of [a, b]) await device.page.waitForFunction(() => _planningSync?.heard.has('live'));
       await a.page.waitForTimeout(1000);
       expect(await rest()).toBe(before);
+      // Sharing what only it had was once: a preset that is removed now does not come back from the other device.
+      await b.offline();
+      await a.page.evaluate(() => { showView('settings'); removePreset(settings.presets.findIndex(p => p.label === 'Only on the second')); saveSettings(); });
+      await expect.poll(async () => (await server()).presets.map(p => p.label)).toEqual(['Only on the first']);
+      await b.online();
+      await expect.poll(() => b.get(() => settings.presets.map(p => p.label).join())).toBe('Only on the first');
+      await b.page.waitForTimeout(500);
+      expect((await server()).presets.map(p => p.label)).toEqual(['Only on the first']);
     } finally { await a.close(); await b.close(); }
   });
 }
@@ -276,6 +409,26 @@ test('after sharing was turned OFF, a device with the old choice never sends the
   } finally { await b.close(); await me.close(); }
 });
 
+test('back from offline after an OFF elsewhere, with news for the partner: the news arrives, the list never does; with ON still valid both do', async ({browser}) => {
+  const shared = {partnerShareDailyTasks: true, _savedAt: T}, name = () => env.rtdb.read(`uid_${HER}/shared/publisher/displayName`);
+  await seed(shared);
+  const me = await partner(browser), a = await open(browser, {stored: shared}), b = await open(browser, {stored: shared});
+  try {
+    await expect.poll(me.now).toBe(true);
+    for (const off of [true, false]) {
+      if (!off) { await share(a, true); await expect.poll(() => on(b)).toBe(true); await expect.poll(me.now).toBe(true); }
+      await b.offline();
+      if (off) { await share(a, false); await expect.poll(me.now).toBe(false); }
+      const states = (await me.seen()).length, news = off ? 'New name' : 'Newest name';
+      await b.page.evaluate(news => { currentUser.displayName = news; publishSharedAccountability(); }, news);
+      await b.online();
+      await expect.poll(name).toBe(news);
+      await b.page.waitForTimeout(600);
+      expect((await me.seen()).slice(states).filter(state => state === off), off ? 'the list was never sent' : 'the list stayed').toEqual([]);
+    }
+  } finally { await a.close(); await b.close(); await me.close(); }
+});
+
 test('a saved schedule had already moved the server’s time: the settings that never left are still sent', async ({browser}) => {
   // The version before the fix sent this device's time with its templates, but not the settings that belong to it.
   await seed({deepGoal: 20, sleepTime: '23:00', _savedAt: T + 1000, _templatesSavedAt: T + 1000, templates: [template('t1', 'Gym')]});
@@ -288,19 +441,99 @@ test('a saved schedule had already moved the server’s time: the settings that 
   } finally { await a.close(); }
 });
 
-test('a block that only the older schedule had is named, and one press brings it back', async ({browser}) => {
-  await seed({_savedAt: T + 5000, _templatesSavedAt: T + 5000, templates: [template('t1', 'Gym')]});
-  const a = await open(browser, {stored: {_savedAt: T + 1000, _templatesSavedAt: T + 1000, templates: [template('t1', 'Gym'), template('t2', 'Choir', {startTime: '19:00', endTime: '20:00'})], ...bad}});
+test('blocks that only the older schedule had wait in this account’s storage until they are added or dismissed', async ({browser}) => {
+  const server5 = {_savedAt: T + 5000, _templatesSavedAt: T + 5000, templates: [template('t1', 'Gym')]};
+  const extra = [template('t2', 'Choir', {startTime: '19:00', endTime: '20:00'}), template('t3', 'No time'), ...Array.from({length: 14}, (_, i) => template(`x${i}`, `Block ${i}`, {startTime: '10:00'}))];
+  delete extra[1].startTime;
+  const old = blocks => ({_savedAt: T + 1000, _templatesSavedAt: T + 1000, templates: [template('t1', 'Gym'), ...blocks], ...bad});
+  await seed(server5);
+  const a = await open(browser, {stored: old(extra)}), toast = a.page.locator('#toast'), slot = `ta3-settings-notice:uid_${HER}`;
   try {
-    const toast = a.page.locator('#toast');
-    await expect(toast).toContainText('Choir 19:00');
+    await expect(toast).toContainText('Missing from your newest schedule: Choir 19:00, No time, Block 0 10:00 and 13 more.');
     expect(await a.get(() => settings.templates.map(t => t.id))).toEqual(['t1']);
+    await a.page.evaluate(() => showToast('Synced ✓')); // another message takes its place, and the app is closed
+    await a.page.reload(); await a.ready();
+    await expect(toast).toContainText('Choir 19:00');
+    // Another account on this device is not asked, and the first one's blocks stay.
+    await a.page.goto(env.url('me')); await a.ready(); await a.page.waitForTimeout(3500);
+    await expect(toast).not.toContainText('Choir');
+    expect(await a.get(() => settings.templates.length)).toBe(0);
+    await a.page.goto(env.url('alyssa')); await a.ready();
+    await expect(a.page.getByRole('button', {name: 'Add back'})).toBeVisible();
+    await a.page.evaluate(block => { settings.templates.push(block); settings._templatesSavedAt = Date.now(); persist(); syncTemplates(); }, extra[0]); // one came back in another way
     await a.page.getByRole('button', {name: 'Add back'}).click();
-    await expect.poll(async () => (await server()).templates.map(t => t.activity)).toEqual(['Gym', 'Choir']);
-    await a.page.reload(); await a.page.waitForFunction(() => _planningSync?.heard.has('live'));
-    await a.page.waitForTimeout(500);
-    await expect(toast).not.toContainText('Choir'); // said once
+    await expect.poll(async () => (await server()).templates.map(t => t.id).sort()).toEqual(['t1', ...extra.map(t => t.id)].sort());
+    expect(await a.get(key => localStorage.getItem(key), slot)).toBeNull();
+    await a.page.reload(); await a.ready(); await a.page.waitForTimeout(3500);
+    await expect(toast).not.toContainText('Choir'); // answered
   } finally { await a.close(); }
+  await seed(server5);
+  const b = await open(browser, {stored: old(extra.slice(0, 1))});
+  try {
+    await expect(b.page.locator('#toast')).toContainText('Missing from your newest schedule: Choir 19:00.');
+    await b.page.getByRole('button', {name: 'Dismiss'}).click();
+    expect(await b.get(key => localStorage.getItem(key), slot)).toBeNull();
+    expect((await server()).templates.length).toBe(1);
+  } finally { await b.close(); }
+});
+
+test('a refused day template is not sent in a loop: once, then at the stated times; a later success sends what waits', async ({browser}) => {
+  await seed({_savedAt: T});
+  const a = await open(browser, {clock: true, stored: {_savedAt: T}});
+  try {
+    const refuse = refused => rules(all => { for (const key of ['settings', 'templates']) if (refused) all.rooms.$roomId[key]['.write'] = false; });
+    expect((await refuse(true)).status).toBe(200);
+    let since = Date.now();
+    await a.page.evaluate(block => { settings.templates = [block]; settings._templatesSavedAt = Date.now(); persist(); syncTemplates(); }, DAY_BLOCK);
+    await a.page.waitForTimeout(4000);
+    expect(a.writes(since)).toBe(1);
+    for (const [ms, writes] of [[31_000, 1], [31_000, 0], [31_000, 1]]) { // after 30 s, then after a minute
+      since = Date.now(); await a.page.clock.fastForward(ms); await a.page.waitForTimeout(1200);
+      expect(a.writes(since), `${ms}`).toBe(writes);
+    }
+    expect((await refuse(false)).status).toBe(200);
+    await share(a, true); // the next change works, so the block that waits goes too, without the rest of the two minutes
+    await expect.poll(async () => [await server().then(all => all.templates), await env.rtdb.read(`${ROOM}/templates`)].map(list => Object.values(list || {}).map(t => t.activity))).toEqual([['Choir'], ['Choir']]);
+    // Signed out while a send waits: nothing is sent.
+    await refuse(true);
+    await a.page.evaluate(() => { settings.deepGoal = 66; persist(); pushSettings(); }); await a.page.waitForTimeout(800);
+    await refuse(false);
+    await a.page.evaluate(() => firebase.auth().signOut()); await a.page.waitForTimeout(300);
+    since = Date.now(); await a.page.clock.fastForward(700_000); await a.page.waitForTimeout(800);
+    expect(a.writes(since)).toBe(0);
+    expect((await server()).deepGoal).toBe(20);
+    // The same person is back: what waited is sent. And again, with a retry still waiting while the person changes.
+    const back = uid => a.page.evaluate(uid => __householdTest.auth.switchTo(uid), uid);
+    await back(HER);
+    await expect.poll(async () => (await server()).deepGoal).toBe(66);
+    await refuse(true);
+    await a.page.evaluate(() => { settings.deepGoal = 67; persist(); pushSettings(); }); await a.page.waitForTimeout(800);
+    await refuse(false);
+    await a.page.evaluate(() => firebase.auth().signOut()); await back(HER);
+    await expect.poll(async () => (await server()).deepGoal).toBe(67);
+  } finally { await rules(); await a.close(); }
+});
+
+test('a change here holds although the clock of the device that saved before is ahead, and a template saved in the same moment does not stop it', async ({browser}) => {
+  await seed({_savedAt: T});
+  const a = await open(browser, {stored: {_savedAt: T}, skew: DAY}), b = await open(browser, {stored: {_savedAt: T}, slow: true});
+  const goal = value => { showView('settings'); document.getElementById('set-deepgoal').value = value; saveSettings(); };
+  try {
+    b.release(); await b.ready();
+    await a.page.evaluate(goal, '31');
+    await expect.poll(() => b.get(() => settings.deepGoal)).toBe(31);
+    await b.page.evaluate(goal, '32');
+    await expect.poll(async () => [(await server()).deepGoal, await a.get(() => settings.deepGoal)]).toEqual([32, 32]);
+    // A send that has to run again (something changed there first), and a template write inside the same settings: Firebase would forget the first one.
+    b.hold();
+    await env.rtdb.seed(`${ROOM}/settings/exitDelay`, 12);
+    await b.page.evaluate(block => { window.__said = []; const real = showToast; showToast = text => { __said.push(text); return real(text); };
+      settings.deepGoal = 33; pushSettings(); settings.templates = [block]; settings._templatesSavedAt = Date.now(); persist(); syncTemplates(); }, DAY_BLOCK);
+    await b.page.waitForTimeout(200); b.release();
+    await expect.poll(async () => { const now = await server(); return [now.deepGoal, now.templates?.[0]?.activity]; }).toEqual([33, 'Choir']);
+    await expect.poll(() => a.get(() => [settings.deepGoal, settings.templates.length])).toEqual([33, 1]);
+    expect(await b.get(() => window.__said)).toEqual([]);
+  } finally { await a.close(); await b.close(); }
 });
 
 // ── The version before the fix, side by side ────────────────────────────────
