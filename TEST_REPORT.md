@@ -6916,3 +6916,28 @@ seen, not changed: after Stop waits (offline too, in the live version as well) t
 SMOKETEST.md: not walked by hand; section 12d has one more line. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the
   Meal Prep emulators), speed on a quiet PC.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/ (round2/)
+
+## TASK-120 combined with TASK-115 · 2026-12-25 (tested by Claude, the builder)
+hosted: a first run on d28ab24 (51761971142) was red: 13 of 16 jobs passed; wider shard 3/4, and the two jobs that sum it up, failed on one case outside the list, personal-day-boundary "a same-clock-time
+  proposal in a DIFFERENT timezone". The trace shows the press on Save done 1.6 s after a reload, with neither "Saved" nor an error. A redraw of that panel in the middle of a press loses the press; made on
+  purpose it does the same here and on 50cf576. The panel's files are the same in both, and so is the number of redraw calls. Alone: 12 of 12 here, 12 of 12 on 50cf576. Neither the app nor the test was changed.
+  The run on the final commit is in the evidence folder (CI.txt).
+local: npm test chain 116 commands, 3,221 tests, 3,220 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity. (117 commands before: both test files of TASK-120 now share one.)
+the two unprotected conditions of TASK-115, each broken in a copy: record looked at before the slots, 1 red; text remembered without validation, 1 red. Page-held not asked 1 red, slots not asked 5 red.
+both tasks together: a probe in the real app compared waitingSnapshot() with a full read after every accounting storage write, in the full-storage and storage-durability specs: 3,450 answers, 0 different.
+steadied tests, repeated: O1 recovery expiry 16 of 16, and red 4 of 4 with the app's guard taken out; Switch and Break 48 of 48; first-start-upgrade 24 of 24; renderer termination 24 of 24.
+browser: full-storage, with the rollback probe against the live 50cf576 (forward, back and forward again with waiting changes) 45 of 45. Focus and My Day: 191 passed, 34 failed, all 34 in the list.
+accounting specs, all 861: 852 passed, 9 failed, six of them in the list. The other three pass in hosted CI and also fail on 50cf576 on this PC, with other work at 100% processor. Repeated alone, here / 50cf576:
+  staged-effects "integrated cancellation preserves a usable guarded Undo": 11 / 8 of 24, same message. In every failure looked at (4) the Save had already applied by itself and its entry was there.
+  stale-command "mixed builds: a phone shape settled by M2": 3 / 5 of 12, an automatic refresh arrives between two looks of the test.
+  stale-command "MF3: a reload between the confirmed log and the fence": 0 / 1 of 12, the check-in length typed by the test is put back by a redraw before the Start.
+  These three and the hosted one are not in the list and were not changed.
+times, 50cf576 and here in turn, same PC, 4 runs each, middle values. Only the comparison counts.
+  a normal device with 2,000 entries, six sessions a run, all saved: Start answers after 422 and 352 ms and is sent after 2,008 and 1,675 ms; Stop sent after 2,037 and 1,719 ms; the 30-second check 1,097 and 851 ms.
+  opening again, six months of data, PC: usable after 1,872 and 1,631 ms, longest freeze 973 and 791 ms.
+  a full device cannot be compared fairly: with 5,000 characters free 50cf576 still sends (two of three runs), while this version keeps its last 200,000 for presses, holds them safely and sends once there is room
+  (DECISIONS #79). Here one look at a waiting press takes 184 ms, the 30-second check 1.4 s, a refused Break answers in 110 ms.
+seen, not changed: after Stop waits the My Day card still reads "Tracking now · provisional" (the live version too).
+owner pictures: the early notice, the full-device message, a refused Break, 390 px phone (round3/owner/).
+SMOKETEST.md: not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators), speed on a quiet PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round3/

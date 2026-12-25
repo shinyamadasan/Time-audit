@@ -8322,3 +8322,20 @@ adapted tests: tests/full-storage.spec.js: Focus, break, Away and Undo pressed o
     automatic refresh. Two are held as before and the test now names both; the words say 1 change instead of 2.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json. Tokens unchanged (never shipped).
 files: accounting-command.js, index.html, focus-mode.js, style.css, www/ copies, ci.yml (count 1539, pins), tests, records.
+
+## TASK-120 combined with TASK-115 · 2026-12-25 (Claude, builder)
+branch: task-120-full-storage, main 50cf576 (TASK-115 live; it contains the review 3334728) merged into ddbefc4. For the independent recheck; held for the owner.
+conflicts:
+  index.html (8 places): only the release token on both sides, checked by comparing both sides with the tokens masked. One new token, 20261225-speed-storage, also on accounting-command.js, focus-mode.js and
+    style.css. Retired: 20261225-task115 (shipped), 20261225-full-storage and 20261225-task120 (published on this branch).
+  package.json: both sides' test files, each once.  ci.yml: count 1502 + 42 = 1544, pins computed on the merged tree.  Records: both kept, main's first; DECISIONS #79 is TASK-120, #80 TASK-115.
+  accounting-command.js merged without conflict. Every line that either side added to a runtime file is in the result.
+from the TASK-115 review: accounting-idle-read.test.js has a test for each of the two unprotected conditions (slots before the record; only the validated text is remembered), red when the condition is
+  broken. tests/accounting-staged-effects.spec.js "O1 recovery expiry" holds the one-second tickers from the answer on, and runs one second on purpose while the question is open.
+both tasks together: accounting-room.test.js asks both tabs after every storage write on a full device whether something waits. DECISIONS #79 says why the two do not hide a change from each other.
+unsteady tests (the app is unchanged in all three):
+  staged-effects "pending-span Switch and Break": the test put another owner into the page while an automatic refresh was being settled; the refresh then held, correctly. Owner and press are now one moment.
+  first-start-upgrade "settles and can save time": nothing of the person waits, at once; an automatic refresh settles by itself within 15 seconds, without a push.
+  qualification-closure "renderer termination": the page's process is ended directly. 'Page.crash' goes through the crash reporter of the computer, which on a busy Windows PC did not finish in time.
+the rollback tests take the live 50cf576 as the previous version.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
