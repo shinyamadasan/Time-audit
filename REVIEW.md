@@ -4509,3 +4509,67 @@ over several days. Speed on a quiet PC. A page kill exactly between the archive 
 
 Gate for the next round: `approved`, held for the owner. It touches the accounting record and what is sent. Set the task back to `codex` with 120-1 to 120-5. For the recheck: the new test for 120-1, the drain time on a full device,
 the unreadable line key, and the owner's decision on 120-2. Nothing was merged, deployed or pushed except this review branch.
+
+---
+
+## TASK-120 round 2, with TASK-115 — CHANGES REQUIRED (2026-12-25, head dc6e98b, live 50cf576)
+
+Independent reviewer, did not build it. No app code changed. Synthetic data and emulators only. Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task120-review/round2/`.
+
+The store underneath is sound: no accepted press was lost, doubled or moved. The fault is in the screens above it. On a full device they say "Start and Stop still work" where that is not true, and work time then goes unrecorded or gets a wrong end.
+Hard Rule 9 comes first, so this goes back once more.
+
+### Must-fix
+- **120-6. After a waiting Stop, My Day has no working Start** (daily-command-center.js:38; household-my-day.js:134-160 and its list; index.html `runningPlanItemId` 8984, `stopTimerForCompletedPlanItem` 8990, `startPlanItem` 12201, `useChip` 12242).
+  Repro, real clicks at 390 and 1280 px: start a planned task with room, let the server confirm it, let the device become full, press Stop. The Stop is kept (0-20 is right later). The card still says "Tracking now" with Stop.
+  Start on another task answers "A session is already active. Use its current controls before starting another task." No other Start is reachable, also not after a reload. 30 minutes of the next task were recorded nowhere.
+  "Mark done" on the stopped task answers "The timer could not be stopped … Stop it, then mark it done", without end. A second Stop does nothing and says nothing; it does no harm. Picture: `card-new-full-start-other.png`.
+  Why: these screens read the confirmed `running`; the waiting Stop exists only in the provisional frame. A device that was idle when it became full works: three sessions by real clicks, all right on the server.
+  **This is the state in owner-2-storage-full.png. Fix it in this task, not separately.** The live version has the same fault offline and with 5,000 characters free. But offline ends by itself and a full device does not, and with 30,000 or 199,000 free the live version still sends and works.
+  Fix: these screens and guards use `ordinaryProvisionalState()?.frame.running` when there is a provisional state. Test with real clicks: Stop, Start other, Stop, reload in between, Mark done; full and offline.
+- **120-7. The "Timer was running" question never closes on a full device, and one answer leads to a wrong end** (index.html:7039-7067, `handleRecovery`).
+  Repro: confirmed session running, device full, close, reopen. Either answer is stored as `recovery`, but the question stays and covers the whole app until a reload. A second, different answer is stored too; with room again one of them stays behind as "couldn't be matched".
+  After "No, it was accidental" and a reload, Stop at 60 minutes is refused: "Storage is full, so this can't be saved yet. Your session is still running. New changes are not possible until there is room." With room at 180 minutes the entry became **0-180**.
+  DECISIONS #79 keeps this action because "it records time already spent". That is true of "Yes, I closed it intentionally". "Accidental" records nothing and blocks everything. Live has the open question too, offline and at 5,000 free; at 30,000 free it works.
+  Fix: without room, "accidental" closes the question and keeps no command; "intentional" is kept and closes the question at once; no second answer. Correct the row in #79. Test both answers, then Start and Stop.
+- **120-8. Focus from a running session near the line ends the session, then says "Nothing was changed"** (focus-mode.js:1191-1193 and 914).
+  Repro: running session, 300 entries, 17,000 to 24,000 characters above the line. There is room for `enter-focus` (session logged and stopped), then `focus-start` is refused: "Storage is full, so a Focus session can't be saved. Nothing was changed." At 28,000 it fits. Picture: `focus-two-steps-22000.png`.
+  The logged time is right, but the person believes the session still runs. Fix: ask for the room of both commands before the first, or do both in one.
+
+### Should-fix
+- **120-9. "Storage on this device is almost full. Your time is still saved and sent." is also shown when there is no room any more** (index.html:5865). Then the next press is not sent. It stands beside "Storage is full…". Dismissed (7 days), nothing is said at the line until a press waits. Show it only while `accountingHasRoom()`.
+- **120-10. accounting-staged-effects:1355 now depends on timing.** This branch failed 9 of 18 runs alone, live 0 of 18. After one refused write `lastDrainFull` stays true until the next send attempt, so `syncPhoneUsage` returns false (index.html:3073, 17428). The Focus session still arrived every time looked at.
+  The phone usage is asked for again at the next check, 15 minutes later (by reading). No time is lost, but CI will fail one day. Fix: send once before giving up, as index.html:4475 already does for a person's press, or let the test wait for that.
+
+### Nits
+1. Seven of my 18 deliberate faults in accounting-command.js are not caught by the unit tests: `lastDrainFull` for any account; no second read after the archive (record, and slot); `makeRoom` ignoring an account change; refusing a write that makes the record smaller; finishing with all the room; not looking at the room again after an import. The code is right in each place.
+2. "Start and Stop still work" is also said when less than one press (about 4,200 characters) is free. By reading.
+3. "Show" says "Started offline — awaiting sync" on a full device that is online (index.html:4870).
+
+### The eight checks
+1. **Round 1.** 120-1, 120-4 and 120-5 are done; 120-4 with eight unreadable or odd values. 120-3: the change is there, the builder's times were not measured again. 120-2 is done in the functions, but 120-6 and 120-7 bring the same harm back.
+2. **Action table.** Refused with nothing changed on screen, in storage or on the server, typed text kept: clear a day, rename, Away, Switch, sprint, Undo, bulk update, and the builder's rows. Kept, still there after a reload, sent once with the right times: quick save, same as last, common, form and sleep log, leaving Focus, Focus work end, Focus during Away, Away during a Break, break without logging, Stop.
+   Wrong: recovery (120-7) and Focus from a running session (120-8). The quick-retro row was not finished.
+3. **TASK-115 beside it.** Every deliberate fault in its slot copy, page-held presses, order, length comparison and queue is caught. Random runs with two tabs: 880 runs, about 13,300 presses, 5,100 crashes, 66,000 answers compared with a full read: nothing lost, doubled, changed or hidden.
+4. **Owner picture:** 120-6, before release.
+5. **Nearly full device.** It stops sending about 200,000 characters earlier than live: about 240 short or 155 long entries. A device already past its line sends nothing more, though live would still send for a while, and nothing in the app makes room until TASK-055 B2. For the early notice see 120-9.
+6. **Changed tests.** None checks less. accounting-storage-durability now names both held changes and the text; the steadied tests check as much or more. The builder's three load-dependent tests pass alone on this branch and on live, so they are not new faults.
+7. **Suites:** see Tests. Pins (web, bundle, rules), the counts (2,474 = 905 + 25 + 1,544), the tokens and the `www/` mirror were worked out again and are right. Messages at 320 and 390 px and 200% text: readable, not cut, buttons reachable.
+8. **Trial merge** with release/20261225c-privacy (1a4d2bf): conflicts in ci.yml, CHANGELOG, REVIEW, TEST_REPORT, package.json, two test files, index.html and its mirror. In index.html only version tokens. entry-validation.test.js needs both lists of names. No conflict in logic by reading. The merged tree was not run; it needs one new token, new counts and pins, and all suites again.
+
+### Tests
+- CI 51769695030 on dc6e98b: 16 of 16 jobs.
+- npm test: 3,221 tests, 3,219 passed, 1 skipped, 1 failed (partner-view-freshness, busy PC; 3 of 3 alone).
+- full-storage, -history, -message, accounting-storage-durability: 49 of 49. household-my-day: 21 of 21 on the third try; the first two failed while opening the page (time limit, then a refused connection to the test server).
+- Accounting: 901 of 905, on a PC at 100% load from other work. The four failures: staged-effects:1355 is 120-10. superseded-start:146 runs out of its 30 seconds (3 of 3 on both versions with 120).
+  undo-refusal-retry:159 passed 8 of 8 alone (live 2 of 4). stale-command:1848 waited 30 seconds for its result in vain; 8 of 8 alone on both versions, cause not looked into further.
+- Focus and My Day: 190 of 225. 34 of the 35 failures are in `scripts/ci-known-failures.json`; my-day-timeline:336 passed 2 of 2 alone on both versions.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. The merged tree. The drain times of 120-3. SMOKETEST.md by hand, except its full-device item, whose line "Stop and Start still work" fails by 120-6.
+
+### For the owner
+- A nearly full device stops sending earlier than today (about 240 short entries). What is logged stays on the device, but the app offers no way to make room yet. TASK-055 B2 is needed soon.
+- Today's live version also has 120-6 and 120-7, offline and when almost no storage is left.
+
+Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-6 to 120-10. Recheck: the three must-fixes by real clicks, full and offline, and all suites after the merge. Not merged, not deployed.
