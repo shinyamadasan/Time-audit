@@ -6819,6 +6819,10 @@ after the change: 11 of 11 pass. They cover: such names on both devices; OFF at 
 settings-sync.test.js: 10 of 10. One case runs 400 random histories of 2 to 4 devices. Eight faults put into storage.js on purpose were each caught (mutations.txt).
 npm test chain: 117 commands, 3,179 tests, 3,178 passed, 0 failed, 1 skipped (as before). The colour case in settings-sync.test.js came after that run and passes.
 Lint 0 errors, www parity, functions/shared and rules checks pass.
+neighbouring browser specs, local, 12 files: 264 tests, 176 passed, 88 failed. 86 are on the known-failures list. The other two pass now: the smoke template case (its stand-in database
+  had no transaction, see CHANGELOG) and a phone-width case of partner-view-mobile-navigation (a time-out on a busy PC).
+first hosted run (51723242251, on ada6111), each test compared with the run on 5288b29 (same app files as the base): two results differ, that template case and brain-dump-organised.spec.js:634,
+  a known unreliable test that TASK-122 repairs. Accounting shard 2 had not ended at that time. Nothing on the known-failures list is newly broken.
 UI quick checks: pass (one message with one button, in the app's existing toast).
 untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task123/

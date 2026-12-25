@@ -3168,6 +3168,12 @@ test('sync now pulls newer remote recurring templates', async ({ page }) => {
               path === 'templatesSavedAt' ? 500 :
               null
             });
+          },
+          // TASK-123: the server has only templates here, so this device's settings are sent, in a transaction on their own node.
+          transaction(change) {
+            const next = change(path === 'settings' ? remoteSettings : null);
+            window.__syncUpdates.push({ [path]: next });
+            return Promise.resolve({ committed: next !== undefined });
           }
         };
       },
@@ -3183,6 +3189,7 @@ test('sync now pulls newer remote recurring templates', async ({ page }) => {
     renderDayTemplatePanel();
     return {
       result,
+      updates: window.__syncUpdates,
       templates: settings.templates.map(t => ({
         id: t.id,
         activity: t.activity,
@@ -3201,6 +3208,10 @@ test('sync now pulls newer remote recurring templates', async ({ page }) => {
     startTime: '22:00',
     endTime: '08:00'
   }]);
+  // What is sent back holds the pulled block with its own time, not this device's older empty list.
+  const sent = ok.updates.filter(update => 'settings' in update);
+  expect(sent.length).toBeGreaterThan(0);
+  for (const { settings } of sent) expect(settings).toMatchObject({ _templatesSavedAt: 500, templates: [{ id: 'pc-scribe' }] });
   await expect(page.locator('#day-template-panel')).toContainText('Scribe shift');
 });
 

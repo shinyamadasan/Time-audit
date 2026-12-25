@@ -8261,7 +8261,8 @@ code:
     Before, every start sent its old choice, so a device that had missed the OFF gave the list back for a moment.
   - storage.js, templates: saving a day template no longer moves the server's settings time without sending the settings. Blocks that only a held-up device had are named once, with "Add back".
   - index.html: budgets, presets, the avatar and the energy of a preset are sent when they are changed. Before, they waited for another settings change. An activity named "__proto__" gets a colour.
-changed tests: smoke.spec.js, "sync now uploads local": its stand-in database got a transaction, and one check more. entry-validation.test.js loads two more functions. Nothing weakened.
+changed tests: smoke.spec.js, "sync now uploads local" and "sync now pulls newer remote recurring templates": their stand-in database got a transaction, and each has one check more.
+  In the second one the server has templates but no settings, so this device's settings are now sent, with the pulled block in them. entry-validation.test.js loads two more functions. Nothing weakened.
 found, not changed: the partner code is also typed text used as a key. "ABC.12" in Connect throws, and nothing is shown. All other keys are made ids, dates, week names or encoded.
   Plan-by deadline: a failed send is silent, and is repeated at the next connection. It is not part of the settings.
 files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js and settings-sync.test.js (new), fixtures/settings-sync-before-task123.js.txt (new, the old functions word for word),
