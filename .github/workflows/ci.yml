@@ -85,7 +85,8 @@ env:
   # TASK-103: 833 -> 891 (58 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
   # TASK-106: 891 -> 905 (14 more cases in tests/accounting-long-timer.spec.js; playwright --list).
   # TASK-120 round 4: 905 -> 907 (accounting-staged-effects: the refresh that gets in first, for both accounts; playwright --list).
-  MANDATORY_COUNT: 907
+  # TASK-127: 907 -> 911 (accounting-long-timer: the four cases with a waiting ping, now taken at once; the old four use a change that still blocks; playwright --list).
+  MANDATORY_COUNT: 911
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js

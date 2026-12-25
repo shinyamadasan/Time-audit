@@ -5017,6 +5017,11 @@ function prepareOrdinaryAccounting(operation, raw, history, maps = {}) {
   }
   return input;
 }
+/** TASK-127: the time of this device's last check-in, or answer to "Timer was running", that is not confirmed yet; else null. */
+function accountingCheckWaits() {
+  const coordinator = accountingCoordinator();
+  return [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured)].findLast(item => WAITING_CHECKS.has(item.input.name))?.at ?? null;
+}
 function ordinaryCaptureAllowed() {
   if (window._accountingLegacyLoadError || timeAckOpenOperation()) return false;
   const coordinator = accountingCoordinator();
@@ -5026,6 +5031,9 @@ function ordinaryCaptureAllowed() {
   if (window._accountingSourcesSeen?.size !== 4 && !view
     && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
   const pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
+  // TASK-127: a check-in sent a moment ago over a live connection is answered within moments; ordinaryCaptureSettles() waits for that, as before.
+  // Less than its 5 seconds, so that a press in the same moment is still taken when no answer comes.
+  if (accountingOnline() && performance.now() - _checkSentAt < 4000 && accountingCheckWaits() !== null) return false;
   const behind = pending.some(accountingFollowable), before = behind ? accountingWaitingBefore(state) : null;
   return pending.every(item => item.input.ordinary && item.device === syncedDeviceId
     && !['conflict', 'cancelling'].includes(item.phase) || item.input.name === 'hydrate-accounting'
@@ -5146,7 +5154,9 @@ function ordinaryPressTarget() {
 }
 // TASK-103: `answer` is the long-timer prompt's answer for a Stop past the limit ({ end, start, whole }; end null = save nothing).
 async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null) {
+  let pressedAt = null; // TASK-127: set when the wait ended without a reply; the press then keeps its own time
   if (!ordinaryCaptureAllowed()) {
+    const now = Date.now();
     // Pin what was pressed before waiting. If the account or the session changed meanwhile, the press is stale:
     // refuse it rather than apply it to whatever is displayed now.
     // Pin identity now. Stop uses settlement wall time so it follows the completed ping.
@@ -5155,6 +5165,8 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
       const session = kind === 'stop' && longTimerSession(); // TASK-106: past the limit the message says what to do
       timeAckBlocks('Changing time', session && Date.now() - session.start > LONG_TIMER_LIMIT_MS ? LONG_TIMER_STOP_WAITS : undefined); return false;
     }
+    const check = accountingCheckWaits();
+    if (check !== null) pressedAt = Math.max(now, check);
   }
   if (kind === 'stop' && !answer) {
     const asked = longTimerGate('stop-and-log', recovery?.shutdownTs);
@@ -5166,7 +5178,7 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
   before.entries = cloneUndoValue(entries); before.focusRedemptions = cloneUndoValue(focusRedemptions);
   before.physicalEntries = cloneUndoValue(_accountingRawEntries || {});
   before.serverTimer = cloneUndoValue(_accountingRawTimer || null);
-  const after = cloneUndoValue(before), at = Date.now();
+  const after = cloneUndoValue(before), at = pressedAt ?? Date.now();
   let endpoint = null, conflict = null;
   let resumeExpired = false;
   const resumeQuiet = kind === 'resume' && isInQuietHours();
@@ -6765,6 +6777,8 @@ function accountingOnline() { return _timeAckOnline?.room === roomCode && _timeA
 // come between the person and their Stop. A ping logs nothing; the session keeps its start, so the next Stop logs all of it. Room is asked
 // for again at most every 30 seconds, and the check-in is made as soon as the connection is back.
 let _pingStoodBack = null, _pingAsked = null;
+// When this page first sent the check-in that is due, or an answer to "Timer was running", on the clock that no one can set.
+let _checkSentAt = -Infinity;
 function accountingPingFits(dueAt, quiet) {
   const now = Date.now(), key = `${roomCode}:${dueAt}`, online = accountingOnline(), last = _pingStoodBack;
   if (last?.key === key && last.online === online && now >= last.at && now - last.at < 30_000) return false;
@@ -6784,6 +6798,7 @@ async function doPing() {
   if (!accountingPingFits(dueAt, quiet)) return false;
   const eventKey = `ping:${timerOwnerDeviceId}:${trackingStartedAt || taskStartTime}:${dueAt}`;
   if (_pingAsked === eventKey) soundPing(dueAt, quiet); // sent a second ago and not answered: the reminder does not wait for that
+  else _checkSentAt = performance.now();
   _pingAsked = eventKey;
   const accepted = await stageAccountingObservation('ping', { quiet, session: trackingStartedAt || taskStartTime }, { eventKey });
   if (!accepted) return false;
@@ -7320,6 +7335,7 @@ async function answerRecovery(intentional) {
     recovery.taskStartTime || recovery.timerStartedAt, recovery.shutdownTs) : null;
   const ownerRoom = recovery.ownerRoom;
   const intervalMin = parseInt(document.getElementById('interval-input').value)||30;
+  _checkSentAt = performance.now();
   const accepted = await stageAccountingObservation('recovery', { entry, intentional: !!intentional,
     intervalMin, timerExpired: recovery.timerExpired, quiet: isInQuietHours(),
     session: trackingStartedAt || taskStartTime },
@@ -7479,7 +7495,7 @@ function longTimerCheckin(restoring = false) {
   if (running && !pcTime && !(now - (taskStartTime || blockStartTime) > LONG_TIMER_LIMIT_MS)) return false;
   try {
     const session = longTimerSession();
-    // TASK-106: also not while a Stop would be refused (a ping waits offline): the answer could not be used. It comes back by itself.
+    // TASK-106: also not while a Stop would be refused (some other change waits offline): the answer could not be used. It comes back by itself.
     if (!session || session.remote || accountingPendingStop() || !ordinaryCaptureAllowed()) return false;
     const since = pcTime ? longTimerPcRun(session.start) : session.start;
     if (!(now - Math.max(since, longTimerYes(session, now)) > LONG_TIMER_LIMIT_MS)) return false;

@@ -2350,7 +2350,7 @@ One that needs more than the 16,000 characters of a normal change (very many ent
 4. **Another device ended the session meanwhile:** an answer is judged like a check-in or an automatic log. Archived when the time is already logged, else held for review with "Log this time". Before, it blocked. A Stop behind a check-in that was archived this way is judged by itself, because the check-in carried no time.
 5. After "accidental" the session notes at once again that it is open, not when the server has answered. Otherwise a second close would be asked about from the first one.
 
-**One difference online.** A Stop pressed in the moment in which this device's own check-in is being sent is now kept at once, with the time of the press. Before it waited up to 5 seconds, took the time of the answer, and was refused when none came. A network that never answers looks the same as a slow one, so there is no way to keep only the old behaviour.
+**Online nothing changes.** A press within 4 seconds after this page sent its own check-in, or answer, over a live connection still waits for the reply, and is refused when the clock jumps meanwhile (TASK-093). New is only what happens when no reply comes: after those 4 seconds, counted on a clock that nobody can set, the press is taken instead of refused, with the time of the press. A network that never answers looks like a slow one, so this wait cannot be avoided there; it happens once per check-in.
 
 **Rejected.** Only allowing the press in `ordinaryCaptureAllowed()`: the Stop is then planned on the clock before the check-in, and the device stays at "unconfirmed". Taking a waiting check-in back: it may already be on the server.
 

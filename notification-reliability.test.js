@@ -28,7 +28,7 @@ async function world({pendingReady=false,pendingRegister=false,rejectNotificatio
   const registration={active};
   const ready=pendingReady?new Promise(resolve=>{resolveReady=()=>resolve(registration);}):Promise.resolve(registration);
   const registered=pendingRegister?new Promise(resolve=>{resolveRegister=()=>resolve(registration);}):ready;
-  const app=vm.createContext({console:{log:()=>{},warn:()=>{}},
+  const app=vm.createContext({console:{log:()=>{},warn:()=>{}},performance,
     navigator:{serviceWorker:{ready,register:()=>registered,addEventListener:()=>{}}},
     document:{hidden:false,title:'',addEventListener:(name,callback)=>{if(name==='visibilitychange')visibilityHandlers.push(callback);}},
     Date:class extends Date{static now(){return now;}},

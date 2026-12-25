@@ -64,10 +64,10 @@ const start = async (page, task) => {
   await page.locator('#hero-task-input').fill(task); await page.locator('#hero-task-input').press('Enter');
   await expect.poll(() => running(page), { timeout: 3_000 }).toBe(true); await settle(page);
 };
-/** Presses Stop on the screen. It must count at once, not after a wait. */
-const stop = async page => {
+/** Presses Stop on the screen. It must count at once; only a check-in sent less than 4 seconds ago over a live connection is waited for. */
+const stop = async (page, limit = 3_000) => {
   await button(page, /^Stop$/).click();
-  await expect.poll(() => running(page), { timeout: 3_000 }).toBe(false); await settle(page);
+  await expect.poll(() => running(page), { timeout: limit }).toBe(false); await settle(page);
 };
 const ticks = page => page.waitForTimeout(2_500); // the page's own one-second ticker runs a few times
 
@@ -76,9 +76,9 @@ for (const how of ['offline', 'silent']) for (const reloads of [false, true]) te
   const d = await device(context, `due_${how}_${reloads}`), { page } = d, again = async () => { if (reloads) await reload(d); };
   await start(page, 'Session A'); await advance(page, 5); await cut(d, how); await advance(page, 26); await ticks(page);
   await again();
-  await stop(page); await again(); expect(await running(page)).toBe(false);
+  await stop(page, how === 'silent' ? 7_000 : 3_000); await again(); expect(await running(page)).toBe(false);
   await advance(page, 5); await start(page, 'Session B'); await again(); expect(await running(page)).toBe(true);
-  await advance(page, 40); await ticks(page); await stop(page); await again(); expect(await running(page)).toBe(false);
+  await advance(page, 40); await ticks(page); await stop(page, how === 'silent' ? 7_000 : 3_000); await again(); expect(await running(page)).toBe(false);
   expect((await waiting(page)).page).toEqual([]);
   await advance(page, 20); await back(d);
   expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 31], ['Session B', 36, 76]]);
@@ -132,7 +132,7 @@ for (const how of ['offline', 'silent']) for (const first of [true, false]) test
   expect(await running(page)).toBe(!first);
   await reload(d); await expect(question(page)).toBeHidden();
   await advance(page, 5);
-  if (!first) { await ticks(page); await stop(page); }
+  if (!first) { await ticks(page); await stop(page, how === 'silent' ? 7_000 : 3_000); }
   await advance(page, 5); await start(page, 'Session B'); await advance(page, 10); await stop(page);
   await advance(page, 20); await back(d);
   expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, first ? 25 : 50], ['Session B', 55, 65]]);
@@ -203,7 +203,9 @@ for (const [kept, build, pcStop] of [['nothing', null, 60], ['a check-in', null,
     lab.build = null; await reload(d); if (!kept.includes('Yes')) { await advance(page, 5); await stop(page); }
   } else { await advance(page, 4); await stop(page); }
   const other = await pc(browser, d);
-  await advance(other.page, pcStop - 5); await other.page.evaluate(() => { takeOverActiveTimer(); }); await settle(other.page);
+  await advance(other.page, pcStop - 5); await expect.poll(() => running(other.page), { timeout: 15_000 }).toBe(true); // the PC has loaded the session
+  await other.page.evaluate(() => { takeOverActiveTimer(); }); await settle(other.page);
+  await expect.poll(async () => (await d.world.read(`rooms/uid_${d.uid}/timer`)).ownerDeviceId, { timeout: 15_000 }).toBe('proof-pc');
   await advance(other.page, 5); await other.page.evaluate(() => { stopAndLog(); }); await settle(other.page);
   await advance(page, 30); await online(d); await reload(d); await checkNow(page); await settle(page);
   const items = await page.evaluate(() => accountingReviewItems().map(item => [item.label, item.kind, item.reason || item.why, item.gaps.map(gap => gap.map(at => at))]));
