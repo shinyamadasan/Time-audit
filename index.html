@@ -4842,9 +4842,10 @@ function accountingEndFollows() {
         || accountingFollowable(item) && WAITING_LOGS.has(item.input.name) && !item.input.timer);
   } catch { return false; }
 }
-/** timeAckBlocks() for an end. */
+/** timeAckBlocks() for an end: it goes on where that would refuse only because of what waits here, or of a reload offline. */
 function accountingEndBlocks(label) {
-  return !(accountingIdentity() && accountingEndFollows()) && timeAckBlocks(label);
+  const goesOn = accountingIdentity() && (accountingHasPending() || window._accountingSourcesSeen?.size !== 4) && accountingEndFollows();
+  return !goesOn && timeAckBlocks(label);
 }
 /** An end was just kept on this device (or, `endHeld`, only in this page): every screen shows it at once. */
 function showWaitingEnd() {
@@ -4902,7 +4903,7 @@ function ordinaryProvisionalState() {
     ...lineage.filter(item => item.input.ordinary?.kind === 'resume').map(item => item.at)) : last.at;
   return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || frame.running && !start,
     command: { kind: last.input.ordinary.kind, task: last.input.before.currentTask || last.input.after.currentTask,
-      endpoint: last.input.ordinary.endpoint ?? last.at },
+      endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before,
     pendingEntries: [...before?.entries || [], ...ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
       && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after)))] };
 }
@@ -4922,7 +4923,9 @@ function shownTimer() {
   // The same for an end; `endHeld` names it.
   const held = _accountingCoordinator?.failedCaptures(roomCode).findLast(item => item.input.ordinary || WAITING_ENDS.has(item.input.name));
   const stopHeld = held?.input.ordinary?.kind === 'stop';
-  const frame = view?.frame || { running, currentTask, currentTaskPlanItemId, awayActive, breakActive, focus: inFocus };
+  const confirmed = { awayActive, breakActive, focus: inFocus };
+  // A Start or Stop alone says nothing about Away, a break or Focus; an end in front of it does.
+  const frame = view ? { ...view.frame, ...(view.ended || view.behind ? {} : confirmed) } : { running, currentTask, currentTaskPlanItemId, ...confirmed };
   const now = _shownTimer = { waits: !!view, ended: view?.ended || null, stopHeld,
     endHeld: stopHeld ? 'Your Stop' : !held || held.input.ordinary ? null : awayActive ? 'The end of Away' : breakActive ? 'The end of your break' : inFocus ? 'The end of Focus' : 'Your change',
     away: !!frame.awayActive, pause: !!frame.breakActive, focus: !!frame.focus, running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,

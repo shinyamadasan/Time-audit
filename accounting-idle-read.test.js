@@ -190,11 +190,10 @@ test('Focus, Away, Break, a running timer and a waiting Start or Stop: which row
     Object.assign(tab.app, state);
     for (const id of ['plan-item-1', 'plan-item-2', null, undefined, '']) {
       const before = (() => {
-        if (!id || state.focusModeOn) return false;
+        if (!id || state.focusModeOn || state.awayActive || state.breakActive) return false;
         // TASK-120 (120-6): what waits here (a Stop, or a Stop and the next Start) counts before the confirmed session, for days if need be.
         let frame = null; try { frame = tab.always()?.frame; } catch { /* unreadable: the confirmed session counts */ }
         if (frame) return !!frame.running && frame.currentTaskPlanItemId === id;
-        if (state.awayActive || state.breakActive) return false; // round 4: confirmed as on, but over here once its end, or the next Start, waits
         return state.running && current === id;
       })();
       assert.equal(tab.row(id), before, JSON.stringify({ state, id }));
