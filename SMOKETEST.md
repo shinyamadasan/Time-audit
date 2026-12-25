@@ -153,6 +153,12 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] Airplane mode, then Done → it says it is kept; back online → "Session finished" on both devices
 - [ ] Microphone at a box (real phone) → the words land in that box and nothing is logged
 
+## 12d. A full device (TASK-120, test profile only)
+
+- [ ] In a test account, fill local storage from the console until 30,000 characters are free, then Start and Stop → "Storage on this device is full" with the number of changes
+- [ ] Reload → the message and the number are the same; Show lists the sessions; a small phone and large text cut nothing off
+- [ ] Remove the filler, Check now → the message goes, and each session is in the timeline once with its own times
+
 ---
 
 ## 13. Console — Final Check

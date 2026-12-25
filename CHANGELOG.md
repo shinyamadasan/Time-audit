@@ -8248,3 +8248,20 @@ code: the change of 2850683 to index.html, storage.js, tabs.css and their www/ c
 token: 20261224-tabs-streak stays for the whole group (never shipped). The tabs version ships first with 20261224-tabs-weeks, which is on the retired list.
 statuses: as on each side; TASK-112 and TASK-113 are `done`, from main.
 count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deployed.
+
+## TASK-120 · 2026-12-25 · A full device never loses a press, and a new device loads a large history (built by Claude)
+branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits that can be reverted one by one, last first.
+changed:
+  - accounting-command.js, storage.js, index.html (part 1): the accounting record leaves the last 200,000 characters of storage to presses. A device already past that
+    line keeps half of what it has left. The spare entry cache is removed before anything waits. Check-in pings, live PC time, scheduled blocks and phone usage stand back
+    while the record has no room, because waiting they would make the app refuse a Stop.
+  - accounting-command.js, index.html (part 2): a device with no older local time stores its first download once. A device that an earlier version filled or left stuck gives
+    the second copy back after the complete original was read back from the on-device archive. The switches ref-first-hydrate and strip-first-hydrate stay off (DECISIONS #79 says why).
+  - index.html, style.css (part 3): one lasting message on a full device, with the number of waiting changes, "Check now" and "Show"; one early notice with "OK".
+    "N changes are held in this page only. Keep this page open." replaces the older wording. "Keep server version" is not offered for a change that only waits for room.
+outside the task's file list: storage.js. At the new line the browser itself no longer refuses a write, and that refusal was what removed the spare entry cache.
+adapted tests: entry-validation.test.js and notification-reliability.test.js load two new helpers. accounting-storage-durability.spec.js has the new wording. zz-ref-deref.spec.js: the
+  copy it compared with is gone from new devices, so both forms are held to 5,000 characters. accounting-superseded-start.spec.js waits for the second read after a load
+  (it failed 1 in 5 on the base too). No other assertion changed.
+unchanged: entry, rules and sync format, Functions, Worker, rules. Tokens: 20261225-full-storage (governed group), 20261225-task120 (accounting-command.js, style.css).
+files: accounting-command.js, index.html, storage.js, style.css, www/ copies, package.json, ci.yml (count 1522, pins), tests, records.

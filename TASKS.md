@@ -6202,7 +6202,7 @@ test steps:
   - [ ] Rendered check at 320, 360, 390, 768, 1280 px and 200% text; SMOKETEST.md items for logging and editing
 
 ### TASK-120 - A full device never loses a press, and a new device loads a large history
-status: codex
+status: review
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-120 (bug found in TASK-115's measurement, reproduced 2026-12-24 on e5b8378 and on main b9aba54; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (north star 3: never lose logged time)
@@ -6226,15 +6226,18 @@ change:
   3. One lasting message while the device is full: how many changes wait on this device, that they are not sent yet, and not to clear browser data.
      An early notice when less than 600,000 characters are free. Final words with the ui-design skill.
 acceptance:
-  - [ ] Failing test first: an almost full device, three sessions, a reload after each press: every press is in storage after the reload (today a Stop
+  - [x] Failing test first: an almost full device, three sessions, a reload after each press: every press is in storage after the reload (today a Stop
         is lost); with room again all three are on the server once, start and end within 1 s.
-  - [ ] The same with Focus, a break, Away and Undo, with two tabs, offline, and after an account switch (nothing crosses accounts).
-  - [ ] A new device loads 5,800 short entries with nothing else stored and shows all of them; then 80 sessions can be logged at 4,190 entries.
-  - [ ] A device stuck by the current version (fixture: 5,200 entries, one waiting session) shows all entries after the update and sends the session once.
-  - [ ] A device with older local time keeps its full evidence, byte for byte.
-  - [ ] When the 200,000 are used up too, the page-held path of Decision 45 still works, and the message says so.
-  - [ ] The full-device message is there after a reload, on phone width and at 200% text, and disappears when nothing waits.
+  - [x] The same with Focus, a break, Away and Undo, with two tabs, offline, and after an account switch (nothing crosses accounts).
+  - [x] A new device loads 5,800 short entries with nothing else stored and shows all of them; then 80 sessions can be logged at 4,190 entries.
+  - [x] A device stuck by the current version (fixture: 5,200 entries, one waiting session) shows all entries after the update and sends the session once.
+  - [x] A device with older local time keeps its full evidence, byte for byte.
+  - [x] When the 200,000 are used up too, the page-held path of Decision 45 still works, and the message says so.
+  - [x] The full-device message is there after a reload, on phone width and at 200% text, and disappears when nothing waits.
   - [ ] The previous version still opens a record written by this one. npm test, SMOKETEST.md, a DECISIONS entry, pins, version tokens, www/ mirror, CI 16/16.
+        (open: SMOKETEST.md by hand; the rest is done, CI in the evidence folder)
+  proof: tests/full-storage.spec.js (first two points), full-storage-history.spec.js (next three, and the previous version), full-storage-message.spec.js (page-held and message),
+    TEST_REPORT.md and DECISIONS #79. The owner's look at the pictures is open.
 constraints: red zone (accounting record, never lose time). No entry, rules or sync format change. Nothing on the device is deleted without a verified copy.
   This does not raise the limit of a device in use: that is TASK-055 step B2 (one stored copy), needed on main before mid-February 2027. TASK-055's step B1
   adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.

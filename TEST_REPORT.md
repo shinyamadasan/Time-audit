@@ -6810,3 +6810,21 @@ adapted tests: none in this merge.
 not repeated locally: the full-storage and two-device probes, the renders, and the Brain Dump, plan, Career and Learning specs. They ran on the first merge; the specs also run in CI.
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/
+
+## TASK-120 · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+local: npm test chain 117 commands, 3,194 tests, 3,193 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+failing first: on 4e8662b the third press of "an almost full device" was gone after a reload; all five first cases of full-storage-history.spec.js failed (one because of its own fixture, corrected).
+new unit tests, coordinator with a storage that really refuses: accounting-room.test.js 12, accounting-first-download.test.js 12 (stopped at every write, no archive, another copy read back, account switch).
+new browser cases, real app, Firebase emulator, Chromium's real limit: full-storage 10, full-storage-history 8, full-storage-message 7.
+  80 sessions at 4,190 entries: run once at the real size (15 minutes, 80 of 80 on the server, exact, nothing waiting). The routine case gives a small history the same free room, because a
+  session takes some eight seconds at that size. FULL_STORAGE=1 runs the real one.
+safeguards removed one at a time in a copy: 11 of 13 turn a test red. The other two change nothing that can be reached: one is covered by a second condition, one guards a slot that the import already removes.
+related browser specs, before the last wording change: storage durability, history archive, bounded history, startup, planning numbers, partner sharing and view, second device, takeover and others: all
+  pass except focus-reload-recovery (24) and one no-pc-autostart case, which are on the known-failure list and fail on the base too, and the three cases named in CHANGELOG, which pass now.
+speed: a Start or Stop at 2,000 entries takes 2.5 s here and 2.6 s in 5288b29.
+looked at: the message at 320, 360 and 390 px, 100% and 200% text, open and closed, page-held, after a break, and the early notice (evidence folder).
+UI verification: Playwright, touch phone profile. Whole message on the screen or scrollable by finger, buttons at least 44 px, no sideways scroll, every page control can be scrolled clear of it.
+SMOKETEST.md: not walked by hand. New section 12d is covered by the browser cases. The rest is for the owner's check.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/

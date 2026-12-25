@@ -415,6 +415,22 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   units in `accounting-archive-settled.test.cjs`. Decision 45 records the quota measurements and
   archive policy; Decision 47 the per-kind audit.
 
+## TASK-120 a full device (DECISIONS #79)
+
+- `accounting-command.js`: `ROOM`, `ROOM_SLOT`, `storageUse(storage)` (all exported). In the coordinator: `keptRoom`, `freeNow`,
+  `setKeptRoom`, `guardRoom` (called by `save(state, finish)`), `settleKeptRoom`, `recordRoom()` (room left for the record above the line;
+  negative at the line). `importCaptures` skips a press that cannot fit; `importOne` keeps only the newest heartbeat of a waiting Start.
+  `relief` lists what `drainOnce` tries when the record is full, in order: `lightenFirstDownload`, the page's `release`, `relieveHistory`, `settleKeptRoom`.
+  Options from the page: `room`, `release(owner)`, `lightInput(op, others)`.
+- `index.html`: `accountingHasRoom(chars)` (before `accountingTransportRefused`) is asked by `scheduledAutoLogReady`, `accountingPingFits` (`doPing`),
+  `autoLogBlock` and `syncPhoneUsage`. `lightFirstDownload` and `accountingSourcesEmpty` stand before `hydrateAccounting`.
+  The message, after `pageHeldAccountingText`: `accountingFullState`, `accountingFullShown`, `accountingFullText`, `accountingRoomLow`,
+  `roomNoticeWanted`, `dismissRoomNotice`; drawn by `renderTimeAckStatus` with the class `is-room` (style.css).
+- `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
+- Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` (when the early notice was put away). Neither is synced.
+- Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
+  `full-storage-message.spec.js` with `full-storage-support.js` (serves any earlier build from git beside this one).
+
 ## TASK-041 historical orphan-heartbeat recovery - November 24 local only
 
 `accounting-command.js`: `validateEnvelope` contains the unchanged strict envelope checks;
