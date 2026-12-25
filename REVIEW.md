@@ -4232,3 +4232,12 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined/` (
 Real accounts and live data, real phones and tablets, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked here). The full browser suite was not rerun here; that is the CI run. The later candidate e5b8378 (with TASK-107) was not reviewed; its tabs.css still has the same rule.
 
 **Gate:** not ready to release. After the fix: new pins, CI, and a recheck of this item only; then `approved`, held for the owner's merge (red zone: stored keys and sync). Nothing was pushed, merged or deployed.
+
+---
+
+## TASK-107 with the five tabs, second merge (head 4608249) — interim findings, no verdict yet (2026-12-24)
+- App files: the change e5b8378..4608249 equals 6fcd830..2850683 line for line, and 2850683..4608249 equals 6fcd830..e5b8378; only CI counts and pins differ. Token, pins (recomputed), www/ and count 1,497 are right. Known-failures file unchanged.
+- npm test: 3,170 tests, 3,169 passed, 0 failed, 1 skipped.
+- CI attempt 1: exactly three failures outside the known list, the reported ones.
+- brain-dump-organised.spec.js:634: 6 of 10 failed here and 6 of 10 on b9aba54. Cause traced: the double-tap guard (brain-dump-ui.js:502).
+- Full-storage sharing probes and the marker test: the same results as for e5b8378.
