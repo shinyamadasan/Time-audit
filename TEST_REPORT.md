@@ -6913,3 +6913,16 @@ three messages together: with TASK-120's CSS (dc6e98b) and a made-up room messag
 adapted tests: the "loading" case that set the class by hand is replaced by the real one above; the offline case looks for "Check again". No case was dropped or skipped.
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server. The speed comparison of the first round was not repeated.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (OWNER-messages-phone.png, fix-*.png, CI-fix.txt)
+
+## TASK-116, plain words for a refused tick · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI-offline.txt), because the run is on this commit.
+local, on the final app code (17bf43c): npm test 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. my-day-morning (53 cases), planning-continuity (2 files) and task-completion: 125 of 125.
+  household-my-day with the Meal Prep emulators: 21 of 21. ESLint 0 errors. www/ parity passes. Counts: 905 mandatory, 1,551 -> 1,555 wider; the known-failures list is unchanged.
+new, with the browser really offline (context.setOffline), at 320 and 390 px and at 320 px with 200 % text: the exact words, on My Day and in the closed tools; box open; no record and nothing waiting; the rows
+  below do not move; back online one tick makes one record with one operation; Undo offline is refused in plain words and the row stays done.
+new: six refusal codes, one of them unknown to the app, show no code on the screen.
+fails first: all 4 cases fail on 1d6f153 ("Not saved · SOURCE_UNAVAILABLE").
+adapted test: task-completion.spec.js "known offline click" expects the full new sentence and the code in data-reason; its other checks are unchanged. No case was dropped or skipped.
+without a test: the form's words just after a time zone change (one condition, read in the code only).
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (offline-real-390.png, offline-real-320-200.png, CI-offline.txt)
