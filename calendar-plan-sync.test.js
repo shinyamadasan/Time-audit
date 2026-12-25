@@ -4,6 +4,7 @@ import { createCalendarPlanSyncBridge, CALENDAR_AUTHORITY_REMOTE_PATH, CALENDAR_
 import { createCalendarPlanRepository } from './calendar-plan-repository.js';
 import { buildActivationFact, calendarPlanId } from './calendar-plan-model.js';
 import { fakeDatabase, memoryStorage } from './calendar-plan-test-support.js';
+import { STORES, fencedItem } from './fence-rules-fixtures.js';
 
 const MANILA = 'Asia/Manila';
 const SUNDAY = '2026-09-27';
@@ -412,4 +413,78 @@ test('TASK-107: activation facts that cannot be kept are reported, until they ca
   disk.full = false;
   bridge.handleRemoteActivationSnapshot({ [fact.id]: fact });
   assert.equal(bridge.historyKept(), true);
+});
+
+// ── TASK-115 C: one download is merged whole, then the app redraws once ─────────────────────────
+
+const DAYS = Array.from({ length: 12 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`);
+const planIds = DAYS.map(day => calendarPlanId(day));
+/** Twelve downloaded days, some with the odd shapes the database returns, plus a key that is not a plan. */
+function twelveDays(db) {
+  planIds.forEach((id, i) => db.setAt(`rooms/uid_A/${CALENDAR_PLANS_REMOTE_PATH}/${id}`, { items: [item(`t${i}`, { updatedAt: 10 + i }), item('shared', { updatedAt: 5 + i, done: i % 2 === 0 })], updatedAt: 10 + i, updatedBy: 'phone' }));
+  db.setAt(`rooms/uid_A/${CALENDAR_PLANS_REMOTE_PATH}/not-a-plan`, { items: [item('junk')], updatedAt: 1 });
+}
+const bytes = d => [...d.storage.data.entries()].sort();
+
+test('TASK-115: one download with many days redraws the app once, in the same turn, after every day is stored and every subscriber was told', async () => {
+  const db = fakeDatabase(); twelveDays(db);
+  const heard = [], redraws = []; let laterTurn = false, d;
+  d = device(db, { onRemoteChange: (...args) => redraws.push({ kind: args[0], stored: Object.keys(d.repository.listAllRaw()).length, heard: heard.length, laterTurn }) });
+  d.bridge.onRemote((kind, id, record) => { if (!heard.length) Promise.resolve().then(() => { laterTurn = true; }); heard.push([kind, id, record.items.length]); });
+  assert.equal(await d.bridge.hydrateAll(), true);
+  assert.deepEqual(redraws, [{ kind: 'plan', stored: 12, heard: 12, laterTurn: false }]);
+  assert.deepEqual(heard, planIds.map(id => ['plan', id, 2]), 'internal subscribers hear every day, in the order of the download');
+  assert.equal(d.bridge.historyLoaded(), true);
+  // The same records one by one (the way of before) leave the same bytes in storage.
+  const one = device(db);
+  planIds.forEach(id => one.bridge.handleRemotePlanSnapshot(id, db.getAt(`rooms/uid_A/${CALENDAR_PLANS_REMOTE_PATH}/${id}`)));
+  assert.deepEqual(bytes(d), bytes(one));
+  // A download that changes nothing redraws nothing; one day that changes later redraws at once.
+  d.bridge.detachAll(); await d.bridge.hydrateAll();
+  assert.equal(redraws.length, 1);
+  d.bridge.handleRemotePlanSnapshot(planIds[3], { items: [item('later', { updatedAt: 99 })], updatedAt: 99 });
+  assert.equal(redraws.length, 2, 'before the call returns');
+});
+
+test('TASK-115: an unreadable day, a subscriber that throws and a redraw that throws never block the rest', async () => {
+  const db = fakeDatabase(); twelveDays(db);
+  let redraws = 0; const d = device(db, { onRemoteChange: () => { redraws++; throw new Error('redraw failed'); } });
+  const merge = d.repository.mergeRemote; d.repository.mergeRemote = (id, value) => { if (id === planIds[4]) throw new Error('unreadable'); return merge(id, value); };
+  d.bridge.onRemote(() => { throw new Error('subscriber failed'); });
+  assert.equal(await d.bridge.hydrateAll(), true);
+  assert.deepEqual(Object.keys(d.repository.listAllRaw()).sort(), planIds.filter((_, i) => i !== 4));
+  assert.equal(redraws, 1);
+  assert.equal(d.bridge.historyLoaded(), true, 'as before: one bad record does not hold the history back');
+  assert.throws(() => d.bridge.handleRemotePlanSnapshot(planIds[0], { items: [item('later', { updatedAt: 99 })], updatedAt: 99 }), /redraw failed/);
+  assert.equal(redraws, 2, 'a later change still redraws at once');
+});
+
+test('TASK-115: an account switch while the days are merged writes nothing to the other account', async () => {
+  const db = fakeDatabase(); twelveDays(db);
+  let redraws = 0; const d = device(db, { onRemoteChange: () => { redraws++; } });
+  d.bridge.onRemote((kind, id) => { if (id === planIds[2]) d.state.room = 'uid_B'; });
+  await d.bridge.hydrateAll();
+  assert.deepEqual(d.repository.listAllRaw(), {}, 'nothing in the cache of B');
+  assert.equal(d.bridge.historyLoaded(), false);
+  assert.equal(redraws, 1);
+  d.state.room = 'uid_A';
+  assert.deepEqual(Object.keys(d.repository.listAllRaw()).sort(), planIds.slice(0, 3), 'A keeps the days merged before the switch');
+});
+
+test('TASK-115: a cutover heard while the days are merged is redrawn on its own, never swallowed', async () => {
+  const db = fakeDatabase(); twelveDays(db);
+  db.setAt(`rooms/uid_A/${CALENDAR_AUTHORITY_REMOTE_PATH}`, { 'ca1-x': { schemaVersion: 1, id: 'ca1-x', activatedAtMs: at('2026-09-01', '09:00'), timezone: MANILA, activationDate: '2026-09-01', deviceId: 'phone' } });
+  const kinds = [], d = device(db, { onRemoteChange: kind => kinds.push(kind) });
+  d.bridge.onRemote((kind, id) => { if (id === planIds[1]) d.bridge.attachAuthority(); });
+  await d.bridge.hydrateAll();
+  assert.deepEqual(kinds, ['activation', 'plan']);
+});
+
+test('TASK-115: the download of the Brain Dump items is one redraw too', async () => {
+  const db = fakeDatabase(), kept = fencedItem(STORES.calendar);
+  planIds.forEach(id => db.setAt(`rooms/uid_A/calendarPlanFences/${id}`, { [kept.id]: kept }));
+  let redraws = 0; const d = device(db, { onRemoteChange: () => { redraws++; } });
+  await d.bridge.hydrateAll();
+  assert.equal(Object.values(d.repository.listAllRaw()).filter(plan => plan.items.length === 1).length, 12);
+  assert.equal(redraws, 1);
 });

@@ -52,7 +52,21 @@ export function createCalendarPlanSyncBridge(deps = {}) {
   const remoteHandlers = new Set();
   function announce(kind, id, payload) {
     remoteHandlers.forEach(handler => { try { handler(kind, id, payload); } catch { /* one subscriber never blocks the rest */ } });
+    if (heldDays && kind === 'plan') { heldDays.push([kind, id, payload]); return; }
     onRemoteChange(kind, id, payload);
+  }
+  let heldDays = null; // the days changed so far while one download is merged; null at any other time
+  /** Merges every day of ONE download, then calls onRemoteChange once, before this returns (TASK-115: it redraws every plan
+   *  surface, and a new device downloads all days at once). Only plan days wait; a cutover heard meanwhile is announced as ever. */
+  function mergeDownload(all, mergeDay) {
+    const days = heldDays = [];
+    try {
+      Object.entries(all).forEach(([id, val]) => {
+        if (!parseCalendarPlanId(id) || !val) return;
+        try { mergeDay(id, val); } catch { /* one bad record never blocks the rest */ }
+      });
+    } finally { heldDays = null; }
+    if (days.length) try { onRemoteChange(...days.at(-1)); } catch { /* a failed redraw never makes the download fail */ }
   }
   /** @param {(kind:'plan'|'activation', id:string|null, payload:*)=>void} handler @returns {()=>void} unsubscribe */
   function onRemote(handler) {
@@ -244,10 +258,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
         return Promise.resolve(roomRef.child(FENCE_REMOTE_PATHS.calendar).once('value')).then(snap => {
           const all = snap && typeof snap.val === 'function' ? snap.val() : null;
           if (!all || typeof all !== 'object') return;
-          Object.entries(all).forEach(([id, val]) => {
-            if (!parseCalendarPlanId(id) || !val) return;
-            try { handleRemoteFenceSnapshot(id, val, roomId); } catch { /* one bad record never blocks the rest */ }
-          });
+          mergeDownload(all, (id, val) => handleRemoteFenceSnapshot(id, val, roomId));
         });
       } catch { return Promise.resolve(); }
     };
@@ -255,10 +266,7 @@ export function createCalendarPlanSyncBridge(deps = {}) {
       .then(([snap]) => {
         const all = snap && typeof snap.val === 'function' ? snap.val() : null;
         if (!all || typeof all !== 'object') return true;
-        Object.entries(all).forEach(([id, val]) => {
-          if (!parseCalendarPlanId(id) || !val) return;
-          try { handleRemotePlanSnapshot(id, val, roomId); } catch { /* one bad record never blocks the rest */ }
-        });
+        mergeDownload(all, (id, val) => handleRemotePlanSnapshot(id, val, roomId));
         return true;
       })
       .catch(() => { if (hydratedRoomId === roomId) hydratedRoomId = null; return false; })
