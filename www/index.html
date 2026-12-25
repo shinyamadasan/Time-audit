@@ -5793,7 +5793,7 @@ function renderTimeAckStatus(override = null) {
     try { keepHead = _accountingCoordinator?.snapshot().queue[0]?.id ?? null; } catch { keepHead = null; }
     // A change that only waits for room is not a disagreement with the server: discarding it is not offered.
     let onlyWaits = false;
-    try { onlyWaits = !!full && (_accountingCoordinator.snapshot().queue[0]?.phase ?? 'captured') === 'captured'; } catch { /* as before */ }
+    try { onlyWaits = !!full && _accountingCoordinator.snapshot().queue[0]?.phase === 'captured'; } catch { /* as before */ }
     const keepMode = !onlyWaits && accountingKeepServerOffered();
     keep.onclick = async () => {
       if (keepMode === 'backed-up') {

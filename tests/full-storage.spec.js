@@ -115,6 +115,12 @@ test('on a full device a new action that would block later presses is refused in
   expect(await waiting(d.page)).toEqual({ stored: ['stop-and-log', 'start-timer', 'stop-and-log', 'start-timer', 'stop-and-log'], page: [] });
   await roomAgain(d);
   expect(await serverSince(d.world, d.uid)).toEqual([['Session 1', 0, 20], ['Session 2', 30, 40], ['Session 3', 45, 55], ['Session 4', 60, 70]]);
+  // Nothing runs and nothing waits: the Focus screen does not open either, as if a session had begun.
+  await fillTo(d.page, 30_000);
+  expect(await d.page.evaluate(() => enterFocusMode({ task: 'Focus session', workMinutes: 25, autoStart: true }))).toBeFalsy();
+  await expect(toast(d.page)).toContainText("so a Focus session can't be saved. Nothing was changed.");
+  expect(await d.page.evaluate(() => [document.getElementById('focus-overlay').classList.contains('open'), pomodoroPhase])).toEqual([false, 'idle']);
+  await d.page.evaluate(() => localStorage.removeItem('zz-filler'));
   // Room again: the same action is taken.
   await advance(d.page, 5); await act(d.page, () => { startAway('Lunch'); });
   await expect.poll(async () => (await d.world.read(`rooms/uid_${d.uid}/awayState`))?.active).toBe(true);

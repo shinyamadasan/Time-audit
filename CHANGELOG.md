@@ -8289,7 +8289,7 @@ files: accounting-command.js, index.html, storage.js, style.css, www/ copies, pa
 ## TASK-120 round 2 · 2026-12-25 · What the independent review asked for (built by Claude)
 branch: task-120-full-storage, on 6bfabec with the review (c5d6ed8) and main 7cea182 (tests and records) merged in. TASK-115 is not merged in; it goes first and the combination follows.
   120-1  accounting-command.js, index.html: a new device whose first download does not fit now says that storage is full, how many changes wait and not to clear browser data, also after a
-    reload and in a browser without IndexedDB. Its record is small, so the last try to send decides (`lastDrainFull`). "Keep server version" is not offered there. The app's own background
+    reload and in a browser without IndexedDB. Its record is small, so the last try to send decides (`lastDrainFull`). The app's own background
     work stands back there too.
   120-2  index.html, accounting-command.js, focus-mode.js, style.css: on a full device a new action that would block every later press is refused before it is kept, in words, and nothing looks
     as if it had started. First the app frees what it can (`makeRoom`). What ends or records time already spent is never refused. DECISIONS #79 has every action.
