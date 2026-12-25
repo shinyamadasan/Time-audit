@@ -441,14 +441,20 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   `accountingFullRefusalText`, `showAccountingFullRefusal`, `accountingMakesRoom`; asked by `stageAccountingChange`, `enterFocusMode` (focus-mode.js) and `timeAckBlocks`.
   A new kind of user change goes into that list only if the person can simply do it again later (table in DECISIONS #79).
 - `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
-- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, stopHeld, running, task, planItemId, pending }`. Every screen and
+- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, ended, stopHeld, endHeld, away, pause, focus, running, task, planItemId, pending }`. Every screen and
   every guard for a new Start asks it, never `running`: `runningPlanItemId`, `todayGuidedAction`, `renderTodayActionStrip`, `toggleTimer`, `openLog`, `openBreakModal`, `isPlanTaskActive`, `getPlanItemStatus`,
   `getIntelligenceAppContext`, `startOrSwitchTask` (`startPlanItem`, `useChip`, the start link), daily-command-center.js, household-my-day.js (card), learning-ui.js `itemBeingTimed`. `computeGaps` and
   everything that writes stay with `running`. `waitingStartWords` (before `renderTodayActionStrip`) names a Start that waits.
-  "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
+- An end that waits counts at once (round 4, decision 5 in DECISIONS #79), `index.html`, after `stageAccountingChange`: `WAITING_ENDS`, `WAITING_LOGS`, `WAITING_FOCUS` (a new kind of end or log by hand belongs there),
+  `accountingFollowable`, `accountingLeftBehind`, `accountingWaitingBefore(known)` (goes through what waits and gives the state after it), `accountingEndFollows`, `accountingEndBlocks` (= `timeAckBlocks` for an end),
+  `showWaitingEnd` (redraws). `draftBreakResumed` is shared with `prepareAccountingObservation`. `accountingOutcome(submitted, onOutcome, ends)` and `accountingEndedText` say it. `ACCOUNTING_BEGINS`: what needs the room of its end too.
+  `redrawWaitingSoon`: another tab changed what waits. `focus-mode.js`: `focusEndWaits`, `closeEndedFocus`, `focusWaitsForItself`, `leaveWaitingFocus` (Exit behind Focus' own waiting phases); `restoreFocusProducer` remembers the phases it passed.
+  `timer-command.js` `holdClass`: an end of Away that another device overtook is held for review.
+- The words of the notices: `accountingAllSent()`, `accountingSentText()` ("Everything you logged here is sent" only when that is so).
+- "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
 - Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
 - Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
-  `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line) with `full-storage-support.js` (serves any earlier build from git beside this one).
+  `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line), `full-storage-ends.spec.js` (every state that begins and ends) with `full-storage-support.js` (serves any earlier build from git beside this one).
 
 ## TASK-041 historical orphan-heartbeat recovery - November 24 local only
 

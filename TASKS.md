@@ -6263,6 +6263,7 @@ acceptance:
 round 2: review c5d6ed8 (CHANGES REQUIRED, core sound), 120-1 to 120-5 done, also the unsteady test and nits 2 and 5. Nits 1, 3, 4 and 6: nothing changed; 1, 3 and 6 are known limits
   in DECISIONS #79, 4 (the page-held message at 320 px and 200% text needs scrolling) stays as it is.
 combined with TASK-115 (live, main 50cf576) on 2026-12-25, one token 20261225-speed-storage; its review's two should-fix points are done here too. For the independent recheck of the whole.
+round 4: review 3d75118 (CHANGES REQUIRED), 120-10, 120-11, 120-12 and nits 2 to 5 done, nit 1 written down (DECISIONS #79, decision 5 and limits 11 to 16). For the independent recheck.
 constraints: red zone (accounting record, never lose time). No entry, rules or sync format change. Nothing on the device is deleted without a verified copy.
   This does not raise the limit of a device in use: that is TASK-055 step B2 (one stored copy), needed on main before mid-February 2027. TASK-055's step B1
   adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.

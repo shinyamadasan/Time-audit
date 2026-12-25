@@ -8364,3 +8364,29 @@ for the later merges, keep:
   with the privacy release (storage.js): keep `releaseSpareEntryCache` and its two helpers, both name lists in entry-validation.test.js and both sides' test files in package.json. One new release token, new count and pins.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
 files: index.html, focus-mode.js, household-my-day.js, household-my-day.css, daily-command-center.js, learning-ui.js, www/ copies, ci.yml (count 1564, pins), tests, records.
+
+## TASK-120 round 4 · 2026-12-25 · What the recheck of 50b6ae1 asked for (built by Claude)
+branch: task-120-full-storage, on the review 3d75118. For another independent recheck; held for the owner.
+  120-11 index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js (DECISIONS #79, decision 5).
+    Begin: Away, a break and Focus ask for the room of their end too (32,000 characters), Focus out of something that runs for three changes (48,000).
+    End: whatever state the device is in, an end that waits counts at once. The screens show that it is over, the words say that it is saved and when it is sent, a second press keeps nothing and says "has already ended", and
+    the next Start and Stop are kept behind it, also after a reload, full or offline. For Away, a break (also one that runs out by itself), Focus with its own waiting rounds, Switch out of Away or a break, a session of another device
+    stopped here, and the same behind a log by hand that waits. The time that later reaches the server is that of the presses.
+    An end of Away that another device overtook is held for review. Before, also live, it blocked everything for good.
+    An end that only the open page holds stays on, and card and message say so.
+    Found on the way: leaving Focus within a second after a reload did nothing while its rounds waited; and a press that only the page held was let through a second time when an automatic refresh waited beside it.
+  120-12 index.html: "Everything you logged here is sent" and "Your time is still saved and sent" only when nothing waits, is held by the page or is listed for review. Else the notice says that some time is kept here for review, when that
+    time is on no server, or leaves the sentence out.
+  120-10 index.html: the app was at fault, not the order of the test. The extra send added in round 3 can also apply an automatic refresh; the phone usage request then named that refresh as what it follows, not the change before it. What it
+    follows is now noted before that send. The test checks what it did; a second one sets the refresh by hand.
+  nits   1 written down (#79, limit 16). 2 and 3 corrected in #79. 4: a second tab redraws when the first keeps, sends or settles something. 5: with a Stop or an end held only by the page the words name it, not "is still running".
+adapted tests, because they described the fault: full-storage-message.spec.js and full-storage.spec.js (after Away has ended, or behind a log by hand, new sessions are possible, before "not until there is room");
+  full-storage-screens.spec.js (Focus from a session is refused up to 46,000 and begins at 52,000, before 28,000 and 34,000; Focus from a break near the line now changes nothing; the case where the first step was done and the second does not
+  fit is kept, set up by another tab that takes the room in between). accounting-idle-read, accounting-wall-observation and entry-validation: new names in their benches.
+going back: the released version, online, sends an end that waits, then stops at the press after it and takes no new time until this version is back; then all of it arrives (tested). See #79, limit 15.
+for the later merges, keep what round 3 lists, and:
+  with TASK-116 (My Day): `shownTimer()` now also answers for Away, a break and Focus (`away`, `pause`, `focus`, `endHeld`); household-my-day.js and daily-command-center.js must ask it, not `awayActive` or `breakActive`.
+    full-storage-ends.spec.js must pass on the merged tree.
+  with the privacy release: a new kind of end or log by hand goes into `WAITING_ENDS` or `WAITING_LOGS`.
+unchanged: the reserve of 200,000, entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
+files: index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, www/ copies, ci.yml (counts 907 and 1615, pins), tests, records.
