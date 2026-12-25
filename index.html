@@ -17507,6 +17507,9 @@ async function syncPhoneUsage(UsageStats) {
   const sourceKey = `${context.owner}:${context.device}`;
   let job = _phoneUsageCaptureFailures.get(sourceKey), reservation = job?.reservation;
   try {
+    // What this request follows is what was logged here before it. Noted before the send below, which can also apply an automatic
+    // refresh: that would stand in front of the change, and the request would no longer name it (review round 3, 120-10).
+    const follows = phoneUsageDependency(coordinator, context.owner);
     // TASK-120 (120-10): "full" is what the last try to send found. Try once more before the usage is left for the next check.
     if (!job && coordinator.lastDrainFull()) {
       await coordinator.drain();
@@ -17535,7 +17538,7 @@ async function syncPhoneUsage(UsageStats) {
           ownedContinuation: !!cursor,
           legacyWatermark: localStorage.getItem(PHONE_USAGE_KEY) } } };
       const options = { eventKey: `native:${context.device}:${startTime}:${endTime}`, at: endTime,
-        dependsOn: phoneUsageDependency(coordinator, context.owner) };
+        dependsOn: accountingCommandDependency(coordinator, context.owner) || follows };
       // TASK-120: this request carries every server entry. Without room for it the phone keeps the usage and it is read later.
       if (!accountingHasRoom(JSON.stringify(input).length + ACCOUNTING_COMMAND_ROOM)) return false;
       job = { input, options }; _phoneUsageCaptureFailures.set(sourceKey, job);
