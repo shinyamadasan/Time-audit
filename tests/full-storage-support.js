@@ -34,7 +34,9 @@ export async function startHarness() {
   const local = value => { const at = new URL(value); return at.hostname === '127.0.0.1' && [String(emulator.port), new URL(harness.url).port].includes(at.port); };
   /** Every page of the context: only this computer is reachable, one signed-in account (`who.uid` may change between loads). */
   harness.prepare = async (context, world, who) => {
-    await context.route('**/*', route => local(route.request().url()) ? route.continue() : route.abort());
+    // `who.offline`: the app itself still loads, but nothing it sends reaches the database.
+    await context.route('**/*', route => { const target = route.request().url();
+      return local(target) && !(who.offline && new URL(target).port === String(emulator.port)) ? route.continue() : route.abort(); });
     for (const name of ['app', 'database']) await context.route(`https://www.gstatic.com/firebasejs/10.12.2/firebase-${name}-compat.js`, route => route.fulfill({
       contentType: 'text/javascript', body: readFileSync(path.join(root, `node_modules/firebase/firebase-${name}-compat.js`), 'utf8') }));
     const config = { databaseURL: `${emulator.base}?ns=${world.name}`, projectId: 'demo-full-storage' };
@@ -111,3 +113,6 @@ export async function settle(page, quiet = 700) {
 export const checkNow = async page => { await page.evaluate(() => timeAckUserAction('check')); await settle(page); };
 export const serverSessions = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {}).filter(entry => /^Session/.test(entry.activity) && !entry.deleted)
   .map(entry => [entry.activity, entry.tsStart, entry.ts]).sort((a, b) => a[1] - b[1]);
+/** Entries the server has from T0 on: [activity, start minute, end minute]. */
+export const serverSince = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {}).filter(entry => entry.ts > T0 && !entry.deleted)
+  .map(entry => [entry.activity, (entry.tsStart - T0) / MIN, (entry.ts - T0) / MIN]).sort((a, b) => a[1] - b[1]);

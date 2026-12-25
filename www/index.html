@@ -3065,6 +3065,15 @@ function accountingTransportState() {
   return _accountingTransport?.state(roomCode) || 'unverified';
 }
 
+// TASK-120: a command needs about 16,000 characters from its press until it is settled.
+const ACCOUNTING_COMMAND_ROOM = 16_000;
+/** False while the accounting record has no room left for `chars` more: a command captured now would wait on this device. Then the
+ *  app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back: none of it is lost, because the
+ *  running session keeps its start and the rest is found again later. Waiting, it would only keep the person's Stop from being taken. */
+function accountingHasRoom(chars = ACCOUNTING_COMMAND_ROOM) {
+  try { const left = _accountingCoordinator?.recordRoom?.(); return left == null || left >= chars; } catch { return true; }
+}
+
 /** Facts are retained either way; a refused capability also holds new deliberate actions. */
 function accountingTransportRefused() {
   return !['proven', 'unverified'].includes(accountingTransportState());
@@ -3606,6 +3615,8 @@ function accountingCoordinator() {
     cancellable: operation => accountingKeepServerEligible(operation),
     spanOf: (operation, observedAt) => globalThis.TimerCommand ? TimerCommand.spanOf(operation, observedAt) : null,
     recover: accountingAutoSettle() ? recoverAccountingCommand : null,
+    room: AccountingCommand.ROOM,
+    release: owner => typeof releaseSpareEntryCache === 'function' && releaseSpareEntryCache(owner),
     prepare(operation, raw, committed, history, pending, maps = {}) {
       if (window._accountingLegacyLoadError) return { status: 'wait', reason: 'accounting-cache-unreadable' };
       if (operation.input.name === 'legacy-accounting-caches' && legacyCachesOnServer(operation.input, raw)) {
@@ -4051,7 +4062,7 @@ function scheduledAutoLogReady() {
   if (window._accountingConfirmedSync !== `${me.owner}:${me.generation}`) return false;
   try {
     const coordinator = accountingCoordinator();
-    return !!coordinator && !accountingHydratePending(coordinator, me.owner);
+    return !!coordinator && !accountingHydratePending(coordinator, me.owner) && accountingHasRoom();
   } catch { return false; }
 }
 // TASK-069: the producer also applies the send-time rule (scheduledSlotCoveredIn: full tracked-work union, or the
@@ -6333,6 +6344,18 @@ function draftPing(draft, at, quiet) {
   draft.blockStartTime = at;
 }
 
+// TASK-120: with no room for one more command the check-in still sounds, once per interval, but is not recorded. A ping logs
+// nothing; the session keeps its start, so the next Stop logs all of it. Asked again at most every 30 seconds.
+let _pingWithoutRoom = null;
+function accountingPingFits(dueAt, quiet) {
+  const now = Date.now(), session = `${roomCode}:${dueAt}`, last = _pingWithoutRoom;
+  if (last?.session === session && now >= last.at && now - last.at < 30_000) return false;
+  if (accountingHasRoom()) { _pingWithoutRoom = null; return true; }
+  const round = Math.floor(Math.max(0, now - dueAt) / Math.max(60_000, totalSecs * 1000));
+  if (!quiet && !(last?.session === session && last.round >= round)) playAlert(2, 400);
+  _pingWithoutRoom = { session, round, at: now };
+  return false;
+}
 async function doPing() {
   if (breakActive || accountingPendingStop()) return false;
   if (timerOwnerDeviceId !== syncedDeviceId) return false;
@@ -6341,6 +6364,7 @@ async function doPing() {
   // moves the block start back. The next due ping fires once the clock has passed it.
   if (accountingClockBehindAt()) return false;
   const quiet = isInQuietHours(), dueAt = timerStartedAt + totalSecs * 1000;
+  if (!accountingPingFits(dueAt, quiet)) return false;
   const accepted = await stageAccountingObservation('ping', { quiet, session: trackingStartedAt || taskStartTime },
     { eventKey: `ping:${timerOwnerDeviceId}:${trackingStartedAt || taskStartTime}:${dueAt}` });
   if (!accepted) return false;
@@ -6420,6 +6444,7 @@ async function autoLogBlock(activity, energy, tsStart, tsEnd, planItemId = null)
   if (accountingPendingStop()) return false;
   if (!running || !timerStateOwnedByCurrentAccount() || timerOwnerDeviceId !== syncedDeviceId) return false;
   if (Math.round((tsEnd - tsStart) / 60000) < 1) return false;
+  if (!accountingHasRoom()) return false; // TASK-120: the session keeps its start; the next Stop logs this time too
   const entry = draftAutoLogBlock({ entries: [] }, activity, energy, tsStart, tsEnd, planItemId);
   const accepted = await stageAccountingObservation('automatic-log', { entry,
     session: trackingStartedAt || taskStartTime },
@@ -17255,6 +17280,8 @@ async function syncPhoneUsage(UsageStats) {
           legacyWatermark: localStorage.getItem(PHONE_USAGE_KEY) } } };
       const options = { eventKey: `native:${context.device}:${startTime}:${endTime}`, at: endTime,
         dependsOn: phoneUsageDependency(coordinator, context.owner) };
+      // TASK-120: this request carries every server entry. Without room for it the phone keeps the usage and it is read later.
+      if (!accountingHasRoom(JSON.stringify(input).length + ACCOUNTING_COMMAND_ROOM)) return false;
       job = { input, options }; _phoneUsageCaptureFailures.set(sourceKey, job);
       reservation = coordinator.reserveSource(input, options);
     }

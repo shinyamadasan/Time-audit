@@ -36,7 +36,7 @@ async function world({pendingReady=false,pendingRegister=false,rejectNotificatio
     timerOwnerDeviceId:'device-a',syncedDeviceId:'device-a',trackingStartedAt:null,taskStartTime:now,
     totalSecs:60,timerStartedAt:now,remaining:60,blockStartTime:now,pingCount:0,currentState:null,
     blockSegments:[],lastStateChange:now,quiet:false,isInQuietHours:()=>app.quiet,
-    accountingPendingStop:()=>false,timerStateOwnedByCurrentAccount:()=>true,
+    accountingPendingStop:()=>false,accountingHasRoom:()=>true,timerStateOwnedByCurrentAccount:()=>true,
     clockBehind:false,accountingClockBehindAt:()=>app.clockBehind,
     _accountingNativePingTail:undefined,_accountingNativePingKey:undefined,
     updateRing:()=>{},scheduleNativePing:()=>{},playAlert:()=>{},persist:()=>{},syncTimerState:()=>{},
