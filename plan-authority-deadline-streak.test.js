@@ -109,9 +109,13 @@ test('nothing prepared and the deadline has already passed: today is missed', ()
 test('preparing a plan AFTER the deadline does not retroactively restore today (but is otherwise fully usable — the app does not refuse the write)', () => {
   const { authority, legacy, planByDeadline } = makeApp({ clock: manila('2026-09-27', '12:00') });
   planByDeadline.proposeDeadline({ deadlineTime: '08:00', timezone: MANILA }, manila('2026-01-01', '00:00'));
-  prepare(legacy, '2026-09-27', manila('2026-09-27', '09:00')); // after the 08:00 deadline
-  const result = authority.planningDeadlineStreak();
-  assert.equal(result.today.status, 'missed');
+  const nineAm = manila('2026-09-27', '09:00'); // after the 08:00 deadline
+  // The task was made at 09:00 too: its id says so. A task that keeps no time may have been planned by AI before 08:00 (TASK-107).
+  legacy.confirm({ targetDate: '2026-09-27', items: [{ id: `p${nineAm.toString(36)}abcd`, task: 'Priority', deleted: false }], now: nineAm, routineInstanceIds: [] });
+  assert.equal(authority.planningDeadlineStreak().today.status, 'missed');
+  prepare(legacy, '2026-09-27', nineAm);
+  authority.invalidate();
+  assert.equal(authority.planningDeadlineStreak().today.status, 'unknown');
 });
 
 // ── intentional off-day ─────────────────────────────────────────────────

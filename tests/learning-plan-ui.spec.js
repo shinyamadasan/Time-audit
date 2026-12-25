@@ -667,7 +667,7 @@ test('Learning Plans opens an empty repository without error', async ({ page }) 
 
   await expect(page.locator('#learning-plan-error')).toBeHidden();
   await expect(page.locator('#learning-plan-list')).toContainText('No Learning Plans yet.');
-  await expect(page.locator('#learning-plan-main')).toContainText('Import a plan or create one manually');
+  await expect(page.locator('#learning-plan-list')).toContainText('Import a plan or create one manually');
   await expect(page.locator('#learning-plan-import-panel')).toBeHidden();
   await expect(page.locator('#learning-plan-create-panel')).toBeHidden();
 });
@@ -740,7 +740,7 @@ test('valid paste previews hierarchy and counts without writing repository stora
 
   const preview = page.getByRole('region', { name: 'Learning Plan import preview' });
   await expect(preview).toContainText('JavaScript Fundamentals');
-  await expect(preview).toContainText('2 phases - 3 lessons - 5 steps');
+  await expect(preview).toContainText('2 phases · 3 lessons · 5 steps');
   await expect(preview).toContainText('Fundamentals');
   await expect(preview).toContainText('Variables');
   await expect(preview).toContainText('Complete exercises');
@@ -968,7 +968,7 @@ test('progress display follows model semantics for seeded completed steps', asyn
 
   await expect(page.locator('.learning-plan-progress')).toContainText('1 / 2 steps');
   await expect(page.locator('.learning-plan-progress')).toContainText('50%');
-  await expect(page.locator('.learning-plan-list-progress')).toHaveText('1 / 2 steps - 50%');
+  await expect(page.locator('.learning-plan-list-progress')).toHaveText('1 / 2 steps · 50%');
 });
 
 test('incomplete plan shows the selected plan Next Action with context', async ({ page }) => {
@@ -986,9 +986,9 @@ test('incomplete plan shows the selected plan Next Action with context', async (
 
   const card = page.locator('.learning-plan-next-card');
   await expect(card).toBeVisible();
-  await expect(card).toContainText('NEXT ACTION');
+  await expect(card).toContainText('Next step');
   await expect(card.locator('.learning-plan-next-title')).toHaveText('Step 1.1.2');
-  await expect(card.locator('.learning-plan-next-context')).toHaveText('Phase 1 - Lesson 1.1');
+  await expect(card.locator('.learning-plan-next-context')).toHaveText('Phase 1 · Lesson 1.1');
   await expect(card.getByRole('button', { name: 'Start Focus: Step 1.1.2' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Open next step: Step 1.1.2' })).toBeVisible();
   expect(await page.evaluate(() => window.__learningPlanSetCalls)).toBe(0);
@@ -1857,17 +1857,17 @@ test('manual ledger write failure leaves completion saved with retry evidence', 
   const stored = await storedEnvelope(page);
   expect(stored.plans[0].phases[0].lessons[0].steps[0].completed).toBe(true);
   await expect(page.locator('#learning-plan-error')).toContainText('Life Ledger history is pending');
-  await expect(page.getByRole('region', { name: 'Life Ledger retry' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'History not saved yet' })).toBeVisible();
   await expect(page.locator('[data-ledger-retry-key]')).toHaveCount(1);
   expect(await lifeLedgerEnvelope(page)).toBeNull();
 
-  await page.getByRole('region', { name: 'Life Ledger retry' }).getByRole('button', { name: 'Retry history' }).click();
+  await page.getByRole('region', { name: 'History not saved yet' }).getByRole('button', { name: 'Retry history' }).click();
   await expect(page.locator('[data-ledger-retry-key]')).toHaveCount(1);
 
   await page.evaluate(() => { Storage.prototype.setItem = window.__realLedgerSetItem; });
-  await page.getByRole('region', { name: 'Life Ledger retry' }).getByRole('button', { name: 'Retry history' }).click();
+  await page.getByRole('region', { name: 'History not saved yet' }).getByRole('button', { name: 'Retry history' }).click();
 
-  await expect(page.getByRole('region', { name: 'Life Ledger retry' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'History not saved yet' })).toHaveCount(0);
   expect((await lifeLedgerEvents(page)).map(event => event.type)).toEqual(['plan_step_completed']);
 });
 
@@ -1888,7 +1888,7 @@ test('successful later step write does not clear an earlier pending step retry',
   expect((await lifeLedgerEvents(page)).map(event => event.sourceEntityId)).toEqual([stepBIdentity]);
 
   await restoreLedgerWrites(page);
-  await page.getByRole('region', { name: 'Life Ledger retry' }).getByRole('button', { name: 'Retry history' }).click();
+  await page.getByRole('region', { name: 'History not saved yet' }).getByRole('button', { name: 'Retry history' }).click();
 
   await expect(page.locator('[data-ledger-retry-key]')).toHaveCount(0);
   expect((await lifeLedgerEvents(page)).map(event => event.sourceEntityId).sort()).toEqual([stepAIdentity, stepBIdentity].sort());
@@ -1908,7 +1908,7 @@ test('two failed step writes both remain pending and recoverable', async ({ page
   expect(await lifeLedgerEnvelope(page)).toBeNull();
 
   await restoreLedgerWrites(page);
-  await page.getByRole('region', { name: 'Life Ledger retry' }).getByRole('button', { name: 'Retry history' }).click();
+  await page.getByRole('region', { name: 'History not saved yet' }).getByRole('button', { name: 'Retry history' }).click();
 
   await expect(page.locator('[data-ledger-retry-key]')).toHaveCount(0);
   expect((await lifeLedgerEvents(page)).map(event => event.sourceEntityId).sort()).toEqual([stepAIdentity, stepBIdentity].sort());
@@ -1943,14 +1943,14 @@ test('retry history clears only successful retry items and preserves remaining f
   await expect(page.locator('[data-ledger-retry-key]')).toHaveCount(2);
 
   await setBlockedLedgerNeedles(page, [stepBIdentity]);
-  await page.getByRole('region', { name: 'Life Ledger retry' }).getByRole('button', { name: 'Retry history' }).click();
+  await page.getByRole('region', { name: 'History not saved yet' }).getByRole('button', { name: 'Retry history' }).click();
 
   await expect(page.locator('[data-ledger-retry-key]')).toHaveCount(1);
   await expect(page.locator('[data-ledger-retry-key]').first()).toContainText('Learning Plan step');
   expect((await lifeLedgerEvents(page)).map(event => event.sourceEntityId)).toEqual([stepAIdentity]);
 
   await restoreLedgerWrites(page);
-  await page.getByRole('region', { name: 'Life Ledger retry' }).getByRole('button', { name: 'Retry history' }).click();
+  await page.getByRole('region', { name: 'History not saved yet' }).getByRole('button', { name: 'Retry history' }).click();
 
   await expect(page.locator('[data-ledger-retry-key]')).toHaveCount(0);
   expect((await lifeLedgerEvents(page)).map(event => event.sourceEntityId).sort()).toEqual([stepAIdentity, stepBIdentity].sort());

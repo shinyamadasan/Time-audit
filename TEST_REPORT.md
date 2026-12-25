@@ -6537,6 +6537,29 @@ untested: a real phone and its status bar, the Android app, real Chrome with a h
   very low, wide screen (Skip break could then meet Hide).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task106/BUILD_EVIDENCE.md
 
+## TASK-109 · 2026-12-24 · One look for five tabs (tested by Claude, claude2, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local (Windows):
+- `npm test` commands: 3,113 tests, 3,112 passed, 1 skipped, 0 failed. Lint 0 errors. www/ matches.
+- New tests/tabs-look.spec.js 15/15: ranges within a month, across months and years, leap day, no formatRange; Week row, share text and saved weeks; month day; zero and unknown;
+  folds, focus and typed text over a redraw; escaping; empty account; Career forms; 320 px and 390 px at 200% text.
+- The 23 browser specs that touch these views: 605 run, 518 passed, 82 failures all in scripts/ci-known-failures.json, 5 new. Four of the five were the renamed "Life Ledger retry"
+  region (test edited, passes). The fifth, learning-my-day-focus "phone, 200% text: a heading that was tapped...", failed once with five workers on a busy PC, then 8 of 8 passed. It is
+  on the Focus screen, which this task does not change.
+tests edited, wording or place only, no check removed:
+  - learning-plan-ui: empty text now in the list; "·" instead of "-" (three places); "NEXT ACTION" -> "Next step"; region "Life Ledger retry" -> "History not saved yet".
+  - life-character-sheet-ui: three empty-state texts. cross-domain-intelligence-ui: "No cross-domain recommendation yet" -> "No suggestion yet" (2).
+  - capability-career-ui: "Add artifact" -> "Add portfolio piece"; "unavailable or tombstoned" -> "unavailable or deleted" (2).
+  - personal-day-boundary-web-runtime.test.js: the release token.
+rendered (11 screens; full, empty, one entry, long names; 320, 360, 390, 768, 1280 px, 320 and 390 at 200% text; 308 pictures): no sideways scroll, no control under 44 px, no text
+  under 12 px, nothing cut off, no control without a name. Contrast at least 4.5:1; the script reads the selected day of Week as low because it cannot see its blue
+  background (dark on --deep is 9.9:1). Looked at by the builder: all screens at 390 and 1280 px, and samples at 320 px and 200%.
+keyboard (390 px, full account): every stop has a visible outline and is clear of the bottom bar once the page's smooth scroll ends.
+same as before, pixel by pixel at 390 and 1280 px: My Day, its tools, Brain Dump, Settings, and the edit, log and review dialogs. The share dialog differs only in the fixed date
+  line and in Week behind it.
+untested: a real phone, the Android app, a real screen reader, Safari and Firefox, real accounts.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task109/ (sheets/ has one before/after sheet per tab)
+
 ## TASK-108 round 2 · 2026-12-24 · Brain Dump review fixes (tested by Claude, the builder)
 hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
 npm test on 1f2bc23: 114 commands, 3,113 tests, 3,112 passed, 1 skipped, 0 failed. ESLint on brain-dump-ui.js: clean.
@@ -6559,6 +6582,35 @@ rendered QA (91 screenshots; the changed states looked at in contact sheets at a
   someone" at 320 px with 200% text, and the page jumped after a sort.
 untested: as in round 1 (real phones, screen readers by ear, Safari, Firefox, a real account, production).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task108/round2/
+
+## TASK-109 round 2 · 2026-12-24 · Review fixes, on top of main a5634ee (tested by Claude, claude2, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+npm test on 4878be6 (main merged in): 114 commands, 3,113 tests, 3,112 passed, 1 skipped, 0 failed. Lint 0 errors. www/ matches.
+new in tests/tabs-look.spec.js (15 -> 26 cases). 10 of the 11 failed on the reviewed code first; the 45-minute case is a control and passed before and after:
+  | review item | case |
+  |---|---|
+  | 109-1 | chart totals equal the Time split: past midnight for every type and with a filter; over the start and the end of the week; overlapping entries |
+  | 109-2 | 69, 87, 117 and 45 minutes read the same in every place in Trends |
+  | 109-3 | chart day, "Whole week", "See this day", a day in the month; "Later" switched off; a removed entry; nobody outside Week is moved |
+  | nits | "115m" on the day page and "11.4" in the month; plain words in Career and Life with the stored values unchanged |
+  The keyboard cases 24 of 24 (six times each, four workers). They also found that Enter during the page's smooth scroll carried the new place off the screen; fixed.
+browser specs on the merged tree: 23 files that touch these views or Brain Dump, 543 run, 488 passed, 55 failures all in scripts/ci-known-failures.json, 0 new. After the last small edit:
+  analytics-truth, capability-career-ui and tabs-look, 72 run, 69 passed, 3 known, 0 new.
+the same entries in main and here, shown numbers side by side (past midnight, over the week start, 69 minutes of deep work, 69 and 115 of waste): every number main shows is the same here.
+Brain Dump against live main a5634ee: 7 states at 7 sizes, 49 of 49 pictures identical, same measurements. Its code and token are main's.
+My Day, its tools, Settings and the edit, log and review dialogs against main: identical at 320, 390, 1280 px and 390 at 200% text. The share dialog differs in Week behind it and the date line.
+correction to "TASK-109" above: it said that the review dialog was the same pixel by pixel. The reviewer found that the stored before and after pictures of it (full, 390 px) were not. The
+  pictures were taken again, for main and for this branch, after the dialog had finished opening: 8 of 8 are identical (round2/parity-main, round2/parity-branch).
+tests edited, wording only, no check removed:
+  - capability-career-ui: evidence -> proof in button, section and message texts, Execution -> Real work, "Import preview", and the texts for links and scheduled items.
+  - life-character-sheet-ui: Tracked capabilities -> Skills, Evidence records -> Proof, Execution -> Real work.
+  - tabs-look: the import form's line, which was wrong in round 1.
+  - personal-day-boundary-web-runtime.test.js: takes main's Brain Dump token.
+rendered: 308 pictures again (11 screens, 4 accounts, 7 sizes): no sideways scroll, no control under 44 px, no text under 12 px, nothing cut off. Contrast at least 4.5:1; the script still
+  misreads the selected day of Week (9.9:1). Looked at: every changed screen at 390 px, and the month at 320 px with 200% text.
+untested: as in round 1 (a real phone, the Android app, a real screen reader, Safari and Firefox, real accounts).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task109/ (round2/, after/, owner/; the round 1 pictures are in after-round1/ and owner-round1/)
+
 
 ## TASK-113 and TASK-112 · 2026-12-24 · New Year week names; saved text on My Day (tested by Claude, the builder)
 hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
@@ -6603,6 +6655,23 @@ mistake, corrected: a clean-up of temporary probes also removed six existing zz-
   unchanged from 7643020 (count 1410 = 1392 + 18).
 untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox. Partner page text was only read in the code.
 evidence: D:/ChronaSenseQualificationEvidence/20261224-task113/round2/
+
+## TASK-109 with TASK-113 and TASK-112 · 2026-12-24 (tested by Claude, who merged them)
+npm test: 3,120 tests, 3,119 passed, 1 skipped (as on both branches), 0 failed.
+specs of both tasks together: tabs-look 26, week-names 27, my-day-saved-text 6, start-saved-text 2: all pass. Markup in every saved field runs 0 scripts.
+adapted in tests/week-names.spec.js, because the markup or wording it names moved; nothing is checked less:
+  - saved weeks are read from TASK-109's folding rows; the week title and dates in TASK-109's style, now with both years.
+  - "another version is in History" is "another version is below, in Saved reviews and plans".
+  - added: the other version, and the text that holds back a save, are visible without opening anything (five places).
+  - the phone case also runs at 320 px, and at 200% text at 320 and 390 px, and measures the "another version" heading too.
+  personal-day-boundary-web-runtime.test.js: the new token; the two branch tokens are retired.
+numbers beside main (the TASK-109 review's scripts, 9 accounts): 3,227 checks. Only Trends on Jan 1, 2027 differs, in the two New Year accounts: main counts Jan 1
+  alone as "this week", the merge counts from Dec 28. Every minute value 0 to 2,340: 146,752 checks, no difference from main.
+beside approved TASK-109: the HTML of the five tabs in 60 views is the same (whitespace between tags and the text of a hidden badge set aside).
+two devices, real Firebase SDK, real rules, emulator (the TASK-113 review's scenarios): same results as TASK-113 alone, apart from TASK-109's wording.
+looked at: weekly forms and saved weeks at 320, 390 and 1280 px, 100% and 200% text, with two versions and with a held save: nothing cut or sticking out.
+untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/
 
 ## TASK-113 round 3 · 2026-12-24 (tested by Claude, the builder)
 hosted: CI run and result in the evidence folder (CI-round3.txt), because the run is on this commit.
@@ -6653,3 +6722,121 @@ App fault found (small, on live main, not fixed here): a real press in Brain Dum
   stored wrongly; the person has to press again. Script: lost-press-reproduction.spec.js in the evidence folder.
 untested: a real phone, Safari, Firefox; a real wait until midnight UTC (the clock was moved).
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task122/
+
+## TASK-109 with TASK-113 round 3 · 2026-12-24 (tested by Claude, who merged them)
+npm test: 3,120 tests, 3,119 passed, 1 skipped (as before), 0 failed.
+specs of the three tasks together: tabs-look 26, week-names 59 (all 32 new cases), my-day-saved-text 6, start-saved-text 2: 93 of 93 pass. Markup in every saved field,
+  now also in the three numbers, runs 0 scripts.
+adapted: none of the 32 new cases had to change. Added in the two cases per form that read the other text: it is visible without opening anything.
+numbers beside main: 3,227 checks, only Trends on Jan 1, 2027 differs, as before; minutes 146,752 checks, 0 differences; totals 19,488 checks, the same 24 lines of the
+  New York clock change. The HTML of the five tabs in 60 views is the same as approved TASK-109.
+two devices, real Firebase SDK, real rules, emulator: the recheck's repro (type in the plan, leave Trends, other device saves, come back, type on, Save plan) now keeps the
+  other text and shows the message, also beside a device on main. r2-form: same results as TASK-113 round 3 alone, apart from TASK-109's wording and folds.
+  p4b: its last scenario (a text with apostrophe and backslash) stops in the script itself, as in every earlier run of it.
+looked at: weekly forms, saved weeks and the held message at 320, 390 and 1280 px, 100% and 200% text: nothing cut or sticking out.
+untested: a real account, live Firebase, a real phone, the installed Android app, Safari, Firefox, screen readers.
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/round3/
+
+## TASK-107 · 2026-12-24 · Planning streak and "planned and done" for both people (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the final code: npm test chain 3,139 tests, 3,138 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and
+  Firebase rules checks pass. Counts: 905 mandatory, 1,347 wider (7 new browser cases).
+browser: 13 neighbouring spec files, 212 cases: 209 passed, 3 failed. The 3 were expectations that the new card and words change on purpose (see
+  CHANGELOG). After the edits the three files and the new spec ran again: 59 of 59 passed. Two account cases were added after that; the new spec then passed 7 of 7. Not run locally: the other browser specs (hosted CI runs them).
+new tests: planning-numbers.test.js (25: cutoff, noon default, changed and conflicting deadlines, AI items without a creation time, done late,
+  moved tasks, unknown days, off-days, daylight saving, payload checks) and tests/planning-numbers.spec.js (7, with the database emulator: both people, no data,
+  unknown days, sharing off, old numbers, a direct change of account, signing out, and no extra writes as time passes). The account case fails without the fix in storage.js.
+design brief (ui-design tier 2): goal, see both people's streak and done counts at a glance; read only, so no primary action. Streak first (18 px bold), then
+  "14 of 20 planned tasks done 70%", then quiet notes. One column on a phone, two on a PC. Existing colours and sizes only. Every state has its own words:
+  signed out, not available, paused, no data, unknown, not linked, loading, unavailable, not sent yet, not shared, old. Help opens by keyboard, 44 px target.
+screenshots looked at by the builder: six states at 360, 390 and 1280 px and at 200% text (360 and 1280). No overflow, nothing cut off.
+speed: 731 days with 12 tasks each take about 30 ms on this PC, at most once a minute.
+untested: a real phone, the Android app, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators; not in hosted CI).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md
+
+## TASK-107 round 2 · 2026-12-24 · Fixes after the independent review (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the final code: npm test chain 3,150 tests, 3,149 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and Firebase rules checks pass.
+  Counts: 905 mandatory, 1,355 wider (8 new browser cases).
+fails first: the new tests ran against round 1 (fb94764). 9 of 31 cases in planning-numbers.test.js, 1 in plan-authority-deadline-streak.test.js, 5 in the four sync test
+  files and 7 of the 8 new browser cases fail there. The eighth (an account without plans) also passes there; it guards against waiting for ever.
+  The sync cases, and some of the 9, fail because the function they test is new.
+new browser cases (tests/planning-numbers.spec.js, real database SDK and emulator): 120 stored days on a new device: at most 3 writes, the numbers once and right; closed while loading;
+  started offline while another device changed the plans; account change while loading; no plans at all; completion server down, then back; first deadline saved in the
+  afternoon; a long name at 320 px and with 200% text.
+neighbouring specs: 15 files, 257 cases: 237 passed, 20 failed. 18 of them are remaining-remote-account-isolation cases that fail on main too (same titles in main's CI run).
+  The other two are the expectations named in the CHANGELOG; after the edits both files pass (8 and 11).
+speed, 140 days with 12 tasks each and hundreds unfinished, round 1 / now: publish right after a plan change 19 / 29 ms, publish without a change 1 / 22 ms (the unfinished tasks are compared
+  each time), My Day refresh 21 / 23 ms.
+screenshots looked at by the builder: loading, unknown days, old numbers, both numbers at 360 and 1280 px, long name at 320 px, and 200% text. Nothing overflows or is cut off.
+untested: a real phone, the Android app, a screen reader, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-task107/BUILD_EVIDENCE.md
+
+## TASK-107 round 2, part 2 · 2026-12-24 · Deleted tasks (owner), and the merge with main a5634ee (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on the merged code (f72d40a): npm test chain 3,157 tests, 3,156 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass.
+  Counts: 905 mandatory, 1,390 wider (main 1,375 + 15).
+fails first: 7 new cases in planning-numbers.test.js failed before the change: removed before, at and after the cutoff (by hand and by AI); a day with only removed tasks; removed and
+  added again; a changed cutoff; removed on the other device; no removal time; a move or a carried copy that is taken back. An eighth records the known limit for AI tasks.
+random histories against a separate ledger (the reviewer's oracle.mjs with the owner's rule added): 500 runs without AI tasks, no difference; 750 with AI tasks, no difference apart from that limit.
+browser, on the merged code: tests/planning-numbers.spec.js 15 of 15 (one case now deletes today's only task before the deadline and adds another); Brain Dump and partner
+  neighbours, 7 files, 115 of 115.
+hosted run 51587433226 (3c7f20e) failed in one unit case, the new retry test. The app was right; the test did not wait for the end of the check. Repeated locally with a slowed hash, then fixed.
+speed was not measured again after the change for deleted tasks.
+
+## TASK-107 round 3 · 2026-12-24 · Full storage (tested by Claude, the builder)
+hosted: CI run and result in the evidence file, because the run is on this commit.
+local, on 61ad738: npm test chain 3,163 tests, 3,162 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass. Counts: 905 mandatory, 1,396 wider.
+fails first, tests/planning-numbers.spec.js with storage really filled in the browser:
+  - daily list never chosen: nothing was shared. Daily list on: the numbers were never sent. Both failed on the round 2 code, both pass now.
+  - a changed plan that cannot be saved: with only the first fix, wrong numbers were sent (10 of 10, without the changed plan). Now none are sent, and the last good ones stay.
+  - account with the older plans: all ten days are counted although neither settings nor plans can be saved (first run after the fix; not shown to fail before).
+  - first read of the plans fails: "Loading your plans" stayed on the old code. Now the numbers come within a minute.
+  - an error on the screen while settings arrive: also passed on the old code, so it guards the behaviour but proves no fix.
+unit: 5 new cases for the four sync bridges failed before the change (plans of both kinds, deadlines and off-days, day boundary, activation facts), and one for the repeated read is new.
+browser neighbours: 7 files, 74 of 74, including the storage-full message in tests/zz-owner-stall.spec.js.
+reviewer's probes full3.mjs and full3s.mjs against this code: the day is shared, and with the daily list on the list and the numbers are sent.
+not covered: linking a partner for the first time on a device whose storage is already full. The link itself cannot be saved, the same as on main.
+
+## TASK-109, 112 and 113 with TASK-107 · 2026-12-24 · The planning streak joins the five tabs (tested by Claude, who merged)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. An earlier run, 51654728158, is on ee96fcd (the same code, before one card heading's size).
+local, on 117027c with these pins: npm test chain 116 commands, 3,170 tests, 3,169 passed, 0 failed, 1 skipped, as on TASK-107. Lint 0 errors, www parity,
+  functions/shared and rules checks pass. Counts: 905 mandatory, 1,489 wider.
+browser, on the merged code: tasks 107, 109, 112, 113 (planning-numbers 21, week-names and brain-dump-organised 94, tabs-look, saved text and four neighbours 66), partner sharing
+  and storage-full message (7 files, 53), plans, extended day and task completion (4 files, 63): all passed. planning-numbers, start-saved-text and tabs-look passed again on 117027c.
+  Career, Learning and Brain Dump neighbours (5 files, 145): 119 passed, 26 failed. All 26 are in scripts/ci-known-failures.json, which is unchanged from main (compared by title):
+  1 in brain-dump-production-ux ("an old stuck claim...", 5 of 5 also alone) and 25 in learning-plan-ui (the Focus outcome cases).
+adapted tests: personal-day-boundary-web-runtime.test.js (new token, two retired ones added); tests/start-saved-text.spec.js (a linked partner added, nothing removed). No test was
+  weakened, dropped or skipped.
+full storage, the reviewer's round 3 probes of TASK-107 (full3, full3s, full4, full5, newdevice, switch, stuck, loop): the same results as for TASK-107 alone. The day is shared, and
+  numbers go out only when they are known.
+two devices, the reviewer's round 3 probes of TASK-113 on this code and on the tabs version (6fcd830): the same results apart from timing. Random walks: 16,000, no violation.
+together, a new probe (full storage, weekly texts, and settings changed on another device): the numbers are right and the weekly texts on the server are intact.
+markup in saved text: extended to the partner's name, tasks, activity and every number and date field of TASK-107. Nothing runs; a set with a wrong field is refused whole.
+renders at 320, 390 and 1280 px, 100% and 200% text: My Day, partner card, Settings. The numbers card never sticks out. The page is wider than the screen in some of them
+  (My Day at 200%: 28 px at 390, 98 px at 320. Settings at 320: 25 px at 100%; at 200% 182 and 246 px), by the same amount without TASK-107. The renders are from before the heading's size.
+old problem found, also on main, not changed: a weekly text typed while storage is full is not sent to the server, and it is gone after the app is opened again.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/
+
+## TASK-109 with TASK-112 and TASK-113, review fixes · 2026-12-24 (tested by Claude, the builder)
+npm test: 3,120 tests, 3,119 passed, 1 skipped (as before), 0 failed.
+new, each failing before its fix: tabs-look.spec.js, five cases (700, 768, 820, 900, 1280 px): 12 months and 53 weeks at 100%, 175% and 200% text: no sideways scroll, arrows
+  inside and at least 44 px, in the order earlier, name, later, no name cut off, and at 100% the old positions. week-names.spec.js, three cases: a week closed before opens with
+  the message (review, plan) and with the note about another version, stays closed when closed again, and opens again with the next message.
+browser specs of the three tasks: tabs-look 31, week-names 62, my-day-saved-text 6, start-saved-text 2: 101 of 101 pass.
+100% text, before and after: 234 full-page pictures of Month and Week (320 to 1280 px, 12 months, 14 weeks), 0 different. The passing toast and status line are hidden in them.
+looked at: Month and Week at 700 to 1280 px, 175% and 200% text.
+untested: a real account, live Firebase, a real phone or tablet, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked in the tests).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-109-113/round4/
+
+## TASK-107 with the five tabs, second merge · 2026-12-24 (tested by Claude, who merged)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+local, on 0f78e7e: npm test chain 116 commands, 3,170 tests, 3,169 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser: planning-numbers 21, tabs-look 31, week-names 62, my-day-saved-text 6, start-saved-text 2, partner sharing and the storage-full message 53 (7 files), life and
+  cross-domain neighbours 32 (3 files): 207 of 207 pass.
+Month range: in tabs-look, at 700, 768, 820, 900 and 1280 px with 100%, 175% and 200% text, 12 months and 53 weeks each: nothing off the screen or cut off.
+adapted tests: none in this merge.
+not repeated locally: the full-storage and two-device probes, the renders, and the Brain Dump, plan, Career and Learning specs. They ran on the first merge; the specs also run in CI.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/

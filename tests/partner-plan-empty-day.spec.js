@@ -218,8 +218,11 @@ test('an open pair of pages: no timer publishes, and at noon the card changes by
       window.__sharedWrites = 0;
       const ref = Object.getPrototypeOf(fbDb.ref('x'));
       const owner = Object.getOwnPropertyDescriptor(ref, 'set') ? ref : Object.getPrototypeOf(ref);
-      const set = owner.set;
-      owner.set = function (...args) { if (String(this).endsWith('/shared')) window.__sharedWrites++; return set.apply(this, args); };
+      // Both ways her app writes the node: whole, or without planning numbers that are not known yet (TASK-107).
+      for (const method of ['set', 'update']) {
+        const real = owner[method];
+        owner[method] = function (...args) { if (String(this).endsWith('/shared')) window.__sharedWrites++; return real.apply(this, args); };
+      }
       for (let i = 0; i < 20; i++) publishSharedAccountability(); // the same content is written once
     });
     for (let minute = 0; minute < 30; minute++) await her.page.clock.fastForward(MIN);
@@ -292,7 +295,7 @@ test('no other surface reads the previous list: own list, counts, partner line a
   const {page} = viewer;
   const others = () => page.evaluate(() => {
     const copy = document.getElementById('view-today').cloneNode(true);
-    copy.querySelectorAll('#household-partner,script,style').forEach(el => el.remove());
+    copy.querySelectorAll('#household-partner,#household-numbers-partner,script,style').forEach(el => el.remove());
     return copy.textContent.replace(/\d{1,2}:\d{2}(:\d{2})?( ?[AP]M)?/g, '').replace(/\s+/g, ' ');
   });
   try {
@@ -302,6 +305,9 @@ test('no other surface reads the previous list: own list, counts, partner line a
     await published(her.page, () => env.rtdb.seed(`${ROOM}/${day('legacy', WEDNESDAY)}`, record(lastNight())));
     await expectKept(viewer);
     expect(await others()).toBe(before);
+    await expect(page.locator('#household-numbers-partner')).toHaveCount(1);
+    // Her numbers column (TASK-107) does change when her update arrives; it holds numbers only, never a task.
+    for (const title of TITLES) await expect(page.locator('#household-numbers-partner')).not.toContainText(title);
     await page.evaluate(() => openPartnerView());
     await expect(page.locator('#partner-view-screen')).toContainText('Alyssa');
     for (const title of TITLES) await expect(page.locator('#partner-view-screen')).not.toContainText(title);

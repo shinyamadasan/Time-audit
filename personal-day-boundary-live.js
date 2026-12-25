@@ -453,8 +453,12 @@ export function createPersonalDayBoundaryLiveWiring(deps = {}) {
   function attachLiveDays(nowMs = now()) {
     if (boundarySync) { try { boundarySync.attach(); } catch { /* no room ref yet */ } }
     refreshLiveDays(nowMs);
-    // Fills the joined room's scoped plan cache from that room's own cloud copy (once per
-    // binding), so past and far-future records are not missing locally on a fresh slot.
+    hydratePlans();
+  }
+
+  /** Fills the joined room's scoped plan cache from that room's own cloud copy (once per
+   *  binding), so past and far-future records are not missing locally on a fresh slot. */
+  function hydratePlans() {
     if (planSync && typeof planSync.hydrateAll === 'function') {
       try { planSync.hydrateAll(); } catch { /* no room ref yet */ }
     }
@@ -486,6 +490,7 @@ export function createPersonalDayBoundaryLiveWiring(deps = {}) {
    *  listeners now cover. Never throws: an invalid history is surfaced by Settings. */
   function tick(nowMs = now()) {
     try { refreshLiveDays(nowMs); } catch { /* invalid history — surfaced by the Settings panel */ }
+    hydratePlans(); // only does something when the first read failed
     onTick();
   }
 

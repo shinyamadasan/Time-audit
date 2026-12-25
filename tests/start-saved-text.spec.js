@@ -2,6 +2,7 @@
 // Opening My Day also draws the hidden Reflect and Settings pages (storage.js, rebindAccountLocalState), so text
 // saved in a reflection or an entry ran there although nobody had opened them. Here every saved text field holds the
 // same markup; the app starts as usual, stays on My Day, and then every tab is opened. Only Firebase and the clock are faked.
+// A linked partner (TASK-107) shares a name, tasks and planning numbers; the name and the tasks hold the markup too.
 
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs/promises';
@@ -14,6 +15,8 @@ import { createCoarseEvidenceRecord } from '../coarse-life-evidence-model.js';
 import { normalizeCommitment } from '../commitments-model.js';
 import { normalizeCapture } from '../brain-dump-model.js';
 import { createSop } from '../sop-model.js';
+import { buildSharedPayload } from '../shared-accountability-model.js';
+import { buildPartnerViewProjection } from '../partner-view-model.js';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ROOM = 'uid_owner', NOW = Date.parse('2026-12-24T15:00:00Z'), HOUR = 3600000, TODAY = '2026-12-24', YESTERDAY = '2026-12-23', TOMORROW = '2026-12-25';
@@ -31,7 +34,8 @@ const firebaseStub = `
   const write = (p, v) => { put(p, v); fireUp(p); };
   const ref = p => ({
     key: p.split('/').pop(), child: c => ref(p + '/' + c),
-    on(ev, cb) { if (ev !== 'value') return cb; listeners.set(p, [...(listeners.get(p) || []), cb]); setTimeout(() => cb(snap(p === '.info/connected' ? true : get(p))), 0); return cb; },
+    on(ev, cb) { if (ev !== 'value') return cb; listeners.set(p, [...(listeners.get(p) || []), cb]); const answer = () => cb(snap(p === '.info/connected' ? true : get(p)));
+      if (p.startsWith('uid_partner/') && document.readyState !== 'complete') window.addEventListener('load', answer); else setTimeout(answer, 0); return cb; }, // the partner's data needs the page's modules, as with a real server
     off() { listeners.delete(p); },
     once(ev, cb) { const s = snap(get(p)); if (typeof cb === 'function') setTimeout(() => cb(s), 0); return Promise.resolve(s); },
     update(map) { Object.entries(map || {}).forEach(([k, v]) => write(p + '/' + k, v)); return Promise.resolve(); },
@@ -69,6 +73,17 @@ test.beforeAll(async () => {
   appUrl = `http://127.0.0.1:${server.address().port}/index.html`;
 });
 test.afterAll(() => new Promise(resolve => server.close(resolve)));
+
+/** What the partner's app shares: `text` as the name and in every task; numbers and dates in the planning numbers. */
+function partnerNode(text) {
+  const task = (id, extra = {}) => ({ id, title: text, task: text, done: false, statusLabel: 'Not started', ...extra });
+  const week = { planned: 20, done: 14, late: 2, added: 3, addedDone: 1, days: 6, unknownDays: 1 };
+  return { public: { name: text }, partnerUid: 'owner', shared: {
+    ...buildSharedPayload({ displayName: text, timezone: 'Etc/UTC', dateKey: TODAY, updatedAt: NOW - 60000, todayItems: [task('t1')], tomorrowDateKey: TOMORROW, tomorrowPrepStatus: 'prepared' }),
+    partnerView: buildPartnerViewProjection({ dateKey: TODAY, priorities: [task('t1')], soFar: { deepMin: 30, wasteMin: 0 },
+      timelineItems: [{ kind: 'actual', tsStart: NOW - HOUR, tsEnd: NOW - HOUR / 2, activity: text, energy: 'deep' }], tomorrowDateKey: TOMORROW, tomorrowPriorities: [task('t2')], dailyTasks: [task('t1'), task('t3', { done: true })],
+      planning: { streak: { current: 3, best: 9, unknownBefore: '2026-12-20' }, days7: week, days30: week, through: YESTERDAY, updatedAt: NOW - 60000 } }) } };
+}
 
 /** Every store of the account, with `text` in every field a person (or an AI action) can write. */
 function stores(text) {
@@ -109,22 +124,24 @@ function stores(text) {
       'ta3-coarse-life-evidence-v1': { schemaVersion: 1, records: { [evidence.id]: evidence } }, 'ta3-sops-v1': { schemaVersion: 1, sops: [sop], links: {}, runs: {} } },
     room: { entries: Object.fromEntries(entries.map(e => [e.id, e])), reviews: { [TODAY]: day, [YESTERDAY]: day }, weeklyReviews: { '2026-W52': week, '2026-W53': week }, plans, settings, intention: text,
       commitments: { [commitment.id]: commitment }, brainDump: { [capture.id]: capture }, devices: { other: { name: text, lastSeen: NOW } } },
+    partner: partnerNode(text),
     valid: [normalizeCommitment(commitment), normalizeCapture(capture)],
   };
 }
 
 async function start(page, text) {
-  const { local, room, valid } = stores(text);
+  const { local, room, valid, partner } = stores(text);
   expect(valid.every(Boolean)).toBe(true);
+  expect(partner.shared.partnerView.planning.days7.planned).toBe(20); // the partner's own app would send these numbers
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ contentType: 'application/javascript', body: firebaseStub }));
-  await page.addInitScript(({ now, local, room, name }) => {
+  await page.addInitScript(({ now, local, room, name, partner }) => {
     localStorage.clear(); sessionStorage.clear();
-    sessionStorage.setItem('fb-tree', JSON.stringify({ rooms: { [name]: room } })); sessionStorage.setItem('ta3-session-started', '1');
+    sessionStorage.setItem('fb-tree', JSON.stringify({ rooms: { [name]: room }, uid_owner: { partnerUid: 'partner' }, uid_partner: partner })); localStorage.setItem('ta3-partner-uid', 'partner'); sessionStorage.setItem('ta3-session-started', '1');
     localStorage.setItem('ta3-onboarded', '1'); localStorage.setItem('ta3-device-id', 'device-start'); localStorage.setItem(`ta3-tz:${name}`, 'Etc/UTC');
     for (const [key, value] of Object.entries(local)) localStorage.setItem(`${key}:${name}`, JSON.stringify(value));
     const RealDate = Date; let tick = now;
     window.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [tick])); } static now() { return ++tick; } };
-  }, { now: NOW, local, room, name: ROOM });
+  }, { now: NOW, local, room, name: ROOM, partner });
   await page.goto(appUrl);
   await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_owner' && entries.length >= 8 && Object.keys(reviews).length === 2, null, { timeout: 8000 });
   await page.waitForTimeout(700); // the server's records arrive and are drawn; a broken image reports its error later
@@ -145,6 +162,16 @@ for (const [kind, text] of Object.entries({
     for (const id of ['view-today', 'view-reflect']) expect.soft(await holds(page, id, text), id).toBe(true); // Reflect is drawn although nobody opened it
     expect.soft(await ranOrAdded(page), 'start').toEqual(clean);
 
+    // TASK-107's card: the partner's name reads as typed, beside their numbers; the own column has numbers and dates only.
+    const theirs = page.locator('#household-numbers-partner'), mine = page.locator('#household-numbers-mine');
+    await expect(theirs.locator('h3')).toHaveText(text);
+    await expect(theirs).toContainText('At least 3-day planning streak');
+    await expect(theirs).toContainText('14 of 20 planned tasks done 70%');
+    await expect(mine.locator('h3')).toHaveText('You');
+    await expect(mine).not.toContainText('pwn');
+    expect(await page.locator('#household-partner-body .household-item-title').allTextContents()).toEqual(expect.arrayContaining([text]));
+    expect(await page.locator('#partner-card .partner-stats').textContent()).toContain(text);
+
     for (const name of ['braindump', 'week', 'reflect', 'life', 'learning', 'career', 'settings', 'today']) {
       await page.evaluate(name => document.getElementById(`nav-${name}`).click(), name);
       await page.waitForTimeout(200);
@@ -155,13 +182,26 @@ for (const [kind, text] of Object.entries({
     for (const [what, open] of Object.entries({
       month: () => { showView('week'); selectWeekDay('month'); }, today: () => selectWeekDay('2026-12-24'), yesterday: () => selectWeekDay('2026-12-23'),
       'day before on My Day': () => { showView('today'); setViewDate('2026-12-23'); }, 'reflections list': () => openReflectionsHistory(),
-      'data doctor': () => { showView('settings'); runDataDoctor(); }, 'activity names': () => renderActivityCleanup(), devices: () => updateSyncUI(),
+      'day of the partner': () => { showView('today'); openPartnerView(); },
+      'data doctor': () => { closePartnerView(); showView('settings'); runDataDoctor(); }, 'activity names': () => renderActivityCleanup(), devices: () => updateSyncUI(),
     })) {
       await page.evaluate(`(${open})()`);
       await page.waitForTimeout(150);
       expect.soft(await ranOrAdded(page), what).toEqual(clean);
     }
     expect(await page.evaluate(() => document.querySelector('#presets-editor input').value)).toBe(text);
+    await expect(page.locator('#partner-settings-name')).toHaveText(text);
+
+    // Text where numbers and dates belong: the whole set is refused, and the card says so with the name as typed.
+    await page.evaluate(text => {
+      showView('today');
+      const week = { planned: text, done: text, late: text, added: text, addedDone: text, days: text, unknownDays: text };
+      fbDb.ref('uid_partner/shared/partnerView/planning').set({ streak: { current: text, best: text, unknownBefore: text }, days7: week, days30: week, through: text, updatedAt: text });
+    }, text);
+    await expect(theirs).toContainText(`No numbers from ${text} yet.`);
+    await expect(theirs).not.toContainText('70%');
+    await page.waitForTimeout(150);
+    expect.soft(await ranOrAdded(page), 'refused numbers').toEqual(clean);
     expect(errors).toEqual([]);
   });
 }

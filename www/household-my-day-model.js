@@ -69,6 +69,28 @@
       items:items.map(item => ({id:item.id, title:item.title, done:item.done, when:item.when || '', status:item.statusLabel || (item.done ? 'Done' : 'Not started')}))};
   }
 
+  /**
+   * TASK-107: the partner's planning numbers, from the same authorized node and only beside a shared daily list. They may be
+   * from an earlier day (`old`), because only the partner's own app sends them, and only once it has all plans: the task list
+   * beside them can be newer. So their own time counts, not the publisher's. `none`: shared, but no usable numbers.
+   */
+  function partnerNumbers({linked, readState, summary, view, nowMs}) {
+    if (!linked) return fail('not-linked');
+    if (!readState || readState === 'loading') return fail('loading');
+    if (readState === 'denied') return fail('unavailable');
+    if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) return fail('not-published');
+    const {timezone, displayName} = summary.publisher, sane = ms => Number.isFinite(ms) && ms <= nowMs + 5 * 60000;
+    let today;
+    try { today = dateIn(nowMs, timezone); } catch { return fail('error'); }
+    if (!sane(summary.publisher.updatedAt)) return fail('error');
+    const name = text(displayName, 80) ? displayName : null;
+    if (view.today.dailyTasksShared !== true) return {state:'not-shared', name};
+    if (!object(view.planning)) return {state:'none', name};
+    const {updatedAt} = view.planning;
+    if (!sane(updatedAt)) return fail('error');
+    return {state:'ready', name, updatedAt, old:dateIn(updatedAt, timezone) !== today, planning:view.planning};
+  }
+
   function validItems(items) {
     const ids = new Set();
     for (const item of items) {
@@ -152,5 +174,5 @@
       meals:globalThis.MealReadyFood.project(cooked, source.today), ingredients};
   }
 
-  globalThis.HouseholdMyDayModel = Object.freeze({partner, food, dateIn});
+  globalThis.HouseholdMyDayModel = Object.freeze({partner, partnerNumbers, food, dateIn});
 })();

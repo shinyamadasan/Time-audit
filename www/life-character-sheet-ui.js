@@ -72,7 +72,7 @@ function loadInputs() {
   try {
     capabilityProfile = createCapabilityCareerRepository().loadProfile();
   } catch (err) {
-    notes.push(`Capability profile could not be read (${err && err.message ? err.message : 'unknown error'}).`);
+    notes.push(`Career profile could not be read (${err && err.message ? err.message : 'unknown error'}).`);
   }
   return { ledgerEvents, learningPlans, capabilityProfile, notes };
 }
@@ -101,42 +101,55 @@ function dayKeyLabel(dayKey, todayKey) {
   }).format(date);
 }
 
+function asOfLabel(todayKey) {
+  const [y, mo, d] = todayKey.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'Etc/UTC', month: 'short', day: 'numeric', year: 'numeric' })
+    .format(new Date(Date.UTC(y, mo - 1, d)));
+}
+
 function statLine(label, value) {
-  return `<div class="lcs-stat"><span class="lcs-stat-label">${escapeHtml(label)}</span>`
-    + `<span class="lcs-stat-value">${escapeHtml(value)}</span></div>`;
+  return `<div class="lcs-stat tb-row"><span class="lcs-stat-label tb-name">${escapeHtml(label)}</span>`
+    + `<span class="lcs-stat-value tb-val">${escapeHtml(value)}</span></div>`;
 }
 
 function noteLine(text) {
-  return `<p class="lcs-note">${escapeHtml(text)}</p>`;
+  return `<p class="lcs-note tb-row">${escapeHtml(text)}</p>`;
+}
+
+// Nothing recorded yet: one line, and the way to the screen that fills it.
+function emptyLine(text, view = '', label = '') {
+  return `<div class="lcs-blank"><p>${escapeHtml(text)}</p>`
+    + (view ? `<button type="button" class="tb-btn" data-life-open="${view}">${escapeHtml(label)}</button>` : '')
+    + `</div>`;
 }
 
 const COVERAGE_TEXT = {
-  active: 'Connected · updating live',
-  'no-events-yet': 'Connected · no events yet',
-  'loaded-not-live': 'Loaded from an import · not updating automatically',
-  'not-connected': 'Not connected to the Life Ledger yet',
+  active: 'Updates on its own',
+  'no-events-yet': 'Connected, nothing recorded yet',
+  'loaded-not-live': 'Loaded from an import, not updating automatically',
+  'not-connected': 'Not connected to ChronaSense yet',
   unreadable: 'Stored data could not be read'
 };
 
-function coverageLine(cov) {
+function coverageLine(cov, todayKey) {
   const text = COVERAGE_TEXT[cov.state] || 'Status unknown';
-  const stamp = cov.lastEventDayKey ? ` · last event ${escapeHtml(cov.lastEventDayKey)}` : '';
+  const stamp = cov.lastEventDayKey ? ` · last entry ${escapeHtml(dayKeyLabel(cov.lastEventDayKey, todayKey))}` : '';
   return `<p class="lcs-coverage" data-state="${escapeHtml(cov.state)}">${escapeHtml(text)}${stamp}</p>`;
 }
 
-function section(title, innerHtml, coverage) {
-  return `<section class="lcs-section">`
-    + `<h3 class="lcs-section-title">${escapeHtml(title)}</h3>`
-    + innerHtml
-    + (coverage ? coverageLine(coverage) : '')
-    + `</section>`;
+function section(title, innerHtml, coverage, todayKey) {
+  return `<section class="lcs-section tb-section">`
+    + `<div class="tb-heading"><h3 class="lcs-section-title tb-h">${escapeHtml(title)}</h3></div>`
+    + `<div class="tb-card"><div class="tb-rows">${innerHtml}</div>`
+    + (coverage ? coverageLine(coverage, todayKey) : '')
+    + `</div></section>`;
 }
 
 // ── per-domain blocks ────────────────────────────────────────────────────────────────────
 function focusBlock(sheet) {
   const f = sheet.focus;
   if (f.status !== 'data') {
-    return section('Time & Focus', noteLine('No focus sessions logged yet.'), sheet.coverage.focus);
+    return section('Time & Focus', emptyLine('No focus sessions logged yet.', 'today', 'Open My Day'), sheet.coverage.focus, sheet.todayKey);
   }
   const parts = [
     statLine('Focus today', `${countLabel(f.today.sessions, 'session')} · ${minutesLabel(f.today.minutes)}`),
@@ -145,9 +158,9 @@ function focusBlock(sheet) {
   if (f.latest) {
     const when = dayKeyLabel(f.latest.dayKey, sheet.todayKey);
     const mins = f.latest.minutes != null ? ` · ${minutesLabel(f.latest.minutes)}` : '';
-    parts.push(statLine('Most recent', `${escapeHtml(f.latest.title)}${mins} (${when})`));
+    parts.push(statLine('Most recent', `${f.latest.title}${mins} (${when})`));
   }
-  return section('Time & Focus', parts.join(''), sheet.coverage.focus);
+  return section('Time & Focus', parts.join(''), sheet.coverage.focus, sheet.todayKey);
 }
 
 function timeBlock(sheet) {
@@ -157,28 +170,28 @@ function timeBlock(sheet) {
     statLine('Logged today', `${countLabel(t.today.sessions, 'entry', 'entries')} · ${minutesLabel(t.today.minutes)}`),
     statLine('Last 7 days', `${countLabel(t.last7Days.sessions, 'entry', 'entries')} · ${minutesLabel(t.last7Days.minutes)}`)
   ];
-  return section('Logged Activity', parts.join(''), sheet.coverage.time);
+  return section('Logged activity', parts.join(''), sheet.coverage.time, sheet.todayKey);
 }
 
 function learningBlock(sheet) {
   const l = sheet.learning;
   const parts = [];
   if (l.status === 'no-plans') {
-    parts.push(noteLine('No learning plan yet.'));
+    parts.push(emptyLine('No learning plan yet.', 'learning', 'Open learning plans'));
   } else if (l.activePlan) {
     const p = l.activePlan;
     parts.push(statLine('Most recent plan', p.title));
     if (p.hasSteps) {
       parts.push(
-        `<div class="lcs-progress-row">`
-        + `<progress class="lcs-progress" value="${p.completedSteps}" max="${p.totalSteps}"></progress>`
+        `<div class="lcs-progress-row tb-row">`
+        + `<progress class="lcs-progress" aria-label="Steps complete" value="${p.completedSteps}" max="${p.totalSteps}"></progress>`
         + `<span class="lcs-progress-label">${p.completedSteps} / ${p.totalSteps} steps</span>`
         + `</div>`
       );
       if (p.isComplete) {
         parts.push(noteLine('All steps in this plan are complete.'));
       } else if (p.nextStep) {
-        const context = [p.nextStep.lessonTitle, p.nextStep.phaseTitle].filter(Boolean).map(escapeHtml).join(' · ');
+        const context = [p.nextStep.lessonTitle, p.nextStep.phaseTitle].filter(Boolean).join(' · ');
         parts.push(statLine('Next unfinished step', p.nextStep.stepTitle + (context ? ` (${context})` : '')));
       }
     } else {
@@ -188,53 +201,54 @@ function learningBlock(sheet) {
   }
   if (l.latestCompletedStep && l.latestCompletedStep.stepLabel) {
     const when = dayKeyLabel(l.latestCompletedStep.dayKey, sheet.todayKey);
-    const plan = l.latestCompletedStep.planTitle ? ` · ${escapeHtml(l.latestCompletedStep.planTitle)}` : '';
-    parts.push(statLine('Last step completed', `${escapeHtml(l.latestCompletedStep.stepLabel)}${plan} (${when})`));
+    const plan = l.latestCompletedStep.planTitle ? ` · ${l.latestCompletedStep.planTitle}` : '';
+    parts.push(statLine('Last step completed', `${l.latestCompletedStep.stepLabel}${plan} (${when})`));
   }
   parts.push(statLine('Steps completed in last 7 days', String(l.recentCompletions7d)));
-  return section('Learning', parts.join(''), sheet.coverage.learning);
+  return section('Learning', parts.join(''), sheet.coverage.learning, sheet.todayKey);
 }
 
-const CAPABILITY_FOOTNOTE = '<p class="lcs-coverage" data-state="active">Entered in Career — not derived from activity.</p>';
+const CAPABILITY_FOOTNOTE = '<p class="lcs-coverage" data-state="active">What you entered in Career. Nothing here is guessed from your activity.</p>';
+
+const CAREER_TITLE = 'Career & Skills';
 
 function capabilityBlock(sheet) {
   const c = sheet.capability;
   if (c.status === 'no-data') {
-    return section('Capability & Career', noteLine('No capability or career data entered yet.'));
+    return section(CAREER_TITLE, emptyLine('No career target or skills entered yet.', 'career', 'Open Career'));
   }
   if (c.status === 'unreadable') {
-    return section('Capability & Career', noteLine('Capability profile could not be read.'));
+    return section(CAREER_TITLE, noteLine('Your career profile could not be read.'));
   }
   const parts = [];
   parts.push(statLine('Career target', c.careerTarget ? c.careerTarget.title
     : (c.activeCareerTargetCount ? `${c.activeCareerTargetCount} active` : 'None set')));
-  parts.push(statLine('Tracked capabilities', String(c.trackedSkillCount)));
+  parts.push(statLine('Skills', String(c.trackedSkillCount)));
   const d = c.dimensionEvidence;
+  parts.push(statLine('Proof', String(c.totalEvidence)));
   parts.push(
     `<div class="lcs-dims">`
-    + ['knowledge', 'practice', 'execution', 'shipping', 'portfolio'].map(dim =>
-      `<span class="lcs-dim"><span class="lcs-dim-label">${dim[0].toUpperCase()}${dim.slice(1)}</span>`
+    + [['knowledge', 'Knowledge'], ['practice', 'Practice'], ['execution', 'Real work'], ['shipping', 'Delivered'], ['portfolio', 'Portfolio']].map(([dim, label]) =>
+      `<span class="lcs-dim"><span class="lcs-dim-label">${label}</span>`
       + `<span class="lcs-dim-count">${d[dim] || 0}</span></span>`).join('')
     + `</div>`
   );
-  parts.push(statLine('Evidence records', String(c.totalEvidence)));
   parts.push(statLine('Active projects', String(c.trackedProjectCount)));
-  parts.push(statLine('Portfolio artifacts', String(c.portfolioArtifactCount)));
-  parts.push(CAPABILITY_FOOTNOTE);
-  return section('Capability & Career', parts.join(''));
+  parts.push(statLine('Portfolio pieces', String(c.portfolioArtifactCount)));
+  return section(CAREER_TITLE, `${parts.join('')}</div><div>${CAPABILITY_FOOTNOTE}`);
 }
 
 function workoutBlock(sheet) {
   const w = sheet.workout;
   if (w.status !== 'data') {
-    return section('Workout', noteLine('No Workout data in the Life Ledger yet.'), sheet.coverage.workout);
+    return section('Workouts', emptyLine('No workouts recorded here yet.'), sheet.coverage.workout, sheet.todayKey);
   }
   const parts = [
     statLine('Last 7 days', countLabel(w.last7Days.count, 'workout')),
     statLine('Total recorded', countLabel(w.allTime.count, 'workout'))
   ];
   if (w.latest) {
-    parts.push(statLine('Most recent', `${escapeHtml(w.latest.workoutName)} (${dayKeyLabel(w.latest.dayKey, sheet.todayKey)})`));
+    parts.push(statLine('Most recent', `${w.latest.workoutName} (${dayKeyLabel(w.latest.dayKey, sheet.todayKey)})`));
   }
   if (w.duration.workoutsWithKnownDuration > 0) {
     const scope = w.duration.workoutsWithKnownDuration === w.duration.workoutsTotal
@@ -242,25 +256,34 @@ function workoutBlock(sheet) {
       : ` (${w.duration.workoutsWithKnownDuration} of ${w.duration.workoutsTotal} with known duration)`;
     parts.push(statLine('Known duration total', `${minutesLabel(w.duration.knownDurationMinutes)}${scope}`));
   }
-  return section('Workout', parts.join(''), sheet.coverage.workout);
+  return section('Workouts', parts.join(''), sheet.coverage.workout, sheet.todayKey);
 }
 
 function mealBlock(sheet) {
   const m = sheet.meal;
   if (m.status !== 'data') {
-    return section('Meals', noteLine('No Meal data in the Life Ledger yet.'), sheet.coverage.meal);
+    return section('Meals', emptyLine('No meals recorded here yet.'), sheet.coverage.meal, sheet.todayKey);
   }
   const parts = [
     statLine('Prepared (last 7 days)', countLabel(m.last7Days.prepared, 'meal')),
     statLine('Portions eaten (last 7 days)', `${m.last7Days.consumed} logged · ${m.last7Days.portionsConsumed} ${m.last7Days.portionsConsumed === 1 ? 'portion' : 'portions'}`)
   ];
   if (m.latestPrepared) {
-    parts.push(statLine('Last prepared', `${escapeHtml(m.latestPrepared.mealName)} (${escapeHtml(m.latestPrepared.preparedDate)})`));
+    parts.push(statLine('Last prepared', `${m.latestPrepared.mealName} (${dayKeyLabel(m.latestPrepared.preparedDate, sheet.todayKey)})`));
   }
   if (m.latestConsumed) {
-    parts.push(statLine('Last eaten', `${escapeHtml(m.latestConsumed.mealName)} (${dayKeyLabel(m.latestConsumed.dayKey, sheet.todayKey)})`));
+    parts.push(statLine('Last eaten', `${m.latestConsumed.mealName} (${dayKeyLabel(m.latestConsumed.dayKey, sheet.todayKey)})`));
   }
-  return section('Meals', parts.join(''), sheet.coverage.meal);
+  return section('Meals', parts.join(''), sheet.coverage.meal, sheet.todayKey);
+}
+
+// Two connections that are both still missing say so once, not in two cards.
+function healthBlocks(sheet) {
+  const { workout, meal } = sheet.coverage;
+  if (sheet.workout.status !== 'data' && sheet.meal.status !== 'data' && workout && meal && workout.state === meal.state) {
+    return [section('Workouts & Meals', emptyLine('No workouts recorded here yet.') + emptyLine('No meals recorded here yet.'), workout, sheet.todayKey)];
+  }
+  return [workoutBlock(sheet), mealBlock(sheet)];
 }
 
 function render() {
@@ -278,33 +301,32 @@ function render() {
       referenceTimeZone: referenceTimeZone()
     });
   } catch (err) {
-    root.innerHTML = `<p class="lcs-error" role="alert">Could not build the character sheet: ${escapeHtml(err && err.message ? err.message : 'unknown error')}</p>`;
+    root.innerHTML = `<p class="lcs-error" role="alert">Your overview could not be shown: ${escapeHtml(err && err.message ? err.message : 'unknown error')}</p>`;
     return;
   }
 
   const parts = [
-    `<p class="lcs-generated">Current state · ${escapeHtml(sheet.todayKey)} · ${escapeHtml(sheet.referenceTimeZone)}</p>`,
-    notes.map(noteLine).join(''),
+    `<p class="lcs-generated tb-note">As of ${escapeHtml(asOfLabel(sheet.todayKey))} · ${escapeHtml(sheet.referenceTimeZone)}</p>`,
+    notes.length ? `<div class="tb-card tb-rows lcs-notes" role="status">${notes.map(noteLine).join('')}</div>` : '',
     focusBlock(sheet),
     timeBlock(sheet),
     learningBlock(sheet),
     capabilityBlock(sheet),
-    workoutBlock(sheet),
-    mealBlock(sheet)
+    ...healthBlocks(sheet)
   ];
   if (sheet.skippedLedgerEvents) {
-    parts.push(`<p class="lcs-note">${sheet.skippedLedgerEvents} Ledger `
-      + `${sheet.skippedLedgerEvents === 1 ? 'event' : 'events'} could not be read for this snapshot.</p>`);
+    parts.push(`<p class="lcs-note tb-note">${sheet.skippedLedgerEvents} saved `
+      + `${sheet.skippedLedgerEvents === 1 ? 'event' : 'events'} could not be read.</p>`);
   }
   root.innerHTML = parts.filter(Boolean).join('');
 }
 
-// ── Life view sub-navigation (Character Sheet · Timeline · Next) ──────────────────────────
+// ── Life view sub-navigation (Overview · Timeline · Next step) ────────────────────────────
 const LIFE_SUBVIEWS = ['sheet', 'timeline', 'next'];
 const LIFE_SUBVIEW_SUBTITLES = {
-  sheet: 'A factual snapshot of where things stand right now. Facts only — no scores or advice.',
-  timeline: 'Your timeline from the Life Ledger. Learning steps and focus sessions appear now; time, workouts and meals join as their integrations are connected.',
-  next: 'What deserves attention next — built only from your explicit plans, targets and career signals. Facts first, then at most one suggested next action.'
+  sheet: 'Where things stand today. Facts only, no scores or advice.',
+  timeline: 'Learning steps and focus sessions appear now. Time, workouts and meals join as their integrations are connected.',
+  next: 'At most one suggested next step, built only from your own plans, targets and career notes.'
 };
 
 function showLifeSubview(view) {
@@ -352,6 +374,8 @@ function initialSubview() {
 }
 
 function onSubnavClick(event) {
+  const open = event.target.closest('[data-life-open]');
+  if (open && typeof window.showView === 'function') { window.showView(open.getAttribute('data-life-open')); return; }
   const btn = event.target.closest('[data-life-view]');
   if (!btn) return;
   showLifeSubview(btn.getAttribute('data-life-view'));
@@ -360,8 +384,8 @@ function onSubnavClick(event) {
 function init() {
   if (initialized) return;
   initialized = true;
-  const subnav = document.querySelector('#view-life .life-subnav');
-  if (subnav) subnav.addEventListener('click', onSubnavClick);
+  const view = document.getElementById('view-life');
+  if (view) view.addEventListener('click', onSubnavClick);
 }
 
 // Entry point called by showView('life').

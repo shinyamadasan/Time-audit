@@ -746,7 +746,9 @@ test('the Plan-by streak counts calendar days back to the cutover date and stops
   prepareAs(app, app.authority.current(), [item('sun-priority', '10:00')]);
   const streak = app.authority.planningDeadlineStreak(at(SUN, '09:00'));
   assert.equal(streak.status, 'configured');
-  assert.equal(streak.current, 0, 'the deadline only took effect after 08:00 Sunday: today is not yet enforced-and-met');
+  // TASK-107 (owner rule 2026-12-24): a date before the first saved deadline is judged by noon. It used to be left out (0).
+  assert.equal(streak.current, 1, 'the 08:00 deadline starts on Monday, so noon governs Sunday: planned at 09:00 counts');
+  assert.equal(streak.today.deadlineInstantMs, at(SUN, '12:00'));
   app.setNow(at(TUE, '07:00'));
   assert.equal(app.authority.planningDeadlineStreak().status, 'configured');
 });

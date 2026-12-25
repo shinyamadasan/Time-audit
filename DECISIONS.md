@@ -2131,6 +2131,56 @@ Number 71 belongs to TASK-102.
 - Skip redraws while something is focused: the list would show old state, and withheld actions could stay available.
 - An Undo after each sort: moving the item does the same with no new state.
 
+## 76. One planning streak and "planned and done", derived from the plan records, with one cutoff per date (TASK-107, December 24, 2026)
+
+**Context.** The old streak counted a day only when its plan was confirmed in the app before midnight. Both people plan between 05:00 and 11:00 for the same date, and plans made with AI never write `preparation`, so neither earned a day. **Owner decisions, 2026-12-24:** plan by noon of its date, by hand or by AI, adjustable; every planned task counts; a day late is "done late"; a moved task counts only on its new day; no routines; the partner sees numbers only, while daily sharing is on. (#75 is reserved for TASK-108.)
+
+**Decision.**
+- **One cutoff per date.** The person's own Plan-by deadline revision that governed the date, else noon in the plan's own timezone. It decides three things: was a plan made (streak), was a task planned or added, and, taken from the NEXT date, was it done or done late. A later deadline never re-judges an earlier date. Dates before the first revision use noon; until now they were left out. The FIRST saved deadline follows the same rule: when noon of a date came before it was saved, noon governs that date, and so also the end of the day before. Stored deadline records are not changed.
+- **Never `updatedAt` of a live task.** A tick overwrites it, so finished tasks would drop out and the percentage would fall towards 0%. A task's planning time comes from facts no later edit changes: its move to this day, the time in a hand-made id, or the preparation that lists it. A task without such a time (AI, Brain Dump, older carried tasks) follows its DAY, the same for done and not done.
+- **The day's plan** was made at the earliest of those times, the first confirmation, or a calendar record's `createdAt`. `createdAt` counts only when the record holds a task, because AI creates the record first.
+- **Unknown stays unknown.** A day without any proof is left out of the counts and named, also when its plan was confirmed after the cutoff. An unknown day adds nothing to the streak and does not break it silently: the count stops there, shows "At least N" and names the day. When unknown days could make the best streak longer, it shows "at least" too. Today is unknown as soon as its cutoff has passed without proof.
+- **Moved away and back after the cutoff.** The first planning time counts only when the records prove that the task started on this day: this day and the day it came back from are the only ones that hold a record of it. In every other case the time of the last move counts, so a task made on tomorrow's plan and moved to today in the afternoon is "added during the day".
+- **Removed tasks (owner, 2026-12-24: "deleted tasks don't count").** A task removed BEFORE its day's cutoff was never part of the plan: it is not counted, and a day whose only tasks were all removed by then has no plan, also when it had been confirmed. Removed at the cutoff or later, it counts as planned. `removedBeforeCutoff()` in `planning-numbers.js` is the only place that decides it. It reads the removed record's `updatedAt`: nothing edits a removed task, so there, and only there, that is the time of the removal. A removal without a time makes the day unknown, like other old data without proof. A move's leftover copy is not a removal. A carried copy that is taken back before its day's cutoff gives the task back to its first day.
+- **Sent only when known (review, round 2).** `publishSharedAccountability()` sends the numbers only when every plan store, the deadlines, the settings and the server check for late completions have answered for the signed-in account since the last connect. An empty answer is an answer. Until then all other shared data is sent at once with an `update()` that leaves `partnerView/planning` as it is. So a new device never replaces good numbers with half-counted ones, and 120 stored days cost 2 or 3 writes, not 121.
+- **Full storage (review, round 3).** Settings and plans that arrive but cannot be saved on this device still count: they are in memory, and the server sends them again at the next start (`keepRemoteCopy()`). So a full device keeps sharing the day. Calendar plans, personal-day plans, deadlines, off-days and day boundaries are read back from storage. If one of those cannot be saved, the numbers would be wrong, so they are not sent (`historyLoaded()`, `historyKept()`) while everything else is.
+- **Tasks finished after their day** go through the TASK-018 completion record and never change the item. The numbers read the last confirmed receipt. Without this, everything finished between midnight and noon would count as not done.
+- **Pure module `planning-numbers.js`**, clock and timezone passed in. `PlanAuthority.planningNumbers()` collects the days once a minute at most, and at once after a plan, deadline, off-day, completion or account change. `planningStreak()` and `PlanAuthority.streak()` stay as functions, but no screen shows them.
+- **New shared field `partnerView.planning`:** `{streak: {current, best, unknownBefore?}, days7, days30, through}`; each window has `planned, done, late, added, addedDone, days, unknownDays`. Whole numbers and dates, no text. `updatedAt` says when the numbers were known to be right. The partner's card reads its age from that and not from the rest of the node. It is not part of the comparison that decides a write, so time alone writes nothing; unchanged numbers are confirmed with the next write or once a day. Sent only beside a shared daily list. The same check runs when it is sent and when it is read, and an impossible set is refused whole. Same schema version: an old app drops the field.
+- **A deadline conflict pauses everything,** streak and counts, on every screen.
+
+**Known limits.**
+1. An AI or Brain Dump task added in the afternoon to a day that already had a plan counts as planned. The help text says so.
+2. The same blind spot after a removal: when every task of the morning was removed before the cutoff and an AI task was added in the afternoon, the day still counts as planned. Marking such days unknown would hit every day on which someone deletes one task from an AI plan. Two devices that both remove a task keep only the later time.
+3. The partner's numbers change only when their app publishes. AI changes alone do not refresh them. Old numbers are marked.
+4. Late completions are read from the server after the app opens. Until then, and offline, those tasks count as not done on the person's OWN screen, as they also show under Unfinished. The partner is not sent such numbers: they wait, and a failed check repeats itself after 30 seconds, then slower, up to every 10 minutes.
+5. A legacy plan that was never confirmed keeps no timezone, so the account's current one is used.
+6. A first deadline saved in the morning for later the same day (09:00 for 20:00) starts the next day, as a changed deadline does. Settings says so.
+7. A task moved to another day and removed there before that day's cutoff counts nowhere: it left its first day by the rule for moves, and the new day by the rule for removals.
+
+8. After a plan record could not be saved, the numbers wait until the app is opened again with free space. Trying every minute would download the whole plan history each time. On a new device with full storage the own card keeps saying that plans are loading.
+
+**Alternatives rejected.**
+- Reading the AI receipts for exact times: needs new rules or a Function.
+- Writing a planning time into items: past days would stay unknown, and stored plans would change.
+- Showing 0% for unknown days: a false statement about the person.
+- Removing the partner's numbers while a new device loads: good numbers would vanish for no reason that the partner can see.
+
+## 77. The five tabs get their look from one scoped layer, not from the shared classes (TASK-109, December 24, 2026)
+
+**Context.** `.card`, `.btn`, `.page-title` and `.page-header` in `style.css` are also used by My Day, Settings and the dialogs, which had to stay as they are.
+
+**Decision.** `tabs.css` loads after `style.css`. Every rule starts at `.tb-view` (a class only Week, Trends, Life, Learning and Career carry), at a `tb-` class, or at one of those views' ids.
+`DESIGN.md` describes the tokens and the parts. A later tab (TASK-110) joins by taking the class.
+
+**Consequences.**
+- The older rules for these views in `style.css` stay, unused or overridden. Remove them when no other view needs them.
+- Week and Trends take calendar dates (`YYYY-MM-DD`) and format them in UTC (`formatDateRange`), so a device in another timezone cannot show another day.
+- Shown words changed; stored values, ids, handlers and the sums behind the numbers did not.
+
+**Rejected.** Changing the shared classes (it would restyle My Day, Settings and the dialogs in the same step), and a separate stylesheet per tab (five copies of the same parts).
+
+
 ## 78. One week has one name; an old name is translated when read and never rewritten (TASK-113, December 24, 2026)
 
 (#76 and #77 are used by TASK-107 and TASK-109.)
@@ -2148,6 +2198,8 @@ Number 71 belongs to TASK-102.
 - **A save writes its own part** (the review fields, or `plan`) **and then what the server lacks.** When the server has confirmed the save, its copy is compared with this device's: a part the server has not, or has with an older save time, is sent too (`sendUnsentWeekly`). This covers a plan saved without signal before the app was closed. An unknown server copy is never taken as empty, and equal times send nothing. Connecting alone sends nothing: a device whose clock is ahead would overwrite newer edits. A record under an old name is only completed, never replaced. Incoming records are merged part by part, newest save time first. Writing the whole record replaced the other part with whatever this device remembered.
 - **A plan save also moves the record's `_savedAt`.** The old version compares only that field. Without it the old version keeps its earlier copy of an edited plan, and writes that copy back with its next review.
 - **A save changes only fields typed in on this device** (round 2; before, a changed form was held once and the next save replaced everything, and leaving the next field counted as that save). Every other field first takes in the text saved elsewhere. A field typed in here whose saved text another device changed meanwhile is held: the other text stays saved and in History, a message and "not all saved" say so, and pressing Tab or Save again changes nothing. Typing releases it only after that message was shown for the text that is saved now (round 3): opening Trends again holds a field without a message, and a newer text must be announced too. After the message, a changed text replaces the other one. A field put back to what it was, or emptied after the message, gives way: the other text comes into the field and nothing is saved over it. Emptying the field once more, now that the text was seen, saves it empty. The other fields are saved meanwhile. The same rule holds for the review and the plan.
+
+**With the look of TASK-109 (#77).** "History" above is the list "Saved reviews and plans", whose weeks are folded shut. A week that holds another version, or a text that holds back a save, is drawn open, because the messages send the reader there. This also holds for a week the user closed before; closed again after the message, it stays closed until the next one.
 
 **What a device on the old version sees.** From Dec 25 to 27 its "next week" form, and from Jan 1 to 3 its "this week" review and suggestions, are empty when the text is under `2026-W53`. Its History shows the text with the right dates all the time. From Dec 28 to 31, and from Jan 4, both versions use the same name. What it saves under `2027-W00` is read here as above.
 

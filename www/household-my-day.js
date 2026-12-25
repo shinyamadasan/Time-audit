@@ -58,6 +58,7 @@
       } else card.append(heading);
       const body = node('div'); body.id = `${card.id}-body`; body.setAttribute('aria-live','polite'); card.append(body); grid.append(card);
     }
+    root.append(planningCard());
     const remember = node('section',null,'command-tile household-remember'); remember.id = 'household-remember';
     remember.setAttribute('aria-label','Don’t forget'); root.append(remember);
     // Move the original capture form, preserving its handler, focus and any unsaved text.
@@ -113,7 +114,9 @@
     }
     const preparation = !owner() ? 'Sign in to plan' : !target ? 'Tomorrow: checking plan…'
       : prepared?.intentionalBlank ? 'Tomorrow: Open day' : prepared ? 'Tomorrow: Planned' : 'Tomorrow: Not planned';
-    status.textContent = `${preparation}${streak ? ` · ${streak.current}-day planning streak` : owner() ? ' · Planning streak unavailable' : ''}`;
+    status.textContent = `${preparation}${streak ? ` · ${streak.text}` : owner() ? ' · Planning streak unavailable' : ''}`;
+    // The plan strip, the partner card and Settings draw the streak only when they render. Keep them on the same number.
+    if (streak) for (const el of document.querySelectorAll('[data-planning-streak]')) if (el.textContent !== streak.text) el.textContent = streak.text;
     const bar = byId('household-timer'), remote = getActiveTimerOwnerSnapshot();
     const shell = byId('up-next')?.dataset.state;
     const active = owner() && (remote || running || focusModeOn || ['away','break'].includes(shell)
@@ -368,21 +371,23 @@
 
   // ── Column 2: partner tasks (their own /shared projection; strictly read only — no controls here;
   //    the viewer's own sharing consent lives only in Settings › Partner) ──
-  function partnerState() {
+  function partnerInput() {
     const partnerUid = localStorage.getItem('ta3-partner-uid');
     const listener = typeof _partnerSharedListener !== 'undefined' ? _partnerSharedListener : null;
     const read = typeof partnerSharedReadState !== 'undefined' ? partnerSharedReadState : null;
     const live = !!(read && listener && read.ref === listener && read.uid === partnerUid);
-    return model.partner({linked: !!(owner() && partnerUid), readState: live ? read.state : 'loading',
+    return {linked: !!(owner() && partnerUid), readState: live ? read.state : 'loading',
       summary: live && typeof partnerShared !== 'undefined' ? partnerShared : null,
       view: live && typeof partnerViewShared !== 'undefined' ? partnerViewShared : null,
-      update: live && typeof partnerPlanUpdateShared !== 'undefined' ? partnerPlanUpdateShared : null, nowMs: Date.now()});
+      update: live && typeof partnerPlanUpdateShared !== 'undefined' ? partnerPlanUpdateShared : null, nowMs: Date.now()};
   }
+  /** A calendar date in words, with the day of the month: it can be weeks ago. */
+  const dayName = dateKey => new Date(`${dateKey}T00:00:00Z`).toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
   /** A calendar date's weekday. The date is the partner's, so no timezone is applied to it. */
   const weekday = dateKey => new Date(`${dateKey}T00:00:00Z`).toLocaleDateString('en-US', {weekday:'long', timeZone:'UTC'});
   function partnerTasks() {
     const body = byId('household-partner-body');
-    const view = partnerState();
+    const view = model.partner(partnerInput());
     if (!changed(body,[owner(),view])) return tickStamps(body);
     const name = view.name || 'Your partner';
     // TASK-104: after the partner's midnight their previous day's plan stays until noon. The heading names its day.
@@ -422,6 +427,77 @@
       note(body, messages[view.state] || messages.error);
       if (view.state === 'stale' && view.updatedAt) stamp(body, 'Last update ', view.updatedAt);
     }
+  }
+
+  // ── Planning numbers for both people (TASK-107). Counts and dates only; the rules live in planning-numbers.js. ──
+  const HOW_COUNTED = [
+    'A plan counts when it was made before noon of its day, by hand or by AI. If you saved a Plan-by deadline in Settings, that time is used instead of noon.',
+    'Done means finished before noon of the next day. After that it is “done late”. So a day is counted once the next noon has passed.',
+    'A task that you delete before noon does not count. Deleted later, it still counts as planned. A moved task counts only on its new day, but the day it was planned for first keeps its place in the streak. Routines are not counted.',
+    'Open days keep the streak. They are left out of the task counts, and so are days without a plan.',
+    'AI and Brain Dump tasks do not record when they were added. If the day already had a plan before noon, they count as planned, also when added in the afternoon.',
+    '“Unknown” means that older records do not show when the plan was made. Such a day is left out of the task counts. It adds nothing to the streak and does not count as missed: the count stops there and says “At least”.'
+  ];
+  function planningCard() {
+    const card = node('section',null,'command-tile household-card household-numbers'); card.id = 'household-numbers';
+    const heading = node('h2','Planned and done'); heading.id = 'household-numbers-title'; card.setAttribute('aria-labelledby',heading.id);
+    const columns = node('div',null,'household-grid');
+    for (const who of ['mine','partner']) { const el = node('div'); el.id = `household-numbers-${who}`; columns.append(el); }
+    const help = node('details',null,'household-rest'), list = node('ul',null,'household-help');
+    help.append(node('summary','How this is counted'), list);
+    for (const line of HOW_COUNTED) list.append(node('li',line));
+    card.append(heading,columns,help); return card;
+  }
+  function numbersColumn(body, title, numbers) {
+    const words = globalThis.PlanningNumbers;
+    const streak = node('p',words.planningStreakText(numbers),'household-numbers-streak');
+    const best = words.planningBestText(numbers), unknown = words.planningUnknownText(numbers, dayName);
+    if (best) streak.append(' ', node('span',best));
+    body.append(node('h3',title,'household-numbers-name'), streak);
+    if (unknown) note(body, unknown);
+    const list = node('dl',null,'household-numbers-list');
+    for (const [label,window] of [['Last 7 days',numbers.days7],['Last 30 days',numbers.days30]]) {
+      const line = words.planningWindowText(window), value = node('dd');
+      value.append(node('span',line.main,'household-numbers-main'));
+      if (line.percent !== null) value.append(' ', node('strong',`${line.percent}%`));
+      if (line.notes.length) value.append(node('span',line.notes.join(' · '),'household-item-meta household-numbers-notes'));
+      list.append(node('dt',label),value);
+    }
+    body.append(list);
+  }
+  function planningNumbers() {
+    const mine = byId('household-numbers-mine'), theirs = byId('household-numbers-partner');
+    let own = null;
+    if (owner()) try { own = PlanAuthority.planningNumbers(); } catch { /* unavailable is honest */ }
+    const shown = own?.status === 'ready' ? {streak:own.streak, days7:own.days7, days30:own.days30} : own?.status || null;
+    if (changed(mine,[owner(),shown])) {
+      if (own?.status === 'ready') numbersColumn(mine,'You',own);
+      else {
+        mine.append(node('h3','You','household-numbers-name'));
+        note(mine, !owner() ? 'Sign in to see your numbers.'
+          : own?.status === 'loading' ? 'Loading your plans. The numbers appear when all of them are on this device.'
+          : own?.status === 'paused' ? 'Paused: your devices saved different Plan-by deadlines. Save one in Settings to continue.' : 'Your numbers are not available yet.');
+      }
+    }
+    const view = model.partnerNumbers(partnerInput());
+    if (!changed(theirs,[owner(),view])) return tickStamps(theirs);
+    const name = view.name || 'Partner', they = view.name || 'Your partner';
+    if (view.state === 'ready') {
+      numbersColumn(theirs,name,view.planning);
+      if (view.old) note(theirs, `These are not today’s numbers. ${they} hasn’t sent new ones today.`);
+      stamp(theirs,'Updated ',view.updatedAt);
+      return;
+    }
+    const messages = {
+      'not-linked':'Connect a partner in Settings › Partner to see their numbers here.',
+      loading:'Loading…',
+      unavailable:'Not available. Partner sharing has to be connected on both sides in Settings › Partner.',
+      'not-published':`${they} hasn’t shared a day yet.`,
+      'not-shared':`${they} isn’t sharing planning numbers. They come with the daily task list, in their own Settings › Partner.`,
+      none:`No numbers from ${view.name || 'your partner'} yet. They appear after ChronaSense is opened and updated on their side.`
+    };
+    theirs.append(node('h3',name,'household-numbers-name'));
+    note(theirs, messages[view.state] || 'The shared numbers could not be read safely.');
   }
 
   // ── Column 3: food (viewer's own Meal Prep account; read only) ──
@@ -487,8 +563,8 @@
     if (!mounted) return;
     foodSource?.bind(owner(), ownerEmail());
     const root = byId('household-dashboard'); root.hidden = !isViewingToday();
-    if (root.hidden) { partnerTasks(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
-    captureAccount(); planningAndTimer(); ownTasks(); partnerTasks(); remember(); food();
+    if (root.hidden) { partnerTasks(); planningNumbers(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
+    captureAccount(); planningAndTimer(); ownTasks(); partnerTasks(); planningNumbers(); remember(); food();
     const nudge = byId('partner-card')?.querySelector('[onclick="sendNudge()"]');
     if (nudge) { nudge.textContent = 'Nudge · live encouragement'; nudge.title = 'Short-lived in-app encouragement, not a task reminder or reliable offline delivery.'; }
     restoreFocus();

@@ -223,9 +223,9 @@ test('empty state is intentional and honest — zero is never faked for unconnec
   const root = page.locator('#life-character-sheet-root');
   await expect(root).toContainText('No focus sessions logged yet');
   await expect(root).toContainText('No learning plan yet');
-  await expect(root).toContainText('No Workout data in the Life Ledger yet');
-  await expect(root).toContainText('No Meal data in the Life Ledger yet');
-  await expect(root).toContainText('Not connected to the Life Ledger yet');
+  await expect(root).toContainText('No workouts recorded here yet');
+  await expect(root).toContainText('No meals recorded here yet');
+  await expect(root).toContainText('Not connected to ChronaSense yet');
   // must NOT assert behavioural zeros for the unconnected domains
   await expect(root).not.toContainText('0 workouts');
   await expect(root).not.toContainText('0 meals');
@@ -265,11 +265,11 @@ test('capability facts mirror the profile with no keyword inference', async ({ p
   await openLife(page);
   const root = page.locator('#life-character-sheet-root');
   await expect(root).toContainText('AI Automation Engineer');
-  await expect(root).toContainText('Tracked capabilities');
-  await expect(root).toContainText('Evidence records');
+  await expect(root).toContainText('Skills');
+  await expect(root).toContainText('Proof');
   // dimension tiles
   await expect(root.locator('.lcs-dim', { hasText: 'Knowledge' })).toContainText('1');
-  await expect(root.locator('.lcs-dim', { hasText: 'Execution' })).toContainText('1');
+  await expect(root.locator('.lcs-dim', { hasText: 'Real work' })).toContainText('1');
 });
 
 test('sub-navigation switches to the Timeline and back, keyboard operable', async ({ page }) => {

@@ -14,6 +14,10 @@
 - build: docs-only governance change — an explicit owner instruction may authorize a bounded task directly (`source: owner-direct`) without a BUILD_QUEUE relay; agents still may never self-authorize work.
 - detail: scope = CLAUDE.md, AGENTS.md, TASKS.md, planning/BUILD_QUEUE.md, WORKFLOW.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, DECISIONS.md. No runtime code, tools/, deploy, push, or Firebase/production change.
 
+### BQ-109 — The other tabs get the same professional look as Brain Dump
+- source: owner 2026-12-24 ("Also look at other tabs look and improve and polish it"); look only; held for merge approval
+- build: → TASK-109 (Week, Trends, Life, Learning, Career), then TASK-110 (Settings, My Day tools)
+
 ### BQ-108 — Brain Dump looks organised and professional
 - source: owner 2026-12-24 ("i want the brain dump part of the app polished"); an owner-requested exception to bug fixes only; held for merge approval
 - build: → TASK-108
@@ -70,6 +74,14 @@
 - source: release checks of 2026-12-24 (CI run 51674041587 attempt 1; the Focus and Brain Dump specs also fail now and then on live main b9aba54); a bug fix in tests,
   allowed by the owner's "bug fixes only". No app code.
 - build: → TASK-122
+
+### BQ-111 — A task moved to tomorrow and back to today disappears from both days
+- source: TASK-107 review 2026-12-24, confirmed on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-111
+
+### BQ-114 — A new planning deadline can lose to an older one that has not started yet
+- source: TASK-107 recheck 2026-12-24, an old bug, also on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
+- build: → TASK-114
 
 ### BQ-107 — Planning streak and action percentage for both people
 - source: owner 2026-12-24 05:03 UTC; the one new feature allowed during the bug-fix-only period; build after TASK-105 and 106, then hold

@@ -5831,12 +5831,12 @@ constraints:
   - Gate `approved`, held for the owner.
 
 ### TASK-107 - Planning streak and action percentage for both people
-status: todo
+status: done
 owner: implementer allocated at dispatch; independent review by a different account/session, with rendered UI QA
 source: BQ-107 (owner 2026-12-24 05:03 UTC: "i want to know our planning streak and also our action percentage. Meaning how many percent do we
   action on what we plan"). The one exception to "bug fixes only". Build after TASK-105 and TASK-106 are done; then HOLD.
 priority: P2
-depends-on: TASK-105, TASK-106, and the owner's answers below
+depends-on: TASK-105, TASK-106 (both must be on main before the code starts)
 context (checked in the code at 3f0160b):
   - A streak exists (planningStreak, PlanAuthority.streak, and a deadline variant), shown in My Day for the signed-in person only.
   - It counts a day only when its plan was confirmed in the app BEFORE that calendar date (`preparation.firstPreparedAt`).
@@ -5853,26 +5853,107 @@ objective:
 confirmed definition (owner, relayed by the Orchestrator chat 2026-12-24, "Yes go ahead"):
   - Action percentage = tasks done / tasks planned before the day started, for the last 7 and 30 days, for each person.
   - Tasks added during the day are shown separately. Removed tasks still count as planned.
-suggested, NOT confirmed:
-  - The counts stand next to the percentage, for example "14 of 20". Days without a plan, Open Days and today are left out.
-  - Unknown data shows as unknown, never 0%.
-questions for the owner (answer all at once; the recommendation is first):
-  1. When does "the day" start for planning? AI and app plans count the same (decided). (a) At noon: a plan made by noon counts, because you both plan
-     05:00-11:00 before sleeping. (b) At midnight: most of your planning would then count as late.
-  2. Which tasks count in the percentage? (a) Every planned task. (b) Only the top priorities.
-  3. Does a planned task done one day late count as done? (a) No, but show it as "done late". (b) Yes.
-  4. A task moved to another day (removed tasks count as planned, decided): (a) counts on its new day only, shown as moved. (b) Also counts against the old day.
-  5. Do routines count? (a) Not in the first version. (b) Yes.
-  6. What does your partner see? (a) Streak, percentage and counts, only while daily task sharing is on. (b) Nothing until each of you turns it on separately.
-acceptance (final after the answers):
-  - [ ] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
-  - [ ] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
-  - [ ] The partner's numbers follow the sharing setting, disappear when it is off, and never contain task text.
-  - [ ] No existing streak, total, plan or entry changes. No new write for logged time.
-  - [ ] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
+    Changed by the owner, 2026-12-24 ("deleted tasks don't count", answering "Should a task you delete before your deadline count as planned?"; relayed by the
+    Orchestrator): a task removed BEFORE that day's cutoff does not count, and a day whose only tasks were all removed by then has no plan. Removed after the cutoff,
+    it still counts. No removal time stored: the day is unknown. Moves keep rule 4.
+confirmed rules (owner, 2026-12-24 10:16 UTC, "Yes to both" to these six rules in the Orchestrator chat; read at the source):
+  1. A plan made by noon of its date counts for that day, by hand or by AI.
+     Owner, 2026-12-24, in the ChronaSense engineering chat: "the deadline can be around 12nn but i would want it as adjustable". So the cutoff is the
+     person's own Plan-by deadline (Settings, plan-by-deadline-*.js); noon where none was set.
+  2. Every planned task counts, not only the top priorities.
+  3. A task finished a day late shows as "done late", not done.
+  4. A task moved to another day counts only on its new day.
+  5. Routines are left out of the first version.
+  6. The partner sees numbers only, and only while daily task sharing is on.
+data facts (checked in the code at 9b61183):
+  - A hand-made item id is 'p' + base36 creation time + 4 random characters, so its creation time survives every later edit.
+  - An AI item (`api1_<uuid>`) has NO own creation time. Its `updatedAt` equals it only until the first edit or tick; plan_set_completion
+    overwrites it. The receipt keeps the time, but the app cannot read it. `carry:` and `bdp1|` ids carry no time either.
+  - TRAP: judging AI items by `updatedAt` keeps the unfinished ones and loses the finished ones, so the percentage would fall towards 0%.
+    Never decide by `updatedAt` whether an item was planned.
+  - A calendar plan record has `createdAt` + `timezone`, frozen at the earliest writer. An AI create freezes it too, before its item exists,
+    so a record with no item is not proof of a plan.
+  - A move leaves a source tombstone (`deleted`, `movedToDayId`) and `relocationRevision` (toDayId, updatedAt) on the live copy.
+  - `/uid_<uid>/shared` has read and write rules but no `.validate`, so a new allowlisted field needs no rules deploy. storage.js writes the
+    whole node with one `.set()`; the publisher's app must run for the numbers to refresh (AI changes alone do not refresh them).
+Tech Lead defaults (report to the owner with the result; not owner decisions):
+  - Time an item was planned, first match: its relocation to this day; the time in a hand-made id; `firstPreparedAt` or `lastPreparedAt` when
+    the preparation lists it (the earliest that proves noon). Otherwise the DAY decides, the same for done and not done items: if the day's
+    plan was made by noon, the item counts as planned. So an AI task added in the afternoon to a day already planned counts as planned.
+    Show this limit in the help text. If the day has no proof either, the item is unknown and the day is left out of the percentage.
+  - The day runs noon to noon, in the plan's own timezone: done before the next noon is done, later is "done late" (both people are awake
+    past midnight). Done early counts as done.
+  - The counts stand next to the percentage ("14 of 20"). Left out: today until the next noon, days without a plan, Open Days.
+    An Open Day set by noon keeps the streak. Unknown shows as unknown, never 0%.
+  - Reuse the existing deadline, never a second setting. planningDeadlineStreak() already counts by it, but qualifyingPreparedAtMs() reads
+    only `preparation`, so an AI-made plan reads as missed: that is the gap to close. Each date uses the deadline revision that governed it;
+    dates before the first revision use noon. "Noon" in every rule here means this cutoff. A deadline conflict still shows as paused.
+  - Settings suggests 08:00 when no deadline is set; suggest 12:00 instead, and say that noon applies until one is saved.
+  - One planning streak on every screen (My Day, Settings, partner card). planningStreak() and PlanAuthority.streak() stay as functions.
+acceptance:
+  - [x] Plans made with AI and in the app count the same, from existing records. What cannot be known for old days shows as unknown.
+  - [x] Test for the trap: an AI item planned at 09:00 and ticked at 20:00 is planned and done; the same item unticked is planned and not done.
+  - [x] Tests at 11:59 and 12:00 for making a plan and for finishing; moved, removed, carried, Brain Dump, legacy and empty-record items.
+  - [x] Same result on every device, and after DST, a timezone change, a moved item and an offline edit.
+  - [x] The partner's numbers follow the sharing setting, disappear when it is off, never contain task text, and say when they were updated.
+        An old partner app ignores the new field; malformed or impossible numbers are refused on read.
+  - [x] Tasks added during the day are shown separately. Tasks removed after the cutoff still count as planned; removed before it, they do not.
+  - [x] Changing the deadline changes the cutoff from then on and never re-judges earlier days.
+  - [x] No stored plan, entry or total changes. No new write for logged time.
+  - [x] PC and 360 px, 200% text, screenshots; tests; npm test; pins; CI 16/16.
 constraints:
   - Derive from existing data first. A new stored or shared field needs a DECISIONS entry. No rules, Function or Worker deploy without separate approval.
   - Gate `approved`, held for the owner.
+
+### TASK-109 - One professional look for Week, Trends, Life, Learning and Career
+status: done
+owner: implementer allocated at dispatch (claude2); independent review by the other Claude account, with rendered UI QA
+source: BQ-109 (owner 2026-12-24, after seeing the new Brain Dump (TASK-108): "This is good for now. Also look at other tabs look and improve and polish it")
+priority: P2
+depends-on: none (TASK-108 is the visual reference, not a code dependency)
+files: index.html (#view-week, #view-reflect, #view-life, #view-learning, #view-career and their render functions), style.css, learning-ui.css,
+  capability-career.css, a new shared stylesheet if useful, the render code of these five tabs, DESIGN.md (new), www/ mirrors, tests, docs
+context (audit at 390 and 1280 px, D:/ChronaSenseQualificationEvidence/20261224-tabs-audit):
+  - My Day and Brain Dump have the newer look. These five tabs still have the older one: titles in tiny grey monospace, headings fainter than
+    their content, most text under 12 px. Texts under 4.5:1 contrast: Week 36 of 56, Trends 24 of 25, Life 15 of 22, Career 12 of 35. Most controls are
+    under 44 px. Week scrolls 5 px sideways at 390 px.
+  - BUG: the Week title and range read "Dec 21 - 2026 (day: 27)" when both ends are in one month (getRangeLabel()).
+  - Week with no data shows a column of empty cards, "$0" in red and 24.0h unlogged per day. Career repeats its add buttons as a list of bare
+    nouns under two blue main buttons. Learning says twice that there are no plans.
+design brief:
+  - Same visual language as TASK-108 (branch task-108-brain-dump-polish: brain-dump.css and its after/ screenshots): clear page title with one short
+    line, calm cards, readable headings, one main button per screen, secondary actions quieter, 44 px controls.
+  - Write DESIGN.md: the tokens the app already uses, the type sizes, spacing, card, button, chip, form and empty-state patterns. Reuse them in all
+    five tabs. No new colours or fonts, no library.
+  - Week: the range and its arrows in one clear row; Share and Export quiet; the key numbers first, then the chart, then details.
+  - Trends: what the week says first; the weekly review and next week's plan as clearly separate forms.
+  - Life, Learning, Career: grouped, plain words ("LOW CONFIDENCE" and similar need plain wording or a short explanation), one obvious next step.
+  - Empty states: one friendly line and the action that fills it, instead of rows of zeros and dashes. A real zero still shows as zero;
+    unknown stays unknown.
+acceptance:
+  - [x] The date range reads correctly within a month, across months and across years, in every place that uses it.
+  - [x] Every number, action, filter, export and saved field works as before. Same calculations, same stored data. No sync, rules or server change.
+  - [x] Text at least 12 px and 4.5:1 contrast; controls at least 44 px; keyboard and screen-reader names; charts do not rely on colour alone.
+  - [x] 320, 360, 390, 768, 1280 px and 200% text: no sideways scroll, nothing cut off or hidden under the bottom bar.
+  - [x] Checked with a full week of data, an empty account, one entry, long activity names, and saved reviews and plans.
+  - [x] Captured and saved text is escaped as before; text being typed survives a redraw at least as well as now.
+  - [x] Other tabs, dialogs and My Day look the same as before (screenshots compared). Tests for the date fix and for changed structure; edited
+        tests listed; npm test; pins and counts; hosted CI 16/16.
+constraints:
+  - Look, layout and wording only, plus the date fix. Not in this task: My Day, Brain Dump, Settings, the timer, Focus, dialogs.
+  - Hard Rules stand. Do not touch timer state, entries, planning streak code (TASK-107 is changing it) or Life Ledger data.
+  - Gate `approved`: held for the owner's merge. No deploy, no production data.
+recheck: 2026-12-24 (claude1, b49f8ae): `approved`, held for the owner's merge. 109-1 to 109-3 and the nits closed; two small nits in REVIEW.md "TASK-109 recheck (round 2)".
+
+### TASK-110 - Settings in clear groups, and a calmer tools area in My Day
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-109 (same owner message)
+priority: P2
+depends-on: TASK-107, TASK-109 (same files and the DESIGN.md patterns)
+context: Settings is one 5,300 px page with 434 controls; the older "Personal day" settings sit between everyday ones. In My Day, the opened "Timeline,
+  tracking, planning and other tools" area holds an unstyled "New SOP" form and a long evidence list in technical words.
+acceptance: written before dispatch, after TASK-107 and TASK-109 are on main.
 
 ### TASK-112 - Saved text in My Day's "yesterday" banner is shown as text, never run as code
 status: done
@@ -5915,13 +5996,13 @@ rework: 2026-12-24 (claude1): must-fix items done, see CHANGELOG.md "TASK-113 an
 constraints: red zone (stored keys and sync): read old names, never migrate. No rules or server change. Gate `approved`, held for the owner.
 
 ### TASK-122 - Three tests that fail now and then become reliable, without checking less
-status: review
+status: done
 owner: this Claude account; independent review by another account
 source: BQ-122 (unreliable tests that block releases; bug fix)
 priority: P1
 depends-on: none
 files: tests/focus-my-day-controls.spec.js, tests/brain-dump-organised.spec.js, tests/learning-my-day-focus.spec.js, records
-context: on live main b9aba54, (1) focus-my-day-controls "the run ends elsewhere while the reflection sheet is open" (keyboard and mouse) fails from about 23:35 UTC to
+context: on live main b9aba54, (1) focus-my-day-controls "the run ends elsewhere while the reflection sheet is open" (keyboard and mouse) fails from about 23:00 UTC to
   midnight; (2) brain-dump-organised "after midnight an open day picker offers the new day" sometimes adds nothing; (3) learning-my-day-focus "the keyboard
   position is never under the Hide / Exit bar" (PC, 100% text) failed attempt 1 of CI run 51674041587.
 acceptance:
@@ -5932,6 +6013,34 @@ acceptance:
   - [x] npm test, the three spec files in full, CI 16/16 on the final commit (hosted result: CI run of the branch head).
 found, not fixed (needs its own task): a real press in Brain Dump can be lost. See TEST_REPORT.md "TASK-122", "App fault found".
 constraints: test files and records only. Suggested gate `done` (only tests change).
+
+### TASK-111 - A task moved to tomorrow and then back to today disappears from both days
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-111 (bug found in the TASK-107 review, confirmed on main 9b61183; bug fixes are allowed in the freeze; held for merge approval)
+priority: P1
+depends-on: TASK-107 (same file, plan-authority.js)
+context: rescheduleStaleItem: move an unfinished task to tomorrow, then change it to today. The app reports success, but the task is in neither
+  day and returns to Unfinished. Nothing is lost. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107/.
+acceptance:
+  - [ ] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
+  - [ ] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
+constraints: relocation order rules in plan-item-relocation.js and the server's move rules stay compatible. Gate `approved`, held for the owner.
+
+### TASK-114 - A new planning deadline can lose to an older one that has not started yet
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-114 (old bug found in the TASK-107 recheck, also on main; bug fixes are allowed in the freeze; held for merge approval)
+priority: P2
+depends-on: TASK-107 (planCutoffMs and the Settings text read the same deadline records)
+context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantForCalendarDate. A deadline saved before the previous choice has started
+  can lose to that older choice. Example: save 20:00 at 05:00, then 07:00 at 06:00 on the same day. That day uses 07:00, every later day 20:00.
+  The person sees a deadline they did not choose last. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/probes/oldbug.mjs.
+acceptance:
+  - [ ] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
+  - [ ] Finished days are not judged again.
+  - [ ] Failing test first, with the example above and with the two choices saved on two devices; npm test, pins, CI 16/16.
+constraints: no stored history is rewritten or deleted; records of older app versions stay readable. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->
 

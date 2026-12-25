@@ -342,5 +342,5 @@ export function buildCapabilityProfileFromImportDraft(draft, options = {}) {
 export function importPreviewSummary(result) {
   if (!result?.ok) return 'Import has validation errors.';
   const c = result.counts;
-  return `${c.skills} skills, ${c.knowledgeAreas} knowledge areas, ${c.tools} tools, ${c.careerTargets} targets, ${c.projects} projects, ${c.artifacts} artifacts, ${c.evidence} evidence records`;
+  return `${c.skills} skills, ${c.knowledgeAreas} knowledge areas, ${c.tools} tools, ${c.careerTargets} targets, ${c.projects} projects, ${c.artifacts} artifacts, ${c.evidence} proof records`;
 }

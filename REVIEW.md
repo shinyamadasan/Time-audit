@@ -3618,6 +3618,68 @@ with a second signed-in browser. The other wider specs ran only in hosted CI.
 
 **Gate: `approved`, held for the owner.** Timer state and the Stop path are red zone (Hard Rule 9), and `main` is production. Nothing was merged or deployed.
 
+---
+
+## TASK-109 review — CHANGES REQUIRED (2026-12-24, head 4e3650d, code 799e0df)
+Independent review by claude1; claude2 built it. Base main 9b61183. Own worktree, probes and renders; stubbed Firebase and made-up data only.
+Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-109/`.
+
+**Verdict: the look is good and no stored data, save, filter or export changed. Two new displays show a number that disagrees with another number on the same page. Both are small
+fixes. They are must-fix because the task promises "same numbers as before".**
+
+### Must-fix
+- **109-1. The new totals under the Week chart are too low when a block crosses midnight** (index.html:12795, shown at 12806; new in this task, main has no totals there).
+  Repro: one Deep work entry, Tue 22:30 to Wed 01:00. Headline "2.5h Deep work", Time split "Deep work 2.5h", legend "Deep work 1.5h". The legend adds up the day bars. A bar counts only its own day, and the
+  part after midnight is in no bar (the bars are the same on main). Seen in the page: `probe/legend.mjs`, `two-deep-totals-390.png`. Without a midnight crossing, and with overlapping entries, the totals agree.
+  Fix: take the legend totals from the same week entries as the Time split, or show no totals in the legend. Add a test with a block over midnight.
+- **109-2. Trends shows the same time as 1.1h and 1.2h** (index.html:14255 and 14256, through `tabHours`, 12278).
+  Repro: 69 minutes of YouTube as waste. The sentence says "1.1h lost to distractions" (insights.js still uses `(m/60).toFixed(1)`); below it, "Lost to waste 1.2h" and "Top activity YouTube 1.2h".
+  Main shows 1.1h in all three places. The two ways of rounding differ for 156 of the 2,340 minute values I tried (69, 87, 99, 117, 123...).
+  Fix: format these two values as main did. Add a test with 69 minutes.
+
+### Should-fix
+- **109-3. The keyboard loses its place after opening or leaving a day** (index.html:12294-12305). Press Enter on a day in the chart (12800) or on "Whole week" (12921): the pressed control is gone after the
+  redraw, no match is found, and focus falls to the page body, so the next Tab starts again at the top. "See this day" (12963) and a day in the month use the same code; I did not press those two by keyboard.
+  DESIGN.md:68 (rule 5) promises the opposite. Not worse than main, where the bars could not be reached by keyboard at all. Fix: when there is no match, focus the pressed day in the day row, or the page title.
+
+### Nits
+1. A day's "Distraction time" now reads 1.9h where main read 115m (12926). It is right but less exact, and CHANGELOG does not list it.
+2. A type filter now stays on when you go to another week; main cleared it. The filter shows it, but CHANGELOG does not say so.
+3. Words a normal person may not understand: Career "Evidence", "Execution", "Shipping" and "Low confidence"; "Tracked capabilities" in Life (life-character-sheet-ui.js:226) for what Career calls "Skills";
+   "Life Ledger evidence links unavailable" (capability-career-ui.js:312).
+4. TEST_REPORT.md:6535 says the review dialogs are the same pixel by pixel, but the builder's own before and after pictures `full-review-dialog-390.png` differ. In my run that dialog is identical, so the page is fine.
+
+### Checked, and how
+- **Numbers**: main and branch side by side, 3,227 values, nine cases (year change, New York, Auckland, Manila and Kolkata accounts, both clock changes, one entry, empty), eight weeks back, each day, three months,
+  every filter, share text, CSV and Trends. The data had sleep, breaks, deleted, missed, overlapping and past-midnight entries. No difference beyond the intended ones and those listed here. 109-1 needed its own probe, because main has no such total.
+- **Dates**: right within a month, across months and across years, also in the share text. **Stored data**: the same presses store the same weekly review, plan, learning plans and career profile. Typed text survives as on main.
+- **cross-domain-intelligence-model.js**: seven display sentences changed; no value, id or rule. **Month day**: opens the right day for New York, London and Manila (393 days). See old bug 3 for Auckland.
+- **Escaping**: hostile text in every saved field, 0 scripts and 0 added nodes in all five tabs. Main ran such scripts in Week, day and Trends, so this branch closes real holes. Edit and Delete find the right entry, also with quotes in the id.
+- **Other screens** at 390 and 1280: My Day, Brain Dump, Settings, log, edit, review, full review and the Focus overlay (opened, not running) match main, apart from 9 stray pixels at the edge of the page behind the edit dialog. The share dialog differs only in the date.
+- **Rendered**: 280 screens (full, one entry, empty, long names; 320, 360, 390, 768, 1280 px, and 200% text at 320 and 390). No sideways scroll, nothing clipped, no control under 44 px, no text under 12 px, no contrast under 4.5:1,
+  no control without a name. Every keyboard stop has a visible ring. With reduced motion on, nothing broke.
+- **Judgement**: it looks professional and calm, and matches the new Brain Dump. The key numbers, goal and chart stay on the first phone screen. Two things now need a tap: the hours per day of each top activity, and
+  the entries of older days. That is acceptable, but the owner should know. Pages are a little longer at 390 px (Week 4.2 screens, was 3.8; Trends 3.7, was 3.1).
+- **Speed**, 5,212 entries: Week 200 ms (main 198), entries 61 (62), month 227 (225), Trends 118 (114).
+- **Edited tests**: only wording and places changed; no check was weakened. **Hard Rules**: no protected code is in the diff. `www/` matches.
+- **Specs**: the 12 spec files for these tabs and their neighbours, 307 tests: 256 passed, 51 failed. All 51 are in `scripts/ci-known-failures.json`, which this branch does not change, so they say nothing either way;
+  they are mostly Focus, timer and Learning completion cases. Model and unit tests: 134 passed, 0 failed.
+
+### Not verified
+A real phone, the Android app, a screen reader, Safari, Firefox, real accounts, the app's own web fonts (blocked in my run), a running Focus session. I did not rerun the full `npm test` or hosted CI (51584833976, reported 16/16).
+
+### Old bugs, also on main, not part of this task
+1. **The "yesterday" banner in My Day runs saved text as code** (index.html:13797 and 13803). Confirmed with a harmless marker. It also happens through the **activity name** of yesterday's waste entries (13791), which the builder did not
+   mention. By the database rules, only the owner's own sign-in can write reviews and entries: not the partner, and not an AI action. The browser extension writes entries for the owner, named after their own site labels. Not traced: a plan title
+   from an AI action or the partner that the owner then times and logs as waste. Worth its own small task soon.
+2. **A plan for next week seems to disappear on Dec 25** (`getWeekKey`, storage.js:703-713). Saved on Dec 24 it is stored as 2026-W53; from Dec 25 the app looks for 2027-W00, so the form is empty for the same week. The text is not
+   deleted. Time-sensitive.
+3. With an Auckland account in summer time, 23 of 154 month days (the Mondays) open the wrong week (`getWeekDays`, storage.js:683).
+4. In "All entries", Edit does nothing and Delete says "Entry not found" on the split parts of PC time (index.html:12962).
+5. The month's "Distraction cost" counts only the old `distraction` type, so it shows $0 (index.html:12412). The builder reported this one.
+
+**Gate: back to `codex`** for 109-1 and 109-2; 109-3 is advised in the same round. The recheck is small: these fixes, their tests and CI. After that `approved`, held for the owner's merge. Nothing was pushed, merged or deployed.
+
 ## TASK-108 review — BACK TO `codex`: two must-fix (2026-12-24, head f941b5f, code c17b944)
 Independent review by claude1; another account built it. Base main 9b61183. Own worktree, runs, probes and renders; stubbed Firebase and fake accounts only.
 Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-108/` (shots, contact sheets, probes; main was served beside it for comparison).
@@ -3735,6 +3797,48 @@ Real phones and their keyboards, Safari, Firefox, a screen reader by ear, a real
 
 **Gate: `approved`**, held for the owner's merge as TASKS.md asks. The should-fix and the nits can go into a later small-fix task. Nothing was pushed, merged or deployed.
 
+---
+
+## TASK-109 recheck (round 2) — `approved`, held for the owner's merge (2026-12-24, head b49f8ae, code 4878be6, main a5634ee merged in 5fe68bb)
+Independent recheck by claude1; claude2 built it. Own worktree, stubbed Firebase and made-up data only. Evidence and probes: `D:/ChronaSenseQualificationEvidence/20261224-review-109-r2/`.
+
+**Verdict: 109-1, 109-2, 109-3 and the four nits of round 1 are closed. No must-fix. Round 2 broke nothing I could find, and the merge kept all of main.**
+
+### The round 1 items
+- **109-1 closed.** The totals under the Week chart equal the Time split in every case tried: 19,488 checks, 853 of them on a type and week with a block over midnight; start and end of the week, overlapping entries,
+  seven accounts in six timezones with clock changes, every type filter, eight weeks back. The headline agrees too, apart from the old rounding below. The day bars still leave out the part after midnight, as on main; CHANGELOG says so.
+- **109-2 closed.** Every minute value from 0 to 2,340, as deep work and as waste, through each time display of Week, the day page, Month and Trends: 146,752 checks, no difference from main, and one time reads the same in
+  every place in Trends. Life's only time display uses the same code as on main; Learning and Career show no logged time.
+- **109-3 closed.** Real key presses, Enter and Space, on a chart day, "Whole week", "See this day", days in the month, the day row, the arrows and Week/Month at 390, 1280 and 320 px with 200% text, also with reduced motion:
+  the focus lands on a named control with a visible ring, and the next Tab goes on from there. A sync redraw does not move the page.
+- **Nits closed.** Distraction time is in exact minutes again. CHANGELOG now lists it, the filters that stay on and the corrected import line. In the three model files only texts changed, plus three lines that show a stall's plain name
+  or write "medium" in small letters. The same presses store the same profile, plans, sync record and reviews as on main. None of the old words is left in Career or Life with data in all five kinds.
+
+### Nits (may wait)
+1. At 320x640 px with 200% text, Enter on today in the month leaves the focused day half under the bottom bar (`openMonthDay` scrolls to the top after the focus is set, index.html:12477). Every other size is fine.
+2. The headline can say 1.1h of deep work while the chart total and the Time split say 1.2h (152 of the values from 60 up, such as 69, 87, 99). Main has the same two numbers and the builder reported it. The new chart total puts them closer together.
+
+### What else was checked
+- **Numbers against main a5634ee**: 3,227 values, nine accounts, every filter, share text, CSV and Trends: no difference.
+- **Hostile text** in every saved field: 0 scripts, 0 added nodes in all five tabs (main still runs such text in Week, day and Trends).
+- **Renders**: 280 screens at 320, 360, 390, 768 and 1280 px, and 200% text at 320 and 390: no sideways scroll, nothing cut off, no control under 44 px, no text under 12 px, no contrast under 4.5:1, no page errors.
+- **Other screens** at 390 and 1280: My Day, Brain Dump, Settings, log, review and the Focus overlay are identical to main. Behind the open edit dialog 9 dimmed pixels differ, as in round 1; the dialog itself is the same. The share dialog differs only in the date.
+- **Merge 5fe68bb**: every line main added since 9b61183 is there except the three pins and counts it had to recompute, and nothing main removed came back. The Brain Dump files, their tests and `ci-known-failures.json` equal main. All changed `www/` copies match.
+- **Tests**: `npm test` 114 commands, 3,113 tests, 3,112 passed, 1 skipped, 0 failed; lint 0 errors. The five specs of these tabs: 116 passed, 25 failed, all 25 on the known list. The new cases for these fixes fail on the round 1 code (the 45-minute control
+  passes, as the builder says). Edited tests: wording only, no check removed.
+- **Hosted CI 51597136296**: 16 of 16 on b49f8ae, including the release pins and WIDER_COUNT 1401.
+
+### Not verified
+A real phone, the Android app, a screen reader, Safari, Firefox, real accounts, the app's own web fonts (blocked in my run). The wider browser specs outside these tabs ran only in hosted CI.
+
+### Old bugs, also on main, not part of this task
+1. **New finding: time on a clock-change day is lost from the totals in New York.** On 2026-03-08 blocks from midnight on count as 0 minutes in Week, and a block from 23:00 the evening before loses its part after midnight; on 2026-11-01 only blocks from 22:00
+   lose time. The entries themselves are safe. Same result on main. Likely cause: `tzParseTime(day, '00:00')` (storage.js:619) used by `sumEntryMinutes` (index.html:8133). London, Auckland and Manila lost nothing in the same test.
+2. Still open from round 1: the "yesterday" banner in My Day runs saved text as code; Auckland Mondays open the wrong week from the month; Edit and Delete do nothing on split PC time. The week name around New Year is TASK-113, the banner TASK-112.
+
+**Gate: `approved`**, held for the owner's merge: the task asks for it and `main` is production. If main moves before the merge, the pins and counts must be recomputed. Nothing was pushed, merged or deployed.
+
+
 ## TASK-113 — back to `codex`, two must-fix · TASK-112 — back to `codex`, one must-fix (2026-12-24, head eb968d7)
 Independent review by one Claude account; the other built it. Own worktree and probes. Two-device checks: real pages of this branch and of live main a5634ee, real Firebase SDK 10.12.2, the real rules, local emulator.
 Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113/` (harness.mjs, p1 to p5 with results, shots/).
@@ -3841,6 +3945,211 @@ Real accounts and live data, real phones, the installed Android app, Safari, Fir
 
 **Gate:** both tasks are on one branch, so nothing is merged until TASK-113 passes its recheck; then `approved` for both, held for the owner's merge. The recheck needs only this must-fix and a regression run. Nothing was pushed, merged or deployed.
 
+## TASK-107 short recheck, round 3 — `approved`, HELD FOR THE OWNER (2026-12-24, head ac57694)
+Reviewer: a different Claude account than the builder. Reviewed: `git diff 8b342f4 ac57694`. Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-107-r3/`. Synthetic data only.
+
+The must-fix of round 2 is closed, no wrong number was sent in any case I tried, and local and server data are as safe as on main. No must-fix.
+
+### The must-fix (storage really full, branch and main a5634ee side by side: `probes/full3.mjs`, `full3s.mjs`, `full4.mjs`)
+- Daily list never chosen: the day is shared, the same as main. Daily list on: the list and the numbers are sent.
+- New device with full storage, reconnect after changes elsewhere, storage freed later, signing out and in: what the partner gets is the same as on main, or better. A direct change of account sent nothing about the first person to the second one's node.
+- Better than main: sharing turned off on another device. This full device now removes the list at once; main kept it until the app was opened again. Turned on again elsewhere: the list comes back at once; main did not send it.
+
+### Numbers
+- One change at a time that cannot be saved: an older plan, a deadline, an off-day, a day boundary, an activation fact; each while the app is open and after opening it again (`probes/full5.mjs`; for a plan while the app is open, today's plan in `full4.mjs B`).
+  Every time the partner kept the last good numbers with their own time, and the day was still sent. With space and the app opened again, the right numbers came: the same as on a new device for deadline, off-day, boundary and activation.
+- Older plans in memory only are counted. A mark "could not be saved" of one account does not hold back another (`probes/switch.mjs`).
+- Repeated read: once a minute for each plan store, also when it is refused for 20 minutes; none while signed out; it stops after the first answer; no second read while one is open; late answers of another account are ignored. Main already did this for calendar plans.
+- 20 idle minutes with full storage: 0 writes and 0 reads.
+
+### Local data
+- What is in memory after a failed save is the same as on main; only the steps after it are new. Older plans and settings, full storage, then an offline start from the old copy with space, then online: no task lost, nothing older or empty on the server, the same as main step by step (`full4.mjs E`).
+- A task added while storage is full is still refused with an error, as on main. The held-accounting message still shows.
+
+### "Loading your plans" on a new device with full storage: acceptable
+The sentence is true ("The numbers appear when all of them are on this device"), no wrong number is shown, and the app says below it that it waits for storage. It does not say that full storage is the reason; see nit 1.
+
+### Nits (no change required)
+1. The own card could say that storage is full, instead of "Loading your plans", which sounds as if waiting helps.
+2. On a device that held all plans before, the own card keeps showing numbers without the plan that could not be saved, and does not say so (storage.js:1993-1996 answers `cached`). The partner is not affected.
+3. Only the settings part shares after a drawing error. When a changed plan arrives and `renderToday()` fails, the publish after it is skipped (storage.js:1539-1546; the same at 2452-2457). Main does the same, and the next change sends it. Read in the code, not run.
+4. An older day's plan changed on another device while this app stays open is not heard until the app is opened again (only today and later have a listener), so this device can send numbers without that change. Not from this round and not about storage.
+
+### Verified
+- `npm test` chain: 3,163 tests, 3,162 passed, 0 failed, 1 skipped. Lint 0 errors. www parity, functions/shared and rules checks pass. Web, bundle and rules pins recomputed: equal to ci.yml. Hosted CI 51616140105 is for ac57694: 16 of 16.
+- Browser: 323 cases in 18 planning, sharing, storage and account files: 295 passed (all 21 in planning-numbers.spec.js), 28 failed. The 28 are 18 in remaining-remote-account-isolation, 8 in plan-linkage-up-next and 2 in plan.spec.js.
+  The linkage and plan cases fail the same on main (run again here), the isolation cases are the same 18 as in the round 2 run of main, and all 28 are on the known-failures list.
+- The new tests on the round 2 code: 5 new unit cases for full storage and the one for the repeated read fail, and so do 4 of the 6 new browser cases. The other two pass there, as the builder reported: the screen error, and the plan that cannot be kept (that one guards against half of the fix).
+- No test is weakened (only additions), and the list of known failures is the same as on main.
+- The new export in personal-day-boundary-repository.js is safe after an update: its address has the new version tag, so an old cached copy is not used with it.
+- TASK-114 is only recorded. No rules, Functions or Worker change.
+
+### Old, also on main (needs its own task)
+TASK-114: a new deadline can lose to an older one that has not started yet.
+
+### Not verified
+A real phone, the Android app, other browsers' storage limits, real accounts, the real completion service, a completely full device that never opened the app before (I left 900 characters free), tests/household-my-day.spec.js (Meal Prep emulators), and linking a partner for the first time while storage is full.
+
+**Gate: `approved`, held for the owner**, because sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
+## TASK-107 review — BACK TO `codex`, 3 MUST-FIX (2026-12-24, head fb94764, code c20bdde)
+Reviewer: a different Claude account than the builder. Probes and screenshots: `D:/ChronaSenseQualificationEvidence/20261224-review-107/` (scripts in `probes/`). Synthetic data only.
+
+The normal case is right, the card is clear, and sharing off, sign-out and old partner apps behave. Three cases give false numbers or needless writes.
+
+### Must-fix
+1. **The first saved deadline judges finished days again** (`planCutoffMs`, planning-numbers.js:40). A date whose noon has already passed takes the new, later time, because the default noon is not treated as a deadline that has already fired.
+   - Seen (`probes/p1.mjs`, case D, real authority and repositories): no deadline saved. A task of the 14th is finished on the 15th at 12:30, and nothing is planned for the 15th by noon. At 13:00 the app shows streak 0 and "1 done late".
+     The owner saves 20:00 at 13:05 and plans at 13:06. At 20:30 the app shows streak 2, and the same task is "done", not late.
+   - The same steps with a saved 12:00 deadline changed to 20:00 keep streak 0 and "done late", which is right.
+   - Breaks "never re-judges earlier days". It happens the first time either person uses the setting in an afternoon.
+   - Fix idea: when noon of a date comes before the first revision's `effectiveFromInstant`, noon governs that date. Test the 14th and the 15th.
+2. **A new device sends the partner false numbers, one write per stored day** (`partnerPlanningNumbers`, index.html:14768, used at 14763; one announcement per record, calendar-plan-sync.js:217).
+   While the calendar records load, each one changes the numbers, so each one rewrites the whole `/shared` node.
+   - Seen (`probes/writes.mjs`, 120 past days and today): 121 writes, against 2 on main. All but the first and the last said streak 1; the true streak is 121. With 30 days the numbers grew the same way (`probes/pub.mjs`).
+   - If the app closes or goes offline during the load, the wrong numbers stay. That happened in my first screenshot run: the partner column said "1-day planning streak, Best 29", and the truth was 31.
+   - A reload on the same device writes once, so this concerns a new phone, a new browser or cleared storage.
+   - Fix: send no `planning` field, and show "loading" in the own column, until the first full read of the plans is done. Then send once. Test the number of writes with many stored days.
+3. **A day that cannot be known is shown as not planned in time** (`unprovable`, planning-numbers.js:120). `!prepared` makes any confirmation count as knowledge, also one made after the cutoff.
+   - Seen (`probes/p1.mjs`, case E): a day in the first store with two AI tasks. Without a confirmation it is "unknown", which is right. Confirmed in the app at 14:00, it becomes "2 added during the day, 1 done", and the day ends the streak
+     without "At least". The AI may have planned it at 09:00.
+   - Breaks "What cannot be known for old days shows as unknown" and DECISIONS #76. Calendar days are not affected, because their `createdAt` is known.
+   - Fix idea: drop `!prepared` there. A confirmation before the cutoff already sets `madeBeforeCutoff`. Test the first store and a personal day.
+
+### Should-fix
+1. **A task moved away and back the same day leaves the percentage** (`ownPlannedTime`, planning-numbers.js:88). Planned at 09:00, moved to tomorrow at 13:00 and back at 14:00, not done: "0 of 1" becomes "1 added during the day".
+   The code follows the recorded default (the move's time comes first), so this needs a decision. My advice: on a task's first day, use the time in its id.
+2. **A finished task can be sent as not done each time the app opens** (task-completion-sync.js `settled()`, index.html:14768). Tasks completed after their day are known only after a server check, but the first send does not wait for it. Known limit 4 names
+   this for the own screen only. Solve it together with must-fix 2. Read in the code, not run.
+3. **A long name runs out of the new card** (household-my-day.css:44): `.household-numbers-name` has no `overflow-wrap:anywhere`. Seen at 320 px, and at 320 px with 200% text (`long-name-320*.png`). The page itself also gets
+   wider than the screen with that name, but by the same amount on main (335 px at 320).
+
+### Nits
+1. A day whose only task was moved away before the cutoff still counts for the streak (`probes/p1.mjs`, case C). It fits known limit 2, but the help text does not say it.
+2. When today is unknown after noon, the text is still "3-day planning streak". The next morning it is "Planning streak unknown" (planning-numbers.js:189).
+3. A task carried to tomorrow and then un-carried counts on tomorrow as a removed task, not on its own day. The 30-day total stays the same.
+4. After sign-out or a direct account change, the old streak stays as hidden text in the plan strip. It is not visible, and main does the same.
+
+### Points I was asked to decide
+- **The expected streak 0 → 1 in plan-authority-calendar.test.js is required by the rules.** The first 08:00 deadline starts on Monday, so noon governs Sunday, and the plan was made at 09:00.
+- **No edited test is weakened.** The two "nothing else changes" tests leave out only the partner's new column, and a new check proves that it holds no task title. The other edits are new words, the release token and a helper.
+- **The storage.js line is right.** It clears the partner's view in the same place as the partner's summary, and the listener fills it again.
+- **CI claim confirmed.** I compared the result files of both runs: the same 225 cases fail (1,347 and 1,340 ran), none only on one side, and all new cases pass. Six of them show another message in a different step; all six are in daily-command-center
+  and time-ack-unknown-hazards, which this task does not touch.
+
+### Verified
+- Numbers: one week worked out by hand, and 260 random 12-day histories through the real authority against a separate ledger (AI, by hand, ticked, unticked, removed, moved, finished later, exactly at the cutoff, four cutoffs): no difference.
+  Moved twice, a stale task moved twice, personal day at 18:00, account timezone change, and a New York partner seen from Manila: right. DST, Brain Dump, Open Days and window edges: the builder's tests, read and passed.
+- Privacy: numbers go when sharing is off, also when the field is left in the database; a name with markup shows as text; main's reader drops the field and keeps the rest the same.
+- Writes: 0 from either app while both ran from 11:50 to 12:06, across noon. No change to stored plans, rules, Functions or Worker.
+- Speed with 5,000 entries and 180 days of plans, branch / main: My Day refresh 36 / 44 ms, full render 114 / 114 ms, publish 26 / 12 ms. A full year takes 48 ms at most once a minute (outside the browser).
+- UI verification (Playwright; 320, 360, 390, 768, 1280 px and 200% text): the lines are easy to understand, and the own streak is the same in the header, the plan strip, the card and Settings. Contrast 7.0 or better, help control 44 px.
+  One failure: the long name above.
+- Local: the 7 new browser cases, 227 focused tests, lint (0 errors), www parity.
+
+### Separate from this task: the tie in rescheduleStaleItem is real, and it is on main
+`rescheduleStaleItem` (main plan-authority.js:1763) gives both copies of a moved task sequence 1, so the later date always wins. Seen on main (`probes/tie.mjs`): move an unfinished task to tomorrow, then change it to today. The app reports
+that it moved, but the task is in neither day and returns to Unfinished. Nothing is lost. From today to tomorrow works. It needs its own task.
+
+### Not verified
+A real phone, the Android app, a screen reader, real accounts, a real completion service, a browser run with a full year of plans (it did not finish in my time limit on either version), tests/household-my-day.spec.js (Meal Prep emulators).
+
+**Gate: back to `codex`.** After the fixes the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
+## TASK-107 recheck, round 2 — BACK TO `codex`, 1 MUST-FIX (2026-12-24, head fd0898d)
+Reviewer: a different Claude account than the builder. Evidence and probe scripts: `D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/`. Synthetic data only.
+
+All round 1 must-fix and should-fix items are fixed, the delete rule is right, and the merge is clean. One case is left in which ordinary sharing, which works on main, stops without a message.
+
+### Must-fix
+1. **On a device with full storage, nothing is shared with the partner any more** (storage.js:1467-1468, gate at 2030).
+   When the account's settings arrive, `applyRemoteSettings()` saves them on the device (storage.js:1090). When storage is full, that save throws, so the next line never notes that the settings have arrived.
+   The new gate then returns on every publish.
+   - Steps (`probes/full3.mjs`, storage really filled; the daily-list choice was never made, which is the default): use the app once, fill the device's storage, change a setting on another device, open the app again.
+   - Branch: no write to `/shared`, also not on the next publish. Main, same steps: the day is shared. The app gives no message, and it happens at every start until there is space.
+   - With the daily list on (`probes/full3s.mjs`), the list is still sent, but the planning numbers never are.
+   - Fix idea: a failed save must not hide that the settings arrived: catch the error of that save, note `settings` and publish as usual. I tried this on a throwaway copy, and both cases then share the same as main, with the numbers
+     (`full3-fixtry.txt`). Add a test that fails on fd0898d. Look at the other sources too: a failed save of `plans` (storage.js:1506-1535) skips its note in the same way, which holds back only the numbers.
+
+### Nits (no change required)
+1. If the first full read of the plans fails, it is not repeated on reconnect. The own column then says "Loading your plans" until the app is started again, and the partner keeps the old numbers. Ordinary sharing goes on (`probes/stuck.mjs`, case 14).
+   Main also reads only once.
+2. A phone that still has an old app version writes the whole shared node, so the numbers disappear until the new app sends again. Read in the code, not run. Update both apps in the same period.
+3. While two devices disagree about the deadline, the partner reads "No numbers yet. They appear after ChronaSense is opened". The real reason is the conflict on the other side.
+
+### The two effects the builder raised: both acceptable
+- **(a) All morning tasks deleted, then an AI task in the afternoon: the day still counts as planned.** It can raise a streak by accident, but it needs every task deleted before the cutoff, nothing new before it, and AI or Brain Dump afterwards. A task typed
+  by hand does not do it. The records cannot tell this apart from a normal day, "unknown" would hit every AI day with one deletion, and the help text and DECISIONS #76 name the limit.
+- **(b) Moved to another day and deleted there before its cutoff: counts nowhere.** This is what rules 4 and 7 say together. It gives no more than moving the task does, and the first day keeps its place in the streak.
+
+### Can ordinary sharing get stuck? (branch and main side by side, `probes/stuck.mjs`)
+- Same result as main: an account without settings, sharing never chosen, a start without a connection, a connection lost with a task added, the completion server down, a failed plan read. Signing out and in, and slow settings, work on the branch.
+- With slow settings the branch is better: main first sends "not shared" and removes the list.
+- Refused read of the settings alone, on a new device with no choice made: nothing is sent, main sends the top 3. The rules allow or refuse the whole room, so this does not happen by itself.
+- Turning sharing off: the partner's column changed after 0.2 s, no numbers were left in the database, and the person's other open device did not put them back.
+
+### Verified
+- Round 1 cases again: first deadline saved in the afternoon, late confirmation of an old day, moved away and back, carried and taken back: all right. New device: the builder's test passed (120 days, numbers sent once), and in my runs with 60 and 180 days too.
+- Delete rule: 39 cases through the real authority (before, exactly at and after noon, 08:00 and 20:00; by hand and AI; restored, typed again, done, moved, carried, planned for tomorrow, first store without a removal time, personal day): no difference.
+  750 random 12-day histories with deletions, moves and first and later deadline saves against a separate ledger: no difference. Clock changes in New York and an account timezone change: right.
+- Two devices and the partner, live: deleted on one, both show the same and the partner's numbers follow. 30 minutes idle over noon: 0 writes. Past midnight: 0 writes, no loop.
+- Speed, 180 days, 36 old unfinished tasks, 5,000 entries: the sharing check takes about 17 ms, a repeated publish 23 ms (main 4 ms), a publish after a change 59 ms (main 14 ms), a My Day refresh 42 ms (main 46 ms). With 537 old unfinished tasks the check
+  takes 30 ms. Acceptable, since it runs on changes and not on a timer.
+- Merge f72d40a: every change of main survives (compared file by file without release tokens; only counts and pins in ci.yml differ), Brain Dump and its tests are identical to main, `www/` matches. Changed tests: none is weakened.
+- `npm test` chain: 3,157 tests, 3,156 passed, 0 failed, 1 skipped. Lint: 0 errors.
+- 348 browser cases in 18 files: 329 passed, 19 failed. 18 are the remaining-remote-account-isolation cases, and the same 18 fail on main (run again here). The other, focus-my-day-controls:709, failed once while the computer was busy and then passed 3 of 3.
+- Hosted CI 51594613211 is for fd0898d: 16 of 16 jobs succeeded, including the release pins.
+- UI verification (Playwright, 320, 390, 1280 px, and 320 and 1280 px with 200% text): "known", "At least N" with unknown days and "not shared" are readable and honest, and nothing is cut off.
+
+### Old bug, also on main (needs its own task)
+When a new deadline replaces one that has not started yet, the older choice can win. Saved 20:00 at 05:00, then 07:00 at 06:00: that day uses 07:00, and every later day uses 20:00 (`probes/oldbug.mjs`, plan-by-deadline-model.js, not changed here).
+The new numbers use these times, so the wrong choice now also affects the percentage.
+
+### Not verified
+A real phone, the Android app, a screen reader, real accounts, the real completion service, a full year of plans in a browser, tests/household-my-day.spec.js (Meal Prep emulators), and round 1 nit 4 (hidden old text after signing out).
+
+**Gate: back to `codex`.** After the fix a short recheck of storage.js is enough. Then the gate is `approved`, held for the owner: sync and storage.js are red zone. Nothing was pushed, merged or deployed.
+
+## TASK-107 combined with the five tabs (TASK-109, 112, 113) — `approved`, HELD FOR THE OWNER (2026-12-24, head e5b8378)
+Reviewer: a different Claude account than the one that made the merge. Reviewed: the combination only, against both parents (6fcd830 and ed77f71). Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261224-review-streak-combined/`. Synthetic data only.
+Left out on purpose: tabs.css:116 (Month view at 768 px, 200% text), found in fc208d2 and fixed separately. **That fix must be in before a release.**
+
+No must-fix. The combination keeps both parts whole.
+
+### The merge
+- storage.js merged without a conflict and without a hand edit. Its change against each parent is, line for line, the other side's own change. The same holds for index.html, apart from the release token.
+- Every other code file that only one side changed is byte-equal to that side, except household-my-day.css. The hand-made choices are the token (one new token, both old candidate tokens retired), the unit test list (the full union, 116 commands), and the CI count and pins.
+- Read in storage.js: `_planningSync` is set before anything can answer; `weeklyOnServer = null` stands before the listeners that use it; settings are noted as arrived before the screen is drawn; no listener waits for another. No line of the DO-NOT-TOUCH sections, the timer or the entry code differs from 6fcd830.
+- 117027c is needed and harmless. Without it the heading of the streak card stays at 16 px when the reader enlarges the text. At normal size every text size and the card's height equal ed77f71 at 320, 390, 768 and 1280 px.
+
+### Behaviour, in the real app with the real rules (emulator)
+- Partner sharing: storage full (from the first start, while open, after reopening), slow or refused settings, offline start, reconnect, sign-out and in, change of account, sharing off and on elsewhere. The same results as the approved TASK-107 record. Numbers reached the partner's node in 9 of 9 timed starts.
+- Old-version partner (live main b9aba54): it shows the new node without an error; its own node shows here as "No numbers yet". With sharing off, list and numbers are gone in both.
+- Dec 26 to Jan 4 in one account: a task deleted before, exactly at and after the cutoff, the first deadline, a late completion, an unknown day ("At least 5-day planning streak"). A known device, a new device and the partner's node all equal the numbers counted by hand, also after a weekly review and plan were saved. Weeks read 2026-W53 and 2027-W01.
+- Weekly forms: all TASK-113 round 3 probes give the same results as 6fcd830 or the recorded run, apart from times and counts of random steps; the random walks have 0 violations.
+- Two devices and the partner's app together: 0 database writes in 30 idle minutes; after a reconnect exactly the writes of 6fcd830. One typed weekly text is one write; one added task is one plan write, its fence and one shared write.
+- A marker in every saved field and in the partner's data, also in the fields the spec leaves out (previous day, plan update, ids, times): ran 0 times, added nothing. The control ran.
+
+### Rendered at 320, 390, 768 and 1280 px, 100% and 200% text
+- Week, Month, Trends, Life, Learning, Career and Brain Dump: 56 of 56 full-page pictures, layouts and texts are identical to 6fcd830.
+- My Day with the streak card, the partner card and Settings: the card never sticks out. Where a page is wider than the screen (My Day at 200%: 28 px at 390, 98 px at 320; Settings), it is so by the same amount without TASK-107; for My Day at 320 px live main was measured too.
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 0 failed, 1 skipped. Lint 0 errors; www/ mirrors, rules and shared copies in order. Pins recomputed here: equal. Counts 905 and 1,489. Known-failures file unchanged. No test dropped; the only test edited beyond the two parents is start-saved-text.spec.js, which got stricter.
+- Browser specs of TASK-107, 109, 112, 113, partner sharing, plans, Brain Dump and completion: 255 of 259 passed in the first run. The other 4 were among the first to start on a fully loaded PC and hit the 30 s limit; alone they passed 3 of 3 (18 of 18).
+- Hosted CI 51658196358: 16 of 16 on e5b8378.
+
+### Nits (none new in this merge, none blocks)
+1. A weekly text typed while this device's storage is full is not sent and is gone after reopening (`probes/weekfull.mjs`). The weekly code is 6fcd830's.
+2. Settings › Partner still says "Only your deep hours today are shared — no task names, no categories", directly above the switch that shares the task list and now the numbers. Also on main, but more misleading now.
+3. After every reconnect each stored plan day is checked with two transactions (42 for 21 days). The same on 6fcd830.
+
+### Not verified
+A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators); the combination with the coming tabs.css fix.
+A trial merge with live main b9aba54 conflicts only in REVIEW.md and changes no code.
+
+Gate: `approved`, held. It touches sync and what the partner sees.
+
 ## TASK-113 round 3 — `approved`, held · TASK-112 round 3 — `approved`, held (2026-12-24, head bb1432e)
 Independent recheck by one Claude account; the other built it. `git diff a121d7d bb1432e`, own worktree. Two-device checks: real pages of this branch, of round 2 (a121d7d) and of live main a5634ee, real Firebase SDK, real rules, local emulator.
 Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-113-r3/` (f1, r1 to r7, p1, p2, p4b with results, specs-*, static, npm-test).
@@ -3924,3 +4233,88 @@ Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task122-review/` (script
 The builder's near-midnight runs of the other specs, and the builder's own fault injections, were read but not repeated. A real wait until midnight, a real phone, Safari, Firefox. No CI run exists for the merged result.
 
 **Gate: `done`.** Only tests and records change; no app code, nothing in the red zone, and it can be taken back in a minute. TASKS.md is left at `review` for whoever merges. Nothing was merged or deployed.
+
+## TASK-109 with TASK-112 and TASK-113, combined — changes required, one small must-fix (2026-12-24, head 6fcd830)
+Independent review of the merge by one Claude account; the other made it. Only the combination was reviewed: 945c95e (TASK-109) with bb1432e (TASK-113, TASK-112).
+Evidence: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined/` (devices/, numbers/, specs-*, sheet-*).
+**The merge itself is sound: nothing from either part was lost, and saving behaves as in the approved round 3. The must-fix comes from TASK-109 alone, was missed in its two reviews, and is worse than live main.**
+
+### Must-fix
+1. **Month view at 768 px with 200% text scrolls sideways, and "Later month" is off the screen.** tabs.css:116 (`.tb-when` puts Week/Month and the range side by side from 700 px, with a fixed 15rem first column).
+   - Steps: browser font size 32 px (or root 200%), window 768 px, Week, Month. December 2026 is 46 px too wide, September 58 px. Without scrolling sideways the arrow cannot be reached.
+   - Also 80 to 92 px at 700, 20 to 32 px at 820, and 10 px at 700 with 175%. No overflow at 900 and up, or at 150% and below. The Week view fits.
+   - Main (b9aba54) fits in every one of these cases. 945c95e measures the same as the merge at 200%, so the merge did not cause it.
+   - TASK-109 acceptance: "320, 360, 390, 768, 1280 px and 200% text: no sideways scroll, nothing cut off". The earlier review tried 200% only at 320 and 390 px.
+   - Tried in a scratch page: `display: flex; flex-wrap: wrap`, with 20rem and 16rem as flex bases. No overflow in any size measured. Add 768 px with 200% text to the Month test. (`numbers/month-range.mjs`, `month-768-200.png`)
+
+### Should-fix (does not block; same round if convenient)
+- **A saved week the user opened and closed before stays shut when a message sends them there.** `tabRestoreFolds` (index.html:12558) puts the remembered state back over the `open` rule (index.html:14468).
+  - Steps: open and close "This week" under Saved reviews and plans, type in a review field while another device saves the same field, leave the field. "Not saved ... Its text is below, in Saved reviews and plans", but the week is shut. The same for the plan, and for "another version is below".
+  - The message, the note and the week's row are visible, one press opens it, and reloading the app forgets it. So nothing is hidden without a sign, but DECISIONS #78 says such a week is drawn open. No test covers it.
+  - Idea: forget the remembered state of a week when it starts to hold another text.
+
+### Nits
+- Leaving a held review field with a press on another, lower saved week: that press is lost. "This week" opens above it during the press and moves it down (index.html:14468, c1-folds E). A second press works. Caused by the combination; TASK-109 alone keeps such a press.
+- Comments still say "History" for that list (storage.js:737). No text the user sees does.
+- At 320 px with 200% text the message stays small, because the toast does not follow the text size. Old, also on main.
+- The nits and should-fix of the TASK-109 and TASK-113 reviews are still open.
+
+### Verified
+- **Both parents:** the automatic merge was made again and every hand resolution read. App code differs from it only in the release token, `formatWeekLabel` (TASK-109's format on TASK-113's week name), the dates above the forms, the wording, the saved weeks in folds and one style line. storage.js, insights.js and focus-wallet.js equal bb1432e. Every escape of TASK-112 is there or is done by TASK-109's code.
+- **Weekly forms, two real devices** (real SDK and rules, emulator): r1, r2, r3, r5, r6, p1 and p2 save and hold the same as round 3, also beside a device on the old main. Two counters differ only because of timing. 16,000 random walks: 0 texts replaced unseen, 0 users stuck.
+- **Open rule:** a week with two versions or a held text opens by itself, for review and plan, also when Trends is opened again; it folds when settled. Leaving a held field with one press on Save plan works.
+- **Numbers:** 3,227 values against a5634ee: only the New Year week differs, as intended. 146,752 time displays equal. 60 views of the five tabs have the same HTML as 945c95e. Stored data equals main, except the plan's `_savedAt` that TASK-113 added.
+- **Saved text as code:** 0 runs at start, in every tab and window (a5634ee: 79 at start). Nothing double-escaped.
+- **Rendered:** Trends normal, with two versions and with a held message; the other four tabs with four kinds of accounts; 320, 390, 768 and 1280 px, each at 100% and 200%. The must-fix is the only fault measured.
+- **Other screens** against b9aba54 at 390 and 1280: My Day, Brain Dump, Settings, log, review and Focus are pixel-equal. The edit dialog differs in 9 dimmed pixels behind it and the share text in its date, both known from TASK-109.
+- **Keyboard:** same landings and visible ring as 945c95e once the page is still.
+- **Tests:** npm test 3,119 passed, 1 skipped, 0 failed. Specs: 224 passed, 28 failed, all 28 on the known list, which equals main. In the adaptation only week-names.spec.js changed: new card selectors, date format and wording, plus added visibility checks and more sizes. Nothing dropped or weakened.
+- **Release data:** pins recomputed and equal; WIDER_COUNT 1468 = 1375 + 26 + 67; one token; www/ equal; rules, functions and workers equal main; lint 0 errors. Hosted CI 51650385615 read back: 16/16 on 6fcd830.
+
+### Not verified
+Real accounts and live data, real phones and tablets, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked here). The full browser suite was not rerun here; that is the CI run. The later candidate e5b8378 (with TASK-107) was not reviewed; its tabs.css still has the same rule.
+
+**Gate:** not ready to release. After the fix: new pins, CI, and a recheck of this item only; then `approved`, held for the owner's merge (red zone: stored keys and sync). Nothing was pushed, merged or deployed.
+
+---
+
+## TASK-109 with TASK-112 and TASK-113, combined, recheck — `approved`, held for the owner's merge (2026-12-24, head 2850683, main b9aba54 merged in)
+Independent recheck by one Claude account; the other made the change. Reviewed: `git diff fc208d2 2850683` only. Made-up data, stubbed Firebase or the local emulator.
+Evidence and probes: `D:/ChronaSenseQualificationEvidence/20261224-review-tabs-combined-r2/`.
+
+**Verdict: the must-fix and the should-fix are closed. No new must-fix. Nothing that is saved changed.**
+
+### The items
+- **Must-fix closed (tabs.css:116).** 12 months and 53 weeks at 320, 360, 390, 699, 700, 701, 768, 820, 900, 1024 and 1280 px, each with 100, 150, 175 and 200% text, by page size and by the browser's own font setting: no sideways
+  scroll, both arrows on screen, uncovered and at least 44 px, order Week, Month, earlier, later. The same probe finds the old fault on 6fcd830 at 700 to 820 px. At large text the range has its own row.
+- **100% text: nothing moved.** 364 full-page pictures of the five tabs (full and empty account, seven widths, 12 months, 4 weeks) against 6fcd830. All equal except two of the Career project form, where the page was still scrolling;
+  taken again after it stopped, all 42 Learning, Career and form pictures are equal. A pair was retried until equal, because 6fcd830 against itself also differs now and then for a moment.
+- **Should-fix closed (index.html:12564, 14395, 14409).** A closed week opens with the "Not saved" message (review and plan) and when the note first says that something is not saved or another version exists. Closed again, it stayed closed through
+  saving the plan, leaving and opening Trends, 20 redraws and an unrelated change from another device; the next message opens it. While typing: focus, caret and scroll position stay. Mouse or touch press on that closed week while leaving
+  the held field: it ends open with the other text visible, and a second press closes it. Keyboard only works too.
+- **Saving is untouched.** The same random walk on 6fcd830 and 2850683, with presses on saved weeks mixed in: 2,800 walks each, 64,804 steps, the same stored text, form, note and message at every step; 0 texts replaced unseen, 0 users stuck.
+  Two-device probes (real SDK and rules, emulator) p1, p2, p4b, r1 to r7: the same results as last round apart from clock times and counters. One old-version timing case differed once and not in three repeats; two cases failed once because the
+  emulator stopped answering, and passed when run again.
+
+### Nits (may wait)
+1. As before and noted by the builder: a press on another, lower saved week is lost while the held week opens above it. This now also happens when the held week had been closed; before this fix that press worked. A second press works.
+2. A week with two versions that the user closed opens once more after a held text in it is settled, because the note then says "another version is below" again.
+3. The older open nits of the three tasks stay open.
+
+### Hosted CI
+51674041587 read back: 16/16 on 2850683, attempt 2. Attempt 1 failed only `learning-my-day-focus.spec.js:227` (PC, 100% text): "Do 25 min" was under the status notice or the Hide / Exit bar. **This branch is very unlikely to be the cause.**
+- Against b9aba54 it adds no key or focus listener and does not touch focus-mode.js, learning-ui.css or the status notice; tabs.css is limited to the five tabs. All 103 elements of the Focus screen and the notice have the same size, place and
+  styles in both builds, except the name of the randomly chosen music track.
+- The test passed 20 of 20 on each build, and 7 of 7 on each with the browser slowed 4 times. At 8 times, 2 of 6 runs here and 0 of 6 on main hit the 30-second test limit, not this check. I could not reproduce the CI failure on either build.
+- TEST_REPORT "TASK-098" already records this test as load-sensitive (2 of 20 on older code).
+
+### Also checked
+- npm test: 3,120 tests, 3,119 passed, 1 skipped, 0 failed. tabs-look, week-names, start-saved-text, my-day-saved-text: 101 of 101. Lint 0 errors.
+- The diff holds only the fixes, tests, pins and records; storage.js is one comment. Pins recomputed and equal; WIDER_COUNT 1476 = 1468 + 8 new cases; www/ equal; one token; scripts (known failures), rules, functions and workers equal main. The
+  test files only gained cases.
+
+### Not verified
+Real accounts and live data, real phones and tablets, the installed Android app, Safari, Firefox, screen readers, the app's own web fonts (blocked here; with a much wider test font "November 2026" is cut slightly at 320 px and 200%, a size this fix
+does not touch). The full browser suite was not rerun here; that is the CI run. The later release candidate with other tasks was not reviewed.
+
+**Gate: `approved`**, held for the owner's merge (red zone: stored keys and sync; `main` is production). TASKS.md already says so, with all boxes ticked. If main moves, recompute pins and counts. Nothing was pushed, merged or deployed.

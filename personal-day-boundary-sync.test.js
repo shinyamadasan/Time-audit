@@ -816,3 +816,19 @@ test('outcome hardening: a stale "canonicalized" invocation never leaks its labe
   assert.deepEqual(result, { committed: true, outcome: 'committed' });
   assert.deepEqual(assertRemoteValid(roomRef).map(r => r.id).sort(), [anchor.id, candidate.id].sort());
 });
+
+test('TASK-107: a day boundary that cannot be kept (storage full) is reported, until it can be', () => {
+  let full = true; const plain = memory();
+  const storage = { ...plain, setItem: (key, value) => { if (full) throw Object.assign(new Error('full'), { name: 'QuotaExceededError' }); plain.setItem(key, value); } };
+  const repository = createPersonalDayBoundaryRepository({ storage, idGenerator: seqIds, getOwner: () => 'uid_A' });
+  const bridge = createPersonalDayBoundarySyncBridge({ repository, getRoomRef: () => null, getRoomId: () => 'uid_A' });
+  const revisions = { [LEGACY_CALENDAR_DAY_REVISION_ID]: { id: LEGACY_CALENDAR_DAY_REVISION_ID, boundaryTime: '00:00', timezone: MANILA, effectiveFromInstant: 'legacy-anchor-instant' },
+    r1: { id: 'r1', boundaryTime: '18:00', timezone: MANILA, effectiveFromInstant: T_1800_MANILA } };
+  assert.equal(bridge.historyKept(), true);
+  assert.throws(() => bridge.handleRemoteSnapshot(revisions), /full/);
+  assert.equal(bridge.historyKept(), false);
+  full = false;
+  bridge.handleRemoteSnapshot(revisions);
+  assert.equal(repository.status().status !== 'absent', true);
+  assert.equal(bridge.historyKept(), true);
+});

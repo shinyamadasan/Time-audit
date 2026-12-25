@@ -231,7 +231,7 @@ test('empty state: honest "no recommendation yet" plus a Data-not-evaluated list
   await openApp(page);
   await openNext(page);
   const root = page.locator('#cross-domain-intelligence-root');
-  await expect(root).toContainText('No cross-domain recommendation yet');
+  await expect(root).toContainText('No suggestion yet');
   await expect(root).toContainText('Data not evaluated');
   await expect(root).toContainText('Workout');
   await expect(root).toContainText('Meals');
@@ -264,7 +264,7 @@ test('a recency-only learning plan is NOT recommended — the Next view abstains
   const root = page.locator('#cross-domain-intelligence-root');
   // no recommendation headline action
   await expect(root.locator('.cdi-recommendation-none')).toBeVisible();
-  expect(await root.locator('.cdi-headline').innerText()).toBe('No cross-domain recommendation yet');
+  expect(await root.locator('.cdi-headline').innerText()).toBe('No suggestion yet');
   await expect(root).toContainText('picked only by recency');
   // the factual attention signal for this plan remains, with plan title + progress + next step
   const planSignal = root.locator('.cdi-signal', { hasText: 'Recency Only Plan' });

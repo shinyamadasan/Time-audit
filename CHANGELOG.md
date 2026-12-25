@@ -7966,6 +7966,31 @@ unchanged: at or under 4 hours; entry schema, sync, pending-writes.js, extension
 tests: see TEST_REPORT.md "TASK-106". Nothing merged or deployed.
 → status `review`; suggested gate `approved` (timer state).
 
+## TASK-109 · 2026-12-24 · One professional look for Week, Trends, Life, Learning and Career (built by Claude, claude2)
+base: 93ffcdb on main 9b61183.
+bug fixed: the date range read "Dec 21 - 2026 (day: 27)". Now "Dec 21 – 27, 2026", "Nov 30 – Dec 6, 2026", "Dec 28, 2026 – Jan 3, 2027" in Week, the share text and
+  the saved weeks in Trends (formatDateRange).
+new files: DESIGN.md (tokens, sizes, parts, rules), tabs.css (the shared look, scoped to the five views; DECISIONS #77), tests/tabs-look.spec.js (15).
+changed on each tab:
+  - Week: title, range and arrows in one row; Share and Export quiet; key numbers, then the chart, then details. The chart has patterns and numbers, not only colours. The
+    month is a calendar. Activities and older days fold. No data: one line and "Open My Day" instead of empty cards and a red $0.
+  - Trends: what the week says first; review and plan are two separate forms, each with its dates; saved weeks fold.
+  - Life: Overview, Timeline, Next step. Technical words replaced ("Not connected to ChronaSense yet"); empty lines have the button that fills them.
+  - Learning: one empty message instead of two; next step first; edit buttons are small icons with names; "Delete plan" stands apart at the bottom.
+  - Career: next step first with its button; skills and projects as lists in words instead of K1 P0 chips; add buttons beside their heading; every form has Cancel.
+also fixed in these views:
+  - Tapping a day of another week in the month reset the selection (setWeekMode2). It now opens that day in its own week (openMonthDay).
+  - Activity and project names, review and plan answers were put into Week and Trends without escaping. They are escaped now.
+  - The filters of "All entries", open folds and the keyboard position survive a redraw.
+  - The Career import replaces the whole profile (as before). The form now says so when there is something to replace.
+unchanged: calculations, stored data, ids and handlers in use, sync, rules, Function, Worker, timer, entries, streak code, My Day, Brain Dump, Settings, Focus, dialogs.
+tokens: ?v= 20261224-task109 for the governed group and the changed files; 20261224-task106 is retired. ci.yml: WIDER_COUNT 1340 -> 1355, web and bundle pins.
+found, not changed (outside this task or a calculation):
+  - My Day, "yesterday" banner (renderYesterdayPromise): the saved waste and avoid texts are not escaped, so markup typed there runs.
+  - Month "Distraction cost" counts only the old type `distraction`, so it reads $0 beside hours of waste. The week's cost counts entries, not minutes.
+tests: see TEST_REPORT.md "TASK-109". Nothing merged or deployed.
+→ status `review`; suggested gate `approved` (held for the owner, as the task says).
+
 ## TASK-108 round 2 · 2026-12-24 · Two data faults and the smaller points from the review (built by Claude)
 review: back to codex on f941b5f (REVIEW.md "TASK-108 review"). Main 9b61183 is merged in.
 changed:
@@ -7991,6 +8016,32 @@ unchanged: brain-dump-model/-repository/-promotion/-sync.js equal main.
 existing tests changed (wording and selectors only): brain-dump-eisenhower and -production-ux: "Handed off to" -> "Given to", the form's main button is found
   by its form, the wait after a sort counts from the paint. brain-dump-plan-tray: "12 to triage" -> "12 new to sort". brain-dump-organised: the new names.
 → status `review`; gate `approved` (held for the owner's merge).
+
+## TASK-109 round 2 · 2026-12-24 · Three faults and the small points from the review (built by Claude, claude2)
+review: changes required on 4e3650d (REVIEW.md "TASK-109 review"). The design is unchanged. Main a5634ee (TASK-108, live) is merged in as 5fe68bb; its Brain Dump code and token are kept exactly.
+fixed:
+  - 109-1 Week, chart totals: they now come from the same entries and sum as the Time split (sumEnergyMinutes over the week). Tue 22:30 to Wed 01:00 read 1.5h under the chart
+    and 2.5h everywhere else. A bar still shows the part of a block on the day it began, as main and the day page do, so the bars can add up to less than the totals.
+  - 109-2 Trends, "Lost to waste" and "Top activity": rounded as the sentence above them and as main. 69 minutes is 1.1h in all three places (was 1.1h and 1.2h).
+  - 109-3 Week, keyboard: opening or leaving a day (chart, "Whole week", "See this day", a day in the month) puts the focus on that day in the day row, and the page stays there. When the
+    pressed control is gone the focus goes to "Earlier" or the page title. Taps and sync never move the page.
+  - Month: a day of 10 hours or more shows one decimal, as its own page does (was a whole number).
+  - Career import: the form said that an import replaces the page. It never did: import is refused once there is Career data. The form now says that. The same wrong line stands in the round 1
+    entry above ("The Career import replaces the whole profile"); this entry corrects it.
+round 1 changes that the entry above did not list:
+  - A day's "Distraction time" was shown in hours (1.9h). It is in exact minutes again, as on main (115m).
+  - The filters of "All entries" stay on when you go to another week: the type always, the activity when that week has it. Main cleared both. This stays, and the filter shows it.
+words (display only; stored values, ids, kinds and rules are unchanged):
+  - Career: Evidence -> Proof, Execution -> Real work, Shipping -> Delivered, "Low confidence" -> "How sure: low", "Historical evidence held aside" -> "Older proof not counted", and the
+    suggestions and warnings that used these words.
+  - Life: "Tracked capabilities" -> Skills, "Evidence records" -> Proof, and the same names for the five kinds. "What this looks at" and "Other valid options" use the same words.
+files: index.html, tabs.css, capability-career-ui.js, -import.js, -analytics.js, life-character-sheet-ui.js, cross-domain-intelligence-ui.js, -model.js, www/ copies, tests. Token unchanged (never
+  shipped). ci.yml: WIDER_COUNT 1401 (main 1375 + 26 in tests/tabs-look.spec.js), web and bundle pins.
+found, not changed: "Deep work" at the top of Week and the Time split round differently, so 69 minutes reads 1.1h and 1.2h. Main shows the same two numbers.
+not here: the "yesterday" banner (TASK-112) and the week name around New Year (TASK-113).
+tests: see TEST_REPORT.md "TASK-109 round 2". Nothing merged to main or deployed.
+→ status `review`; gate `approved` (held for the owner's merge).
+
 
 ## TASK-113 · 2026-12-24 · The week around New Year has one name (built by Claude)
 base: main a5634ee (TASK-108) merged into the branch as 0f6fcbf, before any code.
@@ -8056,6 +8107,21 @@ files: storage.js, index.html, www/ copies, week-names.test.js, tests/week-names
   ci.yml (counts, pins). Tokens unchanged: 20261224-task113 was never shipped.
 → both tasks `review`; suggested gate `approved`.
 
+## TASK-109 with TASK-113 and TASK-112 · 2026-12-24 · The two finished branches together (merged by Claude)
+base: 945c95e (TASK-109, approved) merged with afe21ca (TASK-113 and TASK-112, in recheck); both on main a5634ee.
+rule used: TASK-109's look, wording and numbers; TASK-113's week names and saving. Records keep both sides.
+code conflicts in index.html:
+  - Week lists, project list, "This week's numbers", daily reflections, honest summary: TASK-109's markup, which already escapes these texts. One `tabEsc`.
+  - `formatWeekLabel`: TASK-109's date style ("Dec 28, 2026 – Jan 3, 2027") on TASK-113's `weekKeyMonday`, so an old name gets the right dates too.
+  - Weekly forms: TASK-113's `fillWeeklyForm` replaces the plain fill; it also writes TASK-109's dates above each form.
+  - Saved reviews and plans: TASK-109's folding weeks, filled from TASK-113's `weeklyVersions`. The other version has its own heading, "Review · another version, saved ...".
+contradictions, and the choice that hides no text:
+  - TASK-113's messages point to "History", a heading TASK-109 renamed. They now say "below, in Saved reviews and plans".
+  - TASK-109 draws the saved weeks shut, TASK-113 promises the other text is visible there. A week with two versions, or with a text that holds back a save,
+    is drawn open. Every other week stays shut, and a week the owner opened or closed stays that way.
+also: tabs.css gives the note in such a heading a note's weight. One release token, 20261224-tabs-weeks; task109 and task113 are retired (published with other bytes).
+files: index.html, tabs.css, www/ copies, personal-day-boundary-web-runtime.test.js, tests/week-names.spec.js, ci.yml, records. Task statuses unchanged.
+
 ## TASK-113 round 3 · 2026-12-24 · Fix after the recheck of afe21ca (built by Claude)
 base: recheck commit a121d7d merged into the branch (REVIEW.md and TASKS.md only). main is still a5634ee.
 changed:
@@ -8075,7 +8141,7 @@ files: index.html, www/index.html, tests/week-names.spec.js, tests/start-saved-t
 ## TASK-122 · 2026-12-25 · Three tests that failed now and then are reliable (built by Claude)
 base: b9aba54 (live main). Test files and records only; no app code, no new or removed test, so no count or pin changes.
 changed:
-  - tests/focus-my-day-controls.spec.js: every test starts at a fixed noon. Before, a run started after about 23:35 UTC passed midnight when the test moved the clock to its
+  - tests/focus-my-day-controls.spec.js: every test starts at a fixed noon. Before, a run started after about 23:00 UTC passed midnight when the test moved the clock to its
     end; My Day then shows the new day, without the task whose button the test looks for. The clock still runs at its normal speed.
   - tests/learning-my-day-focus.spec.js: the same fixed noon. The same mistake was in three more cases there: "an Exit during the first part offers Resume" (PC and phone) and
     "a refused start gives the owner's Work length back" (clock behind the last entry). The time test that already pinned noon itself uses this one now.
@@ -8088,3 +8154,114 @@ changed:
     already does. The app's line going away just as the line of the test came hid the growth they measure (seen once in a run here).
 app fault found, not fixed: see TEST_REPORT.md "TASK-122".
 → status `review`; suggested gate `done` (only tests change).
+
+## TASK-109 with TASK-113 round 3 · 2026-12-24 · The fix for held weekly fields joins the five tabs (merged by Claude)
+base: a359d1d merged with bb1432e (TASK-113 round 3, in its final recheck). main is still a5634ee.
+code conflicts in index.html (three):
+  - `showWeeklySaved`, `weeklyFormToSave`: round 3's code ('held', 'told', 'typed'), with this branch's words "below, in Saved reviews and plans".
+  - `renderReflectHistory`: TASK-109's folding weeks. Its line with deep hours, deep percent and wasted minutes was already escaped as one text; it is not escaped twice.
+adapted without a conflict: the rule that draws a week open read the old `held` list. It now reads `clash`, so the week with the other device's text stays open
+  until the clash is settled, also while the user types the replacement. It hides no text.
+token: 20261224-tabs-weeks stays, because it was never shipped. files: index.html, www/index.html, tests/week-names.spec.js, ci.yml (count, pins), records. Task statuses are those of bb1432e.
+
+## TASK-107 · 2026-12-24 · Planning streak and "planned and done" for both people (built by Claude)
+base: b37491c on main 9b61183.
+  - planning-numbers.js (new, pure): streak and done counts for 7 and 30 days, from existing plan records. Shared words for every screen.
+  - plan-authority.js: planningNumbers() collects the days (legacy, personal day, calendar) and keeps the result for a minute at most.
+    planningDeadlineStreak() keeps its shape and now reads the same numbers. deadlineDateKeyForTarget() uses the same date rule.
+  - My Day: new card "Planned and done", you and your partner side by side, with "How this is counted" (household-my-day.js/.css, household-my-day-model.js).
+  - One streak text in the My Day header, the plan strip, the partner card and Settings (index.html planningStreakForDisplay()).
+  - Settings (plan-by-deadline-ui.js): suggests 12:00 and says that noon applies until a time is saved; plain words for today's state. The sharing
+    checkbox now says that the planning numbers are shared too.
+  - partner-view-model.js: new optional field `partnerView.planning`, numbers and dates only, only beside a shared daily list, checked on send and on read.
+  - storage.js: signing out also clears the partner's last view. task-completion-sync.js: read-only settled() and settledVersion().
+  - ?v= 20261224-task107 on the governed group, plan-by-deadline-ui.js and household-my-day.css. ci.yml: WIDER_COUNT 1340 -> 1347, web and bundle pins.
+existing tests changed (all follow the owner's rules or the new card in the task):
+  - plan-authority-calendar.test.js: one expected streak 0 -> 1, because a date before the first saved deadline is now judged by noon.
+  - tests/calendar-day-extended-my-day.spec.js: the text shown without a deadline.
+  - tests/calendar-native-plan-identity.spec.js: "Today: maintained" is now "Today: planned in time".
+  - tests/partner-plan-after-midnight.spec.js and tests/partner-plan-empty-day.spec.js: the "nothing else on the page changes" comparison leaves out
+    the partner's new numbers column, which must change when an update arrives. A new check there: that column holds none of the partner's task titles.
+  - tests/household-env.mjs: a switchTo() helper for the account cases. task-completion-sync.test.js (one new test) and personal-day-boundary-web-runtime.test.js (release token and file list).
+unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker. planningStreak() and PlanAuthority.streak().
+decision: DECISIONS #76. Nothing merged or deployed.
+→ status `review`; gate `approved` (held for the owner).
+
+## TASK-107 round 2 · 2026-12-24 · Fixes after the independent review (built by Claude)
+base: a18ae2d. Review items (REVIEW.md, TASK-107):
+  - Must-fix 1, first saved deadline: planCutoffMs() keeps noon for a date whose noon came before the first deadline was saved, and so for the finish time of the day
+    before it. Settings says "Today still counts until 12:00. 20:00 applies from the next day." Stored deadlines are not changed.
+  - Must-fix 2, loading: storage.js sends the numbers only when settings, plans, deadlines and the server check have answered for the signed-in account since the last
+    connect. Until then the rest of the day is sent with update() and the last good numbers stay, with their own new time `planning.updatedAt`. The own card and Settings
+    say that plans are loading. New historyLoaded() in calendar-plan-sync.js, operational-plan-sync.js and plan-by-deadline-sync.js.
+  - Must-fix 3, unprovable days: a confirmation after the cutoff no longer counts as knowledge. Unknown days are left out of streak and percentages, and the card names the day.
+  - Should-fix 4: moved away and back on the same day uses the first planning time only when the records prove that the task started on that day.
+  - Should-fix 5: late completions: the numbers wait for the server check. A failed check repeats itself (30 s, then slower, up to 10 min).
+  - Should-fix 6: long names wrap inside the card (household-my-day.css).
+  - Nits: the help text says that a moved task's first day keeps its place in the streak; today is shown as unknown as soon as its cutoff has passed without proof.
+    A task carried and then not carried counts on its own day again (solved by the owner's rule for removed tasks). Left: hidden old streak text after sign-out (not visible, same on main).
+  - Owner decision during this round ("deleted tasks don't count"): a task removed before its day's cutoff is not planned, and a day with only such tasks has no plan.
+    removedBeforeCutoff() in planning-numbers.js decides it. A carried copy that is taken back in time gives the task back to its first day. Help text changed.
+behaviour change outside the numbers: on a new device nothing is shared until the settings have arrived. Before, the first write said "daily list not shared" for a moment.
+existing tests changed:
+  - partner-view-freshness.test.js: the only writer of /shared is still the same function; it now has two calls (set, update), and the test names both.
+  - tests/partner-plan-empty-day.spec.js: its write counter counts update() as well as set().
+  - tests/calendar-day-extended-my-day.spec.js: the test device is marked as one that has held the account's plans; its database stub never connects.
+  - plan-authority-deadline-streak.test.js: an untimed task confirmed after the deadline is now unknown (must-fix 3); the same case with a timed task stays "missed".
+  - task-completion-sync.test.js: the new retry test waits for the end of a check. It was too fast for the hosted machine (run 51587433226, the only failure).
+  - planning-numbers.test.js and tests/planning-numbers.spec.js: new cases; the browser cases now answer the completion check.
+  - tests/planning-numbers.spec.js, "no extra writes": after logged time the same numbers are sent with a newer time, so the time is compared separately.
+unchanged: stored plans, entries, totals, timer state, rules, Functions, Worker, release token. ci.yml: WIDER_COUNT 1347 -> 1355, web and bundle pins.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-107 round 3 · 2026-12-24 · Full storage (built by Claude)
+base: 8b342f4 (recheck). Main is still a5634ee.
+  - Must-fix, nothing shared when storage is full: a failed save of arrived settings or plans no longer stops what follows. storage.js `keepRemoteCopy()` writes the copy, or
+    logs a console warning; the values stay in memory. Used for settings, timezone, plans, fenced plan items and replayed plans.
+  - An error while the screen is drawn after settings or plans arrive no longer stops the sharing (try/finally, the error is still reported).
+  - No false number as a result: the fix alone would have sent numbers without a plan that could not be saved. Now the calendar, personal-day and deadline bridges say that
+    their history is not complete, and the boundary and activation facts report it too (`historyKept()`). The rest of the day is sent; the last good numbers stay.
+  - Nit: a failed first read of the plans is repeated by the existing 60-second tick, also for personal-day plans (calendar plans already did this).
+  - Recorded, not built: TASK-114 / BQ-114 (an older deadline that has not started yet can win over a newer one; also on main).
+unchanged: the existing full-storage messages, stored plans, entries, totals, timer state, rules, Functions, Worker, release token.
+open, from the recheck: an old app version overwrites the shared node; the partner's text during a deadline conflict; hidden old streak text after sign-out.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-109, 112 and 113 with TASK-107 · 2026-12-24 · The planning streak joins the five tabs (merged by Claude)
+base: 6fcd830 (five tabs, New Year weeks, saved text as text) merged with ed77f71 (TASK-107, approved code ac57694). Both are based on main a5634ee.
+preparation only: the owner has not approved the streak's release. Task statuses stay as on each side.
+conflicts in code:
+  - index.html, nine places: release tokens only. Every other change of both sides is in place as it was: apart from tokens, index.html and storage.js are
+    the tabs version plus exactly TASK-107's change (compared line by line).
+  - personal-day-boundary-web-runtime.test.js: one new token, 20261224-tabs-streak. 20261224-tabs-weeks and 20261224-task107 are retired, because both were
+    published on candidate branches with other bytes. The token now also covers planning-numbers.js, plan-by-deadline-ui.js and household-my-day.css.
+  - package.json: both new unit test files run.
+order in storage.js (red zone), checked, nothing moved: `startSync()` sets `_planningSync` first, because bridges that attach after it may answer at once;
+  `weeklyOnServer = null` stands before every listener that uses it. The settings listener notes "arrived" before it draws, so a drawing error or full storage never
+  stops the sharing; the weekly listener keeps the server's copy before it merges. Neither waits for the other. The unsent part of a week still goes out only after a save.
+contradictions between the sides: none found. When storage is full, arrived settings, plans and weekly texts all count from memory, and each side kept its own rule.
+beyond the text merge, both asked for by this integration:
+  - household-my-day.css: the text sizes of TASK-107's card are in rem (DESIGN.md), the same size as before by default. Before, a larger text size did not change them.
+  - tests/start-saved-text.spec.js: a linked partner is added. The partner's name, tasks and activity hold the markup, then also every number and date field.
+files: .github/workflows/ci.yml (count 1489, pins), household-my-day.css, index.html, www/ copies, package.json, the two tests above, records.
+
+## TASK-109 with TASK-112 and TASK-113, review fixes · 2026-12-24 · Month range at large text; a message opens the week it names (built by Claude)
+base: 6fcd830 with main b9aba54 (REVIEW.md and TASKS.md only) and the review fc208d2 (REVIEW.md only) merged in.
+changed:
+  - tabs.css, from 700 px: Week/Month and the range stand side by side while both fit, and the range takes its own row when the text is large. Before, "Later month"
+    went off the screen up to 820 px, and stuck out of its box up to 1280 px. At the normal text size nothing moves.
+  - index.html, new `openSavedWeek` (called by `showWeeklySaved` and `weeklyFormToSave`): a saved week the user closed earlier opens when "Not saved ..." is shown, or when
+    the note beside the save time first says that something is not saved or that another version is below. Closed again after that, it stays closed until the next message.
+    The row is made anew, so a press on it that also leaves the held field does not shut it at once.
+  - storage.js: a comment said "History"; it now says "Saved reviews and plans".
+left open, from the review: a press on another, lower saved week is lost while a held week opens above it (a second press works); the message does not grow with the text size
+  (old, also on main); the nits and should-fix of the TASK-109 and TASK-113 reviews that were open before.
+files: tabs.css, index.html, storage.js, www/ copies, tests/tabs-look.spec.js, tests/week-names.spec.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md. Token unchanged (never shipped).
+
+## TASK-107 with the five tabs, second merge · 2026-12-24 · The Month range and saved week fixes, and main b9aba54 (merged by Claude)
+base: e5b8378, approved in 3578f8f (REVIEW.md only), merged with 2850683 (the tabs version with its review fixes and main b9aba54).
+conflicts: none in app code. ci.yml (comments of both sides, one count, new pins), CHANGELOG, REVIEW and TEST_REPORT keep both sides.
+code: the change of 2850683 to index.html, storage.js, tabs.css and their www/ copies came in line for line; nothing else changed.
+token: 20261224-tabs-streak stays for the whole group (never shipped). The tabs version ships first with 20261224-tabs-weeks, which is on the retired list.
+statuses: as on each side; TASK-112 and TASK-113 are `done`, from main.
+count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deployed.

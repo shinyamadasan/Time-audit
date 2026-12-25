@@ -46,6 +46,17 @@
   `household-my-day.js` `refresh()` still updates the hidden partner card. Tests: `tests/partner-plan-empty-day.spec.js` (her real app).
   The app's `.set()` removes planUpdate. Tests: `partner-plan-update-model.test.js`,
   `functions/test/partner-plan-update.test.js`, `partner-plan-update-emulator.test.js`, household spec TASK-067 case.
+- TASK-107 planning numbers (DECISIONS #76): **`planning-numbers.js`** (pure ES module, `globalThis.PlanningNumbers`):
+  `computePlanningNumbers()`, `planCutoffMs()` (Plan-by deadline, else noon), `planningDateOf()`, `handMadeItemTime()`, `donePercent()`, and the
+  words `planningStreakText()` / `planningBestText()` / `planningUnknownText()` / `planningWindowText()`; `removedBeforeCutoff()` alone decides about removed tasks. `PlanAuthority.planningNumbers()` (→ `planningDays()`, `planningCache`) feeds every screen:
+  index.html `planningStreakForDisplay()` (plan strip, `renderPartnerCard()`, My Day header; elements marked `data-planning-streak` are kept in step
+  by `household-my-day.js` `planningAndTimer()`), Settings (`plan-by-deadline-ui.js`) and the My Day card `#household-numbers` (`planningCard()`,
+  `planningNumbers()`, `numbersColumn()`). Shared as `partnerView.planning`: index.html `partnerPlanningNumbers()` →
+  `PartnerViewModel.buildPartnerPlanning()` (send and read) → `HouseholdMyDayModel.partnerNumbers()`. Late completions:
+  `TaskCompletions.settled()` / `settledVersion()` / `checked()` (repeats a failed check itself). **When they may be sent:** storage.js `planStoresLoaded()`,
+  `planningMayBeSent()`, `planningHistoryState()` (own card: loaded / cached / loading), `planningSourcesChanged()` (called by the settings/plans/planFences
+  listeners and by `historyLoaded()` of the calendar, operational and deadline sync bridges). Full storage: `keepRemoteCopy()` (storage.js), `isStorageFull()`
+  (personal-day-boundary-repository.js), `historyKept()` (calendar and boundary bridges); until then `PartnerViewModel.sharedUpdateKeepingPlanning()`. Tests: `planning-numbers.test.js`, `tests/planning-numbers.spec.js` (runs in hosted CI; `watchDatabase()` there lists every write to `/shared` and can hold back the plans).
 
 ## TASK-074 Execution Review Log (P0) — shared model
 
@@ -1264,6 +1275,11 @@ Functions: `findNextLearningPlanStep()`
 Variables: `LEARNING_PLAN_NEXT_ACTION_V1`
 Depends on: no app globals
 
+### tabs.css
+Lines: external file
+Purpose: the shared look of Week, Trends, Life, Learning and Career (TASK-109), scoped by `.tb-view` (only those five views carry it) and the view ids. Tokens and parts: `DESIGN.md`. The rules `style.css` still has for these views are older and overridden.
+Depends on: `style.css` tokens
+
 ### learning-plan-ui.js
 Lines: external file
 Purpose: Learning Plans browser UI, including repository load/error handling, the compact "How this works" guide, selected-plan Next Action card/open-step behavior, manual plan creation/editing, progress rendering, Quick Import preview/import flow, and local Life Ledger writes for Focus outcomes and step completion/reopen.
@@ -1414,7 +1430,7 @@ Depends on: `capability-career-model.js`
 ### capability-career-ui.js
 Lines: external file
 Purpose: Browser UI for the Career tab: dashboard-first Capability/Career overview, setup/import/manual forms, explicit manual/project/Life Ledger evidence entry, read-only recent Life Ledger event picker, portfolio artifact entry, and local-only persistence.
-Functions: `renderCapabilityCareer()`
+Functions: `renderCapabilityCareer()`; opening a panel focuses its first field, Cancel gives the keyboard back to the opener (`openPanelFrom()`, `closePanel()`)
 Variables: module-local UI state (`repository`, `profile`, panel selection, import preview, selected evidence targets)
 Depends on: Capability/Career modules, `life-ledger-runtime.js`, DOM globals
 
@@ -1523,32 +1539,32 @@ Key IDs: `view-today`, `today-date`, `date-picker-dropdown`, `today-details-togg
 Depends on: —
 
 ## [HTML — Week / Reflect / Settings Views]
-Lines: 1335–1587
+Lines: Week 683–718, Trends (`view-reflect`) 719–797, Settings from 900
 Purpose: Markup for the Week tab (day tabs, energy split, top activities), Reflect tab (honest summary, week comparison, reflections, weekly review), and Settings tab (timezone, intervals, presets, data management, performance readout).
 Functions: —
-Key IDs: `view-week`, `view-reflect`, `view-settings`, `reflect-streak-cal` (streak cal mount), `reflect-heatmap` (heatmap mount), `sync-now-btn`, `sync-event-log`, `data-doctor-results`, `perf-debug-results`, `app-build-label`
+Key IDs: `view-week`, `week-range`, `week-status`, `view-reflect`, `weekly-review-range`, `weekly-plan-range`, `view-settings`, `reflect-streak-cal` (streak cal mount), `reflect-heatmap` (heatmap mount), `sync-now-btn`, `sync-event-log`, `data-doctor-results`, `perf-debug-results`, `app-build-label`
 Depends on: —
 
 ## [HTML — Learning Plans View]
-Lines: 536–613
+Lines: 816–885
 Purpose: Learning Plans tab markup: compact "How this works" guide, primary Quick Import form (plan title, outline textarea, preview/import actions, preview mount), secondary manual plan creation form, and list/detail shell.
 Functions: —
 Key IDs: `view-learning`, `learning-plan-guide`, `learning-plan-error`, `learning-plan-import-form`, `learning-plan-import-title-input`, `learning-plan-import-outline`, `learning-plan-import-preview`, `learning-plan-create-form`, `learning-plan-title-input`, `learning-plan-list`, `learning-plan-main`
 Depends on: `learning-plan-ui.js`
 
 ## [HTML — Capability / Career View]
-Lines: near Learning Plans / Settings views
+Lines: 886–899
 Purpose: Career tab markup mount for Capability/Career dashboard and progressive setup panels.
 Functions: —
 Key IDs: `view-career`, `cap-career-error`, `cap-career-dashboard`, `cap-career-setup`, `nav-career`
-Depends on: `capability-career-ui.js`, `capability-career.css`
+Depends on: `capability-career-ui.js`, `capability-career.css`, `tabs.css`
 
 ## [HTML — Life View (Character Sheet · Timeline · Next)]
 Lines: after the Reflect view, before Learning Plans
 Purpose: Life tab markup: page header + `#life-view-subtitle`, a `.life-subnav` (Character Sheet / Timeline / Next buttons), the `#life-character-sheet-root` mount, the `#life-feed-root` mount, and the `#cross-domain-intelligence-root` mount (all `aria-live="polite"`; `#life-feed-root` and `#cross-domain-intelligence-root` start `hidden`). Nav button `#nav-life` calls `showView('life')`, which calls `window.renderLifeView()` (falls back to `window.renderLifeFeed()`). The sub-nav opens on the Character Sheet. Still 7 bottom-nav items — no 8th.
 Functions: —
 Key IDs: `view-life`, `life-view-subtitle`, `life-subnav-sheet`, `life-subnav-timeline`, `life-subnav-next`, `life-character-sheet-root`, `life-feed-root`, `cross-domain-intelligence-root`, `nav-life`
-Depends on: `life-character-sheet-ui.js` (owns the sub-nav), `life-feed-ui.js`, `cross-domain-intelligence-ui.js`; CSS `.life-feed-*` / `.life-subnav` / `.lcs-*` / `.cdi-*` blocks appended to `style.css`
+Depends on: `life-character-sheet-ui.js` (owns the sub-nav), `life-feed-ui.js`, `cross-domain-intelligence-ui.js`; CSS `.life-feed-*` / `.life-subnav` / `.lcs-*` / `.cdi-*` in `style.css`, restyled in `tabs.css` (TASK-109). Shown names: Overview / Timeline / Next step
 
 ## [HTML — Desktop Side Panels]
 Lines: 1579–1613
@@ -1772,9 +1788,10 @@ Variables: `awayActive`, `awayStartTime`, `awayLabel`, `awayElapsedTicker`, `con
 Depends on: `persist()`, `syncEntries()`, `renderToday()`, `entries`
 
 ## [Week View]
-Lines: 5427–6009
+Lines: ~12267–13040
 Purpose: Week and month overview — day tab navigation, energy split chart, top-activities list, untracked-hours summary, sortable entries table, single-day detail drilldown, and shareable weekly accountability summary.
-Functions: `tabEsc()`, `renderWeek()`, `setWeekMode()`, `shiftRange()`, `selectWeekDay()`, `renderMonthOverview()`, `entryMins()`, `renderEnergySplit()`, `renderTopActivities()`, `renderUnloggedHours()`, `weekShareDuration()`, `weekShareRangeLabel()`, `weekShareAppUrl()`, `weekShareUnloggedMinutes()`, `weekShareTopActivities()`, `weekShareSignal()`, `buildWeekShareSummary()`, `getCurrentWeekShareSummary()`, `openWeekShare()`, `copyWeekShareText()`, `copyWeekShare()`, `nativeShareWeek()`, `renderEntryList()`, `renderWeekOverview()`, `renderDayDetail()`, `renderWeekTable()`, `sortBy()`
+Shared with Trends (TASK-109, just before `getRangeLabel()`): `tabEsc()`, `tabIcon()`, `tabHours()`, `formatDateRange()` and `formatDateKey()` (calendar dates, UTC), `redrawKeepingFocus()`, `tabRestoreFolds()`. Look: `tabs.css`.
+Functions: `getRangeLabel()`, `weekRelativeLabel()`, `renderWeek()` → `drawWeek()` (when the pressed control is gone, the focus goes to that day in the day row or to `#week-view-title`; `_weekDrawnDay`), `weekNumbersHTML()`, `weekSection()`, `weekRowsHTML()`, `weekOpenDayJs()`, `openMonthDay()` (a month day opens its own week), `weekEntryRowHTML()`, `weekWorkByDayHTML()`, `setWeekMode()`, `shiftRange()`, `selectWeekDay()`, `renderMonthOverview()`, `entryMins()`, `renderEnergySplit()`, `renderTopActivities()`, `renderUnloggedHours()`, `weekShareDuration()`, `weekShareRangeLabel()`, `weekShareAppUrl()`, `weekShareUnloggedMinutes()`, `weekShareTopActivities()`, `weekShareSignal()`, `buildWeekShareSummary()`, `getCurrentWeekShareSummary()`, `openWeekShare()`, `copyWeekShareText()`, `copyWeekShare()`, `nativeShareWeek()`, `renderEntryList()`, `renderWeekOverview()`, `renderDayDetail()`, `renderWeekTable()`, `sortBy()`
 Variables: `weekSelectedDay`, `weekRangeOffset`, `_weekShareText`, `sortKey`, `sortDir`
 Depends on: `entries`, Statistics section, `getDateInTZ()`, `toDateKey()`, `computeInsights()`
 
@@ -1812,9 +1829,9 @@ Functions: `renderReviewTomorrowStatus()`, `prepareTomorrowFromReview()`, `rende
 Depends on: existing date plans, entries, Plan Tomorrow projections, date-window accounting.
 
 ## [Reflect View]
-Lines: 6465–7085
+Lines: ~14020–14425
 Purpose: Reflect tab render — honest summary card, week-over-week comparison, streak calendar (60-day heatmap), focus heatmap (hour×day), daily reflection cards, reflections history modal.
-Functions: `renderReflectView()`, `renderHonestSummary()`, `renderWeekComparison()`, `renderStreakCalendar()`, `renderFocusHeatmap()`, `renderDailyReflections()`, `openReflectionsHistory()`, `renderReflectHistory()`, `readWeeklyForm()`, `fillWeeklyForm()`, `syncWeeklyForm()`, `heldWeeklyFields()`, `showWeeklySaved()`, `weeklyFormToSave()`, `storeWeekly()` (TASK-113, DECISIONS #78), `saveWeeklyReview()`, `saveWeeklyPlan()`
+Functions: `renderReflectView()`, `renderHonestSummary()`, `renderWeekComparison()`, `renderStreakCalendar()`, `renderFocusHeatmap()`, `renderDailyReflections()`, `openReflectionsHistory()`, `renderProjectBreakdown()`, `savedAnswersHTML()`, `renderReflectHistory()` (replaces only the saved weeks whose text changed), `readWeeklyForm()`, `fillWeeklyForm()` (also the dates above the form), `syncWeeklyForm()`, `heldWeeklyFields()`, `openSavedWeek()` (beside `tabRestoreFolds()`: a message opens a saved week the user closed), `showWeeklySaved()`, `weeklyFormToSave()`, `storeWeekly()` (TASK-113, DECISIONS #78), `saveWeeklyReview()`, `saveWeeklyPlan()`
 Variables: —
 Depends on: `entries`, `reviews`, `weeklyReviews`, Statistics section, `computeInsights()`, `getDateInTZ()`, `tzDow()`, `tzHour()`
 

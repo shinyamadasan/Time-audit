@@ -3,20 +3,27 @@ import { completionIdentity, completionDigest, completionWireValue, canonicalCom
 import { createTaskCompletionRepository } from './task-completion-repository.js';
 import { localPlanDate } from './plan-tomorrow-model.js';
 
+// A check that failed is repeated by itself, slower each time: the planning numbers for the partner wait for it (TASK-107).
+const RETRY_MIN_MS = 30_000, RETRY_MAX_MS = 600_000;
+
 export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, changed = () => {} }) {
   let owner = null, generation = 0, epoch = 0, candidates = [], signature = '', views = new Map(), inflight = null;
   // Account timezone from the latest fresh authoritative inspection (rooms/<uid>/settings/timezone), never the
   // device-locked zone. Valid only for the epoch it was observed in; any room/settings change invalidates it.
   let zone = null;
-  let listeners = [], timer = null, watchFailed = false;
+  let listeners = [], timer = null, watchFailed = false, retryMs = RETRY_MIN_MS;
   const busy = new Map();
+  // The last confirmed completion per task (TASK-107). Unlike `views` it does not go stale while a recheck is running, so a
+  // count built on it does not flicker. `version` moves only when a fact changed.
+  let settledFacts = new Map(), version = 0;
   const repository = createTaskCompletionRepository({ storage, getOwner: () => context()?.uid || null });
   const identityKey = identity => canonicalCompletion(identity);
   const entryKey = entry => identityKey(completionIdentity(entry.target, entry.item));
   function reset() {
     generation++; epoch++; owner = null; signature = ''; candidates = []; views = new Map(); inflight = null; zone = null; busy.clear();
+    if (settledFacts.size) { settledFacts = new Map(); version++; }
     listeners.forEach(([ref, fn]) => ref.off('value', fn)); listeners = [];
-    clearTimeout(timer); timer = null; watchFailed = false;
+    clearTimeout(timer); timer = null; watchFailed = false; retryMs = RETRY_MIN_MS;
   }
   function bind() {
     const ctx = context();
@@ -57,6 +64,12 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
       listeners.push([ref, fn]);
     }
   }
+  function settle(key, receipt) {
+    const known = settledFacts.get(key);
+    if ((known?.recordedAt ?? null) === (receipt?.recordedAt ?? null) && known?.date === receipt?.date) return;
+    if (receipt) settledFacts.set(key, { date: receipt.date, recordedAt: receipt.recordedAt }); else settledFacts.delete(key);
+    version++;
+  }
   async function refresh() {
     const ctx = bind(), token = generation;
     if (!ctx?.uid || !candidates.length || watchFailed) return;
@@ -87,12 +100,18 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
             const state = matches && view.sourceRevision && (view.state !== 'completed' || completed) ? view.state : 'needs-review';
             views.set(identityKey(view.identity), { ...view, state,
               local: canonicalCompletion(wire), fresh: true });
+            settle(identityKey(view.identity), state === 'completed' ? view.record.operations[view.record.completionOpId] : null);
           }
         }
         // All batches must agree (each is its own snapshot); disagreement or absence leaves no usable zone.
+        retryMs = RETRY_MIN_MS;
         if (current(ctx.uid, token) && epoch === observedEpoch) zone = zones.size === 1 && [...zones][0] ? { value: [...zones][0], epoch: observedEpoch } : null;
       } catch {
-        if (current(ctx?.uid, token)) { for (const view of views.values()) view.fresh = false; zone = null; }
+        if (current(ctx?.uid, token)) {
+          for (const view of views.values()) view.fresh = false; zone = null;
+          clearTimeout(timer); timer = setTimeout(() => { refresh(); }, retryMs); timer.unref?.();
+          retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
+        }
       } finally { if (current(ctx?.uid, token)) { inflight = null; changed(); if (epoch !== observedEpoch) globalThis.queueMicrotask(() => { void refresh(); }); } }
     })();
     inflight = work;
@@ -110,6 +129,17 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
     if (!found) return null;
     if (!found.fresh || found.local !== canonicalCompletion(completionWireValue(entry.item))) return { ...found, state: found.record ? 'needs-review' : 'unavailable' };
     return found;
+  }
+  /** Read only: when a task of an ended day was completed afterwards, { date, recordedAt }, or null. */
+  function settled(target, item) {
+    bind();
+    try { return settledFacts.get(identityKey(completionIdentity(target, item))) || null; } catch { return null; }
+  }
+  /** Is it known for every one of these unfinished tasks whether it was completed afterwards? False until the server has
+   *  answered for the present state of the plans, and again while a change is being checked. */
+  function checked(entries) {
+    ensure(entries);
+    return !entries.length || (!watchFailed && entries.every(entry => views.get(entryKey(entry))?.fresh === true));
   }
   function pending(entry) {
     const ctx = bind();
@@ -202,13 +232,16 @@ export function createTaskCompletionSync({ context, storage, fetchImpl = fetch, 
     bind();
     return zone && zone.epoch === epoch ? zone.value : null;
   }
-  return { ensure, refresh, view, pending, complete, undo, resume, reset, accountTimezone,
+  return { ensure, refresh, view, checked, settled, settledVersion: () => { bind(); return version; }, pending, complete, undo, resume, reset, accountTimezone,
     saving: () => { bind(); return busy.size > 0; }, active: request => busy.has(identityKey(request.identity)),
     pendingAll: () => { const ctx = bind(); return ctx?.uid ? repository.list(ctx.uid) : []; }, busy: entry => busy.has(entryKey(entry)) };
 }
 
 if (typeof window !== 'undefined') {
   globalThis.TaskCompletions = createTaskCompletionSync({ context: () => globalThis.getTaskCompletionAppContext?.(), storage: localStorage,
-    changed: () => globalThis.refreshCommitmentSurfaces?.() });
+    changed: () => {
+      globalThis.refreshCommitmentSurfaces?.();
+      globalThis.planningSourcesChanged?.(); // the shared done counts wait for this check (TASK-107)
+    } });
   globalThis.resetTaskCompletionsForAccount = () => globalThis.TaskCompletions.reset();
 }

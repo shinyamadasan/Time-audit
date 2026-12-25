@@ -80,6 +80,12 @@ export function appRoomOwner() {
   }
 }
 
+/** Did a save fail because this device's storage is full? (The same test as in accounting-command.js.) */
+export function isStorageFull(error) {
+  return !!error && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED'
+    || error.code === 22 || error.code === 1014 || /quota/i.test(String(error.message || '')));
+}
+
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
