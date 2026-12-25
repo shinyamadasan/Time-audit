@@ -4573,3 +4573,65 @@ A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, 
 - Today's live version also has 120-6 and 120-7, offline and when almost no storage is left.
 
 Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-6 to 120-10. Recheck: the three must-fixes by real clicks, full and offline, and all suites after the merge. Not merged, not deployed.
+
+## TASK-120 round 3 — CHANGES REQUIRED (2026-12-25, head 50b6ae1, diff dc6e98b..50b6ae1, live 50cf576)
+
+Independent reviewer, did not build it. No app code changed. Synthetic data and emulators only. Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task120-review/round3/`.
+
+120-6 to 120-9 are fixed for Start and Stop, with the right times on the server. Two small things remain. The first is the harm of 120-6 again, this time for Away, Break and Focus.
+
+### Must-fix
+- **120-11. Near the line the app lets Away, a Break or Focus begin, but then cannot end it on screen, and nothing can be started any more** (index.html:4711 `stageAccountingChange`, 4454 `accountingRoomRefusable`, 4468 the words; focus-mode.js:1192).
+  Repro, real clicks at 390 px, no other change in between: running session, 16,500 characters above the line, Away "Lunch" is accepted. After 10 minutes press "Back to work". The end is kept (10-20 is right later), but it no longer fits to be sent.
+  The card goes on: "Lunch · Away · 15:00 · Back to work", also after a reload. A second press answers "Storage is full, so this can't be saved yet. **Away is still on.**" That is false, its end is stored. Start on another task answers "A session is already active. Use its current controls".
+  The next 30 minutes of work were recorded nowhere. Live, same clicks and same free space: Lunch 10-20 and the next task 25-55 are on the server. Picture: `pictures/away-near-line-new-1.png`.
+  Measured: Away and a Break are stuck when begun at 16,500 and free at 19,000. Focus from idle is stuck at 16,200 and at 18,000. The same happens at any distance if other data fills the device during the Away.
+  DECISIONS #79 accepts that such an end "blocks all", and rounds 1 and 2 let that pass. But here the app itself allows the start a moment before, and it need not.
+  Fix: ask for the room of the start AND its end: 32,000 for `start-away`, `start-break` and `focus-start`, and three commands for Focus from a running session. Tried in a copy (`suggested-120-11.patch`, without the Focus part): no start that was allowed got stuck.
+  Also, while an end waits, do not say "Away is still on" or "Your break is still running"; say that the end is saved and waits. Test with real clicks: start just above the line, end, Start other.
+- **120-12. "Everything you logged here is sent" can be false** (index.html:5909-5910, `roomNoticeWanted` 4419).
+  Repro: a change of this device was not applied because another device logged meanwhile, and is kept for review. Then the device reaches the line. The notice says "Everything you logged here is sent", directly above "Stop · Phone B · 9:50 → 10:00 (10m) — not applied … Kept for review". Those 10 minutes are on no server. The "almost full" notice says "Your time is still saved and sent" in the same state.
+  Whoever believes it may clear the browser data. Pictures: `pictures/held-full.png`, `held-low.png`. Fix: leave that sentence out while anything is kept for review. Live has no such notice.
+
+### Should-fix
+- **120-10 is not finished: accounting-staged-effects:1355 still depends on timing.** As it stands it failed 5 of 42 runs here, on a busy PC, and 0 of 20 on live beside it.
+  The cause is new: the extra send lets an automatic refresh in first, so the phone usage depends on that refresh and not on the Focus change (line 1381). It does no harm: with that one line relaxed, 24 of 24 passed, 1 of them with the refresh first, and all times were right. But CI will fail one day. Fix the test (accept a refresh that follows the Focus change), or take the dependency before the extra send. No endless sending: one extra try per check.
+
+### Nits
+1. The "one question, one answer" guard (`_recoveryAnswered`) can be taken out without a test failing. Closing the question already stops the second press, also online. Harmless.
+2. DECISIONS #79 says 11 sessions fit at 120,000 characters. Measured here: 26 at 230,000, 15 at 120,000, 7 at 60,000. The conclusion stays.
+3. #79 says the gaps do not offer waiting time. That holds for a session the server already had. A session started and stopped while everything waits is offered as untracked. Logging it is refused, so nothing is doubled. Offline live does the same.
+4. The status line of a second tab can say "1 change" while 2 wait, until it is drawn again.
+5. With a Stop held only in the page, a second Stop says "Your session is still running" beside "Stop not saved yet".
+
+### The ten checks
+1. **120-6: fixed for Stop and Start.** Two tabs, full and offline: the second tab knows of the Stop at once, starts the next task, and the first tab stops it: 0-20 and 25-35 on the server. Neither tab can start over the other. `shownTimer` was compared with a fresh answer at every call in all 20 screen cases, and while the account changed in one open page (4 cases): never stale.
+   Another device logs meanwhile: what waited is kept for review with "Log this time", the same as live offline. Heartbeat, pings and the crash question were right in every run. A partner sees the server's state, so an old session shows as running until there is room (by reading; the same offline).
+2. **Page-held Stop:** words and button are true. Closing the page warns, and the session then runs on.
+3. **120-7: fixed.** Both answers, full and offline, also for a session whose own Start waits, a second question, and a check-in that was due: right times, no loss when the ping is not recorded.
+4. **120-8: fixed.** 22 amounts of room from -20,000 to 45,000, from running and from idle: never half done, "Nothing was changed" only when true. Quick retro right.
+5. **120-9** fixed, except 120-12. **120-10** see above.
+6. **Changed tests:** the new expectation in accounting-idle-read is right, because the old one described the fault. The stub in notification-reliability only adds a name. 14 fixes undone one by one: 13 turn a test red, the other is nit 1. Known-failures list unchanged.
+   stale-command 516 and 768: 12 of 12 alone here and 12 of 12 on live, and both passed in the full run. Load, not this branch.
+7. **Sending line:** keeping 200,000 is right, and the numbers are plausible apart from nit 2. The text about it is true and plain, but should also say what 120-11 is about.
+8. **TASK-115's gains are there.** Idle: the same number of storage reads and draws. While a timer runs, the waiting state is asked for about 2.5 times as often (40 against 16 in 15 s). That costs 1.7 ms against 1.3 ms with a 2.5 to 3.7 million character record: not noticeable.
+9. **Pins, counts (2,494 = 905 + 25 + 1,564), token and `www/`** were worked out again and are right. Messages at 320 and 390 px with 200% text: whole, not cut, every button reachable by scrolling.
+10. **Trial merges, not committed.**
+    TASK-116 (6ae42cb): conflicts in ci.yml, CHANGELOG, REVIEW, TEST_REPORT, household-my-day.js, index.html (8 places, only version tokens), personal-day-boundary-web-runtime.test.js, and the two `www/` copies. In household-my-day.js keep both: `!!shownTimer().stopHeld` in the redraw key, and the new empty-day line. On the merged files: my-day-morning 53 of 53, full-storage-message and -screens 39 of 39, six unit files 83 of 83.
+    Privacy release (2678410): conflicts in ci.yml, the three records, entry-validation.test.js (both name lists), package.json (both test lists), personal-day-boundary-web-runtime.test.js, index.html (8 places, only tokens) and its copy. storage.js merges by itself and keeps both sides. No conflict in logic by reading; not run.
+
+### Tests
+- CI 51795729099: 16 of 16 (checked by the coordinator).
+- npm test: 3,229 tests, 3,228 passed, 1 skipped. Lint 0 errors.
+- full-storage files and accounting-storage-durability: 69 of 69. household-my-day with emulators: 21 of 21.
+- Accounting with the two related files: 913 of 920. Six failures are in the known list, the seventh is staged-effects:1355.
+- Focus and My Day: 210 of 244. All 34 failures are in the known list.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the partner's screen itself, all other suites on the merged trees. SMOKETEST.md was not walked by hand. The PC was at full load all the time.
+
+### For the owner
+- A device that is nearly full stops sending about 240 short entries earlier than today. Start and Stop go on being saved there, about 26 sessions, but the app offers no way to make room yet. TASK-055 B2 is needed soon.
+- If the phone is full and time is also logged on the PC, the phone's sessions come back later as "Kept for review", each to be added with "Log this time". That is so today without a connection, but a full phone stays that way for longer.
+
+Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-11, 120-12 and the test of 120-10. The next recheck can be short: these three, the full-storage files, npm test and pins. Not merged, not deployed.
