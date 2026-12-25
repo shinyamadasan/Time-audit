@@ -8471,3 +8471,18 @@ seen, not changed, the same in 6ae42cb:
   with almost no character of storage left (20 in the test) "Add to today" adds nothing and shows the browser's own English error instead of plain words. The tick says it plainly.
 for the privacy release: the notes of round 3 and round 4 stay as they are.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
+
+## TASK-120 round 5 · 2026-12-25 · What the recheck of f4779a4 asked for (built by Claude)
+branch: task-120-full-storage, with the review commits e3e5fd3 and e7ff4d5 brought in. For the independent recheck; held for the owner.
+120-13, a phone locked itself for good when another device had ended the same session first: index.html `ordinaryProvisionalState`. The press before a waiting one is now also looked for in the queue and the slots. If it is there and not decided, what
+  follows it is "not decided" instead of "unreadable"; sending goes on. It still throws when that press is nowhere. The cause was as the review said. The change is wider than its proposal: an undecided press that is not put aside for review counts too.
+  Every path was looked at: Stop, Away (also ended by a new task), a break, a check-in, a log by hand, a session resumed after a crash. All had the fault, all are cured by this one place. Focus never locked. Phones locked by f4779a4 or by live get free.
+120-14, the way back: a build of its own on branch way-back-task-120, from e83c715. Its own log is there. Here: limit 15 of DECISIONS #79, the new owner page docs/RELEASE_TASK_120_STORAGE.md, and the test in full-storage-ends.spec.js that goes back to it,
+  presses there and goes forward again. The old test of going back to the plain earlier version stays as the proof that one must not.
+should-fix, "Keep server version": `accountingKeepServerEligible` says no for an end or a log by hand that was never sent. It was worse than reported: pressed on such a change it blocked the device also with nothing behind it.
+found, not changed:
+  a Focus session that another device took over *and ended*: "Keep server version" cannot close the question, and this device takes nothing new. Live does the same. It follows from #49 and #50; limit 12. It needs its own task.
+  a device on which "Keep server version" was already pressed on a waiting end by an earlier version keeps that change undecided; limit 17.
+not touched: doPing, handleRecovery and ordinaryCaptureAllowed (TASK-127 works on them). On the way-back branch ordinaryCaptureAllowed did have to change.
+unchanged: the reserve of 200,000, entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the token on this branch (never shipped).
+files: index.html, www/index.html, tests/full-storage-overtaken.spec.js (new), full-storage-ends.spec.js, full-storage-support.js, ci.yml (counts 907 and 1722, pins), records.

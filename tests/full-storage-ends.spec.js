@@ -3,7 +3,7 @@
 // next task starts, stops and reaches the server with the right times. Real clicks where the screen has a button.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { LIMIT, MIN, PREVIOUS, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { LIMIT, MIN, PREVIOUS, T0, WAY_BACK, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 let lab;
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
@@ -361,7 +361,7 @@ for (const how of ['full', 'offline']) test(`${how}: a second tab shows the end 
   expect(await serverSince(d.world, d.uid)).toEqual([['Lunch', 0, 10], ['Next', 15, 25]]);
 });
 
-for (const name of Object.keys(STATES)) test(`going back to the released version while the end of ${name} and the next task wait loses nothing`, async ({ context }) => {
+for (const name of Object.keys(STATES)) test(`the plain released version stops at the task behind the waiting end of ${name} (so never go back to it), and with this version everything still arrives`, async ({ context }) => {
   test.setTimeout(120_000);
   const state = STATES[name], d = await device(context, `rollback_${name}`), { page } = d;
   await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, state.begin); await advance(page, 5); await cut(d, 'offline'); await advance(page, 5);
@@ -377,4 +377,24 @@ for (const name of Object.keys(STATES)) test(`going back to the released version
   lab.build = null; await advance(page, 30); await back(d);
   const next = state.left === 'running' ? 30 : 25;
   expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 10], [state.logged, 10, 20], ...(state.left === 'running' ? [['Work', 20, 25]] : []), ['Next', next, next + 10]]);
+});
+
+// The way back is a build of its own (review 120-14, DECISIONS #79 limit 15). Pressed there: the running session is stopped, the next one started and
+// stopped; then forward again to this version, on a device that is still full or offline, or on line again as soon as that build opens.
+for (const how of ['full', 'offline', 'ordinary']) for (const name of Object.keys(STATES)) test(`${how}: going back to the way-back build while the end of ${name} waits with a session running behind it: every press is taken there, and all arrives with its own times`, async ({ context }) => {
+  test.setTimeout(120_000);
+  const state = STATES[name], d = await device(context, `wayback_${how}_${name}`), { page } = d, online = how === 'ordinary';
+  await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, state.begin); await advance(page, 5);
+  await cut(d, how === 'full' ? 'full' : 'offline');
+  if (how === 'full') { await page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000')); await fillTo(page, 150_000); } // past the line, with room for presses
+  await advance(page, 5); await act(page, state.end); if (state.left === 'running') { await advance(page, 2); await act(page, () => { stopAndLog(); }); await advance(page, 3); } else await advance(page, 5);
+  await act(page, () => { _startTimer('Next'); }); expect((await waiting(page)).stored.length).toBeGreaterThan(1);
+  if (online) { d.how = 'online'; d.who.offline = false; }
+  lab.build = WAY_BACK; await reload(d); const runs = () => page.evaluate(() => { const view = ordinaryProvisionalState(); return view ? view.frame.running && !view.conflict && view.frame.currentTask : running && currentTask; });
+  expect(await runs()).toBe('Next'); await advance(page, 10); await act(page, () => { stopAndLog(); }); expect(await runs()).toBe(false);
+  await advance(page, 5); await act(page, () => { _startTimer('There'); }); expect(await runs()).toBe('There'); await reload(d); await advance(page, 10); await act(page, () => { stopAndLog(); }); expect(await runs()).toBe(false);
+  expect((await waiting(page)).page).toEqual([]); expect(await page.evaluate(() => window._accountingLegacyLoadError || null)).toBeNull();
+  lab.build = null; await advance(page, 5); await back(d);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 10], [state.logged, 10, 20], ...(state.left === 'running' ? [['Work', 20, 22]] : []), ['Next', 25, 35], ['There', 40, 50]]);
+  expect(await shown(page)).toBe('nothing');
 });

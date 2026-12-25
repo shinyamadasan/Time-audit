@@ -144,7 +144,8 @@ env:
   # TASK-120 round 4: 1564 -> 1619 (54 cases in the new tests/full-storage-ends.spec.js, 1 more in tests/full-storage-screens.spec.js; playwright --list).
   # TASK-120 with TASK-116 (live, main 6ae42cb): 1619 - 1502 + 1555 = 1672 (playwright --list).
   # TASK-120 with TASK-116, new checks: 1672 -> 1683 (10 cases in the new tests/full-storage-morning.spec.js, 1 more in tests/full-storage-ends.spec.js; playwright --list).
-  WIDER_COUNT: 1683
+  # TASK-120 round 5: 1683 -> 1722 (30 cases in the new tests/full-storage-overtaken.spec.js, 9 more in tests/full-storage-ends.spec.js; playwright --list).
+  WIDER_COUNT: 1722
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -300,8 +301,9 @@ env:
   # TASK-120 round 3 (fd6d86a): index.html, focus-mode.js, household-my-day.js/.css, daily-command-center.js, learning-ui.js, root and www/; token unchanged (never shipped). Was web c2c3ca51..., bundle 9a19f982... at dc6e98b. Rules unchanged.
   # TASK-120 round 4 (faf2556): index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, root and www/; token unchanged (never shipped). Was web e8481db9..., bundle ff463d62... at fd6d86a. Rules unchanged.
   # TASK-120 with TASK-116 (live, main 6ae42cb): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-storage-morning. Was web d7608861..., bundle 5b23c81b... at 6ae42cb. Rules unchanged.
-  RELEASE_WEB_TREE: c5033d8337eb7d736f9c62cdb7cbf424611047a7d31e4e3138f3af3d4bcd2e1f
-  RELEASE_BUNDLE_TREE: dbe8e95f7968c7873a2038e48bfb28b7f6e2efb6b36a41fc2bee4b283a9fb926
+  # TASK-120 round 5 (979de77): index.html, root and www/. Was web c5033d83..., bundle dbe8e95f... Rules unchanged.
+  RELEASE_WEB_TREE: 816c4aaf8534a1600332a42c9ce3e81fe613bbbd63f2250850b6e679eea83989
+  RELEASE_BUNDLE_TREE: 20f582dd9716bfe1e71f99db485a62ef2b23673801be27bca167d63f150dded7
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
