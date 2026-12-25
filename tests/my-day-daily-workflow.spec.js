@@ -66,7 +66,7 @@ const firebaseStub = `
     onDisconnect() { return { set: () => Promise.resolve(), remove: () => Promise.resolve(), cancel: () => Promise.resolve(), update: () => Promise.resolve() }; }
   });
   window.__fbTest = { get: p => clone(get(p)), remoteWrite: (p, v) => { put(p, v); fireUp(p); }, log: { writes: [] } };
-  const auth = () => ({ onAuthStateChanged(cb) { setTimeout(() => cb({ uid: 'day-user', displayName: 'Day User', email: 'day@example.test', photoURL: '' }), 0); return () => {}; }, signInWithPopup() { return Promise.resolve(); }, signInWithCredential() { return Promise.resolve(); }, signOut() { return Promise.resolve(); } });
+  const auth = () => ({ onAuthStateChanged(cb) { window.__fbTest.signIn = cb; setTimeout(() => cb({ uid: 'day-user', displayName: 'Day User', email: 'day@example.test', photoURL: '' }), 0); return () => {}; }, signInWithPopup() { return Promise.resolve(); }, signInWithCredential() { return Promise.resolve(); }, signOut() { return Promise.resolve(); } });
   auth.GoogleAuthProvider = function () {}; auth.GoogleAuthProvider.credential = () => ({});
   window.firebase = { apps: [], initializeApp(c) { const a = { config: c }; this.apps.push(a); return a; }, app() { return this.apps[0] || this.initializeApp({}); }, database() { return { ref: makeRef, ServerValue: { TIMESTAMP: Date.now() } }; }, auth };
   window.firebase.database.ServerValue = { TIMESTAMP: { '.sv': 'timestamp' } };
@@ -387,4 +387,133 @@ test('a priority already carried in Plan Tomorrow is not offered again next morn
   await expect(triage).toBeHidden();
   const today = await page.evaluate(() => planItemsFor(PlanAuthority.current()).map(i => [i.task, i.when]).sort());
   expect(today).toEqual([['Fix login bug', ''], ['Renew the lease', '']]);
+});
+
+// ── TASK-115 A: My Day reads the accounting record once per refresh, and the row of a running task still tells the truth ──
+const RECORD = `ta3-accounting-state-v1:${UID}`, TASKS = Array.from({ length: 10 }, (_, i) => `Task number ${i + 1}`);
+/** Ten planned tasks, the settled record of the day, and a counter of how often the page parses that record. */
+async function tenTasks(page) {
+  await page.addInitScript(uid => {
+    const parse = JSON.parse; window.__recordParses = 0;
+    JSON.parse = (text, ...rest) => { if (typeof text === 'string' && text.startsWith(`{"v":1,"owner":"${uid}","generation"`)) window.__recordParses++; return parse(text, ...rest); };
+  }, UID);
+  const errors = await boot(page);
+  await page.goto(url); await ready(page);
+  await page.evaluate(tasks => {
+    for (const task of tasks) PlanAuthority.addItem({ destination: PlanAuthority.current(), item: createPlanItem(task, '', 'task') });
+    refreshAuthoritativePlanSurfaces();
+  }, TASKS);
+  await settled(page);
+  return errors;
+}
+const settled = page => page.waitForFunction(() => { const state = accountingCoordinator()?.snapshot(); return !!state?.committed && !state.queue.length && !accountingCoordinator().captures(roomCode).length; });
+const parsesInRefresh = page => page.evaluate(() => { const before = window.__recordParses; HouseholdMyDay.refresh(); return window.__recordParses - before; });
+const network = (page, up) => page.evaluate(fail => localStorage.setItem('__e2e-net', JSON.stringify({ failWrites: fail })), !up);
+const row = (page, task, what) => page.locator('#household-mine').getByRole('button', { name: `${what}: ${task}`, exact: true });
+const startRow = async (page, task) => { await openRest(page); await row(page, task, 'Start').first().click(); };
+const openRest = page => page.evaluate(() => { for (const d of document.querySelectorAll('#household-mine details')) d.open = true; });
+/** Runs an app action without waiting inside the page: the browser may drop a promise that only the test waits for. */
+async function act(page, source) {
+  await page.evaluate(src => { window.__acted = null; (0, eval)(src).then(value => { window.__acted = { value }; }, error => { window.__acted = { error: String(error) }; }); }, source);
+  await expect.poll(() => page.evaluate(() => window.__acted)).not.toBe(null);
+  const { value, error } = await page.evaluate(() => window.__acted);
+  expect(error).toBe(undefined); return value;
+}
+/** Exactly one task shows Stop (or none), and never another one. */
+const stops = page => page.evaluate(() => { HouseholdMyDay.refresh(); return [...new Set([...document.querySelectorAll('#household-mine [aria-label^="Stop: "]')].map(el => el.getAttribute('aria-label').slice(6)))]; });
+
+test('TASK-115: one refresh with ten tasks parses the accounting record at most once: idle, with an offline Start and after a reload', async ({ page }) => {
+  await tenTasks(page);
+  await page.evaluate(() => HouseholdMyDay.refresh());
+  expect(await parsesInRefresh(page)).toBe(0); // the text is the one already read
+  await network(page, false);
+  await startRow(page, TASKS[6]);
+  await expect.poll(() => stops(page)).toEqual([TASKS[6]]);
+  expect(await parsesInRefresh(page)).toBeLessThanOrEqual(1);
+  await page.reload(); await ready(page);
+  await expect.poll(() => stops(page)).toEqual([TASKS[6]]);
+  expect(await parsesInRefresh(page)).toBeLessThanOrEqual(1);
+  await page.evaluate(() => window.__e2eShift(20 * 60000));
+  await openRest(page); await row(page, TASKS[6], 'Mark done').first().click();
+  await expect.poll(() => stops(page)).toEqual([]);
+  await expect(row(page, TASKS[6], 'Reopen').first()).toBeAttached();
+  await network(page, true); await act(page, 'accountingCoordinator().drain().then(() => true)'); await settled(page);
+  await expect.poll(async () => (await entries(page)).filter(e => e.activity === TASKS[6]).map(e => e.blockIntervalMin)).toEqual([20]);
+});
+
+test('TASK-115: a Start of another tab shows Stop here at the next refresh, and Mark done here stops it', async ({ page, context }) => {
+  await tenTasks(page);
+  await network(page, false);
+  const other = await context.newPage(); await boot(other); await other.goto(url); await ready(other);
+  expect(await stops(page)).toEqual([]);
+  await startRow(other, TASKS[3]);
+  await expect.poll(() => stops(other)).toEqual([TASKS[3]]);
+  expect(await stops(page)).toEqual([TASKS[3]]);
+  await page.evaluate(() => window.__e2eShift(15 * 60000));
+  await openRest(page); await row(page, TASKS[3], 'Mark done').first().click();
+  await expect.poll(() => stops(page)).toEqual([]);
+  expect(await stops(other)).toEqual([]);
+});
+
+test('TASK-115: online, in Focus, on a break and away the rows are right, and Mark done stops the timer', async ({ page }) => {
+  await tenTasks(page);
+  await startRow(page, TASKS[1]);
+  await expect.poll(() => page.evaluate(() => running)).toBe(true);
+  expect(await stops(page)).toEqual([TASKS[1]]);
+  // The state of the page decides, exactly as before: in Focus, away and on a break the ordinary timer of a row is not running.
+  expect(await page.evaluate(() => { const out = {}, id = currentTaskPlanItemId;
+    for (const mode of ['focusModeOn', 'awayActive', 'breakActive']) { eval(`${mode} = true`); try { out[mode] = timerRunsForPlanItem(id); } finally { eval(`${mode} = false`); } }
+    return { ...out, plain: timerRunsForPlanItem(id) }; })).toEqual({ focusModeOn: false, awayActive: false, breakActive: false, plain: true });
+  await page.evaluate(() => window.__e2eShift(25 * 60000));
+  await openRest(page); await row(page, TASKS[1], 'Mark done').first().click();
+  await expect.poll(() => page.evaluate(() => running)).toBe(false);
+  expect(await stops(page)).toEqual([]);
+  await expect.poll(async () => (await entries(page)).filter(e => e.activity === TASKS[1]).map(e => e.blockIntervalMin)).toEqual([25]);
+  await startRow(page, TASKS[8]);
+  for (const [begin, end, button] of [['startBreak(5)', 'endBreak()', 'End break'], ["startAway('Lunch')", 'toggleAway()', 'Back to work']]) {
+    await expect.poll(() => stops(page)).toEqual([TASKS[8]]); // also after the break, which resumes the task
+    await page.evaluate(() => window.__e2eShift(5 * 60000));
+    expect(await act(page, begin)).toBe(true);
+    expect(await stops(page)).toEqual([]);
+    await expect(page.locator('#household-timer').getByRole('button', { name: button })).toBeVisible();
+    await act(page, end); await expect.poll(() => page.evaluate(() => awayActive || breakActive)).toBe(false);
+  }
+});
+
+test('TASK-115: with a command that only this page holds the row keeps its Stop, and Mark done never marks a task whose timer still runs', async ({ page }) => {
+  await tenTasks(page);
+  await network(page, false);
+  await startRow(page, TASKS[2]); await expect.poll(() => stops(page)).toEqual([TASKS[2]]);
+  await page.evaluate(() => window.__e2eShift(10 * 60000));
+  // Storage is full: the Stop of Mark done cannot be kept in storage.
+  await page.evaluate(() => { const set = Storage.prototype.setItem; window.__storageFull = true;
+    Storage.prototype.setItem = function (key, value) { if (window.__storageFull && String(key).startsWith('ta3-accounting-')) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, key, value); }; });
+  await openRest(page); await row(page, TASKS[2], 'Mark done').first().click();
+  await expect(page.locator('#toast')).toContainText('was not marked done');
+  expect(await page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).length)).toBeGreaterThan(0);
+  expect(await stops(page)).toEqual([TASKS[2]]);
+  // Room again, and the network: the held Stop is saved and sent, once.
+  await page.evaluate(() => { window.__storageFull = false; }); await network(page, true);
+  await act(page, 'accountingCoordinator().drain().then(() => true)'); await settled(page);
+  expect(await stops(page)).toEqual([]);
+  await expect.poll(async () => (await entries(page)).filter(e => e.activity === TASKS[2]).map(e => e.blockIntervalMin)).toEqual([10]);
+});
+
+test('TASK-115: an unreadable record fails closed, and another account never sees this one\'s Stop', async ({ page }) => {
+  await tenTasks(page);
+  await network(page, false);
+  await startRow(page, TASKS[4]); await expect.poll(() => stops(page)).toEqual([TASKS[4]]);
+  const good = await page.evaluate(key => localStorage.getItem(key), RECORD);
+  const damaged = await page.evaluate(({ key }) => { const text = localStorage.getItem(key); localStorage.setItem(key, text.slice(0, -1));
+    const ask = () => { try { ordinaryProvisionalState(); return 'answered'; } catch { return 'refused'; } }, first = ask(), second = ask(); localStorage.setItem(key, text); return [first, second]; }, { key: RECORD });
+  expect(damaged).toEqual(['refused', 'refused']);
+  expect(await page.evaluate(key => localStorage.getItem(key), RECORD)).toBe(good);
+  expect(await stops(page)).toEqual([TASKS[4]]);
+  await page.evaluate(() => window.__fbTest.signIn({ uid: 'second-user', displayName: 'Second', email: 'second@example.test', photoURL: '' }));
+  await expect.poll(() => page.evaluate(() => accountingIdentity()?.owner)).toBe('uid_second-user');
+  expect(await stops(page)).toEqual([]);
+  expect(await page.evaluate(() => ordinaryProvisionalState())).toBe(null);
+  await page.evaluate(() => window.__fbTest.signIn({ uid: 'day-user', displayName: 'Day User', email: 'day@example.test', photoURL: '' }));
+  await expect.poll(() => page.evaluate(() => accountingIdentity()?.owner)).toBe(UID);
+  await expect.poll(() => stops(page)).toEqual([TASKS[4]]);
 });

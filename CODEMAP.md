@@ -58,6 +58,16 @@
   listeners and by `historyLoaded()` of the calendar, operational and deadline sync bridges). Full storage: `keepRemoteCopy()` (storage.js), `isStorageFull()`
   (personal-day-boundary-repository.js), `historyKept()` (calendar and boundary bridges); until then `PartnerViewModel.sharedUpdateKeepingPlanning()`. Tests: `planning-numbers.test.js`, `tests/planning-numbers.spec.js` (runs in hosted CI; `watchDatabase()` there lists every write to `/shared` and can hold back the plans).
 
+- TASK-115 speed, three parts, one commit each (DECISIONS #80):
+  - A, accounting reads: `accounting-command.js` `waitingSnapshot(owner)` = `snapshot()`, or null while no command of that owner waits on this device. It looks at the
+    page-held captures and the intake slots on every call, and parses the record only if its text is not the one last found with an empty queue (`idleRaw`). Any new place
+    where a command can wait must be added there. index.html `ordinaryProvisionalState()` starts with it. `runningPlanItemId()` (index.html, beside
+    `timerRunsForPlanItem()`) names the plan item of the running ordinary timer; a list asks once per refresh (`household-my-day.js` `ownTasks()`), not once per row.
+    Tests: `accounting-idle-read.test.js`, TASK-115 cases in `tests/my-day-daily-workflow.spec.js`.
+  - B, Settings: `renderSettings()` counts the entries per day in one pass for "Clear a day". Test: `settings-day-counts.test.js` (runs the function itself).
+  - C, plan sync: `calendar-plan-sync.js` `mergeDownload()` merges all days of one download, then calls `onRemoteChange` once in the same turn. Internal subscribers (`onRemote`) still
+    hear every day; an activation is never held back. Test: `calendar-plan-sync.test.js`.
+
 ## TASK-074 Execution Review Log (P0) — shared model
 
 Spec: `D:/ChronaSenseResearch/EXECUTION_REVIEW_LOG_AUDIT_20261213.md`; DECISIONS #56. NOT loaded by the app (no served

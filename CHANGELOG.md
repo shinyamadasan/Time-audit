@@ -8266,6 +8266,22 @@ token: 20261224-tabs-streak stays for the whole group (never shipped). The tabs 
 statuses: as on each side; TASK-112 and TASK-113 are `done`, from main.
 count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deployed.
 
+## TASK-115 · 2026-12-25 · The app opens faster and stops freezing: three small fixes (built by Claude)
+base: main 5288b29 plus task records (4e8662b). One commit per part, each can be reverted alone.
+  - B (1366c47), index.html `renderSettings()`: counts the entries per day in one pass, not all entries again for every day of the "clear a day" list.
+  - C (0177fe5), calendar-plan-sync.js `mergeDownload()` in `hydrateAll()`: merges every day of one download, each on its own as before, then redraws the app once in the same
+    turn. Internal subscribers still hear every day. A cutover heard in between is redrawn on its own at once.
+  - A (6daad83), accounting-command.js `waitingSnapshot()`, index.html `ordinaryProvisionalState()`, `runningPlanItemId()`, `timerRunsForPlanItem()`, household-my-day.js `ownTasks()`:
+    My Day asks once per refresh which task runs. "Nothing waits" is answered without parsing only when this page holds no failed command, no command waits in its own slot, and the
+    stored text is exactly one that was already read, validated and had an empty queue. In every other case the record is parsed as before. Reasons: DECISIONS.md #80.
+release token: 20261224-tabs-streak -> 20261225-task115. accounting-command.js gets it too (it still had 20261209-task066r): with the old file from a browser cache the page would
+  call a function that is not there, and logging would pause.
+tools: scripts/speed-profile.mjs and speed-use.mjs can wait for a calm computer (`--calm`, `--calm-wait`) and measure single tabs (`--tabs`).
+unchanged: stored formats, sync writes, restore order, heartbeat, '__FORCE__', startup marks, rules, Functions, Worker. ci.yml: WIDER_COUNT 1497 -> 1502, web and bundle pins.
+known limits: while a command waits (offline, or held for a decision) every refresh still parses the record once. The plans and the Brain Dump items are two downloads, so a new device can
+  redraw twice.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
 ## TASK-120 · 2026-12-25 · A full device never loses a press, and a new device loads a large history (built by Claude)
 branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits: 0d69834 (part 1), 18e27bb (part 2), 9403b3a (part 3). Parts 2 and 3 can each be
   reverted alone; part 1 after both, together with the fix below.

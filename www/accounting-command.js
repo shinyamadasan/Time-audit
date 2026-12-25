@@ -159,6 +159,7 @@
     // Perf (stabilization 2026-11-19): validation below is a pure function of the stored string, so a string
     // that already passed it is not re-validated. Every caller still gets its own freshly parsed object.
     const validatedRaw = new Map();
+    const idleRaw = new Map(); // owner -> the validated text found with an empty queue (waitingSnapshot, TASK-115)
     const elided = new Set(); // no-op hydrates settled by this coordinator without a history record
     const sameInput = (a, b) => sameInputWith(same, a, b);
     function readStored(slot) {
@@ -1644,6 +1645,22 @@
       return true;
     }
     function snapshot(owner = identity()?.owner) { return owner ? load(owner) : null; }
+    // TASK-115: snapshot(), or null while no command of `owner` waits on this device. My Day asks this on every refresh, and the
+    // envelope is large, so it is not parsed while its text is the one already read, validated and found with an empty queue.
+    // Only the text is trusted, never the time or this page's own bookkeeping: it is read and compared on every call, so a change
+    // by another tab, an import, a repair or damage is parsed (damage throws, as in load()). The other places where a command can
+    // wait (the page, an intake slot) are looked at on every call, and before the envelope: an import saves it first and removes
+    // the slot after. Any new place must be added here.
+    function waitingSnapshot(owner = identity()?.owner) {
+      if (!owner) return null;
+      const elsewhere = failedCaptureCount(owner) > 0 || captures(owner).length > 0;
+      const raw = readStored(key(owner));
+      if (!elsewhere && raw != null && idleRaw.get(owner) === raw) return null;
+      const state = load(owner);
+      if (state.queue.length) return state;
+      if (validatedRaw.get(owner) === raw) idleRaw.set(owner, validatedRaw.get(owner)); // the text load() accepted; the same string, not a second copy
+      return elsewhere ? state : null;
+    }
     function observeProvisional(sourceId, at = Date.now()) {
       const observation = capture({ name: 'ordinary-heartbeat', sourceId }, { at, provisionalObservation: true });
       return lock(observation.owner, () => {
@@ -1652,7 +1669,7 @@
       });
     }
     return { capture, failedCaptureCount, failedCaptures, reserveSource: (input, options) => capture(input, { ...options, source: true }), completeSource,
-      submit, drain, cancel, archiveSupersededStart, resolveHeld, runEffects, restore, snapshot, observeProvisional, captures: owner => clone(captures(owner)),
+      submit, drain, cancel, archiveSupersededStart, resolveHeld, runEffects, restore, snapshot, waitingSnapshot, observeProvisional, captures: owner => clone(captures(owner)),
       // undefined = not classified in this page yet; null = M2 could not classify it; else the last outcome.
       verdictOf: id => verdicts.has(id) ? verdicts.get(id) : undefined,
       stuckCaptures: () => pruneStuck().map(clone),
