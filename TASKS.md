@@ -6024,8 +6024,8 @@ acceptance:
 constraints: no stored history is rewritten or deleted; records of older app versions stay readable. Gate `approved`, held for the owner.
 
 ### TASK-115 - The app opens faster and stops freezing: three small fixes
-status: todo
-owner: allocated at dispatch; independent review by the other Claude account
+status: codex
+owner: Claude (implementer, branch task-115-speed-build); independent review by the other Claude account
 source: BQ-115 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise")
 priority: P1
 depends-on: the pending releases (the version of e5b8378) are on main
