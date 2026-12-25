@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261225-morning-privacy">
+<meta name="pdb-release" content="20261225-way-back">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -156,16 +156,16 @@
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261225-morning-privacy">
-<link rel="stylesheet" href="partner-view.css?v=20261225-morning-privacy">
+<link rel="stylesheet" href="capability-career.css?v=20261225-way-back">
+<link rel="stylesheet" href="partner-view.css?v=20261225-way-back">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261225-morning-privacy">
+<link rel="stylesheet" href="planning-continuity.css?v=20261225-way-back">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261225-morning-privacy">
-<link rel="stylesheet" href="household-my-day.css?v=20261225-morning-privacy">
-<link rel="stylesheet" href="tabs.css?v=20261225-morning-privacy">
+<link rel="stylesheet" href="learning-ui.css?v=20261225-way-back">
+<link rel="stylesheet" href="household-my-day.css?v=20261225-way-back">
+<link rel="stylesheet" href="tabs.css?v=20261225-way-back">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2011,7 +2011,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261225-morning-privacy
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261225-way-back
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2030,50 +2030,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261225-morning-privacy",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261225-morning-privacy",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261225-morning-privacy",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261225-morning-privacy",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261225-morning-privacy",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261225-morning-privacy",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261225-morning-privacy",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261225-morning-privacy",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261225-morning-privacy",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261225-morning-privacy",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261225-morning-privacy",
-    "./plan-authority.js": "./plan-authority.js?v=20261225-morning-privacy",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261225-morning-privacy",
-    "./commitments-model.js": "./commitments-model.js?v=20261225-morning-privacy",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261225-morning-privacy",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261225-morning-privacy",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261225-morning-privacy",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261225-morning-privacy",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261225-morning-privacy",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261225-morning-privacy",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261225-morning-privacy",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261225-morning-privacy",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261225-morning-privacy",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261225-morning-privacy",
-    "./learning-sync.js": "./learning-sync.js?v=20261225-morning-privacy",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261225-morning-privacy",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261225-morning-privacy",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261225-morning-privacy",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261225-morning-privacy",
-    "./sop-model.js": "./sop-model.js?v=20261225-morning-privacy",
-    "./sop-repository.js": "./sop-repository.js?v=20261225-morning-privacy",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261225-morning-privacy",
-    "./planning-numbers.js": "./planning-numbers.js?v=20261225-morning-privacy",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261225-morning-privacy",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261225-morning-privacy",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261225-morning-privacy",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261225-morning-privacy",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261225-morning-privacy",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261225-morning-privacy",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261225-morning-privacy",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261225-morning-privacy",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261225-morning-privacy",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261225-morning-privacy",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261225-morning-privacy",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261225-way-back",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261225-way-back",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261225-way-back",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261225-way-back",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261225-way-back",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261225-way-back",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261225-way-back",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261225-way-back",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261225-way-back",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261225-way-back",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261225-way-back",
+    "./plan-authority.js": "./plan-authority.js?v=20261225-way-back",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261225-way-back",
+    "./commitments-model.js": "./commitments-model.js?v=20261225-way-back",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261225-way-back",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261225-way-back",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261225-way-back",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261225-way-back",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261225-way-back",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261225-way-back",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261225-way-back",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261225-way-back",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261225-way-back",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261225-way-back",
+    "./learning-sync.js": "./learning-sync.js?v=20261225-way-back",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261225-way-back",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261225-way-back",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261225-way-back",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261225-way-back",
+    "./sop-model.js": "./sop-model.js?v=20261225-way-back",
+    "./sop-repository.js": "./sop-repository.js?v=20261225-way-back",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261225-way-back",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261225-way-back",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261225-way-back",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261225-way-back",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261225-way-back",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261225-way-back",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261225-way-back",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261225-way-back",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261225-way-back",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261225-way-back",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261225-way-back",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261225-way-back",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261225-way-back",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2082,47 +2082,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261225-morning-privacy"></script>
+<script src="storage.js?v=20261225-way-back"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261225-morning-privacy"></script>
+<script src="accounting-command.js?v=20261225-way-back"></script>
 <script src="timer-command.js?v=20261222-task086r2"></script>
-<script src="accounting-capability.js?v=20261225-morning-privacy"></script>
+<script src="accounting-capability.js?v=20261225-way-back"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20261225-morning-privacy"></script>
-<script src="focus-wallet.js?v=20261225-morning-privacy"></script>
+<script src="insights.js?v=20261225-way-back"></script>
+<script src="focus-wallet.js?v=20261225-way-back"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="sop-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261225-morning-privacy"></script>
+<script type="module" src="daily-routines-ui.js?v=20261225-way-back"></script>
+<script type="module" src="sop-ui.js?v=20261225-way-back"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261225-way-back"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="learning-sync.js?v=20261225-morning-privacy"></script>
-<script type="module" src="capability-career-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="life-feed-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261225-morning-privacy"></script>
+<script type="module" src="learning-plan-ui.js?v=20261225-way-back"></script>
+<script type="module" src="learning-sync.js?v=20261225-way-back"></script>
+<script type="module" src="capability-career-ui.js?v=20261225-way-back"></script>
+<script type="module" src="life-feed-ui.js?v=20261225-way-back"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261225-way-back"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261225-way-back"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261225-morning-privacy"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261225-way-back"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261225-way-back"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261225-morning-privacy"></script>
-<script type="module" src="partner-view-model.js?v=20261225-morning-privacy"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261225-morning-privacy"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261225-morning-privacy"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261225-way-back"></script>
+<script type="module" src="partner-view-model.js?v=20261225-way-back"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261225-way-back"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261225-way-back"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261225-way-back"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261225-way-back"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261225-morning-privacy'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261225-way-back'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="commitments-sync.js?v=20261225-morning-privacy"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261225-morning-privacy"></script>
-<script type="module" src="learning-ui.js?v=20261225-morning-privacy"></script>
+<script type="module" src="operational-plan-ui.js?v=20261225-way-back"></script>
+<script type="module" src="commitments-sync.js?v=20261225-way-back"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261225-way-back"></script>
+<script type="module" src="learning-ui.js?v=20261225-way-back"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -3669,7 +3669,7 @@ function accountingCoordinator() {
         const covered = prepareKeptLog(operation, raw);
         if (covered) return covered;
       }
-      const input = operation.input.ordinary ? prepareOrdinaryAccounting(operation, raw, history)
+      const input = operation.input.ordinary ? prepareOrdinaryAccounting(operation, raw, history, maps)
         : operation.input.observation ? prepareAccountingObservation(operation, raw, committed, history, maps)
         : operation.input.remoteStop ? (globalThis.TimerCommand ? prepareRemoteStop(operation, raw) : { status: 'held', reason: 'remote-stop-unreadable' })
         : operation.input;
@@ -4565,6 +4565,76 @@ function detachOrdinaryProvisional() {
   clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null;
   _ordinaryProvisionalRecovery = null; _ordinaryProvisionalPaused = false;
 }
+// ── Data of version 20261225-storage (TASK-120) ─────────────────────────────────────────────────
+// This build is the way back from it (DECISIONS #79, limit 15). That version takes a Start or Stop behind an end or a log by hand that still waits.
+// Here such data is read, sent and continued in the same way; this build itself still keeps nothing behind a waiting end of its own.
+const WAITING_ENDS = new Set(['end-away', 'switch-task', 'switch-mid-block', 'enter-focus', 'focus-exit', 'reset-timer', 'stop-and-log',
+  'break-end', 'focus-end-work', 'focus-end-break', 'focus-learning-finish']);
+const WAITING_LOGS = new Set(['retro-log', 'quick-retro-log', 'common-log', 'same-as-last-log', 'sleep-log', 'quick-save', 'scheduled-log']);
+const WAITING_FOCUS = new Set(['focus-start', 'focus-skip-break', 'focus-takeover']); // only in front of that Focus' own end
+/** Whether this device can tell what `operation`, which waits here, leaves behind. */
+function accountingFollowable(operation) {
+  const { input } = operation, me = accountingIdentity();
+  return !!me && !input.ordinary && operation.uid === me.uid && operation.device === me.device && !input.conflict
+    && !['conflict', 'cancelling'].includes(operation.phase) && !!(input.after || input.observation)
+    && (WAITING_ENDS.has(input.name) || WAITING_LOGS.has(input.name) || WAITING_FOCUS.has(input.name));
+}
+/** The break is over and the work goes on: one text for the server's version (prepareAccountingObservation) and for the screens. */
+function draftBreakResumed(draft, facts, at, device) {
+  draft.breakActive = false; draft._breakStateOwner = null; draft._breakStartedBy = null;
+  draft.totalSecs = facts.intervalMin * 60; draft.remaining = draft.totalSecs;
+  draft.timerStartedAt = at; draft.timerOwnerDeviceId = device; draft.running = true;
+  draft.taskStartTime = at; draft.blockStartTime = at;
+}
+/** What this device's own earlier changes left at `path` ('timer', 'awayState', 'breakState'), as a change that waits behind them must
+ *  find it: the newest of them that wrote it, else `basis`, what was confirmed when it was pressed. */
+function accountingLeftBehind(operation, path, basis, history, maps = {}) {
+  const seen = new Set();
+  for (let id = AccountingCommand.resolveDropped(maps, operation.dependsOn); id && !seen.has(id);) {
+    seen.add(id);
+    const parent = history.find(item => item.id === id);
+    if (!parent) break;
+    const value = parent.proposal?.patch?.[path] || parent.settledWrites?.[path];
+    if (value) return (value._csWrite?.revision || 0) > (basis?._csWrite?.revision || 0) ? value : basis;
+    id = AccountingCommand.resolveDropped(maps, parent.aliasOf || parent.dependsOn);
+  }
+  return basis;
+}
+/** What waits here in front of the first waiting Start or Stop, or null when nothing does (or its effect is not known):
+ *  { operationId, ids, frame, plain, ended, conflict, last, entries }. `ended` names what is over; `plain`: Start or Stop may follow. */
+function accountingWaitingBefore(known = null) {
+  const context = accountingIdentity(), coordinator = _accountingCoordinator, state = context && (known || coordinator?.waitingSnapshot(context.owner));
+  if (!state?.committed) return null;
+  const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id)), ordered = [];
+  const waits = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
+    .filter((item, index, all) => item.input.name !== 'hydrate-accounting' && item.phase !== 'provisional-observation' && !failed.has(item.id)
+      && all.findIndex(other => other.id === item.id) === index);
+  while (waits.length) {
+    const next = waits.findIndex(item => !waits.some(parent => parent.id === item.dependsOn));
+    if (next < 0) return null;
+    ordered.push(...waits.splice(next, 1));
+  }
+  const first = ordered.findIndex(item => item.input.ordinary), chain = first < 0 ? ordered : ordered.slice(0, first);
+  if (!chain.length || !chain.every(accountingFollowable)) return null;
+  const { entries: _e, focusRedemptions: _r, physicalEntries: _p, serverTimer, serverAway, serverBreak, ...confirmed } = state.committed.value;
+  let frame = { ...cloneUndoValue(confirmed), intervalMin: settings.intervalMin }, ended = null;
+  for (const item of chain) {
+    const { name, after, observation } = item.input, was = frame;
+    if (after) frame = { ...frame, ...cloneUndoValue(after) };
+    else if (name === 'break-end') { if (frame.breakActive && frame.breakStartTs === observation.facts.startedAt) draftBreakResumed(frame = { ...frame }, observation.facts, item.at, item.device); }
+    else if (name.startsWith('focus-') && typeof capturedFocusFrame === 'function') {
+      frame = capturedFocusFrame(item, { ...frame, entries: [] }); delete frame.entries;
+    }
+    if (WAITING_ENDS.has(name)) ended = was.awayActive ? 'Away' : was.breakActive ? 'Your break' : was.focus ? 'Focus' : 'Your session';
+  }
+  const plain = !frame.awayActive && !frame.breakActive && !frame.focus, head = chain[0], source = head.input.observation?.source;
+  const basis = source ? [source.timer, source.awayState, source.breakState] : [head.input.timerBefore, head.input.auxBefore?.awayState, head.input.auxBefore?.breakState];
+  const conflict = ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
+    accountingLeftBehind(head, path, basis[index] || null, state.history, state) || null, [serverTimer, serverAway, serverBreak][index] || null));
+  return { operationId: chain.at(-1).id, ids: new Set(chain.map(item => item.id)), frame, plain, ended: plain ? ended : null, conflict, last: chain.at(-1),
+    entries: chain.flatMap(item => [...(item.input.records || []).filter(record => record.store === 'entries').map(record => record.after), item.input.observation?.facts.entry])
+      .filter(entry => entry && !entry.deleted).map(entry => cloneUndoValue(entry)) };
+}
 function ordinaryProvisionalState() {
   const context = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!context || !coordinator) return null;
@@ -4573,7 +4643,13 @@ function ordinaryProvisionalState() {
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id));
   const operations = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
     .filter((item, index, all) => item.input.ordinary && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
-  if (!operations.length) return null;
+  const before = accountingWaitingBefore(state);
+  if (!operations.length) {
+    if (!before?.ended || before.conflict) return null;
+    const { frame, last, ended } = before;
+    return { operationId: before.operationId, frame, observedAt: last.at, conflict: false, ended,
+      command: { kind: 'end', task: ended, endpoint: last.at }, pendingEntries: before.entries };
+  }
   const ordered = [], remaining = [...operations];
   while (remaining.length) {
     const ready = remaining.filter(item => !remaining.some(parent => parent.id === item.dependsOn));
@@ -4587,20 +4663,27 @@ function ordinaryProvisionalState() {
     if (i && item.dependsOn !== ordered[i - 1].id) throw Error('Unproven provisional predecessor');
   }
   const first = ordered[0], last = ordered.at(-1);
-  const parent = state.history.find(item => item.id === AccountingCommand.resolveDropped(state, first.dependsOn));
-  const expected = parent?.proposal?.patch?.timer || parent?.settledWrites?.timer || first.input.timerBefore;
-  const conflict = ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
+  const expected = before ? first.input.timerBefore : accountingLeftBehind(first, 'timer', first.input.timerBefore, state.history, state);
+  const conflict = before?.conflict || ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
     || state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
   const frame = cloneUndoValue(last.input.after);
   const lineage = [], ancestry = new Set(), targetAnchor = frame.taskStartTime || last.input.before.taskStartTime;
-  let start = null, cursor = last;
+  let start = null, cursor = last, undecided = false;
   while (cursor) {
     if (ancestry.has(cursor.id)) throw Error('Cyclic provisional source');
     ancestry.add(cursor.id); lineage.push(cursor);
     if (cursor.input.ordinary?.kind === 'start' && !cursor.input.compacted && cursor.input.after.taskStartTime === targetAnchor) { start = cursor; break; }
-    if (!cursor.dependsOn) break;
-    cursor = [...ordered, ...state.history].find(item => item.id === AccountingCommand.resolveDropped(state, cursor.dependsOn));
-    if (!cursor) throw Error('Missing provisional source');
+    if (!cursor.dependsOn || before?.ids.has(cursor.dependsOn)) break;
+    const id = AccountingCommand.resolveDropped(state, cursor.dependsOn);
+    cursor = [...ordered, ...state.history].find(item => item.id === id);
+    if (!cursor) {
+      // What it follows is still here but gives no basis: kept for review because another device was first (this one is kept next), or
+      // the person has yet to decide about it. Neither is an unreadable record. That would lock this device for good (review 120-13).
+      const parent = [...state.queue, ...coordinator.captures(context.owner).map(item => item.captured)].find(item => item.id === id);
+      if (!parent) throw Error('Missing provisional source');
+      undecided = !accountingHeld(parent); break;
+    }
+    if (!cursor.input.ordinary) break; // it follows an end or a log, not a Start of its own
   }
   const observations = coordinator.captures(context.owner).map(item => item.captured)
     .filter(item => start && item.phase === 'provisional-observation' && !failed.has(item.id)
@@ -4608,11 +4691,17 @@ function ordinaryProvisionalState() {
       && item.input.sourceId === start?.id && Number.isSafeInteger(item.at) && item.at >= start.at);
   const observedAt = start ? Math.max(state.provisionalObserved?.[start.id] || start.at, ...observations.map(item => item.at),
     ...lineage.filter(item => item.input.ordinary?.kind === 'resume').map(item => item.at)) : last.at;
-  return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || frame.running && !start,
+  return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || undecided || frame.running && !start,
     command: { kind: last.input.ordinary.kind, task: last.input.before.currentTask || last.input.after.currentTask,
-      endpoint: last.input.ordinary.endpoint ?? last.at },
-    pendingEntries: ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
-      && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after))) };
+      endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before,
+    pendingEntries: [...before?.entries || [], ...ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
+      && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after)))] };
+}
+/** What is on now for the person when the end of Away, a break, Focus or a session waits here, else null. The confirmed state still names what
+ *  that end has closed, so the screens ask this first; without it they would offer "Back to work", which can only be refused. */
+function waitedEndFrame() {
+  try { const view = ordinaryProvisionalState(); return view && !view.conflict && (view.ended || view.behind) ? view.frame : null; }
+  catch { return null; } // an unreadable record is reported by the status line
 }
 function transferOrdinaryRecovery(frame) {
   const recovery = _ordinaryProvisionalRecovery;
@@ -4646,13 +4735,17 @@ function validateOrdinaryAccounting(operation) {
     throw Error('Unreadable provisional timer');
   }
 }
-function prepareOrdinaryAccounting(operation, raw, history) {
+function prepareOrdinaryAccounting(operation, raw, history, maps = {}) {
   validateOrdinaryAccounting(operation);
   const input = cloneUndoValue(operation.input);
   let expected = input.timerBefore;
-  let parent;
-  if (operation.dependsOn) {
-    parent = history.find(item => item.id === operation.dependsOn);
+  const parent = operation.dependsOn && history.find(item => item.id === AccountingCommand.resolveDropped(maps, operation.dependsOn));
+  // Behind an end or a log of this device (accountingWaitingBefore): the server must hold exactly what those left, or what was confirmed
+  // at the press where they wrote nothing. The frame this was pressed on was computed from the same commands.
+  const follows = parent && !parent.input.ordinary && parent.device === operation.device && ['local-applied', 'fenced-reconciled'].includes(parent.phase)
+    && (WAITING_ENDS.has(parent.input.name) || WAITING_LOGS.has(parent.input.name));
+  if (follows) expected = accountingLeftBehind(operation, 'timer', expected, history, maps);
+  else if (operation.dependsOn) {
     if (!parent || parent.phase !== 'local-applied' || parent.device !== operation.device || !parent.input.ordinary || parent.input.compacted) {
       return { status: 'conflict', reason: 'ordinary-predecessor-unproven' };
     }
@@ -4669,7 +4762,7 @@ function prepareOrdinaryAccounting(operation, raw, history) {
   // Only the exact accepted causal parent supplies a new revision basis; facts/command stay frozen.
   input.timerBefore = cloneUndoValue(expected);
   for (const path of ['awayState', 'breakState']) {
-    const basis = parent?.proposal?.patch?.[path] || input.auxBefore[path];
+    const basis = follows ? accountingLeftBehind(operation, path, input.auxBefore[path], history, maps) : parent?.proposal?.patch?.[path] || input.auxBefore[path];
     if (!TimeAckCore.same(raw[path] || null, basis)) return { status: 'conflict', reason: 'ordinary-auxiliary-source-changed' };
     input.auxBefore[path] = cloneUndoValue(basis);
   }
@@ -4684,14 +4777,16 @@ function ordinaryCaptureAllowed() {
   if (window._accountingSourcesSeen?.size !== 4 && !view
     && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
   const pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
+  const behind = pending.some(accountingFollowable), before = behind ? accountingWaitingBefore(state) : null;
   return pending.every(item => item.input.ordinary && item.device === syncedDeviceId
     && !['conflict', 'cancelling'].includes(item.phase) || item.input.name === 'hydrate-accounting'
-    || item.phase === 'provisional-observation') && !view?.conflict;
+    || item.phase === 'provisional-observation' || accountingFollowable(item))
+    && !view?.conflict && (!behind || (before ? !before.conflict && (!!view || before.plain) : !!view));
 }
 async function observeOrdinaryProvisional() {
   const source = cloneUndoValue(accountingIdentity());
   const view = ordinaryProvisionalState();
-  if (!view?.frame.running || view.conflict || _ordinaryProvisionalRecovery || _ordinaryProvisionalPaused) return false;
+  if (!view?.frame.running || !view.startId || view.conflict || _ordinaryProvisionalRecovery || _ordinaryProvisionalPaused) return false;
   try { return await _accountingCoordinator.observeProvisional(view.startId, Date.now()); }
   catch (error) {
     if (TimeAckCore.same(source, accountingIdentity())) { _ordinaryProvisionalPaused = true; renderOrdinaryProvisional(); renderTimeAckStatus(); }
@@ -4722,7 +4817,8 @@ function renderOrdinaryProvisional() {
     panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : active
       ? 'Started offline — awaiting sync.' : 'Saved on this device — awaiting sync.')
       + '\nProvisional only. Excluded from confirmed totals, exports and Undo.'
-      + `\n${({ start: 'Start', stop: 'Stop', resume: 'Resume' })[view.command.kind]} · ${view.command.task || 'Work block'} · ${tzTime(view.command.endpoint)}`
+      + (view.ended ? `\n${view.ended} ended · ${tzTime(view.command.endpoint)}`
+        : `\n${({ start: 'Start', stop: 'Stop', resume: 'Resume' })[view.command.kind]} · ${view.command.task || 'Work block'} · ${tzTime(view.command.endpoint)}`)
       + view.pendingEntries.map(entry => `\n${entry.activity}: ${tzTime(entry.tsStart)} → ${tzTime(entry.ts)} · ${entry.blockIntervalMin} min pending`).join('');
   }
   showHeroState(active ? 'active' : 'idle');
@@ -4742,7 +4838,7 @@ function renderOrdinaryProvisional() {
 }
 function restoreOrdinaryProvisional() {
   const view = ordinaryProvisionalState();
-  if (!view || !view.frame.running || view.conflict) { renderOrdinaryProvisional(); return; }
+  if (!view || !view.frame.running || !view.startId || view.conflict) { renderOrdinaryProvisional(); return; }
   if (Date.now() - view.observedAt >= 2 * 60000) {
     _ordinaryProvisionalRecovery = { operationId: view.operationId, shutdownTs: view.observedAt,
       timerExpired: Date.now() - view.frame.timerStartedAt >= view.frame.totalSecs * 1000 };
@@ -4800,7 +4896,7 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
     if (asked) return asked.then(chosen => (chosen ? captureOrdinaryTimer('stop', task, planItemId, null, chosen) : false));
   }
   const coordinator = accountingCoordinator(), source = cloneUndoValue(accountingIdentity());
-  const view = ordinaryProvisionalState(), before = captureAccountingFrame();
+  const view = ordinaryProvisionalState() || accountingWaitingBefore(), before = captureAccountingFrame();
   if (view) Object.assign(before, cloneUndoValue(view.frame));
   before.entries = cloneUndoValue(entries); before.focusRedemptions = cloneUndoValue(focusRedemptions);
   before.physicalEntries = cloneUndoValue(_accountingRawEntries || {});
@@ -5269,6 +5365,9 @@ function accountingKeepServerEligible(operation) {
   // uncovered block. The next drain re-reads it; a block that lost a race is then offered (any flag state).
   if (operation.input.name === 'scheduled-log' && operation.proposal
     && (['sealed', 'pending'].includes(operation.phase) || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed')) return false;
+  // An end or a log by hand that was never sent is sent as it is. Fenced instead, its time is on no server, so the choice could never be
+  // completed: the device would take nothing any more, and what was pressed after it would stay behind it (review of TASK-120, round 4).
+  if (operation.phase === 'captured' && !operation.proposal && accountingFollowable(operation)) return false;
   if (!accountingAutoSettle()) return true;
   const focus = !!operation.input.focus || String(operation.input.name || '').startsWith('focus-') || operation.input.timer?.mode === 'focus';
   if (focus || !(globalThis.TimerCommand ? TimerCommand.isTimerCommand(operation) : operation.input.timer || operation.input.ordinary)) return true;
@@ -8793,8 +8892,9 @@ function timerRunsForPlanItem(itemId) {
 }
 /** The plan item of the running ordinary timer, or null. A list asks once, not once per row (TASK-115). */
 function runningPlanItemId() {
-  if (focusModeOn || awayActive || breakActive) return null;
-  if (running) return currentTaskPlanItemId || null;
+  const waited = waitedEndFrame();
+  if (!waited && (focusModeOn || awayActive || breakActive)) return null;
+  if (!waited && running) return currentTaskPlanItemId || null;
   // Offline, a Start is provisional until it syncs; it still runs and must stop too.
   try { const frame = ordinaryProvisionalState()?.frame; return (frame?.running && frame.currentTaskPlanItemId) || null; } catch { return null; }
 }
@@ -9396,10 +9496,12 @@ function todayGuidedAction() {
   if (remote) return { title: `${remote.ownerName}: ${remote.task}`, button: 'Take over', action: 'takeOverActiveTimer()',
     remoteStop: !remote.focus && accountingAutoSettle(),
     sub: !remote.focus && accountingAutoSettle() ? 'Running on another device. Stop it here, or take over to keep tracking.' : 'Running on another device.' };
-  if (typeof focusModeOn !== 'undefined' && focusModeOn) return { title: 'Focus session running', sub: getFocusTaskLabel(), button: 'Open focus', action: 'enterFocusMode()' };
-  if (breakActive) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
-  if (awayActive) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
-  if (running) return { title: 'Working now', sub: currentTask, task: currentTask, button: 'Switch', action: 'openSwitchPanel()' };
+  const waited = waitedEndFrame();
+  if (waited?.running) return { title: 'Working now', sub: waited.currentTask, task: waited.currentTask, button: 'Stop', action: 'stopAndLog()' };
+  if (!waited && typeof focusModeOn !== 'undefined' && focusModeOn) return { title: 'Focus session running', sub: getFocusTaskLabel(), button: 'Open focus', action: 'enterFocusMode()' };
+  if (!waited && breakActive) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
+  if (!waited && awayActive) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
+  if (!waited && running) return { title: 'Working now', sub: currentTask, task: currentTask, button: 'Switch', action: 'openSwitchPanel()' };
   // A timed one-off priority that's actually due outranks a due-now routine — it was
   // deliberately scheduled by the user for this moment, not just "expected around now".
   const target = currentPlanTarget();
@@ -9429,19 +9531,20 @@ function renderTodayActionStrip() {
   if (!isViewingToday()) { el.style.display = 'none'; return; }
   const state = todayGuidedAction();
   const remote = !!getActiveTimerOwnerSnapshot();
-  const focus = typeof focusModeOn !== 'undefined' && focusModeOn;
+  const waited = waitedEndFrame(), confirmed = !waited; // what a waiting end has closed is not shown as on
+  const focus = confirmed && typeof focusModeOn !== 'undefined' && focusModeOn;
   // An offline Start is provisional (not `running` until it syncs). Show it as running anyway,
   // with Stop, so nobody thinks Start failed and presses it again.
   let offline = null;
-  if (!running && !remote && !focus) { try { const view = ordinaryProvisionalState(); offline = view?.frame?.running ? view.frame : null; } catch { offline = null; } }
-  const active = remote || focus || breakActive || awayActive || running || !!offline;
+  if ((waited || !running) && !remote && !focus) { try { const view = ordinaryProvisionalState(); offline = view?.frame?.running ? view.frame : null; } catch { offline = null; } }
+  const active = remote || focus || confirmed && (breakActive || awayActive || running) || !!offline;
   const free = !active && !state.task;
   const shell = document.getElementById('up-next');
   const previousState = shell.dataset.state;
-  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : breakActive ? 'break' : awayActive ? 'away' : running ? 'tracker' : free ? 'free' : 'known';
+  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : confirmed && breakActive ? 'break' : confirmed && awayActive ? 'away' : confirmed && running ? 'tracker' : free ? 'free' : 'known';
   if (active) shell.classList.remove('choose-work');
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const nativeControls = !remote && !focus && (breakActive || awayActive || running);
+  const nativeControls = confirmed && !remote && !focus && (breakActive || awayActive || running);
   el.style.display = 'flex';
   if (offline) {
     el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">Now</div><div class="today-action-title" id="today-action-title">${esc(offline.currentTask || 'Work block')}</div><div class="today-action-sub" id="today-action-sub">Started offline — waiting to sync</div></div>
@@ -9931,7 +10034,7 @@ function renderStatusBanner(todayE) {
 }
 
 function getActiveTimerOwnerSnapshot() {
-  if (!running || !timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId) return null;
+  if (!running || !timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId || waitedEndFrame()) return null;
   const focus = syncedFocusTimer && syncedFocusTimer.running
     && syncedFocusTimer.ownerDeviceId === timerOwnerDeviceId
     ? syncedFocusTimer
@@ -12009,7 +12112,7 @@ function togglePlanDone(id, timerHandled = false) {
 async function startPlanItem(id) {
   const it = planItemsFor(currentPlanTarget()).find(x => x.id === id);
   if (!it) return;
-  if (running) switchToTask(it.task, it.id);
+  if (running && !waitedEndFrame()) switchToTask(it.task, it.id);
   else await _startTimer(it.task, it.id);
   renderTodayPlan();
 }
@@ -17155,7 +17258,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261225-morning-privacy"></script>
+<script src="focus-mode.js?v=20261225-way-back"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -17476,11 +17579,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261225-morning-privacy"></script>
+<script defer src="daily-command-center.js?v=20261225-way-back"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261225-morning-privacy"></script>
+<script defer src="household-my-day-model.js?v=20261225-way-back"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261225-morning-privacy"></script>
+<script defer src="household-my-day.js?v=20261225-way-back"></script>
 </body>
 </html>

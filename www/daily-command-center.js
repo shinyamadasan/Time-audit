@@ -1,6 +1,6 @@
 /* global PlanAuthority, isViewingToday, isTimelineTargetEditable, stampPlanItemMutation,
   refreshAuthoritativePlanSurfaces, showToast, getActiveTimerOwnerSnapshot, focusModeOn,
-  running, breakActive, awayActive, enterFocusMode, _startTimer, settings, todayGuidedAction,
+  running, breakActive, awayActive, waitedEndFrame, enterFocusMode, _startTimer, settings, todayGuidedAction,
   planDisplayOrder, planItemKindOf, accountLocalKey, showView, currentTaskPlanItemId,
   activeFocusPlanItemId, unworkedPlanItems, workedOnPlanItems, planItemsFor,
   planRawItemsFor, createPlanItem */
@@ -35,7 +35,8 @@
       if (launchPending) throw new Error('A session is starting. Please wait.');
       if (item.done) throw new Error('This task is already complete.');
       if (getActiveTimerOwnerSnapshot()) throw new Error('Another device is active. Use the existing takeover controls first.');
-      if (focusModeOn || running || breakActive || awayActive) throw new Error('A session is already active. Use its current controls before starting another task.');
+      const waited = waitedEndFrame();
+      if (waited ? waited.running : focusModeOn || running || breakActive || awayActive) throw new Error('A session is already active. Use its current controls before starting another task.');
       launchPending = true;
       try {
         // TASK-095: a learning item starts the same Focus, as long as its session. Null for every other item.

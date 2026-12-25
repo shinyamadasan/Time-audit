@@ -533,6 +533,11 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
     }
     persistFocusSession(); queueMicrotask(runFocusAccountingEffects); renderFocusLearningPanel(); return false;
   }
+  const waited = typeof waitedEndFrame === 'function' && waitedEndFrame();
+  if (waited && !waited.focus) { // Focus was ended here with the version after this one, and that end waits: it is over
+    stopFocusProducer(); clearInterval(pomodoroTimer); pomodoroTimer = null; _stopHeartbeat(); stopFocusMusic(); focusModeOn = false;
+    document.getElementById('focus-overlay')?.classList.remove('open'); renderFocusLearningPanel(); return false;
+  }
   const frame = captureAccountingFrame();
   if (timerOwnerDeviceId === syncedDeviceId) {
     if (accountingPendingStop()) stopFocusProducer();

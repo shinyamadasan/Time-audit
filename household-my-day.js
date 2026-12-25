@@ -2,7 +2,7 @@
   showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  runningPlanItemId, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+  runningPlanItemId, getActiveTimerOwnerSnapshot, waitedEndFrame, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -144,13 +144,14 @@
     if (streak) for (const el of document.querySelectorAll('[data-planning-streak]')) if (el.textContent !== streak.text) el.textContent = streak.text;
     const bar = byId('household-timer'), remote = getActiveTimerOwnerSnapshot();
     const shell = byId('up-next')?.dataset.state;
-    const active = owner() && (remote || running || focusModeOn || ['away','break'].includes(shell)
+    const waited = waitedEndFrame(), inFocus = focusModeOn && !waited; // from the version after this one: an end that waits here is over
+    const active = owner() && (remote || running && !waited || inFocus || ['away','break'].includes(shell)
       || byId('today-action-sub')?.textContent === 'Started offline — waiting to sync');
     bar.hidden = !active || !isViewingToday();
     const idle = byId('household-planning').querySelector('button:last-child'); idle.hidden = !!active;
     if (!active) { bar.replaceChildren(); delete bar.dataset.renderKey; return; }
     const guided = todayGuidedAction();
-    const mode = remote ? 'remote' : focusModeOn ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
+    const mode = remote ? 'remote' : inFocus ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
     const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
       : mode === 'away' ? byId('hero-away-label')?.textContent || 'Away' : mode === 'break' ? 'Break'
       : byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
@@ -302,7 +303,7 @@
     const labels = items.map(item => getPlanItemStatus(item,target,planTrackedMinFor(target,item.task,item.id)).label);
     // Same test the hero and Mark done use, so an offline (provisional) Start also shows Stop.
     const runningId = runningPlanItemId(), timerItem = items.find(item => item.id === runningId)?.id || null;
-    const focusItem = focusModeOn ? activeFocusPlanItemId : null;
+    const focusItem = focusModeOn && !waitedEndFrame() ? activeFocusPlanItemId : null;
     let remote = null;
     try { remote = getActiveTimerOwnerSnapshot(); } catch { remote = null; }
     const elsewhere = !!remote;
