@@ -8284,4 +8284,7 @@ found, not changed: the partner code is also typed text used as a key. "ABC.12" 
   Plan-by deadline: a failed send is silent, and is repeated at the next connection. It is not part of the settings.
 files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js and settings-sync.test.js (new), fixtures/settings-sync-before-task123.js.txt (new, the old functions word for word),
   tests/smoke.spec.js, entry-validation.test.js, personal-day-boundary-web-runtime.test.js, package.json, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, TASKS.md.
-token: 20261225-settings-sync; 20261224-tabs-streak is on the retired list. Rules unchanged. Count: 905 mandatory, 1,508 wider (1,497 + 11).
+from the TASK-118 review (N2, N3, p-server.txt): four more cases, no app change needed. After an OFF, another device changes a task and the server's refresh after a plan change
+  (functions/src/partner-plan-update.js, the real code) runs. The partner does not get the full list again and the saved choice stays OFF, also after a restart and with every device closed.
+main 7cea182 (TASK-122: tests and records) merged in, without conflicts.
+token: 20261225-settings-sync; 20261224-tabs-streak is on the retired list. Rules unchanged. Count: 905 mandatory, 1,512 wider (1,497 + 15).

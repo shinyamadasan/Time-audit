@@ -6,6 +6,9 @@ import {test, expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 
 import {startHouseholdEnv, PEOPLE} from './household-env.mjs';
+import {token} from '../rtdb-emulator-support.js';
+import {createUserScopedRtdb} from '../functions/src/user-scoped-rtdb.js';
+import {refreshPartnerPlanUpdate} from '../functions/src/partner-plan-update.js';
 
 const HER = PEOPLE.alyssa.uid, ME = PEOPLE.me.uid, ZONE = 'Asia/Manila', DAY = 86_400_000;
 const ROOM = `rooms/uid_${HER}`, SLOT = `ta3-settings:uid_${HER}`;
@@ -47,7 +50,8 @@ async function open(browser, {who = 'alyssa', stored = {}, clock, old = false, o
 /** The partner, who writes down whether the full list was in every state of the record that arrived. */
 async function partner(browser) {
   const me = await open(browser, {who: 'me'});
-  await me.page.evaluate(uid => { window.__seen = []; fbDb.ref(`uid_${uid}/shared`).on('value', snap => __seen.push(snap.val()?.partnerView?.today?.dailyTasksShared === true)); }, HER);
+  await me.page.evaluate(uid => { window.__seen = []; fbDb.ref(`uid_${uid}/shared`).on('value', snap => { const shared = snap.val();
+    __seen.push(shared?.partnerView?.today?.dailyTasksShared === true || !!shared?.planUpdate || /Only with sharing ON|New task/.test(JSON.stringify(shared))); }); }, HER);
   return {...me, seen: () => me.page.evaluate(() => window.__seen), now: () => me.page.evaluate(() => window.__seen.at(-1))};
 }
 const server = () => env.rtdb.read(`${ROOM}/settings`);
@@ -138,6 +142,66 @@ test('the settings are refused for another reason: the partner loses the list at
     await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(false);
   } finally { await rules(); await a.close(); await me.close(); }
 });
+
+// ── Nothing gives the list back after an OFF: not another device, not the server's own refresh after a plan change by the assistant ──
+// Found in the review of TASK-118 (N2, N3 and p-server.txt): the OFF had not reached the saved settings, and both of them go by those.
+const LISTED = {partnerShareDailyTasks: true, ...bad};
+for (const [label, first, second, start] of [
+  ['devices in step', {...LISTED, _savedAt: T}, {...LISTED, _savedAt: T}, 'both'],
+  ['drifted apart before the update, OFF device first', {...LISTED, partnerShareDailyTasks: false, _savedAt: T + 1000}, {...LISTED, _savedAt: T + 2000}, 'both'],
+  ['drifted apart before the update, OFF device last', {...LISTED, partnerShareDailyTasks: false, _savedAt: T + 1000}, {...LISTED, _savedAt: T + 2000}, 'other first'],
+  ['drifted apart, the other device starts only after the OFF and its clock is a day ahead', {...LISTED, _savedAt: T}, {...LISTED, deepGoal: 24, _savedAt: T + 31 * DAY}, 'other later'],
+]) {
+  test(`sharing OFF, then a task changes and the assistant's refresh runs: ${label}`, async ({browser}) => {
+    await seed({partnerShareDailyTasks: true, _savedAt: T});
+    const today = new Intl.DateTimeFormat('en-CA', {timeZone: ZONE}).format(Date.now()), item = (id, task, kind) => ({id, task, when: '', done: false, kind, updatedAt: T, updatedBy: 'seed'});
+    const plan = [item('p1', 'First priority', 'priority'), item('p2', 'Second priority', 'priority'), item('p3', 'Third priority', 'priority'), item('t1', 'Only with sharing ON', 'task')];
+    await env.rtdb.seed(`${ROOM}/plans/${today}`, {items: plan, updatedAt: T});
+    const me = await partner(browser);
+    const domain = createUserScopedRtdb({databaseUrl: `http://127.0.0.1:${env.emulatorPort}`, namespace: env.rtdb.name, idTokens: {getIdToken: async uid => token(uid, {})}});
+    const refresh = () => refreshPartnerPlanUpdate({firebaseUid: HER, roomId: `uid_${HER}`}, {domain});
+    const listed = async () => (await me.seen()).filter(Boolean).length, states = async () => (await me.seen()).length;
+    const devices = {}, openA = async () => { devices.a = await open(browser, {stored: first}); }, openB = async () => { devices.b = await open(browser, {stored: second}); };
+    try {
+      if (start === 'other first') { await openB(); await expect.poll(me.now).toBe(true); await openA(); }
+      else { await openA(); if (start === 'both') await openB(); }
+      if (first.partnerShareDailyTasks) { // the owner turns it OFF now, by the tick in Settings
+        await expect.poll(me.now).toBe(true);
+        await devices.a.page.evaluate(() => showView('settings'));
+        await devices.a.page.locator('#partner-share-daily-tasks').uncheck();
+      }
+      await expect.poll(me.now).toBe(false);
+      await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(false);
+      const before = await listed();
+      if (start === 'other later') await openB();
+      await expect.poll(() => on(devices.b)).toBe(false);
+
+      for (const round of ['at once', 'after a restart of both']) {
+        if (round !== 'at once') for (const device of [devices.b, devices.a]) { await device.page.reload(); await device.page.waitForFunction(() => _planningSync?.heard.has('settings') && _planningSync.heard.has('live')); }
+        // The other device adds a task, and ticks a priority: that one the partner does see, so the app has to send something.
+        const sent = await states();
+        await devices.b.page.evaluate(id => { PlanAuthority.addItem({destination: PlanAuthority.current(), item: createPlanItem('New task', '', 'task')}); togglePlanDone(id); refreshAuthoritativePlanSurfaces(); publishSharedAccountability(); }, round === 'at once' ? 'p1' : 'p2');
+        await expect.poll(states, {message: `${round}: the change was published`}).toBeGreaterThan(sent);
+        // The server's refresh, as it runs after every plan change by the assistant.
+        expect(await refresh(), round).toBe('not-shared');
+        await devices.a.page.waitForTimeout(700);
+        expect([await listed(), await me.now()], round).toEqual([before, false]);
+        expect((await server()).partnerShareDailyTasks, round).toBe(false);
+      }
+      // The assistant alone, with every device closed.
+      await devices.a.close(); await devices.b.close();
+      const node = `${ROOM}/plans/${today}`, stored = await env.rtdb.read(node);
+      await env.rtdb.seed(node, {...stored, items: [...Object.values(stored.items), item('t9', 'Added by the assistant', 'task')], updatedAt: Date.now()});
+      expect(await refresh()).toBe('not-shared');
+      await me.page.waitForTimeout(500);
+      expect([await listed(), await me.now()]).toEqual([before, false]);
+      // The check itself can fail: with the saved choice ON the same refresh does send the list.
+      await env.rtdb.seed(`${ROOM}/settings/partnerShareDailyTasks`, true);
+      expect(await refresh()).toBe('written');
+      await expect.poll(me.now).toBe(true);
+    } finally { for (const device of Object.values(devices)) await device.close(); await me.close(); }
+  });
+}
 
 test('this device is full: the choice still reaches the partner and the server, and the error is not hidden', async ({browser}) => {
   await seed({partnerShareDailyTasks: true, _savedAt: T});

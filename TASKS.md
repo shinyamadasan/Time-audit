@@ -6245,6 +6245,8 @@ result (builder, 2026-12-25; the reviewer decides): Decision 82, CHANGELOG.md, T
   - The Plan-by deadline is not in the settings. It has its own records (planByDeadlineRevisions), was never blocked by a name, and is not touched.
   - Other free-text key: only the partner code. connectPartner writes pairs/<code> with what was typed; "ABC.12" throws and nothing is shown. Reported, not changed.
   For the owner: two devices whose copies from before the update disagree about sharing end with sharing OFF, also when ON was the later wish.
+  From the TASK-118 review: after an OFF, neither another device nor the server's refresh after a plan change gives the list back (four cases). An OFF made before the update
+  counts from the first start of that device with the new version.
 constraints:
   - No rules or server change, no live data change, no migration job. Entries, timer and the time record are not touched (Hard Rule 9).
   - Gate `approved`: held for the owner's merge (privacy, sync).

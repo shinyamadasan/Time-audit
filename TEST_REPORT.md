@@ -6844,7 +6844,7 @@ evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/
 ## TASK-123 · 2026-12-25 (tested by Claude, the builder)
 hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Local runs of the neighbouring browser specs and the trial merges are there too.
 failing first: tests/settings-sync.spec.js on the old code, database emulator with the real rules, two devices and a partner: 11 of 11 failed, for the reasons in the task (red.log).
-after the change: 11 of 11 pass. They cover: such names on both devices; OFF at once at the partner, the server and the other device; the same when the settings are refused, and when this device is full;
+after the change: 11 of 11 pass (15 with the review case below). They cover: such names on both devices; OFF at once at the partner, the server and the other device; the same when the settings are refused, and when this device is full;
   two drifted devices in both opening orders; a device with the old choice at its start and from offline; old and new version side by side, and that the writing stops.
 settings-sync.test.js: 10 of 10. One case runs 400 random histories of 2 to 4 devices. Eight faults put into storage.js on purpose were each caught (mutations.txt).
 npm test chain: 117 commands, 3,179 tests, 3,178 passed, 0 failed, 1 skipped (as before). The colour case in settings-sync.test.js came after that run and passes.
@@ -6853,6 +6853,13 @@ neighbouring browser specs, local, 12 files: 264 tests, 176 passed, 88 failed. 8
   had no transaction, see CHANGELOG) and a phone-width case of partner-view-mobile-navigation (a time-out on a busy PC).
 first hosted run (51723242251, on ada6111), each test compared with the run on 5288b29 (same app files as the base): two results differ, that template case and brain-dump-organised.spec.js:634,
   a known unreliable test that TASK-122 repairs. Accounting shard 2 had not ended at that time. Nothing on the known-failures list is newly broken.
+hosted runs before the merge of main: 51723242251 (ada6111) and 51726608546 (0e0586b, failed jobs run again once) ended red. On 0e0586b the only failure was brain-dump-organised.spec.js:634,
+  both times. TASK-122 repairs that test and came in with main 7cea182. The case failed in CI on TASK-118 and TASK-120 too; local, 10 of 10 pass on the base and on this branch.
+the case from the TASK-118 review, four variants with "Email / admin": devices in step; drifted apart before the update, the OFF device opened first, and last; drifted apart, the other device
+  started only after the OFF, with settings saved a day in the future. Each: another device adds a task and ticks a priority, the real refresh of partner-plan-update.js runs, again after
+  a restart of both, and once more with every device closed. Every state of the record the partner's account was sent is checked. With the saved choice set to ON, the same refresh does
+  send the list, so the check can fail. Old code: 4 of 4 fail (red2.log). Now: 4 of 4 pass, the whole spec 15 of 15 (sync3.txt).
+limit: a device that was turned OFF before the update has to be opened once with the new version. Until then the saved choice is still ON, and the partner can still get the list.
 UI quick checks: pass (one message with one button, in the app's existing toast).
 untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task123/
