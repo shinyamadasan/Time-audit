@@ -6908,3 +6908,45 @@ rendered, 320, 360, 390, 1280 px at 100% and 200% text, looked at: nothing stick
 not proven here: the end state after a change of account with a connection (the test database keeps the first person's token, so the card stays at "Checking").
 untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase, the real assistant server.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/round2/
+
+## TASK-123 · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Local runs of the neighbouring browser specs and the trial merges are there too.
+failing first: tests/settings-sync.spec.js on the old code, database emulator with the real rules, two devices and a partner: 11 of 11 failed, for the reasons in the task (red.log).
+after the change: 11 of 11 pass (15 with the review case below). They cover: such names on both devices; OFF at once at the partner, the server and the other device; the same when the settings are refused, and when this device is full;
+  two drifted devices in both opening orders; a device with the old choice at its start and from offline; old and new version side by side, and that the writing stops.
+settings-sync.test.js: 10 of 10. One case runs 400 random histories of 2 to 4 devices. Eight faults put into storage.js on purpose were each caught (mutations.txt).
+npm test chain: 117 commands, 3,179 tests, 3,178 passed, 0 failed, 1 skipped (as before). The colour case in settings-sync.test.js came after that run and passes.
+Lint 0 errors, www parity, functions/shared and rules checks pass.
+neighbouring browser specs, local, 12 files: 264 tests, 176 passed, 88 failed. 86 are on the known-failures list. The other two pass now: the smoke template case (its stand-in database
+  had no transaction, see CHANGELOG) and a phone-width case of partner-view-mobile-navigation (a time-out on a busy PC).
+first hosted run (51723242251, on ada6111), each test compared with the run on 5288b29 (same app files as the base): two results differ, that template case and brain-dump-organised.spec.js:634,
+  a known unreliable test that TASK-122 repairs. Accounting shard 2 had not ended at that time. Nothing on the known-failures list is newly broken.
+hosted runs before the merge of main: 51723242251 (ada6111) and 51726608546 (0e0586b, failed jobs run again once) ended red. On 0e0586b the only failure was brain-dump-organised.spec.js:634,
+  both times. TASK-122 repairs that test and came in with main 7cea182. The case failed in CI on TASK-118 and TASK-120 too; local, 10 of 10 pass on the base and on this branch.
+the case from the TASK-118 review, four variants with "Email / admin": devices in step; drifted apart before the update, the OFF device opened first, and last; drifted apart, the other device
+  started only after the OFF, with settings saved a day in the future. Each: another device adds a task and ticks a priority, the real refresh of partner-plan-update.js runs, again after
+  a restart of both, and once more with every device closed. Every state of the record the partner's account was sent is checked. With the saved choice set to ON, the same refresh does
+  send the list, so the check can fail. Old code: 4 of 4 fail (red2.log). Now: 4 of 4 pass, the whole spec 15 of 15 (sync3.txt).
+limit: a device that was turned OFF before the update has to be opened once with the new version. Until then the saved choice is still ON, and the partner can still get the list.
+UI quick checks: pass (one message with one button, in the app's existing toast).
+untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task123/
+
+## TASK-123, round 2 · 2026-12-25 (tested by Claude, the builder of round 2)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+failing first: the new cases of tests/settings-sync.spec.js on the reviewed code e5baa83 (red.txt): presses on a preset, budget, avatar, the sleep times and a day template; sleep times at once; a clock 2 hours ahead;
+  a dropped OFF without a message; the server's time; blocks that wait; a refused template. The case "news for the partner" is proven by a planted fault, because the code there was right and only untested.
+now: tests/settings-sync.spec.js 28 of 28 (was 15), settings-sync.test.js 19 of 19 (was 10). Database emulator, real rules, two devices and a partner.
+planted faults (mut.mjs): 23, all caught, among them the eight the review reported as not caught where the line still exists.
+random histories (q2.mjs), 4,000 per row, 2 to 4 devices, offline, reloads:
+  clocks right, 1 hour off, up to 2 years off: 0 of about 2,000 last OFFs end ON, 0 accepted OFFs turned back, ON can always be set, all devices agree.
+  a clock that moves while the device is offline: 0, 29 and 38 of 2,010 end ON; each was said on the device, none had been accepted by the server.
+  beside devices on the old version: 0, 1 and 1 end ON, none accepted. An old version turned the server's choice back for a time in 22, 19 and 16; an OFF pressed on an old version was lost in 45, 83 and 112.
+  both together: 1, 13 and 19 end ON; 1 of them had been accepted by the server. Repeated with 600 per row after the last change: the same picture.
+the review's probes on this code: the time zone and the goal of the other device stay; OFF holds with a clock 2 hours ahead; a refused template is written once in 12 s (was 225); idle 0 writes; rollback to 7cea182 works.
+npm test chain: 117 commands, 3,189 tests, 3,188 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+neighbouring browser specs: partner-view, the two partner-plan specs and planning-numbers 59 of 59; smoke with settings-sync 79 of 105; phone navigation, pairing, shared accountability and account isolation 55 of 94.
+  All 65 failures are on the known-failures list, which is unchanged. household-my-day 21 of 21 (Meal Prep emulators).
+messages: looked at and pressed at 390 px, 320 px and 320 px with 200% text; all inside the screen (ui.txt, shots/).
+untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task123-r2/

@@ -290,12 +290,13 @@ test('this device cannot save the change: the text still shows what the server h
     await expect(page.locator('#partner-sees-note')).toHaveText(''); // the server has answered
     await page.evaluate(() => { const real = persist; persist = () => { if (window.event?.target?.id === 'partner-share-daily-tasks') throw new Error('storage full'); return real(); }; }); // only for the tick: timers save too
     await tick.check();
-    await expect(page.locator('#partner-sees-note')).toHaveText('Your choice is not online yet. Until then, Shin (demo) sees this list.');
-    expect(new Set(await texts(her))).toEqual(linesFor(false));
+    await expect(page.locator('#partner-sees-note')).toHaveText('Saved. This list is up to date.');
+    expect(new Set(await texts(her))).toEqual(linesFor(true));
     await expect.poll(() => errors).toEqual(['storage full']); // the error is not hidden
     await truth(her, 'not saved on this device');
     await offline(page);
-    await expect(page.locator('#partner-sees-note')).toHaveText(CHECKING);
+    await expect(page.locator('#partner-sees-note')).toHaveText('');
+    expect(new Set(await texts(her))).toEqual(linesFor(true)); // a remembered ON stays
     await offline(page, false); // the app sends the choice when it connects, as before
     await expect(page.locator('#partner-sees-note')).toHaveText('Saved. This list is up to date.', {timeout: 20000});
     expect((await received()).shared.partnerView.today.dailyTasksShared).toBe(true);

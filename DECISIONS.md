@@ -2273,3 +2273,60 @@ Number 71 belongs to TASK-102.
 - Return the write's promise from `publishSharedAccountability()`: storage.js is the publishing code and stays untouched, and the promise says nothing about a change made before a reload.
 - Make the list from the record on the screen: a new field would appear by its technical name, or not at all.
 - Turn the tick back when the server refuses: the choice is saved on this device and is sent later, so an unticked box would be false.
+
+## 82. Settings merge by one rule in both directions; refused names travel as text; in doubt sharing is OFF (TASK-123, December 25, 2026)
+
+(#79 to #81 are used by, or kept free for, TASK-120, 118 and 115.)
+
+**Context.** `settings.activityColors` and `settings.learnedEnergy` have activity names as keys. Firebase refuses `. # $ / [ ]`, control characters and the empty name, and `update()` then throws before it sends
+anything. One name such as "Email / admin" stopped every settings change of that account, without a word ("Email / Slack" is one of the app's own default presets). Turning sharing OFF could stay unsent, and the throw also skipped
+the partner's update. Such devices drifted apart for weeks: each holds changes, with its own save times, that no other device ever saw.
+
+**Decision.**
+1. **Names.** Entries whose name cannot be a key go into one text, `settings/_otherNames` (JSON: map, name, value). All other names stay ordinary keys. So nothing is encoded, nothing can be encoded twice, no two names can collide,
+   and an older version reads what it can use and ignores the text. Also in the text: `__proto__`, half characters, and names over 128 characters (the path limit is 768 bytes). Names in memory and on the device are unchanged.
+2. **One rule for both directions** (`mergeSettings`). A copy that arrives and a copy that is sent are merged the same way, and every send is a transaction on `rooms/<room>/settings`. The server's newest copy therefore counts at the
+   moment of writing, also for a change made offline. The newest save time wins, as before. Colours of all names are kept, the newest copy's first. Day templates go by their own time, as before.
+3. **Sharing has its own rule: in doubt OFF.** The switch notes its choice (`_partnerShareChoice: {on, at, over}`): `at` in the server's time, `over` the OFFs this device knew at that moment (the last 12). ON holds over an OFF only if it knew
+   that OFF, or is more than a minute later. Every OFF is later than the choice it replaces. Two copies from before this version that disagree: OFF. An older version changes the value but not the note, so its OFF counts as
+   made at its save time, or just after the ON in its note, whichever is later; its ON has no time and does not beat an OFF.
+   *The server's time* is this device's clock plus Firebase's `.info/serverTimeOffset`; the last value is kept per device (`ta3-server-time-offset`). A clock can be moved while a device is offline, so that kept value is used in the safe direction only:
+   an ON pressed without a connection gets no time and holds only over the OFFs it knew; an OFF pressed without a connection uses it, and gets the time of its arrival once the server has it. Before the first value is known, an OFF is later than any ON.
+   A choice made here that does not hold is said, with a button to turn sharing off again, and the message waits in the account's storage until it is answered.
+4. **A device with ON does not send the list before it has heard the server** (the settings, and everything changed while it was offline). Before, it sent its old choice to the partner at every start.
+5. **A device that was held up shares what only it had, once.** Held up: it has such a name and has not yet shared its settings with this version. Its extra presets, budgets and hidden suggestions are added to the newest copy.
+   Its extra day templates are not, because a deleted block could come back and log time by itself: a message names them, with "Add back" and "Dismiss". They stay in this account's storage
+   (`ta3-settings-notice`) and are named at every start until one of the two is pressed. On equal save times it sends what differs, because the old version moved the server's time
+   together with the templates only. `syncTemplates` no longer does that.
+6. **Never silent.** A throw, a refusal and a lost connection all end in `settingsNotSent`: the message "Sync failed, saved locally", again after 30 s (then 1, 2, ... up to 10 minutes) and at every connection. While a send waits for its turn nothing else
+   repeats it, except a new change made here or a new connection. Once a change gets through, what waited is sent too. Sync now says "sync retry needed". The partner's update does not wait for any of it, nor for this device's own storage.
+7. **What each press sends.** One press must not move another setting back on a device that has not heard the newest copy (offline, or new with a slow first answer).
+   - The form in Settings and the sharing switch send the whole copy with a new save time, as before (limit 2).
+   - The sleep times of the set-up window go alone (`pushSettings(keys)`, kept in `_pressed` until the server has them): on top of the newest copy, unless that one was saved later than the press. Before, they were sent with the old save time, so other devices ignored them.
+   - Presets, budgets and the avatar are kept on the device and sent with its next change of the form, the switch or the sleep times, as before this task. If a newer copy arrives first, that copy holds, as before.
+   - Day templates go alone, with their own time. They no longer move the save time of the device's other settings. They wait for a settings write that is under way: an update of two paths inside `settings` during a transaction there
+     makes Firebase (10.12.2) forget the transaction, and the change then stayed on the device without a word.
+
+**The first start after the update, for devices that drifted apart.** In any order: sharing is OFF if any of them says OFF; reminder times, goals and the like come from the device that changed them last; presets, budgets and hidden
+suggestions of all are kept; the newest day templates hold and the others are named. `settings-sync.test.js` runs 400 random histories of 2 to 4 devices; all end equal, stop writing, and never turn an OFF into ON.
+The Plan-by deadline is not in these settings: each change is its own record (`planByDeadlineRevisions`), was never blocked by a name, and is not touched.
+
+**Known limits.**
+1. For the owner: if one device had sharing ON and another one an older OFF from before this version, it is OFF on both after the update, also when ON was the later wish. The old copies do not say which was later. The switch turns it on again.
+   **A device still on the old version (an Android app not yet updated) can turn sharing ON again after an OFF.** It sends its whole copy without looking. If it was offline during the OFF, or has a later save time, the server says ON and the partner gets the
+   full list until a device with this version opens or is open; that one turns it OFF again. New code cannot prevent it, so every device has to be updated. An ON pressed on the old version after an OFF does not hold, and an OFF pressed there can lose to a newer copy.
+2. Of two devices that both changed something in the Settings form, the later save wins as a whole, as before. The form and the sharing switch send the whole copy, so on a device that has not heard the newest settings they can still move
+   other settings back, the time zone included. This is the same as before the task.
+3. If the old version had already replaced a device's settings by older ones from the server, those are gone.
+4. A preset or budget that was removed on one held-up device while another still had it comes back once.
+5. Learned waste names and new colours travel with the next settings change, as before. Removing the last budget does not reach other devices, as before.
+6. An OFF pressed offline on a device whose clock was moved after its last connection can lose to an ON on another device, if by that clock it was made more than a minute before it. Random histories: 29 of 2,010 (clocks off by up to an hour) and
+   38 of 2,010 (up to 2 years) that ended with a press on OFF. Each was said on that device, and none had been accepted by the server. With an old-version device among them as well, 1 accepted OFF of 2,031 ended ON.
+7. An ON pressed without a connection does not hold if there was an OFF this device did not know, also if that OFF was earlier. This is also said. Pressing ON with a connection sets it; beside an old version with a wrong clock it can take a second press.
+8. With equal save times, a held-up device whose only difference is the time zone neither sends nor takes it. It settles with the next change of any setting.
+
+**Alternatives rejected.**
+- Encoding every key (`%2F`): an old version would show the encoded names as activities and send them back, and names that contain `%` become ambiguous.
+- Not sending colours at all: they depend on the order in which names were first seen, so every device would show other ones.
+- Newest wins for sharing too: a reminder changed later on a device with the old choice would turn sharing ON again.
+- A save time per setting: safer for limit 2, but a larger change than this bug needs.
