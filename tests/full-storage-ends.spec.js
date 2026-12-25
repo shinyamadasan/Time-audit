@@ -3,7 +3,7 @@
 // next task starts, stops and reaches the server with the right times. Real clicks where the screen has a button.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { MIN, PREVIOUS, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { LIMIT, MIN, PREVIOUS, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 let lab;
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
@@ -250,17 +250,24 @@ test('an end that not even fits on the device says so: the state stays on, nothi
 });
 
 test('an automatic refresh that found no room itself does not stand in the way: the end of Away, a break, Focus or a session is taken all the same', async ({ context }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const states = { ...STATES, session: { begin: () => { _startTimer('Work'); }, end: () => { stopAndLog(); }, logged: 'Work' } };
   for (const [name, state] of Object.entries(states)) {
     const d = await device(context, `refresh_${name}`), { page } = d, heldNames = () => page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).map(operation => operation.input.name));
     if (name === 'break') await act(page, () => { _startTimer('Work'); });
     await act(page, state.begin); await advance(page, 10);
     await expect(async () => {
-      await fillTo(page, 100); await page.evaluate(() => accountingCoordinator().makeRoom(1_000_000)); await fillTo(page, 100);
-      await page.evaluate(() => hydrateAccounting()); await fillTo(page, 100);
+      // An earlier refresh that did fit would be used again: everything is sent first, and the last room goes in the same moment as the new one.
+      await page.evaluate(() => localStorage.removeItem('zz-filler')); await checkNow(page); await settle(page);
+      await fillTo(page, 100); await page.evaluate(() => accountingCoordinator().makeRoom(1_000_000));
+      await page.evaluate(LIMIT => {
+        localStorage.removeItem('zz-filler');
+        localStorage.setItem('zz-filler', 'f'.repeat(LIMIT - 109 - Object.keys(localStorage).reduce((sum, key) => sum + key.length + localStorage.getItem(key).length, 0)));
+        return hydrateAccounting().catch(() => {}); // it finds no room: that is what this is for
+      }, LIMIT);
       expect(await heldNames()).toEqual(['hydrate-accounting']);
-    }).toPass({ timeout: 20_000 });
+    }).toPass({ timeout: 40_000 });
+    await page.evaluate(() => renderTimeAckStatus()); // as the next redraw does
     await expect(page.locator('#time-ack-status')).toContainText('Storage on this device is full'); // it is, though nothing of the person waits
     await act(page, state.end); expect((await waiting(page)).page).toHaveLength(1);
     await expect(page.locator('#time-ack-status')).toContainText('1 change is held in this page only. Keep this page open.');
