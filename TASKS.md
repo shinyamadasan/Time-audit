@@ -6386,6 +6386,7 @@ items:
   5. Settings form on a device that is out of date can bring older settings back (live too).
   6. Day templates: the only block, deleted offline, returns if the app is closed before it is sent; a new block of a device with a slow clock can be lost (live too; table in 20261225-release-privacy-r3).
   7. Moved to TASK-127.
+  8. Signing in to another account without a reload, while connected: startSync() logs "Cannot access 'deviceRef' before initialization" and skips the rest of that connection step until the next connection (live too).
 
 ### TASK-127 - Without a network, a check-in or the "Timer was running" question never blocks Start and Stop
 status: todo
