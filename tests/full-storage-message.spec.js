@@ -1,7 +1,7 @@
 // TASK-120: a full device says so in one lasting message, in plain words, on any phone and at large text.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { PREVIOUS, advance, checkNow, fillTo, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { PREVIOUS, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 let lab;
 test.use({ serviceWorkers: 'block' });
@@ -226,3 +226,43 @@ test('a new device whose history does not fit: a break before anything else is p
   expect(await waiting(page)).toEqual({ stored: ['start-timer', 'stop-and-log'], page: [] });
   await d.context.close();
 });
+
+for (const focus of [false, true]) {
+  test(`full device beside a running ${focus ? 'Focus' : 'session'} of another device: take over, repair and rename are refused in words and nothing is kept`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const uid = `message_take_over_${focus ? 'focus' : 'session'}`, who = { uid }, entries = shortEntries(20);
+    delete Object.values(entries)[4].updatedAt; // something for Data Doctor to repair
+    const world = await lab.world(uid, entries);
+    const open = async id => {
+      const context = await browser.newContext({ serviceWorkers: 'block' }), page = await context.newPage();
+      page.on('dialog', dialog => dialog.accept().catch(() => {}));
+      await lab.prepare(context, world, who);
+      await context.addInitScript(id => { if (location.protocol === 'http:') localStorage.setItem('ta3-device-id', id); }, id);
+      await lab.open(page, who); await settle(page);
+      return page;
+    };
+    const a = await open('device-a'), b = await open('device-b'), toast = b.locator('#toast');
+    await a.evaluate(focus => { focus ? enterFocusMode({ task: 'Focus session', workMinutes: 25, autoStart: true }) : _startTimer('Session 1'); }, focus);
+    await settle(a); await settle(b);
+    await expect.poll(() => b.evaluate(() => !!timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId)).toBe(true);
+    await advance(a, 10); await advance(b, 10); await fillTo(b, 30_000);
+
+    expect(await b.evaluate(focus => focus ? takeOverSyncedFocusTimer() : takeOverActiveTimer(), focus)).toBe(false);
+    await expect(toast).toContainText(`Storage is full, so this device can't take over. ${focus ? 'Focus' : 'The session'} is still running on the other device.`);
+    await expect(toast).not.toContainText('Start and Stop');
+    expect(await b.evaluate(() => repairDataDoctorMetadata())).toBeFalsy();
+    await expect(toast).toContainText("the repair can't be saved");
+    await b.evaluate(() => stageAccountingChange('activity-cleanup', draft => { draft.entries[0].activity = 'Renamed'; }));
+    await expect(toast).toContainText("the new name can't be saved");
+    expect(await waiting(b)).toEqual({ stored: [], page: [] });
+    expect(await world.read(`rooms/uid_${uid}/timer/ownerDeviceId`)).toBe('device-a');
+
+    if (!focus) { // Stop records time already spent, so it is kept here too, and arrives once
+      await b.evaluate(() => { stopAndLog(); }); await settle(b);
+      expect((await waiting(b)).stored).toEqual(['stop-and-log']);
+      await roomAgain(b);
+      expect(await serverSince(world, uid)).toEqual([['Session 1', 0, 10]]);
+    }
+    for (const page of [a, b]) await page.context().close();
+  });
+}
