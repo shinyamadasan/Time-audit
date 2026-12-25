@@ -477,10 +477,10 @@ test('empty plan stays empty while existing unfinished carry is suggested and re
   });
   await expect.poll(()=>page.evaluate(()=>PlanAuthority.items(PlanAuthority.current()).length)).toBe(0);
   await expect(page.locator('#household-next')).toContainText('Nothing planned');
-  await expect(page.locator('#household-yesterday')).toContainText('Explicit carry proof'); // TASK-116: the card of the day before
+  await expect(page.locator('#unfinished-carry')).toContainText('Explicit carry proof');
   await page.evaluate(()=>HouseholdMyDay.refresh());
   expect(await page.evaluate(()=>PlanAuthority.items(PlanAuthority.current()).length)).toBe(0);
-  await page.locator('#household-yesterday').getByRole('button',{name:'Add to today: Explicit carry proof',exact:true}).click();
+  await page.locator('#unfinished-carry').getByRole('button',{name:'Add to today: Explicit carry proof',exact:true}).click();
   expect(await page.evaluate(()=>PlanAuthority.items(PlanAuthority.current()).filter(i=>i.task==='Explicit carry proof').length)).toBe(1);
   await page.evaluate(saved=>{
     const t=PlanAuthority.current();

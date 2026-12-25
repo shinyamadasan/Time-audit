@@ -334,16 +334,15 @@ test('skipped evening: yesterday\'s unfinished priorities appear for triage next
     refreshAuthoritativePlanSurfaces();
   });
   await markDone(page, 'Call the plumber');
-  await expect(page.locator('#household-yesterday')).toBeHidden();
+  await expect(page.locator('#unfinished-carry')).toBeHidden();
 
   // Friday morning.
   await moveClockTo(page, MORNING + 24 * 3600000);
-  const triage = page.locator('#household-yesterday'); // TASK-116: one card for every task of the day before
+  const triage = page.locator('#unfinished-carry');
   await expect(page.locator('#needs-you')).toBeVisible();
   await expect(triage).toBeVisible();
-  await expect(triage).toContainText('Not ticked on Thursday');
-  await expect(triage.locator('.pc-complete-task')).toHaveText(['Fix login bug', 'Buy groceries']);
-  await expect(triage.getByRole('button', { name: /^Add to today: / })).toHaveCount(1); // priorities only, as before
+  await expect(triage).toContainText('1 unfinished priority from Thursday');
+  await expect(triage.locator('li')).toHaveText(['Fix login bugAdd to today']);
   // Nothing was put into today on its own: no item, and certainly no time slot.
   const todayItems = () => page.evaluate(() => planItemsFor(PlanAuthority.current()).map(i => ({ task: i.task, when: i.when, carriedFromId: !!i.carriedFromId })));
   expect(await todayItems()).toEqual([]);
@@ -352,10 +351,10 @@ test('skipped evening: yesterday\'s unfinished priorities appear for triage next
   await expect(page.locator('#toast')).toContainText('Added to today · Fix login bug · Anytime');
   expect(await page.evaluate(() => planItemsFor(PlanAuthority.current())[0])).toMatchObject({ activity: 'sop', sopId: 'procedure' });
   expect(await todayItems()).toEqual([{ task: 'Fix login bug', when: '', carriedFromId: true }]);
-  await expect(triage.locator('.pc-complete-task')).toHaveText(['Buy groceries']);
+  await expect(triage).toBeHidden();
   await page.reload();
   await ready(page);
-  await expect(page.locator('#household-yesterday .pc-complete-task')).toHaveText(['Buy groceries']);
+  await expect(page.locator('#unfinished-carry')).toBeHidden();
   expect(await page.evaluate(() => planItemsFor(PlanAuthority.current())[0])).toMatchObject({ activity: 'sop', sopId: 'procedure' });
   expect(await todayItems()).toEqual([{ task: 'Fix login bug', when: '', carriedFromId: true }]);
 });
@@ -381,9 +380,9 @@ test('a priority already carried in Plan Tomorrow is not offered again next morn
   await expect(overlay).not.toHaveClass(/open/);
 
   await moveClockTo(page, MORNING + 24 * 3600000);
-  const triage = page.locator('#household-yesterday'); // TASK-116: one card for every task of the day before
-  await expect(triage).toContainText('Not ticked on Thursday');
-  await expect(triage.locator('.pc-complete-task')).toHaveText(['Renew the lease']);
+  const triage = page.locator('#unfinished-carry');
+  await expect(triage).toContainText('1 unfinished priority from Thursday');
+  await expect(triage.locator('li span')).toHaveText(['Renew the lease']);
   await triage.getByRole('button', { name: 'Add to today: Renew the lease' }).click();
   await expect(triage).toBeHidden();
   const today = await page.evaluate(() => planItemsFor(PlanAuthority.current()).map(i => [i.task, i.when]).sort());

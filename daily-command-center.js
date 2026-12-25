@@ -97,13 +97,6 @@
     // Keep source-specific controls, merged IDs, observation labels and original edit handlers intact.
     [...row.children].filter(child => child !== content && !child.classList.contains('tl-time') && !child.classList.contains('tl-bar-col')).forEach(child => actions.append(child));
     actions.querySelectorAll('.tl-icon-action').forEach(control => { control.textContent = 'Edit'; });
-    // TASK-116: a day that is over cannot be ticked in its plan. No dead button: planning-continuity-ui.js puts a working tick or the reason here.
-    actions.querySelectorAll('.tl-plan-check:disabled').forEach(control => {
-      const slot = document.createElement('div'); slot.className = 'command-late';
-      slot.dataset.id = row.dataset.planItemId; slot.dataset.day = row.dataset.planDayId;
-      if (row.classList.contains('done')) slot.dataset.done = '1';
-      control.replaceWith(slot);
-    });
     actions.querySelectorAll('.tl-plan-check').forEach(control => { control.textContent = row.classList.contains('done') ? 'Mark not done' : 'Mark done'; });
     if (editCall && !row.classList.contains('tl-template-row')) {
       const edit = document.createElement('button');
@@ -256,9 +249,7 @@
     if (!el) return;
     let data = null;
     try { data = unfinishedFromYesterday(); } catch { data = null; }
-    // The card "Not ticked on <weekday>" (planning-continuity-ui.js) offers these once they are over. Only a priority whose own
-    // time still runs past midnight is not in it yet, and stays here.
-    const rows = (data?.rows || []).filter(row => PlanAuthority.itemInstants(data.prior, row.item)?.endMs > Date.now());
+    const rows = data?.rows || [];
     const wasHidden = el.hidden;
     el.hidden = !rows.length;
     el.textContent = '';
@@ -289,7 +280,6 @@
     refreshWork();
     refreshUnfinished();
     globalThis.HouseholdMyDay?.refresh();
-    globalThis.PlanningContinuityUI?.fillLateTicks();
   }
   function initialize() {
     const today = byId('view-today');
@@ -322,7 +312,7 @@
       // need not be rendered on the timeline (which shows only part of a long day).
       return execute({dataset: {planDayId: dayId, planItemId: itemId, commandOwner: account}}, focus);
     }
-    globalThis.DailyCommandCenter = {refresh, refreshWork, startTask, unfinishedFromYesterday, addUnfinishedToToday};
+    globalThis.DailyCommandCenter = {refresh, refreshWork, startTask};
     refresh();
   }
   initialize();

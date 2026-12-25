@@ -516,8 +516,7 @@ test('known offline click refuses before staging; online refresh restores a usab
   page.on('request', request => { if (request.url() === ENDPOINT) requests++; });
   await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { value: false, configurable: true }));
   const before = requests;
-  await checkbox(page, 'a').click(); await expect(toast(page).locator('span')).toHaveText('Not saved. You are offline. Tick it again when you are connected.');
-  await expect(toast(page)).toHaveAttribute('data-reason', 'SOURCE_UNAVAILABLE');
+  await checkbox(page, 'a').click(); await expect(toast(page)).toContainText('Not saved · SOURCE_UNAVAILABLE');
   expect(requests).toBe(before);
   expect(await page.evaluate(() => TaskCompletions.pendingAll())).toEqual([]);
   await expect(row(page, 'a')).toBeVisible();
