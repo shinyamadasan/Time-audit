@@ -2264,6 +2264,8 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
   their real size (browsers count an unreadable copy of another site's file as several MB). With less than 50 MB free for the site, or when a write is refused, nothing is stored and the last set stays.
 
 **Known limits.**
+- Found while testing, older than this task (same on 6ae42cb in a tab that lost its network): once a check-in has come due offline, a later Stop is refused and not kept until the app is online. Opening offline makes it
+  easier to meet. It belongs to accounting (red zone) and was not changed here.
 - After a release the first start must be complete (about 5 seconds) before the new version opens offline. Until then the previous one opens.
 - On a network that never answers the app needs about 35 seconds: 4 here, 30 in Firebase, which asks about the sign-in.
 - If the browser stops the worker in the middle of an opening from the set, the remaining files come from the network. It keeps a worker alive while it answers requests, so this was not seen.

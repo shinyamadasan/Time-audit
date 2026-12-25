@@ -8342,6 +8342,7 @@ base: 6ae42cb (live). Reasons: DECISIONS.md #83.
   - The font sheet no longer blocks the page (`media="print"`, switched to `all` when it has arrived).
   - Sign-in screen without a network: "No internet connection. You need one to sign in."
   - Nothing is added to local storage. Notifications and sounds are unchanged.
+found, not changed: offline, once a check-in (ping) has come due, a later Stop is refused and not kept until the app is online. Same on 6ae42cb. Needs its own task.
 release token: 20261225-task116 -> 20261225-task121. No file with a token changed except the page itself.
 files: sw.js, index.html, www/ copies, tests/offline-opening.spec.js, tests/offline-lab.mjs, offline-opening.test.js, package.json (the new test), personal-day-boundary-web-runtime.test.js (token), ci.yml (count, pins), records.
 unchanged: stored formats, sync, rules, Functions, restore order, heartbeat, display helpers, '__FORCE__'.
