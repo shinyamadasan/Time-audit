@@ -8282,6 +8282,58 @@ known limits: while a command waits (offline, or held for a decision) every refr
   redraw twice.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
 
+## TASK-116 · 2026-12-25 · My Day in the morning: add a task and tick yesterday's tasks without searching (built by Claude)
+base: fae0a7f (live 50cf576 plus task records). Place, look and wording only.
+  - My priorities has "+ Add a task for today": the existing task form, opened in the card, with day, time and details folded. "Added to today · <name>" after Add; focus goes back to the
+    button. A refused add keeps what was typed and says why, and says so when the chosen date went back to the first one. The old "+ Add" in the tools stays.
+  - New card "Not ticked on <weekday>": every open task of the day before, from the same `rawStaleUnfinished()` / `staleUnfinished()` as Unfinished, with its tick, menu, Undo and completion
+    call. A ticked row keeps its place and height with Undo. "N older unfinished tasks" opens the full list. "Add to today" for priorities moved from its own block into this card.
+  - Log past time, Review day, Timeline & tracking and Brain Dump stand under that card. The tools fold keeps everything it had.
+  - A past day opens with its timeline. Its greyed-out "Mark done" is replaced by the Unfinished tick, its Undo, or a sentence that says why there is nothing to tick.
+  - While the account or the plans load, the cards are held back (3 s at most), so none jumps when the data arrives.
+  - "1 task left", "1 task". The "Completion saved" message is no longer inside the closed tools.
+  - An older fault went with it: any background redraw rebuilt the open task form and lost the typed text. The form and lists are now written only when their HTML changed.
+release token: 20261225-task115 -> 20261225-task116; planning-continuity.css gets it too (it still had 20261120-storage-recovery-v2).
+files: planning-continuity-ui.js, planning-continuity.css, household-my-day.js, household-my-day.css, daily-command-center.js, index.html (tokens only), www/ copies, tests, ci.yml (count, pins),
+  CODEMAP.md, SMOKETEST.md.
+unchanged: stored formats, completion and plan rules, numbers, sync, rules, Functions, display helpers, '__FORCE__', timer restore order.
+known limits: if all of yesterday's tasks were ticked earlier, the card can show for a moment after a reload, until the server has answered. A name of three lines or more can move the
+  rows below it by a few pixels when it is ticked.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-116, review fixes · 2026-12-25 · My Day in the morning (built by Claude)
+base: 18c5fa9. Answers the review in REVIEW.md (f742445). Place, look and wording only.
+  - Must-fix: the completion message ("Completion saved", "Still checking completion") now stands in `#status-dock`, under the other lasting notices. While it shows, the short message goes to the top of the
+    screen, as in Focus. So no message covers another. It is still shown on My Day only, and follows the reader's text size.
+  - The cards are held back once for each start of the app, 3 s at most, by a timer in household-my-day.js (it was a CSS animation that started again on every return to My Day).
+  - An add form left open until the next day follows today: "A new day has started. This task will be added to today, <date>." If the screen could not say it before Add was pressed, that press only says
+    it and the next one adds. A date the owner chose stays; once it is past, the form says so and goes to today. The typed text is kept. The older "+ Add" form does the same.
+  - A tick without internet no longer moves the rows below. In the card the line under the name becomes "Check again" and is the button; a finished row says "Done <date>". The menu and Undo are equally wide, so
+    a name wraps the same before and after a tick, also at 200 % text and for names of three lines or more (this ends the second known limit of the first entry).
+  - Nits: Escape closes the add form while nothing is typed; with typed text it stays open, so one key never throws text away. On a PC the four tools stand on one row.
+not taken: at 200 % text on 320 x 640 the Add button is under the bottom bar until you scroll.
+for the later merge with TASK-120 (task-120-full-storage, dc6e98b), keep all of these:
+  1. `#pc-completion-notice` inside `#status-dock`, after the three existing lines (planning-continuity-ui.js `noticeHost()`).
+  2. Both rules that send `.toast` to the top: `body:has(#time-ack-status.is-room…)` in style.css and `body:has(#view-today.active):has(#status-dock .pc-completion-toast)` in planning-continuity.css.
+  3. TASK-120's dock rules (60vh, touches for scrolling). This branch also sets 60vh while the completion message shows; the two agree.
+  Checked here with TASK-120's CSS and a made-up room message: all three are readable together at 390 and 1280 px. At 320 x 640 with 200 % text they need 32 px more than the dock has, so the dock scrolls there.
+  Run "messages: …" in tests/my-day-morning.spec.js again after the merge, with the real room message.
+release token: unchanged (20261225-task116 never shipped).
+files: planning-continuity-ui.js, planning-continuity.css, household-my-day.js, household-my-day.css, www/ copies, tests/my-day-morning.spec.js, ci.yml (count, pins), REVIEW.md (the reviewer's section, unchanged),
+  CODEMAP.md, SMOKETEST.md, TASKS.md.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-116, plain words for a refused tick · 2026-12-25 (built by Claude)
+base: 1d6f153. Answers the should-fix of the approved recheck (REVIEW.md, 7559f22). Words only; what is saved or refused does not change.
+  - Offline, a tick says "Not saved. You are offline. Tick it again when you are connected." (was "Not saved · SOURCE_UNAVAILABLE"). The same words on My Day and in the closed tools.
+  - The other refusals have plain words too (`refusalText()` in planning-continuity-ui.js). The code is only in `data-reason` on the message, for support.
+  - Undo without internet said "Undo refused · task changed", which was not true. Now: "Not undone. You are offline. Press Undo again when you are connected." A real change still says the old words.
+  - Just after a time zone change today itself can be over. The add form then no longer promises that the next press adds.
+  - SMOKETEST.md 12a: the airplane line is right now, with its own line for a connection that drops while saving. New: docs/RELEASE_20261225d_MORNING.md.
+release token: unchanged (never shipped).
+files: planning-continuity-ui.js, www/ copy, tests/my-day-morning.spec.js, tests/task-completion.spec.js (one expectation: the new words and the code in data-reason), ci.yml (count, pins), records.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
 ## TASK-118 · 2026-12-25 · Settings says truthfully what the partner can see (built by Claude)
 base: d22adf7 (app files as on main 5288b29). Branch task-118-true-sharing. Nothing merged or deployed.
 changed:
@@ -8399,3 +8451,8 @@ changed tests: tests/settings-sync.spec.js, full device: the online case demande
   settings-sync.test.js, the emptied list: the harness says which versions are known; two checks more. entry-validation.test.js: three names for its stand-in browser. Nothing weakened.
 files: storage.js, index.html, www/ copies, the three test files, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, the release page.
 token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,568 wider (1,561 + 7).
+
+## Privacy release merged with live 6ae42cb (TASK-116, the morning in My Day) · 2026-12-25 (Claude)
+A normal merge of origin/main after the fixes above (last own commit afffd44). Conflicts: version tokens in index.html, the token test, count and pins in ci.yml, and this log, REVIEW.md and TEST_REPORT.md, where both sides are kept, those of main first.
+token: one new token for everything, `20261225-morning-privacy`. `20261225-task116` was shipped and `20261225-privacy` was published on the candidate branch, so both are retired. partner-view.css keeps the common token (TASK-118).
+count: 905 mandatory, 1,621 wider (1,502 + 53 of TASK-116 + 66 of this release). Pins recomputed, www/ written from the merged files. No code of either side was changed.

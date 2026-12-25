@@ -204,6 +204,14 @@
 .pc-backlog-footer { min-height:36px; padding:6px 16px; border-top:1px solid var(--border); font-size:10px; }
 .pc-completion-toast { position:fixed; z-index:1200; bottom:84px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 32px); box-sizing:border-box; min-height:46px; border:1px solid var(--border2); border-radius:9px; padding:0 6px 0 13px; background:var(--bg3); color:var(--text); font-size:12px; box-shadow:0 6px 22px color-mix(in srgb, var(--bg) 60%, transparent); }
 .pc-completion-toast button { min-width:44px; min-height:44px; border:0; background:none; color:var(--deep); font:inherit; cursor:pointer; }
+/* TASK-116: with the other lasting messages in #status-dock none covers another. While it shows, the short message goes to the top, as in Focus. */
+#pc-completion-notice:empty,body:not(:has(#view-today.active)) #pc-completion-notice { display:none; }
+#pc-completion-notice { flex-shrink:0; }
+#status-dock .pc-completion-toast { position:static; flex-wrap:wrap; gap:0 12px; justify-content:flex-end; transform:none; width:max-content; max-width:100%; margin:0 auto; font-size:.8125rem; line-height:1.4; overflow-wrap:anywhere; pointer-events:auto; }
+#status-dock .pc-completion-toast span { flex:1 1 6rem; min-width:0; padding-block:6px; }
+#status-dock .pc-completion-toast button { flex:none; }
+#status-dock:has(.pc-completion-toast) { max-height:60vh!important; }
+body:has(#view-today.active):has(#status-dock .pc-completion-toast) .toast { top:calc(var(--safe-top) + 8px); bottom:auto; font-size:.8125rem; overflow-wrap:anywhere; }
 .pc-completion-retry { display:block; min-height:44px; border:0; background:none; color:var(--deep); font:inherit; font-size:11px; cursor:pointer; text-align:left; }
 .pc-completion-warning { display:block; color:var(--muted); font-size:10px; line-height:1.5; }
 .pc-complete-target input:focus-visible,.pc-complete-title:focus-visible,.pc-complete-more:focus-visible,.pc-completion-popover :focus-visible,.pc-completion-backlog :focus-visible { outline:2px solid var(--deep); outline-offset:2px; }
@@ -220,3 +228,44 @@
 .pc-completed-undo { flex:0 0 auto; min-width:44px; min-height:44px; padding:0 10px; border:0; border-radius:6px; background:none; color:var(--deep); font:inherit; font-size:12px; cursor:pointer; }
 .pc-completed-undo[disabled] { color:var(--muted); cursor:default; }
 .pc-completed-compact .pc-stale-trigger { color:var(--muted); }
+
+/* TASK-116 (#view-today: above the px sizes in daily-command-center.css): the Unfinished rows in the My Day card, and the add form in the My priorities card. rem sizes (DESIGN.md). */
+#view-today #household-yesterday .pc-yesterday-head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+#view-today #household-yesterday h2 { font-size:1rem; margin:0; min-width:0; overflow-wrap:anywhere; }
+#view-today #household-yesterday .household-note { font-size:.8125rem; margin:4px 0 8px; }
+.pc-yesterday-count { flex:none; font:600 .8125rem/1.4 var(--ui); color:var(--muted); font-variant-numeric:tabular-nums; }
+#view-today #household-yesterday .pc-row { box-sizing:border-box; gap:0 10px; min-height:64px; padding:6px 0; border-top:1px solid var(--border2); }
+#view-today #household-yesterday :is(.pc-completed-row,.pc-checking-row,[aria-busy]) { padding:0; min-height:64px; box-sizing:border-box; }
+#view-today #household-yesterday .pc-complete-target input { width:44px; height:44px; border-radius:50%; border-color:var(--border3); background:var(--bg2); }
+#view-today #household-yesterday .pc-complete-copy { flex:1 1 6.5rem; }
+#view-today #household-yesterday .pc-complete-title { font-size:.9375rem; font-weight:600; line-height:1.4; }
+#view-today #household-yesterday .pc-complete-task { display:block; overflow:visible; }
+/* The room of the line that comes with a tick is there before it, so a tick moves no row, also with large text. */
+#view-today #household-yesterday .pc-complete-date:empty { display:none; }
+#view-today #household-yesterday .pc-complete-title:has(.pc-complete-date:empty) { padding-block:calc(.57rem + 4px); }
+#view-today #household-yesterday .pc-checking-row .pc-complete-date { color:var(--deep); }
+#view-today #household-yesterday :is(.pc-complete-date,.pc-completion-warning,.pc-completion-retry) { font-size:.8125rem; font-weight:400; line-height:1.4; }
+#view-today #household-yesterday :is(.pc-row,.pc-stale-feedback) .btn { flex:none; font-size:.875rem; padding-inline:8px; margin-left:auto; }
+.pc-row-end { display:flex; align-items:center; margin-left:auto; }
+#view-today #household-yesterday .pc-completed-mark { width:44px; height:44px; min-height:0; line-height:1; box-sizing:border-box; border:1px solid var(--learning); border-radius:50%; color:var(--learning); font-size:1.125rem; }
+#view-today #household-yesterday .pc-completed-undo { font-size:.875rem; }
+/* The menu and the Undo that takes its place are equally wide, so the name wraps the same before and after a tick. */
+#view-today #household-yesterday .pc-row > :is(.pc-complete-more,.pc-completed-undo) { flex:none; box-sizing:border-box; width:max(44px,2.75rem); padding-inline:0; margin-left:auto; }
+#view-today #household-yesterday .pc-row:not(:has(.pc-row-end)) .pc-complete-copy { flex-basis:5rem; }
+#view-today #household-yesterday .pc-notice { font-size:.8125rem; }
+#view-today #household-yesterday .pc-icon { min-height:44px; min-width:44px; font-size:.8125rem; }
+#view-today #household-yesterday .btn.pc-yesterday-older { font-size:.875rem; padding-inline:0; white-space:normal; text-align:left; }
+#view-today #household-add-form .pc-item-form,#view-today #household-add-form .pc-form { margin:0; padding:12px 0 0; border:0; border-top:1px solid var(--border2); border-radius:0; scroll-margin:88px 0 calc(96px + var(--safe-bottom)); }
+#view-today #household-add-form .pc-head { margin:0; }
+#view-today #household-add-form .pc-head h3 { font-size:1rem; }
+#view-today #household-add-form :is(label,legend,.pc-hint,.pc-error) { font-size:.8125rem; }
+#view-today #household-add-form :is(input,select,textarea) { font-size:1rem; min-height:44px; min-width:0; }
+#view-today #household-add-form .pc-icon { min-height:44px; min-width:44px; font-size:.875rem; }
+#view-today #household-add-form :is(input,select,textarea,fieldset,.pc-form-row,.pc-form-row>label,.pc-more-fields>*) { min-width:0; max-width:100%; box-sizing:border-box; }
+#view-today #household-add-form :is(legend,.pc-hint,label) { overflow-wrap:anywhere; }
+.pc-more-fields > summary { min-height:44px; display:flex; align-items:center; gap:6px; cursor:pointer; font:600 .8125rem/1.5 var(--ui); color:var(--muted); }
+.pc-more-fields > summary::after { content:'⌄'; }
+.pc-more-fields[open] > summary::after { content:'⌃'; }
+.pc-more-fields[open] { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.command-late { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; grid-column:1/-1; min-width:0; font:.8125rem/1.45 var(--ui); color:var(--muted); }
+#view-today #household-add-form .btn { font-size:.875rem; }

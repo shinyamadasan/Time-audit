@@ -133,6 +133,9 @@ env:
   # Review fixes of the combined tabs: 1468 -> 1476 (5 in tests/tabs-look.spec.js, 3 in tests/week-names.spec.js).
   # The same with TASK-107: 1489 + 8 = 1497 (playwright --list).
   # TASK-115: 1497 -> 1502 (5 more cases in tests/my-day-daily-workflow.spec.js; playwright --list).
+  # TASK-116: 1502 -> 1529 (27 cases in the new tests/my-day-morning.spec.js; playwright --list).
+  # TASK-116 review fixes: 1529 -> 1551 (22 more cases in tests/my-day-morning.spec.js; playwright --list).
+  # TASK-116 offline words: 1551 -> 1555 (4 more cases in tests/my-day-morning.spec.js; playwright --list).
   # TASK-118: 1497 -> 1506 (9 cases in the new tests/partner-sharing-text.spec.js; playwright --list).
   # TASK-118 review round 2: 1506 -> 1512 (6 more cases in tests/partner-sharing-text.spec.js; playwright --list).
   # TASK-115 with TASK-118: 1502 + 15 = 1517 (playwright --list).
@@ -143,7 +146,8 @@ env:
   # The same with the card and message cases: 1545 -> 1548 (3 more in tests/settings-sync.spec.js; playwright --list).
   # Privacy release, fixes after the review: 1548 -> 1561 (13 more in tests/settings-sync.spec.js; playwright --list).
   # The same, after the recheck: 1561 -> 1568 (7 more in tests/settings-sync.spec.js; playwright --list).
-  WIDER_COUNT: 1568
+  # Privacy release with TASK-116: 1502 + 53 + 66 = 1621 (playwright --list).
+  WIDER_COUNT: 1621
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -288,6 +292,10 @@ env:
   # The same review fixes with TASK-107: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-streak. Was web 3b7ab9c6..., bundle 97264899... at e5b8378. Rules unchanged.
   # TASK-115 (2ee0f69): accounting-command.js, calendar-plan-sync.js, household-my-day.js, index.html, root and www/, token 20261225-task115 (also on accounting-command.js).
   # Was web 07ccff49..., bundle 42f4c843... at 5288b29. Rules unchanged.
+  # TASK-116 (5ad8e40): planning-continuity-ui.js/.css, household-my-day.js/.css, daily-command-center.js, index.html (tokens), root and www/, token 20261225-task116.
+  # Was web eac18af9..., bundle fb39772b... at 2ee0f69. Rules unchanged.
+  # TASK-116 review fixes (bcbd1dd): planning-continuity-ui.js/.css, household-my-day.js/.css, root and www/; token unchanged (never shipped). Was web c29b683f..., bundle d4e5767c... at 5ad8e40. Rules unchanged.
+  # TASK-116 offline words (17bf43c): planning-continuity-ui.js, root and www/; token unchanged (never shipped). Was web 674e8dc0..., bundle 77a0f711... at bcbd1dd. Rules unchanged.
   # TASK-118 (8bdf5c2): index.html, household-my-day.js, partner-view.css (+ ?v= 20261225-task118 on the last two), root and www/. Was web 07ccff49..., bundle 42f4c843... Rules unchanged.
   # TASK-118 review round 2 (8c08155): index.html, root and www/; token unchanged (never shipped). Was web 6712ebfd..., bundle f653ee30... Rules unchanged.
   # TASK-123 (9f6ed06): storage.js, index.html (+ ?v= 20261225-settings-sync on the governed group), root and www/. Was web 07ccff49..., bundle 42f4c843... (D:/t/pins.mjs). Rules unchanged.
@@ -295,8 +303,9 @@ env:
   # Privacy release, TASK-118 and 123 on 50cf576 (89fe2b7): token 20261225-privacy. Was web eac18af9..., bundle fb39772b... at 50cf576. Rules unchanged.
   # Fixes after the review of the privacy release (d197172): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 8c0e527f..., bundle fb63a9d7... at 1a4d2bf. Rules unchanged.
   # Fixes after the recheck (b8a58f9): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 631430d8..., bundle ecb63318... at 2678410. Rules unchanged.
-  RELEASE_WEB_TREE: 77d7390596b1d2c135e7b0d5ed9b2454357274f607851c879dd0b404284dd8fb
-  RELEASE_BUNDLE_TREE: 78abdd0de976156d1305d68e300ea1394ba41c0b608a393c35826c32dc46bb1a
+  # Privacy release with TASK-116: recomputed on the merged tree (D:/t/pins.mjs), token 20261225-morning-privacy. Was web d7608861..., bundle 5b23c81b... at 6ae42cb (live). Rules unchanged.
+  RELEASE_WEB_TREE: 6df2e69998930378fc30ba7bdd84a66f5d9a4ecd56577b8f1219ad947f384394
+  RELEASE_BUNDLE_TREE: 4cfb0d887f5fb79d62847c991fd957a18e3d6d72ffe0c1cd542ecd8ed6a6bb31
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

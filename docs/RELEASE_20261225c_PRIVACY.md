@@ -1,6 +1,6 @@
 # Privacy release, December 25, 2026 (TASK-118 and TASK-123)
 
-Status: candidate on `release/20261225c-privacy`, built on the live version 50cf576. Not live yet. Your logged time, timer and plans are not touched.
+Status: candidate on `release/20261225c-privacy`, built on the live version 6ae42cb (the morning in My Day). Not live yet. Your logged time, timer and plans are not touched.
 
 ## What changes
 - **Settings now says exactly what your partner can see.** The old text was wrong: with sharing OFF your partner also saw your timeline and more. What is sent does not change; the text is now true.
@@ -26,7 +26,7 @@ Status: candidate on `release/20261225c-privacy`, built on the live version 50cf
 - If a device is full and your sharing choice has not reached the server, it says so. Keep it open and online until Settings says "Saved".
 
 ## How to go back
-Revert the release merge on `main` and push; the website is back in about two minutes. Do not change any data. Tested: the live version opens with all settings, and going forward again works.
+Revert the release merge on `main` and push; the website is back in about two minutes. Do not change any data. Tested with 50cf576, which saves settings with the same code as the live version: it opens with all settings, and going forward again works.
 After going back, the old faults are back too: check the partner tick on every device.
 
 ## Not tested

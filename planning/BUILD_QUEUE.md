@@ -15,19 +15,19 @@
 - detail: scope = CLAUDE.md, AGENTS.md, TASKS.md, planning/BUILD_QUEUE.md, WORKFLOW.md, AI-DEV-OS.md, SYSTEM-OVERVIEW.md, DECISIONS.md. No runtime code, tools/, deploy, push, or Firebase/production change.
 
 ### BQ-116 — My Day in the morning: add a task and tick yesterday's tasks without searching
-- source: owner 2026-12-24 ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal from the UI audit of 2026-12-24, details not yet confirmed by the owner; held for merge approval
+- source: owner 2026-12-24 ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal confirmed by the owner 2026-12-25 03:46 UTC ("yes to all three"); held for merge approval
 - build: → TASK-116
 
 ### BQ-117 — Messages stay long enough to read, and no save passes in silence
-- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal confirmed by the owner 2026-12-25 03:46 UTC ("yes to all three"); held for merge approval
 - build: → TASK-117
 
 ### BQ-118 — Settings says truthfully what your partner can see
-- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
-- build: → TASK-118 (words only; whether OFF should send less is a separate owner decision)
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal confirmed by the owner 2026-12-25 03:46 UTC ("yes to all three"); held for merge approval
+- build: → TASK-118 (words only; OFF sends less in TASK-124)
 
 ### BQ-119 — Log past time, Edit and End of day are easy to read and tap, also with large text
-- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal, details not yet confirmed by the owner; held for merge approval
+- source: same owner message ("continue improvements with chronasense like polishing ui wise and speed wise."); proposal confirmed by the owner 2026-12-25 03:46 UTC ("yes to all three"); held for merge approval
 - build: → TASK-119
 
 ### BQ-109 — The other tabs get the same professional look as Brain Dump
@@ -106,6 +106,14 @@
 ### BQ-123 — Settings always sync, whatever an activity is called (→ TASK-123)
 - source: bug found 2026-12-25 while building TASK-118; bug fixes are allowed in the freeze · priority: P1
 - build: activity names with . # $ / [ ] no longer block the sending of settings, and turning sharing off always takes effect. Held for the owner's merge.
+
+### BQ-124 — Sharing OFF also stops activities, times and priorities (→ TASK-124)
+- source: owner 2026-12-25 03:46 UTC ("yes to all three", question 2) · priority: P1 (privacy) · held for the owner's merge
+- build: → TASK-124, after TASK-118 and TASK-123
+
+### BQ-055P — Plan for the larger storage change (→ TASK-055)
+- source: owner 2026-12-25 03:46 UTC ("yes to all three", question 3): PLANNING ONLY. The owner sees the plan before anything is built.
+- build: → TASK-055, plan refresh only
 
 ### BQ-120 — A full device can lose a Stop, and a new device cannot load a very large history
 - source: TASK-115 measurement 2026-12-24, reproduced the same day, also on main (D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md); a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
