@@ -4359,3 +4359,103 @@ No must-fix. Nothing from either side was lost or added.
 A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators). The full browser suite was not rerun here; that is the CI run. Hosted CI of 5288b29 was not read.
 
 Gate: `approved`, held. It touches sync and what the partner sees. Nothing was pushed, merged or deployed.
+
+## TASK-123 - Settings always reach your other devices and your partner, whatever an activity is called — CHANGES REQUIRED (2026-12-25, head d3248d4)
+Reviewer: a different Claude session than the builder. Base: main 7cea182. Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261225-task123-review/`. Synthetic people, RTDB emulator, real rules. Main was run beside it.
+
+The reported bug is fixed: refused names no longer stop anything, OFF reaches the partner at once, and with right clocks an OFF is never turned back by an updated device. Two things must change first. Both are cases in which today's main does better.
+
+### Must fix
+1. **HIGH, data, worse than main: one press on a preset, a budget or the avatar can put the whole account back to old settings, time zone included** (index.html:13153-13154, 13197, 13267-13268, 15346; storage.js:1226, 1136-1141).
+   These presses now call `pushSettings()`, which gives the device's whole copy the newest save time. The merge then takes all of it, also when this device had not heard the newest settings yet. p-whole.mjs, both trees:
+   - Device B offline. On A the time zone is changed to Tokyo and the goal to 40. On B only the avatar (or a budget) is pressed, then B goes online. Here the account and A go back to Manila and 33. On main they stay Tokyo and 40.
+   - New device, first answer slow, avatar pressed. Here the account gets this browser's time zone (New York), goal 20, sleep 23:00, rate 250 and the default presets; the person's own presets are gone. On main nothing changes.
+   A wrong time zone moves logged days. Known limit 2 does not cover this: it speaks of two devices that both changed a goal or a time, and here one only pressed an avatar.
+   Smallest fix (not tried): tell `pushSettings()` which settings were pressed. If the server's copy is newer than the last one this device had heard, the transaction keeps the server's copy and puts only those on top.
+   Tests: both cases above, for preset, budget and avatar.
+2. **HIGH, privacy: with a wrong device clock an old ON beats a later OFF, also one the server had accepted** (storage.js:1127, 1233-1235; index.html:15561). p-clock.mjs, A's clock 2 hours ahead:
+   - A offline: OFF, then ON again. Later B: OFF, accepted, the partner's list is gone. A comes online: sharing is ON everywhere and the partner has the full list. (Main does this too, even with right clocks.)
+   - B offline still shows ON. A: OFF, then ON. Later B: OFF, then online. The OFF is dropped, the partner keeps the list, B is told nothing. **On main this OFF holds.**
+   4,000 random histories per row (q-fuzz.mjs): right clocks 0 wrong. Clocks off by up to 1 hour: 292 of the 2,055 that ended with a press on OFF end ON, 63 of them after the server had accepted the OFF. Off by up to 2 years: 334 of 1,974.
+   It needs a wrong clock, a device that was offline, and the switch pressed twice there, so it is rare. But Decision 82 says ON holds "only if it was certainly chosen after the last OFF", and that is not so.
+   Smallest fix: stamp the choice with server time (`Date.now()` plus Firebase's `.info/serverTimeOffset`, last value kept on the device). Simulated with 2 s left-over error: 1 and 0 wrong instead of 292 and 334, and ON can still always be set. The save time could use the same clock.
+
+### Should fix
+3. **The rule that protects the partner's list has no test** (storage.js:2241, 1587). Without the line that waits for the server, a device that comes back from offline sends the full list after an OFF, 3 of 3 (p-gate-removed.txt); with it, 0 of 3. The code is right, but
+   settings-sync.spec.js still passes when the line is removed, because it calls `publishPublicStats()`, which does not send that record. Let the offline device change something the partner sees. The same for the publish after "live". The mutants below show six more lines without a test.
+4. **"Add back" can be gone before it is read** (storage.js:1255-1266). Any other message within the 30 seconds replaces it, and a hidden tab shows it to nobody. The block is then nowhere: not on the device, not on the server, not offered again (p-once.txt, 2).
+   The brief says no template is lost silently. Keep the blocks in this account's storage until "Add back" or a dismissal.
+5. **A refused day template is sent in a loop**: 225 writes in 12 seconds (p-traffic.txt), because every refusal wakes the settings listener, which calls `syncSettings()` again (storage.js:1290). Main has the same (238), and the rules refuse this only in unusual cases. But point 6 of Decision 82 says
+   30 s, then less often. While `_settingsRetry` waits, line 1290 should not send. A refused goal is right: 1 write.
+6. **Known limit 1 says too little about old versions** (DECISIONS.md, 82). It says an old version "can turn sharing OFF but not ON". Seen (p-old.txt, 2): OFF accepted, updated devices closed, then a device on main with a later save starts: the server says ON and the partner has the full list,
+   until an updated device opens. New code cannot prevent that; the record and the owner's release note must say it.
+
+### Nits
+- storage.js:1257: a block without a start time reads "No time undefined". Many blocks make a tall message (16 blocks: 300 px high at 390 px); name three and "and 13 more". Plainer: "Missing from your newest schedule: Choir 19:00."
+- storage.js:1067: with equal save times, a held-up device whose only difference is the time zone neither sends nor takes it (p-rule.txt, C1). It settles with the next change of any setting. Write it down as a limit.
+- storage.js:1120: an old version that turned ON and then OFF, offline, keeps the older time of the earlier OFF, so an ON in between wins (p-rule.txt, B1). Very rare.
+- Older than this task (the first two run on main as well, the last two by reading): two tabs, OFF pressed offline in one which is then closed, the other tab saves: the OFF is lost (p-switch.txt, p-tabs-main.txt). A silent loss of connection with a publish under way: the partner gets the list back for about 20 ms (p-misc.txt).
+  Deleting the last day template on a device that has not heard the server brings it back (p-rule.txt, E1). A direct change of account stops with a page error in `startSync` (`deviceRef`, storage.js:1589).
+
+### Is it wider than needed?
+| Part | Verdict |
+|---|---|
+| Names as text, one merge rule, transaction, own rule for sharing, wait for the server, partner's copy apart from the settings write, message and retry | Needed for the acceptance points |
+| Equal save times, joining presets, budgets and hidden suggestions once (`_joined`) | Needed for "first sync after the update" |
+| Presets, budgets and avatar sent at once | Fits "every settings change", but was not part of the bug, and causes must-fix 1. Either fix 1 or take it out; taking it out is the smaller change |
+| "Add back" | Needed only for "no template is lost silently"; as built it does not guarantee that (4) |
+
+### Tried, and right
+- **Orders** (clocks right): OFF and ON on 2 to 4 devices, offline, app closed after the press, reload: the last OFF always holds, the devices always agree, ON can always be set. An OFF pressed offline and an app that was closed: sent at the next start, and the partner never gets the list in between.
+- **Accounts**: change of account in the same moment as a send, after an offline send, and with "Add back" open: the other account's settings on the server are the same byte for byte, and the first account's change waits on the device. Sign-out while a retry waits: nothing is sent, and the change arrives when that person is back.
+- **Names**: refused characters, empty, 900 characters, other scripts, control characters, `__proto__`, `constructor`: the builder's cases pass. 5,000 refused names of 900 characters: 4.6 million characters, 145 ms. Damaged or odd values in the text field do no harm.
+- **Traffic**: idle 0 writes, 60 new colours with 10 redraws 0, one budget 1, one template 3 (main 1).
+- **Once**: a removed preset or budget does not come back after a restart; the mark is stored at the first start.
+- **Rollback to 7cea182**: opens with all settings, colours and presets; changes made there arrive after the next update. As before, main cannot send with such a name.
+- **Untouched**: entries, timer, time record, rules, functions and the extension. The assistant's refresh reads the stored choice, checked by the builder's four cases, which pass here.
+- **Message** at 390 and 320 px: readable, button inside and pressable; it adds each block once, and only the named ones. It does not grow with 200% text set on the page, as with all messages of the app; real phone text sizes were not tried.
+- **Records**: web, bundle and rules pins recomputed, equal. 1,512 = 1,497 + 15. www/ copies equal. One token, the old one retired. scripts/ci-known-failures.json unchanged. No test weakened: the two changed smoke cases check more than before.
+
+### Tests
+- npm test: 3,180 tests, 3,179 passed, 1 skipped, 0 failed. Lint 0 errors; www, shared and rules checks pass.
+- settings-sync 15 of 15. partner-plan-after-midnight, partner-plan-empty-day, partner-view 38 of 38. planning-numbers and smoke 72 of 98; partner-view-mobile-navigation, pairing, shared accountability and account isolation 35 of 53. All 44 failures are on the known-failures list.
+  Nine of them are the account-isolation cases for settings, so these say nothing about this change; the account probes above do.
+- household-my-day 21 of 21 (Meal Prep emulators). A first run stopped at case 17 (household-my-day.spec.js:498): the test read two countdowns on either side of a second, 04:58 and 04:59.
+- Hosted CI 51738255450: 16 of 16 on d3248d4, read from GitHub.
+- My mutants (mutants-0.txt, mutants-1.txt), 14 faults, each run against settings-sync.test.js and the matching browser cases, not the whole suite:
+  6 caught: full device stops the rest; refusal not announced; no retry; held up for ever; budget not sent; an old OFF counted as time 0.
+  **8 not caught:** ON sent without waiting for the server; no publish after "live"; choice time and save time that ignore what was heard; the account check inside the transaction; a cancelled send not repeated; a template save that moves the settings time; "Add back" without looking for the same block.
+  The first two do harm (point 3; the second read, not run). The two times matter for must-fix 2 and belong in its tests. For the account check I could not produce a fault without it (p-guard.mjs); the others were not taken further.
+
+### Merge with task-118-true-sharing 786d157, trial only (`git merge-tree`)
+Conflicts: ci.yml, CHANGELOG.md, DECISIONS.md, TEST_REPORT.md, index.html, www/index.html. In index.html three places: two are tokens, one is `setPartnerDailyTaskSharing`. **Neither side may be taken whole.** After `settings._savedAt = Date.now();` it must read:
+```js
+  _partnerSeesChanged = currentUser?.uid;
+  try {
+    persist();
+  } finally { // TASK-123: also when this device could not save it, the choice reaches the partner and the server
+    try {
+      pushSettings();
+      if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
+    } finally { renderPartnerSettings(); } // TASK-118: the text shows what the server has
+  }
+  globalThis.HouseholdMyDay?.refresh();
+```
+The line `settings._partnerShareChoice = ...` above it stays. In tests/partner-sharing-text.spec.js the case at line 283 ("this device cannot save the change") needs **three** changes, not one, because the choice now does reach the server:
+- line 293: expect `Saved. This list is up to date.`; line 294: `linesFor(true)`;
+- line 298, offline: expect an empty note instead of `CHECKING`, with the lines of `linesFor(true)`, because a remembered ON stays.
+
+Tried in a scratch copy (merge/): both specs together 29 of 30; the last one ("the card listens only while it is on the screen") timed out under load and passes alone. Then take a new token, recompute the pins, set the count to both sides' new cases, copy index.html to www/, and run both specs again.
+If must-fix 2 changes `sharingChoiceTime()`, nothing here changes.
+
+### For the owner, before a release
+- After the update sharing is OFF if any device says OFF, also if ON was the later wish. The switch turns it on again.
+- An OFF pressed before the update counts only once that device has been opened with the new version. Until then the partner may still get the full list.
+- **Update every device, the Android app too.** A device on the old version can still turn the list on again after an OFF (point 6).
+- At the first start the device that saved last decides the time zone, goals and reminder times. Check the time zone in Settings on each device.
+- The partner code bug ("ABC.12" fails without a message) is confirmed by reading (index.html:15651) and not part of this task.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the real assistant server, a really full device (only a failing save), more than two devices in the browser (four only in the simulation). The fix for must-fix 1 was not tried.
+
+Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here: set TASK-123 back to `status: codex`, or to its builder. Nothing was merged or deployed.
