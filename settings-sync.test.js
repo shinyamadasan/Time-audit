@@ -14,7 +14,7 @@ ${part('const NAMED_SETTINGS', '/** Compares with the server')}
 ${part("/** The server's time, or null", 'function syncTemplates(')}
 /** A press of the switch at \`at\` (this device's clock). offset: the server's time minus that clock, null: never heard. */
 const press = (copy, on, at, offset, live) => { settings = copy; clock = at; _serverTimeOffset = offset; _planningSync = { heard: new Set(live ? ['live'] : []) }; return newSharingChoice(on); };
-({ press, arrived: arrivedSharingChoice, fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText, emptied: at => { _templatesEmptied = at; } })`);
+({ press, arrived: arrivedSharingChoice, fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText, emptied: (at, upTo, ...also) => { _templatesEmptied = at; _templatesKnown = { upTo, also: new Set(also) }; } })`);
 
 const plain = value => JSON.parse(JSON.stringify(value));
 /** What the database keeps: no empty objects, no nulls, sorted keys. It refuses what the Firebase SDK refuses. */
@@ -122,13 +122,16 @@ test('day templates: the newest list; blocks that only the other had are reporte
 test('the last block, deleted here, stays deleted in every merge until a newer list comes; an empty list that nobody made here never wins', () => {
   const list = [{ id: 'a', activity: 'Gym', days: [1] }], empty = { templates: [], _templatesSavedAt: 9, _savedAt: 1 }, server = { templates: list, _templatesSavedAt: 2, _savedAt: 5 };
   try {
-    M.emptied(9);
+    M.emptied(9, 0, 2);
     const gone = merge(empty, server);
     assert.deepEqual([gone.settings.templates, gone.settings._templatesSavedAt, gone.sendTemplates], [[], 9, true]);
     assert.equal(merge(empty, { ...server, _templatesSavedAt: 10 }).settings.templates.length, 1); // changed elsewhere after it
-    M.emptied(8); // another list, or another account
+    assert.equal(merge(empty, { ...server, _templatesSavedAt: 5 }).settings.templates.length, 1); // never seen here, from a device whose clock is behind
+    M.emptied(9, 5); // this device started with the list of 5, before the server was heard
+    assert.equal(merge(empty, server).settings.templates.length, 0);
+    M.emptied(8, 0, 2); // another list, or another account
     assert.equal(merge(empty, server).settings.templates.length, 1);
-  } finally { M.emptied(null); }
+  } finally { M.emptied(null, 0); }
 });
 
 test('two saves with the same time: the one that comes last goes on top, for a whole copy and for settings on their own; then it is quiet', () => {

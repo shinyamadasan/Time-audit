@@ -8383,3 +8383,18 @@ S4: tests for the four lines. Nits: "Another device turned sharing on." without 
 changed tests: the text of the message in one case; the harness of settings-sync.test.js has `dropSharingNotice` in place of `keepSettingsNotice`. Nothing weakened.
 files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js, settings-sync.test.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, the release page.
 token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,561 wider (1,548 + 13).
+
+## Privacy release, fixes after the recheck of 2678410 · 2026-12-25 (built by Claude, the builder)
+base: 2678410 with the recheck d97c304 (CHANGES REQUIRED). Its section in REVIEW.md is unchanged. Decision 82: points 3 and 7, known limits 13 and 14 are new.
+point 1, a full device that is online: no message that sharing "may stay on/off" when the server has the choice. The message is shown only while the choice is really not there, and it leaves the screen, with the
+  sentence in the card, when the choice arrives (`sharingChoiceSaved()`, called for the server's copy). It is not shown to another account.
+point 2, the only day template came back after a change of account: the list and its time are read one after the other, and an old list could come with the time of the new, empty one. With equal times the empty list holds.
+point 3, a new block of a device whose clock is behind was deleted:
+  - `templatesChanged()` (storage.js) is called in all five places that change the list. The change gets a time later than the version it replaces, so the clocks do not decide between a list and a change made to it.
+  - The mark of an emptied list ends when the server has it. Until then it wins only against versions this device had or heard, not against a list it has never seen.
+  Also better than live, from the same rule: a block deleted or edited on a device whose clock is behind the last change holds. Live undid it.
+point 4: the release page. Also two other sentences that promised too much: sharing OFF stays OFF "once the server has it, if all your devices use this version", and what a full device says.
+changed tests: tests/settings-sync.spec.js, full device: the online case demanded the wrong message; it now demands none, in both directions, and the message when the write is refused. The offline cases demand more.
+  settings-sync.test.js, the emptied list: the harness says which versions are known; two checks more. entry-validation.test.js: two names for its stand-in browser. Nothing weakened.
+files: storage.js, index.html, www/ copies, the three test files, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, the release page.
+token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,566 wider (1,561 + 5).

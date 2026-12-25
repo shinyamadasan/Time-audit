@@ -825,31 +825,117 @@ test('two devices save at the same time, because the account’s time is ahead: 
   } finally { await a.close(); await b.close(); await c.close(); }
 });
 
-for (const [net, choice] of [['offline', false], ['offline', true], ['online', false]]) {
+for (const [net, choice] of [['offline', false], ['offline', true]]) {
   test(`this device is full, ${net}: it says that turning sharing ${choice ? 'ON' : 'OFF'} is not saved, and what to do`, async ({browser}) => {
     const shared = {partnerShareDailyTasks: !choice, _savedAt: T};
     await seed(shared);
     const a = await open(browser, {stored: shared});
     try {
       await a.page.evaluate(() => { showView('settings'); renderSettings(); });
-      if (net === 'offline') await a.offline();
+      await a.offline();
       await a.page.evaluate(choice => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key.startsWith('ta3-')) throw new DOMException('full', 'QuotaExceededError'); real.call(this, key, value); }; // (Firebase needs a few bytes of its own to connect)
         window.__room = () => { Storage.prototype.setItem = real; }; window.addEventListener('error', event => event.preventDefault());
         setTimeout(() => setPartnerDailyTaskSharing(choice)); }, choice);
       const text = `This device is full. It could not save that you turned sharing ${choice ? 'on, so sharing may stay off' : 'off, so sharing may stay on'}. Keep the app open and online until Settings says “Saved”.`;
       const note = () => a.get(() => document.getElementById('partner-sees-note').textContent);
       await expect.poll(() => shown(a)).toContain(text);
-      if (net === 'offline') { // the card says it for as long as it is so, whatever other message comes
-        await a.page.waitForTimeout(2000);
-        expect(await note()).toContain('This device is full and could not save your choice. Keep the app open and online. ');
-        expect(await note()).not.toContain('Saved');
-        await a.online();
-      }
+      await a.page.waitForTimeout(2000); // the card says it for as long as it is so, whatever other message comes
+      expect(await note()).toContain('This device is full and could not save your choice. Keep the app open and online. ');
+      expect(await note()).not.toContain('Saved');
+      await a.page.evaluate(text => showActionToast(text, [], undefined, 30000), 'Something else'); await share(a, choice).catch(() => {}); // pressed again
+      await expect.poll(() => shown(a)).toContain(text);
+      await a.online();
       await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(choice); // it is sent all the same
       await expect.poll(note).toBe('Saved. This list is up to date.');
+      expect(await shown(a)).not.toContain('This device is full'); // the message goes when the server has the choice
       await a.page.evaluate(() => { __room(); document.getElementById('toast').classList.remove('show'); });
       await share(a, !choice); await a.page.waitForTimeout(1800);
       expect(await shown(a)).toBe(''); // there is room again: nothing to say
     } finally { await a.close(); }
   });
 }
+
+for (const choice of [false, true]) {
+  test(`this device is full, online: turning sharing ${choice ? 'ON' : 'OFF'} reaches the server, so nothing says that it may not hold; when it is refused, it is said`, async ({browser}) => {
+    const shared = {partnerShareDailyTasks: !choice, _savedAt: T};
+    await seed(shared);
+    const a = await open(browser, {stored: shared});
+    try {
+      await a.page.evaluate(() => { showView('settings'); renderSettings(); window.__said = []; const toast = document.getElementById('toast');
+        new MutationObserver(() => __said.push(toast.textContent)).observe(toast, {childList: true, subtree: true});
+        const real = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key.startsWith('ta3-')) throw new DOMException('full', 'QuotaExceededError'); real.call(this, key, value); }; window.__room = () => { Storage.prototype.setItem = real; };
+        window.addEventListener('error', event => event.preventDefault()); });
+      const press = on => a.page.evaluate(on => { setTimeout(() => setPartnerDailyTaskSharing(on)); }, on), said = async () => (await a.get(() => __said)).filter(text => text.includes('This device is full. It could not save'));
+      await press(choice);
+      await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(choice);
+      await expect.poll(() => a.get(() => document.getElementById('partner-sees-note').textContent)).toBe('Saved. This list is up to date.');
+      await a.page.waitForTimeout(2500);
+      expect(await said()).toEqual([]);
+      await rules(r => { r.rooms.$roomId.settings['.write'] = false; });
+      await press(!choice);
+      await expect.poll(async () => (await said()).length).toBeGreaterThan(0);
+      expect(await a.get(() => document.getElementById('partner-sees-note').textContent)).toContain('This device is full and could not save your choice.');
+      expect(await shown(a)).toContain('This device is full. It could not save');
+      await a.page.evaluate(uid => { __room(); return __householdTest.auth.switchTo(uid); }, ME); // it is not about the next account
+      expect(await shown(a)).not.toContain('This device is full. It could not save');
+    } finally { await rules(); await a.close(); }
+  });
+}
+
+// ── The day templates do not go by the clocks of the devices ──
+const addBlock = (device, id) => device.page.evaluate(id => { settings.templates.push({id, activity: `Block ${id}`, energy: 'deep', days: [1], startTime: '08:00', endTime: '08:30', enabled: true}); templatesChanged(); persistTemplatesAfterPaint(); }, id);
+const twoCopies = async (list, at = T) => { await seed({_savedAt: at, _templatesSavedAt: at, templates: list}); await env.rtdb.seed(`${ROOM}/templates`, list); await env.rtdb.seed(`${ROOM}/templatesSavedAt`, at); return {_savedAt: at, _templatesSavedAt: at, templates: list}; };
+const ONE = [template('t1', 'Gym', {startTime: '08:00'})], left = async (...devices) => [...(await everywhere(devices[0])).slice(0, 3), ...await Promise.all(devices.slice(1).map(async device => blocks(await device.get(() => settings.templates))))];
+
+test('the only block, deleted offline; the connection returns while another account is signed in: it stays deleted, also after a restart', async ({browser}) => {
+  const a = await open(browser, {stored: await twoCopies(ONE)});
+  try {
+    await a.offline(); await form(a, 41); await a.page.evaluate(() => removeTemplate(0)); await settled(a);
+    await a.page.evaluate(uid => __householdTest.auth.switchTo(uid), ME);
+    await a.online(); await a.page.waitForTimeout(1500);
+    await a.page.evaluate(uid => __householdTest.auth.switchTo(uid), HER);
+    await expect.poll(() => everywhere(a)).toEqual([[], [], [], 41]);
+    await a.page.waitForTimeout(1500);
+    expect(await everywhere(a)).toEqual([[], [], [], 41]);
+    await a.page.reload(); await a.ready(); await a.page.waitForTimeout(500);
+    expect(await everywhere(a)).toEqual([[], [], [], 41]);
+  } finally { await a.close(); }
+});
+
+test('the only block is deleted, and a device whose clock is behind adds a new one after that: the new block stays on all of them', async ({browser}) => {
+  for (const skew of [-20_000, -3_600_000]) await test.step(`${skew / 1000} s`, async () => {
+    const stored = await twoCopies(ONE), a = await open(browser, {stored}), b = await open(browser, {stored, skew});
+    try {
+      await a.page.evaluate(() => removeTemplate(0));
+      await expect.poll(() => left(a, b)).toEqual([[], [], [], []]);
+      await addBlock(b, 'new');
+      await expect.poll(() => left(a, b)).toEqual(Array(4).fill(['new 08:00']));
+      await a.page.waitForTimeout(800);
+      expect(await left(a, b)).toEqual(Array(4).fill(['new 08:00']));
+    } finally { await a.close(); await b.close(); }
+  });
+});
+
+test('the only block, deleted offline with a settings change that waits; a list this device never saw comes from a device whose clock is behind: it is kept', async ({browser}) => {
+  const stored = await twoCopies(ONE), a = await open(browser, {stored}), b = await open(browser, {stored, skew: -3_600_000});
+  try {
+    await a.offline(); await form(a, 41); await a.page.evaluate(() => removeTemplate(0)); await settled(a);
+    await addBlock(b, 'new'); await expect.poll(async () => blocks((await server()).templates)).toEqual(['t1 08:00', 'new 08:00']);
+    await a.online();
+    await expect.poll(() => left(a, b)).toEqual(Array(4).fill(['t1 08:00', 'new 08:00'])); // in doubt nothing is lost
+    await a.page.waitForTimeout(800);
+    expect(await left(a, b)).toEqual(Array(4).fill(['t1 08:00', 'new 08:00']));
+  } finally { await a.close(); await b.close(); }
+});
+
+test('a change on a device whose clock is behind the list it changes holds: delete and edit, while a settings write waits', async ({browser}) => {
+  for (const [what, change, want] of [['delete', () => removeTemplate(0), []], ['edit', () => { editTemplate(0); document.getElementById('tpl-start').value = '05:00'; addTemplate(); }, ['t1 05:00']]]) await test.step(what, async () => {
+    const stored = await twoCopies(ONE, Date.now()), a = await open(browser, {stored, skew: -120_000}), b = await open(browser, {stored});
+    try {
+      await a.offline(); await form(a, 41); await a.page.evaluate(change); await settled(a); await a.online();
+      await expect.poll(() => left(a, b)).toEqual(Array(4).fill(want));
+      await a.page.waitForTimeout(800);
+      expect(await left(a, b)).toEqual(Array(4).fill(want));
+    } finally { await a.close(); await b.close(); }
+  });
+});

@@ -5,7 +5,7 @@ Status: candidate on `release/20261225c-privacy`, built on the live version 50cf
 ## What changes
 - **Settings now says exactly what your partner can see.** The old text was wrong: with sharing OFF your partner also saw your timeline and more. What is sent does not change; the text is now true.
   It says "Saved" only when the server has your choice.
-- **On the website, sharing OFF now stays OFF.** Before, a name such as "Email / admin" could stop all your settings from being sent, and another device could turn sharing ON again without telling you.
+- **Once the server has your sharing OFF, it stays OFF, if all your devices use this version.** Before, a name such as "Email / admin" could stop all your settings from being sent, and another device could turn sharing ON again without telling you.
 - **Settings changed on the website reach your other devices again**, whatever an activity is called. If something could not be sent, the website says so and tries again by itself.
 - All of this is for the website. **The Android app does not have it yet** (see below).
 
@@ -22,8 +22,8 @@ Status: candidate on `release/20261225c-privacy`, built on the live version 50cf
 - Goals, reminders and other settings come from the device that changed them last. Check your time zone and goals once.
 - A removed preset or budget may come back once. Remove it again.
 - "Missing from your newest schedule: ..." names blocks that only one device had. Press "Add back" or "Dismiss".
-- ON pressed without internet may not hold, if another device had turned it OFF. The website tells you.
-- If a device is full, it says that it could not save your sharing choice. Keep it open and online until Settings says "Saved".
+- ON pressed without internet may not hold, if another device had turned it OFF. The website usually tells you. Look at the tick.
+- If a device is full and your sharing choice has not reached the server, it says so. Keep it open and online until Settings says "Saved".
 
 ## How to go back
 Revert the release merge on `main` and push; the website is back in about two minutes. Do not change any data. Tested: the live version opens with all settings, and going forward again works.

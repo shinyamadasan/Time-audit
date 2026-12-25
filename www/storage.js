@@ -416,6 +416,7 @@ function bindAccountLocalState(room) {
   _settingsHeard = Number(settings._savedAt || 0);
   clearTimeout(_settingsRetry); _settingsRetry = null; _settingsRetryMs = 30000; _settingsSending = null; // those were for the account before
   ensureTemplateSyncStamp();
+  _templatesKnown = { upTo: templateSyncStamp(settings), also: new Set() };
   // Dedicated timezone key wins over everything (Firebase can't overwrite it)
   const savedTz = read('ta3-tz');
   if (savedTz) {
@@ -1072,7 +1073,14 @@ let _settingsHeard = 0;      // the newest save time this device has seen for th
 let _settingsRetry = null;   // set while a refused send waits for its next turn
 let _settingsRetryMs = 30000;
 let _settingsSending = null; // the settings writes under way
-let _templatesEmptied = null; // the time of the list whose last block was deleted here: such an empty list is a choice, not a missing copy
+let _templatesEmptied = null; // the time of a list whose last block was deleted here, until the server has it: a choice, not a missing copy
+let _templatesKnown = { upTo: 0, also: new Set() }; // the versions of the list (their times) that this device had or heard; upTo: before the server is heard, all up to the stored one
+const templatesKnown = stamp => stamp <= _templatesKnown.upTo || _templatesKnown.also.has(stamp);
+/** Call after every change to the day templates made here. Later than the version it replaces, whatever this device's clock says. */
+function templatesChanged() {
+  settings._templatesSavedAt = Math.max(Date.now(), templateSyncStamp(settings) + 1);
+  if (!settings.templates.length) _templatesEmptied = settings._templatesSavedAt;
+}
 const SHARING_SURE_MS = 60000; // two devices' ideas of the server's time differ by less than this
 let _serverTimeOffset = null;  // the server's time minus this device's clock; the last value is kept on the device
 
@@ -1165,7 +1173,7 @@ function mergeSettings(local, raw) {
 
   const mine = normalizeTemplates(local.templates), theirs = normalizeTemplates(remote.templates);
   const myStamp = templateSyncStamp({ ...local, templates: mine }), theirStamp = templateSyncStamp({ ...remote, templates: theirs });
-  const keepMine = myStamp > theirStamp ? mine.length > 0 || !theirs.length || myStamp === _templatesEmptied : myStamp === theirStamp && mine.length > 0 && (!theirs.length || !remoteNewer);
+  const keepMine = myStamp > theirStamp ? mine.length > 0 || !theirs.length || (myStamp === _templatesEmptied && templatesKnown(theirStamp)) : myStamp === theirStamp && mine.length > 0 && (!theirs.length || !remoteNewer);
   const tookTemplates = !keepMine && (theirStamp > myStamp || (theirs.length > 0 && !mine.length));
   merged.templates = keepMine ? mine : theirs;
   merged._templatesSavedAt = (keepMine ? myStamp : theirStamp) || (merged.templates.length ? Date.now() : 0);
@@ -1311,6 +1319,7 @@ function syncTemplates() {
   ensureTemplateSyncStamp();
   const stamp = templateSyncStamp(settings) || Date.now();
   settings._templatesSavedAt = stamp;
+  _templatesKnown.also.add(stamp);
   // An update of two paths inside `settings` during a transaction there makes Firebase (10.12.2) forget the transaction: it never
   // ends, and its value stays in the way of every later one. So this waits for it.
   if (_settingsSending) return _settingsSending.then(() => (ownedRoomRef() === ref ? syncTemplates() : false));
@@ -1321,7 +1330,7 @@ function syncTemplates() {
     'templates': settings.templates,
     'templatesSavedAt': stamp
   })))
-    .then(() => true)
+    .then(() => { if (_templatesEmptied === stamp) _templatesEmptied = null; return true; }) // from now on another device's list counts again
     .catch(err => settingsNotSent(ref, err));
 }
 
@@ -1379,7 +1388,7 @@ function showSettingsNotice(kept = settingsNotice(), wait = 3000) { // after the
     say(`Missing from your newest schedule: ${names.join(', ')}${more ? ` and ${more} more` : ''}.`, [answer('Add back', { blocks: null }, () => {
       const have = normalizeTemplates(settings.templates);
       settings.templates = [...have, ...kept.blocks.filter(block => !have.some(own => String(own.id) === String(block.id)))];
-      settings._templatesSavedAt = Math.max(Date.now(), Number(settings._templatesSavedAt || 0) + 1);
+      templatesChanged();
       persist();
       syncTemplates();
       renderSettings();
@@ -1392,8 +1401,12 @@ function applyRemoteTemplates(remoteTemplates, remoteStamp = 0) {
   if (!incoming.length) return false;
   const localTemplates = normalizeTemplates(settings.templates);
   const localStamp = templateSyncStamp({ ...settings, templates: localTemplates });
-  const incomingStamp = Number(remoteStamp || 0);
-  if ((localTemplates.length || localStamp === _templatesEmptied) && localStamp > incomingStamp) return false;
+  const incomingStamp = Number(remoteStamp || 0), known = templatesKnown(incomingStamp);
+  _templatesKnown.also.add(incomingStamp);
+  if (localTemplates.length && localStamp > incomingStamp) return false;
+  if (!localTemplates.length && localStamp === _templatesEmptied && known) return false;
+  // The time is read after the list: an old list can come with the time of the empty one that replaced it.
+  if (!localTemplates.length && localStamp && localStamp === incomingStamp) return false;
   settings.templates = incoming;
   settings._templatesSavedAt = incomingStamp || Number(settings._templatesSavedAt || 0) || Date.now();
   setAccountLocal('ta3-settings', JSON.stringify(settings));
@@ -1404,6 +1417,7 @@ function applyRemoteSettings(remoteSettings) {
   if (!remoteSettings) return false;
   const merge = mergeSettings(settings, remoteSettings);
   _settingsHeard = Math.max(_settingsHeard, Number(remoteSettings._savedAt || 0));
+  _templatesKnown.upTo = 0; _templatesKnown.also.add(templateSyncStamp(remoteSettings));
   if (merge.leftOut.length || merge.lost) { // first, so that nothing is lost in between
     const had = settingsNotice().blocks || [], blocks = [...had, ...merge.leftOut.filter(block => !had.some(own => String(own.id) === String(block.id)))];
     showSettingsNotice(keepSettingsNotice({ ...(blocks.length && { blocks }), ...(merge.lost && { sharing: merge.lost }) }));
@@ -1411,6 +1425,7 @@ function applyRemoteSettings(remoteSettings) {
   const choice = arrivedSharingChoice(settings._partnerShareChoice, merge.settings._partnerShareChoice);
   if (merge.changed) settings = merge.settings;
   if (choice) settings._partnerShareChoice = choice;
+  if (choice && !choice.here && typeof sharingChoiceSaved === 'function') sharingChoiceSaved(); // the server has one
   const told = _sharingNotice || settingsNotice().sharing;
   if (told && (told === 'on') === (settings.partnerShareDailyTasks === true)) dropSharingNotice();
   if (merge.changed) {

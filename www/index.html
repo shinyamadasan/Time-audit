@@ -14975,7 +14975,7 @@ function skipTemplateOnDate(templateId, dateKey) {
   if (!tpl || !dateKey) { showToast('Schedule block not found'); return; }
   if (!Array.isArray(tpl.skipDates)) tpl.skipDates = [];
   if (!tpl.skipDates.includes(dateKey)) tpl.skipDates.push(dateKey);
-  settings._templatesSavedAt = Date.now();
+  templatesChanged();
   persist();
   syncTemplates();
   renderDayTemplatePanel();
@@ -15126,7 +15126,7 @@ function updateTemplateFromEntry(templateId, entry) {
   tpl.endTime = tzHHMM(entry.ts);
   tpl.autoLog = true;
   tpl.enabled = tpl.enabled !== false;
-  settings._templatesSavedAt = Date.now();
+  templatesChanged();
   persist();
   syncTemplates();
   renderDayTemplatePanel();
@@ -15284,7 +15284,7 @@ function addTemplate() {
   } else {
     settings.templates.push({ id: Date.now().toString(36), ...candidate, enabled: true });
   }
-  settings._templatesSavedAt = Date.now();
+  templatesChanged();
   // Clear and collapse the form instantly so settings stays focused on the selected day.
   resetTemplateForm();
   hideTemplateForm();
@@ -15325,8 +15325,7 @@ function removeTemplate(i) {
     _editingTplIdx--;
   }
   settings.templates.splice(i, 1);
-  settings._templatesSavedAt = Date.now();
-  if (!settings.templates.length) _templatesEmptied = settings._templatesSavedAt; // so that an older copy does not bring the last one back
+  templatesChanged();
   renderDayTemplatePanel();
   renderTemplateList();
   showToast('Recurring block deleted');
@@ -15568,7 +15567,8 @@ function setPartnerDailyTaskSharing(on) {
   settings._partnerShareChoice = newSharingChoice(on === true); // reads the choice before this one
   settings.partnerShareDailyTasks = on === true;
   settings._savedAt = Date.now();
-  _partnerSeesChanged = { uid: currentUser?.uid, on: on === true };
+  sharingChoiceSaved(); // the message of the press before
+  const press = _partnerSeesChanged = { uid: currentUser?.uid, on: on === true };
   let kept = true;
   try {
     persist();
@@ -15577,13 +15577,26 @@ function setPartnerDailyTaskSharing(on) {
       kept = pushSettings();
       if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
     } finally {
-      _partnerSeesChanged.full = !kept; // the card says so until the server has the choice
+      press.full = !kept; // the card says so until the server has the choice
       renderPartnerSettings(); // TASK-118: the text shows what the server has
       // Also as a message, after the one about the time log that comes with the same press.
-      if (!kept) setTimeout(() => showActionToast(`This device is full. It could not save that you turned sharing ${on === true ? 'on, so sharing may stay off' : 'off, so sharing may stay on'}. Keep the app open and online until Settings says “Saved”.`, [{ label: 'OK' }], undefined, 30000), 1500);
+      if (!kept) setTimeout(() => {
+        if (_partnerSeesChanged !== press || !press.full || press.uid !== currentUser?.uid) return; // sent by now, pressed again, or another account
+        showActionToast(`This device is full. It could not save that you turned sharing ${on === true ? 'on, so sharing may stay off' : 'off, so sharing may stay on'}. Keep the app open and online until Settings says “Saved”.`, [{ label: 'OK' }], undefined, 30000);
+        press.text = _settingsNoticeText = document.querySelector('#toast span');
+      }, 1500);
     }
   }
   globalThis.HouseholdMyDay?.refresh();
+}
+
+/** The server has a sharing choice (this one, or another device's that holds): what the full device said about it is over. */
+function sharingChoiceSaved() {
+  const press = _partnerSeesChanged;
+  if (!press?.full) return;
+  press.full = false;
+  if (press.text && press.text === _settingsNoticeText) hideSettingsNotice();
+  renderPartnerSees();
 }
 
 // ── What the partner can see (TASK-118, DECISIONS #81) ──────────────────────
@@ -15693,7 +15706,6 @@ function renderPartnerSees() {
   const who = name === 'your partner' ? 'Your partner' : name;
   const say = (id, text) => { const node = document.getElementById(id); if (node.textContent !== text) node.textContent = text; };
   say('partner-sees-title', connected ? `What ${name} can see now` : nobody ? 'What your partner will see once you are connected' : 'What your partner can see');
-  if (_partnerSeesChanged?.full && fresh && list === wanted && answer.choice === wanted) _partnerSeesChanged.full = false; // the server has it
   const full = _partnerSeesChanged?.uid === currentUser.uid && _partnerSeesChanged.full;
   say('partner-sees-note', (full ? 'This device is full and could not save your choice. Keep the app open and online. ' : '') + (nobody ? 'Nothing is shared until then.'
     : !connected ? `Checking. If you have a partner, they may still see your day, ${PARTNER_SEES.listInShort}.`

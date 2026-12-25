@@ -2297,7 +2297,7 @@ the partner's update. Such devices drifted apart for weeks: each holds changes, 
    an ON pressed without a connection gets no time and holds only over the OFFs it knew; an OFF pressed without a connection uses it, and gets the time of its arrival once the server has it. Before the first value is known, an OFF is later than any ON.
    A choice made here that does not hold is said, with a button to turn sharing off again, and the message waits in the account's storage until it is answered.
    It goes, from the storage and from the screen, as soon as it is not true any more: the choice changes, here or on another device, or the partner is removed. Without a partner it is not shown.
-   A device that is full and could not keep a choice says so, as a message and in the partner card, until the server has the choice.
+   A device that is full and could not keep a choice says so, as a message and in the partner card, but only while the server does not have it.
 4. **A device with ON does not send the list before it has heard the server** (the settings, and everything changed while it was offline). Before, it sent its old choice to the partner at every start.
 5. **A device that was held up shares what only it had, once.** Held up: it has such a name and has not yet shared its settings with this version. Its extra presets, budgets and hidden suggestions are added to the newest copy.
    Its extra day templates are not, because a deleted block could come back and log time by itself: a message names them, with "Add back" and "Dismiss". They stay in this account's storage
@@ -2310,8 +2310,10 @@ the partner's update. Such devices drifted apart for weeks: each holds changes, 
    - The sleep times of the set-up window go alone (`pushSettings(keys)`, kept in `_pressed` until the server has them): on top of the newest copy, unless that one was saved later than the press. Before, they were sent with the old save time, so other devices ignored them.
    - Presets, budgets and the avatar are kept on the device and sent with its next change of the form, the switch or the sleep times, as before this task. If a newer copy arrives first, that copy holds, as before.
    - Day templates go alone, with their own time. They no longer move the save time of the device's other settings. They wait for a settings write that is under way: an update of two paths inside `settings` during a transaction there
-     makes Firebase (10.12.2) forget the transaction, and the change then stayed on the device without a word. While they wait, the list here holds, also when its last block was deleted: an empty list normally never wins, because it can be
-     a missing copy, but this one was made by hand (`_templatesEmptied`, its time, in memory only).
+     makes Firebase (10.12.2) forget the transaction, and the change then stayed on the device without a word. 
+     Every change made here gets a time later than the version it replaces (`templatesChanged()`), whatever the device's clock says: so a device that heard a list and then changes it always comes after it.
+     An empty list normally never wins, because it can be a missing copy. One whose last block was deleted by hand (`_templatesEmptied`) wins until the server has it, and only against versions this device had or heard (`_templatesKnown`,
+     in memory). A list it has never seen is kept, whatever its time: a block too many can be deleted again, a lost one is lost.
 
 **The first start after the update, for devices that drifted apart.** In any order: sharing is OFF if any of them says OFF; reminder times, goals and the like come from the device that changed them last; presets, budgets and hidden
 suggestions of all are kept; the newest day templates hold and the others are named. `settings-sync.test.js` runs 400 random histories of 2 to 4 devices; all end equal, stop writing, and never turn an OFF into ON.
@@ -2335,7 +2337,10 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 10. The only day template, deleted without a connection, comes back if the app is closed before the deletion was sent. This is the same as before the task.
 11. On a full device, an OFF pressed without a connection is lost if the app is closed before it was sent. The device says so when it is pressed. If not even a few bytes are free, Firebase cannot connect again and nothing is sent, as before the task.
 12. A publish to the partner that was sent, but not answered when the connection broke, is sent again by Firebase: after an OFF the partner can have the list for 11 to 65 ms. Older than this task.
-13. Messages use 12 px and do not grow with larger text, like all messages of the app.
+13. The day templates of two devices changed at the same moment, or while one is offline: without a waiting settings write the last sender wins, as before the task; a block added on the other device can then be lost.
+    A block deleted and another one added on two devices in the same millisecond: one device can keep the list while the other and the server are empty, until the next change.
+14. A lost OFF is not said to a person who had no partner, started the app again and only then links one. The card and the tick show ON.
+15. Messages use 12 px and do not grow with larger text, like all messages of the app.
 
 **Alternatives rejected.**
 - Encoding every key (`%2F`): an old version would show the encoded names as activities and send them back, and names that contain `%` become ambiguous.
