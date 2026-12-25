@@ -6810,3 +6810,15 @@ adapted tests: none in this merge.
 not repeated locally: the full-storage and two-device probes, the renders, and the Brain Dump, plan, Career and Learning specs. They ran on the first merge; the specs also run in CI.
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/
+
+## TASK-123 · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Local runs of the neighbouring browser specs and the trial merges are there too.
+failing first: tests/settings-sync.spec.js on the old code, database emulator with the real rules, two devices and a partner: 11 of 11 failed, for the reasons in the task (red.log).
+after the change: 11 of 11 pass. They cover: such names on both devices; OFF at once at the partner, the server and the other device; the same when the settings are refused, and when this device is full;
+  two drifted devices in both opening orders; a device with the old choice at its start and from offline; old and new version side by side, and that the writing stops.
+settings-sync.test.js: 10 of 10. One case runs 400 random histories of 2 to 4 devices. Eight faults put into storage.js on purpose were each caught (mutations.txt).
+npm test chain: 117 commands, 3,179 tests, 3,178 passed, 0 failed, 1 skipped (as before). The colour case in settings-sync.test.js came after that run and passes.
+Lint 0 errors, www parity, functions/shared and rules checks pass.
+UI quick checks: pass (one message with one button, in the app's existing toast).
+untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task123/

@@ -6205,7 +6205,7 @@ test steps:
   - [ ] Rendered check at 320, 360, 390, 768, 1280 px and 200% text; SMOKETEST.md items for logging and editing
 
 ### TASK-123 - Settings always reach your other devices and your partner, whatever an activity is called
-status: todo
+status: review
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-123 (bug found while building TASK-118, cause read in the live code by the Tech Lead; bug fixes are allowed in the freeze; held for the owner's merge)
 priority: P1 (privacy: turning sharing OFF can fail to be sent)
@@ -6217,16 +6217,20 @@ context:
   - pushSettings() has no catch and nobody is told. In setPartnerDailyTaskSharing the throw also skips publishSharedAccountability, so the partner keeps the full list until a reload.
   - Measured on d22adf7 (TASK-118 evidence): 6 s after OFF the partner still had the full list; after a reload not, but the stored choice was still ON.
 acceptance:
-  - [ ] With names containing each of . # $ / [ ] and control characters, an empty key, a very long name and names in other scripts, every settings change reaches the database and a second device, with the same names there.
-  - [ ] Sharing OFF: the partner's copy loses the full list at once, also when the settings write fails for any other reason. A write that fails is never silent and is sent again later.
-  - [ ] First sync after the update: devices of one account that drifted apart end in a stated, tested way. A choice of sharing OFF is never turned ON by an old copy; no template, preset or deadline is lost silently.
-  - [ ] Old and new app versions side by side: neither breaks the other, no loop of writes, colours stay the same for the same name.
-  - [ ] Same check for every other write that uses a free text as a key (search all update/set calls); list what was found.
+  - [x] With names containing each of . # $ / [ ] and control characters, an empty key, a very long name and names in other scripts, every settings change reaches the database and a second device, with the same names there.
+  - [x] Sharing OFF: the partner's copy loses the full list at once, also when the settings write fails for any other reason. A write that fails is never silent and is sent again later.
+  - [x] First sync after the update: devices of one account that drifted apart end in a stated, tested way. A choice of sharing OFF is never turned ON by an old copy; no template, preset or deadline is lost silently.
+  - [x] Old and new app versions side by side: neither breaks the other, no loop of writes, colours stay the same for the same name.
+  - [x] Same check for every other write that uses a free text as a key (search all update/set calls); list what was found.
+result (builder, 2026-12-25; the reviewer decides): Decision 82, CHANGELOG.md, TEST_REPORT.md. Two corrections to the context above, from the code:
+  - The Plan-by deadline is not in the settings. It has its own records (planByDeadlineRevisions), was never blocked by a name, and is not touched.
+  - Other free-text key: only the partner code. connectPartner writes pairs/<code> with what was typed; "ABC.12" throws and nothing is shown. Reported, not changed.
+  For the owner: two devices whose copies from before the update disagree about sharing end with sharing OFF, also when ON was the later wish.
 constraints:
   - No rules or server change, no live data change, no migration job. Entries, timer and the time record are not touched (Hard Rule 9).
   - Gate `approved`: held for the owner's merge (privacy, sync).
 test steps:
-  - [ ] Failing test first on the emulator with real rules: two devices and a partner; npm test; partner, settings, templates and planning-streak specs; pins; hosted CI
+  - [x] Failing test first on the emulator with real rules: two devices and a partner; npm test; partner, settings, templates and planning-streak specs; pins; hosted CI (result: CI.txt in the evidence folder)
 
 ### TASK-120 - A full device never loses a press, and a new device loads a large history
 status: todo

@@ -115,6 +115,13 @@ test('removing the last budget arrives; nothing on the server, or only templates
   assert.deepEqual([null, {}, { templates: [], _templatesSavedAt: 1, _savedAt: 1 }, { deepGoal: 1 }].map(M.missing), [true, true, true, false]);
 });
 
+test('colours: the names of both copies stay, in both directions, and the newest copy decides about the same name', () => {
+  const older = { _savedAt: 5, activityColors: { Reading: '#1', 'Email / admin': '#2', Both: '#3' } }, newer = { _savedAt: 9, activityColors: { Cooking: '#4', Both: '#5' } };
+  const all = { Reading: '#1', 'Email / admin': '#2', Cooking: '#4', Both: '#5' };
+  assert.deepEqual(merge(older, wire(newer)).settings.activityColors, all);
+  assert.deepEqual(merge(newer, wire(older)).settings.activityColors, all);
+});
+
 test('any number of drifted devices, in any order and with changes in between, end the same and stop writing', () => {
   let seed = 20261225;
   const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };

@@ -8248,3 +8248,22 @@ code: the change of 2850683 to index.html, storage.js, tabs.css and their www/ c
 token: 20261224-tabs-streak stays for the whole group (never shipped). The tabs version ships first with 20261224-tabs-weeks, which is on the retired list.
 statuses: as on each side; TASK-112 and TASK-113 are `done`, from main.
 count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deployed.
+
+## TASK-123 · 2026-12-25 · Settings are always sent, whatever an activity is called (built by Claude)
+base: a5236ab. Decision 82 has the rules, the first start after the update, and the limits.
+cause: activity names are keys in two settings maps. Firebase refuses . # $ / [ ] in keys, so one name such as "Email / admin" stopped every settings change of the account, unseen.
+  A default preset, "Email / Slack", has such a name, so ordinary use was enough.
+code:
+  - storage.js: names Firebase refuses travel as one text (settings/_otherNames); all others stay as they were. One merge rule for what arrives and what is sent, inside a transaction.
+    Sharing has its own rule: ON holds only if it was certainly chosen after the last OFF. A send that fails shows "Sync failed, saved locally" and is repeated after 30 s, then less often, up to every
+    10 minutes, and at every connection. Sync now no longer says that all is well when something was not sent.
+  - storage.js, partner: the update does not wait for the settings or for this device's storage. A device with sharing ON sends the list only after it has heard the server.
+    Before, every start sent its old choice, so a device that had missed the OFF gave the list back for a moment.
+  - storage.js, templates: saving a day template no longer moves the server's settings time without sending the settings. Blocks that only a held-up device had are named once, with "Add back".
+  - index.html: budgets, presets, the avatar and the energy of a preset are sent when they are changed. Before, they waited for another settings change. An activity named "__proto__" gets a colour.
+changed tests: smoke.spec.js, "sync now uploads local": its stand-in database got a transaction, and one check more. entry-validation.test.js loads two more functions. Nothing weakened.
+found, not changed: the partner code is also typed text used as a key. "ABC.12" in Connect throws, and nothing is shown. All other keys are made ids, dates, week names or encoded.
+  Plan-by deadline: a failed send is silent, and is repeated at the next connection. It is not part of the settings.
+files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js and settings-sync.test.js (new), fixtures/settings-sync-before-task123.js.txt (new, the old functions word for word),
+  tests/smoke.spec.js, entry-validation.test.js, personal-day-boundary-web-runtime.test.js, package.json, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, TASKS.md.
+token: 20261225-settings-sync; 20261224-tabs-streak is on the retired list. Rules unchanged. Count: 905 mandatory, 1,508 wider (1,497 + 11).
