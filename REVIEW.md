@@ -4492,3 +4492,52 @@ A real phone, the Android app, a screen reader, other browsers, real accounts, t
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task116-review/ (pictures, probes.spec.js, logs/).
 Gate once the must-fix is in: `approved`, held for the owner. Nothing was merged or deployed.
+
+## TASK-116, My Day in the morning, round 2 — APPROVED (2026-12-25, head 1d6f153, round 1 18c5fa9, live 50cf576)
+
+Independent recheck by Claude (not the builder), in the rendered app. Made-up data and local emulators only. No app code changed.
+
+The must-fix and the four should-fixes are done. Records and numbers are the same as on live. One should-fix is left: it is old behaviour, but the new smoke test describes it wrongly.
+
+### Must-fix
+None.
+
+### Should-fix
+1. **In real airplane mode a tick says "Not saved · SOURCE_UNAVAILABLE", not "Check again".** `planning-continuity-ui.js:728`, from `task-completion-sync.js` `complete()`.
+   When the phone knows it is offline, the tick is refused at once. "Check again" comes only when the request was sent and no answer came. Nothing is lost: the box is open again and no record is written.
+   - Live 50cf576 says the same words, but there they came from the closed tools. This task puts them in plain sight on My Day.
+   - `SMOKETEST.md` 12a ("Airplane mode, tick one → "Check again" …") cannot pass as written. The new tests only break the request; none sets the browser offline.
+   - Repro: 390 px, `context.setOffline(true)`, tick "Buy groceries". Picture: round2/airplane-new.png.
+   - Fix: plain words, for example "Not saved: you are offline. Tick it again when you are connected.", a test with `setOffline`, and the smoke line. Do it before the owner walks through the smoke test.
+
+### Nits
+- "Still checking" does not go by itself when the connection is back. It goes 8 seconds after a press on "Check again" or "Check status" is answered. Same logic as live. Those two buttons do the same thing under two names.
+- 320 x 640: with "Saving…" and "Still checking" both at the bottom, most of the Add button is behind them (button 410 to 454, messages from 423). It scrolls free, and Enter adds. With one of the two messages it is free.
+- After a time zone change with the plan still in the old zone, the day can count as over. The form then says "press Add again", and that is refused again. Live refuses it too; only the promise is new (`planning-continuity-ui.js:435`).
+- Log past time opened over a lasting message: the message lies over part of three category tiles. Each can still be tapped. Better than live, where it covers more of them.
+- On other tabs at 320 px a short message overlaps the top 8 px of the bottom bar. The same on live.
+
+### The eight points
+1. Messages: at 320, 390 and 1280 px, and 320 and 390 px with 200% text, online and offline. Plain, with Undo, with two actions, two in a row, and with the saving and offline notices also shown: no two messages meet, none leaves the screen.
+   At 1280 px, 200% text was checked by the builder's test only, which passes here. Undo stays 48 x 44 px and can be pressed. Focus, learning Focus, the row menu and the full Unfinished list are good.
+   With the lasting offline message, every control of My Day (34, and 71 with the tools open) can be scrolled free at 320, 390 and 1280 px and at 320 px with 200% text. By Tab, 30 stops at each size: none was behind it.
+2. Hold-back: once per start. Plans after 1.5 s show at once; plans that never come show the cards after 3 s with "Loading your plan…" and no "0". Week and back, and another account, hide nothing again. The running timer stays visible (test and mutant).
+3. Safeguards: each of the four was removed in a copy, and exactly its own test failed. Four more mutants (hold on every return, the two midnight rules, the place of the short message) were caught too.
+4. Midnight: typed text, typed time, a chosen date, Today and Tomorrow, the older "+ Add", three presses at once with and without a redraw, and a work day that starts at 18:00 (17:50, 18:05, 00:05). Always one task, on the day the form shows.
+5. Offline tick (request lost): rows do not move. "Check again" is 47 px high or more. It saved one record with one operation. The two changed expectations are right: the first looks for the new words in the card, and the message is still checked for "Still checking".
+6. "Done <date>" is only on the finished row in the card. The Completed list still says "Completed", and its tests pass. Same date, not less clear.
+7. Records: two ticks and an Undo at 08:00 and 13:00, on live and here: stored records and plans equal (random ids and their hash left out). Numbers, streak and percentages are equal once they have settled, about 1 to 1.6 s after a tick on both sides.
+8. Release records: web, bundle and rules pins recomputed and equal. www/ identical. One token, never shipped. No addition to the known-failures list, no weakened test. my-day-morning lists 49 cases (27 + 22 = the step from 1,529 to 1,551).
+
+### Tests
+- npm test: 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped.
+- my-day-morning, planning-continuity (2 files), daily-command-center, unfinished-ux: 146 cases, 143 passed. The 3 failures are in daily-command-center, are on the known list, and fail the same way alone here and alone on 50cf576.
+- my-day (5 files), partner-plan (2), planning-numbers, task-completion, focus-my-day-controls, learning-my-day-focus, calendar-day-extended, tabs-look, accounting-status-passthrough: 282 of 282.
+- household-my-day with the Meal Prep emulators: 21 of 21. A first start was refused because another run held the port.
+- ESLint on the changed files: clean. Hosted CI 51788866482, 16 of 16: taken from the coordinator, not checked here.
+
+### Not verified
+A real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, the merges with TASK-118 and TASK-120 after this round.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261225-task116-review/round2/ (probes, pictures, logs/).
+Gate: `approved`, held for the owner, because it touches plan and completion screens. Nothing was merged to main or deployed.
