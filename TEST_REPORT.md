@@ -6866,3 +6866,32 @@ SMOKETEST.md: page load, timer, log, day navigation, day bar, side panels and Fo
 untested: a real phone, the Android app, other browsers, real accounts, live Firebase, tests/household-my-day.spec.js (needs the Meal Prep emulators). "Phone" is a desktop Chromium with
   a slowed processor and network.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task115/
+
+## TASK-116 · 2026-12-25 · My Day in the morning (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Run 51762788830 on an earlier commit (f62f150) had one failure outside the known list, which was real; see
+  "faults found".
+local, on the final app code (5ad8e40): npm test chain 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. tests/my-day-morning.spec.js 27 cases. tests/household-my-day.spec.js with the Meal Prep
+  emulators: 21 of 21. ESLint: no message for the three changed scripts. www parity passes. Counts: 905 mandatory, 1,529 wider; the known-failures list is unchanged.
+local, on an earlier state of this branch: 34 spec files that touch My Day, 666 cases, 648 passed, 18 failed. 16 are on the known-failures list. One was a real change of a tested rule (below). One, "rendered before/after
+  phone and desktop hierarchy", lost its page on a computer at 100 % and passes alone.
+fails first: the first 23 cases of tests/my-day-morning.spec.js were run on fae0a7f and all failed there.
+per acceptance point:
+  - Add: 2 taps plus typing, with an empty day and with 3 priorities; whole form above the bottom bar at 320 x 640, 360 x 740, 390 x 844; second task straight after; refused, offline and background redraw keep the text.
+  - Yesterday: all open tasks have a tick, the count equals the shared list, Undo, keyboard, offline and retry, other account, one task, none. At 320 and 390 a tick moves no other row.
+  - Same as Unfinished: at 08:00 and at 13:00 the saved record, the streak and the percentages are equal (ids are random and are left out). At 08:00 the tick counts for yesterday, at 13:00 it does not.
+  - Past day: the timeline is there at once, no disabled button, tick and Undo work, today gets its tools back.
+  - Reachability: the list is in the case "every tool is still reachable".
+  - Sizes: new and moved parts at 320, 360, 390, 768, 1280 px and at 200 % text (320, 390): at least 44 px, at least 12 px, nothing cut or outside, no sideways scroll. Contrast measured on the pictures' pages: none below 4.5:1.
+layout shift while loading, before -> after (made-up data, linked partner, 2 loads each): phone, first load 0.37-0.48 -> 0.23; phone, reopen 0.23-0.52 -> 0.23; 1280 px 0.11-0.28 -> 0.10-0.11.
+speed, fae0a7f against this branch, made-up data of size m6, PC, 4 alternating runs, median (range), computer 13 to 76 % busy:
+  Reopen, usable 1,841 (1,642-2,215) -> 1,791 (1,546-1,993) ms; longest freeze 897 (811-1,140) -> 912 (742-961) ms. Mark a task done, result 348 (257-461) -> 273 (232-341) ms. No slower; no gain claimed.
+faults found in this build and fixed, each with a test:
+  - The cards that are held back while loading stayed hidden for the full 3 seconds on every reopen (usable 3.7 s instead of 2.0 s). Found by the speed comparison.
+  - After those 3 seconds they were also reachable with Tab behind the open Focus screen. Found by CI (focus-my-day-controls.spec.js) and seen here too. After the fix 11 of 12 repeats passed; one ran out of its
+    60 seconds in a page load on a busy computer.
+  - After a refused edit the type kept the new choice instead of the saved one (planning-continuity.spec.js).
+adapted tests: my-day-daily-workflow.spec.js (2 cases) and household-my-day.spec.js (1 case) look for "Add to today" in the new card; personal-day-boundary-web-runtime.test.js (new token, the old one retired).
+  No case was dropped or skipped.
+SMOKETEST.md: the new section 12a is covered by the specs; not walked through by hand.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, the slowed-phone speed profile.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (OWNER-before-after-phone.png, before-*.png, after-*.png, speed/, CI*.txt)
