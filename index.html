@@ -1092,25 +1092,25 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
     </div>
   </div>
 
-  <div class="settings-section">
+  <div class="settings-section partner-settings">
     <div class="settings-title">Accountability Partner</div>
-    <div id="partner-signin-prompt" style="display:none;font-size:12px;color:var(--muted);padding:4px 0">Sign in to connect an accountability partner.</div>
+    <div id="partner-signin-prompt" style="display:none">Sign in to connect an accountability partner.</div>
     <div id="partner-settings-body">
       <!-- No partner yet -->
       <div id="partner-no-pair">
         <div style="margin-bottom:14px">
           <div class="setting-label" style="margin-bottom:6px">Your pair code</div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <div id="my-pair-code" style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--deep);letter-spacing:0.12em;flex:1">—</div>
+          <div class="partner-row">
+            <div id="my-pair-code" style="font-family:var(--mono);font-size:1.125rem;font-weight:700;color:var(--deep);letter-spacing:0.12em;flex:1">—</div>
             <button class="btn sm ghost" onclick="generateMyPairCode()">Generate</button>
             <button class="btn sm ghost" id="copy-pair-code-btn" onclick="copyPairCode()" style="display:none">Copy</button>
           </div>
         </div>
         <div>
           <div class="setting-label" style="margin-bottom:6px">Enter your partner's code</div>
-          <div style="display:flex;gap:8px">
-            <input id="partner-code-input" type="text" placeholder="ABC123" maxlength="6"
-              style="flex:1;font-family:var(--mono);font-size:14px;text-transform:uppercase;background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:8px 10px;border-radius:8px;outline:none;letter-spacing:0.1em">
+          <div class="partner-row">
+            <input id="partner-code-input" type="text" placeholder="ABC123" maxlength="6" aria-label="Your partner's code"
+              style="flex:1 1 8em;min-width:0;min-height:44px;font-family:var(--mono);font-size:1rem;text-transform:uppercase;background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:8px 10px;border-radius:8px;outline:none;letter-spacing:0.1em">
             <button class="btn sm" onclick="connectPartner()">Connect</button>
           </div>
         </div>
@@ -1121,10 +1121,10 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
       </div>
       <!-- Partner connected -->
       <div id="partner-connected" style="display:none">
-        <div style="display:flex;align-items:center;gap:12px;padding:10px 0 12px;border-bottom:1px solid var(--border);margin-bottom:12px">
-          <div style="width:36px;height:36px;border-radius:50%;background:var(--deep-dim);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">👤</div>
+        <div class="partner-row partner-row-who">
+          <div aria-hidden="true" style="width:36px;height:36px;border-radius:50%;background:var(--deep-dim);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">👤</div>
           <div class="flex-min">
-            <div id="partner-settings-name" style="font-size:14px;font-weight:600"></div>
+            <div id="partner-settings-name"></div>
             <div class="hint">Accountability partner · active</div>
           </div>
           <button class="btn sm danger" onclick="removePair()">Remove</button>
@@ -15680,15 +15680,15 @@ function renderPartnerSettings() {
   } else if (claim) {
     show(noPair, false); show(connected, false); show(pending, true);
     document.getElementById('partner-pending-body').innerHTML =
-      `<div style="font-size:13px;line-height:1.5;margin-bottom:10px">Someone entered your pair code and is waiting to connect. Only accept if you know this is your partner. What they will see is listed below.</div>
-       <div style="display:flex;gap:8px">
+      `<div class="partner-ask">Someone entered your pair code and is waiting to connect. Only accept if you know this is your partner. What they will see is listed below.</div>
+       <div class="partner-row">
          <button class="btn sm" onclick="acceptPairClaim()">Accept</button>
          <button class="btn sm ghost" onclick="rejectPairClaim()">Reject</button>
        </div>`;
   } else if (awaiting) {
     show(noPair, false); show(connected, false); show(pending, true);
     document.getElementById('partner-pending-body').innerHTML =
-      `<div style="font-size:13px;line-height:1.5;margin-bottom:10px">Request sent. Waiting for your partner to approve the connection.</div>
+      `<div class="partner-ask">Request sent. Waiting for your partner to approve the connection.</div>
        <button class="btn sm ghost" onclick="cancelPairRequest()">Cancel request</button>`;
   } else {
     show(noPair, true); show(pending, false); show(connected, false);

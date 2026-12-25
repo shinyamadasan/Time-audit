@@ -73,12 +73,22 @@
 
 /* ── Settings › Accountability Partner: the tick and what the partner can see (TASK-118) ──
  * Sizes in rem (DESIGN.md). The quiet colour is tabs.css's --tb-quiet, which exists only inside the five tabs. */
+.partner-settings{--ps-quiet:color-mix(in srgb,var(--text) 66%,var(--bg));font-family:var(--ui)}
+.partner-settings .settings-title,.partner-settings .hint,#partner-signin-prompt{font-size:.8125rem;color:var(--ps-quiet)}
+.partner-settings .setting-label{font-size:.9375rem}
+.partner-settings .btn{min-height:44px;font-size:.8125rem;font-family:var(--ui)}
+.partner-settings .btn.ghost{color:var(--ps-quiet)}
+.partner-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.partner-row-who{gap:12px;padding:10px 0 12px;margin-bottom:12px;border-bottom:1px solid var(--border)}
+.partner-row-who .flex-min{flex:1 1 7rem}
+#partner-settings-name{font-size:.9375rem;font-weight:600;overflow-wrap:anywhere}
+.partner-ask{margin-bottom:10px;font-size:.9375rem;line-height:1.45}
 .partner-share-daily{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 0;cursor:pointer;
   font:600 .9375rem/1.4 var(--ui);color:var(--text)}
 .partner-share-daily input{flex:none;width:22px;height:22px;accent-color:var(--deep);cursor:pointer}
 .partner-share-daily input:focus-visible{outline:2px solid var(--deep);outline-offset:3px}
 .partner-share-daily span{min-width:0;overflow-wrap:anywhere}
-.partner-sees{--ps-quiet:color-mix(in srgb,var(--text) 66%,var(--bg));margin-top:12px;font:400 .9375rem/1.45 var(--ui);color:var(--text);overflow-wrap:anywhere}
+.partner-sees{margin-top:12px;font:400 .9375rem/1.45 var(--ui);color:var(--text);overflow-wrap:anywhere}
 .partner-sees h3{font:600 1rem/1.35 var(--ui)}
 .partner-sees-note{margin-top:4px;font-size:.8125rem;color:var(--ps-quiet)}
 .partner-sees-note:empty{display:none}

@@ -353,24 +353,27 @@ test('readable and usable: every width, 200% text, contrast, keyboard and names'
     await expect(page.getByRole('checkbox', {name: 'Share my full task list and planning numbers', exact: true})).toHaveAccessibleDescription('Saved. This list is up to date.');
     await expect(page.getByRole('region', {name: `What ${longName} can see now`}).getByRole('list')).toBeVisible();
     await expect(card.getByRole('status')).toHaveText('Saved. This list is up to date.');
-    for (const width of [320, 360, 390, 1280]) for (const text of [100, 200]) {
-      await page.setViewportSize({width, height: 844});
-      await page.evaluate(text => { document.documentElement.style.fontSize = `${text}%`; }, text);
-      const found = await section.evaluate(el => {
-        const box = el.getBoundingClientRect(), parts = [...el.querySelectorAll('.partner-share-daily, .partner-share-daily *, .partner-sees, .partner-sees *')].filter(node => node.getClientRects().length);
-        const rgb = value => { const c = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); c.fillStyle = value; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-        const light = value => { const [r, g, b] = rgb(value).map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
-        const back = light(getComputedStyle(el).backgroundColor);
-        return {out: parts.filter(node => { const r = node.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1 || r.right > innerWidth || node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline'; }).map(node => node.className || node.tagName),
-          small: Math.min(...parts.filter(node => node.tagName !== 'INPUT').map(node => parseFloat(getComputedStyle(node).fontSize))),
-          contrast: Math.min(...parts.filter(node => node.tagName !== 'INPUT').map(node => (light(getComputedStyle(node).color) + .05) / (back + .05))),
-          row: el.querySelector('.partner-share-daily').getBoundingClientRect().height};
-      });
-      expect(found.out, `${width} px, ${text}%`).toEqual([]);
-      expect(found.small, `${width} px, ${text}%`).toBeGreaterThanOrEqual(text === 200 ? 24 : 12);
-      expect(found.contrast).toBeGreaterThanOrEqual(4.5);
-      expect(found.row).toBeGreaterThanOrEqual(44);
-      await shot(section, `settings-on-${width}${text === 200 ? '-text200' : ''}`);
+    for (const state of ['on', 'claim', 'no-partner']) {
+      if (state !== 'on') await page.evaluate(state => { localStorage.removeItem('ta3-partner-uid'); localStorage.setItem('ta3-pair-code', 'ABC123'); _pendingPairClaim = state === 'claim' ? 'cs-me' : null; renderPartnerSettings(); }, state);
+      for (const width of [320, 360, 390, 1280]) for (const text of [100, 200]) {
+        await page.setViewportSize({width, height: 844});
+        await page.evaluate(text => { document.documentElement.style.fontSize = `${text}%`; }, text);
+        const found = await section.evaluate(el => {
+          const box = el.getBoundingClientRect(), parts = [...el.querySelectorAll('*')].filter(node => node.getClientRects().length && node.getAttribute('aria-hidden') !== 'true');
+          const rgb = value => { const c = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); c.fillStyle = value; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+          const light = value => { const [r, g, b] = rgb(value).map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+          const back = light(getComputedStyle(el).backgroundColor);
+          return {out: parts.filter(node => { const r = node.getBoundingClientRect(); return r.left < box.left - 1 || r.right > box.right + 1 || r.right > innerWidth || node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== 'inline'; }).map(node => node.className || node.tagName),
+            small: Math.min(...parts.filter(node => node.type !== 'checkbox').map(node => parseFloat(getComputedStyle(node).fontSize))),
+            contrast: Math.min(...parts.filter(node => node.type !== 'checkbox').map(node => (light(getComputedStyle(node).color) + .05) / (back + .05))),
+            row: Math.min(...parts.filter(node => node.matches('button, input[type=text], .partner-share-daily')).map(node => node.getBoundingClientRect().height))};
+        });
+        expect(found.out, `${state}, ${width} px, ${text}%`).toEqual([]);
+        expect(found.small, `${state}, ${width} px, ${text}%`).toBeGreaterThanOrEqual(text === 200 ? 24 : 12);
+        expect(found.contrast, state).toBeGreaterThanOrEqual(4.5);
+        expect(found.row, state).toBeGreaterThanOrEqual(44);
+        await shot(section, `settings-${state}-${width}${text === 200 ? '-text200' : ''}`);
+      }
     }
   } finally { await her.context.close(); }
 });
