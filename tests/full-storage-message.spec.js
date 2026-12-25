@@ -182,7 +182,8 @@ async function smallDevice(browser, uid, free, { build = null, archive = 'works'
   return { who, world, page, uid, context };
 }
 for (const [name, build, free, archive] of [['a new device whose history does not fit even once', null, 700_000],
-  ['a device the previous version left stuck, in a browser without IndexedDB', PREVIOUS, 1_150_000, 'missing']]) {
+  ['a device the previous version left stuck, in a browser without IndexedDB', PREVIOUS, 1_150_000, 'missing'],
+  ['a device the previous version left stuck, in a browser whose IndexedDB never answers', PREVIOUS, 1_150_000, 'silent']]) {
   test(`${name}: says that storage is full, how many changes wait and what not to do, also after a reload`, async ({ browser }) => {
     test.setTimeout(150_000);
     const d = await smallDevice(browser, `message_first_${archive || 'new'}`, free, { build, archive }), { page } = d;

@@ -3208,12 +3208,14 @@ const AccountingHistoryArchive = (() => {
   const open = () => opened ||= new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) { reject(Error('indexeddb-unavailable')); return; }
     const request = indexedDB.open(DB, 1);
+    // The account lock is held while this is waited for: a browser that never answers counts as unavailable, until the next try.
+    const limit = setTimeout(() => { reject(Error('indexeddb-open-timeout')); request.onsuccess = () => request.result.close(); }, 5_000);
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore(STORE, { keyPath: 'key' });
       store.createIndex('owner', 'owner');
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || Error('indexeddb-open-failed'));
+    request.onsuccess = () => { clearTimeout(limit); resolve(request.result); };
+    request.onerror = () => { clearTimeout(limit); reject(request.error || Error('indexeddb-open-failed')); };
   }).catch(error => { opened = null; throw error; });
   const done = tx => new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || Error('indexeddb-tx-failed')); });
   async function store(owner, records) {
