@@ -7027,3 +7027,23 @@ seen, not changed: opened again with no connection at all, My Day keeps saying "
 owner pictures, 390 px phone: full device after Stop, the next task running, "Timer was running", after the answer, the notice at the line (round4/owner/).
 SMOKETEST.md: two more lines in 12d, not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, speed on a quiet PC, the tree merged with TASK-116 and the privacy release.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round4/
+
+## TASK-120 round 4, and combined with TASK-116 · 2026-12-25 (tested by Claude, the builder)
+commits: bc58078 is the last own one before the merge, 9e1fa4a the merge of live main 6ae42cb. App code last changed in 0074fcf. Later commits change one test's preparation, counts, pins and records only.
+hosted, four runs. The last one is on the final commit and is in the evidence folder (CI.txt). The three before it were red and each time something was corrected:
+  51817724348 (dfb62b1, before the merge): staged-effects:1793, stale-command:2337, stabilization-nav-focus:161, today-simplification:159. Four faults of round 4 in the app, fixed, tests unchanged.
+  51825615742 (c006a71): accounting-focus-authority-v1:220, two accounts. A fault of bc58078 in the app, fixed, test unchanged.
+  51833493255 (31e11af): one failure outside the list, the new test "an automatic refresh that found no room itself". Its preparation used an older refresh that did fit. It now sends everything first and takes the room away in the same moment.
+local, on the merged tree with the final app code: npm test chain 116 commands, 3,229 tests, 3,228 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+  all full-storage files and my-day-morning 181 of 181; household-my-day with the Meal Prep emulators 21 of 21.
+  120-10, the test that depended on timing: 48 of 48 here, 168 of 168 in all, half with the refresh set by hand, most under load.
+  all accounting files: 855 passed, 8 failed. Six are in the list. stale-command:516 (it loads an older app version) and :782 failed once each with five at a time and passed 6 of 6 each alone and in the hosted run.
+  Focus, My Day, planning, learning, daily, today and time-ack files: 481 passed, 121 failed, 120 in the list. learning-plan-ui:1619 is not: it fails now and then on this PC, 3 of 4 here and 2 of 4 on live 6ae42cb, with the same message, and
+    passes in the hosted runs. Not changed.
+failing first: the tests of 120-11 and 120-12 on 50b6ae1, 48 of 48. Most on what a person sees or can do; a few because they ask for state that did not exist, and one because of the harness. "An automatic refresh that found no room itself" on c006a71.
+going back to the released version, a separate run: see CHANGELOG round 4 and DECISIONS #79, limit 15.
+the card "Not ticked on <weekday>": 10 of 10. A full device, offline, and beside a waiting Stop, at 320 and 390 px, 100% and 200% text. The same cases against live 6ae42cb show the known fault: after an offline Stop the timer card stays.
+looked at: the three messages together, the no-room refusals, and the end of Away, a break and Focus (evidence folder, round5/owner and round5/morning).
+SMOKETEST.md: not walked by hand; section 12d is covered by the browser cases.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, and the tree merged with the privacy release.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round5/
