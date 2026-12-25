@@ -289,9 +289,9 @@ env:
   # TASK-120 round 2 (4a5abca): accounting-command.js, index.html, focus-mode.js, style.css, root and www/; tokens unchanged (never shipped). Was web fd13cae6..., bundle ea534a16... at 0ccd95e. Rules unchanged.
   # TASK-120 with TASK-115 (live, main 50cf576): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-speed-storage. Was web eac18af9..., bundle fb39772b... at 50cf576. Rules unchanged.
   # TASK-120 round 3 (fd6d86a): index.html, focus-mode.js, household-my-day.js/.css, daily-command-center.js, learning-ui.js, root and www/; token unchanged (never shipped). Was web c2c3ca51..., bundle 9a19f982... at dc6e98b. Rules unchanged.
-  # TASK-120 round 4 (7d6a14f): index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, root and www/; token unchanged (never shipped). Was web e8481db9..., bundle ff463d62... at fd6d86a. Rules unchanged.
-  RELEASE_WEB_TREE: d700ff6d33dcae30106a26530f46abd18862650759c4b786ecc61e99338fd918
-  RELEASE_BUNDLE_TREE: a0592a21e1946ff4b022199e04b916cd45dad478cc44fc886a4daee26a87e579
+  # TASK-120 round 4 (faf2556): index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, root and www/; token unchanged (never shipped). Was web e8481db9..., bundle ff463d62... at fd6d86a. Rules unchanged.
+  RELEASE_WEB_TREE: 0a107aa8aae1f71fffa6fda35d32147f72f1858a2c0ac640bccbe7a4e46f0e6d
+  RELEASE_BUNDLE_TREE: a5e0f95527b83da2f1b543e4e291ab4456861b94bfca7db678aaf6dd02eebecb
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

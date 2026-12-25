@@ -187,6 +187,19 @@ for (const how of ['full', 'offline']) for (const phase of ['break', 'next round
   await expect(page.locator('#focus-overlay')).toBeHidden(); expect(await shown(page)).toBe('nothing');
 });
 
+for (const how of ['full', 'offline']) for (const reloads of [false, true]) test(`${how}: Focus that runs out by itself, its break too, asks for what comes next${reloads ? ', also when the app was closed meanwhile' : ''}`, async ({ context }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `runs_out_${how}_${reloads}`), { page } = d, overlay = page.locator('#focus-overlay');
+  await act(page, () => { enterFocusMode({ task: 'Deep reading', workMinutes: 25, autoStart: true }); }); await advance(page, 5); await cut(d, how);
+  if (reloads) { await page.evaluate(() => clearInterval(_focusProducerTicker)); await advance(page, 35); await reload(d); } else await advance(page, 35);
+  await expect.poll(async () => (await waiting(page)).stored.toSorted()).toEqual(['focus-end-break', 'focus-end-work']);
+  await expect(overlay).toContainText('BREAK DONE'); await expect(overlay.getByRole('button', { name: 'Start next session', exact: true })).toBeVisible(); expect(await shown(page)).toBe('nothing');
+  await overlay.getByRole('button', { name: /exit/i }).first().click(); await expect(overlay).toBeHidden(); await expect(toast(page)).not.toContainText("can't end");
+  await advance(page, 5); await reload(d); await expect(overlay).toBeHidden(); await press(page, /^Start: Call the bank/); await advance(page, 10); await press(page, /^Stop$/);
+  await advance(page, 5); await back(d);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Deep reading', 0, 25], ['Call the bank', 45, 55]]);
+});
+
 for (const how of ['full', 'offline']) for (const name of ['Away', 'break', 'Focus', 'session']) test(`${how}: ${name === 'session' ? 'a session' : name} is ended although a log by hand waits`, async ({ context }) => {
   test.setTimeout(120_000);
   const state = STATES[name], d = await device(context, `hand_${how}_${name}`), { page } = d;

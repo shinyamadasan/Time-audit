@@ -4551,6 +4551,7 @@ function accountingOutcome(submitted, onOutcome = null, ends = false) {
     }
     const after = ends && outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) ? shownTimer() : null;
     if (after?.waits) { if (after.ended) showToast(accountingEndedText(after.ended)); return false; } // else the next Start is kept already
+    if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) && shownTimer().ended) return false; // a refresh beside that end: its words stay
     if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied)) { showToast(`Accounting retained: ${outcome.reason || outcome.status}`); return false; }
     return true;
   }).catch(error => {

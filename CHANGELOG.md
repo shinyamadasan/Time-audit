@@ -8376,6 +8376,8 @@ branch: task-120-full-storage, on the review 3d75118. For another independent re
     An end that only the open page holds stays on, and card and message say so.
     Found on the way: leaving Focus within a second after a reload did nothing while its rounds waited; and a press that only the page held was let through a second time when an automatic refresh waited beside it.
     A waiting Start or Stop alone says nothing about Away, a break or Focus: there the confirmed one still counts (the hosted run on dfb62b1 found it, and that a normal end must still ask `timeAckBlocks`).
+    The same run: Focus that ran out by itself while the app was closed offers "Start next session" again, now also while its end waits; and leaving Focus answers "not confirmed" when the reply was lost. A refresh that finds no
+    connection beside a waiting end no longer replaces its words with "Accounting retained".
   120-12 index.html: "Everything you logged here is sent" and "Your time is still saved and sent" only when nothing waits, is held by the page or is listed for review. Else the notice says that some time is kept here for review, when that
     time is on no server, or leaves the sentence out.
   120-10 index.html: the app was at fault, not the order of the test. The extra send added in round 3 can also apply an automatic refresh; the phone usage request then named that refresh as what it follows, not the change before it. What it
