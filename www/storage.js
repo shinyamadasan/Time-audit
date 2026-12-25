@@ -473,6 +473,7 @@ function bindAccountLocalState(room) {
 /** A live account change (sign-in as another account, sign-out): rebind, then recompute
  *  everything on screen that derives from the per-account stores. */
 function rebindAccountLocalState() {
+  hideSettingsNotice(); // it speaks of the account before
   bindAccountLocalState(roomCode || null);
   // The Review modal was filled/rendered from the previous account: it closes and is emptied, so neither
   // a save nor its hidden analysis DOM can carry that account's review, entries or plans into this one.
@@ -1066,11 +1067,12 @@ function ensureTemplateSyncStamp() {
 const NAMED_SETTINGS = ['activityColors', 'learnedEnergy'];
 // Differences in these alone are no reason to send: each device works them out, or they have their own rule below.
 const SETTINGS_NOT_COMPARED = new Set([...NAMED_SETTINGS, 'templates', '_templatesSavedAt', '_savedAt', '_joined', '_otherNames',
-  '_partnerShareChoice', '_pressed', 'intervalMin', 'timezone', 'avatar', '_lastNudgeSent']);
+  '_partnerShareChoice', '_pressed', '_savedId', 'intervalMin', 'timezone', 'avatar', '_lastNudgeSent']);
 let _settingsHeard = 0;      // the newest save time this device has seen for the joined account
 let _settingsRetry = null;   // set while a refused send waits for its next turn
 let _settingsRetryMs = 30000;
 let _settingsSending = null; // the settings writes under way
+let _templatesEmptied = null; // the time of the list whose last block was deleted here: such an empty list is a choice, not a missing copy
 const SHARING_SURE_MS = 60000; // two devices' ideas of the server's time differ by less than this
 let _serverTimeOffset = null;  // the server's time minus this device's clock; the last value is kept on the device
 
@@ -1083,7 +1085,7 @@ function settingsKeyFits(name) {
 /** The settings as they are stored in the database. */
 function settingsToWire(source) {
   const wire = JSON.parse(JSON.stringify(source)), other = []; // JSON: no undefined and no NaN, which Firebase refuses too
-  if (wire._pressed) wire._savedAt = Math.max(Number(wire._savedAt || 0), wire._pressed.at); // the time of this new copy
+  if (wire._pressed?.at > Number(wire._savedAt || 0)) { wire._savedAt = wire._pressed.at; wire._savedId = wire._pressed.id; } // the time of this new copy
   delete wire._joined; delete wire._pressed; delete wire._partnerShareChoice?.here; // these are about this device only
   for (const map of NAMED_SETTINGS) {
     const names = Object.entries(wire[map] || {});
@@ -1134,12 +1136,12 @@ function newestSharingChoice(a, b) {
   if (a.on !== b.on) {
     const [on, off] = a.on ? [a, b] : [b, a];
     first = knew(on, off) || on.at > off.at + SHARING_SURE_MS ? on : off;
-  } else if (knew(a, b) !== knew(b, a)) first = knew(a, b) ? a : b;
+  } else if (knew(a, b) !== knew(b, a)) first = knew(a, b) ? a : b; // two OFFs: the one that knew the other was pressed later
   // A second OFF, pressed here and not known there: a new one, whatever this device's clock said. An older ON must not end it.
   else if (!a.on && a.here && a.at !== b.at) first = { ...a, at: Math.max(a.at, b.at + 1) };
   else first = a.at > b.at || (a.at === b.at && a.over.some(at => !b.over.includes(at))) ? a : b;
   const second = first === b ? a : b, over = new Set([...a.over, ...b.over, ...(second.on ? [] : [second.at])]);
-  if (!first.on) over.delete(first.at);
+  if (!first.on) over.delete(first.at); // an OFF never lists itself: an ON that takes over this list has to have known it
   return { ...first, over: [...over].slice(-12) };
 }
 
@@ -1149,17 +1151,21 @@ function newestSharingChoice(a, b) {
  * time, and sharing by newestSharingChoice(). `held`: this device has such a name and did not yet share its settings with the fixed
  * version, so changes made on it may never have left it. Its presets, budgets and hidden suggestions are then added, once.
  * `_pressed`: settings changed here on their own (pushSettings). They go on top of a copy that is older than that press.
+ * `_savedId`: which save a copy comes from. Two devices that did not hear each other can save at the same time (both one later than the
+ * newest they know). The server never has two saves with one time, so equal times with another id mean: this one never arrived.
+ * It is sent with a later time, so the last sender wins on all devices.
  */
 function mergeSettings(local, raw) {
   const remote = settingsFromWire(raw), localAt = Number(local._savedAt || 0), remoteAt = Number(remote._savedAt || 0);
   const held = !local._joined && NAMED_SETTINGS.some(map => Object.keys(local[map] || {}).some(name => !settingsKeyFits(name)));
-  const remoteNewer = remoteAt > localAt || (held && remoteAt === localAt && !localAt);
+  const sameTime = remoteAt === localAt && localAt > 0 && local._savedId !== remote._savedId, unsent = sameTime && !!local._savedId;
+  const remoteNewer = remoteAt > localAt || (held && remoteAt === localAt && !localAt) || (sameTime && !unsent);
   const [older, newer] = remoteNewer ? [local, remote] : [remote, local];
   const merged = { ...older, ...newer, activityColors: { ...older.activityColors, ...newer.activityColors } };
 
   const mine = normalizeTemplates(local.templates), theirs = normalizeTemplates(remote.templates);
   const myStamp = templateSyncStamp({ ...local, templates: mine }), theirStamp = templateSyncStamp({ ...remote, templates: theirs });
-  const keepMine = myStamp > theirStamp ? mine.length > 0 || !theirs.length : myStamp === theirStamp && mine.length > 0 && (!theirs.length || !remoteNewer);
+  const keepMine = myStamp > theirStamp ? mine.length > 0 || !theirs.length || myStamp === _templatesEmptied : myStamp === theirStamp && mine.length > 0 && (!theirs.length || !remoteNewer);
   const tookTemplates = !keepMine && (theirStamp > myStamp || (theirs.length > 0 && !mine.length));
   merged.templates = keepMine ? mine : theirs;
   merged._templatesSavedAt = (keepMine ? myStamp : theirStamp) || (merged.templates.length ? Date.now() : 0);
@@ -1171,7 +1177,8 @@ function mergeSettings(local, raw) {
     for (const map of ['budgets', 'learnedEnergy']) merged[map] = { ...older[map], ...newer[map] };
   }
 
-  const pressed = local._pressed?.at > remoteAt ? local._pressed : null;
+  const pressedNow = local._pressed?.at === remoteAt && local._pressed.id !== remote._savedId; // the same time by chance, as above
+  const pressed = local._pressed?.at > remoteAt || pressedNow ? local._pressed : null;
   delete merged._pressed;
   if (pressed) { merged._pressed = pressed; for (const key of pressed.keys) merged[key] = local[key]; }
 
@@ -1180,8 +1187,10 @@ function mergeSettings(local, raw) {
   if (choice) { merged.partnerShareDailyTasks = choice.on; merged._partnerShareChoice = choice; }
 
   // The version before the fix could move the server's time without its settings (syncTemplates), so equal times prove nothing there.
-  const news = choice?.on !== there?.on || !!choice?.here || (held && comparedSettings(merged) !== comparedSettings(remote));
+  const news = unsent || pressedNow || choice?.on !== there?.on || !!choice?.here || (held && comparedSettings(merged) !== comparedSettings(remote));
   merged._savedAt = localAt > remoteAt ? localAt : remoteAt + (news ? 1 : 0);
+  merged._savedId = localAt > remoteAt || unsent ? local._savedId : news ? undefined : remote._savedId; // undefined: put together here, nobody's save
+  if (!merged._savedId) delete merged._savedId;
   return {
     settings: merged, held,
     changed: remoteNewer || tookTemplates || choice?.on !== here?.on || (held && comparedSettings(merged) !== comparedSettings(local)),
@@ -1244,17 +1253,21 @@ function settingsNotSent(ref, err) {
 }
 
 /** Call after a change to the settings made here: keeps it and sends it. Without `keys` the whole copy gets a time later than any
- *  seen so far. With `keys`, only these were changed: they go on top of the newest copy, also one this device has not heard yet. */
+ *  seen so far. With `keys`, only these were changed: they go on top of the newest copy, also one this device has not heard yet.
+ *  False if this device could not keep it (full). It is sent all the same. */
 function pushSettings(keys) {
   const at = Math.max(Date.now(), Number(settings._savedAt || 0) + (keys ? 1 : 0), _settingsHeard + 1);
-  if (keys) settings._pressed = { at, keys: [...new Set([...(settings._pressed?.keys || []), ...keys])] };
-  else { settings._savedAt = _settingsHeard = at; delete settings._pressed; }
-  try { setAccountLocal('ta3-settings', JSON.stringify(settings)); } catch (err) { console.warn('Settings not saved on this device', err); }
+  const id = Math.random().toString(36).slice(2, 12);
+  let kept = true;
+  if (keys) settings._pressed = { at, id, keys: [...new Set([...(settings._pressed?.keys || []), ...keys])] };
+  else { settings._savedAt = _settingsHeard = at; settings._savedId = id; delete settings._pressed; }
+  try { setAccountLocal('ta3-settings', JSON.stringify(settings)); } catch (err) { kept = false; console.warn('Settings not saved on this device', err); }
   sendSettings().then(sent => {
     if (!sent || !_settingsRetry) return;
     syncSettings(); // it works again: send what still waits, also the second copy of the templates
     if (settings._templatesSavedAt) syncTemplates();
   });
+  return kept;
 }
 
 /** The server's time, or null before this device has ever heard it. */
@@ -1276,7 +1289,7 @@ function keepServerTimeOffset(value) {
 function newSharingChoice(on) {
   const was = sharingChoice(settings), now = serverTimeNow();
   const over = was ? [...new Set([...was.over, ...(was.on ? [] : [was.at])])].slice(-12) : [];
-  keepSettingsNotice({ sharing: null });
+  dropSharingNotice(); // it speaks of the choice before
   if (!on) {
     let at = now === null ? 8e15 + Date.now() : Math.max(now, (was?.at || 0) + 1);
     while (over.includes(at)) at++; // a time of its own: an ON that knew an earlier OFF must not seem to know this one
@@ -1313,7 +1326,8 @@ function syncTemplates() {
 }
 
 // ── What the owner must not miss: kept in this account's storage until it is answered, and shown again at every start ──
-let _settingsNoticeTimer = null;
+let _settingsNoticeTimer = null, _settingsNoticeText = null; // its text while it is on the screen
+let _sharingNotice = null; // the sharing message that waits for its turn or was shown, also when this device is full and could not keep it
 function settingsNotice() {
   try { return JSON.parse(localStorage.getItem(accountLocalKey('ta3-settings-notice'))) || {}; } catch { return {}; }
 }
@@ -1327,34 +1341,49 @@ function keepSettingsNotice(change) {
   } catch (err) { console.warn('Notice not saved on this device', err); }
   return kept;
 }
+function hideSettingsNotice() { // only this message, not another one that took its place
+  if (_settingsNoticeText?.isConnected) document.getElementById('toast').classList.remove('show');
+  _settingsNoticeText = null;
+}
+/** What the sharing message says is over (another choice, or no partner): it goes from the storage and from the screen. */
+function dropSharingNotice() {
+  if (!_sharingNotice && !settingsNotice().sharing) return;
+  const kept = keepSettingsNotice({ sharing: null });
+  if (_sharingNotice) hideSettingsNotice();
+  showSettingsNotice(kept); // the blocks still wait
+}
 function showSettingsNotice(kept = settingsNotice(), wait = 3000) { // after the messages of the start
   const room = _localStateOwner;
+  _sharingNotice = kept.sharing || null;
   clearTimeout(_settingsNoticeTimer);
   if (!kept.sharing && !kept.blocks?.length) return;
   _settingsNoticeTimer = setTimeout(() => {
     if (room !== _localStateOwner) return;
+    const say = (text, actions) => { showActionToast(text, actions, undefined, 30000); _settingsNoticeText = document.querySelector('#toast span'); };
+    const sharing = localStorage.getItem('ta3-partner-uid') ? kept.sharing : null; // both speak of a partner
     const answer = (label, change, run) => ({ label, onClick: () => {
       if (room !== _localStateOwner) return;
       run?.();
       showSettingsNotice(keepSettingsNotice(change), 300);
     } });
-    if (kept.sharing === 'off') {
-      return showActionToast('Your partner can see your daily list. Another device turned sharing on after you turned it off here.',
-        [answer('Turn off', { sharing: null }, () => setPartnerDailyTaskSharing(false)), answer('Keep on', { sharing: null })], undefined, 30000);
+    if (sharing === 'off') {
+      return say('Your partner can see your daily list. Another device turned sharing on.',
+        [answer('Turn off', { sharing: null }, () => setPartnerDailyTaskSharing(false)), answer('Keep on', { sharing: null })]);
     }
-    if (kept.sharing === 'on') {
-      return showActionToast('Sharing with your partner stays off. Another device turned it off.', [answer('OK', { sharing: null })], undefined, 30000);
+    if (sharing === 'on') {
+      return say('Sharing with your partner stays off. Another device turned it off.', [answer('OK', { sharing: null })]);
     }
+    if (!kept.blocks?.length) return;
     const names = kept.blocks.slice(0, 3).map(block => [String(block.activity || 'Block').slice(0, 40), block.startTime].filter(Boolean).join(' '));
     const more = kept.blocks.length - names.length;
-    showActionToast(`Missing from your newest schedule: ${names.join(', ')}${more ? ` and ${more} more` : ''}.`, [answer('Add back', { blocks: null }, () => {
+    say(`Missing from your newest schedule: ${names.join(', ')}${more ? ` and ${more} more` : ''}.`, [answer('Add back', { blocks: null }, () => {
       const have = normalizeTemplates(settings.templates);
       settings.templates = [...have, ...kept.blocks.filter(block => !have.some(own => String(own.id) === String(block.id)))];
       settings._templatesSavedAt = Math.max(Date.now(), Number(settings._templatesSavedAt || 0) + 1);
       persist();
       syncTemplates();
       renderSettings();
-    }), answer('Dismiss', { blocks: null })], undefined, 30000);
+    }), answer('Dismiss', { blocks: null })]);
   }, wait);
 }
 
@@ -1364,7 +1393,7 @@ function applyRemoteTemplates(remoteTemplates, remoteStamp = 0) {
   const localTemplates = normalizeTemplates(settings.templates);
   const localStamp = templateSyncStamp({ ...settings, templates: localTemplates });
   const incomingStamp = Number(remoteStamp || 0);
-  if (localTemplates.length && localStamp > incomingStamp) return false;
+  if ((localTemplates.length || localStamp === _templatesEmptied) && localStamp > incomingStamp) return false;
   settings.templates = incoming;
   settings._templatesSavedAt = incomingStamp || Number(settings._templatesSavedAt || 0) || Date.now();
   setAccountLocal('ta3-settings', JSON.stringify(settings));
@@ -1382,6 +1411,8 @@ function applyRemoteSettings(remoteSettings) {
   const choice = arrivedSharingChoice(settings._partnerShareChoice, merge.settings._partnerShareChoice);
   if (merge.changed) settings = merge.settings;
   if (choice) settings._partnerShareChoice = choice;
+  const told = _sharingNotice || settingsNotice().sharing;
+  if (told && (told === 'on') === (settings.partnerShareDailyTasks === true)) dropSharingNotice();
   if (merge.changed) {
     keepRemoteCopy('ta3-settings', JSON.stringify(settings));
     if (settings.timezone) keepRemoteCopy('ta3-tz', settings.timezone);
@@ -1921,10 +1952,12 @@ function startSync() {
   _partnerUidRef.on('value', snap => {
     const remotePartnerUid = snap.val();
     const localPartnerUid = localStorage.getItem('ta3-partner-uid');
+    if (!remotePartnerUid) dropSharingNotice(); // removed, here or on another device
     if (remotePartnerUid) {
       const justLinked = remotePartnerUid !== localPartnerUid;
       if (justLinked) {
         localStorage.setItem('ta3-partner-uid', remotePartnerUid);
+        showSettingsNotice(); // a sharing message waits until a partner is known
       }
       if (!_partnerListener) initPartnerListener(remotePartnerUid);
       if (!_partnerSharedListener) initPartnerSharedListener(remotePartnerUid);

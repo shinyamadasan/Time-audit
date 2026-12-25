@@ -8368,3 +8368,18 @@ found in the combination and fixed:
 decision numbers: TASK-118's decision is #81 (it was #80 on its branch and in its two reviews, which are left as written). #80 is TASK-115, #79 is kept for TASK-120.
 token: 20261225-privacy for the governed files, accounting-command.js and partner-view.css. 20261225-task115 (live), 20261225-settings-sync and 20261225-task118 are retired.
 count: 905 mandatory, 1,548 wider (1,502 + 15 + 31). Rules, functions, extension, entries and timer unchanged. Nothing merged to main or deployed.
+
+## Privacy release, fixes after the review of 1a4d2bf · 2026-12-25 (built by Claude, who merged)
+base: 1a4d2bf with the review 05c6239 (CHANGES REQUIRED). Its section in REVIEW.md is unchanged. Decision 82: points 2, 3 and 7, known limits 6 and 9 to 13.
+must-fix 1, a message about sharing that is not true any more:
+  - storage.js: `dropSharingNotice()` takes it from the storage and the screen when the choice changes (a copy that arrives, a press here) and when the partner is removed. Another message on the screen is left alone. Without a partner it is not shown.
+  - A message on the screen also goes when another account signs in. Found here: its buttons did nothing then, and it named the blocks of the other person.
+must-fix 2, the only day template, deleted while a settings write waits, came back:
+  - index.html `removeTemplate()` notes the time of the emptied list (`_templatesEmptied`). With that time the empty list holds in `mergeSettings()` and `applyRemoteTemplates()`. No other empty list wins, so a new device can not empty the schedule.
+S1, docs/RELEASE_20261225c_PRIVACY.md: what the old Android app does with OFF, its old text, "use the website"; two sentences are now said of the website only.
+S2, equal save times: every save has an id (`_savedId`), see Decision 82, point 2. The same for sleep times that are sent alone. The rule for sharing is not touched.
+S3, full device: a message, and the partner card for as long as it is so: "This device is full ...". The error is still thrown, as before.
+S4: tests for the four lines. Nits: "Another device turned sharing on." without "after"; a comment for the lines on two OFFs. The other nits are known limits 6, 9, 12 and 13.
+changed tests: the text of the message in one case; the harness of settings-sync.test.js has `dropSharingNotice` in place of `keepSettingsNotice`. Nothing weakened.
+files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js, settings-sync.test.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, the release page.
+token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,561 wider (1,548 + 13).

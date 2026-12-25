@@ -242,7 +242,7 @@ test('an OFF pressed offline that a clearly later ON ends is never dropped witho
     await b.page.evaluate(() => { window.__skew = 0; }); await b.online();
     await expect.poll(() => on(b)).toBe(true);
     const toast = b.page.locator('#toast');
-    await expect(toast).toContainText('Your partner can see your daily list. Another device turned sharing on after you turned it off here.');
+    await expect(toast).toContainText('Your partner can see your daily list. Another device turned sharing on.');
     await b.page.evaluate(() => showToast('Synced ✓'));
     await b.page.reload(); await b.ready();
     await b.page.getByRole('button', {name: 'Turn off'}).click();
@@ -616,3 +616,240 @@ test('old and new version side by side: both keep working, the names survive, an
     expect(await old.get(() => settings.activityColors['Email / admin'])).toBe(COLOR);
   } finally { await a.close(); await old.close(); }
 });
+
+// ── A message about sharing goes as soon as it is not true any more, and never comes back ──
+const OFF_LOST = 'Your partner can see your daily list. Another device turned sharing on.', ON_LOST = 'Sharing with your partner stays off. Another device turned it off.';
+const shown = device => device.page.evaluate(() => { const toast = document.getElementById('toast'); return toast.classList.contains('show') ? toast.textContent : ''; });
+const noticeOf = device => device.page.evaluate(key => JSON.parse(localStorage.getItem(key)), `ta3-settings-notice:uid_${HER}`);
+/** A choice pressed on b without a connection that does not hold: OFF against a clearly later ON, or ON against an OFF it did not know. */
+async function loseChoice(a, b, choice) {
+  await b.offline();
+  if (choice) { await share(b, false); await share(b, true); await share(a, false); }
+  else { await share(b, false); await b.page.evaluate(() => { settings._partnerShareChoice.at -= 7_200_000; }); await share(a, false); await share(a, true); await a.page.waitForTimeout(200); } // pressed two hours ago
+  await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(!choice);
+  await b.online();
+  await expect.poll(() => noticeOf(b)).toEqual({sharing: choice ? 'on' : 'off'});
+}
+for (const [choice, text] of [[false, OFF_LOST], [true, ON_LOST]]) {
+  test(`a message about a lost ${choice ? 'ON' : 'OFF'} goes from the screen and the storage when another device changes the choice: left open, and after a restart`, async ({browser}) => {
+    const shared = {partnerShareDailyTasks: true, _savedAt: T};
+    await seed(shared);
+    const a = await open(browser, {stored: shared}), b = await open(browser, {stored: shared});
+    try {
+      await loseChoice(a, b, choice);
+      await expect.poll(() => shown(b)).toContain(text);
+      await share(a, choice); // now it is what was wanted here
+      await expect.poll(() => on(b)).toBe(choice);
+      expect([await shown(b), await noticeOf(b)]).toEqual(['', null]);
+      // Again, and this device is closed while the choice changes.
+      await share(a, true); await expect.poll(() => on(b)).toBe(true);
+      await loseChoice(a, b, choice);
+      const url = b.page.url(); await b.page.goto('about:blank');
+      await share(a, choice); await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(choice);
+      await b.page.goto(url); await b.ready();
+      await b.page.waitForTimeout(3500);
+      expect([await shown(b), await noticeOf(b), await on(b)]).toEqual(['', null, choice]);
+    } finally { await a.close(); await b.close(); }
+  });
+}
+
+test('a message about sharing goes when it is answered by the switch, and it leaves another message alone; blocks that wait are shown next', async ({browser}) => {
+  const shared = {partnerShareDailyTasks: true, _savedAt: T};
+  await seed(shared);
+  const a = await open(browser, {stored: shared}), b = await open(browser, {stored: shared});
+  try {
+    await loseChoice(a, b, false);
+    await expect.poll(() => shown(b)).toContain(OFF_LOST);
+    await b.page.evaluate(key => localStorage.setItem(key, JSON.stringify({sharing: 'off', blocks: [{id: 'x', activity: 'Choir', startTime: '19:00', days: [1]}]})), `ta3-settings-notice:uid_${HER}`);
+    await b.offline(); await share(b, false); // the switch in Settings, not the button of the message; nothing arrives that could clear it
+    expect([await shown(b), (await noticeOf(b)).sharing]).toEqual(['', null]);
+    await expect.poll(() => shown(b)).toContain('Missing from your newest schedule: Choir 19:00.');
+    await b.page.getByRole('button', {name: 'Dismiss'}).click();
+    await b.online(); await expect.poll(() => on(a)).toBe(false);
+    // The message waits for its turn, and another one is on the screen: only the one that waits is dropped.
+    await share(a, true); await expect.poll(() => on(b)).toBe(true);
+    await loseChoice(a, b, false);
+    await b.page.evaluate(() => showActionToast('Something else', [], undefined, 30000));
+    await share(b, false);
+    await b.page.waitForTimeout(3500);
+    expect([await shown(b), await noticeOf(b)]).toEqual(['Something else', null]);
+  } finally { await a.close(); await b.close(); }
+});
+
+test('without a partner nothing is said about sharing: removed here, removed elsewhere while this device was closed', async ({browser}) => {
+  const shared = {partnerShareDailyTasks: true, _savedAt: T};
+  await seed(shared);
+  const a = await open(browser, {stored: shared}), b = await open(browser, {stored: shared});
+  try {
+    await loseChoice(a, b, false);
+    await expect.poll(() => shown(b)).toContain(OFF_LOST);
+    b.page.once('dialog', dialog => dialog.accept());
+    await b.page.evaluate(() => removePair());
+    await expect.poll(() => shown(b)).toBe('Partner removed');
+    expect(await noticeOf(b)).toBeNull();
+    await b.page.waitForTimeout(3300);
+    expect(await shown(b)).not.toContain('Your partner can see');
+    // Linked again; the message waits in the storage; the partner is removed while this device is closed.
+    await env.rtdb.seed(`uid_${HER}/partnerUid`, ME); await expect.poll(() => b.get(() => localStorage.getItem('ta3-partner-uid'))).toBe(ME);
+    await loseChoice(a, b, false);
+    const url = b.page.url(); await b.page.goto('about:blank');
+    await env.rtdb.seed(`uid_${HER}/partnerUid`, null);
+    await b.page.goto(url); await b.ready(); await b.page.waitForTimeout(3500);
+    expect([await shown(b), await noticeOf(b)]).toEqual(['', null]);
+    // Without a partner a lost choice is kept, but not said before there is one.
+    await loseChoice(a, b, false); await b.page.waitForTimeout(3300);
+    expect(await shown(b)).toBe('');
+    await env.rtdb.seed(`uid_${HER}/partnerUid`, ME);
+    await expect.poll(() => shown(b)).toContain(OFF_LOST);
+  } finally { await a.close(); await b.close(); }
+});
+
+test('another account on this device: its save times start at its own, and no message of the account before is shown to it', async ({browser}) => {
+  const ahead = Date.now() + DAY;
+  await seed({_savedAt: ahead, _templatesSavedAt: T + 5000, templates: [template('t1', 'Gym')]});
+  const held = {_savedAt: T + 1000, _templatesSavedAt: T + 1000, templates: [template('t1', 'Gym'), template('t2', 'Choir', {startTime: '19:00'})], ...bad};
+  const a = await open(browser, {stored: held});
+  const switchTo = uid => a.page.evaluate(uid => __householdTest.auth.switchTo(uid), uid);
+  try {
+    expect((await noticeOf(a)).blocks.map(block => block.id)).toEqual(['t2']);
+    await switchTo(ME); // the message still waits for its turn
+    await a.page.waitForTimeout(3500);
+    expect(await shown(a)).not.toContain('Choir');
+    await a.page.evaluate(() => { showView('settings'); renderSettings(); document.getElementById('set-deepgoal').value = '44'; saveSettings(); });
+    expect(await a.get(() => settings._savedAt)).toBeLessThan(Date.now() + 60_000);
+    await switchTo(HER); await a.page.evaluate(() => showSettingsNotice());
+    await expect.poll(() => shown(a)).toContain('Choir 19:00');
+    await switchTo(ME); // the message is on the screen
+    expect(await shown(a)).not.toContain('Choir');
+    await switchTo(HER);
+    expect((await noticeOf(a)).blocks.map(block => block.id)).toEqual(['t2']);
+  } finally { await a.close(); }
+});
+
+test('blocks that are found later are added to those that already wait', async ({browser}) => {
+  await seed({_savedAt: T + 5000, _templatesSavedAt: T + 5000, templates: [template('t1', 'Gym')]});
+  const a = await open(browser);
+  try {
+    await a.page.addInitScript(([settingsKey, noticeKey, held, waiting]) => {
+      if (sessionStorage.getItem('once')) return; sessionStorage.setItem('once', '1');
+      localStorage.setItem(settingsKey, held); localStorage.setItem(noticeKey, waiting);
+    }, [`ta3-settings:uid_${HER}`, `ta3-settings-notice:uid_${HER}`,
+      JSON.stringify({...base, _savedAt: T + 1000, _templatesSavedAt: T + 1000, templates: [template('t1', 'Gym'), template('t2', 'Choir'), template('t3', 'Lunch')], ...bad}), JSON.stringify({blocks: [template('t0', 'Walk'), template('t2', 'Choir')]})]);
+    await a.page.reload(); await a.ready();
+    expect((await noticeOf(a)).blocks.map(block => block.id)).toEqual(['t0', 't2', 't3']);
+    await expect.poll(() => shown(a)).toContain(': Walk 07:00, Choir 07:00, Lunch 07:00.');
+  } finally { await a.close(); }
+});
+
+// ── A change of the day templates that has to wait for a settings write is kept, as before the task: also when nothing is left ──
+const form = (device, goal, zone) => device.page.evaluate(([goal, zone]) => { showView('settings'); renderSettings(); document.getElementById('set-deepgoal').value = String(goal);
+  if (zone) document.getElementById('set-timezone').value = zone; saveSettings(); }, [goal, zone]);
+const settled = device => device.page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 50))));
+const CHANGES = [
+  ['the only block deleted', ['t1'], () => removeTemplate(0), []],
+  ['one of two deleted', ['t1', 't2'], () => removeTemplate(0), ['t2 08:00']],
+  ['a block edited', ['t1'], () => { settings.templates[0].startTime = '05:00'; settings._templatesSavedAt = Date.now(); persistTemplatesAfterPaint(); }, ['t1 05:00']],
+  ['a block added', ['t1'], () => { settings.templates.push({...settings.templates[0], id: 't9'}); settings._templatesSavedAt = Date.now(); persistTemplatesAfterPaint(); }, ['t1 08:00', 't9 08:00']],
+];
+const blocks = list => Object.values(list || {}).filter(Boolean).map(block => `${block.id} ${block.startTime}`);
+const everywhere = async device => [blocks(await device.get(() => settings.templates)), blocks((await server()).templates), blocks(await env.rtdb.read(`${ROOM}/templates`)), (await server()).deepGoal];
+for (const net of ['offline', 'slow online']) {
+  test(`day templates changed while a settings write waits, ${net}: all of it holds, on the device and in both copies`, async ({browser}) => {
+    for (const [what, ids, change, want] of CHANGES) await test.step(what, async () => {
+      const start = {_savedAt: T, _templatesSavedAt: T, templates: ids.map(id => template(id, `Block ${id}`, {startTime: '08:00'}))};
+      await seed(start); await env.rtdb.seed(`${ROOM}/templates`, start.templates); await env.rtdb.seed(`${ROOM}/templatesSavedAt`, T);
+      const a = await open(browser, {stored: start, slow: net !== 'offline'});
+      try {
+        a.release(); await a.ready();
+        if (net === 'offline') await a.offline(); else a.hold();
+        await form(a, 41); await a.page.waitForTimeout(150);
+        await a.page.evaluate(change); await settled(a);
+        await a.page.waitForTimeout(300);
+        if (net === 'offline') await a.online(); else a.release();
+        await expect.poll(() => everywhere(a)).toEqual([want, want, want, 41]);
+        await a.page.waitForTimeout(500);
+        expect(await everywhere(a)).toEqual([want, want, want, 41]);
+        await a.page.reload();
+        if (net !== 'offline') await expect.poll(() => { a.release(); return a.get(() => !!_planningSync?.heard.has('settings')); }).toBe(true); // a new connection waits again
+        await a.ready(); await a.page.waitForTimeout(300);
+        expect(await everywhere(a)).toEqual([want, want, want, 41]);
+      } finally { await a.close(); }
+    });
+  });
+}
+
+test('the only block, deleted while a settings write waits: another account in between, and a write that is refused', async ({browser}) => {
+  const start = {_savedAt: T, _templatesSavedAt: T, templates: [template('t1', 'Gym', {startTime: '08:00'})]};
+  await seed(start); await env.rtdb.seed(`${ROOM}/templates`, start.templates); await env.rtdb.seed(`${ROOM}/templatesSavedAt`, T);
+  const a = await open(browser, {stored: start});
+  try {
+    await a.offline(); await form(a, 41); await a.page.evaluate(() => removeTemplate(0)); await settled(a);
+    await a.page.evaluate(uid => __householdTest.auth.switchTo(uid), ME);
+    await a.page.evaluate(uid => __householdTest.auth.switchTo(uid), HER);
+    await a.online();
+    await expect.poll(() => everywhere(a)).toEqual([[], [], [], 41]);
+    expect(await env.rtdb.read(`rooms/uid_${ME}/settings`)).toBeNull();
+  } finally { await a.close(); }
+  await seed(start); await env.rtdb.seed(`${ROOM}/templates`, start.templates); await env.rtdb.seed(`${ROOM}/templatesSavedAt`, T);
+  const b = await open(browser, {stored: start});
+  try {
+    await rules(r => { r.rooms.$roomId.settings['.write'] = false; });
+    const since = Date.now();
+    await form(b, 42); await b.page.evaluate(() => removeTemplate(0)); await settled(b);
+    await b.page.waitForTimeout(3000);
+    expect(blocks(await b.get(() => settings.templates))).toEqual([]);
+    expect(b.writes(since)).toBeLessThan(6); // not in a loop
+    await rules();
+    await b.offline(); await b.online();
+    await expect.poll(() => everywhere(b)).toEqual([[], [], [], 42]);
+  } finally { await rules(); await b.close(); }
+});
+
+test('two devices save at the same time, because the account’s time is ahead: all end with the last sender, also after a restart, and it is quiet', async ({browser}) => {
+  const ahead = Date.now() + 7_200_000, start = {deepGoal: 33, partnerShareDailyTasks: true, _savedAt: ahead};
+  await seed(start);
+  const a = await open(browser, {stored: start}), b = await open(browser, {stored: start}), c = await open(browser, {stored: start});
+  const all = async () => [await server(), ...await Promise.all([a, b, c].map(device => device.get(() => settings)))].map(copy => [copy.timezone, copy.deepGoal, copy.partnerShareDailyTasks]);
+  try {
+    await a.offline(); await b.offline();
+    await share(a, false); await form(a, 41, 'Asia/Singapore'); await form(b, 51); await form(b, 52, 'Asia/Tokyo');
+    expect(await a.get(() => settings._savedAt)).toBe(await b.get(() => settings._savedAt));
+    await a.online(); await expect.poll(async () => (await server()).deepGoal).toBe(41);
+    await b.online();
+    await expect.poll(all).toEqual(Array(4).fill(['Asia/Tokyo', 52, false])); // the OFF of the other one still holds
+    await a.page.waitForTimeout(500); const since = Date.now();
+    for (const device of [a, b]) { await device.page.reload(); await device.ready(); }
+    await a.page.waitForTimeout(1000);
+    expect((await all()).map(([, ...rest]) => rest)).toEqual(Array(4).fill([52, false])); // (the test page sets this device's time zone at each start)
+    expect((await Promise.all([a, b, c].map(device => device.writes(since)))).map(Boolean)).toEqual([false, false, false]);
+  } finally { await a.close(); await b.close(); await c.close(); }
+});
+
+for (const [net, choice] of [['offline', false], ['offline', true], ['online', false]]) {
+  test(`this device is full, ${net}: it says that turning sharing ${choice ? 'ON' : 'OFF'} is not saved, and what to do`, async ({browser}) => {
+    const shared = {partnerShareDailyTasks: !choice, _savedAt: T};
+    await seed(shared);
+    const a = await open(browser, {stored: shared});
+    try {
+      await a.page.evaluate(() => { showView('settings'); renderSettings(); });
+      if (net === 'offline') await a.offline();
+      await a.page.evaluate(choice => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (key, value) { if (key.startsWith('ta3-')) throw new DOMException('full', 'QuotaExceededError'); real.call(this, key, value); }; // (Firebase needs a few bytes of its own to connect)
+        window.__room = () => { Storage.prototype.setItem = real; }; window.addEventListener('error', event => event.preventDefault());
+        setTimeout(() => setPartnerDailyTaskSharing(choice)); }, choice);
+      const text = `This device is full. It could not save that you turned sharing ${choice ? 'on, so sharing may stay off' : 'off, so sharing may stay on'}. Keep the app open and online until Settings says “Saved”.`;
+      const note = () => a.get(() => document.getElementById('partner-sees-note').textContent);
+      await expect.poll(() => shown(a)).toContain(text);
+      if (net === 'offline') { // the card says it for as long as it is so, whatever other message comes
+        await a.page.waitForTimeout(2000);
+        expect(await note()).toContain('This device is full and could not save your choice. Keep the app open and online. ');
+        expect(await note()).not.toContain('Saved');
+        await a.online();
+      }
+      await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(choice); // it is sent all the same
+      await expect.poll(note).toBe('Saved. This list is up to date.');
+      await a.page.evaluate(() => { __room(); document.getElementById('toast').classList.remove('show'); });
+      await share(a, !choice); await a.page.waitForTimeout(1800);
+      expect(await shown(a)).toBe(''); // there is room again: nothing to say
+    } finally { await a.close(); }
+  });
+}

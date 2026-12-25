@@ -7,14 +7,14 @@ import vm from 'node:vm';
 
 const storage = readFileSync(new URL('./storage.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const part = (from, to) => { const start = storage.indexOf(from), end = storage.indexOf(to, start); assert.ok(start >= 0 && end > start, from); return storage.slice(start, end); };
-const M = vm.runInNewContext(`let clock = 0, _planningSync = null; const Date = { now: () => clock }, localStorage = { getItem: () => null, setItem() {} }, keepSettingsNotice = () => {};
+const M = vm.runInNewContext(`let clock = 0, _planningSync = null; const Date = { now: () => clock }, localStorage = { getItem: () => null, setItem() {} }, dropSharingNotice = () => {};
 ${part('function normalizeTemplates(', 'function ensureTemplateSyncStamp(')}
 const DEFAULT_PRESETS = [{label: 'Email / Slack', energy: 'shallow'}, {label: 'Deep work', energy: 'deep'}]; let settings = {};
 ${part('const NAMED_SETTINGS', '/** Compares with the server')}
 ${part("/** The server's time, or null", 'function syncTemplates(')}
 /** A press of the switch at \`at\` (this device's clock). offset: the server's time minus that clock, null: never heard. */
 const press = (copy, on, at, offset, live) => { settings = copy; clock = at; _serverTimeOffset = offset; _planningSync = { heard: new Set(live ? ['live'] : []) }; return newSharingChoice(on); };
-({ press, arrived: arrivedSharingChoice, fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText })`);
+({ press, arrived: arrivedSharingChoice, fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText, emptied: at => { _templatesEmptied = at; } })`);
 
 const plain = value => JSON.parse(JSON.stringify(value));
 /** What the database keeps: no empty objects, no nulls, sorted keys. It refuses what the Firebase SDK refuses. */
@@ -117,6 +117,69 @@ test('day templates: the newest list; blocks that only the other had are reporte
   const two = merge({ templates: list('a'), _templatesSavedAt: 3, _savedAt: 1 }, { templates: list('a', 'b'), _templatesSavedAt: 2, _savedAt: 9 });
   assert.deepEqual([two.settings.templates.map(t => t.id), two.leftOut, two.sendTemplates], [['a'], [], true]);
   assert.equal(merge({ templates: [], _templatesSavedAt: 9 }, { templates: list('a'), _templatesSavedAt: 2 }).settings.templates.length, 1);
+});
+
+test('the last block, deleted here, stays deleted in every merge until a newer list comes; an empty list that nobody made here never wins', () => {
+  const list = [{ id: 'a', activity: 'Gym', days: [1] }], empty = { templates: [], _templatesSavedAt: 9, _savedAt: 1 }, server = { templates: list, _templatesSavedAt: 2, _savedAt: 5 };
+  try {
+    M.emptied(9);
+    const gone = merge(empty, server);
+    assert.deepEqual([gone.settings.templates, gone.settings._templatesSavedAt, gone.sendTemplates], [[], 9, true]);
+    assert.equal(merge(empty, { ...server, _templatesSavedAt: 10 }).settings.templates.length, 1); // changed elsewhere after it
+    M.emptied(8); // another list, or another account
+    assert.equal(merge(empty, server).settings.templates.length, 1);
+  } finally { M.emptied(null); }
+});
+
+test('two saves with the same time: the one that comes last goes on top, for a whole copy and for settings on their own; then it is quiet', () => {
+  const a = { deepGoal: 41, timezone: 'Asia/Manila', _savedAt: 7, _savedId: 'a' }, b = { deepGoal: 52, timezone: 'Asia/Tokyo', _savedAt: 7, _savedId: 'b' };
+  const second = merge(b, wire(a)), sent = wire(second.settings);
+  assert.deepEqual([second.send, second.changed, sent.deepGoal, sent.timezone, sent._savedAt, sent._savedId], [true, false, 52, 'Asia/Tokyo', 8, 'b']);
+  for (const local of [a, b, second.settings]) {
+    const heard = merge(local, sent);
+    assert.deepEqual([heard.settings.deepGoal, heard.settings._savedAt, heard.settings._savedId, heard.send], [52, 8, 'b', false]);
+  }
+  assert.deepEqual([merge(a, wire(a)).send, merge({ ...a, budgets: { deep: 1 } }, wire(a)).settings.budgets], [false, { deep: 1 }]); // the same save: what waits here is kept
+  // An OFF that overrules a newer copy makes a copy that is nobody's save: a real save with that time goes over it, not the other way round.
+  const mixed = merge({ ...note(false, 9e6), deepGoal: 1, _savedAt: 3, _savedId: 'c' }, wire({ ...b, ...note(true, 5) })).settings;
+  assert.deepEqual([mixed._savedAt, '_savedId' in mixed, mixed.partnerShareDailyTasks], [8, false, false]);
+  const real = { ...b, ...note(true, 5), deepGoal: 60, _savedAt: 8, _savedId: 'd' };
+  assert.deepEqual([merge(mixed, wire(real)).settings.deepGoal, merge(mixed, wire(real)).settings.partnerShareDailyTasks, merge(real, wire(mixed)).settings.deepGoal], [60, false, 60]);
+  // Sleep times, each pressed on another device at the same time: both arrive.
+  const p1 = { sleepTime: '21:00', wakeTime: '7', _savedAt: 5, _savedId: 'x', _pressed: { at: 7, id: 'p1', keys: ['sleepTime'] } }, p2 = { sleepTime: '23:00', wakeTime: '5', _savedAt: 5, _savedId: 'x', _pressed: { at: 7, id: 'p2', keys: ['wakeTime'] } };
+  const one = wire(merge(p1, { sleepTime: '23:00', wakeTime: '7', _savedAt: 5, _savedId: 'x' }).settings), both = wire(merge(p2, one).settings);
+  assert.deepEqual([one._savedAt, one._savedId, both._savedAt, both.sleepTime, both.wakeTime], [7, 'p1', 8, '21:00', '5']);
+  assert.deepEqual([merge(p1, one).send, '_pressed' in merge(p1, one).settings, merge(p2, both).send, merge(p1, both).send], [false, false, false, false]);
+});
+
+// The clock of one device was once two hours ahead, so all saves get "the newest known time + 1".
+test('random saves on 2 to 4 devices with the account\u2019s time ahead: all end the same, the last sender wins, and the writing stops', () => {
+  let seed = 11, ties = 0;
+  const random = n => { seed = (seed * 48271 + 1) % 2147483647; return Math.floor(seed / 2147483648 * n); };
+  for (let run = 0; run < 1000; run++) {
+    let server = wire({ deepGoal: 0, _savedAt: 1000, _savedId: 's', ...note(true, 1) }), count = 0, lastSent = 0, writes = 0, off = false;
+    const devices = Array.from({ length: 2 + random(3) }, () => ({ s: plain(server), online: true, unsent: false }));
+    const store = d => { const m = merge(d.s, server); if (m.send) { if (m.settings._savedAt === server._savedAt) assert.fail('two writes with one time'); if (d.s._savedAt === server._savedAt) ties++; server = wire(m.settings); writes++; if (d.unsent) lastSent = server.deepGoal; } d.unsent = false; };
+    const hear = d => { if (!d.online) return; const m = merge(d.s, server); if (m.send) store(d); const again = merge(d.s, server); if (again.changed) d.s = again.settings; };
+    for (let step = 0; step < 12; step++) {
+      const d = devices[random(devices.length)], what = random(6);
+      if (what === 0) { d.online = !d.online; hear(d); }
+      else if (what === 1) hear(d);
+      else {
+        if (what === 5 && random(4) === 0) { d.s = { ...d.s, ...note(false, 5000 + step, 1) }; off = true; }
+        d.s.deepGoal = ++count; d.s._savedAt++; d.s._savedId = `id${count}`; d.unsent = true;
+        if (d.online) hear(d);
+      }
+    }
+    for (const d of devices) { d.online = true; hear(d); }
+    for (let round = 0; round < 3; round++) devices.forEach(hear);
+    const before = writes; devices.forEach(hear);
+    assert.equal(writes, before, `run ${run}: quiet`);
+    assert.equal(new Set([server, ...devices.map(d => d.s)].map(copy => [copy.deepGoal, copy._savedAt, copy._savedId, copy.partnerShareDailyTasks].join())).size, 1, `run ${run}: all the same`);
+    assert.equal(server.deepGoal, lastSent || 0, `run ${run}: the last sender`);
+    if (off) assert.equal(server.partnerShareDailyTasks, false, `run ${run}: OFF holds`);
+  }
+  assert.ok(ties > 50, `${ties} saves with the same time`);
 });
 
 test('a budget that waits here is not wiped by a copy without budgets; nothing on the server, or only templates, counts as missing', () => {

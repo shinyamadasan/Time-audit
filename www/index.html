@@ -15326,6 +15326,7 @@ function removeTemplate(i) {
   }
   settings.templates.splice(i, 1);
   settings._templatesSavedAt = Date.now();
+  if (!settings.templates.length) _templatesEmptied = settings._templatesSavedAt; // so that an older copy does not bring the last one back
   renderDayTemplatePanel();
   renderTemplateList();
   showToast('Recurring block deleted');
@@ -15568,13 +15569,19 @@ function setPartnerDailyTaskSharing(on) {
   settings.partnerShareDailyTasks = on === true;
   settings._savedAt = Date.now();
   _partnerSeesChanged = { uid: currentUser?.uid, on: on === true };
+  let kept = true;
   try {
     persist();
   } finally { // TASK-123: also when this device could not save it, the choice reaches the partner and the server
     try {
-      pushSettings();
+      kept = pushSettings();
       if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
-    } finally { renderPartnerSettings(); } // TASK-118: the text shows what the server has
+    } finally {
+      _partnerSeesChanged.full = !kept; // the card says so until the server has the choice
+      renderPartnerSettings(); // TASK-118: the text shows what the server has
+      // Also as a message, after the one about the time log that comes with the same press.
+      if (!kept) setTimeout(() => showActionToast(`This device is full. It could not save that you turned sharing ${on === true ? 'on, so sharing may stay off' : 'off, so sharing may stay on'}. Keep the app open and online until Settings says “Saved”.`, [{ label: 'OK' }], undefined, 30000), 1500);
+    }
   }
   globalThis.HouseholdMyDay?.refresh();
 }
@@ -15600,7 +15607,7 @@ const PARTNER_SEES = {
 };
 let _partnerSees = null;       // the server's last answer: {uid, partner, list, choice}. `list`: the full list is shared; `choice`: the saved tick
 let _partnerSeesWatch = null;  // only while the card is on the screen: {uid, room, online, fresh, deaf, ask, timer, stop}. `fresh`: the answer is still true
-let _partnerSeesChanged = null; // the last press on the tick here: {uid, on}. The note says when it is saved, but not when another device's choice held (TASK-123)
+let _partnerSeesChanged = null; // the last press on the tick here: {uid, on, full: this device could not keep it}. The note says when it is saved, but not when another device's choice held (TASK-123)
 
 /** Starts or stops listening. On the screen, the card follows the connection, the own record and the saved tick. */
 function watchPartnerSees() {
@@ -15686,13 +15693,15 @@ function renderPartnerSees() {
   const who = name === 'your partner' ? 'Your partner' : name;
   const say = (id, text) => { const node = document.getElementById(id); if (node.textContent !== text) node.textContent = text; };
   say('partner-sees-title', connected ? `What ${name} can see now` : nobody ? 'What your partner will see once you are connected' : 'What your partner can see');
-  say('partner-sees-note', nobody ? 'Nothing is shared until then.'
+  if (_partnerSeesChanged?.full && fresh && list === wanted && answer.choice === wanted) _partnerSeesChanged.full = false; // the server has it
+  const full = _partnerSeesChanged?.uid === currentUser.uid && _partnerSeesChanged.full;
+  say('partner-sees-note', (full ? 'This device is full and could not save your choice. Keep the app open and online. ' : '') + (nobody ? 'Nothing is shared until then.'
     : !connected ? `Checking. If you have a partner, they may still see your day, ${PARTNER_SEES.listInShort}.`
     : !list && !fresh ? `Checking. ${who} may also see ${PARTNER_SEES.listInShort}.`
     : chosen !== undefined && list !== wanted ? `Your choice is not online yet. Until then, ${name} sees this list.`
     : !fresh ? ''
     : chosen !== undefined && answer.choice !== wanted ? `Your choice is not saved online yet. Your full list may ${wanted ? 'stop being shared' : 'be shared again'}.`
-    : _partnerSeesChanged?.uid === currentUser.uid && _partnerSeesChanged.on === wanted ? 'Saved. This list is up to date.' : '');
+    : _partnerSeesChanged?.uid === currentUser.uid && _partnerSeesChanged.on === wanted ? 'Saved. This list is up to date.' : ''));
   const me = currentUser.displayName ? 'Your name, avatar and time zone, and when your app last updated'
     : 'The start of your email address as your name, your avatar and time zone, and when your app last updated';
   const lines = [...(list ? PARTNER_SEES.list : []), ...PARTNER_SEES.always, me], ul = document.getElementById('partner-sees-list');
