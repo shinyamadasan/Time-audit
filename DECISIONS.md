@@ -2235,27 +2235,39 @@ Number 71 belongs to TASK-102.
 
 **Decision 3: one lasting message** in the status dock, made from what is stored, so a reload does not hide it. A new device whose first download does not fit has a small record that looks as if it had room; there the last try to send decides (`lastDrainFull`). It counts what the person did; an automatic refresh that waits beside it is held just the same but not counted. The list of waiting changes opens on request. One early notice below 600,000 free characters, "almost full, still saved and sent", only while there is room to send. At the line, while nothing waits yet, it says instead that new time is saved but not sent until there is room. OK puts each of the two away for a week. The spare entry cache counts as free there, because the app removes it by itself. "Keep server version" is not offered for a change that only waits for room.
 
-**Decision 4 (round 2, Tech Lead decision): on a full device a new action that would block later presses is refused before it is kept.** The app takes a Start or Stop behind a waiting Start or Stop, but behind anything else that waits it takes nothing. On a full device that wait has no end, so one Break cost every later session. Now such an action first frees what a send would free (`makeRoom`). If there is still no room, nothing is kept or changed, and the app says so: "Storage is full, so a break can't be saved. Your session is still running. Start and Stop still work." The rule: refuse only what the person can simply do again later. Never refuse what ends or records time already spent.
+**Decision 4 (round 2, Tech Lead decision): on a full device a new action that would block later presses is refused before it is kept.** The app takes a Start or Stop behind a waiting Start or Stop, and since round 4 behind a waiting end or log by hand (decision 5), but behind anything else that waits it takes nothing. On a full device that wait has no end, so one Break cost every later session. Now such an action first frees what a send would free (`makeRoom`). If there is still no room, nothing is kept or changed, and the app says so: "Storage is full, so a break can't be saved. Your session is still running. Start and Stop still work." The rule: refuse only what the person can simply do again later. Never refuse what ends or records time already spent.
 
 | Action | Before round 2 | Now |
 |---|---|---|
 | Start, Stop (also "Resume" and "Stop" after a crash, for a session that itself still waits) | kept; later Start and Stop go on | the same |
-| Break, Away chosen by hand | kept, then blocks all | **refused**; the session runs on |
+| Break, Away chosen by hand | kept, then blocks all | **refused**; the session runs on. Near the line too: it begins only when there is room for its end as well (round 4) |
 | Switch, Start on another task while one runs | kept, then blocks all | **refused**; the session runs on |
-| Focus: start, or from a running session | kept, then blocks all | **refused**; the Focus screen does not open. From a running session it takes two commands (that session's end, then Focus), so the room of both is asked before the first |
+| Focus: start, or from a running session | kept, then blocks all | **refused**; the Focus screen does not open. From a running session, Away or a break it takes three changes (that one's end, Focus, and the end of Focus), so the room of all three is asked before the first; from nothing, of two (round 4) |
 | 25-minute sprint in a running session | kept, then blocks all | **refused**; the interval goes back |
-| Take over a session or Focus from another device | kept, then blocks all | **refused**; it runs on there |
+| Take over a session or Focus from another device | kept, then blocks all | **refused**; it runs on there. Focus is taken over only with room for its end too |
 | Undo | kept, then blocks all | **refused**; the Undo button stays |
 | Edit an entry, "update the others too" | kept, then blocks all | **refused**; the form stays open with the text. When the edit fits and the others do not, the edit is saved and the words say so |
 | Delete, clear a day or all, rename an activity, repair entries | kept, then blocks all | **refused** |
-| End of Away, a Break or Focus work; leave Focus; end or skip a Focus break | kept, then blocks all | the same: it ends time already spent |
-| Switch, Focus or Away pressed during Away or a Break | kept, then blocks all | the same: it ends that Away or Break too |
-| Stop pressed for a session on another device; Stop of a Break without logging | kept, then blocks all | the same: it ends a session |
-| Log by hand: check-in answer, full form, past block, quick log, same as last, sleep, "Log this time" | kept, then blocks all | the same: it records time already spent |
+| End of Away, a Break or Focus work; leave Focus; end a Focus break | kept, then blocks all | kept: it ends time already spent. Since round 4 it counts at once, and later Start and Stop go on |
+| Switch pressed during Away or a Break | kept, then blocks all | kept, for it ends that Away or Break too; later Start and Stop go on (round 4) |
+| Focus or Away pressed during Away or a Break | kept, then blocks all | **refused** without room for the new one's end (round 4). The Away or Break can be ended by itself |
+| Stop pressed for a session on another device; Stop of a Break without logging | kept, then blocks all | kept: it ends a session; later Start and Stop go on (round 4) |
+| Log by hand: check-in answer, full form, past block, quick log, same as last, sleep, scheduled block | kept, then blocks all | kept: it records time already spent; Start, Stop and the ends go on behind it (round 4) |
+| "Log this time" on a change kept for review | kept, then blocks all | the same: it records time already spent |
 | "Timer was running", answer "I closed it", for a session the server has (also offline) | kept, then blocks all; the question stayed open | kept as an ordinary Stop at the time of closing, so Start and Stop go on; the question closes at once |
 | The same question, answer "accidental" (also offline) | kept, then blocks all; the question stayed open | **nothing is kept**, because it records no time; the question closes and the session runs on |
 | A finished learning step | kept, then blocks all | the same: it records time already spent |
 | Check-in ping, automatic log, live PC time, scheduled blocks, phone usage | stands back, found again later | the same |
+
+**Decision 5 (round 4, review 120-11): an end that waits counts at once.** Decision 4 let an end be kept and then block everything. The card went on with "Away" for days, a second press got "Away is still on", and the next task could not be started.
+- *A begin needs room for its end.* The app asks for 32,000 characters for Away, a break and Focus, and 48,000 for Focus out of something that runs. That alone is not enough: other data can fill the device in the middle, the released version may have begun it, and offline the end always waits.
+- *So the app works out what a waiting end leaves.* `accountingWaitingBefore()` goes through what waits, oldest first, with the same functions that later write it to the server, and gives the state after it: nothing runs, or the work that a break interrupted. Screens and guards ask `shownTimer()`, as for a waiting Stop. The next Start or Stop names the end as what it follows and is sent after it.
+- It does so only for this device's own ends and logs by hand. The list is `WAITING_ENDS` and `WAITING_LOGS`; a new kind of end belongs there. A waiting begin (Away, a break or Focus begun offline), an edit, an undo or a delete still blocks, as before.
+- *What the person reads:* "Away has ended. That is saved on this device and is sent when there is room" (or "when you are online again"). A second press: "has already ended", and nothing is kept a second time.
+- *Focus and its own phases.* On a full device or offline the end of a work round and of its break wait too. Leave then ends the round that runs, behind those, with its own time. After a reload the session goes on in the round it was in.
+- *An end only the open page holds* (not even its own characters fit) is lost if the page closes, so that state stays on, as with a Stop. Card and message say "is not saved yet, keep this page open".
+- *When the server says something else.* If another device ended the same Away or break, what was pressed here is kept for review with "Log this time". For Away this is new: the stale end used to block for good, also in the released version.
+- *Rejected:* refusing the end (that loses time already spent), and showing the end but still blocking the next Start (the 30 minutes of the review would still be missing).
 
 **What the screens go by (review round 2).** A Stop can wait for days on a full device, and all that time the confirmed session still runs. `shownTimer()` answers what the person did: what a waiting Start or Stop leaves, else the confirmed session. Every screen and every guard for a new Start asks it (My Day card and rows, Start on another task, chips, Mark done, links, the big button, routines, learning). Three things still go by the confirmed `running`: writing a change, taking over a server state, and the gaps of untracked time, which would otherwise offer the waiting session's time to be logged again. A Stop that only the open page holds is different: closing the page loses it, so the session still counts as running and keeps its Stop (#80), and the card says "Stop not saved yet". If the server says something else (a conflict), the confirmed session counts until the person decides.
 
@@ -2271,8 +2283,8 @@ One that needs more than the 16,000 characters of a normal change (very many ent
 - Tests: `accounting-room.test.js` ("with TASK-115") asks both tabs after every storage write on a full device; `accounting-idle-read.test.js` lets another tab write between the two reads of one question.
 
 **Why 200,000, and why not less (asked in review round 2).** The room is for presses that wait, and it is the only thing between a full device and lost time.
-- One waiting session takes 7,400 to 7,900 characters. Measured from the line: 27 sessions at 230,000, 11 at 120,000, 8 at 60,000. Eight sessions are one or two days of work.
-- A smaller line gives little. On a long-used device, where old evidence is trimmed, a sent session costs 830 to 1,290 characters, so 140,000 less reserve is 110 to 170 more sent sessions, once. After that the same device has room for 8 presses instead of 27.
+- One waiting session takes 7,400 to 7,900 characters. Measured from the line: 26 sessions at 230,000, 15 at 120,000, 7 at 60,000 (review round 3; the 11 written here before was wrong). Seven sessions are one or two days of work.
+- A smaller line gives little. On a long-used device, where old evidence is trimmed, a sent session costs 830 to 1,290 characters, so 140,000 less reserve is 110 to 170 more sent sessions, once. After that the same device has room for 7 waiting sessions instead of 26.
 - Sending into the room is not safe as it is. Where nothing can be trimmed yet (fewer than about 50 finished changes, or no IndexedDB) a sent session costs 8,700 to 25,500 characters, more than the 7,900 it frees. A send may also bring in entries of other devices, edits and refreshes, which free nothing.
 - So the line stays. A safe version would let only a waiting Start or Stop be sent into the room, only where the trimmed record is proven to end smaller than before, and hold back refreshes in the same queue. That is a task of its own. TASK-055 step B2 removes the cause.
 - The cost: the device stops sending about 240 short or 155 long entries earlier than the previous version. One already past its line sends nothing more, though the previous version still would for a while. Nothing is lost; it is not on the other devices.
@@ -2281,8 +2293,8 @@ One that needs more than the 16,000 characters of a normal change (very many ent
 
 **Known limits.**
 1. This does not raise the limit of a device in use (TASK-055 step B2 does).
-2. Start and Stop go on only as long as the kept room lasts. A press takes 2,800 to 4,200 characters. Measured: 230,000 free holds 27 sessions, 120,000 free 11, and 60,000 free (the smallest line) 8. After that a press exists only in the open page, as before this task, and a reload loses it. Nothing in the app makes room then, because a delete needs room too. The message says that the page must stay open.
-3. After a change of the table that is still kept (it ended or recorded time), after one that waited before the device became full, and while a press exists only in the page, the app takes no new change until there is room, not even Stop. That is the rule for offline use too. The message says so, and the running session goes on.
+2. Start and Stop go on only as long as the kept room lasts. A press takes 2,800 to 4,200 characters. Measured: 230,000 free holds 26 sessions, 120,000 free 15, and 60,000 free (the smallest line) 7. After that a press exists only in the open page, as before this task, and a reload loses it. Nothing in the app makes room then, because a delete needs room too. The message says that the page must stay open.
+3. After a change that waited before the device became full and is no end and no log by hand (an edit, an undo, a begin), after "Log this time", and while a press exists only in the page, the app takes no new change until there is room, not even Stop. That is the rule for offline use too. The message says so, and the running session goes on.
 4. At the line, new entries from other devices may not show on this device. The message says so when nothing else waits.
 5. 5,242,880 is Chromium's number. A browser with less behaves as before: its own refusal comes first.
 6. Without a working IndexedDB (some private windows) a stuck device stays stuck, unchanged. One that never answers counts as not working after 5 seconds, until the next try; the account lock is held no longer than that.
@@ -2290,6 +2302,13 @@ One that needs more than the 16,000 characters of a normal change (very many ent
 8. The line is not decided anew when an older version used up the room in between: the new version then keeps presses and sends nothing until there is room. The cures work only for the account that is signed in.
 9. A new device that is offline right after a reload does not know yet that its download did not fit; it shows the older text until it has tried once.
 10. The old version's phone-usage requests carry a copy of all entries on Android phones with usage access. That lowers their limit and is not changed here.
+
+11. Away, a break or Focus begun *offline* still waits and blocks as in the released version: the screen shows it only after the server has it. On a full device it is refused instead.
+12. Leaving a Focus session that another device has taken over stays an open conflict for the person to decide (#49, #50). A Start or Stop pressed after it waits behind it.
+13. The gaps offer no time of a session the server already knows. A session started *and* stopped while everything waits is offered as untracked (review round 3). Logging it is refused, so nothing is doubled. The released version does the same offline.
+14. The desktop companion shows only what is confirmed, so an ended Away stays there until it is sent.
+15. **Going back to the released version while an end and later presses wait:** offline it keeps them all. Online it sends the end, then stops at the press that follows it ("your original pending operation is retained") and takes no new time until this version is back; then everything arrives with its own times (tested for Away, a break and Focus). So go back only for a good reason, and forward again soon.
+16. "Timer was running" takes one answer by a flag and by closing at once. Either alone is enough, so no test turns red when the flag is taken out.
 
 **Rejected.** A dummy "ballast" key that is deleted when room is needed (two tabs can both delete it, and a crash between delete and write leaves none). Counting waiting presses as used room (each press would then move the line). Refusing at once on a device past the line (it would stop what works today).
 

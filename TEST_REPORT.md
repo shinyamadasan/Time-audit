@@ -6867,6 +6867,67 @@ untested: a real phone, the Android app, other browsers, real accounts, live Fir
   a slowed processor and network.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task115/
 
+## TASK-116 · 2026-12-25 · My Day in the morning (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Run 51762788830 on an earlier commit (f62f150) had one failure outside the known list, which was real; see
+  "faults found". Run 51769321880 on c29dfd6 (the final app code) had one: a case of my-day-morning.spec.js ended while a mocked answer was still on its way. Cleanup added; the file then
+  passed 54 of 54 (each case twice).
+local, on the final app code (5ad8e40): npm test chain 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. tests/my-day-morning.spec.js 27 cases. tests/household-my-day.spec.js with the Meal Prep
+  emulators: 21 of 21. ESLint: no message for the three changed scripts. www parity passes. Counts: 905 mandatory, 1,529 wider; the known-failures list is unchanged.
+local, on an earlier state of this branch: 34 spec files that touch My Day, 666 cases, 648 passed, 18 failed. 16 are on the known-failures list. One was a real change of a tested rule (below). One, "rendered before/after
+  phone and desktop hierarchy", lost its page on a computer at 100 % and passes alone.
+fails first: the first 23 cases of tests/my-day-morning.spec.js were run on fae0a7f and all failed there.
+per acceptance point:
+  - Add: 2 taps plus typing, with an empty day and with 3 priorities; whole form above the bottom bar at 320 x 640, 360 x 740, 390 x 844; second task straight after; refused, offline and background redraw keep the text.
+  - Yesterday: all open tasks have a tick, the count equals the shared list, Undo, keyboard, offline and retry, other account, one task, none. At 320 and 390 a tick moves no other row.
+  - Same as Unfinished: at 08:00 and at 13:00 the saved record, the streak and the percentages are equal (ids are random and are left out). At 08:00 the tick counts for yesterday, at 13:00 it does not.
+  - Past day: the timeline is there at once, no disabled button, tick and Undo work, today gets its tools back.
+  - Reachability: the list is in the case "every tool is still reachable".
+  - Sizes: new and moved parts at 320, 360, 390, 768, 1280 px and at 200 % text (320, 390): at least 44 px, at least 12 px, nothing cut or outside, no sideways scroll. Contrast measured on the pictures' pages: none below 4.5:1.
+layout shift while loading, before -> after (made-up data, linked partner, 2 loads each): phone, first load 0.37-0.48 -> 0.23; phone, reopen 0.23-0.52 -> 0.23; 1280 px 0.11-0.28 -> 0.10-0.11.
+speed, fae0a7f against this branch, made-up data of size m6, PC, 4 alternating runs, median (range), computer 13 to 76 % busy:
+  Reopen, usable 1,841 (1,642-2,215) -> 1,791 (1,546-1,993) ms; longest freeze 897 (811-1,140) -> 912 (742-961) ms. Mark a task done, result 348 (257-461) -> 273 (232-341) ms. No slower; no gain claimed.
+faults found in this build and fixed, each with a test:
+  - The cards that are held back while loading stayed hidden for the full 3 seconds on every reopen (usable 3.7 s instead of 2.0 s). Found by the speed comparison.
+  - After those 3 seconds they were also reachable with Tab behind the open Focus screen. Found by CI (focus-my-day-controls.spec.js) and seen here too. After the fix 11 of 12 repeats passed; one ran out of its
+    60 seconds in a page load on a busy computer.
+  - After a refused edit the type kept the new choice instead of the saved one (planning-continuity.spec.js).
+adapted tests: my-day-daily-workflow.spec.js (2 cases) and household-my-day.spec.js (1 case) look for "Add to today" in the new card; personal-day-boundary-web-runtime.test.js (new token, the old one retired).
+  No case was dropped or skipped.
+SMOKETEST.md: the new section 12a is covered by the specs; not walked through by hand.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, the slowed-phone speed profile.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (OWNER-before-after-phone.png, before-*.png, after-*.png, speed/, CI*.txt)
+
+## TASK-116, review fixes · 2026-12-25 · My Day in the morning (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI-fix.txt), because the run is on this commit.
+local, on the final app code (bcbd1dd): npm test 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. my-day-morning (49 cases) and both planning-continuity files: 102 of 102. household-my-day with the Meal Prep
+  emulators: 21 of 21. ESLint 0 errors. www/ parity passes. Counts: 905 mandatory, 1,529 -> 1,551 wider; the known-failures list is unchanged.
+local, one wording earlier: 34 spec files that touch My Day, 690 cases, 672 passed, 18 failed. 16 are on the known-failures list. Two were real (planning-continuity.spec.js guards the words "Past My Days are history",
+  which this round had replaced); the words are back and both pass.
+fails first, on 18c5fa9: all 12 "messages" cases (320, 390, 1280 px, each also at 200 % text, online and offline), the 4 offline-row cases, the hold-back case (3,036 ms hidden after Week and back), midnight and Escape.
+the four safeguards, each removed in a copy: exactly the one test for it fails.
+  - 3-second reveal -> "plans that never arrive hold the cards back once" (the plans are really held back; no class is set by hand)
+  - clearing the form on an account change -> "what one account typed is never shown to another"
+  - the timer strip during the hold -> "a running timer is seen and can be stopped while the cards are held back"
+  - a priority that runs past midnight -> "stays in the tools until it is over, then it is in the card"
+three messages together: with TASK-120's CSS (dc6e98b) and a made-up room message, measured on pictures at 390 and 1280 px, no two meet. 320 x 640 at 200 % text: the dock scrolls by 32 px. TASK-120's own code was not run here.
+adapted tests: the "loading" case that set the class by hand is replaced by the real one above; the offline case looks for "Check again". No case was dropped or skipped.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server. The speed comparison of the first round was not repeated.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (OWNER-messages-phone.png, fix-*.png, CI-fix.txt)
+
+## TASK-116, plain words for a refused tick · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI-offline.txt), because the run is on this commit.
+local, on the final app code (17bf43c): npm test 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. my-day-morning (53 cases), planning-continuity (2 files) and task-completion: 125 of 125.
+  household-my-day with the Meal Prep emulators: 21 of 21. ESLint 0 errors. www/ parity passes. Counts: 905 mandatory, 1,551 -> 1,555 wider; the known-failures list is unchanged.
+new, with the browser really offline (context.setOffline), at 320 and 390 px and at 320 px with 200 % text: the exact words, on My Day and in the closed tools; box open; no record and nothing waiting; the rows
+  below do not move; back online one tick makes one record with one operation; Undo offline is refused in plain words and the row stays done.
+new: six refusal codes, one of them unknown to the app, show no code on the screen.
+fails first: all 4 cases fail on 1d6f153 ("Not saved · SOURCE_UNAVAILABLE").
+adapted test: task-completion.spec.js "known offline click" expects the full new sentence and the code in data-reason; its other checks are unchanged. No case was dropped or skipped.
+without a test: the form's words just after a time zone change (one condition, read in the code only).
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (offline-real-390.png, offline-real-320-200.png, CI-offline.txt)
+
+
 ## TASK-120 · 2026-12-25 (tested by Claude, the builder)
 hosted: first run 51708544737 on a48f210: 12 of 16 jobs passed; two browser shards, and the two jobs that sum them up, failed on two cases outside the baseline. learning-finish.spec.js:397 was a real fault of this task, fixed (CHANGELOG).
   brain-dump-organised.spec.js:634 is the unreliable test of TASK-122, not changed here. The final run is in the evidence folder (CI.txt), because it is on this commit.
@@ -6966,3 +7027,23 @@ seen, not changed: opened again with no connection at all, My Day keeps saying "
 owner pictures, 390 px phone: full device after Stop, the next task running, "Timer was running", after the answer, the notice at the line (round4/owner/).
 SMOKETEST.md: two more lines in 12d, not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, speed on a quiet PC, the tree merged with TASK-116 and the privacy release.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round4/
+
+## TASK-120 round 4, and combined with TASK-116 · 2026-12-25 (tested by Claude, the builder)
+commits: bc58078 is the last own one before the merge, 9e1fa4a the merge of live main 6ae42cb. App code last changed in 0074fcf. Later commits change one test's preparation, counts, pins and records only.
+hosted, four runs. The last one is on the final commit and is in the evidence folder (CI.txt). The three before it were red and each time something was corrected:
+  51817724348 (dfb62b1, before the merge): staged-effects:1793, stale-command:2337, stabilization-nav-focus:161, today-simplification:159. Four faults of round 4 in the app, fixed, tests unchanged.
+  51825615742 (c006a71): accounting-focus-authority-v1:220, two accounts. A fault of bc58078 in the app, fixed, test unchanged.
+  51833493255 (31e11af): one failure outside the list, the new test "an automatic refresh that found no room itself". Its preparation used an older refresh that did fit. It now sends everything first and takes the room away in the same moment.
+local, on the merged tree with the final app code: npm test chain 116 commands, 3,229 tests, 3,228 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+  all full-storage files and my-day-morning 181 of 181; household-my-day with the Meal Prep emulators 21 of 21.
+  120-10, the test that depended on timing: 48 of 48 here, 168 of 168 in all, half with the refresh set by hand, most under load.
+  all accounting files: 855 passed, 8 failed. Six are in the list. stale-command:516 (it loads an older app version) and :782 failed once each with five at a time and passed 6 of 6 each alone and in the hosted run.
+  Focus, My Day, planning, learning, daily, today and time-ack files: 481 passed, 121 failed, 120 in the list. learning-plan-ui:1619 is not: it fails now and then on this PC, 3 of 4 here and 2 of 4 on live 6ae42cb, with the same message, and
+    passes in the hosted runs. Not changed.
+failing first: the tests of 120-11 and 120-12 on 50b6ae1, 48 of 48. Most on what a person sees or can do; a few because they ask for state that did not exist, and one because of the harness. "An automatic refresh that found no room itself" on c006a71.
+going back to the released version, a separate run: see CHANGELOG round 4 and DECISIONS #79, limit 15.
+the card "Not ticked on <weekday>": 10 of 10. A full device, offline, and beside a waiting Stop, at 320 and 390 px, 100% and 200% text. The same cases against live 6ae42cb show the known fault: after an offline Stop the timer card stays.
+looked at: the three messages together, the no-room refusals, and the end of Away, a break and Focus (evidence folder, round5/owner and round5/morning).
+SMOKETEST.md: not walked by hand; section 12d is covered by the browser cases.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, and the tree merged with the privacy release.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round5/

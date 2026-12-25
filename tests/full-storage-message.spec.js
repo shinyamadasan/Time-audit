@@ -93,12 +93,12 @@ test('when the kept room is used up too, the message says what only this page ho
   await d.context.close();
 });
 
-test('after Away ended on a full device the message says that nothing new is taken; very large text can be scrolled', async ({ browser }) => {
+test('after Away ended on a full device the message says that it is saved and waits, and no longer that nothing new is taken; very large text can be scrolled', async ({ browser }) => {
   test.setTimeout(90_000);
   const d = await device(browser, 'message_break', { width: 320, height: 568, text: 200 }), { page } = d;
   await page.evaluate(() => { startAway('Lunch'); }); await settle(page); await advance(page, 20); await fillTo(page, 30_000);
   await page.evaluate(() => { toggleAway(); }); await settle(page);
-  await expect(message(page)).toContainText("1 change is saved here but not sent yet. New changes are not possible until there is room. Don't clear your browser data.");
+  await expect(message(page)).toContainText("1 change is saved here but not sent yet. Don't clear your browser data."); // 120-11: the next task can start
   const box = await page.locator('#status-dock').boundingBox(), touch = await d.context.newCDPSession(page), x = box.x + box.width / 2;
   const finger = (type, y) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   await finger('touchStart', box.y + 300);

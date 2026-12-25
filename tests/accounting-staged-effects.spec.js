@@ -1352,7 +1352,9 @@ for (const uid of ['alice', 'bob']) {
       expect(await peer.evaluate(() => breakActive)).toBe(true); expect(await remote(world, uid)).toEqual(original);
     } finally { await peerContext.close(); }
   });
-  test(`${uid}: failed Focus fact precedes native classification without losing its original event`, async ({ page }) => {
+  // The second one sets by hand what a slow server connection did now and then: the send that saves the Focus end also applies a refresh.
+  for (const refresh of [false, true]) {
+  test(`${uid}: failed Focus fact precedes native classification without losing its original event${refresh ? ', also when an automatic refresh gets in first' : ''}`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => enterFocusMode({ task: 'Manual before native', workMinutes: 5, autoStart: true }))).toBe(true);
     await page.evaluate(at => {
@@ -1367,15 +1369,27 @@ for (const uid of ['alice', 'bob']) {
     const original = await page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).find(op => op.input.name === 'focus-end-work'));
     try {
       expect(original.at).toBe(T0 + 5 * MIN);
-      const result = await page.evaluate(async ({ at, MIN }) => {
+      const result = await page.evaluate(async ({ at, MIN, refresh }) => {
+        if (refresh) await accountingCoordinator().drain(); // the last try to send found the device full
+        const full = accountingCoordinator().lastDrainFull();
         window.__restoreFocusNative(); window.__setNow(at + 6 * MIN);
+        if (refresh) {
+          if (!full) throw Error('The last send must have ended full');
+          const coordinator = accountingCoordinator(), drain = coordinator.drain;
+          coordinator.drain = async (...args) => { coordinator.drain = drain; const sent = await drain.apply(coordinator, args);
+            await hydrateAccounting(); window.__refreshedLast = coordinator.snapshot().committed.operationId; return sent; };
+        }
         return syncPhoneUsage({ queryEvents: async () => ({ events: [
           { pkg: 'com.instagram.android', type: 1, ts: at + MIN },
           { pkg: 'com.instagram.android', type: 2, ts: at + 4 * MIN },
         ] }) });
-      }, { at: T0, MIN });
+      }, { at: T0, MIN, refresh });
       const state = await page.evaluate(() => accountingCoordinator().snapshot());
       expect(result, JSON.stringify({ queue: state.queue, sources: state.sources, history: state.history.map(op => ({ id: op.id, name: op.input.name, phase: op.phase, reason: op.reason })) })).toBe(true);
+      if (refresh) { // the refresh really stood in front when the request was made
+        const last = await page.evaluate(() => window.__refreshedLast);
+        expect(last).toBeTruthy(); expect(last).not.toBe(original.id);
+      }
       const manual = state.history.find(op => op.id === original.id), native = state.history.find(op => op.input.name === 'native-usage');
       expect(manual.input).toEqual(original.input); expect(manual.at).toBe(original.at);
       expect(native.source.requestDependency).toBe(original.id);
@@ -1383,6 +1397,7 @@ for (const uid of ['alice', 'bob']) {
       expect((await remote(world, uid)).entries).toEqual([expect.objectContaining({ activity: 'Manual before native', tsStart: T0, ts: T0 + 5 * MIN, blockIntervalMin: 5 })]);
     } finally { await page.evaluate(() => window.__restoreFocusNative()); }
   });
+  }
   for (const corrupt of ['focus', 'phone', 'clock', 'zero-clock']) {
   test(`${uid}: stored ${corrupt} local frame corruption is retained before any remote send or apply receipt`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);

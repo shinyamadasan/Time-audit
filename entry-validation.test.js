@@ -80,6 +80,7 @@ function harness() {
   });
   context.window = context;
   context.accountingPendingStop = () => false;
+  context.shownTimer = () => ({ waits: false, pause: context.breakActive, away: context.awayActive, running: context.running }); // nothing waits here
   context.timeAckBlocks = () => false;
   context._startHeartbeat = noop;
   context.cloneUndoValue = clone;

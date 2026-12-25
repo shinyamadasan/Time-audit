@@ -155,10 +155,12 @@ test('what ends or records time already spent is never refused: Away and Break e
   for (const [name, before, press, kept, entry] of kinds) {
     await act(d.page, before); await advance(d.page, 10); await fillTo(d.page, 30_000); await act(d.page, press);
     expect(await waiting(d.page), name).toEqual({ stored: [kept], page: [] });
-    // It stops later presses, and the words say so instead of promising that Stop works.
+    // Review round 3 (120-11): it no longer stops the next Start or Stop. The words say so, and it is true (full-storage-ends.spec.js
+    // starts, stops and sends the next task after each of them).
     await d.page.evaluate(() => { startBreak(5); });
-    await expect(toast(d.page), name).toContainText('New changes are not possible until there is room.');
-    await expect(toast(d.page), name).not.toContainText('Start and Stop still work');
+    await expect(toast(d.page), name).toContainText("so a break can't be saved."); await expect(toast(d.page), name).toContainText('Start and Stop still work.');
+    await expect(toast(d.page), name).not.toContainText(/New changes are not possible|Away is still on|break is still running/);
+    expect(await d.page.evaluate(() => ordinaryCaptureAllowed()), name).toBe(true);
     await reload(d); expect(await waiting(d.page), name).toEqual({ stored: [kept], page: [] });
     await roomAgain(d); await advance(d.page, 10);
     expect(await serverSince(d.world, d.uid), name).toContainEqual(entry);

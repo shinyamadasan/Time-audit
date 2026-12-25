@@ -49,6 +49,8 @@
     const timer = node('section',null,'household-timer'); timer.id = 'household-timer';
     timer.setAttribute('aria-label','Active tracking'); timer.hidden = true; root.append(timer);
     const grid = node('div',null,'household-grid'); root.append(grid);
+    // TASK-116: the first column holds what the morning needs: priorities with "+ Add", yesterday's open tasks, the tools.
+    const column = node('div',null,'household-column'); grid.append(column);
     for (const [id,title] of [['mine','My priorities'],['partner','Partner’s shared tasks']]) {
       const card = node('section',null,'command-tile household-card'); card.id = `household-${id}`;
       const heading = node('h2',title); heading.id = `${card.id}-title`; card.setAttribute('aria-labelledby',heading.id);
@@ -56,7 +58,22 @@
         const first = node('section',null,'household-next'); first.id = 'household-next'; first.setAttribute('aria-label','Do first');
         card.append(heading, first);
       } else card.append(heading);
-      const body = node('div'); body.id = `${card.id}-body`; body.setAttribute('aria-live','polite'); card.append(body); grid.append(card);
+      const body = node('div'); body.id = `${card.id}-body`; body.setAttribute('aria-live','polite'); card.append(body);
+      (id === 'mine' ? column : grid).append(card);
+      if (id === 'mine') {
+        // The button and the form's place are made once, so a redraw of the list never takes them away.
+        const add = node('div',null,'household-add'); add.id = 'household-add'; add.hidden = true;
+        const button = action('+ Add a task for today', () => globalThis.PlanningContinuityUI?.addForToday(), 'ghost'); button.id = 'household-add-button';
+        const form = node('div'); form.id = 'household-add-form';
+        add.append(button,form); card.append(add);
+        // Filled by planning-continuity-ui.js from the same list as Unfinished.
+        const yesterday = node('section',null,'command-tile household-card'); yesterday.id = 'household-yesterday'; yesterday.hidden = true;
+        yesterday.setAttribute('aria-labelledby','household-yesterday-title');
+        const toolbar = node('nav',null,'household-toolbar'); toolbar.setAttribute('aria-label','My Day tools');
+        toolbar.append(action('Log past time', () => globalThis.openRetroLog()), action('Review day', () => globalThis.openReview()),
+          action('Timeline & tracking', () => details('timeline-section')), action('Brain Dump', () => showView('braindump')));
+        column.append(yesterday,toolbar);
+      }
     }
     root.append(planningCard());
     const remember = node('section',null,'command-tile household-remember'); remember.id = 'household-remember';
@@ -74,11 +91,6 @@
     foodCard.setAttribute('aria-labelledby',foodHeading.id);
     const foodBody = node('div'); foodBody.id = 'household-food-body'; foodBody.setAttribute('aria-live','polite');
     foodCard.append(foodHeading,foodBody); root.append(foodCard);
-    const toolbar = node('nav',null,'household-toolbar'); toolbar.setAttribute('aria-label','My Day tools');
-    toolbar.append(action('Timeline & tracking', () => details('timeline-section')),
-      action('Log past time', () => globalThis.openRetroLog()),
-      action('Brain Dump', () => showView('braindump')), action('Review day', () => globalThis.openReview()));
-    root.append(toolbar);
     const secondary = node('details'); secondary.id = 'household-secondary';
     secondary.append(node('summary','Timeline, tracking, planning and other tools'));
     overview.before(root,secondary);
@@ -88,8 +100,21 @@
     }
     // Safety nudges stay outside collapsed tools. The existing empty-plan carry actions stay explicit.
     const needs = byId('needs-you'); if (needs) remember.after(needs);
-    const carry = byId('unfinished-carry'); if (carry) byId('household-mine').append(carry);
+    const carry = byId('unfinished-carry'); if (carry) byId('household-add').before(carry);
     return true;
+  }
+  /** TASK-116: a day that is not today opens with its timeline, above the closed tools. Today it goes back to its place in them.
+   *  Only the place changes; the element, its handlers and its content are the same. */
+  const timelinePlace = document.createComment('timeline-details');
+  function placeTimeline(today) {
+    const timeline = byId('timeline-details'), tools = byId('household-secondary');
+    if (!timeline || !tools || timeline.isConnected === false || tools.contains(timeline) === today) return;
+    const active = timeline.contains(document.activeElement) ? document.activeElement : null, before = active?.getBoundingClientRect().top;
+    if (today) timelinePlace.replaceWith(timeline);
+    else { timeline.replaceWith(timelinePlace); tools.before(timeline); timeline.open = true; }
+    if (!active) return;
+    // ‹ and › stand in the timeline: keep the keyboard on them, and them where they were on the screen.
+    active.focus({preventScroll:true}); window.scrollBy({top:active.getBoundingClientRect().top - before, behavior:'instant'});
   }
   function captureAccount() {
     const input = byId('command-capture-text'), form = byId('command-capture-form');
@@ -129,7 +154,8 @@
     const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
       : mode === 'away' ? byId('hero-away-label')?.textContent || 'Away' : mode === 'break' ? 'Break'
       : waiting && timer.task || byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
-    const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
+    const state = mode === 'remote' ? 'Running on another device' : mode !== 'work' && timer.endHeld ? `${timer.endHeld} is not saved yet · keep this page open`
+      : mode === 'focus' ? 'Focus session'
       : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
       : timer.stopHeld ? 'Stop not saved yet · keep this page open' : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
     // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.
@@ -266,6 +292,7 @@
     const idle = (key, message, heroMessage) => {
       if (changed(body,key)) note(body,message);
       if (byId('unfinished-carry')) byId('unfinished-carry').hidden = true;
+      byId('household-add').hidden = true;
       if (changed(hero,key)) { hero.hidden = !heroMessage; if (heroMessage) hero.append(node('p',heroMessage,'household-next-empty')); }
       };
     if (!owner()) return idle('signed-out','Sign in to see your tasks.', null);
@@ -286,6 +313,11 @@
     const active = !byId('household-timer').hidden;
     const carry = byId('unfinished-carry'); if (carry) carry.hidden = !carry.textContent.trim();
     const left = items.filter(item => !item.done).length;
+    // One main button per screen: it is this one only while the day is empty and nothing runs.
+    const main = !items.length && !active && !elsewhere && !routineAction;
+    byId('household-add').hidden = false;
+    byId('household-add-button').classList.toggle('primary', main);
+    byId('household-add-button').classList.toggle('ghost', !main);
     const scope = owner(), account = accountLocalKey('command-center');
     const current = item => owner() === scope && accountLocalKey('command-center') === account
       && PlanAuthority.current()?.id === target.id && isViewingToday() && isTimelineTargetEditable(target)
@@ -323,13 +355,13 @@
           action(guided.button || 'Start', () => byId('today-action-primary')?.click(),'primary'));
       } else if (!next) {
         hero.classList.remove('is-tracking');
-        hero.append(node('p', items.length ? 'All done for today.' : 'Nothing planned for today.', 'household-next-empty'));
+        hero.append(node('p', items.length ? 'All done for today.' : 'Nothing planned for today yet.', 'household-next-empty'));
       } else {
         const tracking = next.id === timerItem;
         hero.classList.toggle('is-tracking', tracking);
         hero.append(node('p', tracking ? shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
           node('div', next.task, 'household-next-title'),
-          node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} tasks left in full plan`, 'household-next-meta'));
+          node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} ${left === 1 ? 'task' : 'tasks'} left in full plan`, 'household-next-meta'));
         if (learning(next)) hero.insertAdjacentHTML('beforeend', globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false));
         const row = node('div',null,'household-next-actions');
         if (tracking) { const b = action('■ Stop', stop(next), 'primary'); b.setAttribute('aria-label', `Stop: ${next.task}`); row.append(b); }
@@ -342,7 +374,7 @@
     // Full list: compact rows.
     const restOpen = byId('household-rest')?.dataset.day === target.id && byId('household-rest')?.dataset.owner === owner() && byId('household-rest').open;
     if (!changed(body,[owner(),target.id,items,labels,timerItem,!!shownTimer().stopHeld,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
-    if (!items.length) { note(body,'Nothing planned for your current day. Use Plan Tomorrow or + Add.'); return; }
+    if (!items.length) { if (active || routineAction || elsewhere) note(body,'Nothing planned for today yet.'); return; }
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
     const rest = node('details',null,'household-rest'); rest.id = 'household-rest';
     rest.dataset.day = target.id; rest.dataset.owner = owner(); rest.open = !!restOpen;
@@ -558,18 +590,31 @@
     body.append(action('Disconnect Meal Prep', () => foodSource.disconnect(), 'ghost household-disconnect'));
   }
 
+  // One hold for each start of the app, 3 s at most: coming back to My Day never hides the cards again, also when no answer ever comes.
+  let hold = 'none';
+  function holdBack(root, waiting) {
+    if (waiting && hold === 'none') { hold = 'on'; setTimeout(() => { hold = 'over'; root.classList.remove('is-loading'); }, 3000); }
+    if (!waiting && hold === 'on') hold = 'over';
+    root.classList.toggle('is-loading', hold === 'on');
+  }
   function refresh() {
     if (!mounted) mounted = mount();
     if (!mounted) return;
     foodSource?.bind(owner(), ownerEmail());
     const root = byId('household-dashboard'); root.hidden = !isViewingToday();
+    placeTimeline(!root.hidden);
+    // Until the plans are here the cards below would show an empty day and then jump. household-my-day.css holds them back.
+    holdBack(root, owner() ? !globalThis.PlanAuthority?.current() || globalThis.planningHistoryState?.() === 'loading'
+      : document.documentElement.dataset.signinState === 'restoring'); // that word stays after a sign-in, so it counts only while there is no account
+    const yesterday = byId('household-yesterday'); // another account's tasks never wait here for the next redraw of the card
+    if (yesterday.childElementCount && yesterday.dataset.pcOwner !== (owner() || '')) { yesterday.replaceChildren(); yesterday.hidden = true; }
     if (root.hidden) { partnerTasks(); planningNumbers(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
     captureAccount(); planningAndTimer(); ownTasks(); partnerTasks(); planningNumbers(); remember(); food();
     const nudge = byId('partner-card')?.querySelector('[onclick="sendNudge()"]');
     if (nudge) { nudge.textContent = 'Nudge · live encouragement'; nudge.title = 'Short-lived in-app encouragement, not a task reminder or reliable offline delivery.'; }
     restoreFocus();
   }
-  globalThis.HouseholdMyDay = Object.freeze({refresh});
+  globalThis.HouseholdMyDay = Object.freeze({refresh, openTools: details});
   foodSource?.subscribe(refresh);
   refresh();
   // Account rebinds refresh this view independently before other panels; normal renders refresh it too.

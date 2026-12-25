@@ -8282,6 +8282,59 @@ known limits: while a command waits (offline, or held for a decision) every refr
   redraw twice.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
 
+## TASK-116 · 2026-12-25 · My Day in the morning: add a task and tick yesterday's tasks without searching (built by Claude)
+base: fae0a7f (live 50cf576 plus task records). Place, look and wording only.
+  - My priorities has "+ Add a task for today": the existing task form, opened in the card, with day, time and details folded. "Added to today · <name>" after Add; focus goes back to the
+    button. A refused add keeps what was typed and says why, and says so when the chosen date went back to the first one. The old "+ Add" in the tools stays.
+  - New card "Not ticked on <weekday>": every open task of the day before, from the same `rawStaleUnfinished()` / `staleUnfinished()` as Unfinished, with its tick, menu, Undo and completion
+    call. A ticked row keeps its place and height with Undo. "N older unfinished tasks" opens the full list. "Add to today" for priorities moved from its own block into this card.
+  - Log past time, Review day, Timeline & tracking and Brain Dump stand under that card. The tools fold keeps everything it had.
+  - A past day opens with its timeline. Its greyed-out "Mark done" is replaced by the Unfinished tick, its Undo, or a sentence that says why there is nothing to tick.
+  - While the account or the plans load, the cards are held back (3 s at most), so none jumps when the data arrives.
+  - "1 task left", "1 task". The "Completion saved" message is no longer inside the closed tools.
+  - An older fault went with it: any background redraw rebuilt the open task form and lost the typed text. The form and lists are now written only when their HTML changed.
+release token: 20261225-task115 -> 20261225-task116; planning-continuity.css gets it too (it still had 20261120-storage-recovery-v2).
+files: planning-continuity-ui.js, planning-continuity.css, household-my-day.js, household-my-day.css, daily-command-center.js, index.html (tokens only), www/ copies, tests, ci.yml (count, pins),
+  CODEMAP.md, SMOKETEST.md.
+unchanged: stored formats, completion and plan rules, numbers, sync, rules, Functions, display helpers, '__FORCE__', timer restore order.
+known limits: if all of yesterday's tasks were ticked earlier, the card can show for a moment after a reload, until the server has answered. A name of three lines or more can move the
+  rows below it by a few pixels when it is ticked.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-116, review fixes · 2026-12-25 · My Day in the morning (built by Claude)
+base: 18c5fa9. Answers the review in REVIEW.md (f742445). Place, look and wording only.
+  - Must-fix: the completion message ("Completion saved", "Still checking completion") now stands in `#status-dock`, under the other lasting notices. While it shows, the short message goes to the top of the
+    screen, as in Focus. So no message covers another. It is still shown on My Day only, and follows the reader's text size.
+  - The cards are held back once for each start of the app, 3 s at most, by a timer in household-my-day.js (it was a CSS animation that started again on every return to My Day).
+  - An add form left open until the next day follows today: "A new day has started. This task will be added to today, <date>." If the screen could not say it before Add was pressed, that press only says
+    it and the next one adds. A date the owner chose stays; once it is past, the form says so and goes to today. The typed text is kept. The older "+ Add" form does the same.
+  - A tick without internet no longer moves the rows below. In the card the line under the name becomes "Check again" and is the button; a finished row says "Done <date>". The menu and Undo are equally wide, so
+    a name wraps the same before and after a tick, also at 200 % text and for names of three lines or more (this ends the second known limit of the first entry).
+  - Nits: Escape closes the add form while nothing is typed; with typed text it stays open, so one key never throws text away. On a PC the four tools stand on one row.
+not taken: at 200 % text on 320 x 640 the Add button is under the bottom bar until you scroll.
+for the later merge with TASK-120 (task-120-full-storage, dc6e98b), keep all of these:
+  1. `#pc-completion-notice` inside `#status-dock`, after the three existing lines (planning-continuity-ui.js `noticeHost()`).
+  2. Both rules that send `.toast` to the top: `body:has(#time-ack-status.is-room…)` in style.css and `body:has(#view-today.active):has(#status-dock .pc-completion-toast)` in planning-continuity.css.
+  3. TASK-120's dock rules (60vh, touches for scrolling). This branch also sets 60vh while the completion message shows; the two agree.
+  Checked here with TASK-120's CSS and a made-up room message: all three are readable together at 390 and 1280 px. At 320 x 640 with 200 % text they need 32 px more than the dock has, so the dock scrolls there.
+  Run "messages: …" in tests/my-day-morning.spec.js again after the merge, with the real room message.
+release token: unchanged (20261225-task116 never shipped).
+files: planning-continuity-ui.js, planning-continuity.css, household-my-day.js, household-my-day.css, www/ copies, tests/my-day-morning.spec.js, ci.yml (count, pins), REVIEW.md (the reviewer's section, unchanged),
+  CODEMAP.md, SMOKETEST.md, TASKS.md.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-116, plain words for a refused tick · 2026-12-25 (built by Claude)
+base: 1d6f153. Answers the should-fix of the approved recheck (REVIEW.md, 7559f22). Words only; what is saved or refused does not change.
+  - Offline, a tick says "Not saved. You are offline. Tick it again when you are connected." (was "Not saved · SOURCE_UNAVAILABLE"). The same words on My Day and in the closed tools.
+  - The other refusals have plain words too (`refusalText()` in planning-continuity-ui.js). The code is only in `data-reason` on the message, for support.
+  - Undo without internet said "Undo refused · task changed", which was not true. Now: "Not undone. You are offline. Press Undo again when you are connected." A real change still says the old words.
+  - Just after a time zone change today itself can be over. The add form then no longer promises that the next press adds.
+  - SMOKETEST.md 12a: the airplane line is right now, with its own line for a connection that drops while saving. New: docs/RELEASE_20261225d_MORNING.md.
+release token: unchanged (never shipped).
+files: planning-continuity-ui.js, www/ copy, tests/my-day-morning.spec.js, tests/task-completion.spec.js (one expectation: the new words and the code in data-reason), ci.yml (count, pins), records.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+
 ## TASK-120 · 2026-12-25 · A full device never loses a press, and a new device loads a large history (built by Claude)
 branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits: 0d69834 (part 1), 18e27bb (part 2), 9403b3a (part 3). Parts 2 and 3 can each be
   reverted alone; part 1 after both, together with the fix below.
@@ -8364,3 +8417,57 @@ for the later merges, keep:
   with the privacy release (storage.js): keep `releaseSpareEntryCache` and its two helpers, both name lists in entry-validation.test.js and both sides' test files in package.json. One new release token, new count and pins.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
 files: index.html, focus-mode.js, household-my-day.js, household-my-day.css, daily-command-center.js, learning-ui.js, www/ copies, ci.yml (count 1564, pins), tests, records.
+
+## TASK-120 round 4 · 2026-12-25 · What the recheck of 50b6ae1 asked for (built by Claude)
+branch: task-120-full-storage, on the review 3d75118. For another independent recheck; held for the owner.
+  120-11 index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js (DECISIONS #79, decision 5).
+    Begin: Away, a break and Focus ask for the room of their end too (32,000 characters), Focus out of something that runs for three changes (48,000).
+    End: whatever state the device is in, an end that waits counts at once. The screens show that it is over, the words say that it is saved and when it is sent, a second press keeps nothing and says "has already ended", and
+    the next Start and Stop are kept behind it, also after a reload, full or offline. For Away, a break (also one that runs out by itself), Focus with its own waiting rounds, Switch out of Away or a break, a session of another device
+    stopped here, and the same behind a log by hand that waits. The time that later reaches the server is that of the presses.
+    An end of Away that another device overtook is held for review. Before, also live, it blocked everything for good.
+    An end that only the open page holds stays on, and card and message say so.
+    Found on the way: leaving Focus within a second after a reload did nothing while its rounds waited; and a press that only the page held was let through a second time when an automatic refresh waited beside it.
+    A waiting Start or Stop alone says nothing about Away, a break or Focus: there the confirmed one still counts (the hosted run on dfb62b1 found it, and that a normal end must still ask `timeAckBlocks`).
+    The same run: Focus that ran out by itself while the app was closed offers "Start next session" again, now also while its end waits; and leaving Focus answers "not confirmed" when the reply was lost. A refresh that finds no
+    connection beside a waiting end no longer replaces its words with "Accounting retained".
+  120-12 index.html: "Everything you logged here is sent" and "Your time is still saved and sent" only when nothing waits, is held by the page or is listed for review. Else the notice says that some time is kept here for review, when that
+    time is on no server, or leaves the sentence out.
+  120-10 index.html: the app was at fault, not the order of the test. The extra send added in round 3 can also apply an automatic refresh; the phone usage request then named that refresh as what it follows, not the change before it. What it
+    follows is now noted before that send. The test checks what it did; a second one sets the refresh by hand.
+  nits   1 written down (#79, limit 16). 2 and 3 corrected in #79. 4: a second tab redraws when the first keeps, sends or settles something. 5: with a Stop or an end held only by the page the words name it, not "is still running".
+adapted tests, because they described the fault: full-storage-message.spec.js and full-storage.spec.js (after Away has ended, or behind a log by hand, new sessions are possible, before "not until there is room");
+  full-storage-screens.spec.js (Focus from a session is refused up to 46,000 and begins at 52,000, before 28,000 and 34,000; Focus from a break near the line now changes nothing; the case where the first step was done and the second does not
+  fit is kept, set up by another tab that takes the room in between). accounting-idle-read, accounting-wall-observation and entry-validation: new names in their benches.
+going back: the released version, online, sends an end that waits, then stops at the press after it and takes no new time until this version is back; then all of it arrives (tested). See #79, limit 15.
+for the later merges, keep what round 3 lists, and:
+  with TASK-116 (My Day): `shownTimer()` now also answers for Away, a break and Focus (`away`, `pause`, `focus`, `endHeld`); household-my-day.js and daily-command-center.js must ask it, not `awayActive` or `breakActive`.
+    full-storage-ends.spec.js must pass on the merged tree.
+  with the privacy release: a new kind of end or log by hand goes into `WAITING_ENDS` or `WAITING_LOGS`.
+unchanged: the reserve of 200,000, entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
+files: index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, www/ copies, ci.yml (counts 907 and 1619, pins), tests, records.
+last commit of this round before the merge below: bc58078.
+
+## TASK-120 combined with TASK-116 · 2026-12-25 (Claude, builder)
+branch: task-120-full-storage, live main 6ae42cb (TASK-116, the morning in My Day) merged into bc58078 as 9e1fa4a, a normal merge. For the independent recheck; held for the owner.
+conflicts:
+  household-my-day.js, the one the review named: both lines stay. The redraw key asks `shownTimer().stopHeld`; the empty list says "Nothing planned for today yet."
+  index.html: only the release token on both sides. One new token, 20261225-storage-morning. 20261225-task116 (shipped) is now on the list of earlier ones in personal-day-boundary-web-runtime.test.js.
+  ci.yml: both sides' notes; counts 907 and 1672, then 1683 with the new checks; pins computed on the merged tree. CHANGELOG, REVIEW, TEST_REPORT: both kept, main's first.
+kept from this task: `shownTimer()` in the card and the rows, "Saved, not sent yet", the last rule of household-my-day.css. Kept from TASK-116: the message about a tick in #status-dock. Both rules that send short messages to the top.
+  The new parts of TASK-116 read no timer state of their own, so nothing there needed `shownTimer()`.
+new: tests/full-storage-morning.spec.js, 10 cases: the card "Not ticked on <weekday>" beside a waiting Stop, on a full device and offline: tick, Undo, "Add to today", a reload, the next session, and the three messages together at 320 and
+  390 px, 100% and 200% text. No app code was changed for it.
+found by the checks on the merged tree and fixed here (both faults are of round 4 or older, not of the merge):
+  focus-mode.js: `restoreFocusSession` read the waiting presses before its own protection, so a storage that could not be read for a moment threw an error instead of pausing and trying again (since bc58078; hosted run 51825615742,
+    accounting-focus-authority-v1 "temporary Focus restore readback failure", unchanged).
+  index.html, focus-mode.js: with no room at all even an automatic refresh can only be held by the page. That refresh, which is nobody's press, then refused Start, Stop and every end with "waits for your retained accounting operation", and the
+    message counted it as "1 change". Now it stands in nobody's way, and the message says that storage is full. New test in full-storage-ends.spec.js, red on c006a71.
+adapted tests: full-storage-ends.spec.js "another device ended the same Away" waits until the page has read the other device's entry; until then the list names the whole time (seen in 6 of 6 looks, it corrects itself, and "Log this time" checks
+  the server again before it writes). learning-my-day-focus.spec.js calls the existing `holdEvaluates`: Chromium lost the answer of a waiting call, no page was reloaded (60 looks). No expectation changed.
+seen, not changed, the same in 6ae42cb:
+  offline at 200% text the list of what waits stands between the two lasting messages. Together they are taller than their space: the message about the tick is reached by its button (keyboard, screen reader) or when the list goes. At 100% and
+    on a full device at both sizes all three are readable at once.
+  with almost no character of storage left (20 in the test) "Add to today" adds nothing and shows the browser's own English error instead of plain words. The tick says it plainly.
+for the privacy release: the notes of round 3 and round 4 stay as they are.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.

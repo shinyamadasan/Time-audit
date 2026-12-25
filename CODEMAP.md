@@ -58,6 +58,20 @@
   listeners and by `historyLoaded()` of the calendar, operational and deadline sync bridges). Full storage: `keepRemoteCopy()` (storage.js), `isStorageFull()`
   (personal-day-boundary-repository.js), `historyKept()` (calendar and boundary bridges); until then `PartnerViewModel.sharedUpdateKeepingPlanning()`. Tests: `planning-numbers.test.js`, `tests/planning-numbers.spec.js` (runs in hosted CI; `watchDatabase()` there lists every write to `/shared` and can hold back the plans).
 
+- TASK-116 My Day in the morning (place, look and wording only; no stored value, rule or number of its own):
+  - `household-my-day.js` `mount()`: `.household-column` = `#household-mine` (with `#household-add`: `#household-add-button`, `#household-add-form`), `#household-yesterday`, the toolbar.
+    `ownTasks()` makes "+ Add a task for today" the main button only while the day is empty and nothing runs. `placeTimeline()` moves `#timeline-details` in front of the closed tools on a
+    day that is not today, and back. `HouseholdMyDay.openTools(id)` opens a tool in the fold.
+  - `planning-continuity-ui.js` fills both places. `addForToday()` opens the one task form with `state.itemForm.host = 'today'` (short: `.pc-more-fields` holds day, time and details).
+    `yesterdayHtml()` = "Not ticked on <weekday>", from the same `rawStaleUnfinished()` / `staleUnfinished()` as Unfinished, for `PlanAuthority.previous()`; a row ticked while the card is shown
+    keeps its place with Undo. `fillLateTicks()` fills the `.command-late` slots that `daily-command-center.js` `enhanceRow()` puts where a past day had a greyed-out "Mark done".
+    `paint()` / `paintRows()` write only changed HTML and keep typed text, focus and (for a ticked row) height. `noticeHost()` puts the "Completion saved" message in `#status-dock`
+    (seen on My Day only; planning-continuity.css sends `.toast` to the top meanwhile). `followToday()` moves an open add form to the new day and says so. `closeEmptyForm()`: Escape. `refusalText()`: plain words for a refused tick or Undo; the code stays in `data-reason`.
+  - While the account or its plans load, `refresh()` → `holdBack()` sets `#household-dashboard.is-loading`, once for each start and 3 s at most; household-my-day.css hides the cards, so none jumps when the data arrives.
+    The timer strip is never hidden (Hard Rule 8).
+  - `daily-command-center.js`: `#unfinished-carry` now lists only priorities whose own time still runs past midnight; the card offers all others (`unfinishedFromYesterday`, `addUnfinishedToToday`).
+  - Tests: `tests/my-day-morning.spec.js`.
+
 - TASK-115 speed, three parts, one commit each (DECISIONS #80):
   - A, accounting reads: `accounting-command.js` `waitingSnapshot(owner)` = `snapshot()`, or null while no command of that owner waits on this device. It looks at the
     page-held captures and the intake slots on every call, and parses the record only if its text is not the one last found with an empty queue (`idleRaw`). Any new place
@@ -441,14 +455,21 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   `accountingFullRefusalText`, `showAccountingFullRefusal`, `accountingMakesRoom`; asked by `stageAccountingChange`, `enterFocusMode` (focus-mode.js) and `timeAckBlocks`.
   A new kind of user change goes into that list only if the person can simply do it again later (table in DECISIONS #79).
 - `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
-- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, stopHeld, running, task, planItemId, pending }`. Every screen and
+- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, ended, stopHeld, endHeld, away, pause, focus, running, task, planItemId, pending }`. Every screen and
   every guard for a new Start asks it, never `running`: `runningPlanItemId`, `todayGuidedAction`, `renderTodayActionStrip`, `toggleTimer`, `openLog`, `openBreakModal`, `isPlanTaskActive`, `getPlanItemStatus`,
   `getIntelligenceAppContext`, `startOrSwitchTask` (`startPlanItem`, `useChip`, the start link), daily-command-center.js, household-my-day.js (card), learning-ui.js `itemBeingTimed`. `computeGaps` and
   everything that writes stay with `running`. `waitingStartWords` (before `renderTodayActionStrip`) names a Start that waits.
-  "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
+- An end that waits counts at once (round 4, decision 5 in DECISIONS #79), `index.html`, after `stageAccountingChange`: `WAITING_ENDS`, `WAITING_LOGS`, `WAITING_FOCUS` (a new kind of end or log by hand belongs there),
+  `accountingFollowable`, `accountingLeftBehind`, `accountingWaitingBefore(known)` (goes through what waits and gives the state after it), `accountingEndFollows`, `accountingEndBlocks` (= `timeAckBlocks` for an end),
+  `showWaitingEnd` (redraws). `draftBreakResumed` is shared with `prepareAccountingObservation`. `accountingOutcome(submitted, onOutcome, ends)` and `accountingEndedText` say it. `ACCOUNTING_BEGINS`: what needs the room of its end too.
+  `redrawWaitingSoon`: another tab changed what waits. `focus-mode.js`: `focusEndWaits`, `closeEndedFocus`, `focusWaitsForItself`, `showFocusBreakDone`, `leaveWaitingFocus` (Exit behind Focus' own waiting phases); `restoreFocusProducer` remembers the phases it passed.
+  `timer-command.js` `holdClass`: an end of Away that another device overtook is held for review.
+- The words of the notices: `accountingAllSent()`, `accountingSentText()` ("Everything you logged here is sent" only when that is so).
+- "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
 - Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
 - Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
-  `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line) with `full-storage-support.js` (serves any earlier build from git beside this one).
+  `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line), `full-storage-ends.spec.js` (every state that begins and ends),
+  `full-storage-morning.spec.js` (the card "Not ticked on", three messages at once) with `full-storage-support.js` (serves any earlier build from git beside this one).
 
 ## TASK-041 historical orphan-heartbeat recovery - November 24 local only
 
