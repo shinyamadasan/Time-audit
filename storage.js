@@ -412,8 +412,11 @@ function bindAccountLocalState(room) {
   // Validate schema — warns to console for any malformed entries without crashing
   entries.forEach(e => { if (!e.missed && !e.deleted) validateEntry(e); });
   settings = JSON.parse(JSON.stringify(_settingsDefaults));
-  try { const s = JSON.parse(read('ta3-settings')); if(s) settings={...settings,...s}; } catch(e){}
+  try { const s = JSON.parse(read('ta3-settings')); if(s) settings={...settings,...settingsFromWire(s),...(s._joined&&{_joined:true}),...(s._pressed&&{_pressed:s._pressed})}; } catch(e){}
+  _settingsHeard = Number(settings._savedAt || 0);
+  clearTimeout(_settingsRetry); _settingsRetry = null; _settingsRetryMs = 30000; _settingsSending = null; // those were for the account before
   ensureTemplateSyncStamp();
+  _templatesKnown = _templatesKnownBy[room || ''] ||= { upTo: templateSyncStamp(settings), also: new Set() };
   // Dedicated timezone key wins over everything (Firebase can't overwrite it)
   const savedTz = read('ta3-tz');
   if (savedTz) {
@@ -424,7 +427,7 @@ function bindAccountLocalState(room) {
     settings.timezone = browserTz;
     if (_localStateOwner) localStorage.setItem(accountLocalKey('ta3-tz'), browserTz);
   }
-  if (!settings.presets?.length) settings.presets = DEFAULT_PRESETS;
+  if (!settings.presets?.length) settings.presets = DEFAULT_PRESETS.map(preset => ({ ...preset })); // a copy: edits must not change the defaults
   try { plans = JSON.parse(read('ta3-plans') || '{}'); } catch { plans={}; }
   if (!plans || typeof plans !== 'object' || Array.isArray(plans)) plans = {};
   try {
@@ -471,6 +474,7 @@ function bindAccountLocalState(room) {
 /** A live account change (sign-in as another account, sign-out): rebind, then recompute
  *  everything on screen that derives from the per-account stores. */
 function rebindAccountLocalState() {
+  hideSettingsNotice(); // it speaks of the account before
   bindAccountLocalState(roomCode || null);
   // The Review modal was filled/rendered from the previous account: it closes and is emptied, so neither
   // a save nor its hidden analysis DOM can carry that account's review, entries or plans into this one.
@@ -1058,46 +1062,257 @@ function ensureTemplateSyncStamp() {
   }
 }
 
+// ── Settings between devices (TASK-123, DECISIONS #82) ──
+// `activityColors` and `learnedEnergy` have activity names as keys. Firebase refuses some names as a key and then throws before
+// it sends anything. Those entries travel as one text (`_otherNames`); all other names stay ordinary keys, as every version reads.
+const NAMED_SETTINGS = ['activityColors', 'learnedEnergy'];
+// Differences in these alone are no reason to send: each device works them out, or they have their own rule below.
+const SETTINGS_NOT_COMPARED = new Set([...NAMED_SETTINGS, 'templates', '_templatesSavedAt', '_savedAt', '_joined', '_otherNames',
+  '_partnerShareChoice', '_pressed', '_savedId', 'intervalMin', 'timezone', 'avatar', '_lastNudgeSent']);
+let _settingsHeard = 0;      // the newest save time this device has seen for the joined account
+let _settingsRetry = null;   // set while a refused send waits for its next turn
+let _settingsRetryMs = 30000;
+let _settingsSending = null; // the settings writes under way
+let _templatesEmptied = { at: 0, sent: true }; // the last list whose last block was deleted here: its time, and if the server has it. A choice, not a missing copy
+const _templatesKnownBy = {}; // one for each account that was signed in since the start
+let _templatesKnown = { upTo: 0, also: new Set() }; // the versions of the list (their times) that this device had or heard; upTo: before the server is heard, all up to the stored one
+const templatesKnown = stamp => stamp <= _templatesKnown.upTo || _templatesKnown.also.has(stamp);
+let _templatesHeard = null; // the newest second copy of the list that arrived. Its time is read after it; if another list arrived meanwhile, that time is not this list's
+/** Call after every change to the day templates made here. Later than the version it replaces, whatever this device's clock says. */
+function templatesChanged() {
+  settings._templatesSavedAt = Math.max(Date.now(), templateSyncStamp(settings) + 1);
+  if (!settings.templates.length) _templatesEmptied = { at: settings._templatesSavedAt, sent: false };
+}
+const SHARING_SURE_MS = 60000; // two devices' ideas of the server's time differ by less than this
+let _serverTimeOffset = null;  // the server's time minus this device's clock; the last value is kept on the device
+
+/** Can this name be a Firebase key? 128 characters are at most 384 bytes, well inside the 768 for the whole path. `__proto__` and
+ *  half characters are legal there, but do not come back as they were. */
+function settingsKeyFits(name) {
+  return name !== '' && name !== '__proto__' && name.length <= 128 && !/[.#$/[\]\u0000-\u001f\u007f\ud800-\udfff]/u.test(name);
+}
+
+/** The settings as they are stored in the database. */
+function settingsToWire(source) {
+  const wire = JSON.parse(JSON.stringify(source)), other = []; // JSON: no undefined and no NaN, which Firebase refuses too
+  if (wire._pressed?.at > Number(wire._savedAt || 0)) { wire._savedAt = wire._pressed.at; wire._savedId = wire._pressed.id; } // the time of this new copy
+  delete wire._joined; delete wire._pressed; delete wire._partnerShareChoice?.here; // these are about this device only
+  for (const map of NAMED_SETTINGS) {
+    const names = Object.entries(wire[map] || {});
+    wire[map] = Object.fromEntries(names.filter(([name]) => settingsKeyFits(name)));
+    for (const [name, value] of names) if (!settingsKeyFits(name)) other.push([map, name, value]);
+  }
+  wire._otherNames = JSON.stringify(other); // always there: it also says that this version wrote the copy
+  return wire;
+}
+
+/** The settings as the app uses them, from the database or from this device. */
+function settingsFromWire(raw) {
+  const { _otherNames, _joined, _pressed, ...source } = raw;
+  let other = [];
+  try { other = JSON.parse(_otherNames || '[]'); } catch { /* unreadable: only these colours are chosen again */ }
+  for (const map of NAMED_SETTINGS) {
+    const names = (Array.isArray(other) ? other : []).filter(item => Array.isArray(item) && item[0] === map && typeof item[1] === 'string');
+    if (!raw[map] && !names.length) continue;
+    source[map] = Object.fromEntries([...names.map(([, name, value]) => [name, value]), ...Object.entries(raw[map] || {}).filter(([, value]) => value != null)]);
+  }
+  return source;
+}
+
+/** Same content, same text: the database sorts keys and leaves out what is empty. */
+function settingsText(value) {
+  if (value === null || typeof value !== 'object') return value == null ? '' : JSON.stringify(value);
+  const parts = Object.entries(value).map(([key, child]) => [key, settingsText(child)]).filter(([, text]) => text).sort(([a], [b]) => (a < b ? -1 : 1));
+  return parts.length ? JSON.stringify(parts) : '';
+}
+const comparedSettings = source => settingsText(Object.fromEntries(Object.entries(source).filter(([key]) => !SETTINGS_NOT_COMPARED.has(key))));
+
+/** The sharing choice of a copy, or null: never chosen. `at`: when, in the server's time. `over`: the times of the OFFs that were
+ *  known when it was made. An older version changes the value but not this note. So its ON has no time, and its OFF was made at its
+ *  save time at the latest, and after the ON in the note. */
+function sharingChoice(source) {
+  const on = source.partnerShareDailyTasks, note = source._partnerShareChoice || {}, at = Number(note.at) || 0;
+  if (typeof on !== 'boolean') return null;
+  const over = Object.values(note.over || {}).map(Number);
+  if (note.on === on) return { on, at, over, ...(note.here && { here: true }) };
+  return { on, at: on ? 0 : Math.max(Number(source._savedAt || 0), at + 1), over };
+}
+/** Privacy: ON counts only if it was certainly chosen after the last OFF: that OFF was known, or it is clearly older. In doubt OFF.
+ *  The result knows every OFF that either of the two knew. */
+function newestSharingChoice(a, b) {
+  if (!a || !b) return a || b;
+  const knew = (one, other) => !other.on && one.over.includes(other.at);
+  let first;
+  if (a.on !== b.on) {
+    const [on, off] = a.on ? [a, b] : [b, a];
+    first = knew(on, off) || on.at > off.at + SHARING_SURE_MS ? on : off;
+  } else if (knew(a, b) !== knew(b, a)) first = knew(a, b) ? a : b; // two OFFs: the one that knew the other was pressed later
+  // A second OFF, pressed here and not known there: a new one, whatever this device's clock said. An older ON must not end it.
+  else if (!a.on && a.here && a.at !== b.at) first = { ...a, at: Math.max(a.at, b.at + 1) };
+  else first = a.at > b.at || (a.at === b.at && a.over.some(at => !b.over.includes(at))) ? a : b;
+  const second = first === b ? a : b, over = new Set([...a.over, ...b.over, ...(second.on ? [] : [second.at])]);
+  if (!first.on) over.delete(first.at); // an OFF never lists itself: an ON that takes over this list has to have known it
+  return { ...first, over: [...over].slice(-12) };
+}
+
+/**
+ * Two copies of one account's settings -> the one that holds. Used for every copy that arrives and for every copy that is sent, so
+ * all devices end the same whichever starts first. The newest copy wins, except: names are never lost, templates go by their own
+ * time, and sharing by newestSharingChoice(). `held`: this device has such a name and did not yet share its settings with the fixed
+ * version, so changes made on it may never have left it. Its presets, budgets and hidden suggestions are then added, once.
+ * `_pressed`: settings changed here on their own (pushSettings). They go on top of a copy that is older than that press.
+ * `_savedId`: which save a copy comes from. Two devices that did not hear each other can save at the same time (both one later than the
+ * newest they know). The server never has two saves with one time, so equal times with another id mean: this one never arrived.
+ * It is sent with a later time, so the last sender wins on all devices.
+ */
+function mergeSettings(local, raw) {
+  const remote = settingsFromWire(raw), localAt = Number(local._savedAt || 0), remoteAt = Number(remote._savedAt || 0);
+  const held = !local._joined && NAMED_SETTINGS.some(map => Object.keys(local[map] || {}).some(name => !settingsKeyFits(name)));
+  const sameTime = remoteAt === localAt && localAt > 0 && local._savedId !== remote._savedId, unsent = sameTime && !!local._savedId;
+  const remoteNewer = remoteAt > localAt || (held && remoteAt === localAt && !localAt) || (sameTime && !unsent);
+  const [older, newer] = remoteNewer ? [local, remote] : [remote, local];
+  const merged = { ...older, ...newer, activityColors: { ...older.activityColors, ...newer.activityColors } };
+
+  const mine = normalizeTemplates(local.templates), theirs = normalizeTemplates(remote.templates);
+  const myStamp = templateSyncStamp({ ...local, templates: mine }), theirStamp = templateSyncStamp({ ...remote, templates: theirs });
+  const keepMine = myStamp > theirStamp ? mine.length > 0 || !theirs.length || (myStamp === _templatesEmptied.at && !_templatesEmptied.sent && templatesKnown(theirStamp)) : myStamp === theirStamp && mine.length > 0 && (!theirs.length || !remoteNewer);
+  const tookTemplates = !keepMine && (theirStamp > myStamp || (theirs.length > 0 && !mine.length));
+  merged.templates = keepMine ? mine : theirs;
+  merged._templatesSavedAt = (keepMine ? myStamp : theirStamp) || (merged.templates.length ? Date.now() : 0);
+
+  if (held && (remoteNewer || raw._otherNames !== undefined)) {
+    const list = value => Object.values(value || {}).filter(Boolean), known = [...list(newer.presets), ...DEFAULT_PRESETS];
+    merged.presets = [...list(newer.presets), ...list(older.presets).filter(preset => !known.some(have => have.label === preset.label && have.energy === preset.energy))];
+    merged.hiddenSuggestions = [...new Set([...list(newer.hiddenSuggestions), ...list(older.hiddenSuggestions)])];
+    for (const map of ['budgets', 'learnedEnergy']) merged[map] = { ...older[map], ...newer[map] };
+  }
+
+  const pressedNow = local._pressed?.at === remoteAt && local._pressed.id !== remote._savedId; // the same time by chance, as above
+  const pressed = local._pressed?.at > remoteAt || pressedNow ? local._pressed : null;
+  delete merged._pressed;
+  if (pressed) { merged._pressed = pressed; for (const key of pressed.keys) merged[key] = local[key]; }
+
+  const here = sharingChoice(local), there = sharingChoice(remote), choice = newestSharingChoice(here, there);
+  delete merged._partnerShareChoice;
+  if (choice) { merged.partnerShareDailyTasks = choice.on; merged._partnerShareChoice = choice; }
+
+  // The version before the fix could move the server's time without its settings (syncTemplates), so equal times prove nothing there.
+  const news = unsent || pressedNow || choice?.on !== there?.on || !!choice?.here || (held && comparedSettings(merged) !== comparedSettings(remote));
+  merged._savedAt = localAt > remoteAt ? localAt : remoteAt + (news ? 1 : 0);
+  merged._savedId = localAt > remoteAt || unsent ? local._savedId : news ? undefined : remote._savedId; // undefined: put together here, nobody's save
+  if (!merged._savedId) delete merged._savedId;
+  return {
+    settings: merged, held,
+    changed: remoteNewer || tookTemplates || choice?.on !== here?.on || (held && comparedSettings(merged) !== comparedSettings(local)),
+    send: localAt > remoteAt || news || !!pressed,
+    lost: here?.here && choice.on !== here.on ? (here.on ? 'on' : 'off') : null, // a choice made here that does not hold
+    sendTemplates: keepMine && myStamp > theirStamp,
+    leftOut: held ? (keepMine ? theirs : mine).filter(block => !merged.templates.some(have => String(have.id) === String(block.id))) : []
+  };
+}
+
+/** Nothing there yet, or only the templates (they are also written on their own). */
+const settingsMissing = raw => !raw || Object.keys(raw).every(key => ['templates', '_templatesSavedAt', '_savedAt'].includes(key));
+
+/** Compares with the server and sends what it does not have yet. False if something could not be sent. */
 function syncSettings() {
   const room = roomCode;
   const ref = ownedRoomRef();
-  if (!ref || !fbDb) return;
+  if (!ref || !fbDb) return Promise.resolve(false);
   ensureTemplateSyncStamp();
-  fbDb.ref(`rooms/${room}/settings`).once('value').then(snap => {
+  clearTimeout(_settingsRetry); _settingsRetry = null; // this is that next turn
+  return Promise.resolve(fbDb.ref(`rooms/${room}/settings`).once('value')).then(snap => {
     // The read answered for `room`: if another account's state is in memory now, stop.
-    if (ownedRoomRef() !== ref) return;
-    const remoteRaw = snap.val();
-    if (!remoteRaw) {
-      ref.update({ settings });
-      return;
-    }
-    const remote = { ...remoteRaw, templates: normalizeTemplates(remoteRaw.templates) };
-    const localSavedAt = Number(settings._savedAt || 0);
-    const remoteSavedAt = Number(remote._savedAt || 0);
-    const localTemplateStamp = templateSyncStamp(settings);
-    const remoteTemplateStamp = templateSyncStamp(remote);
-
-    if (localSavedAt > remoteSavedAt) {
-      ref.update({
-        settings,
-        templates: settings.templates,
-        templatesSavedAt: localTemplateStamp
-      });
-    } else if (localTemplateStamp > remoteTemplateStamp) {
-      ref.update({
-        'settings/templates': settings.templates,
-        'settings/_templatesSavedAt': localTemplateStamp,
-        'templates': settings.templates,
-        'templatesSavedAt': localTemplateStamp
-      });
-    }
-  }).catch(() => {});
+    if (ownedRoomRef() !== ref) return false;
+    const raw = snap.val(), merge = mergeSettings(settings, raw || {}), sent = [];
+    if (raw && merge.sendTemplates) sent.push(syncTemplates());
+    if (merge.send || settingsMissing(raw)) sent.push(sendSettings());
+    else settings._joined = true;
+    return Promise.all(sent).then(results => !results.includes(false));
+  }).catch(err => settingsNotSent(ref, err));
 }
 
-/** Pushes the in-memory settings object to the joined room — only when they are that room's. */
-function pushSettings() {
+/** Writes the settings to the joined room, only when they are that room's. A transaction: the server's newest copy is taken into
+ *  account at the moment of writing, also when this was asked without a connection. Never throws. */
+function sendSettings() {
   const ref = ownedRoomRef();
-  if (ref) ref.update({ settings });
+  if (!ref) return Promise.resolve(false);
+  const sending = new Promise(resolve => resolve(ref.child('settings').transaction(raw => {
+    if (ownedRoomRef() !== ref) return undefined;
+    const merge = mergeSettings(settings, raw || {});
+    return merge.send || settingsMissing(raw) ? settingsToWire(merge.settings) : undefined;
+  }, undefined, false))).then(() => {
+    if (ownedRoomRef() !== ref) return false;
+    settings._joined = true;
+    if (!_settingsRetry) _settingsRetryMs = 30000;
+    return true;
+  }).catch(err => settingsNotSent(ref, err));
+  const all = Promise.all([_settingsSending, sending]).then(() => { if (_settingsSending === all) _settingsSending = null; });
+  _settingsSending = all;
+  return sending;
+}
+
+/** Says it, and tries again later (also at the next connection). A send that already waits keeps its turn. */
+function settingsNotSent(ref, err) {
+  if (ownedRoomRef() !== ref) return false;
+  notifySyncWriteFailed(err);
+  if (_settingsRetry) return false;
+  _settingsRetry = setTimeout(() => { _settingsRetry = null; if (ownedRoomRef() === ref) syncSettings(); }, _settingsRetryMs);
+  _settingsRetryMs = Math.min(_settingsRetryMs * 2, 600000);
+  return false;
+}
+
+/** Call after a change to the settings made here: keeps it and sends it. Without `keys` the whole copy gets a time later than any
+ *  seen so far. With `keys`, only these were changed: they go on top of the newest copy, also one this device has not heard yet.
+ *  False if this device could not keep it (full). It is sent all the same. */
+function pushSettings(keys) {
+  const at = Math.max(Date.now(), Number(settings._savedAt || 0) + (keys ? 1 : 0), _settingsHeard + 1);
+  const id = Math.random().toString(36).slice(2, 12);
+  let kept = true;
+  if (keys) settings._pressed = { at, id, keys: [...new Set([...(settings._pressed?.keys || []), ...keys])] };
+  else { settings._savedAt = _settingsHeard = at; settings._savedId = id; delete settings._pressed; }
+  try { setAccountLocal('ta3-settings', JSON.stringify(settings)); } catch (err) { kept = false; console.warn('Settings not saved on this device', err); }
+  sendSettings().then(sent => {
+    if (!sent || !_settingsRetry) return;
+    syncSettings(); // it works again: send what still waits, also the second copy of the templates
+    if (settings._templatesSavedAt) syncTemplates();
+  });
+  return kept;
+}
+
+/** The server's time, or null before this device has ever heard it. */
+function serverTimeNow() {
+  if (_serverTimeOffset === null) {
+    try { const kept = localStorage.getItem('ta3-server-time-offset'); if (kept !== null && Number.isFinite(Number(kept))) _serverTimeOffset = Number(kept); } catch { /* not known */ }
+  }
+  return _serverTimeOffset === null ? null : Date.now() + _serverTimeOffset;
+}
+function keepServerTimeOffset(value) {
+  if (!Number.isFinite(value)) return; // nothing heard yet
+  _serverTimeOffset = value;
+  try { localStorage.setItem('ta3-server-time-offset', String(Math.round(value))); } catch { /* full: it stays in memory */ }
+}
+
+/** The note of a sharing choice made now. Call it before the value itself is changed. In server time, because this device's clock
+ *  can be wrong. ON has a time only while connected; without a connection it holds over the OFFs known here alone, because the clock
+ *  may have been moved since. OFF is later than the choice known here; before the server's time was ever heard, later than any ON. */
+function newSharingChoice(on) {
+  const was = sharingChoice(settings), now = serverTimeNow();
+  const over = was ? [...new Set([...was.over, ...(was.on ? [] : [was.at])])].slice(-12) : [];
+  dropSharingNotice(); // it speaks of the choice before
+  if (!on) {
+    let at = now === null ? 8e15 + Date.now() : Math.max(now, (was?.at || 0) + 1);
+    while (over.includes(at)) at++; // a time of its own: an ON that knew an earlier OFF must not seem to know this one
+    return { on, here: true, at, over };
+  }
+  return { on, here: true, at: now !== null && _planningSync?.heard.has('live') ? now : 0, over };
+}
+
+/** An OFF made without a connection was dated by this device's clock, which may have been moved since. Once the server has it, it gets
+ *  the time of its arrival, so that no ON from before then can end it. */
+function arrivedSharingChoice(before, after, now = serverTimeNow()) {
+  if (!before?.here || !after || after.here || after.on || now === null || Math.abs(now - after.at) <= SHARING_SURE_MS) return after;
+  return { on: false, here: true, at: now, over: [...(after.over || []), after.at].slice(-12) };
 }
 
 function syncTemplates() {
@@ -1106,15 +1321,81 @@ function syncTemplates() {
   ensureTemplateSyncStamp();
   const stamp = templateSyncStamp(settings) || Date.now();
   settings._templatesSavedAt = stamp;
-  return ref.update({
+  _templatesKnown.also.add(stamp);
+  // An update of two paths inside `settings` during a transaction there makes Firebase (10.12.2) forget the transaction: it never
+  // ends, and its value stays in the way of every later one. So this waits for it.
+  if (_settingsSending) return _settingsSending.then(() => (ownedRoomRef() === ref ? syncTemplates() : false));
+  // Not `settings/_savedAt`: that would say that the rest of the settings was sent too.
+  return new Promise(resolve => resolve(ref.update({
     'settings/templates': settings.templates,
     'settings/_templatesSavedAt': stamp,
-    'settings/_savedAt': settings._savedAt || stamp,
     'templates': settings.templates,
     'templatesSavedAt': stamp
-  })
-    .then(() => true)
-    .catch(err => { notifySyncWriteFailed(err); return false; });
+  })))
+    .then(() => { if (_templatesEmptied.at === stamp) _templatesEmptied.sent = true; return true; }) // from now on another device's list counts again
+    .catch(err => settingsNotSent(ref, err));
+}
+
+// ── What the owner must not miss: kept in this account's storage until it is answered, and shown again at every start ──
+let _settingsNoticeTimer = null, _settingsNoticeText = null; // its text while it is on the screen
+let _sharingNotice = null; // the sharing message that waits for its turn or was shown, also when this device is full and could not keep it
+function settingsNotice() {
+  try { return JSON.parse(localStorage.getItem(accountLocalKey('ta3-settings-notice'))) || {}; } catch { return {}; }
+}
+/** `sharing`: 'on' or 'off', a choice made here that did not hold. `blocks`: day-template blocks that only the older schedule had.
+ *  They may be deleted ones, so they do not come back by themselves. */
+function keepSettingsNotice(change) {
+  const kept = { ...settingsNotice(), ...change };
+  try {
+    if (kept.sharing || kept.blocks?.length) setAccountLocal('ta3-settings-notice', JSON.stringify(kept));
+    else removeAccountLocal('ta3-settings-notice');
+  } catch (err) { console.warn('Notice not saved on this device', err); }
+  return kept;
+}
+function hideSettingsNotice() { // only this message, not another one that took its place
+  if (_settingsNoticeText?.isConnected) document.getElementById('toast').classList.remove('show');
+  _settingsNoticeText = null;
+}
+/** What the sharing message says is over (another choice, or no partner): it goes from the storage and from the screen. */
+function dropSharingNotice() {
+  if (!_sharingNotice && !settingsNotice().sharing) return;
+  const kept = keepSettingsNotice({ sharing: null });
+  if (_sharingNotice) hideSettingsNotice();
+  showSettingsNotice(kept); // the blocks still wait
+}
+function showSettingsNotice(kept = settingsNotice(), wait = 3000) { // after the messages of the start
+  const room = _localStateOwner;
+  _sharingNotice = kept.sharing || null;
+  clearTimeout(_settingsNoticeTimer);
+  if (!kept.sharing && !kept.blocks?.length) return;
+  _settingsNoticeTimer = setTimeout(() => {
+    if (room !== _localStateOwner) return;
+    const say = (text, actions) => { showActionToast(text, actions, undefined, 30000); _settingsNoticeText = document.querySelector('#toast span'); };
+    const sharing = localStorage.getItem('ta3-partner-uid') ? kept.sharing : null; // both speak of a partner
+    const answer = (label, change, run) => ({ label, onClick: () => {
+      if (room !== _localStateOwner) return;
+      run?.();
+      showSettingsNotice(keepSettingsNotice(change), 300);
+    } });
+    if (sharing === 'off') {
+      return say('Your partner can see your daily list. Another device turned sharing on.',
+        [answer('Turn off', { sharing: null }, () => setPartnerDailyTaskSharing(false)), answer('Keep on', { sharing: null })]);
+    }
+    if (sharing === 'on') {
+      return say('Sharing with your partner stays off. Another device turned it off.', [answer('OK', { sharing: null })]);
+    }
+    if (!kept.blocks?.length) return;
+    const names = kept.blocks.slice(0, 3).map(block => [String(block.activity || 'Block').slice(0, 40), block.startTime].filter(Boolean).join(' '));
+    const more = kept.blocks.length - names.length;
+    say(`Missing from your newest schedule: ${names.join(', ')}${more ? ` and ${more} more` : ''}.`, [answer('Add back', { blocks: null }, () => {
+      const have = normalizeTemplates(settings.templates);
+      settings.templates = [...have, ...kept.blocks.filter(block => !have.some(own => String(own.id) === String(block.id)))];
+      templatesChanged();
+      persist();
+      syncTemplates();
+      renderSettings();
+    }), answer('Dismiss', { blocks: null })]);
+  }, wait);
 }
 
 function applyRemoteTemplates(remoteTemplates, remoteStamp = 0) {
@@ -1122,8 +1403,11 @@ function applyRemoteTemplates(remoteTemplates, remoteStamp = 0) {
   if (!incoming.length) return false;
   const localTemplates = normalizeTemplates(settings.templates);
   const localStamp = templateSyncStamp({ ...settings, templates: localTemplates });
-  const incomingStamp = Number(remoteStamp || 0);
+  const incomingStamp = Number(remoteStamp || 0), known = templatesKnown(incomingStamp);
+  _templatesKnown.also.add(incomingStamp);
   if (localTemplates.length && localStamp > incomingStamp) return false;
+  // Emptied here. The same time: the time is read after the list, so an old list can come with the time of the empty one that replaced it.
+  if (!localTemplates.length && localStamp && localStamp === _templatesEmptied.at && (localStamp === incomingStamp || (known && !_templatesEmptied.sent))) return false;
   settings.templates = incoming;
   settings._templatesSavedAt = incomingStamp || Number(settings._templatesSavedAt || 0) || Date.now();
   setAccountLocal('ta3-settings', JSON.stringify(settings));
@@ -1132,45 +1416,27 @@ function applyRemoteTemplates(remoteTemplates, remoteStamp = 0) {
 
 function applyRemoteSettings(remoteSettings) {
   if (!remoteSettings) return false;
-  const val = { ...remoteSettings, templates: normalizeTemplates(remoteSettings.templates) };
-  const remoteTs = Number(val._savedAt || 0);
-  const localTs  = Number(settings._savedAt || 0);
-  const localTemplates = normalizeTemplates(settings.templates);
-  const localTemplateStamp = templateSyncStamp({ ...settings, templates: localTemplates });
-  const remoteTemplateStamp = templateSyncStamp(val);
-  const remoteHasTemplates = val.templates.length > 0;
-  const localHasTemplates = localTemplates.length > 0;
-  let changed = false;
-  let pushLocalTemplates = false;
-
-  if (remoteTs > localTs) {
-    settings = { ...settings, ...val };
-    if (localTemplateStamp > remoteTemplateStamp && localHasTemplates) {
-      settings.templates = localTemplates;
-      settings._templatesSavedAt = localTemplateStamp;
-      pushLocalTemplates = true;
-    } else {
-      settings.templates = val.templates;
-    }
-    changed = true;
-  } else if (remoteTemplateStamp > localTemplateStamp) {
-    settings.templates = val.templates;
-    settings._templatesSavedAt = remoteTemplateStamp;
-    changed = true;
-  } else if (remoteHasTemplates && !localHasTemplates) {
-    settings.templates = val.templates;
-    settings._templatesSavedAt = remoteTemplateStamp || Number(val._savedAt || 0) || Date.now();
-    changed = true;
-  } else if (localTemplateStamp > remoteTemplateStamp) {
-    pushLocalTemplates = true;
+  const merge = mergeSettings(settings, remoteSettings);
+  _settingsHeard = Math.max(_settingsHeard, Number(remoteSettings._savedAt || 0));
+  _templatesKnown.upTo = 0; _templatesKnown.also.add(templateSyncStamp(remoteSettings));
+  if (merge.leftOut.length || merge.lost) { // first, so that nothing is lost in between
+    const had = settingsNotice().blocks || [], blocks = [...had, ...merge.leftOut.filter(block => !had.some(own => String(own.id) === String(block.id)))];
+    showSettingsNotice(keepSettingsNotice({ ...(blocks.length && { blocks }), ...(merge.lost && { sharing: merge.lost }) }));
   }
-
-  if (changed) {
+  const choice = arrivedSharingChoice(settings._partnerShareChoice, merge.settings._partnerShareChoice);
+  if (merge.changed) settings = merge.settings;
+  if (choice) settings._partnerShareChoice = choice;
+  if (choice && !choice.here && typeof sharingChoiceSaved === 'function') sharingChoiceSaved(); // the server has one
+  const told = _sharingNotice || settingsNotice().sharing;
+  if (told && (told === 'on') === (settings.partnerShareDailyTasks === true)) dropSharingNotice();
+  if (merge.changed) {
     keepRemoteCopy('ta3-settings', JSON.stringify(settings));
-    if (val.timezone) keepRemoteCopy('ta3-tz', val.timezone);
+    if (settings.timezone) keepRemoteCopy('ta3-tz', settings.timezone);
   }
-  if (pushLocalTemplates) syncSettings();
-  return changed;
+  // A refusal also ends here (the server's copy is shown again), just before it is reported. While a send waits, it is not sent again.
+  if (merge.send || merge.sendTemplates || choice?.here) setTimeout(() => { if (!_settingsRetry) syncSettings(); });
+  else settings._joined = true;
+  return merge.changed;
 }
 
 /** Proof at the removal boundary (not every persist() caller ran retention first): the stored copy must be fully known to the
@@ -1480,6 +1746,7 @@ function startSync() {
   if (globalThis.LearningSync) globalThis.LearningSync.attach();
 
   weeklyOnServer = null;
+  fbDb.ref('.info/serverTimeOffset').on('value', snap => keepServerTimeOffset(snap.val()));
   fbDb.ref('.info/connected').on('value', snap => {
     if (!isCurrentSync()) return;
     const online = snap.val();
@@ -1488,7 +1755,7 @@ function startSync() {
     if (online) {
       // Every listener is asked again before this read, and the server answers in order. So once it answers, whatever changed
       // while this device was offline has arrived. (One small existing value; nothing is done with it.)
-      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/templatesSavedAt`).once('value')).then(() => { if (isCurrentSync()) notePlanningSource('live'); }, () => {});
+      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/templatesSavedAt`).once('value')).then(() => { if (isCurrentSync()) { notePlanningSource('live'); publishSharedAccountability(); } }, () => {});
       updateSyncPill('connected', 'connected');
       startSyncReconcileTicker();
       deviceRef.set({
@@ -1570,6 +1837,7 @@ function startSync() {
     const first = !_planningSync?.heard.has('settings');
     const changed = applyRemoteSettings(snap.val());
     _planningSync?.heard.add('settings');
+    if (first) showSettingsNotice();
     try {
       if (changed) {
         renderToday();
@@ -1583,8 +1851,9 @@ function startSync() {
 
   fbDb.ref(`rooms/${roomCode}/templates`).on('value', snap => {
     if (!isCurrentSync()) return;
+    _templatesHeard = snap;
     fbDb.ref(`rooms/${syncRoom}/templatesSavedAt`).once('value').then(stampSnap => {
-      if (!isCurrentSync()) return;
+      if (!isCurrentSync() || _templatesHeard !== snap) return;
       const changed = applyRemoteTemplates(snap.val(), stampSnap.val());
       if (changed) {
         _todayRenderKey = '__FORCE__';
@@ -1724,10 +1993,12 @@ function startSync() {
   _partnerUidRef.on('value', snap => {
     const remotePartnerUid = snap.val();
     const localPartnerUid = localStorage.getItem('ta3-partner-uid');
+    if (!remotePartnerUid) dropSharingNotice(); // removed, here or on another device
     if (remotePartnerUid) {
       const justLinked = remotePartnerUid !== localPartnerUid;
       if (justLinked) {
         localStorage.setItem('ta3-partner-uid', remotePartnerUid);
+        showSettingsNotice(); // a sharing message waits until a partner is known
       }
       if (!_partnerListener) initPartnerListener(remotePartnerUid);
       if (!_partnerSharedListener) initPartnerSharedListener(remotePartnerUid);
@@ -1769,6 +2040,7 @@ async function forceSyncNow() {
   const btn = document.getElementById('sync-now-btn');
   if (btn) btn.disabled = true;
   updateSyncPill('syncing', 'syncing...');
+  const heard = _templatesHeard;
   try {
     const [confirmed, settingsSnap, templatesSnap, stampSnap] = await Promise.all([
       syncAccountingCompatibility('forceSyncNow'), ref.child('settings').once('value'),
@@ -1776,10 +2048,11 @@ async function forceSyncNow() {
     ]);
     if (!current()) return false;
     const settingsChanged = applyRemoteSettings(settingsSnap.val());
-    const templatesChanged = applyRemoteTemplates(templatesSnap.val(), stampSnap.val());
-    await Promise.all([syncSettings(), syncTemplates()]);
+    const templatesChanged = _templatesHeard === heard && applyRemoteTemplates(templatesSnap.val(), stampSnap.val());
+    const sent = await Promise.all([syncSettings(), syncTemplates()]);
     if (!current()) return false;
     if (settingsChanged || templatesChanged) { persist(); scheduleRenderToday(); renderSettings(); }
+    if (sent.includes(false)) { updateSyncPill('syncing', 'sync retry needed'); return false; } // the reason was just said
     if (!confirmed || accountingHasPending()) {
       updateSyncPill('syncing', 'accounting pending'); showToast('Sync checked; original accounting work remains pending'); return false;
     }
@@ -2139,6 +2412,9 @@ function publishSharedAccountability() {
   // A new device does not know yet whether the daily list is shared. Sending now would say "not shared" and remove the list and
   // the numbers. The settings listener publishes as soon as it has answered.
   if (sharing === undefined && _planningSync && !_planningSync.heard.has('settings')) return;
+  // ON can be an old copy: it may have been turned off on another device while this one was closed or offline. So the list is sent
+  // only after the server's choice has arrived; 'live' publishes then (TASK-123).
+  if (sharing === true && _planningSync && !['settings', 'live'].every(source => _planningSync.heard.has(source))) return;
   const PT = globalThis.PlanTomorrowModel;
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const todayKey = getDateInTZ(Date.now(), tz);
@@ -2211,9 +2487,9 @@ function publishSharedAccountability() {
   const previousSignature = _lastSharedPayloadSignature, previousPlanningSignature = _lastSharedPlanningSignature;
   _lastSharedPayloadSignature = signature;
   _lastSharedPlanningSignature = planningSignature;
-  const sent = known
+  const sent = new Promise(resolve => resolve(known // a refusal at once counts as one that comes later
     ? fbDb.ref(`uid_${currentUser.uid}/shared`).set(payload)
-    : fbDb.ref(`uid_${currentUser.uid}/shared`).update(PV.sharedUpdateKeepingPlanning(payload));
+    : fbDb.ref(`uid_${currentUser.uid}/shared`).update(PV.sharedUpdateKeepingPlanning(payload))));
   sent.catch(err => {
     _lastSharedPayloadSignature = previousSignature; // allow a retry on the next trigger
     _lastSharedPlanningSignature = previousPlanningSignature;
@@ -2265,6 +2541,7 @@ function teardownRoomListeners() {
   const paths = ['timer','entries','intention','devices','settings','templates','templatesSavedAt','breakState','reviews','weeklyReviews','focusRedemptions','awayState','plans','planFences'];
   paths.forEach(p => fbDb.ref(`rooms/${roomCode}/${p}`).off());
   fbDb.ref('.info/connected').off();
+  fbDb.ref('.info/serverTimeOffset').off();
   if (fbRoomRef) fbRoomRef.off();
   if (globalThis.CoarseLifeEvidenceSync) globalThis.CoarseLifeEvidenceSync.detach();
   if (globalThis.PersonalDayBoundaryLive) globalThis.PersonalDayBoundaryLive.detach();

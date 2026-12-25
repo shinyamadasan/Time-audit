@@ -1635,6 +1635,12 @@ test('sync now uploads local recurring templates when remote is empty', async ({
               path === 'templatesSavedAt' ? 0 :
               null
             });
+          },
+          // TASK-123: the settings are written in a transaction on their own node.
+          transaction(change) {
+            const next = change({ _savedAt: 100, _templatesSavedAt: 0, templates: [] });
+            updates.push({ [path]: next });
+            return Promise.resolve({ committed: next !== undefined });
           }
         };
       },
@@ -1657,6 +1663,7 @@ test('sync now uploads local recurring templates when remote is empty', async ({
     'settings/templates': expect.arrayContaining([expect.objectContaining({ activity: 'Scribe shift' })]),
     'settings/_templatesSavedAt': 900
   }));
+  expect(result.updates).toContainEqual({ settings: expect.objectContaining({ _savedAt: 900, templates: [expect.objectContaining({ activity: 'Scribe shift' })] }) });
 });
 
 test('today template rows expose log and off actions without settings clutter', async ({ page }) => {
@@ -3161,6 +3168,12 @@ test('sync now pulls newer remote recurring templates', async ({ page }) => {
               path === 'templatesSavedAt' ? 500 :
               null
             });
+          },
+          // TASK-123: the server has only templates here, so this device's settings are sent, in a transaction on their own node.
+          transaction(change) {
+            const next = change(path === 'settings' ? remoteSettings : null);
+            window.__syncUpdates.push({ [path]: next });
+            return Promise.resolve({ committed: next !== undefined });
           }
         };
       },
@@ -3176,6 +3189,7 @@ test('sync now pulls newer remote recurring templates', async ({ page }) => {
     renderDayTemplatePanel();
     return {
       result,
+      updates: window.__syncUpdates,
       templates: settings.templates.map(t => ({
         id: t.id,
         activity: t.activity,
@@ -3194,6 +3208,10 @@ test('sync now pulls newer remote recurring templates', async ({ page }) => {
     startTime: '22:00',
     endTime: '08:00'
   }]);
+  // What is sent back holds the pulled block with its own time, not this device's older empty list.
+  const sent = ok.updates.filter(update => 'settings' in update);
+  expect(sent.length).toBeGreaterThan(0);
+  for (const { settings } of sent) expect(settings).toMatchObject({ _templatesSavedAt: 500, templates: [{ id: 'pc-scribe' }] });
   await expect(page.locator('#day-template-panel')).toContainText('Scribe shift');
 });
 
