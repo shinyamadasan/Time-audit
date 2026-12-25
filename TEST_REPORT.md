@@ -6950,3 +6950,21 @@ neighbouring browser specs: partner-view, the two partner-plan specs and plannin
 messages: looked at and pressed at 390 px, 320 px and 320 px with 200% text; all inside the screen (ui.txt, shots/).
 untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task123-r2/
+
+## Privacy release: TASK-118 and TASK-123 on the live version · 2026-12-25 (tested by Claude, who merged)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+npm test chain: 117 commands, 3,206 tests, 3,205 passed, 0 failed, 1 skipped (as before).
+browser, local: settings-sync 31, partner-sharing-text 15, the partner-plan specs and partner-view: 84 of 84. Week, saved text: 70 of 70. tabs-look 31 of 31. household-my-day 21 of 21 (Meal Prep emulators).
+  Planning, plan and calendar-plan specs 254 of 268; My Day and learning specs 221 of 246; account, pairing and phone navigation specs 55 of 94; smoke 51 of 77. All 104 failures are on the known-failures list, which is unchanged.
+failing first: two card cases (another device's choice holds over an offline ON and OFF) and the same-millisecond OFF fail on the plain merge and pass now. A third new case (refused settings: message and card agree, then "Saved" after
+  the waiting send) passed at once.
+random sharing histories on this code, 4,000 per row: updated devices 0, 0 and 0 wrong; clock moved while offline 0, 29 and 38 of about 2,010, all said on the device, none accepted by the server; beside old versions 0, 1 and 1;
+  both 1, 13 and 19, of which 1 accepted. As in TASK-123 round 2.
+card against what the partner reads: random steps with two devices, 3 seeds, 233 steps, 466 comparisons: 0 say less, 0 page errors.
+sent data against the live version, OFF, ON, OFF, ON, OFF, afternoon and empty morning: the partner's record is the same in 10 of 10 steps. Intended differences, only in the own settings: they are sent alone at rooms/<own>/settings,
+  not with the whole room; new fields `_partnerShareChoice` and `_otherNames`; the second ON sends the partner one complete record, where the live version sent it in two parts.
+first start with 60 plan days, 4 states, 3 runs each, live beside this: the same number of redraws and of sends, in the same order. A device with an old ON while the server says OFF: the live version sends the full list, this one never.
+rollback: 50cf576 opens with all settings; changes made there arrive after going forward again.
+layout: card at 320 to 1280 px, 100% and 200% text, ON and OFF: nothing outside the card, smallest target 44 px. Settings scrolls 25 px sideways at 320 px, as on the live version. Messages at 390, 320 and 320 px with 200% text: inside, buttons pressable.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and assistant server.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy/

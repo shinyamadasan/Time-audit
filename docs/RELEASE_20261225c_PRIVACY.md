@@ -1,0 +1,29 @@
+# Privacy release, December 25, 2026 (TASK-118 and TASK-123)
+
+Status: candidate on `release/20261225c-privacy`, built on the live version 50cf576. Not live yet. Your logged time, timer and plans are not touched.
+
+## What changes
+- **Settings now says exactly what your partner can see.** The old text was wrong: with sharing OFF your partner also saw your timeline and more. What is sent does not change; the text is now true.
+  It says "Saved" only when the server has your choice.
+- **Sharing OFF now stays OFF.** Before, a name such as "Email / admin" could stop all your settings from being sent, and another device could turn sharing ON again without telling you.
+- **Your settings reach your other devices again**, whatever an activity is called. If something could not be sent, the app says so and tries again by itself.
+
+## What to do
+1. **Every computer and browser:** close all ChronaSense tabs, open the app again with internet, and wait until it says connected.
+2. **Android app:** it does not update with the website. It needs a new app version (a separate step). **Until then, the old app can turn sharing ON again**, until an updated device opens.
+   If sharing must stay OFF, do not open the old app.
+3. When all devices are updated: open Settings, look at the partner card and set the tick the way you want it. Do this with internet.
+
+## What may look different after the first start
+- **Sharing may be OFF.** If any device had it OFF, it is OFF everywhere, even if you wanted ON. Tick it again if you want it.
+- Goals, reminders and other settings come from the device that changed them last. Check your time zone and goals once.
+- A removed preset or budget may come back once. Remove it again.
+- "Missing from your newest schedule: ..." names blocks that only one device had. Press "Add back" or "Dismiss".
+- ON pressed without internet may not hold, if another device had turned it OFF. The app nearly always tells you.
+
+## How to go back
+Revert the release merge on `main` and push; the website is back in about two minutes. Do not change any data. Tested: the live version opens with all settings, and going forward again works.
+After going back, the old faults are back too: check the partner tick on every device.
+
+## Not tested
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts and the live database.

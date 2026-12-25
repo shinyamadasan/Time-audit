@@ -8356,3 +8356,15 @@ not changed, older than this task: OFF pressed offline in one of two tabs that i
 changed tests: entry-validation.test.js, the stand-in browser got `clearTimeout`. settings-sync.test.js and .spec.js: the budget case expects the behaviour of main again. Nothing weakened.
 files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js, settings-sync.test.js, entry-validation.test.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, TASKS.md.
 token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,525 wider (1,512 + 13).
+
+## Privacy release: TASK-118 and TASK-123 on the live version · 2026-12-25 (merged by Claude, the builder of TASK-123 round 2)
+base: main 50cf576 (TASK-115, live). Merged: review/task-118 778fe95 (approved), then task-123-settings-sync 9381510. Owner's page: docs/RELEASE_20261225c_PRIVACY.md.
+conflicts: index.html, `setPartnerDailyTaskSharing`: all of both sides (the choice's time, sending also when the device is full, the card drawn last, also after an error). All other places in index.html are tokens.
+  package.json: the test list of main with settings-sync.test.js. personal-day-boundary-web-runtime.test.js and ci.yml: new token, counts and pins. Records: both sides.
+  tests/partner-sharing-text.spec.js, "this device cannot save the change": three expectations, because the choice now reaches the server from a full device (planned in both reviews).
+found in the combination and fixed:
+  - The card said "Saved. This list is up to date." after another device's choice had held over the one pressed here, while the message said the opposite. "Saved" is now only for the choice pressed here.
+  - storage.js (TASK-123): two OFFs in the same millisecond got the same time; an ON between them then seemed to know the second one, which was dropped. Every OFF has a time of its own now.
+decision numbers: TASK-118's decision is #81 (it was #80 on its branch and in its two reviews, which are left as written). #80 is TASK-115, #79 is kept for TASK-120.
+token: 20261225-privacy for the governed files, accounting-command.js and partner-view.css. 20261225-task115 (live), 20261225-settings-sync and 20261225-task118 are retired.
+count: 905 mandatory, 1,548 wider (1,502 + 15 + 31). Rules, functions, extension, entries and timer unchanged. Nothing merged to main or deployed.

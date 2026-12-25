@@ -6176,7 +6176,7 @@ context (checked in the publishing code and by reading the partner's copy on the
   - Sharing ON adds: the full task list (name, time, done; before noon yesterday's list if today is empty), the planning streak and the planned and done counts.
   - My Day tells the partner "only their top 3 priorities", also wrong.
 design brief: under the tick, a list "What <partner> can see now" that changes with the tick, one plain line each, then what is not shared. No new switch.
-result: branch task-118-true-sharing, built 2026-12-25; see CHANGELOG.md, TEST_REPORT.md and DECISIONS.md #81. Gate stays `approved` (privacy, held for the owner).
+result: branch task-118-true-sharing, built 2026-12-25; see CHANGELOG.md, TEST_REPORT.md and DECISIONS.md #81 (was #80 on its branch). Merged with TASK-123 for release/20261225c-privacy. Gate stays `approved` (privacy, held for the owner).
   Review 2026-12-25 (REVIEW.md, head e078a52): changes required, 4 must-fix and 2 low points. Round 2 answers all six; status `review` again. The owner decided that OFF will also stop activities, times
   and priorities: that is TASK-124, after this task and TASK-123, and not part of it.
 acceptance:
@@ -6249,6 +6249,7 @@ result (builder, 2026-12-25; the reviewer decides): Decision 82, CHANGELOG.md, T
   - The Plan-by deadline is not in the settings. It has its own records (planByDeadlineRevisions), was never blocked by a name, and is not touched.
   - Other free-text key: only the partner code. connectPartner writes pairs/<code> with what was typed; "ABC.12" throws and nothing is shown. Reported, not changed.
   For the owner: two devices whose copies from before the update disagree about sharing end with sharing OFF, also when ON was the later wish.
+  Merged with TASK-118 for release/20261225c-privacy; round 2 has no independent review yet.
   Round 2 (2026-12-25, after CHANGES REQUIRED): both must-fix and all should-fix points of REVIEW.md, see CHANGELOG.md and Decision 82. For the owner as well: update every device, the Android app
   included. A device on the old version can turn sharing ON again after an OFF, until a device with the new version is opened. An ON pressed without a connection may not hold; the app says so.
   From the TASK-118 review: after an OFF, neither another device nor the server's refresh after a plan change gives the list back (four cases). An OFF made before the update

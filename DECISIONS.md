@@ -2261,9 +2261,11 @@ Number 71 belongs to TASK-102.
 1. With ON, the planning numbers are named also in the short time in which a new device does not know them yet.
 2. If only one side is connected, the text says what the partner can see, although the rules still refuse them.
 3. Internal fields have no line of their own: the task ids (an id made in the app contains the time it was made; an id that starts with `bdp1|` shows that the task came from the Brain Dump) and the format number. The pair record holds the two account ids and the time of the code. A nudge carries the sender's name.
-
 4. While the card is open, a connection that died without a sign counts as alive until the SDK notices it or a question stays without an answer for 5 seconds.
-5. The choice is not saved when an activity name cannot be a database key (TASK-123). The card then says so; it does not repair it.
+   While nothing is asked, this has no upper time.
+5. An activity name no longer stops the choice from being saved (TASK-123). When the server refuses it for another reason, the card says so, the app says "Sync failed" and tries again by itself; the card follows.
+
+**With TASK-123 (privacy release).** The choice of another device can hold over the one pressed here. Then a message says so, and the card shows the list without "Saved": that word is only for the choice that was pressed here (`_partnerSeesChanged: {uid, on}`).
 
 **For TASK-124** (OFF will also stop activities, times and priorities): move those lines in `PARTNER_SEES` from `always` to `list` and change `listInShort` and `notWithoutList`; the test then asks for the matching record.
 
@@ -2288,7 +2290,7 @@ the partner's update. Such devices drifted apart for weeks: each holds changes, 
 2. **One rule for both directions** (`mergeSettings`). A copy that arrives and a copy that is sent are merged the same way, and every send is a transaction on `rooms/<room>/settings`. The server's newest copy therefore counts at the
    moment of writing, also for a change made offline. The newest save time wins, as before. Colours of all names are kept, the newest copy's first. Day templates go by their own time, as before.
 3. **Sharing has its own rule: in doubt OFF.** The switch notes its choice (`_partnerShareChoice: {on, at, over}`): `at` in the server's time, `over` the OFFs this device knew at that moment (the last 12). ON holds over an OFF only if it knew
-   that OFF, or is more than a minute later. Every OFF is later than the choice it replaces. Two copies from before this version that disagree: OFF. An older version changes the value but not the note, so its OFF counts as
+   that OFF, or is more than a minute later. Every OFF is later than the choice it replaces, and has a time that no OFF known here has: otherwise an ON in between would seem to know it. Two copies from before this version that disagree: OFF. An older version changes the value but not the note, so its OFF counts as
    made at its save time, or just after the ON in its note, whichever is later; its ON has no time and does not beat an OFF.
    *The server's time* is this device's clock plus Firebase's `.info/serverTimeOffset`; the last value is kept per device (`ta3-server-time-offset`). A clock can be moved while a device is offline, so that kept value is used in the safe direction only:
    an ON pressed without a connection gets no time and holds only over the OFFs it knew; an OFF pressed without a connection uses it, and gets the time of its arrival once the server has it. Before the first value is known, an OFF is later than any ON.
