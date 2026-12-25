@@ -267,3 +267,26 @@ test('room for a change is asked before it is kept: what can be freed is freed, 
   assert.equal(await s.makeRoom(16_000), true); assert.equal(spare.released, 1);
   assert.equal(await lab({ free: 100, room: null }).create().makeRoom(16_000), true);
 });
+
+test('with TASK-115: at every storage write on a full device, both tabs are told about every waiting change, also when the record was idle before', async () => {
+  const l = lab({ free: 40_000 }), a = l.create(), b = l.create(); let asked = 0, waited = 0, idle = 0;
+  // What a full read finds: the queue, the slots, and what this page alone holds.
+  const waits = c => !!((l.record()?.queue.length || 0) + l.intake().length + c.failedCaptureCount(OWNER));
+  const check = () => { for (const c of [a, b]) { const now = c.waitingSnapshot(OWNER), expected = waits(c); asked++; expected ? waited++ : idle++;
+    assert.equal(!!now, expected, `after ${l.writes.length} writes`); if (now) assert.deepEqual(now, c.snapshot(OWNER)); } };
+  l.afterWrite = check;
+  const remove = l.values.delete.bind(l.values); l.values.delete = key => { const had = remove(key); if (key.startsWith(INTAKE)) check(); return had; };
+  let i = 0;
+  while ((await l.press(i % 2 ? a : b, ++i)).status === 'drained' && i < 50) check();
+  assert.ok(i > 2, 'some were sent before the line'); check();
+  assert.equal(await b.makeRoom(16_000), false); check(); // a refusal keeps nothing and hides nothing
+  assert.equal(l.waiting(), 1);
+  for (let more = 0; more < 3; more++) await l.press(a, ++i);
+  l.fill(200); await l.press(a, ++i); // other data used up the kept room too
+  assert.ok(a.failedCaptureCount(OWNER) > 0); check();
+  l.values.delete('other'); check(); // room again
+  for (const c of [a, b]) assert.equal((await c.drain()).status, 'drained');
+  check(); assert.equal(waits(a) || waits(b), false);
+  assert.equal(ids(l).length, i);
+  assert.ok(asked > 100 && waited > 50 && idle > 5, JSON.stringify({ asked, waited, idle }));
+});

@@ -122,6 +122,37 @@ test('an unreadable record or command still throws on every question; the row th
   pc.values.set(slot, record('alice', [start('alice')])); assert.equal(tab.item(), 'plan-item-1');
 });
 
+/** Lets `change` (another tab) happen inside one question, right after its first read of a key that `at` accepts. */
+function between(pc, at, change) {
+  const read = pc.storage.getItem; let done = false;
+  pc.storage.getItem = key => { const value = read(key); if (!done && at(key)) { done = true; change(); } return value; };
+  return () => { pc.storage.getItem = read; return done; };
+}
+
+test('a Start that another tab moves from its slot into the record during one question is found in one of the two', () => {
+  const pc = browser(), tab = pc.tab(), slot = recordSlot('uid_alice'), waiting = start('alice'), intake = intakeSlot('uid_alice', waiting.id);
+  pc.values.set(slot, record('alice')); assert.equal(tab.view(), null); // this text is remembered as "nothing waits"
+  pc.values.set(intake, JSON.stringify(waiting));
+  // As an import does it: the record first, then the slot. It happens after whichever of the two is read first.
+  const end = between(pc, key => key === slot || key === intake, () => { pc.values.set(slot, record('alice', [waiting])); pc.values.delete(intake); });
+  const found = tab.coordinator.waitingSnapshot('uid_alice');
+  assert.equal(end(), true, 'the other tab did write in between');
+  assert.deepEqual(found?.queue.map(op => op.id), [waiting.id]);
+});
+
+test('only the text that was read, validated and found idle is remembered, not one that another tab replaced during the question', () => {
+  const slot = recordSlot('uid_alice'), idle = record('alice'), busy = record('alice', [start('alice')]);
+  for (const first of [busy, '{', idle.replace('uid_alice', 'uid_bob')]) {
+    const pc = browser(), tab = pc.tab(); pc.values.set(slot, first);
+    const end = between(pc, key => key === slot, () => pc.values.set(slot, idle));
+    assert.equal(tab.view(), null, 'the record is idle by the time it is parsed');
+    assert.equal(end(), true, 'the other tab did write in between');
+    pc.values.set(slot, first); // the first text comes back (a restored copy, or the older tab): it is parsed again
+    if (first === busy) { assert.equal(tab.item(), 'plan-item-1'); assert.notEqual(tab.coordinator.waitingSnapshot('uid_alice'), null); }
+    else assert.throws(() => tab.view(), undefined, first.slice(0, 40));
+  }
+});
+
 test('2,000 random changes by two tabs, reloads, switches, damage and full storage: always the answer of a full read', () => {
   let seed = 115; const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
   const pc = browser(); let tabs = [pc.tab(), pc.tab()]; const texts = { alice: [], bob: [] }, seen = { stop: 0, idle: 0, throws: 0 };
