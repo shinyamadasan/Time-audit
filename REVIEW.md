@@ -4362,7 +4362,7 @@ The list itself is right, and what is sent did not change. But in four situation
   first person's token, so the end state is not proven. Refused writes: covered by the builder's spec, which passes here.
 - **Rendered UI**, 320, 360, 390, 768, 1280 px at 100% and 200%, OFF and ON: nothing sticks out of the card, lowest contrast 5.99:1, smallest text 13 px, smallest target 44 px, clear focus mark, Tab and Space work, names and status are right. Dark only. At 320 px Settings
   scrolls sideways by 25 px; the same on base, from other buttons.
-- **Merge** (`git merge-tree`). main 5288b29: already contained, no conflict. task-115-speed-build 3594ac5: ci.yml, DECISIONS.md, index.html, www/index.html. task-120-full-storage 6bfabec: the same four, CHANGELOG.md and TEST_REPORT.md. Recompute pins and counts then.
+- **Merge** (`git merge-tree`). main 7cea182 (moved during this review, TASK-122: tests and records only): no conflict. task-115-speed-build 3594ac5: ci.yml, DECISIONS.md, index.html, www/index.html. task-120-full-storage 6bfabec: the same four, CHANGELOG.md and TEST_REPORT.md. Recompute pins and counts then.
 
 ### Older bug, confirmed on base d22adf7 (TASK-123, not fixed here)
 Cause: `settings.activityColors` (index.html:8264, 8270) uses the activity name as a database key, and `pushSettings()` (storage.js:1098) sends the whole settings object. Firebase refuses keys with `.` `#` `$` `/` `[` `]` and throws. Names with each of them were tried on base (p-base-names.txt); one such name on the timeline is enough.
