@@ -4541,3 +4541,73 @@ A real phone, the Android app, a screen reader, other browsers, real accounts, t
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task116-review/round2/ (probes, pictures, logs/).
 Gate: `approved`, held for the owner, because it touches plan and completion screens. Nothing was merged to main or deployed.
+
+## TASK-121, the app opens without a network — CHANGES REQUIRED, two must-fix (2026-12-25, head 4bb67dc, live 6ae42cb)
+Reviewer: Claude (independent, did not build it). "Ran" means I ran it against the real sw.js and app files, in Chromium 149 with the database emulator and made-up data. "Read" means code only.
+
+The worker is sound: network first, whole sets, always removable. It could not be made to keep the app closed. But the main use, opening offline with a running timer, ends at a dialog that cannot be closed,
+and the stored set can stay mixed after the browser has repaired itself.
+
+### Must fix
+**M1. Opened offline with a running timer, more than 2 minutes after closing, the app cannot be used.** (Older fault in the app; this release turns it from rare into the normal case.)
+- Ran, real clicks: closed for 1 minute, Stop works. Closed for 20 minutes, "Timer was running" covers the whole screen. Neither "Yes" nor "No" closes it. Stop and Start cannot be reached until the app is online.
+- Same on live 6ae42cb (closed 5 and 20 minutes), but live opens offline only within 10 minutes of the last visit. Acceptance point 4 (open offline, stop, start) therefore holds only within 2 minutes. The builder's tests reopen
+  within 2 minutes and call the functions directly, so they did not see it.
+- Time: the answer is kept and sent. "Yes" after 25 minutes of work gave one entry, 0 to 25, exact. The moment of a Stop that could not be pressed is not recorded.
+- Pressing "Yes" and then "No", likely when nothing seems to happen, leaves the account blocked ALSO ONLINE (`observation-session-changed`): a new Start is refused, "Check now" does not help. "Keep server version", then "Back up and use
+  saved version" clears it. The entry was right. "No" and then "Yes" came out well. Both orders gave the same on live.
+- Cause: index.html:6864-6872. For a timer that was started online, handleRecovery() queues an observation and closes the dialog only when the server has accepted it. A timer started offline takes the other path (6848-6853) and works (ran).
+- Smallest fix: see "Check-in fault" below; it is the same cause, so one accounting task for both (red zone, owner's gate). TASK-121 should not go live before it. If the owner wants it live earlier, that is the owner's choice, and
+  then the owner page must say it first.
+- In TASK-121 itself: correct docs/RELEASE_OFFLINE_OPENING.md ("Start and Stop pressed without internet are kept ... one exception"), DECISIONS #83 (Known limits), SMOKETEST 12.1 (close for 5 minutes, not seconds), and add a test that
+  reopens after more than 2 minutes and clicks the visible buttons.
+
+**M2. A stored set can stay mixed until the next release.** sw.js:222-229 and 239.
+- Ran (harness/t4-lag.mjs): the new page arrives with one versioned file still old, as when a release is still spreading. The set takes the file from the browser's cache and is marked complete. The browser repairs its own copy after
+  10 minutes; three later complete online starts ran the right file. The set was not repaired: offline still opened the new page with the old storage.js. The check for "same set" compares only the 19 files without a version.
+- It can happen: GitHub's servers ignore `?v=`. A made-up `storage.js?v=<random>` was answered from their cache (x-cache HIT, age 1). So the token does not guarantee the new file. How often a release is half spread was not measured.
+- storage.js is the file that saves time, and the task says "never a mix". Live repairs itself after 10 minutes; this does not.
+- Smallest fix, tried on a served copy: in line 223 compare all own files, `wanted.filter(isOwnFile)`. It reads the browser's cache only (`force-cache`), no request. The set was then repaired at the next start. Add this case to the spec.
+
+### The nine points
+1. **Mixing.** Release during a visit, cut download, two tabs: builder's tests pass here (ran). A new sw.js during a slow opening, 4 tries: no mix. Worker stopped by force while opening from the set (files 11 minutes old): a mix in 4 of 4,
+   the old page with the new storage.js, plan-authority.js and life-feed-model.js. With no network: not usable in 3 of 3, and a reload repaired it every time. The browser does not stop a worker that is answering, so this needs a forced
+   stop. Live has the same kind of mix when a release lands during a start. Note, not must-fix. The builder's text says "was not seen"; it should now say what happens. Cheap protection: also keep the client id in the set's cache.
+2. **Staleness.** No way found to stay on an old version while online. 404, 403, redirect and a hotel page with 200 pass through as on live and are never stored; 502 opens the set. Query, hash, index.html and the installed start address
+   work offline and keep their address. On a line that needs 6 s per page answer, the new version came at the second opening; one later opening was old again. Only a line that always needs more than 20 s stays old.
+   Older version after newer data: this release changes no stored format (read), so nothing can happen now. A later release that changes one must expect the previous version to open offline. Add that sentence to DECISIONS #83.
+3. **Broken worker.** Eight faults released on purpose: syntax, error at the top, error in the handler, never answers, wrong page, not a page, stored files hang, stored files throw. Then the off switch or the real 6ae42cb sw.js. The app was
+   back at the first or second opening every time. Worst: a worker that never answers costs 30 s twice; one that answers with a wrong page shows it once more. Entries intact. Rollback to 6ae42cb works; 4.3 MB stay, as documented.
+4. **Hard Rule 9.** Offline Stop, close, reopen: kept. Two devices, the second stops the same session first: one entry, not two. The offline Stop (at 10 minutes) then gave way to the second device's later end (60 minutes), without
+   a message in the status line; accounting rules, not changed here. Restore order and heartbeat code are untouched (read). Two accounts and signed out: builder's test passes here; no other account's data.
+   Crash of the whole browser seconds after an offline Stop: that Stop was gone, on live too, because the browser writes local storage late. After 75 s it survived. An edit of an old entry is refused offline ("Checking your confirmed time").
+   The page does not say so; add it to Known limits.
+5. **Storage.** A write really refused by the browser (6 MB limit): old set whole, Start and Stop work, local storage and IndexedDB unchanged. **The 50 MB check never works in this browser:** Chromium always reports 10 GiB free. With a real limit of
+   30 MB a second set was stored. Harmless, because a refused write is handled, but DECISIONS #83 claims more than it does. The files are not in the 5 MB that hold the person's time. Whether a phone short of space deletes
+   everything of a site was not tested; the app already used the same kind of storage for sounds.
+6. **Unchanged parts.** Pings, notification and sound code identical (read, and its tests pass). www/ identical. Of the index.html lines, all but the font link, the sign-in line with its two style rules and the new section are the token. ci.yml: count and
+   pins only. No test weakened; one constant moved to the new token.
+7. **Reopening within 10 minutes: the reason is right. Accept the cost.** I replaced `no-cache` by the browser's normal rule: after a release with one file cut, the offline app opened the new page without plan-authority.js. As built, it opened the whole
+   old set. The cost is one round trip. A cheaper way exists (use the browser's copy when it equals the stored page, and then open the set), but it hides a release for up to 10 minutes and adds a path. Not worth it.
+8. **Check-in fault: confirmed, the same on both.** See below.
+9. **Owner page.** Plain, but not true on its main promise (M1). Also missing: edits are refused offline. "Leave it open for about 10 seconds" is right.
+
+### Check-in fault (own task, not fixed here)
+- What the person sees: "Saving…" when the check-in is due. After Stop, about 5 s nothing, then "Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation." The timer runs on.
+- Ran on both versions, tab open, and closed and reopened offline: the same. The Stop is not kept anywhere. Online the timer still runs; the next Stop ends it at that later moment (stop pressed at 31 min, entry 51 min).
+  So no entry and no start is lost, but **the moment of the Stop is lost** and too much time is logged until the person corrects it. A Start in that state is refused too.
+- TASK-121 adds no new kind of loss, but the state can now be reached at any time instead of within 10 minutes. A timer started offline is not affected (ran).
+- Cause: doPing() (index.html:6340-6351) queues the check-in as an observation; ordinaryCaptureAllowed() (4683-4686) then refuses every Start and Stop until the server has answered.
+- Do NOT just loosen 4684: tried, the entry arrived right, but the device stayed at "unconfirmed" with a running timer.
+- Smallest fix that worked in my trial: without a connection, doPing() queues nothing (a check-in writes no entry, it only moves the block clock); in handleRecovery() "Yes" goes through captureOrdinaryTimer('stop', null, null, recovery) and "No"
+  closes the dialog and restarts the heartbeat. Result: Stop kept, exact, one entry (31 min; and 49.2 after "No"). My trial used navigator.onLine; the real fix needs the app's own connection state (`_timeAckOnline`, 2648), because of networks that
+  never answer. It also has to keep the check-in sound without repeating it every second.
+
+### Tests
+Ran: offline-opening.spec.js 15 of 15; 83 unit tests of the touched areas, 0 failed; own probes (harness/, raw/). Not repeated: the full npm test and hosted CI 51842880172 (16 of 16, from the coordinator); pins not recomputed.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages with this worker, a really full device, how long a release is half spread on GitHub's servers.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261225-task121-review/
+Gate when fixed: `approved`, held for the owner (it decides which version of the app opens, and M1 is accounting). Nothing was merged, pushed or deployed; the candidate's code was not changed.
