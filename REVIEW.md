@@ -4380,3 +4380,62 @@ Cause: `settings.activityColors` (index.html:8264, 8270) uses the activity name 
 A real phone, the Android app, Safari, Firefox, a screen reader by ear, real accounts, the live database, the real assistant server. Pins were not recomputed here; the CI job that checks them passed.
 
 Gate after the fixes: `approved` = held for the owner (privacy). TASKS.md is not changed here: set TASK-118 back to `status: codex`, or to its builder. Nothing was merged or deployed.
+
+## TASK-118 round 2 - Settings says truthfully what your partner can see — APPROVED (2026-12-25, head 786d157)
+Reviewer: a different Claude account than the builder. Diff e078a52..786d157. Evidence, probes, output and pictures: `D:/ChronaSenseQualificationEvidence/20261225-task118-review/round2/`. Synthetic people, RTDB emulator, real rules.
+
+All six points of round 1 are fixed. I found one state in which the card can still say less than the partner reads: the stated limit (S1). It is narrow, recorded in DECISIONS #80 (known limit 4), and acceptable.
+**Gate: `approved`, held for the owner** (privacy). Nothing was merged or deployed.
+
+### Must fix
+None.
+
+### Should fix (not needed before the merge)
+- **S1. The stated limit has no upper time** (index.html:15601-15635, 15641). When the connection dies without any sign and the card stays open, nothing asks again. Repro, q-silent.mjs: card open with OFF, all messages swallowed both ways, second device turns ON:
+  the card still showed the OFF list after 240 s of page time, while the partner had the full list. In real use the system usually ends such a connection, but the app sets no limit of its own.
+  It needs all of these at once: a silent loss, the card left open, and the same person turning ON on another device. An ordinary loss shows "Checking" after 21 ms (q-loss.mjs); opening Settings again or returning to the app shows it at once.
+  Fix when convenient: ask again about once a minute while the card is visible. That is one small question per minute, only on this screen, and it bounds the limit to about 65 s.
+
+### Nits
+- N1. DECISIONS.md #80, known limit 4: add that there is no upper time (unless S1 is done). There is also an empty line between points 3 and 4 of that list.
+- N2. index.html:15593, "can show up above": right, but with OFF a Brain Dump note made into a task shows up only if it is a priority or has logged time. It errs on the safe side; no change needed.
+
+### Round 1 points, repeated
+| Point | Result now |
+|---|---|
+| 1 Remove offline; new device before the answer | "Checking. If you have a partner, they may still see your day, ..."; "the rest of your task list" is not called "not shared" (p-offline A1, B1). "Nothing is shared until then" came only when the partner's account was refused (A2, S6) |
+| 2 Old OFF answer | "Checking. ... may also see your full task list and planning numbers" (C3). A remembered ON stays |
+| 3 "Saved" | With "Email / admin": "Your choice is not saved online yet. Your full list may be shared again." The open card follows device B and the real server refresh by itself (p-names N2-N6, p-server) |
+| 4 "Not shared" too absolute | The extra sentence is there, OFF and ON (p-private, p-dump) |
+| 5 Length | 4 lines OFF, 7 ON. At 390 px 587 and 743 px high (were 623 and 797) |
+| 6 "Remove partner" | Done |
+
+### My own checks
+- **Random steps** (q-fuzz.mjs): two devices of one account, tick, offline/online, leave and re-open, reload, remove, link again, publish. 3 seeds, 232 steps, 464 comparisons of the card with what the partner reads about half a second after each step: 0 say less, 0 page errors.
+- **Quick ticks** (q-race.mjs): 250 samples right after turning ON: 0 say less. 21 changes in one go end in the true state.
+- **Listeners** (q-listen.mjs, counted on the wire): one listener on the own `/shared` while the card is open; the connection and the saved choice add no server listener. Drawing 20 times or leaving and coming back 10 times adds none.
+  Gone after leaving, silent afterwards. Open for 8 s: no traffic, so no loop. No write from the card; the only extra message is the `onDisconnect` cancel, which changes nothing. When reads are refused it asks every 5 s, only while on the screen.
+- **Refused** listener on the connection, the record or the choice, by error and by exception: "Checking", and the rest of Settings is drawn.
+- **Accounts.** The other person on the same device, with a real token of their own: the card asks only for that person's partner, record and choice, and shows their own state. Signed out: card hidden.
+- **Every field has a true line.** The guard fails for a new top-level field, timeline field, planning number and `/public` field, and for a removed OFF line and ON line: 6 of 6. The unchanged copy passes.
+- **Sent data.** WebSocket writes and the partner's record against base d22adf7, OFF, ON, OFF, ON, OFF, afternoon and empty morning: 10 of 10 steps byte for byte the same. storage.js, models, rules and functions unchanged since d22adf7.
+- **Rendered**, 320, 360, 390, 768, 1280 px at 100% and 200%, OFF and ON: nothing sticks out of the card, lowest contrast 5.99:1, smallest text 13 px, smallest target 44 px, keyboard and names right. At 320 px Settings scrolls sideways by 25 px, as in round 1, where base had the same.
+  Picture for the owner: `shots/pair-before-after-phone.png` (today's main beside this branch, ON and OFF).
+- **Tests not weakened.** The changed expectations follow review points 2, 4, 5 and 6. "Cannot save" now checks with a connection first and "Checking" when offline, which is stricter. scripts/ci-known-failures.json unchanged.
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 1 skipped, 0 failed (116 commands, 7 at a time). A first run stopped in obsidian-life-ledger-sync.test.js, because my shell had a short `DEVLAB~1` temp path; with the normal path it passes.
+- partner-sharing-text 15 of 15. partner-plan-after-midnight, partner-plan-empty-day and planning-numbers 44 of 44. household-my-day 21 of 21 (Meal Prep emulators).
+- partner-view, mobile navigation, pairing, shared accountability, start-saved-text: 30 of 31 while much else ran; the one timeout (320px and 390px) passed 3 of 3 with little load. household-my-day also first hit its 30 s start limit under that load; the 21 of 21 is the repeat.
+- Hosted CI 51731043499: 16 of 16 on 786d157, from the builder's record.
+
+### Merge, trial only (`git merge-tree`)
+- origin/main 7cea182: no conflict.
+- task-115-speed-build 5036b29: ci.yml, CHANGELOG.md, DECISIONS.md, TEST_REPORT.md, index.html, www/index.html. In index.html only version tokens. No logic conflict found by reading.
+- task-123-settings-sync d3248d4: the same six files. In index.html tokens and **`setPartnerDailyTaskSharing`, a logic conflict**. The merged function needs all of:
+  `_partnerShareChoice` and `_partnerSeesChanged`; `pushSettings()` and the publish also when `persist()` throws (TASK-123); `renderPartnerSettings()` last, also after a throw (TASK-118). Taking either side whole loses one of them.
+  Tried in a scratch copy on 0e0586b (merge123.cjs): random steps 72, 0 say less; partner-sharing-text 14 of 15. The one failure is "this device cannot save the change" (tests/partner-sharing-text.spec.js:283): TASK-123 sends the choice although the device cannot store it,
+  so "Saved. This list is up to date." is what TASK-123 intends. **Change that expectation in the merge.** Recompute pins, counts and tokens, and run both tasks' specs on the merged tree.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader by ear, real accounts, the live database, the real assistant server. A direct change of account without a reload, with a connection: the test database keeps the first person's token, so the card stays at "Checking" there. Pins were not recomputed here.
