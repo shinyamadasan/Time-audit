@@ -59,9 +59,10 @@
 /* TASK-116: first column of My Day. rem sizes (DESIGN.md) for the new parts. */
 .household-column{display:grid;gap:12px;min-width:0}
 .household-column .household-toolbar .btn{border-color:var(--border2)}
-/* Held back while the account and its plans are still loading (nothing to press or jump yet), for 3 s at most. */
-#household-dashboard.is-loading>:not(#household-planning,#household-timer){visibility:hidden;animation:household-reveal 0s 3s forwards}
-@keyframes household-reveal{to{visibility:inherit}} /* never "visible": Focus hides the page behind it */
+/* On a PC the four tools stand on one row beside the partner card. */
+@media(min-width:1025px){#view-today .household-column .household-toolbar .btn{padding-inline:9px}}
+/* Held back while the account and its plans are still loading (nothing to press or jump yet): once for each start, 3 s at most (holdBack() in household-my-day.js). */
+#household-dashboard.is-loading>:not(#household-planning,#household-timer){visibility:hidden}
 .household-next:has(>.household-next-empty){border-left:0;padding:0;margin:0}
 .household-next>.household-next-empty{margin:0;font:.9375rem/1.5 var(--ui);color:var(--text)}
 .household-add{margin-top:8px}

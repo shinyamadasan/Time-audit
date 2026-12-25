@@ -6896,3 +6896,20 @@ adapted tests: my-day-daily-workflow.spec.js (2 cases) and household-my-day.spec
 SMOKETEST.md: the new section 12a is covered by the specs; not walked through by hand.
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, the slowed-phone speed profile.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (OWNER-before-after-phone.png, before-*.png, after-*.png, speed/, CI*.txt)
+
+## TASK-116, review fixes · 2026-12-25 · My Day in the morning (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI-fix.txt), because the run is on this commit.
+local, on the final app code (bcbd1dd): npm test 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped. my-day-morning (49 cases) and both planning-continuity files: 102 of 102. household-my-day with the Meal Prep
+  emulators: 21 of 21. ESLint 0 errors. www/ parity passes. Counts: 905 mandatory, 1,529 -> 1,551 wider; the known-failures list is unchanged.
+local, one wording earlier: 34 spec files that touch My Day, 690 cases, 672 passed, 18 failed. 16 are on the known-failures list. Two were real (planning-continuity.spec.js guards the words "Past My Days are history",
+  which this round had replaced); the words are back and both pass.
+fails first, on 18c5fa9: all 12 "messages" cases (320, 390, 1280 px, each also at 200 % text, online and offline), the 4 offline-row cases, the hold-back case (3,036 ms hidden after Week and back), midnight and Escape.
+the four safeguards, each removed in a copy: exactly the one test for it fails.
+  - 3-second reveal -> "plans that never arrive hold the cards back once" (the plans are really held back; no class is set by hand)
+  - clearing the form on an account change -> "what one account typed is never shown to another"
+  - the timer strip during the hold -> "a running timer is seen and can be stopped while the cards are held back"
+  - a priority that runs past midnight -> "stays in the tools until it is over, then it is in the card"
+three messages together: with TASK-120's CSS (dc6e98b) and a made-up room message, measured on pictures at 390 and 1280 px, no two meet. 320 x 640 at 200 % text: the dock scrolls by 32 px. TASK-120's own code was not run here.
+adapted tests: the "loading" case that set the class by hand is replaced by the real one above; the offline case looks for "Check again". No case was dropped or skipped.
+untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server. The speed comparison of the first round was not repeated.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (OWNER-messages-phone.png, fix-*.png, CI-fix.txt)

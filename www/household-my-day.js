@@ -589,14 +589,21 @@
     body.append(action('Disconnect Meal Prep', () => foodSource.disconnect(), 'ghost household-disconnect'));
   }
 
+  // One hold for each start of the app, 3 s at most: coming back to My Day never hides the cards again, also when no answer ever comes.
+  let hold = 'none';
+  function holdBack(root, waiting) {
+    if (waiting && hold === 'none') { hold = 'on'; setTimeout(() => { hold = 'over'; root.classList.remove('is-loading'); }, 3000); }
+    if (!waiting && hold === 'on') hold = 'over';
+    root.classList.toggle('is-loading', hold === 'on');
+  }
   function refresh() {
     if (!mounted) mounted = mount();
     if (!mounted) return;
     foodSource?.bind(owner(), ownerEmail());
     const root = byId('household-dashboard'); root.hidden = !isViewingToday();
     placeTimeline(!root.hidden);
-    // Until the plans are here the cards below would show an empty day and then jump. household-my-day.css holds them back, for 3 s at most.
-    root.classList.toggle('is-loading', owner() ? !globalThis.PlanAuthority?.current() || globalThis.planningHistoryState?.() === 'loading'
+    // Until the plans are here the cards below would show an empty day and then jump. household-my-day.css holds them back.
+    holdBack(root, owner() ? !globalThis.PlanAuthority?.current() || globalThis.planningHistoryState?.() === 'loading'
       : document.documentElement.dataset.signinState === 'restoring'); // that word stays after a sign-in, so it counts only while there is no account
     const yesterday = byId('household-yesterday'); // another account's tasks never wait here for the next redraw of the card
     if (yesterday.childElementCount && yesterday.dataset.pcOwner !== (owner() || '')) { yesterday.replaceChildren(); yesterday.hidden = true; }
