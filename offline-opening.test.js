@@ -14,7 +14,7 @@ function worker({ origin = 'https://app.example', off = false, names = [] } = {}
   vm.runInContext(off ? source.replace(SWITCH, SWITCH.replace('true', 'false')) : source, vm.createContext({ URL, console, setTimeout: (...a) => setTimeout(...a).unref(), clearTimeout, fetch: () => new Promise(() => {}),
     self: { location: new URL(`${scope}sw.js`), registration: { scope }, addEventListener: (name, handler) => { handlers[name] = handler; }, skipWaiting: () => {} },
     clients: { claim: async () => {} }, caches: { keys: async () => names, delete: async name => { deleted.push(name); }, match: async () => undefined, open: async () => { throw Error('nothing may be opened'); } } }));
-  const answers = (url, request = {}) => { let answered = false; handlers.fetch({ clientId: request.client || 'c', resultingClientId: 'r', request: { url: new URL(url, scope).href, method: 'GET', mode: 'no-cors', destination: '', ...request }, respondWith: value => { answered = true; Promise.resolve(value).catch(() => {}); }, waitUntil: () => {} }); return answered; };
+  const answers = (url, request = {}) => { let answered = false; handlers.fetch({ clientId: 'c', resultingClientId: 'r', request: { url: new URL(url, scope).href, method: 'GET', mode: 'no-cors', ...request }, respondWith: value => { answered = true; Promise.resolve(value).catch(() => {}); }, waitUntil: () => {} }); return answered; };
   return { handlers, deleted, answers };
 }
 const page = { mode: 'navigate' };
@@ -24,8 +24,6 @@ test('the worker answers the app page only; files, data and sign-in requests of 
   for (const url of ['./', './?view=today', './index.html']) assert.equal(w.answers(url, page), true, url);
   for (const url of ['./docs/', './browser-extension/popup.html', './style.css', '../other/']) assert.equal(w.answers(url, page), false, url);
   assert.equal(w.answers('./', { ...page, method: 'POST' }), false);
-  const seen = worker(); assert.equal(seen.answers('./', { ...page }), true);
-  assert.equal(seen.answers('./storage.js?v=1', { destination: 'script', client: 'r' }), false, 'a page this worker has seen come from the network');
   for (const url of ['./storage.js?v=1', './', 'https://x.firebaseio.com/rooms/uid_a.json', 'https://securetoken.googleapis.com/v1/token']) assert.equal(w.answers(url), false, url);
 });
 

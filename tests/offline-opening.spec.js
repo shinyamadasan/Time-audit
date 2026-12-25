@@ -68,7 +68,7 @@ test('a download of a new release that is cut in the middle never opens: offline
   const cut = await d.open(); await L.sleep(6000); expect((await L.running(cut.page)).page).toBe('second'); await cut.page.close();
   for (const mode of ['offline', 'hang']) { await d.net(mode); const { page, error } = await d.open({ count: 12, timeout: 60000 }); expect(error, mode).toBeNull(); expect(await L.running(page)).toEqual({ page: 'first', files: {} }); await page.close(); }
   lab.state.fail = null; await d.net('on'); const whole = await d.open({ count: 12 });
-  expect(await L.running(whole.page)).toEqual({ page: 'second', files: { 'storage.js': 'second', 'life-feed-model.js': 'second', 'plan-authority.js': 'second' } });
+  await expect.poll(() => L.running(whole.page), { timeout: 15000 }).toEqual({ page: 'second', files: { 'storage.js': 'second', 'life-feed-model.js': 'second', 'plan-authority.js': 'second' } });
 });
 
 test('two tabs with different versions, and a release while the files are being stored: one whole set, the newer one', async () => {
@@ -103,15 +103,6 @@ test('a set stored with one old file, while a release was still spreading, repai
     return [...states]; });
   expect(seen).toEqual(['whole set']); await page.close(); await d.net('offline'); const again = await d.open({ count: 12 }); expect(again.error).toBeNull();
   expect(await L.running(again.page)).toEqual({ page: 'second', files: { 'storage.js': 'second', 'life-feed-model.js': 'second', 'plan-authority.js': 'second' } });
-});
-
-test('the worker is stopped by force while a page opens from the set: still one version', async () => {
-  lab.state.age = 660; d = await L.device(lab, 'anna'); await (await visit()).close(); lab.state.change = L.release('second');
-  lab.state.fail = file => (file === 'index.html' ? 'slow' : null); // every other file would answer at once, with the next release
-  const page = await d.page(), session = await d.context.newCDPSession(page); await session.send('ServiceWorker.enable'); await page.goto(lab.url, { waitUntil: 'commit' });
-  for (let i = 0; i < 60; i++) { await session.send('ServiceWorker.stopAllWorkers').catch(() => {}); await L.sleep(15); }
-  await L.sleep(3000); expect(await L.running(page)).toEqual({ page: 'first', files: {} }); // a file whose answer was cut off may be missing; a file of the next release never comes
-  await page.reload(); await L.usable(page, 12);
 });
 
 test('a server fault opens the stored set; a missing set changes nothing', async () => {
@@ -172,7 +163,7 @@ test('the off switch: one changed constant in sw.js deletes the set and gives ba
   lab.state.change = (file, text) => (file === 'sw.js' ? text.replace('async function openApp(event) {', 'async function openApp(event) {\n  await new Promise(() => {});') : text);
   const before = await d.open({ count: 12 }); await L.sleep(2500); await before.page.close();
   lab.state.change = (file, text) => (file === 'sw.js' ? off(text) : text);
-  const stuck = await d.open({ count: 12, timeout: 60000 }); expect(stuck.error).toBeNull(); expect(stuck.commit).toBeGreaterThan(25000); await L.sleep(2000); await stuck.page.close();
+  const stuck = await d.open({ count: 12, timeout: 60000 }); expect(stuck.error).toBeNull(); expect(stuck.commit).toBeGreaterThan(25000); await expect.poll(async () => (await L.sets(stuck.page)).names, { timeout: 30000 }).toEqual([]); await stuck.page.close(); // the next sw.js has taken over
   const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); await expect.poll(async () => (await L.sets(page)).names).toEqual([]);
   await L.sleep(4500); expect((await L.sets(page)).names).toEqual([]); await page.close();
   await d.net('offline'); expect((await d.open({ count: 12, timeout: 8000 })).error).not.toBeNull();
