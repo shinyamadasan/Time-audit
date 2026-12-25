@@ -4445,3 +4445,71 @@ A real phone, the Android app and its WebView, Safari, Firefox, eviction, privat
 The trial set local storage back by script, not by a kill. Each replay case ran once, the pause after both confirmed presses twice.
 
 Gate: `approved`, held, for every build task. Set the plan back to its author with 055-A to 055-D.
+
+## TASK-055 storage plan, round 2 — CHANGES REQUIRED, one point (2026-12-25, plan at 8fb497c)
+Independent recheck of `git diff bc41691 8fb497c`; the reviewer wrote none of it. Plan only, no app code.
+Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task055-plan-recheck/`. Made-up data, database emulator, one run per case.
+
+**Verdict: 055-A, C and D are resolved, and B is resolved in its three points. One must-fix remains, and it comes from the author's own new point: a tab from before R1 that is still open stops logging in the new version too. A release condition alone is not enough; R1 must contain the cure. Dates, order and gates can stay.**
+
+### Must-fix
+- **055-E. An old open tab blocks the new version, also after the old tab is closed.** Section 6 says the old tab "may store both records", and also that the new version "continues normally". The second is not true while such a tab is open.
+  Tried on the real app: a tab of TASK-115 + TASK-120 stays open, a second tab writes the record as version 2. The `storage` handler of today's `main` is the same code.
+
+  | Case | Sessions on the server after three Start/Stop pairs in the new tab | Device |
+  |---|---|---|
+  | No old tab, 300 and 1,500 entries | 3 of 3, both sizes | normal |
+  | Old tab open, 300 entries | **0 of 3** | "Storage on this device is full": the record grew from 0.3 to 2.8 million characters, two more copies beside it |
+  | Old tab open, 1,500 entries | **1 of 3** | "Legacy time needs recovery review"; the next Start is refused |
+
+  Session 3 was pressed after the old tab was closed and the new one reloaded, and it still failed. The refused presses were not kept.
+  Cause: every write of the new tab makes the old one store complete records as captured changes. The new version takes them into its queue. A copy made while a press was waiting can never settle (`legacyCachesOnServer` wants an empty queue), so it stays as a conflict.
+  Such tabs are likely: an open page does not reload itself after an update, and 7 days of R1 do not change that.
+
+  **Is a condition for R3 enough? No.** As drafted, that test fails, and then R3 may not be released, with a hard date and no planned way out. Nothing can change a tab that was loaded before R1, so the reading side has to clean up.
+  **Fix, in 055-1 (R1), so R3 has it too.** While importing captured changes, before the room check, remove a `legacy-accounting-caches` change only if all of this holds: its source is this account's own record; its version is one this release reads; its generation is not newer; and every change in it (queue, history, sources) is known in the current record, its dropped ids or the captured presses. Otherwise keep it.
+  With this rule in a trial, 3 of 3 sessions arrived at both sizes, and after closing the old tab no copy was left.
+  - Keep the handler change in R1 as planned: it protects from version 3 on. It need not move into TASK-120.
+  - Keep the condition in 055-3 as the proof, with these cases: 300 and 3,000 entries, a nearly full device, a press waiting while the copy is made, the old tab closed before and after.
+  - Correct "The new version then continues normally" in section 6.
+
+### The earlier findings
+| | Result |
+|---|---|
+| 055-A | Resolved. The copy goes on confirmation; only unconfirmed presses return. "Start confirmed, Stop lost" is open and says so; 055-2b cannot start before 055-2a is accepted, and doing nothing is an allowed result |
+| 055-B | Resolved. Form 2 is version 3; queue, history, sources and presses stay at 1. Checked: `accounting-capability.js` compares `AccountingCommand.VERSION` with 1, so that constant must stay 1. The table names every place that reads the record. The `storage` handler is 055-E |
+| 055-C | Resolved. A reader keeps the form it finds; the limits, the forbidden ways back and the off switches are stated |
+| 055-D | Resolved. See the clock below |
+| Should-fixes 1 to 6 | All taken over |
+
+**7 days and a wrong clock.** Good enough. A clock that is ahead, or is set back, only keeps a base longer. A base goes too early only if the clock jumps forward by 7 days or more just after the replacement, and the browser is then killed before local storage is on disk (about 1 to 17 minutes). Even then the confirmed history is on the server and presses are in the record, not in the base; offline, history is missing until the next connection. Cheap improvement: always keep the last replaced base too, whatever the clock says.
+
+**Dates, order, tasks, owner page.** They agree. Recalculated and right: 2,650, 3,160 and 3,860 entries; Jan 14, Feb 11 and May 25; the notice from Dec 31 and Jan 26; the 7 and 14 days between reader and writer. All gates are `approved`, held.
+
+### Owner page
+True, plain and one page; the questions can be answered without technical knowledge. "They say so and delete nothing" is true only with the fix for 055-E. Two small additions:
+- Question 4: say where the number is. Settings shows "... total entries".
+- Above about 3,160 entries even January 22 can be too late, by about a week in the estimate. One sentence: taps then wait on the device until the update.
+
+### For the first build task (not blocking)
+1. Always keep the last replaced base, besides the 7 days (055-5).
+2. Say that R4 does not wait for R2. R2 has no date and R4 does, but the order line reads as a chain. The way back R4 to R2 is then R4 to R3.
+3. Release note for R3: close or reload other ChronaSense windows first. In the trial with the cure, the old tab still said "61 changes are held in this page only. Keep this page open." I did not check what those 61 were; 055-3 must show that none is a press.
+4. While the old tab stayed open, one copy of 1.7 million characters was there for a moment, also with the cure. That is why the nearly full device is a test case.
+
+### What can be cut (5,400 words; no reason to wait)
+- Section 2 (November): one sentence and the git reference are enough.
+- Section 4: keep the two look-ups. The rest belongs to the speed work that left this plan.
+- Section 3: the timing rows and "Limits of these numbers" can move to the evidence folder; keep capacity, risk, size and way back.
+- Section 7 and the tasks in section 8 state many cases twice. Keep the table and let the tasks refer to it.
+- The kill measurements in section 6: keep the rule and the table of minutes.
+
+### For the owner
+Now: only question 4, the number of entries. Questions 1 to 3 can be asked as recommended once 055-E is in the plan. The author can add it in a few lines; a look at that diff is enough, no third full review.
+
+### Not verified
+- The trial wrote the two-copy form with version 2, not the real one-copy form. The cure is a trial, not reviewed code.
+- A real phone, the Android app, other browsers, real accounts, a nearly full device, two old tabs.
+- Rules 3 to 5 of the safety copy, and the clock cases: read and reasoned, not run. Earlier measurements were not repeated.
+
+Gate: `approved`, held, for every build task.
