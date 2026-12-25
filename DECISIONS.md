@@ -2215,3 +2215,28 @@ Number 71 belongs to TASK-102.
 **Alternatives rejected.**
 - Copying old records to the right name: a second device on the old version would write the old one again, and red-zone data would be rewritten.
 - Looking under both names only around New Year: more special cases, and last year's records would stay split.
+
+## 80. When the accounting record is not parsed again, and one redraw per download (TASK-115, December 25, 2026)
+
+(#79 is taken by TASK-120.)
+
+**Context.** My Day asked for each planned task, every 2 seconds, whether a timer started offline runs. Each question read and parsed the whole accounting record (2.5 million characters with six months of data), 30 % of the page's busy time after opening. A new device redrew every plan surface once per downloaded plan day.
+
+**Decision.**
+- **One question per refresh.** `runningPlanItemId()` names the running plan item. A list compares its rows with that answer.
+- **"Nothing waits" may be answered without parsing, and only that.** All of these must hold, checked on every question:
+  1. The page holds no failed capture of this account.
+  2. No intake slot of this account exists. A Start by another tab, or by this page a moment ago, is there before it reaches the record.
+  3. The stored text is, character for character, the one that was already read, passed the full validation and had an empty queue.
+- **The slots are looked at before the record.** An import saves the record first and removes the slot after, so a command that moves in between is found in one of the two.
+- **No result is remembered while something waits.** Then the record is parsed, once per question, as before. The Stop of a running task never comes from a remembered answer.
+- **The text decides, not an event or this page's bookkeeping.** Storage events do not reach the page that wrote, and can be late. A damaged record is another text, so it is parsed and throws, as before. The memory is per account and belongs to the page: a reload starts without it.
+- **The spare text is the string the validation already keeps.** No second copy of the record and no cache of entries.
+- **Plan download:** all days are merged first, each on its own as before, then the app redraws once before the call returns. Only plan days wait for that redraw. A cutover heard in between is announced at once, because its callback also starts sending older offline work.
+
+**Known limits.**
+- While a command waits (offline, or held for a decision) every refresh still parses the record once.
+- Comparing the text still reads it from storage on every question; that costs about a millisecond on a PC.
+- `accounting-command.js` got a new release token. With the old file from a browser cache the page would call a function that is not there, and logging would pause.
+
+**Alternatives rejected.** Remembering the parsed record (a caller could change it, and it is large); a changed-counter in storage (every writer, also an old app version in another tab, would have to keep it); skipping hidden tabs at sign-in (another account's text could stay behind).

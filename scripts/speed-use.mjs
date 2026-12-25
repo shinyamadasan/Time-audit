@@ -21,7 +21,7 @@ export async function countCalls(cdp, work) {
   return Object.fromEntries(Object.entries(out).sort((a, b) => b[1] - a[1]));
 }
 
-export function groups({ lab, report, NAMES, SIZE, PROFILE, RUNS, EXPECT, order, usedDevice, show, metrics, cpu, busySince, makeEntries, UID, OUT, LABEL }) {
+export function groups({ lab, report, NAMES, SIZE, PROFILE, RUNS, EXPECT, order, calm, usedDevice, show, metrics, cpu, busySince, makeEntries, UID, OUT, LABEL }) {
   const phone = PROFILE === 'phone';
   /** Both builds open and settled, on the profile's CPU and network. */
   async function open(throttle = true) {
@@ -38,7 +38,7 @@ export function groups({ lab, report, NAMES, SIZE, PROFILE, RUNS, EXPECT, order,
   const second = new Set(['life', 'learning', 'career', 'settings']);
   /** One input: arm, act, wait for the paint that shows the result. Also how long the page stayed blocked afterwards. */
   async function step(ctx, build, name, done, act) {
-    const { page, cdp } = ctx; await quiet(page); const before = cpu(), work = (await metrics(cdp)).TaskDuration;
+    const { page, cdp } = ctx; await calm(); await quiet(page); const before = cpu(), work = (await metrics(cdp)).TaskDuration;
     await page.evaluate(src => { __m.mark = performance.now(); __m.armNext(src ? new Function('return (' + src + ')') : null); }, done || null);
     try { await act(page); await page.waitForFunction(() => __m.done, null, { timeout: 22000 }); } catch (e) { report.rows.push({ build, name, failed: String(e).split('\n')[0].slice(0, 160) }); await page.evaluate(() => { __m.arm = null; }); return; }
     const r = await page.evaluate(() => __m.done); await quiet(page);
