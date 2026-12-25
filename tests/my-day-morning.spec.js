@@ -125,24 +125,25 @@ const YESTERDAYS = [
 const OLD = [task('o1', 'Return the library books'), task('o2', 'Renew the lease')];
 const THREE = [task('t1', 'Write the report', { kind: 'priority' }), task('t2', 'Pay the rent', { kind: 'priority' }), task('t3', 'Python practice', { kind: 'priority' })];
 
-async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAYS, older = OLD, partner = false, ready = true } = {}) {
+async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAYS, older = OLD, remembered = false, ready = true } = {}) {
   const day = items => ({ items, createdAt: at(OLDER, '08:00'), updatedAt: at(OLDER, '08:00'), updatedBy: 'device-original', timezone: TZ });
   const room = { calendarPlanAuthority: { 'ca1-task116': { schemaVersion: 1, id: 'ca1-task116', activationDate: '2026-09-01', activatedAtMs: at('2026-09-01', '00:00'), timezone: TZ, deviceId: 'device-original' } },
     calendarPlans: { ...(older.length ? { [`cal1:${OLDER}`]: day(older) } : {}), ...(yesterday.length ? { [`cal1:${YESTERDAY}`]: day(yesterday) } : {}), ...(today.length ? { [`cal1:${TODAY}`]: day(today) } : {}) } };
   const seed = { rooms: { [ROOM]: room } };
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: firebaseStub }));
-  await page.addInitScript(({ now, TZ, seed }) => {
+  await page.addInitScript(({ now, TZ, seed, remembered }) => {
     window.__completionSeed = seed;
     let frozen = now; const RealDate = Date;
     window.Date = class MockDate extends RealDate { constructor(...args) { super(...(args.length ? args : [frozen])); } static now() { return frozen; } };
     window.__setNow = value => { frozen = value; };
     localStorage.clear(); sessionStorage.clear();
+    if (remembered) localStorage.setItem('ta3-auth-session-hint', '1'); // index.html ChronaStartup
     localStorage.setItem('ta3-onboarded', '1'); sessionStorage.setItem('ta3-session-started', '1');
     localStorage.setItem('ta3-tz:uid_account-a', TZ); localStorage.setItem('ta3-device-id', 'device-t116');
     localStorage.setItem('ta3-settings:uid_account-a', JSON.stringify({ timezone: TZ, hardMode: true, intervalMin: 30, targetRate: 250, deepGoal: 20, exitDelay: 10, presets: [], activityColors: {}, coachTone: 'analyst', reviewHour: 22, reviewTime: '22:00', sleepTime: '23:00', wakeTime: '07:00', sleepReminderMin: 30, sleepSetupDone: true, templates: [] }));
     localStorage.setItem('ta3-entries:uid_account-a', '[]'); localStorage.setItem('ta3-plans:uid_account-a', '{}');
     localStorage.setItem('ta3-reviews', '{}'); localStorage.setItem('ta3-focus-redemptions', '[]');
-  }, { now: at(TODAY, time), TZ, seed });
+  }, { now: at(TODAY, time), TZ, seed, remembered });
   const service = await backend(page);
   await page.goto(appUrl);
   await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_account-a' && !!globalThis.PlanAuthority?.current() && !!globalThis.TaskCompletions);
@@ -402,6 +403,14 @@ test('loading: the cards appear in their place, none jumps when the plan arrives
   // Focus hides the page behind it; cards that showed themselves after 3 seconds stay hidden behind it as well.
   await page.locator('#desktop-layout').evaluate(e => { e.style.visibility = 'hidden'; });
   await expect(page.locator('.household-toolbar')).toBeHidden();
+});
+
+test('loading: when the app opens again the cards show as soon as the account and its plan are there, not after the 3 seconds', async ({ page }) => {
+  await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = '#household-dashboard>*{animation:none!important}'; document.head.append(style); }));
+  await openApp(page, { today: THREE, remembered: true });
+  expect(await page.evaluate(() => document.documentElement.dataset.signinState)).toBe('restoring');
+  await expect(tick(page, 'Call Mama')).toBeVisible();
+  await expect(page.locator('.household-toolbar')).toBeVisible();
 });
 
 test('every tool is still reachable, with no more taps than before', async ({ page }) => {

@@ -596,7 +596,8 @@
     const root = byId('household-dashboard'); root.hidden = !isViewingToday();
     placeTimeline(!root.hidden);
     // Until the plans are here the cards below would show an empty day and then jump. household-my-day.css holds them back, for 3 s at most.
-    root.classList.toggle('is-loading', !!owner() && (!globalThis.PlanAuthority?.current() || globalThis.planningHistoryState?.() === 'loading'));
+    root.classList.toggle('is-loading', owner() ? !globalThis.PlanAuthority?.current() || globalThis.planningHistoryState?.() === 'loading'
+      : document.documentElement.dataset.signinState === 'restoring'); // that word stays after a sign-in, so it counts only while there is no account
     const yesterday = byId('household-yesterday'); // another account's tasks never wait here for the next redraw of the card
     if (yesterday.childElementCount && yesterday.dataset.pcOwner !== (owner() || '')) { yesterday.replaceChildren(); yesterday.hidden = true; }
     if (root.hidden) { partnerTasks(); planningNumbers(); return; } // TASK-105: a withdrawn or signed-out partner's text never waits in the hidden card
