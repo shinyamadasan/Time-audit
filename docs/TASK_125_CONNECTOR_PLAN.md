@@ -143,7 +143,7 @@ The owner's own two devices already behave this way. Fixing it needs a new merge
 | Half-done, then the day ends | An app revokes the claim, checks whether the task exists, then finalizes or frees the capture. If no app opens, it stays outstanding until one does |
 
 - **Time:** a claim holds `when` and duration but no timezone or next-day offset. V1 accepts a time only in the plan's own
-  timezone, on the plan's own date. The Function must set `whenTz` as the app does (`calendar-plan-model.js:173`).
+  timezone, on the plan's own date. The Function must set `whenTz` as the app does (`calendar-plan-model.js:174`).
 - **After promotion:** the capture **cannot be reopened** and its task **cannot move to another day**
   (`BRAIN_DUMP_MOVE_REFUSED`, `plan-item-origin.js:84`). Undo means deleting the task and adding a new capture. The tool must say this and ask for the day.
 - **Reopened before promotion:** works normally; the fence uses the current claim generation.
