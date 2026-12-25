@@ -6847,6 +6847,7 @@ browser: pairing, partner-view, mobile navigation, shared accountability, partne
   the 30 s limit because the emulators were slow, no test ran then); 11 other files that open Settings: 156 passed, 25 failed, all 25 titles are in scripts/ci-known-failures.json.
 first CI run of this round, 51727356421 on 790b21b: failed, one blocking failure, my fault: smoke.spec.js "sync now pulls newer remote recurring templates" (6 of 6 failed here too, 6 of 6 passed on
   d22adf7). Its stand-in database cannot listen; the card threw and the rest of Settings was not drawn. The card now takes that as "not known" and Settings is drawn; that case passes, unchanged.
+  The npm test chain, the partner specs, all of smoke.spec.js and the byte comparison were run again on that code; results in round2/after-fix.txt. The numbers above are from before that fix.
 rendered, 320, 360, 390, 1280 px at 100% and 200% text, looked at: nothing sticks out, at least 12 px, 4.5:1, 44 px, keyboard and names. Height at 390 px: see round2/pair-settings-phone.png.
 not proven here: the end state after a change of account with a connection (the test database keeps the first person's token, so the card stays at "Checking").
 untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase, the real assistant server.

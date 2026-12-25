@@ -278,9 +278,9 @@ env:
   # Review fixes of the combined tabs: index.html, tabs.css, storage.js (a comment), root and www/; token unchanged (never shipped). Was web 80ea5cf1..., bundle c993aa20... at 6fcd830. Rules unchanged.
   # The same review fixes with TASK-107: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-streak. Was web 3b7ab9c6..., bundle 97264899... at e5b8378. Rules unchanged.
   # TASK-118 (8bdf5c2): index.html, household-my-day.js, partner-view.css (+ ?v= 20261225-task118 on the last two), root and www/. Was web 07ccff49..., bundle 42f4c843... Rules unchanged.
-  # TASK-118 review round 2 (ab752aa): index.html, root and www/; token unchanged (never shipped). Was web 6712ebfd..., bundle f653ee30... Rules unchanged.
-  RELEASE_WEB_TREE: a5504a27e2ca9ac4cdcf3c79d8459cd9339cc3a5de0ae0df0cdb530209073faa
-  RELEASE_BUNDLE_TREE: 30ee18574de8620f09d4349b82c7c65addfdefc839a33e2a71000f85f4a6ee57
+  # TASK-118 review round 2 (8c08155): index.html, root and www/; token unchanged (never shipped). Was web 6712ebfd..., bundle f653ee30... Rules unchanged.
+  RELEASE_WEB_TREE: 86378a3f3679d8a0b9be5972d8ce7fa528d460e678399ea8c11ff417c95ce0fe
+  RELEASE_BUNDLE_TREE: dce048e671014191977381bc735d4e308fe89ae4a7e2001dfa273f03b210d2c9
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
