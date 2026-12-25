@@ -70,7 +70,7 @@ function schedulePing(sessionKey, dueAt, delayMs, snoozed = false) {
 self.addEventListener('message', event => {
   const { action, delayMs } = event.data || {};
   if (action === 'store-app-files') {
-    if (APP_FILES_ON && !openedFromSet.has(event.source?.id)) event.waitUntil(storeAppFiles(event.data));
+    if (APP_FILES_ON && !openedFromSet.get(event.source?.id)) event.waitUntil(storeAppFiles(event.data));
     return;
   }
   // Retain the unkeyed backup protocol for older clients.
@@ -126,7 +126,8 @@ self.addEventListener('notificationclick', event => {
 // ── The stored set of app files ───────────────────────────
 // Network first. A set is written after a complete online start and counts only once its info record, written last, is there.
 // Only app files: the page, and scripts, styles and fonts of this app, or of another site when the page itself names them in a tag.
-const openedFromSet = new Map(); // client id -> { cache, urls } of pages opened from a set; all other pages are left alone
+const openedFromSet = new Map(); // client id -> { cache, urls } of a page opened from a set, or null for a page from the network, which is left alone
+const clientUrl = id => new URL(`__client-${id}`, self.registration.scope).href; // also kept in the set, for a worker that is stopped and started again meanwhile
 const setInfoUrl = () => new URL('__app-files-set', self.registration.scope).href;
 const sameItems = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
 
@@ -160,6 +161,8 @@ const dropSets = async keep => { for (const name of await caches.keys()) if (nam
 async function openApp(event) {
   // no-cache: always ask the server whether this page is still the current one. Without that the browser may hand out a page from the
   // last 10 minutes with no network at all, and its scripts, a little older or never fully downloaded, are then missing.
+  if (openedFromSet.size >= 20) openedFromSet.delete(openedFromSet.keys().next().value);
+  openedFromSet.set(event.resultingClientId, null);
   const network = fetch(event.request.url, { cache: 'no-cache', redirect: 'manual' });
   const answered = network.then(answer => (answer.status >= 500 ? null : answer), () => null);
   const set = currentSet().catch(() => null);
@@ -180,7 +183,7 @@ async function openApp(event) {
     const late = await answered;
     if (late) { late.body?.cancel(); await setPatient(found, true); }
   })());
-  if (openedFromSet.size >= 20) openedFromSet.delete(openedFromSet.keys().next().value);
+  await found.cache.put(clientUrl(event.resultingClientId), new Response('')).catch(() => {});
   openedFromSet.set(event.resultingClientId, { cache: found.cache, urls: new Set(found.info.urls) });
   return found.page;
 }
@@ -196,8 +199,25 @@ async function openAppSafely(event) {
 
 /** The answer for a file of a page that was opened from a set, or null when it is not an app file. Never a newer file from the network: that would be a mix. */
 function fileOfSet(event) {
-  const from = openedFromSet.get(event.clientId), { url, method } = event.request;
-  if (!from || method !== 'GET') return null;
+  const { clientId, request } = event;
+  if (request.method !== 'GET' || !clientId) return null;
+  if (openedFromSet.has(clientId)) return answerFromSet(openedFromSet.get(clientId), request.url);
+  if (!['script', 'style', 'font'].includes(request.destination)) return null;
+  // This run of the worker has not seen the page: the browser stopped the worker, or a new sw.js took over. The sets know whether it was opened from one.
+  if (!_asked.has(clientId)) _asked.set(clientId, findClient(clientId).catch(() => null).then(from => { openedFromSet.set(clientId, from); _asked.delete(clientId); return from; }));
+  return _asked.get(clientId).then(from => answerFromSet(from, request.url) || fetch(request));
+}
+const _asked = new Map();
+async function findClient(id) {
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(SET_PREFIX) || !await caches.match(clientUrl(id), { cacheName: name })) continue;
+    const cache = await caches.open(name), info = await (await cache.match(setInfoUrl())).json();
+    return { cache, urls: new Set(info.urls) };
+  }
+  return null;
+}
+function answerFromSet(from, url) {
+  if (!from) return null;
   if (from.urls.has(url)) return from.cache.match(url, { ignoreVary: true }).then(hit => hit || Response.error());
   return isOwnFile(url) ? Response.error() : null;
 }
@@ -220,7 +240,9 @@ async function writeSet({ html, urls, openedAt }) {
   const get = (url, cache, signal = stop.signal) => fetch(url, { cache, signal });
   const versioned = url => !url.startsWith(scope) || url.includes('?v=');
   if (current && sameItems(wanted, current.info.wanted) && await current.page.text() === page) {
-    const same = await Promise.all(wanted.filter(url => !versioned(url)).map(async url => {
+    // Every own file, also one with a version: while a release spreads, the server can answer a new address with the old file. The browser's copy
+    // is later replaced, and then the set is stored again. This reads the browser's cache only.
+    const same = await Promise.all(wanted.filter(isOwnFile).map(async url => {
       const [now, kept] = await Promise.all([get(url, 'force-cache'), current.cache.match(url, { ignoreVary: true })]);
       now.body?.cancel();
       return now.headers.get('etag') === kept?.headers.get('etag');

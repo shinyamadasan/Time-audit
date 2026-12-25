@@ -89,6 +89,31 @@ test('a page opened from the stored set takes no file from a newer release, and 
   const next = await d.open({ count: 12 }); expect((await L.running(next.page)).page).toBe('second');
 });
 
+test('a set stored with one old file, while a release was still spreading, repairs itself at the next complete online start; there is a whole set at every moment', async () => {
+  d = await L.device(lab, 'anna'); await (await visit()).close();
+  const second = L.release('second'); lab.state.change = (file, text) => (file === 'storage.js' ? text : second(file, text)); // the new page, one versioned file still old
+  const lag = await visit('content="second"'); expect((await L.running(lag)).files['storage.js']).toBeUndefined(); await lag.close();
+  lab.state.change = second; lab.state.age = 660; const session = await d.context.newCDPSession(await d.page()); await session.send('Network.clearBrowserCache'); // the browser's copy is replaced, as after 10 minutes
+  const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); expect((await L.running(page)).files['storage.js']).toBe('second');
+  const seen = await page.evaluate(async () => { const states = new Set(), from = performance.now(); let first = null;
+    while (performance.now() - from < 20000) { const whole = [];
+      for (const name of (await caches.keys()).filter(key => key.startsWith('chrona-app-files-'))) { const info = await (await caches.match(new URL('__app-files-set', location.href), { cacheName: name }))?.json(); if (!info) continue;
+        const kept = new Set((await (await caches.open(name)).keys()).map(request => request.url)); if (info.urls.every(url => kept.has(url)) && kept.has(location.href)) whole.push(name); }
+      states.add(whole.length ? 'whole set' : 'none'); first ||= whole[0]; if (whole.length === 1 && whole[0] !== first) break; await new Promise(done => setTimeout(done, 15)); }
+    return [...states]; });
+  expect(seen).toEqual(['whole set']); await page.close(); await d.net('offline'); const again = await d.open({ count: 12 }); expect(again.error).toBeNull();
+  expect(await L.running(again.page)).toEqual({ page: 'second', files: { 'storage.js': 'second', 'life-feed-model.js': 'second', 'plan-authority.js': 'second' } });
+});
+
+test('the worker is stopped by force while a page opens from the set: still one version', async () => {
+  lab.state.age = 660; d = await L.device(lab, 'anna'); await (await visit()).close(); lab.state.change = L.release('second');
+  lab.state.fail = file => (file === 'index.html' ? 'slow' : null); // every other file would answer at once, with the next release
+  const page = await d.page(), session = await d.context.newCDPSession(page); await session.send('ServiceWorker.enable'); await page.goto(lab.url, { waitUntil: 'commit' });
+  for (let i = 0; i < 60; i++) { await session.send('ServiceWorker.stopAllWorkers').catch(() => {}); await L.sleep(15); }
+  await L.sleep(3000); expect(await L.running(page)).toEqual({ page: 'first', files: {} }); // a file whose answer was cut off may be missing; a file of the next release never comes
+  await page.reload(); await L.usable(page, 12);
+});
+
 test('a server fault opens the stored set; a missing set changes nothing', async () => {
   d = await L.device(lab, 'anna'); await (await visit()).close(); lab.state.fail = file => (file === 'index.html' ? 503 : null);
   const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); expect(await L.running(page)).toEqual({ page: 'first', files: {} });
