@@ -4609,7 +4609,7 @@ Independent reviewer, did not build it. No app code changed. Synthetic data and 
    Another device logs meanwhile: what waited is kept for review with "Log this time", the same as live offline. Heartbeat, pings and the crash question were right in every run. A partner sees the server's state, so an old session shows as running until there is room (by reading; the same offline).
 2. **Page-held Stop:** words and button are true. Closing the page warns, and the session then runs on.
 3. **120-7: fixed.** Both answers, full and offline, also for a session whose own Start waits, a second question, and a check-in that was due: right times, no loss when the ping is not recorded.
-4. **120-8: fixed.** 22 amounts of room from -20,000 to 45,000, from running and from idle: never half done, "Nothing was changed" only when true. Quick retro right.
+4. **120-8: fixed.** 11 amounts of room from -20,000 to 45,000, each from running and from idle: never half done, "Nothing was changed" only when true. Quick retro right.
 5. **120-9** fixed, except 120-12. **120-10** see above.
 6. **Changed tests:** the new expectation in accounting-idle-read is right, because the old one described the fault. The stub in notification-reliability only adds a name. 14 fixes undone one by one: 13 turn a test red, the other is nit 1. Known-failures list unchanged.
    stale-command 516 and 768: 12 of 12 alone here and 12 of 12 on live, and both passed in the full run. Load, not this branch.
