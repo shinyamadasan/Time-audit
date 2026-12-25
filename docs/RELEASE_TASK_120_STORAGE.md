@@ -25,6 +25,8 @@ Status: candidate on `task-120-full-storage`, not live. The privacy release goes
 2. Merge `way-back-task-120`, check that the web tree is the one pinned in its ci.yml, then push both together.
 3. Close all ChronaSense tabs and open the app again. No data has to be changed.
 
+These steps were rehearsed with git: they give exactly the tested files of that build. To go forward again, revert both commits, the newer one first, and push once.
+
 That build sends everything that waits and takes new presses. It does not have the extra room, so when storage is really full, keep the page open. Going forward to this version again works.
 If something else went live after this release, stop: the way-back build must get those changes first.
 

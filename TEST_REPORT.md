@@ -7047,3 +7047,17 @@ looked at: the three messages together, the no-room refusals, and the end of Awa
 SMOKETEST.md: not walked by hand; section 12d is covered by the browser cases.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, and the tree merged with the privacy release.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round5/
+
+## TASK-120 round 5 · 2026-12-25 (tested by Claude, the builder)
+branch: task-120-full-storage before the privacy release was merged in. App code last changed in 979de77; later commits change tests, counts, pins and records only. The browser runs were done on the merged tree (next section, or the privacy release's report if the order changes).
+failing first, on f4779a4: tests/full-storage-overtaken.spec.js, 23 of 23 cases red ("the page cannot read its record any more", or the button that was offered). The Focus cases pass there too: Focus never locked.
+the new file asks after every single write of the record whether the page can still read it, so it does not depend on the moment a screen is drawn. 30 cases: another device ends the same session, Away, break, or Away by a new task, or after a check-in or a log
+  by hand, before or after the phone's next Stop, on a full device and offline with a reload in between, with "Check now", a reload and freed storage; phones locked by f4779a4 (3) and by the released build (1); a session resumed after a crash (2); Focus (2);
+  "Keep server version" (3); a change left undecided by an earlier build (1).
+the way back: 9 new cases in full-storage-ends.spec.js. This version leaves an end with a session behind it, the way-back build takes a Stop, a Start, a reload and a Stop, then this version again. Full, offline and ordinary; all exact.
+  The old cases of going back to the plain earlier version stay (3), as the proof that it stops there.
+npm test chain: 116 commands, 3,229 tests, 3,228 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+found by a repeat run and corrected in the test: with an automatic refresh first in line the button "Keep server version" is still shown (as before this task). Pressed there it changes nothing that waits, and everything arrives. The test now asks for each waiting
+  press itself, and presses the button all the same.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round6/

@@ -156,8 +156,16 @@ for (const name of ['Away', 'Focus', 'session after a log by hand']) test(`offli
   await act(page, ...start('Work')); await advance(page, 10); if (state.begin) await act(page, state.begin); await sent(page); await advance(page, 5); await cut(d, 'offline');
   await advance(page, 5); await act(page, state.end[0]); const only = await waiting(page);
   const refused = async () => {
-    await checkNow(page); expect(await page.evaluate(() => accountingKeepServerOffered())).toBe(false);
-    await expect(page.locator('#time-ack-status').getByRole('button', { name: /server version/i })).toHaveCount(0);
+    await checkNow(page);
+    // Of nothing the person did, wherever it stands in line. The button asks about the first one; that can be an automatic refresh of the page.
+    const [first, eligible] = await page.evaluate(() => { const queue = accountingCoordinator().snapshot().queue;
+      return [queue[0].input.name, queue.filter(op => op.input.name !== 'hydrate-accounting' && accountingKeepServerEligible(op)).map(op => op.input.name)]; });
+    expect(eligible).toEqual([]);
+    if (first !== 'hydrate-accounting') {
+      expect(await page.evaluate(() => accountingKeepServerOffered())).toBe(false);
+      await expect(page.locator('#time-ack-status').getByRole('button', { name: /server version/i })).toHaveCount(0);
+    }
+    // Pressed all the same: nothing that waits changes, and below everything arrives.
     const before = await waiting(page); await page.evaluate(() => timeAckUserAction('keep-server')); await settle(page); expect(await waiting(page)).toEqual(before);
   };
   await refused(); expect(only.stored).toHaveLength(1);
