@@ -6142,8 +6142,8 @@ test steps:
   - [ ] Rendered check at 320, 390, 1280 px and 200% text, with the bottom bar and with a dialog open
 
 ### TASK-118 - Settings says truthfully what your partner can see
-status: todo
-owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+status: review
+owner: Claude (built by the owner's decision, to save Codex); independent review by the other Claude account, with rendered UI QA
 source: BQ-118 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
 priority: P1 (it is a privacy statement and it is false; smallest of the four, may go first)
 depends-on: TASK-107 and TASK-109 (both on main first)
@@ -6156,19 +6156,20 @@ context (checked in the publishing code and by reading the partner's copy on the
   - Sharing ON adds: the full task list (name, time, done; before noon yesterday's list if today is empty), the planning streak and the planned and done counts.
   - My Day tells the partner "only their top 3 priorities", also wrong.
 design brief: under the tick, a list "What <partner> can see now" that changes with the tick, one plain line each, then what is not shared. No new switch.
+result: branch task-118-true-sharing, built 2026-12-25; see CHANGELOG.md, TEST_REPORT.md and DECISIONS.md #80. Gate stays `approved` (privacy, held for the owner).
 acceptance:
-  - [ ] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
-  - [ ] "Not shared" names only things a test proves are absent from the published record.
-  - [ ] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
-  - [ ] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
-  - [ ] What is sent is byte for byte the same as before, for ON and for OFF.
-  - [ ] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
+  - [x] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
+  - [x] "Not shared" names only things a test proves are absent from the published record.
+  - [x] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
+  - [x] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
+  - [x] What is sent is byte for byte the same as before, for ON and for OFF.
+  - [x] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
 constraints:
   - Words only. No change to what is shared, to the default, to rules or to the server.
   - Open question for the owner, not part of this task: should OFF also stop sending activity names and times? That changes behaviour and needs its own decision and task.
   - Gate `approved`: held for the owner's merge (privacy).
 test steps:
-  - [ ] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
+  - [x] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
 
 ### TASK-119 - Log past time, Edit and End of day are easy to read and tap, also with large text
 status: todo

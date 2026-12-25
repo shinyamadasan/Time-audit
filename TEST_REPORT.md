@@ -6810,3 +6810,19 @@ adapted tests: none in this merge.
 not repeated locally: the full-storage and two-device probes, the renders, and the Brain Dump, plan, Career and Learning specs. They ran on the first merge; the specs also run in CI.
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, tests/household-my-day.spec.js (needs the Meal Prep emulators).
 evidence: D:/ChronaSenseQualificationEvidence/20261224-integrate-107/merge2/
+
+## TASK-118 · 2026-12-25 · True sharing text (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+new, tests/partner-sharing-text.spec.js, 9 cases, all pass (the first two were written first and failed): the record read as the partner through the real rules, field by field against the
+  list, for OFF, ON, OFF again, and before noon with yesterday's list; six invented fields are each noticed; private text (notes, Brain Dump, reflections, other tasks) is absent; offline,
+  refused by the server, storage error, not known yet; no partner, invitation, waiting; account without a name; the partner's My Day and View day; 320, 360, 390 and 1280 px at 100% and 200%
+  text in three states (nothing sticks out, 12 px, 4.5:1, 44 px), Tab and Space, names for a screen reader.
+sent, before and after: payload.mjs runs d22adf7 and this branch with one fixed clock and records every write to /public, /shared and the settings for OFF, ON, OFF, ON, OFF, in the afternoon
+  and before noon with an empty day: 10 steps, byte for byte the same (sha256 0d6c89a8...).
+npm test: 3,170 tests, 3,169 passed, 1 skipped (as before), 0 failed. Lint, www parity: pass.
+browser: household-my-day 21 of 21 (with the Meal Prep emulators), partner-plan-after-midnight 12, partner-plan-empty-day 11, planning-numbers 21, partner-view, mobile navigation, pairing, shared
+  accountability and start-saved-text 31: all pass. today-persistent-sections and smoke: 10 failures; 9 are in the known list, one (due-check heartbeat) passed when run again.
+old bug found, also on main, not changed: with an activity whose name has a "/" or "." ("Email / admin", a website address), saving the settings throws. The tick is then not sent: 6 s after
+  turning OFF, the partner still had the full list, and the saved setting stayed ON. It went out at the next start (names.mjs). The new text shows the real state in that time.
+untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase. The app is dark only, so there is no light look to check.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/ (pair-settings-phone.png, pair-myday-phone.png, shots/, payload/)

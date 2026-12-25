@@ -8248,3 +8248,19 @@ code: the change of 2850683 to index.html, storage.js, tabs.css and their www/ c
 token: 20261224-tabs-streak stays for the whole group (never shipped). The tabs version ships first with 20261224-tabs-weeks, which is on the retired list.
 statuses: as on each side; TASK-112 and TASK-113 are `done`, from main.
 count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deployed.
+
+## TASK-118 · 2026-12-25 · Settings says truthfully what the partner can see (built by Claude)
+base: d22adf7 (app files as on main 5288b29). Branch task-118-true-sharing. Nothing merged or deployed.
+changed:
+  - index.html, partner card in Settings: the false sentence is gone. Under the tick stands "What <partner> can see now" with one line per thing that is sent (7 with OFF, 10 with ON), then
+    what is not shared. Without a partner, and before an invitation is accepted: "What your partner will see once you are connected".
+  - The list shows what the server has. While a change has not arrived: "Your choice is not online yet. Until then, <partner> sees this list."
+  - The whole card: text in rem and at least 12 px, 4.5:1, buttons and fields at least 44 px, long names wrap (a long name ran under Remove at 320 px).
+  - `setPartnerDailyTaskSharing()`: same steps in the same order. The text is now also redrawn when saving on this device fails; the error is still thrown.
+  - household-my-day.js: the partner's My Day no longer says "only their top 3 priorities"; it says what else can be seen, and where.
+  - partner-view.css: the look of the card.
+found in the code and missing in the task text: the avatar, day template blocks, times with nothing recorded, and whether a priority was started. An account without a name shares the start of
+  its email address as its name; the text then says so.
+not changed: storage.js, the models, rules, server, default.
+files: index.html, household-my-day.js, partner-view.css, www/ copies, tests/partner-sharing-text.spec.js (new), ci.yml (count 1506, pins), CODEMAP.md, DECISIONS.md #80.
+token: 20261225-task118 on household-my-day.js and partner-view.css only. The governed group's files did not change, so it keeps 20261224-tabs-streak.

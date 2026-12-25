@@ -2215,3 +2215,25 @@ Number 71 belongs to TASK-102.
 **Alternatives rejected.**
 - Copying old records to the right name: a second device on the old version would write the old one again, and red-zone data would be rewritten.
 - Looking under both names only around New Year: more special cases, and last year's records would stay split.
+
+## 80. The sharing text is held to the published record, and shows what the server has (TASK-118, December 25, 2026)
+
+(79 is used by TASK-120, built at the same time.)
+
+**Problem.** Settings said "Only your deep hours today are shared" and "Off shares only my top 3 priorities". Both were false. The text and the data had no connection, so each new shared field made the text more wrong.
+
+**Decision.** Words only; nothing that is sent changes.
+- `PARTNER_SEES` in index.html holds one line for each thing that is sent. `tests/partner-sharing-text.spec.js` reads the record as the partner, through the real rules, and maps every field to a line. A field without a line fails, and so does a line without a field.
+- "Not shared" names only things the test finds missing from the record: with OFF the rest of the task list and the planning numbers; always Brain Dump, reflections and the notes in the time log.
+- **The list shows what the server has, not what the tick says.** After a change it is redrawn when the server has answered. Offline or refused, the old list stays and a line says so. Not known yet: the text says the partner may see more, never less.
+- The question to the server is `onDisconnect().cancel()` on the own `/shared` (there is none, so it changes nothing), then `get()`. `get()` alone is wrong here: while a complete record waits to be sent, SDK 10.12.2 answers with the device's own unsent copy. The server answers in order, so after the first answer nothing older is waiting. A publish that starts in between is noticed by `_lastSharedPayloadSignature`, and the question is asked again.
+
+**Known limits.**
+1. With ON, the planning numbers are named also in the short time in which a new device does not know them yet.
+2. If only one side is connected, the text says what the partner can see, although the rules still refuse them.
+3. Internal fields have no line of their own: the task ids (an id made in the app contains the time it was made) and the format number. The pair record holds the two account ids and the time of the code. A nudge carries the sender's name.
+
+**Alternatives rejected.**
+- Return the write's promise from `publishSharedAccountability()`: storage.js is the publishing code and stays untouched, and the promise says nothing about a change made before a reload.
+- Make the list from the record on the screen: a new field would appear by its technical name, or not at all.
+- Turn the tick back when the server refuses: the choice is saved on this device and is sent later, so an unticked box would be false.
