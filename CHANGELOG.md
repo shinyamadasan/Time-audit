@@ -8281,3 +8281,34 @@ unchanged: stored formats, sync writes, restore order, heartbeat, '__FORCE__', s
 known limits: while a command waits (offline, or held for a decision) every refresh still parses the record once. The plans and the Brain Dump items are two downloads, so a new device can
   redraw twice.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-118 · 2026-12-25 · Settings says truthfully what the partner can see (built by Claude)
+base: d22adf7 (app files as on main 5288b29). Branch task-118-true-sharing. Nothing merged or deployed.
+changed:
+  - index.html, partner card in Settings: the false sentence is gone. Under the tick stands "What <partner> can see now" with one line per thing that is sent (7 with OFF, 10 with ON), then
+    what is not shared. Without a partner, and before an invitation is accepted: "What your partner will see once you are connected".
+  - The list shows what the server has. While a change has not arrived: "Your choice is not online yet. Until then, <partner> sees this list."
+  - The whole card: text in rem and at least 12 px, 4.5:1, buttons and fields at least 44 px, long names wrap (a long name ran under Remove at 320 px).
+  - `setPartnerDailyTaskSharing()`: same steps in the same order. The text is now also redrawn when saving on this device fails; the error is still thrown.
+  - household-my-day.js: the partner's My Day no longer says "only their top 3 priorities"; it says what else can be seen, and where.
+  - partner-view.css: the look of the card.
+found in the code and missing in the task text: the avatar, day template blocks, times with nothing recorded, and whether a priority was started. An account without a name shares the start of
+  its email address as its name; the text then says so.
+not changed: storage.js, the models, rules, server, default.
+files: index.html, household-my-day.js, partner-view.css, www/ copies, tests/partner-sharing-text.spec.js (new), ci.yml (count 1506, pins), CODEMAP.md, DECISIONS.md #81.
+token: 20261225-task118 on household-my-day.js and partner-view.css only. The governed group's files did not change, so it keeps 20261224-tabs-streak.
+
+## TASK-118 round 2 · 2026-12-25 · The sharing card never says less than the partner can read (built by Claude)
+base: e078a52 plus the review (ee508bf). Branch task-118-true-sharing. Nothing merged or deployed. Answers the review in REVIEW.md, points 1 to 6.
+changed, all in the partner card of index.html:
+  - 1 "Nothing is shared until then" stands there only after the server said that there is no partner. Before that (Remove pressed offline, a new device): "Checking. If you have a partner, they may
+    still see your day, your full task list and planning numbers." The rest of the task list is not called "not shared" then.
+  - 2 A remembered "OFF" without a fresh answer, or without a connection, reads as "Checking. ... may also see ...". A remembered "ON" stays.
+  - 3 "Saved. This list is up to date." needs the choice saved online to equal the tick. If not: "Your choice is not saved online yet. Your full list may be shared again." (with the tick on: "... may
+    stop being shared."). While the card is on the screen it follows the own record, the saved choice and the connection. It stops listening when the card is left, at sign-out and at a change of account.
+  - 4 After "Not shared": "A task you log time on, or a Brain Dump note you turn into a task, can show up above."
+  - 5 Shorter: one timeline line and one priority line. 4 lines with OFF (were 7), 7 with ON (were 10). Every published field still has a true line. The reviewer's priority line said "if today's are
+    started or finished"; the record has that for tomorrow's too, so the line covers both days.
+  - 6 The button says "Remove partner".
+not changed: what is sent (byte for byte the same), storage.js, the models, rules, server, default. The cause of the failed save (activity names as database keys) is TASK-123. TASK-124 is not built here.
+files: index.html, www/index.html, tests/partner-sharing-text.spec.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md #81, REVIEW.md (the review, merged).

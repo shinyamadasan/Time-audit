@@ -6162,8 +6162,8 @@ test steps:
   - [ ] Rendered check at 320, 390, 1280 px and 200% text, with the bottom bar and with a dialog open
 
 ### TASK-118 - Settings says truthfully what your partner can see
-status: todo
-owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+status: review
+owner: Claude (built by the owner's decision, to save Codex); independent review by the other Claude account, with rendered UI QA
 source: BQ-118 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
 priority: P1 (it is a privacy statement and it is false; smallest of the four, may go first)
 depends-on: TASK-107 and TASK-109 (both on main first)
@@ -6176,19 +6176,22 @@ context (checked in the publishing code and by reading the partner's copy on the
   - Sharing ON adds: the full task list (name, time, done; before noon yesterday's list if today is empty), the planning streak and the planned and done counts.
   - My Day tells the partner "only their top 3 priorities", also wrong.
 design brief: under the tick, a list "What <partner> can see now" that changes with the tick, one plain line each, then what is not shared. No new switch.
+result: branch task-118-true-sharing, built 2026-12-25; see CHANGELOG.md, TEST_REPORT.md and DECISIONS.md #81. Gate stays `approved` (privacy, held for the owner).
+  Review 2026-12-25 (REVIEW.md, head e078a52): changes required, 4 must-fix and 2 low points. Round 2 answers all six; status `review` again. The owner decided that OFF will also stop activities, times
+  and priorities: that is TASK-124, after this task and TASK-123, and not part of it.
 acceptance:
-  - [ ] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
-  - [ ] "Not shared" names only things a test proves are absent from the published record.
-  - [ ] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
-  - [ ] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
-  - [ ] What is sent is byte for byte the same as before, for ON and for OFF.
-  - [ ] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
+  - [x] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
+  - [x] "Not shared" names only things a test proves are absent from the published record.
+  - [x] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
+  - [x] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
+  - [x] What is sent is byte for byte the same as before, for ON and for OFF.
+  - [x] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
 constraints:
   - Words only. No change to what is shared, to the default, to rules or to the server.
   - Open question for the owner, not part of this task: should OFF also stop sending activity names and times? That changes behaviour and needs its own decision and task.
   - Gate `approved`: held for the owner's merge (privacy).
 test steps:
-  - [ ] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
+  - [x] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
 
 ### TASK-119 - Log past time, Edit and End of day are easy to read and tap, also with large text
 status: todo
@@ -6205,6 +6208,8 @@ context (measured on e5b8378; pictures: pair-119.png):
   - Most My Day text is in px, so it does not follow a reader who sets larger text in the browser.
   - Brain Dump, open follow-ups from REVIEW.md "TASK-108 recheck (round 2)", read in the code, not rendered again: focus falls to the page when the other text changes again while focus
     is on "Keep mine" or "Use the other one"; the conflict note pushes the field 134 px down; a focused group heading shows no focus mark; after a click on empty space that heading still swallows `l`.
+  - Brain Dump, found by TASK-122: the double-tap guard (brain-dump-ui.js, near line 502) drops a real press at the spot of the last press when the list was redrawn less than 350 ms earlier,
+    even if that last press was seconds ago. Reproduced 5 of 5 (D:/ChronaSenseQualificationEvidence/20261225-task122/lost-press-reproduction.spec.js). Nothing is stored wrongly; the person must press again.
 design brief: same dialogs, same fields and order. Sentence-case labels, two columns of categories on a phone, DESIGN.md sizes. One main button per dialog.
 acceptance:
   - [ ] In the three dialogs: controls at least 44 px, text at least 12 px in rem, contrast at least 4.5:1, a visible label for each field.
@@ -6212,6 +6217,7 @@ acceptance:
   - [ ] Save and Cancel are reachable with the phone keyboard open at 320, 360 and 390 px. Exactly one category looks selected (Edit once showed two; find out if that is real first).
   - [ ] A review of a past day names that day and uses normal dates.
   - [ ] No sideways scroll and nothing cut off at 320 and 390 px with 200% text in My Day (tools closed and open), the bottom bar and the three dialogs. My Day text follows a larger browser text size.
+  - [ ] A real press in Brain Dump is never dropped because another device changed the list; a true double tap still acts once.
   - [ ] The four Brain Dump follow-ups are fixed or shown to be no longer real, each with a test.
   - [ ] Other tabs look the same as before at normal size (pictures compared).
 constraints:

@@ -6866,3 +6866,45 @@ SMOKETEST.md: page load, timer, log, day navigation, day bar, side panels and Fo
 untested: a real phone, the Android app, other browsers, real accounts, live Firebase, tests/household-my-day.spec.js (needs the Meal Prep emulators). "Phone" is a desktop Chromium with
   a slowed processor and network.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task115/
+
+## TASK-118 · 2026-12-25 · True sharing text (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+new, tests/partner-sharing-text.spec.js, 9 cases, all pass (the first two were written first and failed): the record read as the partner through the real rules, field by field against the
+  list, for OFF, ON, OFF again, and before noon with yesterday's list; six invented fields are each noticed; private text (notes, Brain Dump, reflections, other tasks) is absent; offline,
+  refused by the server, storage error, not known yet; no partner, invitation, waiting; account without a name; the partner's My Day and View day; 320, 360, 390 and 1280 px at 100% and 200%
+  text in three states (nothing sticks out, 12 px, 4.5:1, 44 px), Tab and Space, names for a screen reader.
+sent, before and after: payload.mjs runs d22adf7 and this branch with one fixed clock and records every write to /public, /shared and the settings for OFF, ON, OFF, ON, OFF, in the afternoon
+  and before noon with an empty day: 10 steps, byte for byte the same (sha256 0d6c89a8...).
+npm test: 3,170 tests, 3,169 passed, 1 skipped (as before), 0 failed. Lint, www parity: pass.
+browser: household-my-day 21 of 21 (with the Meal Prep emulators), partner-plan-after-midnight 12, partner-plan-empty-day 11, planning-numbers 21, partner-view, mobile navigation, pairing, shared
+  accountability and start-saved-text 31: all pass. today-persistent-sections and smoke: my local run was cut short by a time limit after 10 failures, so it is no result; CI runs both files in
+  full and decides (in run 51710554900 none of their failures was outside the recorded baseline, and the due-check heartbeat cases passed).
+first CI run, 51710554900 on a0154f9: failed. One failure was in the new spec: "this device cannot save the change" broke the first save after the tick was prepared, and a timer's own save could use
+  that up first. It now breaks only the tick's save, still requires the error, and passed 20 of 20 under load and in the full spec (9 of 9). The other is brain-dump-organised.spec.js:634,
+  a known unreliable case (TASK-122).
+old bug found, also on main, not changed: with an activity whose name has a "/" or "." ("Email / admin", a website address), saving the settings throws. The tick is then not sent: 6 s after
+  turning OFF, the partner still had the full list, and the saved setting stayed ON. After a reload the partner no longer had the list, but the setting saved online was still ON (names.mjs). The new text shows the real state in that time.
+untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase. The app is dark only, so there is no light look to check.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/ (pair-settings-phone.png, pair-myday-phone.png, shots/, payload/)
+
+## TASK-118 round 2 · 2026-12-25 · The card never says less than the partner can read (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (round2/CI.txt), because the run is on this commit.
+new cases, tests/partner-sharing-text.spec.js 9 -> 15. All were written first and failed on e078a52. They compare the card with what the partner's account reads at that moment:
+  Remove while offline, a Remove that was lost by closing the app, removed online, connected again by another device, a new device before the answer; a remembered OFF and ON offline, opened again and
+  left open, with a second device that changes the tick, and back on the screen; a choice that is not saved online, for OFF and ON, with the list sent again by the second device and by a server
+  record, and a reload; listening (counted on the wire) starts and stops with the card, at sign-out and at a change of account; logged time on a task and a Brain Dump note made into a task.
+changed cases: an offline device with a remembered OFF now expects "Checking" (review point 2); line texts and counts (review point 5); the case "cannot save" checks with a connection first.
+result: 15 of 15 in one run. Repeats under load found two wrong assumptions in my tests (a second device, and the app after a new sign-in, send their record again by themselves). Corrected; the two cases
+  then passed 6 times each. The other two cases with a second device or a Remove passed 5 times each.
+the reviewer's own probes on this code (p-offline, p-names, p-server, p-accounts, p-stale, p-dump): in every line the card says at least what the partner reads (round2/review-probes/).
+sent, before and after: payload.mjs, d22adf7 against this code, with the card open: 10 steps, byte for byte the same (sha256 0d6c89a8..., as in round 1).
+npm test: 3,170 tests, 3,169 passed, 1 skipped (as before), 0 failed. Lint 0 errors, 181 warnings (as before).
+browser: pairing, partner-view, mobile navigation, shared accountability, partner plans, planning-numbers, start-saved-text 75 of 75; household-my-day 21 of 21 (Meal Prep emulators; a first start ran into
+  the 30 s limit because the emulators were slow, no test ran then); 11 other files that open Settings: 156 passed, 25 failed, all 25 titles are in scripts/ci-known-failures.json.
+first CI run of this round, 51727356421 on 790b21b: failed, one blocking failure, my fault: smoke.spec.js "sync now pulls newer remote recurring templates" (6 of 6 failed here too, 6 of 6 passed on
+  d22adf7). Its stand-in database cannot listen; the card threw and the rest of Settings was not drawn. The card now takes that as "not known" and Settings is drawn; that case passes, unchanged.
+  The npm test chain, the partner specs, all of smoke.spec.js and the byte comparison were run again on that code; results in round2/after-fix.txt. The numbers above are from before that fix.
+rendered, 320, 360, 390, 1280 px at 100% and 200% text, looked at: nothing sticks out, at least 12 px, 4.5:1, 44 px, keyboard and names. Height at 390 px: see round2/pair-settings-phone.png.
+not proven here: the end state after a change of account with a connection (the test database keeps the first person's token, so the card stays at "Checking").
+untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase, the real assistant server.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/round2/

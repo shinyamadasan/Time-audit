@@ -19,7 +19,11 @@
   `household-meal-config.js` configures it only on https://shinyamadasan.github.io.
   `meal-ready-food.js` supplies the existing prepared-meal ranking. Sign-in and sharing remain explicit.
 - `partner-view-model.js` projects full tasks only with `settings.partnerShareDailyTasks`; Settings ›
-  Partner retains `setPartnerDailyTaskSharing()`. Generic `sendNudge()` is short-lived in-app
+  Partner retains `setPartnerDailyTaskSharing()`. TASK-118 (DECISIONS #81): beside it in index.html, `PARTNER_SEES` (one line per
+  thing that is sent), `renderPartnerSees()` (`#partner-sees`), `askWhatPartnerSees()` (what the server really has: partner, record,
+  saved tick), `watchPartnerSees()` (listens only while the card is on the screen). Look:
+  `.partner-settings`, `.partner-share-daily`, `.partner-sees*` in `partner-view.css`. **Whoever adds a field to `/shared` or
+  `/public` adds its line there**; `tests/partner-sharing-text.spec.js` fails otherwise (hosted CI, no Meal Prep). Generic `sendNudge()` is short-lived in-app
   encouragement, not dependable task delivery; task-specific nudges remain separately scoped.
 - Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
   real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
