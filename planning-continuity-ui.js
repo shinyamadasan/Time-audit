@@ -430,7 +430,8 @@ function submitTaskForm(form) {
     if (inCard) focusAddButton();
   } catch (err) {
     try { activity?.undo(); } catch { /* the unused session stays; it is never shown on an item */ }
-    if (editing.item || !/^Past My Days/.test(err.message)) { refuseTaskForm(err.message); return; }
+    // Just after a time zone change today itself can be over: then no promise that the next press adds.
+    if (editing.item || !/^Past My Days/.test(err.message) || resolved.target.id === layer.current()?.id) { refuseTaskForm(err.message); return; }
     Object.assign(state.itemForm, { anchorDayId: layer.current()?.id, dateTouched: false, followsToday: true });
     state.formError = 'Past My Days are history. The date is now today: press Add again, or choose another day.';
   }
@@ -703,14 +704,24 @@ function completionNoticeHtml() {
   pending = pending.filter(request => !completions()?.active(request));
   if (saving && !pending.length) return '<div class="pc-completion-toast" role="status"><span>Saving…</span></div>';
   if (!state.completionNotice && !pending.length) return '';
-  return `<div class="pc-completion-toast" role="status"><span>${escape(saving ? 'Saving… · A previous change is still being checked.' : state.completionNotice || 'A completion change is still being checked.')}</span>
+  return `<div class="pc-completion-toast" role="status"${state.completionReason ? ` data-reason="${escape(state.completionReason)}"` : ''}><span>${escape(saving ? 'Saving… · A previous change is still being checked.' : state.completionNotice || 'A completion change is still being checked.')}</span>
     ${state.completionReceipt ? '<button type="button" data-pc-action="undo-completion">Undo</button>' : pending.length ? '<button type="button" data-pc-action="recover-completion">Check status</button>' : ''}</div>`;
 }
-function showCompletionNotice(text, receipt = null, persistent = false) {
-  clearTimeout(completionNoticeTimer); state.completionNotice = text; state.completionReceipt = receipt;
+/** Why a tick or an Undo was refused, in plain words. The code goes into data-reason on the message, for support. */
+function refusalText(reason, undo = false) {
+  const start = undo ? 'Not undone.' : 'Not saved.', again = undo ? 'Press Undo again' : 'Tick it again';
+  if (reason === 'SOURCE_UNAVAILABLE' && globalThis.navigator?.onLine === false) return `${start} You are offline. ${again} when you are connected.`;
+  if (/^(STALE_|MOVED_|IDENTITY|ORIGIN_|DUPLICATE_|SOURCE_MISSING$|NOT_UNFINISHED$|ALREADY_RESOLVED$|UNDO_CONFLICT$)/.test(reason)) return undo ? 'Undo refused · task changed' : 'Not saved. This task has changed, maybe on another device. Look at it, then try again.';
+  if (/ZONE/.test(reason)) return `${start} The date or your time zone was not accepted. Check both, then try again.`;
+  if (/^(RECEIPT_|A pending completion|Completion receipt)/.test(reason)) return `${start} This device could not use its storage. Open the app again, then try again.`;
+  if (/^(ACCOUNT_CHANGED|UNAUTHENTICATED)$/.test(reason)) return `${start} Sign in again, then try again.`;
+  return `${start} The app could not check this task. ${again} in a moment.`;
+}
+function showCompletionNotice(text, receipt = null, persistent = false, reason = '') {
+  clearTimeout(completionNoticeTimer); state.completionNotice = text; state.completionReceipt = receipt; state.completionReason = reason;
   function expire() {
     if (document.querySelector('.pc-completion-toast:hover,.pc-completion-toast:focus-within')) { completionNoticeTimer = setTimeout(expire, 1000); return; }
-    state.completionNotice = ''; state.completionReceipt = null; render();
+    state.completionNotice = ''; state.completionReceipt = null; state.completionReason = ''; render();
   }
   if (!persistent) completionNoticeTimer = setTimeout(expire, 8000);
   render();
@@ -725,7 +736,8 @@ async function completeHistorical(entry, date) {
     const active = current?.state === 'completed' && current.record?.revision === result.record.revision
       && current.record?.completionOpId === result.request.operationId && result.record.completionOpId === result.request.operationId;
     showCompletionNotice(active ? 'Completion saved' : 'Saved · status refreshed', active ? { uid: globalThis.getTaskCompletionAppContext?.()?.uid, record: result.record } : null);
-  } else showCompletionNotice(result.outcome === 'UNKNOWN' ? 'Still checking completion' : `Not saved · ${result.reason || 'Please retry'}`, null, result.outcome === 'UNKNOWN');
+  } else if (result.outcome === 'UNKNOWN') showCompletionNotice('Still checking completion', null, true);
+  else showCompletionNotice(refusalText(result.reason || ''), null, false, result.reason);
 }
 /** One undo path for both the temporary notice and the durable Completed list, so the two
  *  cannot drift: same receipt shape, same backend call, same handling of UNKNOWN. */
@@ -743,7 +755,7 @@ function runCompletionUndo(receipt) {
     const entry = completionEntry(receipt.record.identity.itemId, receipt.record.identity.targetId), current = entry && completions().view(entry);
     const open = result.record?.state === 'open' && current?.state === 'unfinished' && current.record?.revision === result.record.revision;
     showCompletionNotice(result.outcome === 'CONFIRMED' ? open ? 'Completion undone' : 'Undo recorded · status refreshed'
-      : result.outcome === 'UNKNOWN' ? 'Undo still checking' : 'Undo refused · task changed', null, result.outcome === 'UNKNOWN');
+      : result.outcome === 'UNKNOWN' ? 'Undo still checking' : refusalText(result.reason || '', true), null, result.outcome === 'UNKNOWN', result.outcome === 'REJECTED' ? result.reason : '');
   });
 }
 function handleCompletionAction(action, control) {
@@ -1140,7 +1152,7 @@ export function render() {
     state.staleStatus = '';
     state.staleOffset = 0;
     closeCompletionPopover(); closeCompletionBacklog(); clearTimeout(completionNoticeTimer);
-    state.completionNotice = null; state.completionReceipt = null;
+    state.completionNotice = null; state.completionReceipt = null; state.completionReason = '';
     state.expanded.stale = false;
     state.expanded.completed = false;
     state.completedLimit = PREVIEW_ROWS;

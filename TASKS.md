@@ -6132,7 +6132,7 @@ test steps:
   - [x] npm test; household-my-day, daily-command-center, planning-continuity, unfinished-ux, partner-plan specs; pins and counts; hosted CI
   - [x] Rendered check against the brief at 320, 360, 390, 768, 1280 px and 200% text, before and after; SMOKETEST.md items for My Day
 result: 2026-12-25 (claude): built and measured, see CHANGELOG.md and TEST_REPORT.md "TASK-116" (hosted result: evidence folder CI.txt).
-  Review round 1 (REVIEW.md, one must-fix): the must-fix and the four should-fixes are done, see "TASK-116, review fixes" in both files. Waits for the recheck.
+  Review round 1 (REVIEW.md, one must-fix): the must-fix and the four should-fixes are done, see "TASK-116, review fixes" in both files. Recheck: approved (7559f22); its should-fix (plain words for an offline tick) is done too.
 
 ### TASK-117 - Messages stay long enough to read, and no save passes in silence
 status: todo

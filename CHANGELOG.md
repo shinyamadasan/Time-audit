@@ -8322,3 +8322,14 @@ release token: unchanged (20261225-task116 never shipped).
 files: planning-continuity-ui.js, planning-continuity.css, household-my-day.js, household-my-day.css, www/ copies, tests/my-day-morning.spec.js, ci.yml (count, pins), REVIEW.md (the reviewer's section, unchanged),
   CODEMAP.md, SMOKETEST.md, TASKS.md.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-116, plain words for a refused tick · 2026-12-25 (built by Claude)
+base: 1d6f153. Answers the should-fix of the approved recheck (REVIEW.md, 7559f22). Words only; what is saved or refused does not change.
+  - Offline, a tick says "Not saved. You are offline. Tick it again when you are connected." (was "Not saved · SOURCE_UNAVAILABLE"). The same words on My Day and in the closed tools.
+  - The other refusals have plain words too (`refusalText()` in planning-continuity-ui.js). The code is only in `data-reason` on the message, for support.
+  - Undo without internet said "Undo refused · task changed", which was not true. Now: "Not undone. You are offline. Press Undo again when you are connected." A real change still says the old words.
+  - Just after a time zone change today itself can be over. The add form then no longer promises that the next press adds.
+  - SMOKETEST.md 12a: the airplane line is right now, with its own line for a connection that drops while saving. New: docs/RELEASE_20261225d_MORNING.md.
+release token: unchanged (never shipped).
+files: planning-continuity-ui.js, www/ copy, tests/my-day-morning.spec.js, tests/task-completion.spec.js (one expectation: the new words and the code in data-reason), ci.yml (count, pins), records.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.

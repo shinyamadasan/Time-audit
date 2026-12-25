@@ -414,6 +414,56 @@ test('yesterday: without internet the tick says so, nothing is lost, and it can 
   expect(Object.keys(await records(page))).toHaveLength(1);
 });
 
+const OFFLINE = 'Not saved. You are offline. Tick it again when you are connected.';
+for (const [width, scale] of [[320, 1], [390, 1], [320, 2]]) test(`yesterday: really offline a tick says in plain words that it is not saved, and one tick later saves it once, at ${width}px${scale > 1 ? ', 200% text' : ''}`, async ({ page, context }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await openApp(page);
+  if (scale > 1) await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+  const last = () => tick(page, 'Water the plants').evaluate(e => Math.round(e.getBoundingClientRect().top - e.closest('#household-yesterday').querySelector('.pc-row').getBoundingClientRect().top));
+  const before = await last(), message = page.locator('.pc-completion-toast');
+  await context.setOffline(true);
+  await tick(page, 'Buy groceries').click();
+  await expect(message.locator('span')).toHaveText(OFFLINE);
+  await expect(message).toHaveAttribute('data-reason', 'SOURCE_UNAVAILABLE'); // for support, not on the screen
+  expect(await covered(page, '.pc-completion-toast')).toEqual([]);
+  await expect(tick(page, 'Buy groceries')).toBeEnabled(); await expect(tick(page, 'Buy groceries')).not.toBeChecked();
+  expect(await last()).toBe(before);
+  expect(await records(page)).toBeNull(); expect(await page.evaluate(() => TaskCompletions.pendingAll())).toEqual([]);
+  // The same words when the tick is made in the closed tools.
+  await page.locator('#household-secondary > summary').click();
+  const list = page.locator('#unfinished-recovery-section'); await list.getByRole('button', { name: /^Unfinished/ }).click();
+  await list.locator('[data-pc-stale="y4"]').getByRole('checkbox').click();
+  await expect(message.locator('span')).toHaveText(OFFLINE);
+  expect(await records(page)).toBeNull();
+  await context.setOffline(false);
+  await tick(page, 'Buy groceries').click();
+  await expect(card(page).getByRole('button', { name: 'Undo completion: Buy groceries' })).toBeEnabled();
+  expect(await last()).toBe(before);
+  // Undo without internet is refused in the same way; the row stays done.
+  await context.setOffline(true);
+  await card(page).getByRole('button', { name: 'Undo completion: Buy groceries' }).click();
+  await expect(message.locator('span')).toHaveText('Not undone. You are offline. Press Undo again when you are connected.');
+  await expect(card(page).getByRole('button', { name: 'Undo completion: Buy groceries' })).toBeEnabled();
+  const saved = Object.values(await records(page));
+  expect(saved.map(record => [record.state, Object.keys(record.operations).length])).toEqual([['completed', 1]]);
+});
+
+test('yesterday: no refusal shows a technical code', async ({ page }) => {
+  await openApp(page);
+  const texts = []; let refusal = '';
+  await page.route('https://asia-southeast1-offline-task018.cloudfunctions.net/chronasenseCompletionApi', route => (route.request().postDataJSON().kind === 'mutate'
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ outcome: 'REJECTED', reason: refusal }) }) : route.fallback()));
+  for (const reason of ['STALE_SOURCE', 'ACCOUNT_ZONE_CHANGED', 'WRITE_DENIED', 'CONTENDED', 'UNAUTHENTICATED', 'SOMETHING_NEW']) {
+    refusal = reason;
+    await expect(tick(page, 'Buy groceries')).toBeEnabled(); await tick(page, 'Buy groceries').click();
+    const message = page.locator(`.pc-completion-toast[data-reason="${reason}"] span`);
+    await expect(message).toHaveText(/^Not saved\. /); texts.push(await message.innerText());
+  }
+  expect(texts.filter(text => /_|[A-Z]{3}/.test(text))).toEqual([]);
+  expect(new Set(texts).size).toBe(4);
+  expect(await records(page)).toBeNull();
+});
+
 test('yesterday: "Add to today" and "Move to today" work from the card; another account never sees the tasks', async ({ page }) => {
   await openApp(page);
   await card(page).getByRole('button', { name: /^Add to today: Finish the client/ }).click();

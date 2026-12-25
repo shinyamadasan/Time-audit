@@ -135,7 +135,8 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] "Not ticked on <weekday>": one tap ticks a task, the row stays with Undo, the other rows do not move; Undo brings it back
 - [ ] "N older unfinished tasks" opens the full Unfinished list
 - [ ] Open yesterday from the date → its timeline is there at once; an open task has a working "Mark done" with a line that says why the date is today's
-- [ ] Airplane mode, tick one → "Check again" under its name, the rows below do not move; back online, press it → saved once
+- [ ] Airplane mode, tick one → "Not saved. You are offline. Tick it again when you are connected.", its box is open again, the rows below do not move; back online, tick it again → saved once
+- [ ] Only if the connection drops while a tick is being saved: "Check again" stands under its name; press it when you are back online → saved once
 - [ ] Tick one and add a task at once → you can read "Added to today · <name>" at the top and "Completion saved" at the bottom
 
 ## 12b. Learning sessions in My Day and Focus (TASK-095)
