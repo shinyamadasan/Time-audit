@@ -302,9 +302,9 @@ env:
   # TASK-120 round 3 (fd6d86a): index.html, focus-mode.js, household-my-day.js/.css, daily-command-center.js, learning-ui.js, root and www/; token unchanged (never shipped). Was web c2c3ca51..., bundle 9a19f982... at dc6e98b. Rules unchanged.
   # TASK-120 round 4 (faf2556): index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, root and www/; token unchanged (never shipped). Was web e8481db9..., bundle ff463d62... at fd6d86a. Rules unchanged.
   # TASK-120 with TASK-116 (live, main 6ae42cb): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-storage-morning. Was web d7608861..., bundle 5b23c81b... at 6ae42cb. Rules unchanged.
-  # TASK-127 (2e309b4): index.html, timer-command.js, root and www/, token 20261225-offline-checkin (also on timer-command.js). Was web c5033d83..., bundle dbe8e95f... at f4779a4. Rules unchanged.
-  RELEASE_WEB_TREE: 625d78b07f69c47ae3a6d32fedbc60a917e7d4f8e18644b69af882e893201877
-  RELEASE_BUNDLE_TREE: 06d380f6f29ce2da23d3f5e3cb6a42a4e63050d6c73ed7e6356fd6e12279ce84
+  # TASK-127 (4fdbaa8): index.html, timer-command.js, root and www/, token 20261225-offline-checkin (also on timer-command.js). Was web c5033d83..., bundle dbe8e95f... at f4779a4. Rules unchanged.
+  RELEASE_WEB_TREE: b0530e77d581b6a02c88c2945f293056c6b4879f752d66a06a29bde2bae973bb
+  RELEASE_BUNDLE_TREE: 5bd271cb0002293bb652e237088aa604ce23838bbfc33e16bd01d569c6ea2acf
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

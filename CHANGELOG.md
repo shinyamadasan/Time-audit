@@ -8471,3 +8471,17 @@ seen, not changed, the same in 6ae42cb:
   with almost no character of storage left (20 in the test) "Add to today" adds nothing and shows the browser's own English error instead of plain words. The tick says it plainly.
 for the privacy release: the notes of round 3 and round 4 stay as they are.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
+
+## TASK-127 · 2026-12-25 · Without a network, a check-in or the "Timer was running" question never blocks Start and Stop (built by Claude)
+branch: task-127-offline-checkin, on f4779a46 (TASK-120 with TASK-116). For the independent review; held for the owner. Reasons and limits: DECISIONS #84.
+  index.html: when the database connection of the account is down, the 30-minute check-in only sounds (once when due, once per interval) and is made when the connection is back. Live PC time stands back too; the next Stop logs all of it.
+    A check-in or an answer that was kept all the same (the connection went in the middle, a network that never answers, an earlier version) no longer refuses Start and Stop: they are kept behind it, with their own times.
+    "Timer was running" closes with either button. Both pressed: the first counts, the second is archived with a notice. After "accidental" the session notes at once again that it is open.
+    A press within 4 seconds after this page sent its own check-in over a live connection still waits for the answer, as before. New: when none comes it is taken, with the time of the press, instead of refused.
+  timer-command.js: an answer to the question is judged like a check-in or an automatic log when another device was first (before, it blocked). A Stop behind an overtaken check-in, which carries no time, is judged by itself.
+  release token 20261225-offline-checkin. It is also on timer-command.js, which still had 20261222-task086r2 although TASK-120 round 4 had changed the file: a browser could have kept the old copy.
+new tests: tests/offline-checkin.spec.js (33 cases); 3 in timer-command.test.js, 1 in notification-reliability.test.js, 1 in accounting-wall-observation.test.js; 4 in accounting-long-timer.spec.js.
+adapted tests: accounting-long-timer.spec.js, four cases "offline with a ping waiting" described the fault (the answer had to wait). They keep every expectation with a change that still blocks, the start of Focus. notification-reliability.test.js: its device
+  was online but its bench said "no connection"; it now says online, and has the page's clock. accounting-wall-observation.test.js: one new name in its bench. personal-day-boundary-web-runtime.test.js: the token. No expectation was loosened.
+unchanged: stored format, rules, sync format, Functions, Worker, accounting-command.js, storage.js, scripts/ci-known-failures.json.
+files: index.html, timer-command.js, www/ copies, ci.yml (counts 911 and 1716, pins), tests, records.

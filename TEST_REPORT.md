@@ -7047,3 +7047,21 @@ looked at: the three messages together, the no-room refusals, and the end of Awa
 SMOKETEST.md: not walked by hand; section 12d is covered by the browser cases.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, and the tree merged with the privacy release.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round5/
+
+## TASK-127 · 2026-12-25 (tested by Claude, the builder)
+emulator and made-up data only. App code last changed in 4fdbaa8; later commits change counts, pins and records only.
+failing first: tests/offline-checkin.spec.js on the unfixed f4779a46: 22 failed, 7 passed, at the reported points.
+final code, local: tests/offline-checkin.spec.js 33 of 33 in one run. It covers, with real clicks: a check-in due offline and on a silent network, with and without reloads; the connection lost after sending, also with the answer lost; the sound; both
+  answers in either order and twice; closed and opened again; another device that takes over; another account; a full device; live PC time; and going back to the released 6ae42cb and forward again.
+hosted run 51852976133, on the first version (9d74abe): 6 failures outside the list, both causes corrected.
+  accounting-long-timer 568 (three) and 594: they described the fault, see CHANGELOG.
+  accounting-stale-command:1731 (phone and PC, clock guard of TASK-093): a real change of online behaviour in my first version, a Stop pressed while the check-in is being sent was taken at once. The app was corrected, the test is unchanged and passes.
+local failures outside the list, looked at one by one:
+  staged-effects:386 bob: once, 6 of 6 alone.
+  full-storage-morning:147: once, passed in every repeat alone.
+  cross-device-acceptance C1-2: 6 of 69 here, 0 of 48 on f4779a46. The test waits for the queue of one device and looks once at the other, where an automatic refresh can be on its way. A copy of the test that measured it, on both versions at the same
+    time, met such a refresh on f4779a46 too; it was gone within 7 to 62 ms each time. Not changed.
+the results of npm test, the affected files and the hosted run on the final commit are in the evidence folder (npm-final.log, affected.log, CI.txt).
+SMOKETEST.md: section 12e is new, not walked by hand; the browser cases cover it. Focus, a break and Away have no new case here: no check-in is made in them, and the older specs run them.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the tree merged with TASK-121 or the privacy release.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/
