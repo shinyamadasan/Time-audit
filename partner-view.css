@@ -76,7 +76,7 @@
 .partner-settings{--ps-quiet:color-mix(in srgb,var(--text) 66%,var(--bg));font-family:var(--ui)}
 .partner-settings .settings-title,.partner-settings .hint,#partner-signin-prompt{font-size:.8125rem;color:var(--ps-quiet)}
 .partner-settings .setting-label{font-size:.9375rem}
-.partner-settings .btn{min-height:44px;font-size:.8125rem;font-family:var(--ui)}
+.partner-settings .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-size:.8125rem;font-family:var(--ui)}
 .partner-settings .btn.ghost{color:var(--ps-quiet)}
 .partner-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .partner-row-who{gap:12px;padding:10px 0 12px;margin-bottom:12px;border-bottom:1px solid var(--border)}
