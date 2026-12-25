@@ -276,10 +276,10 @@ env:
   # TASK-109, 112 and 113 with TASK-107: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-streak. Rules unchanged.
   # Review fixes of the combined tabs: index.html, tabs.css, storage.js (a comment), root and www/; token unchanged (never shipped). Was web 80ea5cf1..., bundle c993aa20... at 6fcd830. Rules unchanged.
   # The same review fixes with TASK-107: recomputed on the merged tree (D:/t/pins.mjs), token 20261224-tabs-streak. Was web 3b7ab9c6..., bundle 97264899... at e5b8378. Rules unchanged.
-  # TASK-120 (e47fce7): accounting-command.js, storage.js, index.html, style.css (+ ?v= 20261225-full-storage on the governed group and 20261225-task120), root and
+  # TASK-120 (0ccd95e): accounting-command.js, storage.js, index.html, style.css (+ ?v= 20261225-full-storage on the governed group and 20261225-task120), root and
   # www/. Was web 07ccff49..., bundle 42f4c843... at 5288b29 (D:/t/pins.mjs). Rules unchanged.
-  RELEASE_WEB_TREE: ef3ee92172816f9f63daa6f668a4555bf0dfef035470a86634a3bc0277dc7f15
-  RELEASE_BUNDLE_TREE: eda8c5bd574c8911e1cd55f8fe5c339dc41f301004c5a47d255b2930821f6fc2
+  RELEASE_WEB_TREE: fd13cae6fa3cd9da00fdd0b096bdd83f98e735a5ac3b5a42308f2081afc3b68f
+  RELEASE_BUNDLE_TREE: ea534a1685ce9415c0f9d0c1a22b9bfde11ea524a6cefff57ec274f93c839afa
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
