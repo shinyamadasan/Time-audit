@@ -222,7 +222,8 @@ test('an end that not even fits on the device says so: the state stays on, nothi
   for (const name of Object.keys(STATES)) {
     const state = STATES[name], d = await device(context, `page_${name}`), { page } = d;
     await act(page, state.begin === STATES.break.begin ? () => { _startTimer('Work'); } : () => {});
-    await act(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true); await advance(page, 10); await fillTo(page, 300);
+    await act(page, state.begin); expect(await page.evaluate(state.confirmed)).toBe(true); await advance(page, 10);
+    await fillTo(page, 300); await act(page, () => accountingCoordinator().makeRoom(1_000_000)); await fillTo(page, 300); // nothing is left that the app could free
     await act(page, state.end); expect((await waiting(page)).page).toHaveLength(1);
     expect(await page.evaluate(state.confirmed)).toBe(true);
     await expect(page.locator('#household-timer')).toContainText('is not saved yet · keep this page open');
@@ -233,6 +234,14 @@ test('an end that not even fits on the device says so: the state stays on, nothi
     expect(await serverSince(d.world, d.uid)).toEqual([[state.logged, 0, 10]]);
     await page.evaluate(() => localStorage.clear()); await page.close();
   }
+});
+
+test('the end of a break that fits only after the app has freed room is kept at once, and the message says so', async ({ context }) => {
+  const d = await device(context, 'freed'), { page } = d;
+  await act(page, () => { _startTimer('Work'); }); await act(page, STATES.break.begin); await advance(page, 10); await fillTo(page, 300);
+  await act(page, STATES.break.end); expect(await waiting(page)).toEqual({ stored: ['break-end'], page: [] });
+  await expect(toast(page)).toContainText('Your break has ended. That is saved on this device'); expect(await shown(page)).toBe('running');
+  d.how = 'full'; await back(d); expect(await serverSince(d.world, d.uid)).toEqual([['Break', 0, 10]]);
 });
 
 const second = async (browser, d) => {

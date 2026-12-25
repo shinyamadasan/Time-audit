@@ -5429,6 +5429,7 @@ function timeAckBlocks(label, waits = `${label} waits for your retained accounti
       const coordinator = accountingCoordinator();
       const operations = [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)];
       readOnly = !window._accountingLegacyLoadError && !accountingTransportRefused()
+        && !coordinator.failedCaptures(roomCode).some(operation => operation.input.name !== 'hydrate-accounting') // a press only this page holds
         && operations.length > 0 && operations.every(operation => operation.input.name === 'hydrate-accounting' && operation.phase === 'captured');
       // Only operations still being sent clear by themselves; every other retained state needs the status actions.
       inFlight = !accountingTransportRefused() && !coordinator.failedCaptures(roomCode).length
@@ -6679,6 +6680,11 @@ async function endBreak(expiryRoom) {
   }
   if (!accepted) {
     if (automatic && breakActive && !shownTimer().pause) playAlert(1, 0); // over, and kept here until it can be sent
+    if (!automatic && breakActive && shownTimer().endHeld) { // only this page has it; the try just made may have freed room for it
+      await _accountingCoordinator?.drain().catch(() => {});
+      const { endHeld, ended } = shownTimer();
+      if (endHeld) showToast(accountingFullRefusalText('Ending a break')); else if (ended) showToast(accountingEndedText(ended));
+    }
     return false;
   }
   clearInterval(breakTicker); breakTicker = null;

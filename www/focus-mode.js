@@ -420,15 +420,19 @@ function restoreFocusProducer(state, coordinator, at) {
   const operations = [...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)]
     .filter(operation => operation.input.name !== 'hydrate-accounting' && !(typeof accountingHeld === 'function' && accountingHeld(operation)));
   const resolved = new Set(state.history.map(operation => operation.id)), pending = [...operations];
+  const passed = frame.focus ? [focusPhaseKey(frame)] : [];
   while (pending.length) {
     const index = pending.findIndex(operation => !operation.dependsOn || resolved.has(operation.dependsOn));
     if (index < 0) { stopFocusProducer(); return; }
     const operation = pending.splice(index, 1)[0];
     if (operation.uid !== currentUser.uid || operation.device !== syncedDeviceId || operation.phase === 'cancelling') { stopFocusProducer(); return; }
     frame = capturedFocusFrame(operation, frame); resolved.add(operation.id); parentId = operation.id;
+    if (frame.focus) passed.push(focusPhaseKey(frame));
   }
   adoptFocusProducer(frame, { restoreAt: at, parentId });
   const producer = _focusProducer;
+  // The confirmed phase lies behind this one, so drawing it does not set the session back for a second: an Exit just then ended nothing.
+  if (producer) for (const key of passed) producer.phases.add(key);
   if (producer && state.effects?.some(effect => effect.kind === 'focus-learning-outcome'
     && effect.phaseStartedAt === producer.frame.focus.pomodoroPhaseStartedAt)) producer.waitingLearning = true;
   if (producer?.remaining === 0) tickFocusProducer(at);
