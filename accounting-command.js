@@ -145,9 +145,11 @@
   //   recover(op, raw, ctx)   -> TASK-066: a superseded/held verdict for a stale command classify() could NOT classify
   //                              (null = keep the conflict; the MF6 fallback stays available for it)
   //   room                    -> TASK-120: { limit, keep, minKeep, low, finish } in characters (AccountingCommand.ROOM)
+  //   lightInput(op, others)  -> TASK-120: the input of a first download without its copy of the server's entries, or null when
+  //                              it must stay complete (the device had local time of its own; `others` = every other record)
   //   release(owner)          -> TASK-120: true if the page freed derived local copies (the spare entry cache) for the record
   function createCoordinator({ storage, lock, transport, identity, randomId, same, prepare, project, reconcile, apply, validateLocal = () => {}, validateProjection = () => {}, compaction = {},
-    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null, spanOf = null, recover = null, room = null, release = null }) {
+    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null, spanOf = null, recover = null, room = null, release = null, lightInput = null }) {
     // Storage fix F2: intake slots that could not be imported because local storage is full. Kept untouched.
     const stuck = new Map();
     const drains = new Map();
@@ -1305,8 +1307,49 @@
         return dropped;
       } catch { return 0; }
     }
+    // TASK-120: a first download written by an earlier version carries a second copy of every server entry (some 1.7 million
+    // characters at 4,000 entries): waiting in its own slot or in the queue, or already applied, in the history. For a device
+    // that had no local time of its own that copy is only what the server sent. It is given back here, when the record is
+    // full, and only after the complete original was read back byte for byte from the archive. Waiting: the same command
+    // without the copy, which every version can apply. Applied: the digest form of storage-growth A1.
+    async function lightenFirstDownload(context) {
+      if (typeof lightInput !== 'function') return false;
+      const owner = context.owner;
+      let freed = false;
+      try {
+        const records = () => { const state = load(owner); return [...state.queue, ...state.sources || [], ...state.history,
+          ...captures(owner).map(item => item.captured), ...[...failed.values()].map(item => item.record).filter(item => item.owner === owner)]; };
+        const light = op => op.input.name === 'hydrate-accounting' && !op.input.compacted && !op.proposal && !op.hold
+          ? lightInput(clone(op), records().filter(item => item.id !== op.id)) : null;
+        const alone = id => records().filter(item => item.id === id).length === 1;
+        for (const { slot, captured } of captures(owner)) {
+          const input = captured.phase === 'captured' && alone(captured.id) ? light(captured) : null;
+          if (!input) continue;
+          const raw = readStored(slot);
+          if (!await archived(owner, captured, 'original') || !attached(context) || readStored(slot) !== raw || !alone(captured.id)) continue;
+          storage.setItem(slot, JSON.stringify({ ...captured, input }));
+          freed = true;
+        }
+        const raw = readStored(key(owner));
+        const found = load(owner);
+        for (const op of [...found.queue, ...found.history]) {
+          const waiting = found.queue.includes(op);
+          // A leftover intake slot of the same command is compared with this record when it is replayed: leave both alone.
+          if (!alone(op.id) || !waiting && (op.phase !== 'local-applied' || dependedOn(found, op.id))) continue;
+          const input = light(op);
+          if (!input) continue;
+          if (!await archived(owner, op, 'original') || !attached(context) || readStored(key(owner)) !== raw || !alone(op.id)) break;
+          const next = load(owner), record = [...next.queue, ...next.history].find(item => item.id === op.id);
+          record.input = waiting ? input : compactedHydrateInput(op);
+          save(next); freed = true;
+          break; // one device has one first download
+        }
+      } catch { /* the complete record stays as it is */ }
+      return freed;
+    }
     // What can be freed for the record, cheapest first; each step is tried once and the drain is retried if it freed room.
     const relief = [
+      (owner, context) => lightenFirstDownload(context),
       owner => { try { return typeof release === 'function' && release(owner) === true; } catch { return false; } },
       owner => relieveHistory(owner) > 0,
       () => settleKeptRoom()
@@ -1324,7 +1367,7 @@
           const full = result.status === 'storage-full' || result.status === 'capture-unconfirmed' && result.quota === true;
           if (!full) return result;
           let freed = false;
-          while (!freed && steps.length && attached(context)) freed = steps.shift()(context.owner);
+          while (!freed && steps.length && attached(context)) freed = await steps.shift()(context.owner, context);
           if (!freed) return result;
         }
       });
