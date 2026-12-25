@@ -4,7 +4,7 @@ import { holdEvaluates } from './accounting-retained-action.js';
 import { MIN, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 let lab;
-test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' }); // the zone of the made-up account
 holdEvaluates(test);
 test.beforeAll(async () => { lab = await startHarness(); });
 test.afterAll(() => lab?.stop());
