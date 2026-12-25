@@ -74,6 +74,10 @@
 - source: TASK-107 review 2026-12-24, confirmed on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-111
 
+### BQ-115 — The app opens slowly and freezes, on phone and PC
+- source: owner 2026-12-24, "continue improvements with chronasense like polishing ui wise and speed wise"; measured the same day (D:/ChronaSenseQualificationEvidence/20261224-speed/REPORT.md); held for merge approval
+- build: → TASK-115 (three small fixes, no storage change). Code starts only after the pending releases are on main
+
 ### BQ-114 — A new planning deadline can lose to an older one that has not started yet
 - source: TASK-107 recheck 2026-12-24, an old bug, also on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-114
