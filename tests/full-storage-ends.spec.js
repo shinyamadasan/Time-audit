@@ -386,7 +386,7 @@ for (const how of ['full', 'offline', 'ordinary']) for (const name of Object.key
   const state = STATES[name], d = await device(context, `wayback_${how}_${name}`), { page } = d, online = how === 'ordinary';
   await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, state.begin); await advance(page, 5);
   await cut(d, how === 'full' ? 'full' : 'offline');
-  if (how === 'full') { await page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000')); await fillTo(page, 150_000); } // past the line, with room for presses
+  if (how === 'full') { await page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000')); await fillTo(page, 100_000); } // far past the line (a device frees some room by itself), with room for presses
   await advance(page, 5); await act(page, state.end); if (state.left === 'running') { await advance(page, 2); await act(page, () => { stopAndLog(); }); await advance(page, 3); } else await advance(page, 5);
   await act(page, () => { _startTimer('Next'); }); expect((await waiting(page)).stored.length).toBeGreaterThan(1);
   if (online) { d.how = 'online'; d.who.offline = false; }
