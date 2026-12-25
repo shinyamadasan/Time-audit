@@ -13,6 +13,9 @@ import { revealAgendaItem } from './agenda-actions.js';
 
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const UID = 'learner', ROOM = `uid_${UID}`, DAY = 86400000;
+/** When every test starts, on the page's clock. A run started late in the evening passes midnight when the clock moves on, and My Day then
+ *  shows the new day, where yesterday's items can no longer be started or resumed (TASK-122). */
+const NOON = Date.parse('2026-12-10T12:00:00Z');
 const SESSIONS = `ta3-learning-sessions-v1:${ROOM}`;
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css' };
 const PC = { name: 'PC', size: { width: 1280, height: 900 } }, PHONE = { name: 'phone', size: { width: 360, height: 740 } };
@@ -43,8 +46,8 @@ function learningPlan() {
 const prepared = (id, age, changes = {}) => ({ id, learningPlanId: 'plan', stepId: 'step-1', objectives: ['Write a tool definition a model can call'],
   prerequisites: ['An API key'], tools: ['Editor'], exercises: ['Define a weather tool', 'Call it with a wrong city and read the error'], verification: ['The model calls the tool with the right arguments'],
   recall: ['Why does the description matter?'], expectedOutcome: 'A working tool with a clear description', timebox: { learn: 20, do: 25, verify: 10, teach: 5 },
-  materials: [{ title: 'Tool use guide', url: 'https://example.org/tools', kind: 'doc', access: 'open', reachable: true, checkedAt: Date.now() - age * DAY },
-    { title: 'Course video', url: 'https://example.org/course', kind: 'video', access: 'login', reachable: true, checkedAt: Date.now() },
+  materials: [{ title: 'Tool use guide', url: 'https://example.org/tools', kind: 'doc', access: 'open', reachable: true, checkedAt: NOON - age * DAY },
+    { title: 'Course video', url: 'https://example.org/course', kind: 'video', access: 'login', reachable: true, checkedAt: NOON },
     { title: 'Printed notes, page 12', url: '', kind: 'doc', access: 'offline', reachable: false }], ...changes });
 
 async function openApp(page, { sessions = [], sops = null, size = PC.size } = {}) {
@@ -52,6 +55,11 @@ async function openApp(page, { sessions = [], sops = null, size = PC.size } = {}
   page.on('dialog', dialog => dialog.accept());
   await page.route('https://**/*', route => route.abort());
   await page.route('https://www.gstatic.com/firebasejs/**', route => route.fulfill({ contentType: 'application/javascript', body: '' }));
+  // The page's clock runs on from noon at its normal speed, also over a reload; page.clock takes over where a test moves it.
+  await page.addInitScript(skew => {
+    const Real = Date;
+    window.Date = class Date extends Real { constructor(...args) { super(...(args.length ? args : [Real.now() + skew])); } static now() { return Real.now() + skew; } };
+  }, NOON - Date.now());
   await page.addInitScript(({ room, seed }) => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     if (localStorage.getItem('__l3-seeded')) return;
@@ -168,19 +176,19 @@ async function runFor(page, id, minutes, { reload = false } = {}) {
  *  set now with the same delay ends after that one. Needed where a test presses the refused screen's own Start. */
 const autofillGuardDone = page => page.evaluate(() => new Promise(resolve => setTimeout(resolve, 800)));
 /** Waits until the page has laid itself out for the status notice's current height, which a background save changes at any time.
- *  The page does that before it paints, so a height it has not answered yet was never on the screen. */
-const noticeSettled = page => page.waitForFunction(() => {
+ *  The page does that before it paints, so a height it has not answered yet was never on the screen. What `measure` returns is read in
+ *  that same moment: read in a step of its own, it can see a save that started in between and was not on the screen yet (TASK-122). */
+const noticeSettled = async (page, measure = () => true) => (await (await page.waitForFunction(`(() => {
   const dock = document.getElementById('status-dock'), kept = parseFloat(document.documentElement.style.getPropertyValue('--status-dock-h'));
-  return kept === (dock.offsetHeight ? Math.ceil(innerHeight - dock.getBoundingClientRect().top) + 8 : 0);
-});
+  return kept === (dock.offsetHeight ? Math.ceil(innerHeight - dock.getBoundingClientRect().top) + 8 : 0) && { measured: (${measure})() };
+})()`)).jsonValue()).measured;
 /** Every control the Tab key reaches in Focus that is under the Hide / Exit bar, under the status notice or off the screen, wholly or partly. */
 async function coveredByBar(page) {
   await page.evaluate(() => { const screen = document.getElementById('focus-overlay'); screen.scrollTop = 0; screen.tabIndex = -1; screen.focus(); });
   const covered = [], seen = [];
   for (let i = 0; i < 40; i++) {
     await page.keyboard.press('Tab');
-    await noticeSettled(page);
-    const at = await page.evaluate(() => {
+    const at = await noticeSettled(page, () => {
       const el = document.activeElement, bar = document.getElementById('focus-hide-btn').parentElement;
       if (!document.getElementById('focus-overlay').contains(el)) return null;
       const dock = document.getElementById('status-dock').getBoundingClientRect();
@@ -242,7 +250,7 @@ for (const device of [PC, PHONE]) test.describe(device.name, () => {
     await panel(page).getByRole('button', { name: 'Next: Do' }).focus();
     await page.keyboard.press('Enter');
     await expect(part(page, 'Do').locator('summary')).toBeFocused();
-    expect(await page.evaluate(() => { const box = document.activeElement.getBoundingClientRect(); return box.top >= 0 && box.bottom <= document.getElementById('status-dock').getBoundingClientRect().top + 1; })).toBe(true);
+    expect(await noticeSettled(page, () => { const box = document.activeElement.getBoundingClientRect(); return box.top >= 0 && box.bottom <= document.getElementById('status-dock').getBoundingClientRect().top + 1; })).toBe(true);
   });
 
   test('a new task becomes a learning item, starts as a basic session, and comes back after hiding, a reload and an exit', async ({ page }) => {
@@ -458,9 +466,7 @@ test('logged time is identical to an ordinary Focus run of the same length, for 
   test.setTimeout(60000);
   // One session per run: a second run of the same one would only have the time that is left.
   const RUNS = ['exit', 'reload', 'full'];
-  // The six runs move the clock on by more than 3 hours. From noon they stay in one plan day; a late start used to cross midnight,
-  // where yesterday's items can no longer be started.
-  await page.clock.setFixedTime(Math.floor(Date.now() / DAY) * DAY + DAY / 2);
+  // The six runs move the clock on by more than 3 hours. From noon (openApp) they stay in one plan day.
   await openApp(page, { sessions: RUNS.map(run => prepared(`s-${run}`, 1, { timebox: { learn: 10, do: 10, verify: 3, teach: 2 } })) });
   const base = await page.evaluate(() => Date.now());
   const learn = {}, plain = {};
@@ -742,10 +748,17 @@ const focused = page => page.evaluate(() => {
 });
 /** Scrolls until the focused control ends just above the notice. */
 const scrollJustAboveNotice = page => page.evaluate(() => { document.getElementById('focus-overlay').scrollTop += document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top + 4; });
+/** Waits until the app's own "Saving…" is gone and keeps it away, so that only the line of the test changes the notice while it is measured. */
+const quiet = page => page.waitForFunction(() => {
+  if (/Saving/.test(document.getElementById('status-dock').innerText)) return false;
+  globalThis.renderTimeAckStatus = () => {};
+  return true;
+});
 async function startLearning(page, size) {
   await openApp(page, { size, sessions: [prepared('s-ready', 1)] });
   const id = await addItem(page, 'Study tool use', { activity: 'learn', learningSessionId: 's-ready' });
   await start(page, id, 'Start session');
+  await quiet(page); // the app's line going away while the line of the test comes would hide the growth these cases measure (TASK-122)
   await noticeSettled(page);
 }
 
