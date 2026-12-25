@@ -8453,11 +8453,18 @@ branch: task-120-full-storage, live main 6ae42cb (TASK-116, the morning in My Da
 conflicts:
   household-my-day.js, the one the review named: both lines stay. The redraw key asks `shownTimer().stopHeld`; the empty list says "Nothing planned for today yet."
   index.html: only the release token on both sides. One new token, 20261225-storage-morning. 20261225-task116 (shipped) is now on the list of earlier ones in personal-day-boundary-web-runtime.test.js.
-  ci.yml: both sides' notes; counts 907 and 1672, then 1682 with the new checks; pins computed on the merged tree. CHANGELOG, REVIEW, TEST_REPORT: both kept, main's first.
+  ci.yml: both sides' notes; counts 907 and 1672, then 1683 with the new checks; pins computed on the merged tree. CHANGELOG, REVIEW, TEST_REPORT: both kept, main's first.
 kept from this task: `shownTimer()` in the card and the rows, "Saved, not sent yet", the last rule of household-my-day.css. Kept from TASK-116: the message about a tick in #status-dock. Both rules that send short messages to the top.
   The new parts of TASK-116 read no timer state of their own, so nothing there needed `shownTimer()`.
 new: tests/full-storage-morning.spec.js, 10 cases: the card "Not ticked on <weekday>" beside a waiting Stop, on a full device and offline: tick, Undo, "Add to today", a reload, the next session, and the three messages together at 320 and
   390 px, 100% and 200% text. No app code was changed for it.
+found by the checks on the merged tree and fixed here (both faults are of round 4 or older, not of the merge):
+  focus-mode.js: `restoreFocusSession` read the waiting presses before its own protection, so a storage that could not be read for a moment threw an error instead of pausing and trying again (since bc58078; hosted run 51825615742,
+    accounting-focus-authority-v1 "temporary Focus restore readback failure", unchanged).
+  index.html, focus-mode.js: with no room at all even an automatic refresh can only be held by the page. That refresh, which is nobody's press, then refused Start, Stop and every end with "waits for your retained accounting operation", and the
+    message counted it as "1 change". Now it stands in nobody's way, and the message says that storage is full. New test in full-storage-ends.spec.js, red on c006a71.
+adapted tests: full-storage-ends.spec.js "another device ended the same Away" waits until the page has read the other device's entry; until then the list names the whole time (seen in 6 of 6 looks, it corrects itself, and "Log this time" checks
+  the server again before it writes). learning-my-day-focus.spec.js calls the existing `holdEvaluates`: Chromium lost the answer of a waiting call, no page was reloaded (60 looks). No expectation changed.
 seen, not changed, the same in 6ae42cb:
   offline at 200% text the list of what waits stands between the two lasting messages. Together they are taller than their space: the message about the tick is reached by its button (keyboard, screen reader) or when the list goes. At 100% and
     on a full device at both sizes all three are readable at once.
