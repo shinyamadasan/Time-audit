@@ -6353,6 +6353,24 @@ acceptance:
 constraints: vanilla JS, no build step, no library. Only app files are stored, never answers from the database or the sign-in service. Restore order (Hard
   Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
 
+### TASK-125 - ChatGPT can manage existing Brain Dump captures through the ChronaSense connector
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: owner-direct (2026-12-25 17:41 UTC, the owner's own message in the Orchestrator thread, read there by the coordinator; relayed to this queue)
+priority: P2
+depends-on: none for the audit; the build starts after the owner has seen the gaps and the plan
+objective (owner): "Allow ChatGPT to review, organize, prioritize and process Brain Dump captures without requiring me to manually manage each entry."
+scope (owner): edit existing captures; classify importance and urgency with the existing Eisenhower framework; archive and reopen; delegate; promote into existing daily plans without duplicates.
+constraints (owner): keep capture IDs, history and relationships; revision checks and idempotency as in the existing MCP tools; archiving reversible; no duplicate promotion;
+  user-scoped access; clear success, failure and verification results; the updated capture can be read after each operation; no unrelated features, no UI redesign; no real captures in tests.
+  Audit first, reuse existing logic and validation, propose the smallest reliable implementation.
+acceptance (owner): ChatGPT can read an existing capture, classify it, edit it, archive it, reopen it, delegate it and promote it into a daily plan. Every operation is verifiable through a subsequent read.
+stop: production deployment (Functions, rules, worker, website) is NOT approved. Stop with a tested, independently reviewed build and ask the owner.
+files: to be named by the audit (likely functions/src, functions/shared/brain-dump-model.js, workers/chronasense-conversational-bridge/src/mcp.js, docs/CHRONASENSE_ACTION_API_V1.md, tests)
+steps:
+  1. Audit and plan (documents only): gaps, smallest plan, risks. Short plain summary to the owner BEFORE building.
+  2. Build and test with emulators and synthetic data. 3. Independent review. 4. Ask the owner about production.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
