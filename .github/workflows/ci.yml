@@ -282,8 +282,9 @@ env:
   # Was web 07ccff49..., bundle 42f4c843... at 5288b29. Rules unchanged.
   # TASK-116 (5ad8e40): planning-continuity-ui.js/.css, household-my-day.js/.css, daily-command-center.js, index.html (tokens), root and www/, token 20261225-task116.
   # Was web eac18af9..., bundle fb39772b... at 2ee0f69. Rules unchanged.
-  RELEASE_WEB_TREE: c29b683f9312946d7e8b49a52272420114cc954aa5cacbb6bde1bd29bdd48de5
-  RELEASE_BUNDLE_TREE: d4e5767c759e29ea35a8de47f0e4c7adaaecde5224eb471a0d85d1f718686c89
+  # TASK-116 review fixes (bcbd1dd): planning-continuity-ui.js/.css, household-my-day.js/.css, root and www/; token unchanged (never shipped). Was web c29b683f..., bundle d4e5767c... at 5ad8e40. Rules unchanged.
+  RELEASE_WEB_TREE: 674e8dc03e518b79b6cb6468a51c348c4d4aff8cc136c32dc46cc47c5074e154
+  RELEASE_BUNDLE_TREE: 77a0f711a76d529e32354c74a82742d9d5182f682ad2b3e46865cd589cf89c32
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
