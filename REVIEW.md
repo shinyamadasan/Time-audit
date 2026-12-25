@@ -4316,3 +4316,86 @@ No must-fix. Nothing from either side was lost or added.
 A real phone, the Android app, other browsers, a screen reader, real accounts, the live database, the real completion server; household-my-day.spec.js (needs the Meal Prep emulators). The full browser suite was not rerun here; that is the CI run. Hosted CI of 5288b29 was not read.
 
 Gate: `approved`, held. It touches sync and what the partner sees. Nothing was pushed, merged or deployed.
+
+## TASK-120 review — CHANGES REQUIRED (2026-12-24, head 6bfabec, base 4e8662b, live app 5288b29)
+Independent review; the reviewer built none of it. Own worktree, own probes and faults, database emulator and made-up data only.
+Evidence, probes and pictures: `D:/ChronaSenseQualificationEvidence/20261225-task120-review/`. Suggested fixes for 120-1, 120-3 and 120-4: `proposed-small-fixes.patch` there (not applied on any branch).
+
+**Verdict: the core is sound. No press that the screen accepted was lost, sent twice or changed in any test, and a device an earlier version left stuck is cured without a moment lacking a complete copy.
+One must-fix: a new device whose history is too big gets no full-device message at all, and that is the person most likely to clear the browser. Two small should-fixes, one text error, and one limit that
+needs a fix or the owner's written yes.**
+
+### Must-fix
+- **120-1. A new device over the limit does not say that it is full** (index.html:4380, `accountingFullState`).
+  Repro: new device, 7,200 short entries (also 1,000 entries with 700,000 characters free), Start, Stop, reload. The app shows no entries, two changes wait, and the message is "Accounting is unconfirmed.
+  Your original pending operation is retained; saving and editing wait for confirmation", with "Check now" and "Keep server version". The older card below it does say "Saved on this device — awaiting sync" with the session. Nothing says that the device is full, why the history is missing, or not to clear browser data.
+  The same on a stuck device where IndexedDB does not work. Pictures: `over-limit-new.png`, `far-over-limit-as-built.png`.
+  Why: the first download waits in its slot, the record itself is small, so `accountingHasRoom()` is true and nothing counts as stuck. The function then says "not full", though the last drain ended `storage-full`.
+  Harm: an empty app without a reason invites clearing the data or reinstalling, and that deletes the waiting sessions. Change 3 of the task asks for exactly this message.
+  Fix: the coordinator remembers whether its last drain ended full; `accountingFullState` uses it. Tried in the browser: "Storage on this device is full. 2 changes are saved here but not sent yet.
+  Don't clear your browser data.", also after a reload, and "Keep server version" is gone. Add a test with a first download that does not fit even once, before and after a reload.
+
+### Should-fix
+- **120-2. On a full device one Break, Switch, Focus, Undo or edit stops all logging until there is room** (index.html:4758 `ordinaryCaptureAllowed`, with the new line in accounting-command.js:246).
+  Repro: 199,000 characters free, line at 200,000. Break, Stop, Start, Stop. The live version sends all of it. The new version keeps the Break and refuses every later Start and Stop, also after reloads: 0 of 3
+  later sessions taken. With only Start and Stop it is 3 of 3.
+  Judgment on the "blocked Stop" limit: **should-fix, not a blocker.** The refusal is shown, the running session goes on with its start, and nothing accepted is lost. The live version has the same rule offline. But
+  offline ends by itself and a full device does not. It also starts about 200,000 characters (roughly 240 entries) earlier than the live version's own wall. At that wall the live version loses the presses, so there the new one is better.
+  Fix, one of two: (a) while the record has no room, refuse these actions before they are kept, in plain words, so that Start and Stop go on working; this changes acceptance point 2, where they are kept.
+  Or (b) let such a change use the kept room down to 60,000 when it is the first one waiting. Not tried. Otherwise the owner accepts the limit in writing.
+- **120-3. A full device freezes at every press and at every 30-second check** (accounting-command.js:1340, `lightenFirstDownload`).
+  4,000 entries, 78 finished changes in the record, busy PC, live to new: one send attempt 37 to 1,726 ms, the 30-second check 1,684 to 4,620 ms (longest freeze 2.4 s), Start 2,040 to 3,761 ms, Stop 1,242 to 3,507 ms.
+  Why: `alone(op.id)` reads and parses the whole record again for every finished change, before asking whether it is a first download at all.
+  Fix, one line before it: `if (op.input.name !== 'hydrate-accounting' || op.input.compacted) continue;`. Tried: 1,630-2,020 ms becomes 451-583 ms. A phone will be slower than this PC (not measured).
+- **120-4. The fault CI found is still there for the new key itself** (accounting-command.js:235, `keptRoom`).
+  If `ta3-accounting-room-v1` cannot be read, `keptRoom()` throws, and every submit throws with it. The press stays in its slot, but nothing is sent, on a normal device too. Any other unreadable key is fine now.
+  Fix: read it in a try/catch and treat it as "not decided". Also refuse a value below 60,000: today "0" is accepted and keeps no room. Tried: sent normally; 118 of 118 accounting unit tests pass.
+- **120-5. DECISIONS #79, known limit 2, is wrong: "Start and Stop can follow each other without limit".** Each press takes 3,400 to 4,800 characters. From 230,000 free, 28 sessions were stored; then a press
+  existed only in the page. At the smallest line (60,000) it is about 7 sessions (calculated). After that a reload loses the press, as before the task, and nothing in the app makes room: a delete waits too.
+  The live version stored 3 sessions in the same setup. Fix: write the real numbers. The page-held message is right.
+
+### Nits
+1. A device with less than 60,000 free stops sending at once, where the live version still sent at 40,000. #79 says so.
+2. The archive step waits for IndexedDB without a time limit while it holds the account lock. If the open never answers, sending stops until the next visit. Presses are still kept, and the next visit heals.
+3. The line is not decided anew when an older version used up the room in between. The new version then sends nothing until there is room. Rare.
+4. At 320 px and 200% text the page-held message fills up to 60% of the height and needs scrolling. The buttons are reachable.
+5. The refusal of a blocked press still reads "Changing time waits for your retained accounting operation" (older text).
+6. The "applied" and "waiting" cures work only while the same account is signed in; a second account's stuck download waits for that person.
+
+### The ten questions
+1. **Loss.** Nothing lost, doubled or moved. Coordinator walk: 780 runs, about 11,850 presses, about 5,030 crashes at any storage write or just after a server write, room at, one below and one above each limit and at zero.
+   Browser: Start, Stop, check-in, Focus, Break, Away, Switch, Undo, edit, delete; reloads, two tabs, an old tab beside a new one, offline, account A to B and back.
+2. **Cure.** 14 cases (waiting or applied; IndexedDB missing, never answering, failing, full, returning a changed copy, losing the row, healthy): a complete copy existed at every moment, and the session arrived once.
+   8 page kills and three tabs at once: the same. The archived copy put back by hand opens in the live version. All kills fell before the archive write; the moment between archive and replacement is covered by the lost-row case and the builder's unit tests.
+3. **Limits.** Honest about the blocked Stop, wrong about "without limit": 120-2 and 120-5.
+4. **Normal device.** Same behaviour. 2,000 entries, back to back, middle of 6: Start 3,835 to 3,362 ms, Stop 4,153 to 3,647 ms, memory 40 and 40 MB, stored 3,457,693 to 2,619,803 characters. Measuring the used space costs
+   under 0.1 ms. At 4,190 entries the live version reached its wall after the first sessions, so there is no fair before; new: Start 6,680, Stop 7,048 ms, no freeze between. The PC was fully loaded, so only the comparison counts.
+5. **Rollback.** True in both directions, with waiting Start and Stop, Undo, Break, Switch and Focus: the previous version sends each once. The stated revert order (3, 2, the key fix, 1) has no conflict, and the unit tests pass at each step.
+6. **Unreadable keys.** One left: 120-4.
+7. **storage.js.** Needed: the new line comes before the browser's own refusal, which used to remove the spare copy. Minimal. By reading, no path removes a copy that is not proven to be in the confirmed log.
+8. **Adapted tests.** None is weaker. entry-validation: loads the new helper. notification-reliability: a stand-in for the new function. accounting-storage-durability: only the wording.
+   accounting-superseded-start: waits for an empty queue, then the same checks; a stuck queue fails it. zz-ref-deref: a fixed limit of 5,000 for both forms instead of a ratio, which is stricter.
+9. **Message.** Rendered at 320, 360 and 390 px, 100% and 200% text (24 pictures): no cut words, no sideways scrolling, buttons at least 44 px, gone when nothing waits. Wrong only in the state of 120-1.
+   "Keep server version" pressed three times on a device over the limit lost nothing.
+10. **With TASK-115** (ef559e1). No conflict in logic. Conflicts only in version tokens, the test chain in package.json, the DECISIONS end, CURRENT_RELEASE and the CI count and pins. On the trial merge: npm test 3,211 tests, 3,210 passed, 0 failed, 1 skipped; full-storage, message, history and My Day specs 35 of 36;
+    three accounting specs and zz-ref-deref 57 of 59. The three failures come from the loaded PC and passed when repeated (details under Tests).
+    **TASK-115 first, if it is ready**, because TASK-120 goes back once more. The second one then needs one new common version token (accounting-command.js too), both test files in the chain, both old tokens retired, the new wider count
+    (1,527 before main's own changes) and new pins; rerun the accounting, full-storage, accounting-idle-read and My Day specs and CI. origin/main has since moved to 7cea182 (TASK-122: tests and records only); 6bfabec merges into it without conflict.
+
+### Tests
+- CI 51712789135 is on 6bfabec: 16 of 16 jobs. Accounting 905 of 905 (323, 415, 167). Wider suite 1,522: 1,296 passed, 226 failed, none outside `scripts/ci-known-failures.json`. That file is unchanged. The counts 905 and 1,522 (+25) are right.
+- npm test here: 3,195 tests, 3,194 passed, 0 failed, 1 skipped.
+- 80 sessions on a new device with 4,190 entries, on 6bfabec: passed (16.4 min on a loaded PC).
+- Accounting suite here, on a PC at 100% load from other work: 901 of 905. Storage, message, focus, account-switch and break specs: 137 of 183; 45 of the 46 failures are in the known list. The other failures, each looked at:
+  - accounting-staged-effects:103 (3 times): the test jumps the clock 45 minutes, and the normal check-in, which runs every second, fires before the test stops it. The block start moves, the session start stays right. Then 68 of 68 on this branch and 68 of 68 on the base.
+  - accounting-qualification-closure:294: the browser does not report the forced page crash in time. The same on the base: 8 of 16 fail there, 10 of 16 here.
+  - accounting-qualification-closure:513, accounting-undo-refusal-retry:159 (page closed), focus-my-day-controls:473: passed when repeated. For 513 the cause was not looked into further.
+  - On the trial merge: accounting-superseded-start:146 ran out of its 30 seconds (6 of 6 with 90 seconds), accounting-account-successors:129 (6 of 6 when repeated), and full-storage-message:77.
+- **full-storage-message.spec.js:91 (new test) can fail on a slow computer.** It reads the server once, right after Stop. In the failed run the Stop was still in the send queue, so nothing was lost; 5 of 5 on both trees when repeated. Let it wait for the server (`expect.poll`), or CI will fail one day without a fault.
+
+### Not verified
+A real phone, the Android app, Safari and Firefox, a screen reader, real accounts, the live database. SMOKETEST.md by hand. household-my-day.spec.js (needs the Meal Prep emulators). Phone usage and scheduled blocks on a full device
+over several days. Speed on a quiet PC. A page kill exactly between the archive write and the replacement.
+
+Gate for the next round: `approved`, held for the owner. It touches the accounting record and what is sent. Set the task back to `codex` with 120-1 to 120-5. For the recheck: the new test for 120-1, the drain time on a full device,
+the unreadable line key, and the owner's decision on 120-2. Nothing was merged, deployed or pushed except this review branch.
