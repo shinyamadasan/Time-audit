@@ -1073,14 +1073,14 @@ let _settingsHeard = 0;      // the newest save time this device has seen for th
 let _settingsRetry = null;   // set while a refused send waits for its next turn
 let _settingsRetryMs = 30000;
 let _settingsSending = null; // the settings writes under way
-let _templatesEmptied = null; // the time of a list whose last block was deleted here, until the server has it: a choice, not a missing copy
+let _templatesEmptied = { at: 0, sent: true }; // the last list whose last block was deleted here: its time, and if the server has it. A choice, not a missing copy
 const _templatesKnownBy = {}; // one for each account that was signed in since the start
 let _templatesKnown = { upTo: 0, also: new Set() }; // the versions of the list (their times) that this device had or heard; upTo: before the server is heard, all up to the stored one
 const templatesKnown = stamp => stamp <= _templatesKnown.upTo || _templatesKnown.also.has(stamp);
 /** Call after every change to the day templates made here. Later than the version it replaces, whatever this device's clock says. */
 function templatesChanged() {
   settings._templatesSavedAt = Math.max(Date.now(), templateSyncStamp(settings) + 1);
-  if (!settings.templates.length) _templatesEmptied = settings._templatesSavedAt;
+  if (!settings.templates.length) _templatesEmptied = { at: settings._templatesSavedAt, sent: false };
 }
 const SHARING_SURE_MS = 60000; // two devices' ideas of the server's time differ by less than this
 let _serverTimeOffset = null;  // the server's time minus this device's clock; the last value is kept on the device
@@ -1174,7 +1174,7 @@ function mergeSettings(local, raw) {
 
   const mine = normalizeTemplates(local.templates), theirs = normalizeTemplates(remote.templates);
   const myStamp = templateSyncStamp({ ...local, templates: mine }), theirStamp = templateSyncStamp({ ...remote, templates: theirs });
-  const keepMine = myStamp > theirStamp ? mine.length > 0 || !theirs.length || (myStamp === _templatesEmptied && templatesKnown(theirStamp)) : myStamp === theirStamp && mine.length > 0 && (!theirs.length || !remoteNewer);
+  const keepMine = myStamp > theirStamp ? mine.length > 0 || !theirs.length || (myStamp === _templatesEmptied.at && !_templatesEmptied.sent && templatesKnown(theirStamp)) : myStamp === theirStamp && mine.length > 0 && (!theirs.length || !remoteNewer);
   const tookTemplates = !keepMine && (theirStamp > myStamp || (theirs.length > 0 && !mine.length));
   merged.templates = keepMine ? mine : theirs;
   merged._templatesSavedAt = (keepMine ? myStamp : theirStamp) || (merged.templates.length ? Date.now() : 0);
@@ -1331,7 +1331,7 @@ function syncTemplates() {
     'templates': settings.templates,
     'templatesSavedAt': stamp
   })))
-    .then(() => { if (_templatesEmptied === stamp) _templatesEmptied = null; return true; }) // from now on another device's list counts again
+    .then(() => { if (_templatesEmptied.at === stamp) _templatesEmptied.sent = true; return true; }) // from now on another device's list counts again
     .catch(err => settingsNotSent(ref, err));
 }
 
@@ -1405,9 +1405,8 @@ function applyRemoteTemplates(remoteTemplates, remoteStamp = 0) {
   const incomingStamp = Number(remoteStamp || 0), known = templatesKnown(incomingStamp);
   _templatesKnown.also.add(incomingStamp);
   if (localTemplates.length && localStamp > incomingStamp) return false;
-  if (!localTemplates.length && localStamp === _templatesEmptied && known) return false;
-  // The time is read after the list: an old list can come with the time of the empty one that replaced it.
-  if (!localTemplates.length && localStamp && localStamp === incomingStamp) return false;
+  // Emptied here. The same time: the time is read after the list, so an old list can come with the time of the empty one that replaced it.
+  if (!localTemplates.length && localStamp && localStamp === _templatesEmptied.at && (localStamp === incomingStamp || (known && !_templatesEmptied.sent))) return false;
   settings.templates = incoming;
   settings._templatesSavedAt = incomingStamp || Number(settings._templatesSavedAt || 0) || Date.now();
   setAccountLocal('ta3-settings', JSON.stringify(settings));

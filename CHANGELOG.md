@@ -8388,7 +8388,8 @@ token unchanged (never shipped). Rules, functions, extension, entries and timer 
 base: 2678410 with the recheck d97c304 (CHANGES REQUIRED). Its section in REVIEW.md is unchanged. Decision 82: points 3 and 7, known limits 13 and 14 are new.
 point 1, a full device that is online: no message that sharing "may stay on/off" when the server has the choice. The message is shown only while the choice is really not there, and it leaves the screen, with the
   sentence in the card, when the choice arrives (`sharingChoiceSaved()`, called for the server's copy). It is not shown to another account.
-point 2, the only day template came back after a change of account: the list and its time are read one after the other, and an old list could come with the time of the new, empty one. With equal times the empty list holds.
+point 2, the only day template came back after a change of account: the list and its time are read one after the other, and an old list could come with the time of the new, empty one. With equal times a list emptied on this device holds;
+  any other empty list still takes the blocks of the second copy (tests/smoke.spec.js, "sync now pulls newer remote recurring templates").
 point 3, a new block of a device whose clock is behind was deleted:
   - `templatesChanged()` (storage.js) is called in all five places that change the list. The change gets a time later than the version it replaces, so the clocks do not decide between a list and a change made to it.
   - The mark of an emptied list ends when the server has it. Until then it wins only against versions this device had or heard, not against a list it has never seen.

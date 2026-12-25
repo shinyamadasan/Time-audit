@@ -14,7 +14,7 @@ ${part('const NAMED_SETTINGS', '/** Compares with the server')}
 ${part("/** The server's time, or null", 'function syncTemplates(')}
 /** A press of the switch at \`at\` (this device's clock). offset: the server's time minus that clock, null: never heard. */
 const press = (copy, on, at, offset, live) => { settings = copy; clock = at; _serverTimeOffset = offset; _planningSync = { heard: new Set(live ? ['live'] : []) }; return newSharingChoice(on); };
-({ press, arrived: arrivedSharingChoice, fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText, emptied: (at, upTo, ...also) => { _templatesEmptied = at; _templatesKnown = { upTo, also: new Set(also) }; } })`);
+({ press, arrived: arrivedSharingChoice, fits: settingsKeyFits, toWire: settingsToWire, fromWire: settingsFromWire, merge: mergeSettings, missing: settingsMissing, text: settingsText, emptied: (at, upTo, ...also) => { _templatesEmptied = { at, sent: false }; _templatesKnown = { upTo, also: new Set(also) }; } })`);
 
 const plain = value => JSON.parse(JSON.stringify(value));
 /** What the database keeps: no empty objects, no nulls, sorted keys. It refuses what the Firebase SDK refuses. */
@@ -131,7 +131,7 @@ test('the last block, deleted here, stays deleted in every merge until a newer l
     assert.equal(merge(empty, server).settings.templates.length, 0);
     M.emptied(8, 0, 2); // another list, or another account
     assert.equal(merge(empty, server).settings.templates.length, 1);
-  } finally { M.emptied(null, 0); }
+  } finally { M.emptied(0, 0); }
 });
 
 test('an emptied list holds until the server has it; then an old list counts again, but not one that was read with the time of the empty one', async () => {
