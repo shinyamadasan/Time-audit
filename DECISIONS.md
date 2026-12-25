@@ -2313,7 +2313,8 @@ the partner's update. Such devices drifted apart for weeks: each holds changes, 
      makes Firebase (10.12.2) forget the transaction, and the change then stayed on the device without a word. 
      Every change made here gets a time later than the version it replaces (`templatesChanged()`), whatever the device's clock says: so a device that heard a list and then changes it always comes after it.
      An empty list normally never wins, because it can be a missing copy. One whose last block was deleted by hand (`_templatesEmptied`) wins until the server has it, and only against versions this device had or heard (`_templatesKnown`,
-     in memory, for each account). A list it has never seen is kept, whatever its time: a block too many can be deleted again, a lost one is lost.
+     in memory, for each account). It also holds against a list with the same time: the time is read after the list, so an old list can come with the time of the empty one that replaced it. Any other empty list still takes the blocks.
+     A list it has never seen is kept, whatever its time: a block too many can be deleted again, a lost one is lost.
 
 **The first start after the update, for devices that drifted apart.** In any order: sharing is OFF if any of them says OFF; reminder times, goals and the like come from the device that changed them last; presets, budgets and hidden
 suggestions of all are kept; the newest day templates hold and the others are named. `settings-sync.test.js` runs 400 random histories of 2 to 4 devices; all end equal, stop writing, and never turn an OFF into ON.

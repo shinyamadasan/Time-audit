@@ -6985,3 +6985,19 @@ browser, local: partner specs with settings-sync and partner-sharing-text 97 of 
 layout: all messages and the card on a full device at 390, 320 and 320 px with 200% text: inside the screen, buttons 44 px high and pressable.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in for it).
 evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r2/
+
+## Privacy release, fixes after the recheck of 2678410 · 2026-12-25 (tested by Claude, the builder)
+hosted: on the merge with TASK-116, see the next section. These results are from this code (b8a58f9) before that merge.
+failing first: 8 new or changed cases of tests/settings-sync.spec.js on 2678410: 8 of 8 fail (old-red.txt). Now: the whole spec 51 of 51, settings-sync.test.js 24 of 24.
+planted faults (mut.mjs): 12, one line removed or undone each, all caught; two of them (the mark that does not end, the equal time) only by settings-sync.test.js, one by tests/smoke.spec.js.
+day templates, all paths beside live 50cf576 (table.md): delete the last, edit, add; a settings write waiting or not; online, slow, offline, restart, another account in between; another device that adds before, after or without hearing the deletion;
+  clocks right and off by plus and minus 20 s, 2 min and 1 h. 294 combinations: 182 as live, 112 better, 0 worse. 24 are not as one would want, all known limits:
+  the only block, deleted offline, comes back if the app is closed before it was sent (14, limit 10); without a waiting settings write a block of another device is lost when it was added before a deletion it did not hear,
+  with its clock right or behind (4), or when its clock is behind (6), limit 13.
+found by the full run: tests/smoke.spec.js "sync now pulls newer remote recurring templates" failed on 0d659fa, because every empty list held at an equal time. Now only one that was emptied on this device does.
+the review's probes on 0d659fa: q1 no message online in both directions, the offline message goes with "Saved", another account is told nothing; q3 the new block is kept with a clock 20 and 120 s behind; q8 empty everywhere in 4 of 4; p1 no false message.
+npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). Lint 0 errors.
+browser, local: partner specs with settings-sync and partner-sharing-text 104 of 104; planning and plan 254 of 268; My Day and learning 221 of 246; accounts, pairing and phone navigation 55 of 94; smoke 51 of 77.
+  All failures are on the known-failures list, which is unchanged. On 0d659fa two plan cases failed once in a long run; alone, and in the next full run, they pass.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in for it). Clocks were moved in the page, not on the PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r3/

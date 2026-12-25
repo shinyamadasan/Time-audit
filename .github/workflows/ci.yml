@@ -294,8 +294,9 @@ env:
   # TASK-123 round 2 (bf78af0): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 58453b6d..., bundle 6124ecec... Rules unchanged.
   # Privacy release, TASK-118 and 123 on 50cf576 (89fe2b7): token 20261225-privacy. Was web eac18af9..., bundle fb39772b... at 50cf576. Rules unchanged.
   # Fixes after the review of the privacy release (d197172): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 8c0e527f..., bundle fb63a9d7... at 1a4d2bf. Rules unchanged.
-  RELEASE_WEB_TREE: 631430d83f940ca41f72b1b4437e0ebeb881f2081de4d8910d8d94c05bde511e
-  RELEASE_BUNDLE_TREE: ecb63318a9f683ab3f3505ef097abae7afadd8135eec1085277f7590ae26e773
+  # Fixes after the recheck (b8a58f9): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 631430d8..., bundle ecb63318... at 2678410. Rules unchanged.
+  RELEASE_WEB_TREE: 77d7390596b1d2c135e7b0d5ed9b2454357274f607851c879dd0b404284dd8fb
+  RELEASE_BUNDLE_TREE: 78abdd0de976156d1305d68e300ea1394ba41c0b608a393c35826c32dc46bb1a
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
