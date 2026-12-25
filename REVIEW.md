@@ -4649,3 +4649,93 @@ If must-fix 2 changes `sharingChoiceTime()`, nothing here changes.
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the real assistant server, a really full device (only a failing save), more than two devices in the browser (four only in the simulation). The fix for must-fix 1 was not tried.
 
 Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here: set TASK-123 back to `status: codex`, or to its builder. Nothing was merged or deployed.
+
+## Privacy release - TASK-118 with TASK-123, and TASK-123 round 2 — CHANGES REQUIRED (2026-12-25, head 1a4d2bf)
+Reviewer: a different Claude session than the builder and the coordinator. TASK-123 round 1 was built by this same account in an earlier session; the code round 2 touches was read again from the start.
+Base: live 50cf576. Read: e5baa83..9381510, 50cf576..1a4d2bf, 6e7d6b5. Evidence, probes, output, pictures: `D:/ChronaSenseQualificationEvidence/20261225-release-privacy-review/`. Synthetic people, RTDB emulator, real rules; live was run beside it.
+
+The core holds. With updated devices no OFF the server had accepted was turned back, and no OFF was dropped without a message, except on a full device (S3, as on live). Both must-fix points of round 1 are fixed.
+Two things must change: a message about sharing that can be false, and a deleted day template that comes back. Both fixes are small; I tried them in a scratch copy (`probes/fix.mjs`).
+
+### Must fix
+1. **HIGH, privacy, false sentence: a kept message about sharing is shown although it is no longer true** (storage.js:1330-1347; nothing in `applyRemoteSettings`, 1374, looks at it again). p1-notice.mjs, 4 of 4:
+   - B: ON pressed offline does not hold, the message is kept. Later A: ON; server ON, the partner has the full list. B (still open, or started again) says for up to 30 s: **"Sharing with your partner stays off. Another device turned it off."**
+     The card on the same screen says ON with 7 lines, and "Saved. This list is up to date." if B was still open. Picture: `probes/p1-on-restart.png`.
+   - The other way round: "Your partner can see your daily list ..." with "Turn off" and "Keep on", while sharing is OFF everywhere. Also after the partner was removed (p8-roll.txt, 3).
+   Only a press on that same device, or an answer, clears the message. The message and the card contradict each other, and the first form says less than the partner can read.
+   Fix, tried: after each copy that arrives, drop `sharing` from the notice, and from the screen, when the choice is no longer the one it speaks of. Also show "off" only with a partner (not tried).
+   Tests: both directions, open and after a restart. Mutant 12 below shows that not even the clearing by a press has a test.
+2. **MEDIUM, data, worse than live: the only day template, deleted just after a change in Settings, comes back** (storage.js:1303 with 1162). p2-lastblock.mjs, p4-slow.mjs:
+   - Offline: change a goal in Settings, delete the only block, go online. Here the block is back on the device, in the settings and in the second copy. On live it stays deleted.
+   - Online with a slow connection (400 ms each way): the same when the delete comes 150 ms after the change. On live it stays deleted.
+   Cause: `syncTemplates()` now waits for a settings write under way. Until then the server's copy still has the block, and an empty list never wins against a list. A block with automatic logging then logs time again by itself.
+   Deleting one of two blocks, and editing, are right. Without a waiting settings write it is as on live.
+   Fix, tried: while a template write waits for its turn, the list here holds, also when it is empty (`_templatesWaiting` in `keepMine`; reset at a change of account). p2 and p4 then equal live, settings-sync.test.js 20 of 20. Tests: offline, and slow online.
+
+### Should fix
+- **S1. The owner's note leaves out half of what the old Android app does** (docs/RELEASE_20261225c_PRIVACY.md, "What to do" 2). It says the old app can turn sharing ON again. It does not say that **an OFF pressed there may reach nobody**: with a name such as "Email / admin" the app shows OFF, says nothing,
+  and the partner keeps the full list (p8-roll.txt, 1). The old, wrong text about what is shared also stays in that app, and its settings still may not be sent. So "Sharing OFF now stays OFF" and "Your settings reach your other devices again" are not true for it yet.
+  Add, for example: "Do not use the Android app to turn sharing off: it may not be sent, and the app does not tell you. Use the website. The app also still shows the old, wrong text about what your partner sees."
+- **S2. Equal save times: a change in Settings can stay on one device for good, without a word** (storage.js:1184, 1188, 1249). When the account's save time is ahead (a device with a fast clock saved once), two devices that did not hear each other both save at "last time + 1".
+  The second neither sends nor takes. p5-equal.mjs: server and A have Manila and 41, B keeps Tokyo and 52, also after a restart. On live all end with the last sender. It needs a fast clock and two unheard changes, so it is rare; known limit 8 names only held-up devices with another time zone.
+  In my random histories: 0 of 40,000 with right clocks, 19 of 20,000 with clocks off by up to an hour. Fix: with equal times and different content, let one rule on the content decide for both, or send with + 1.
+- **S3. A full device: an OFF pressed offline is gone after a restart** (p3-full.txt). The person sees only a message about storage, nothing about sharing. The card says "Checking" at the time, which is true. Live is the same, but acceptance says "never silent". Say that the choice was not kept.
+- **S4. Lines without a test** (mutants 11, 12, 14, 15; read, their harm was not run): the heard save time is set again at a change of account (storage.js:416), a new press clears the kept message (1279), new blocks
+  are added to the waiting ones and do not replace them (1379), and a message of one account is not shown to the next one on the same device (1335). The last one guards names of day template blocks between two people.
+
+### Nits
+- storage.js:1122-1126: a new device that hears an ON from an old version, beside a note of an OFF, takes the ON; a device that knew the OFF does not. The copy holds the evidence for "in doubt OFF". It settles when a device that knew the OFF opens.
+- "Another device turned sharing on **after** you turned it off here" can be wrong with a moved clock (known limit 6). "Another device turned sharing on" is enough.
+- Known limit 6 says that none of these OFFs had been accepted by the server. That holds only if the app is not closed in the moment between the server's answer and the time of arrival. Seen only in my first model, which left that moment open.
+- Older, as on live: a publish that was sent but not answered when the connection broke is sent again by Firebase. The partner gets the list for 11 to 65 ms (live 9 to 11). In the ordinary offline case this version sends it never, live for 8 to 42 ms (p9).
+- Messages use 12 px and do not grow with larger text, as all messages of the app.
+- Mutants 4 and 16 (storage.js:1142, 1139) survive. In 40,000 and 20,000 histories they did no harm to an OFF. Say in one line what they are for.
+
+### The "more than a minute later" rule, and the first moment without a server time
+Both are right. Every loss I could make errs to OFF. The minute is needed: without it 8 unit cases fail. Before the first server time an OFF is later than any ON, gets its real time when it arrives, and one press with a connection sets ON again.
+My own histories (h-fuzz2.mjs: slow and cut-off writes, crash before storing, old copies, 2 to 4 devices, 20,000 each):
+
+| Clocks | Last press OFF, ends ON | of these accepted by the server | without a message | ON cannot be set |
+|---|---|---|---|---|
+| right | 0 of 10,035 | 0 | 0 | 0 |
+| right, app closed in the middle of a write | 0 of 10,037 | 0 | 0 | 0 |
+| off by up to 1 h | 0 of 10,010 | 0 | 0 | 0 |
+| off, and moved while offline | 109 of 9,920 | 0 | 0 | 0 |
+
+A simpler first model (h-fuzz.mjs) without the immediate time of arrival showed 5 accepted OFFs undone with moved clocks; the trace shows it was that missing step. Its rows with full devices (162 without a message, S3) and with old versions (156 of 9,972; with moved clocks 463 of 9,959, 2 of them accepted) are known limit 1 and S3.
+
+### Tried, and right
+- **Settings against live**: avatar, preset, budget, sleep times, one day template and the sharing switch, by the builder's cases, which pass here. The only new cases worse than live are must-fix 2 and S2.
+- **Card**: random steps on two devices, 2 new seeds, 91 steps, 182 comparisons with what the partner reads: 0 say less, 0 page errors; 250 quick samples 0. Refused listeners, loss, another account: right. "Saved" after an overruled press is gone (mutant 2 is caught).
+- **Combination**: all of 118, 123 and 115 is in `setPartnerDailyTaskSharing`, `startSync` and the publish. The redraw cases of TASK-115 pass. Idle 0 writes, a refused goal or template 1 write in 12 s. A change of account leaves the other account's settings as they were.
+- **"Add back"**: kept through another message and a restart, added once, then gone from the storage. A removed day template of the newest list is never added by itself.
+- **Other names as keys**: only the partner code ("ABC.12"), as reported.
+- **Rollback** to 50cf576 opens with all settings; changes made there arrive after going forward.
+- **Rendered**, 320 and 390 px, 100% and 200% text: card ON and OFF and three messages, nothing outside, smallest target 44 px, smallest card text 13 px.
+- **Records**: pins recomputed on 1a4d2bf (web 8c0e527f, bundle fb63a9d7, rules 14031b8f), equal to ci.yml. www/ equal. 1,548 = 1,502 + 15 + 31. No old token left. Known-failures list unchanged. No test weakened: the three changed expectations in partner-sharing-text and the budget case follow the reviews.
+- The rest of the owner's note is true and plain.
+
+### Tests
+- npm test: 3,206 tests, 3,205 passed, 1 skipped, 0 failed (117 commands). Lint 0 errors; www, shared and rules checks pass. Hosted CI 51769960673: 16 of 16 on 1a4d2bf, read from GitHub.
+- settings-sync 31 of 31. partner-sharing-text 15 of 15. partner-view, the two partner-plan specs, phone navigation, pairing, shared accountability 52 of 52. Planning and plan specs 164 of 164. household-my-day 21 of 21 (Meal Prep emulators).
+- smoke 51 of 77 and the account specs 59 of 98: all 65 failures are on the known-failures list.
+- My Day, routines and Focus specs 143 of 150. Three failures are on the list. Four are not (daily-routines-ui:358, focus-my-day-controls:390, my-day-daily-workflow:483, my-day-timeline:336). The PC was at 100% with other agents' suites. Repeated on their own, all four pass;
+  the last one only with a longer limit (36 s here, 29 s on live beside it, limit 30 s). All four pass in hosted CI.
+- My mutants (mutants-*.txt), 17 faults on the new rules, unit file and then the whole settings-sync spec: 11 caught. Not caught: 4, 11, 12, 14, 15, 16 (S4 and nits). The unchanged copy passes 31 of 31.
+
+### Trial merge with task-120-full-storage dc6e98b (`git merge-tree`, result unpacked in a scratch folder)
+Text conflicts: ci.yml, CHANGELOG, REVIEW, TEST_REPORT, package.json, entry-validation.test.js, personal-day-boundary-web-runtime.test.js, index.html and its www/ copy. **storage.js merges without a conflict**, and index.html conflicts only in tokens.
+- index.html: a new token; keep `partner-view.css` on the new one, 120 has the old one there. entry-validation.test.js: the function list needs both `settingsFromWire` and `spareEntryCacheFits`, and the line with `NAMED_SETTINGS`. package.json: 120's first command (two more files) and `settings-sync.test.js`.
+- Logic, full device: OFF online reaches the server and the partner as here. OFF offline is lost at a restart as here (S3). 120's text "Your change is saved here and is sent when there is room" must not be used for settings: they are not saved then.
+- Run on the unpacked result: 118 of 118 unit cases (settings, entry validation, day boundary, 120's accounting files); settings-sync 31, partner-sharing-text 15, full-storage and its messages 34: 80 of 80. Two of the 34 first failed because the scratch folder had no git history to read the old version from.
+- Must-fix 1 and 2 change storage.js only; 120's storage.js change is elsewhere (`persist()`), so the merge stays free of conflicts there.
+
+### For the owner, before a release
+- Not ready yet: two small fixes, then a short recheck.
+- Until the Android app has its own update, turn sharing on and off on the website only, and check the partner tick there after the phone app was used.
+- After the first start: sharing is OFF if any device had it OFF. Look at the tick, the time zone and the goals once.
+
+### Not verified
+A real phone, the Android app itself (the live website code stood in for it), Safari, Firefox, a screen reader, real accounts, the live database, the real assistant server, a really full browser storage (a failing save stood in). The draft fixes passed the probes named above, not the whole suite.
+
+Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
