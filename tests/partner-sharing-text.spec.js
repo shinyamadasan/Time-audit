@@ -256,11 +256,11 @@ test('this device cannot save the change: the text still shows what the server h
     await settings(page);
     await until(view => view.today);
     await expect(page.locator('#partner-sees-note')).toHaveText(''); // the server has answered
-    await page.evaluate(() => { fbDb.goOffline(); const real = persist; persist = () => { persist = real; throw new Error('storage full'); }; });
+    await page.evaluate(() => { fbDb.goOffline(); const real = persist; persist = () => { if (window.event?.target?.id === 'partner-share-daily-tasks') throw new Error('storage full'); return real(); }; }); // only for the tick: timers save too
     await tick.check();
     await expect(page.locator('#partner-sees-note')).toHaveText('Your choice is not online yet. Until then, Shin (demo) sees this list.');
     expect(new Set(await texts(her))).toEqual(linesFor(false));
-    expect(errors).toEqual(['storage full']); // the error is not hidden
+    await expect.poll(() => errors).toEqual(['storage full']); // the error is not hidden
     await page.evaluate(() => fbDb.goOnline()); // the app sends the choice when it connects, as before
     await expect(page.locator('#partner-sees-note')).toHaveText('Saved. This list is up to date.', {timeout: 20000});
     expect((await received()).shared.partnerView.today.dailyTasksShared).toBe(true);

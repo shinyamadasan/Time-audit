@@ -6821,8 +6821,12 @@ sent, before and after: payload.mjs runs d22adf7 and this branch with one fixed 
   and before noon with an empty day: 10 steps, byte for byte the same (sha256 0d6c89a8...).
 npm test: 3,170 tests, 3,169 passed, 1 skipped (as before), 0 failed. Lint, www parity: pass.
 browser: household-my-day 21 of 21 (with the Meal Prep emulators), partner-plan-after-midnight 12, partner-plan-empty-day 11, planning-numbers 21, partner-view, mobile navigation, pairing, shared
-  accountability and start-saved-text 31: all pass. today-persistent-sections and smoke: 10 failures; 9 are in the known list, one (due-check heartbeat) passed when run again.
+  accountability and start-saved-text 31: all pass. today-persistent-sections and smoke: my local run was cut short by a time limit after 10 failures, so it is no result; CI runs both files in
+  full and decides (in run 51710554900 none of their failures was outside the recorded baseline, and the due-check heartbeat cases passed).
+first CI run, 51710554900 on a0154f9: failed. One failure was in the new spec: "this device cannot save the change" broke the first save after the tick was prepared, and a timer's own save could use
+  that up first. It now breaks only the tick's save, still requires the error, and passed 20 of 20 under load and in the full spec (9 of 9). The other is brain-dump-organised.spec.js:634,
+  a known unreliable case (TASK-122).
 old bug found, also on main, not changed: with an activity whose name has a "/" or "." ("Email / admin", a website address), saving the settings throws. The tick is then not sent: 6 s after
-  turning OFF, the partner still had the full list, and the saved setting stayed ON. It went out at the next start (names.mjs). The new text shows the real state in that time.
+  turning OFF, the partner still had the full list, and the saved setting stayed ON. After a reload the partner no longer had the list, but the setting saved online was still ON (names.mjs). The new text shows the real state in that time.
 untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase. The app is dark only, so there is no light look to check.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/ (pair-settings-phone.png, pair-myday-phone.png, shots/, payload/)
