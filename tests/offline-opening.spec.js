@@ -157,13 +157,19 @@ test('from the live worker and page (6ae42cb) to this one and back: the effect i
 });
 
 test('the off switch: one changed constant in sw.js deletes the set and gives back the old behaviour; a worker that is broken is replaced', async () => {
+  test.setTimeout(240000);
   lab.state.age = 660; d = await L.device(lab, 'anna'); await (await visit()).close();
   const off = text => { const changed = text.replace('const OFFLINE_OPENING = true;', 'const OFFLINE_OPENING = false;'); expect(changed).not.toBe(text); return changed; };
   // First a worker that never answers a page, the worst fault: the safety belt opens the page from the network after 30 s, and then the browser takes the next sw.js.
   lab.state.change = (file, text) => (file === 'sw.js' ? text.replace('async function openApp(event) {', 'async function openApp(event) {\n  await new Promise(() => {});') : text);
   const before = await d.open({ count: 12 }); await L.sleep(2500); await before.page.close();
   lab.state.change = (file, text) => (file === 'sw.js' ? off(text) : text);
-  const stuck = await d.open({ count: 12, timeout: 60000 }); expect(stuck.error).toBeNull(); expect(stuck.commit).toBeGreaterThan(25000); await expect.poll(async () => (await L.sets(stuck.page)).names, { timeout: 30000 }).toEqual([]); await stuck.page.close(); // the next sw.js has taken over
+  const stuck = await d.open({ count: 12, timeout: 60000 }); expect(stuck.error).toBeNull(); expect(stuck.commit).toBeGreaterThan(25000);
+  // The browser takes the next sw.js during this opening or the one after it (DECISIONS #83). It must be there after the second one.
+  const taken = page => expect.poll(async () => (await L.sets(page)).names, { timeout: 15000 }).toEqual([]).then(() => true, () => false);
+  let gone = await taken(stuck.page); await stuck.page.close();
+  if (!gone) { const second = await d.open({ timeout: 60000 }); gone = await taken(second.page); await second.page.close(); }
+  expect(gone, 'replaced at the second opening at the latest').toBe(true);
   const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); await expect.poll(async () => (await L.sets(page)).names).toEqual([]);
   await L.sleep(4500); expect((await L.sets(page)).names).toEqual([]); await page.close();
   await d.net('offline'); expect((await d.open({ count: 12, timeout: 8000 })).error).not.toBeNull();

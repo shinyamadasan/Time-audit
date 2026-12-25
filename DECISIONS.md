@@ -2257,19 +2257,30 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
   fails (only the font sheet may), or the page on the server changed meanwhile, everything of that attempt is deleted and the old set stays.
 - **No mix.** A page from the set gets its files only from that set; a file that is not in it fails instead of coming from the network. A page from the network gets nothing from the set. Files with a version come from the
   browser's cache, the 19 without one are checked with the server. A tab opened earlier never replaces the set of a later one.
+- **A set repairs itself.** GitHub's servers ignore `?v=`, so while a release spreads a new address can bring the old file. At every complete online start all own files are compared with the browser's copies (from its cache, no request). If one
+  differs, a new set is written beside the old one, which stays until the new one is complete. The browser replaces its own copy after 10 minutes, so the set is right after the next complete start after that.
 - **Only app files.** Scripts, styles and fonts of the app's own folder, and files of other sites only if the page itself names them in a tag (the Firebase scripts, the font sheet). Data and sign-in requests are never looked at.
 - **A slow line does not stay on an old version.** If the answer came, but too late, the next opening waits up to 20 seconds, once.
 - **It can always be removed.** `OFFLINE_OPENING = false` deletes every set. If the worker's own code fails or hangs, a safety belt gives the page to the plain network after 30 seconds, and the browser then takes the next `sw.js`.
 - **Off in the Android app** (`https://localhost`): its files are bundled.
 - **Storage.** 4.3 million bytes (129 items), for a moment twice that while a new set is stored. It is in Cache Storage, not in the 5 MB local storage that holds the person's data. Files are read with CORS, so they count with
-  their real size (browsers count an unreadable copy of another site's file as several MB). With less than 50 MB free for the site, or when a write is refused, nothing is stored and the last set stays.
+  their real size (browsers count an unreadable copy of another site's file as several MB). When a write is refused, nothing is stored and the last set stays; that is
+  the real protection. The check for 50 MB of free space never triggers in Chromium, which always reports 10 GiB free. It is only a help for browsers that report the real number.
 
 **Known limits.**
-- Found while testing, older than this task (same on 6ae42cb in a tab that lost its network): once a check-in has come due offline, a later Stop is refused and not kept until the app is online. Opening offline makes it
-  easier to meet. It belongs to accounting (red zone) and was not changed here.
+- **Not before TASK-127 (#84).** Older than this task, same on 6ae42cb: offline, the question "Timer was running" (closed for more than 2 minutes with a timer that was started online) covers the app and no answer closes it; and once a check-in
+  has come due, a later Stop is refused and its moment lost. Live opens offline for 10 minutes only, so it is rare there; with this release it would be the normal case. It is accounting (red zone) and is repaired in TASK-127.
+- **Older code after newer data.** Until a complete online start the previous version opens offline. This release changes no stored format. A later release that changes one must expect the previous version to read and write that data offline.
+- An edit of an old entry is refused offline ("Checking your confirmed time"), as before.
+- Without a network a crash of the whole browser soon after a Stop can lose that Stop, on 6ae42cb too: the browser writes local storage late. After 75 seconds it survived.
+- While a release spreads, a set can hold one old file until the repair above; the page that runs online has the same file.
 - After a release the first start must be complete (about 5 seconds) before the new version opens offline. Until then the previous one opens.
+- A released worker that hangs costs 30 seconds, sometimes at two openings. When the next `sw.js` then replaces it in the middle of a page load, scripts can be missing until a reload (2 openings in local runs under load, one of 12 in the
+  direct measurement). A healthy release does not do this: 0 of 120 openings, most with the change of worker during the load, as on 6ae42cb.
 - On a network that never answers the app needs about 35 seconds: 4 here, 30 in Firebase, which asks about the sign-in.
-- If the browser stops the worker in the middle of an opening from the set, the remaining files come from the network. It keeps a worker alive while it answers requests, so this was not seen.
+- **A forced stop of the worker in the middle of an opening from the set mixes versions** (4 of 4 forced tries: the old page with newer files; with no network the page is not usable). A reload repairs it. A browser does not stop a worker
+  that is answering, so this needs a forced stop. Protection was built and taken out again: keeping the page's id in the set works, but a worker that was started again or has just been released then has to answer the scripts of ordinary online
+  pages too, because it cannot know at once which page is which. That puts the worker into the path of the first opening after every release, a larger risk than the one it removes.
 - Rolling `sw.js` back to 6ae42cb removes the effect, but leaves the stored files (4.3 MB) unused on the device. The off switch deletes them.
 
 **Alternatives rejected.** A list of files with checksums inside `sw.js` (a generated step in every release, and every merge conflicts there); storing files as they pass (the July fault); answering from the set first and

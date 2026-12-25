@@ -2,8 +2,12 @@
 
 Status: ready for review, not live yet. Your logged time, timer, plans and numbers are not touched.
 
+**This release goes live only after TASK-127** (the check-in and the question "Timer was running" without internet). This page describes the app with both. Without TASK-127, an app opened offline more than 2 minutes after closing, with a
+running timer, would show that question and could not be used until you are online.
+
 ## What is new
-- **The app opens without internet**, also a day after your last visit and after restarting the browser. You see your entries and the running timer. Start and Stop pressed without internet are kept and sent when you are online again, with the exact times (one exception, see Known limits).
+- **The app opens without internet**, also a day after your last visit and after restarting the browser. You see your entries and the running timer. If the app was closed for more than 2 minutes while a timer ran, it asks "Timer was running", as it does online; both answers work.
+  Start and Stop pressed without internet are kept and sent when you are online again, with the exact times.
 - **On a network that connects but never answers** (hotel, café, train) the app opens after about 35 seconds. Before, it stayed blank.
 - **Signed out and without internet**, the sign-in screen says so.
 
@@ -18,8 +22,8 @@ Open the app once with internet and leave it open for about 10 seconds. From the
 - Sounds, notifications, and everything you have saved.
 
 ## Known limits
-- **A Stop after a check-in is not kept without internet.** If a check-in (the end of a 30-minute block) came due while you were offline, the app does not take the next Stop: the timer runs on and the screen says
-  "Accounting is unconfirmed". Press Stop again when you are online and correct the end time. The app already did this before, in a tab that lost its connection. It needs its own repair.
+- **Changing an old entry needs internet.** Without it the app does not take the change and only says "Checking your confirmed time". Make the change again when you are online.
+- If the browser itself crashes, or the device loses power, within about a minute after a Stop without internet, that Stop can be lost. This was so before.
 - Signing in needs internet.
 - Plan ticks still need internet, as before.
 - If the device is almost full, the copy is not kept and the app opens as it did before.

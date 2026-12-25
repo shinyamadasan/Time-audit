@@ -6945,3 +6945,18 @@ found, not changed: offline, after a check-in has come due, Stop is refused and 
 SMOKETEST.md 12.1 is covered by the specs; not walked through by hand.
 untested: a real phone, the Android app (judged from its code and a unit test), Safari, Firefox, real accounts, GitHub Pages itself, a device that is really full (a refused write was simulated).
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task121/ (harness/, raw/, signin-offline-*.png, CI.txt)
+
+## TASK-121 · 2026-12-25 · Review fixes (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+fails first: the new case for M2 on 4bb67dc: offline the new page opened with the old storage.js. It also checks every 15 ms that a whole set exists while the set is replaced.
+local, on the final app code (7653fcb): npm test 116 commands, 3,190 tests, 3,189 passed, 0 failed, 1 skipped. offline-opening.spec.js: 15 of 16 in the full run; the off-switch case failed there and passed 12 of 12 (six at a time) after the change
+  below. ESLint 0 errors. www/ parity passes. Counts: 1,570 -> 1,571 wider; the known-failures list is unchanged.
+two existing cases changed, because they depended on the speed of the computer:
+  - cut download: the last check waits up to 15 s until the page's modules have run. The expected result is the same.
+  - off switch: after a worker that hangs, the browser takes the next sw.js at the first or the second opening. The test expected the first. It now asks for the second at the latest; the end result it asks for is the same.
+online start, 100 ms delay, 6 rounds, live / before the fix / with the fix (with the forced-stop code, since taken out): 11 minutes later 1,990 / 1,905 / 1,897 ms and 125 requests each (one run 124); within 10 minutes 1,673 / 1,809 / 1,716 ms and 1 / 2 / 2 requests.
+a healthy new worker that takes over during the load: 0 of 120 openings broken, on 6ae42cb also 0 of 120.
+M1, tests/offline-opening-timer.spec.js (branch task-121-timer-tests, not in this branch's CI because it fails without TASK-127): 3 of 3 fail here ("Timer was running" does not close; Stop is not taken). In a local trial merge with TASK-127 (9d74abe,
+  not pushed) 3 of 3 pass, and so do the 16 cases of offline-opening.spec.js.
+untested: as in the first report; the trial merge had only these two specs run.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task121/round2/
