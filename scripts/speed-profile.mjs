@@ -2,7 +2,7 @@
 // scripts/speed-profile.mjs — TASK-115. Repeatable speed numbers for two builds side by side (see speed-lab.mjs for the world).
 //
 //   node scripts/speed-profile.mjs <group> --builds main=C:/path,branch=C:/path [--size new|m6|heavy] [--profile phone|pc]
-//        [--runs 7] [--calm 40] [--assets dir] [--out dir]          assets: cert.pem, key.pem, fonts.css and its woff2 files
+//        [--runs 7] [--calm 40] [--calm-wait 3] [--assets dir] [--out dir]          assets: cert.pem, key.pem, fonts.css and its woff2 files
 // Groups:  launch  reopen after a break (stale HTTP cache, aged token), the first open after a release (empty HTTP cache)
 //          first   new device: sign-in page, then sign-in to My Day; capped at 60 s
 //          offline reopen without a network, within and after 10 minutes
@@ -21,9 +21,9 @@ const BUILDS = Object.fromEntries(arg('builds', '').split(',').map(x => x.split(
 const TRACE = process.argv.includes('--trace'), LABEL = arg('label', '');
 const cpu = () => os.cpus().reduce((s, c) => { const t = Object.values(c.times).reduce((a, b) => a + b, 0); return [s[0] + t - c.times.idle, s[1] + t]; }, [0, 0]);
 const busySince = a => { const b = cpu(); return Math.round(100 * (b[0] - a[0]) / Math.max(1, b[1] - a[1])); };
-/** With --calm <percent>: waits until the computer was quieter than that for 4 s (at most 3 minutes), so another job does not end up in the numbers. */
+/** With --calm <percent>: waits until the computer was quieter than that for 4 s (at most --calm-wait minutes, 3 by default), so another job does not end up in the numbers. */
 const CALM = Number(arg('calm', 0));
-async function calm() { for (const end = Date.now() + 180000; CALM && Date.now() < end;) { const a = cpu(); await sleep(4000); if (busySince(a) < CALM) return; } }
+async function calm() { for (const end = Date.now() + Number(arg('calm-wait', 3)) * 60000; CALM && Date.now() < end;) { const a = cpu(); await sleep(4000); if (busySince(a) < CALM) return; } }
 const order = i => i % 2 ? [...NAMES].reverse() : NAMES;
 const metrics = async cdp => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
 

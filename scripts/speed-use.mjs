@@ -34,7 +34,9 @@ export function groups({ lab, report, NAMES, SIZE, PROFILE, RUNS, EXPECT, order,
   }
   const quiet = page => page.evaluate(() => new Promise(r => { const end = performance.now() + 12000, look = () => { const last = __m.long.reduce((t, [s, d]) => Math.max(t, s + d), 0), now = performance.now(); if (now - last > 700 || now > end) r(); else setTimeout(look, 100); }; setTimeout(look, 300); }));
 
-  const NAV = [['Brain Dump', 'braindump', 'Brain Dump'], ['Week', 'week'], ['Trends', 'reflect'], ['Life', 'life', 'Life'], ['Learning', 'learning', 'Learning plans'], ['Career', 'career', 'Career'], ['Settings', 'settings', 'Settings'], ['My Day', 'today']];
+  const ALL_TABS = [['Brain Dump', 'braindump', 'Brain Dump'], ['Week', 'week'], ['Trends', 'reflect'], ['Life', 'life', 'Life'], ['Learning', 'learning', 'Learning plans'], ['Career', 'career', 'Career'], ['Settings', 'settings', 'Settings'], ['My Day', 'today']];
+  const tabs = process.argv.includes('--tabs') ? process.argv[process.argv.indexOf('--tabs') + 1].split(',') : null; // for example --tabs settings,today: only these, nothing else
+  const NAV = ALL_TABS.filter(([, id]) => !tabs || tabs.includes(id));
   const second = new Set(['life', 'learning', 'career', 'settings']);
   /** One input: arm, act, wait for the paint that shows the result. Also how long the page stayed blocked afterwards. */
   async function step(ctx, build, name, done, act) {
@@ -59,6 +61,7 @@ export function groups({ lab, report, NAMES, SIZE, PROFILE, RUNS, EXPECT, order,
         const plain = async fn => { for (const n of NAMES) { await fn(ctx[n].page); await quiet(ctx[n].page); } };
         const only = process.argv.includes('--done-only'); // just the most used tap, for a short run
         if (i && !only) for (const [label, id, more] of NAV) await each(`tab ${label} again`, active(id), goTab(id, more));
+        if (tabs) { console.log('round', i + 1); continue; }
         if (SIZE !== 'new') {
           await each('mark a task done', `!!document.querySelector('#household-mine [aria-label^="Reopen: "]')`, clickOn('#household-mine .household-check[aria-label^="Mark done"]'));
           await plain(async page => { while (await page.locator('#household-mine [aria-label^="Reopen: "]').count() > 1) { await clickOn('#household-mine [aria-label^="Reopen: "]')(page); await quiet(page); } });
