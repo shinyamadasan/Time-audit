@@ -419,13 +419,17 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
 
 - `accounting-command.js`: `ROOM`, `ROOM_SLOT`, `storageUse(storage)` (all exported). In the coordinator: `keptRoom`, `freeNow`,
   `setKeptRoom`, `guardRoom` (called by `save(state, finish)`), `settleKeptRoom`, `recordRoom()` (room left for the record above the line;
-  negative at the line). `importCaptures` skips a press that cannot fit; `importOne` keeps only the newest heartbeat of a waiting Start.
+  negative at the line), `makeRoom(chars)` (asked before a change that would block is kept), `lastDrainFull(owner)` (a first download that does not
+  fit leaves a small record, so only the last drain knows). `importCaptures` skips a press that cannot fit; `importOne` keeps only the newest heartbeat of a waiting Start.
   `relief` lists what `drainOnce` tries when the record is full, in order: `lightenFirstDownload`, the page's `release`, `relieveHistory`, `settleKeptRoom`.
   Options from the page: `room`, `release(owner)`, `lightInput(op, others)`.
 - `index.html`: `accountingHasRoom(chars)` (before `accountingTransportRefused`) is asked by `scheduledAutoLogReady`, `accountingPingFits` (`doPing`),
   `autoLogBlock` and `syncPhoneUsage`. `lightFirstDownload` and `accountingSourcesEmpty` stand before `hydrateAccounting`.
   The message, after `pageHeldAccountingText`: `accountingFullState`, `accountingFullShown`, `accountingFullText`, `accountingRoomLow`,
   `roomNoticeWanted`, `dismissRoomNotice`; drawn by `renderTimeAckStatus` with the class `is-room` (style.css).
+  The refusal of a new action on a full device, just after: `ACCOUNTING_FULL_WORDS`, `ACCOUNTING_ROOM_REFUSED` (which kinds), `accountingRoomRefusable`,
+  `accountingFullRefusalText`, `showAccountingFullRefusal`, `accountingMakesRoom`; asked by `stageAccountingChange`, `enterFocusMode` (focus-mode.js) and `timeAckBlocks`.
+  A new kind of user change goes into that list only if the person can simply do it again later (table in DECISIONS #79).
 - `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
 - Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` (when the early notice was put away). Neither is synced.
 - Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,

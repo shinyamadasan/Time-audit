@@ -156,6 +156,7 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 ## 12d. A full device (TASK-120, test profile only)
 
 - [ ] In a test account, fill local storage from the console until 30,000 characters are free, then Start and Stop → "Storage on this device is full" with the number of changes
+- [ ] While a session runs on that full device, press Break, Switch and Focus, and edit an entry → each says why it can't be saved, nothing starts, the edit stays open; Stop and Start still work
 - [ ] Reload → the message and the number are the same; Show lists the sessions; a small phone and large text cut nothing off
 - [ ] Remove the filler, Check now → the message goes, and each session is in the timeline once with its own times
 

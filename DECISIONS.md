@@ -2223,7 +2223,7 @@ Number 71 belongs to TASK-102.
 **Decision 1: the record may not use the last 200,000 characters.**
 - A record write that grows and would leave less counts as "storage full": nothing changes, the change waits, and it is tried again. Presses have their own small slots and may use that room. They do not count against it, so they never move the line.
 - A write that does not grow is never refused. A write that finishes a change the server already has may use up to 30,000 of the room, because planning and sending needed full room before.
-- **A device already past the line when it updates** keeps half of what is left, at least 60,000. What it could send yesterday it can send today. The line is stored in `ta3-accounting-room-v1` while less than 600,000 are free, and decided anew after that. Below 60,000 it only keeps presses.
+- **A device already past the line when it updates** keeps half of what is left, at least 60,000. What it could send yesterday it can send today. The line is stored in `ta3-accounting-room-v1` while less than 600,000 are free, and decided anew after that. Below 60,000 it only keeps presses. A stored line that cannot be read, or is below 60,000, counts as not decided.
 - Before anything waits, the record is made smaller, one step at a time: the copy of the first download, the spare entry cache (`releaseSpareEntryCache`, only when the confirmed log is proven to hold it), the verified history cut of Decision 47.
 - The app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back while the record has no room. Waiting, it would make the app refuse the person's Stop. Nothing is lost: the running session keeps its start.
 - Heartbeats of a waiting Start are reduced to the newest, so a long session cannot use up the room.
@@ -2233,16 +2233,42 @@ Number 71 belongs to TASK-102.
 - **A device an earlier version filled or left stuck** gives that copy back when its record is full: waiting in its slot, waiting in the queue, or applied. The complete original is first written to the on-device archive and read back byte for byte. If that fails, nothing changes.
 - **The two existing switches stay off.** `ref-first-hydrate` keeps only a fingerprint of the server's entries. If another device writes one between the download and its use, the fingerprint no longer matches and the first load is refused for good. `strip-first-hydrate` drops the copy without an archive, and also on devices with older local time. The rule above gives the same room without either.
 
-**Decision 3: one lasting message** in the status dock, made from what is stored, so a reload does not hide it. The list of waiting changes opens on request. One early notice below 600,000 free characters, which OK puts away for a week. The spare entry cache counts as free there, because the app removes it by itself. "Keep server version" is not offered for a change that only waits for room.
+**Decision 3: one lasting message** in the status dock, made from what is stored, so a reload does not hide it. A new device whose first download does not fit has a small record that looks as if it had room; there the last try to send decides (`lastDrainFull`). The list of waiting changes opens on request. One early notice below 600,000 free characters, which OK puts away for a week. The spare entry cache counts as free there, because the app removes it by itself. "Keep server version" is not offered for a change that only waits for room.
+
+**Decision 4 (round 2, Tech Lead decision): on a full device a new action that would block later presses is refused before it is kept.** The app takes a Start or Stop behind a waiting Start or Stop, but behind anything else that waits it takes nothing. On a full device that wait has no end, so one Break cost every later session. Now such an action first frees what a send would free (`makeRoom`). If there is still no room, nothing is kept or changed, and the app says so: "Storage is full, so a break can't be saved. Your session is still running. Start and Stop still work." The rule: refuse only what the person can simply do again later. Never refuse what ends or records time already spent.
+
+| Action | Before round 2 | Now |
+|---|---|---|
+| Start, Stop (also "Resume" and "Stop" after a crash, for a session that itself still waits) | kept; later Start and Stop go on | the same |
+| Break, Away chosen by hand | kept, then blocks all | **refused**; the session runs on |
+| Switch, Start on another task while one runs | kept, then blocks all | **refused**; the session runs on |
+| Focus: start, or from a running session | kept, then blocks all | **refused**; the Focus screen does not open |
+| 25-minute sprint in a running session | kept, then blocks all | **refused**; the interval goes back |
+| Take over a session or Focus from another device | kept, then blocks all | **refused**; it runs on there |
+| Undo | kept, then blocks all | **refused**; the Undo button stays |
+| Edit an entry, "update the others too" | kept, then blocks all | **refused**; the form stays open with the text |
+| Delete, clear a day or all, rename an activity, repair entries | kept, then blocks all | **refused** |
+| End of Away, a Break or Focus work; leave Focus; end or skip a Focus break | kept, then blocks all | the same: it ends time already spent |
+| Switch, Focus or Away pressed during Away or a Break | kept, then blocks all | the same: it ends that Away or Break too |
+| Stop pressed for a session on another device; Stop of a Break without logging | kept, then blocks all | the same: it ends a session |
+| Log by hand: check-in answer, full form, past block, quick log, same as last, sleep, "Log this time" | kept, then blocks all | the same: it records time already spent |
+| Crash recovery of a session the server has, a finished learning step | kept, then blocks all | the same: it records time already spent |
+| Check-in ping, automatic log, live PC time, scheduled blocks, phone usage | stands back, found again later | the same |
+
+One that needs more than the 16,000 characters of a normal change (very many entries at once) is measured by its own size: about 1.5 times that, measured with 10, 100 and 400 entries. So a very large delete is refused also where a small one still fits. Before, it existed only in the page and blocked everything.
 
 **What the previous version sees.** The record's format is unchanged. The light first download is an ordinary one, and the digest form is known since storage-growth A1. It ignores the two new small keys (`ta3-accounting-room-v1`, `ta3-room-notice`). It does not keep the room, so the old loss is possible again there, also in an old tab beside a new one.
 
 **Known limits.**
 1. This does not raise the limit of a device in use (TASK-055 step B2 does).
-2. Start and Stop can follow each other without limit. After a waiting Break, Away, Switch, Undo or edit, and while a press exists only in the page, the app takes no new change until there is room, not even Stop. That is the rule for offline use too. It says so, and the running session goes on.
-3. At the line, new entries from other devices may not show on this device. The message says so when nothing else waits.
-4. 5,242,880 is Chromium's number. A browser with less behaves as before: its own refusal comes first.
-5. Without a working IndexedDB (some private windows) a stuck device stays stuck, unchanged.
-6. The old version's phone-usage requests carry a copy of all entries on Android phones with usage access. That lowers their limit and is not changed here.
+2. Start and Stop go on only as long as the kept room lasts. A press takes 2,800 to 4,200 characters. Measured: 230,000 free holds 27 sessions, 120,000 free 11, and 60,000 free (the smallest line) 8. After that a press exists only in the open page, as before this task, and a reload loses it. Nothing in the app makes room then, because a delete needs room too. The message says that the page must stay open.
+3. After a change of the table that is still kept (it ended or recorded time), after one that waited before the device became full, and while a press exists only in the page, the app takes no new change until there is room, not even Stop. That is the rule for offline use too. The message says so, and the running session goes on.
+4. At the line, new entries from other devices may not show on this device. The message says so when nothing else waits.
+5. 5,242,880 is Chromium's number. A browser with less behaves as before: its own refusal comes first.
+6. Without a working IndexedDB (some private windows) a stuck device stays stuck, unchanged. One that never answers counts as not working after 5 seconds, until the next try; the account lock is held no longer than that.
+7. A device with less than 60,000 free stops sending at once, where the live version still sent at 40,000. It keeps the presses instead.
+8. The line is not decided anew when an older version used up the room in between: the new version then keeps presses and sends nothing until there is room. The cures work only for the account that is signed in.
+9. A new device that is offline right after a reload does not know yet that its download did not fit; it shows the older text until it has tried once.
+10. The old version's phone-usage requests carry a copy of all entries on Android phones with usage access. That lowers their limit and is not changed here.
 
 **Rejected.** A dummy "ballast" key that is deleted when room is needed (two tabs can both delete it, and a crash between delete and write leaves none). Counting waiting presses as used room (each press would then move the line). Refusing at once on a device past the line (it would stop what works today).

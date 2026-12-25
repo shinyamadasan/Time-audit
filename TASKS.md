@@ -6248,6 +6248,8 @@ acceptance:
   - [x] Failing test first: an almost full device, three sessions, a reload after each press: every press is in storage after the reload (today a Stop
         is lost); with room again all three are on the server once, start and end within 1 s.
   - [x] The same with Focus, a break, Away and Undo, with two tabs, offline, and after an account switch (nothing crosses accounts).
+        Changed in round 2 by Tech Lead decision (120-2, option a): on a full device a new Focus, break, Away, Switch, Undo, edit or delete is refused in words
+        before it is kept, so Start and Stop go on. What ends or records time already spent is kept as before (table in DECISIONS #79).
   - [x] A new device loads 5,800 short entries with nothing else stored and shows all of them; then 80 sessions can be logged at 4,190 entries.
   - [x] A device stuck by the current version (fixture: 5,200 entries, one waiting session) shows all entries after the update and sends the session once.
   - [x] A device with older local time keeps its full evidence, byte for byte.
@@ -6257,6 +6259,8 @@ acceptance:
         (open: SMOKETEST.md by hand; the rest is done, CI in the evidence folder)
   proof: tests/full-storage.spec.js (first two points), full-storage-history.spec.js (next three, and the previous version), full-storage-message.spec.js (page-held and message),
     TEST_REPORT.md and DECISIONS #79. The owner's look at the pictures is open.
+round 2: review c5d6ed8 (CHANGES REQUIRED, core sound), 120-1 to 120-5 done, also the unsteady test and nits 2 and 5. Nits 1, 3, 4 and 6: nothing changed; 1, 3 and 6 are known limits
+  in DECISIONS #79, 4 (the page-held message at 320 px and 200% text needs scrolling) stays as it is.
 constraints: red zone (accounting record, never lose time). No entry, rules or sync format change. Nothing on the device is deleted without a verified copy.
   This does not raise the limit of a device in use: that is TASK-055 step B2 (one stored copy), needed on main before mid-February 2027. TASK-055's step B1
   adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.

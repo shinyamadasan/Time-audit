@@ -8285,3 +8285,22 @@ adapted tests: entry-validation.test.js and notification-reliability.test.js loa
   (it failed 1 in 5 on the base too). No other assertion changed.
 unchanged: entry, rules and sync format, Functions, Worker, rules. Tokens: 20261225-full-storage (governed group), 20261225-task120 (accounting-command.js, style.css).
 files: accounting-command.js, index.html, storage.js, style.css, www/ copies, package.json, ci.yml (count 1522, pins), tests, records.
+
+## TASK-120 round 2 · 2026-12-25 · What the independent review asked for (built by Claude)
+branch: task-120-full-storage, on 6bfabec with the review (c5d6ed8) and main 7cea182 (tests and records) merged in. TASK-115 is not merged in; it goes first and the combination follows.
+  120-1  accounting-command.js, index.html: a new device whose first download does not fit now says that storage is full, how many changes wait and not to clear browser data, also after a
+    reload and in a browser without IndexedDB. Its record is small, so the last try to send decides (`lastDrainFull`). "Keep server version" is not offered there. The app's own background
+    work stands back there too.
+  120-2  index.html, accounting-command.js, focus-mode.js, style.css: on a full device a new action that would block every later press is refused before it is kept, in words, and nothing looks
+    as if it had started. First the app frees what it can (`makeRoom`). What ends or records time already spent is never refused. DECISIONS #79 has every action.
+  120-3  accounting-command.js: the record is read once per look for a first download, not twice for every finished change or refresh. The one-line fix tried in the review was not enough on a
+    device with many refreshes in its history (1,372 ms); this is 237 ms.
+  120-4  accounting-command.js: a line that cannot be read, or is below 60,000, counts as not decided.
+  120-5  DECISIONS #79 has measured numbers instead of "without limit".
+  also  index.html: the on-device archive is waited for at most 5 seconds while the account lock is held (nit 2). "Changing time waits for your retained accounting operation" is replaced on a full
+    device by the plain words (nit 5); on other devices it is unchanged. The sprint's interval goes back when the sprint is refused.
+found while building: `lastDrainFull` read the record again and an unreadable record then hid the "storage full" answer; the older tests caught it, fixed before the commit's push.
+adapted tests: tests/full-storage.spec.js: Focus, break, Away and Undo pressed on a full device were expected to be kept, now to be refused (Tech Lead decision); Focus that already runs is still kept to its end.
+  full-storage-message.spec.js: the blocked message is shown after the end of Away instead of after a break; the server is waited for instead of read once.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json. Tokens unchanged (never shipped).
+files: accounting-command.js, index.html, focus-mode.js, style.css, www/ copies, ci.yml (count 1537, pins), tests, records.
