@@ -98,6 +98,10 @@
 - source: TASK-107 recheck 2026-12-24, an old bug, also on main; a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-114
 
+### BQ-123 — Settings always sync, whatever an activity is called (→ TASK-123)
+- source: bug found 2026-12-25 while building TASK-118; bug fixes are allowed in the freeze · priority: P1
+- build: activity names with . # $ / [ ] no longer block the sending of settings, and turning sharing off always takes effect. Held for the owner's merge.
+
 ### BQ-120 — A full device can lose a Stop, and a new device cannot load a very large history
 - source: TASK-115 measurement 2026-12-24, reproduced the same day, also on main (D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md); a bug fix, allowed by the owner's "bug fixes only"; held for merge approval
 - build: → TASK-120 (small first step). The lasting fix for devices in use is TASK-055 step B2, needed before mid-February 2027

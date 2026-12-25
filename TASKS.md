@@ -6204,6 +6204,30 @@ test steps:
   - [ ] Save the same past block, edit and reflection before and after, compare the stored records; npm test; dialog, tabs-look, brain-dump and accounting specs; pins; hosted CI
   - [ ] Rendered check at 320, 360, 390, 768, 1280 px and 200% text; SMOKETEST.md items for logging and editing
 
+### TASK-123 - Settings always reach your other devices and your partner, whatever an activity is called
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: BQ-123 (bug found while building TASK-118, cause read in the live code by the Tech Lead; bug fixes are allowed in the freeze; held for the owner's merge)
+priority: P1 (privacy: turning sharing OFF can fail to be sent)
+depends-on: none for the code; merge order with TASK-118 and TASK-120 (both touch storage.js or the partner card) is decided at release
+files: storage.js (pushSettings, syncSettings, syncTemplates, applyRemoteSettings), index.html (setPartnerDailyTaskSharing, getActivityColor and learnWastePattern only if needed), www/, tests, records
+context:
+  - settings.activityColors and settings.learnedEnergy use activity names as keys. Firebase refuses keys with . # $ / [ ] and update() throws at once. A colour is made for almost every
+    name that is shown, so one name such as "Email / admin" or a website name stops ALL settings of that account from being sent: sharing choice, Plan-by deadline, time zone, budgets, templates.
+  - pushSettings() has no catch and nobody is told. In setPartnerDailyTaskSharing the throw also skips publishSharedAccountability, so the partner keeps the full list until a reload.
+  - Measured on d22adf7 (TASK-118 evidence): 6 s after OFF the partner still had the full list; after a reload not, but the stored choice was still ON.
+acceptance:
+  - [ ] With names containing each of . # $ / [ ] and control characters, an empty key, a very long name and names in other scripts, every settings change reaches the database and a second device, with the same names there.
+  - [ ] Sharing OFF: the partner's copy loses the full list at once, also when the settings write fails for any other reason. A write that fails is never silent and is sent again later.
+  - [ ] First sync after the update: devices of one account that drifted apart end in a stated, tested way. A choice of sharing OFF is never turned ON by an old copy; no template, preset or deadline is lost silently.
+  - [ ] Old and new app versions side by side: neither breaks the other, no loop of writes, colours stay the same for the same name.
+  - [ ] Same check for every other write that uses a free text as a key (search all update/set calls); list what was found.
+constraints:
+  - No rules or server change, no live data change, no migration job. Entries, timer and the time record are not touched (Hard Rule 9).
+  - Gate `approved`: held for the owner's merge (privacy, sync).
+test steps:
+  - [ ] Failing test first on the emulator with real rules: two devices and a partner; npm test; partner, settings, templates and planning-streak specs; pins; hosted CI
+
 ### TASK-120 - A full device never loses a press, and a new device loads a large history
 status: todo
 owner: allocated at dispatch; independent review by the other Claude account
