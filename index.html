@@ -6076,6 +6076,11 @@ function renderTimeAckStatus(override = null) {
   button('Check now', 'check');
 }
 
+// Another tab kept, sent or settled something: what this one shows of it (an end, how many changes wait) follows, once for a burst.
+let _redrawWaiting = null;
+function redrawWaitingSoon() {
+  _redrawWaiting ||= setTimeout(() => { _redrawWaiting = null; if (accountingIdentity()) showWaitingEnd(); }, 300);
+}
 window.addEventListener('storage', event => {
   const owner = accountingIdentity()?.owner;
   if (!owner || !event.key) return;
@@ -6094,8 +6099,8 @@ window.addEventListener('storage', event => {
       }
       // Queue phases/attempt counts are progress, not a request for another send. Otherwise two
       // offline tabs would trigger each other's exact retry indefinitely through storage events.
-      if (!state.committed || state.committed.generation <= (_accountingAppliedGenerations.get(owner) ?? -1)) return;
-    } else if (event.newValue == null) return;
+      if (!state.committed || state.committed.generation <= (_accountingAppliedGenerations.get(owner) ?? -1)) { redrawWaitingSoon(); return; }
+    } else { redrawWaitingSoon(); if (event.newValue == null) return; }
     // Materialize the shared receipt under the account lock; do not create a new hydration echo.
     const coordinator = accountingCoordinator();
     coordinator.drain().catch(error => console.warn('[accounting] shared receipt retained', error.message));
