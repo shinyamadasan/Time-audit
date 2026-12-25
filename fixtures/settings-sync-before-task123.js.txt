@@ -1,0 +1,101 @@
+function syncSettings() {
+  const room = roomCode;
+  const ref = ownedRoomRef();
+  if (!ref || !fbDb) return;
+  ensureTemplateSyncStamp();
+  fbDb.ref(`rooms/${room}/settings`).once('value').then(snap => {
+    // The read answered for `room`: if another account's state is in memory now, stop.
+    if (ownedRoomRef() !== ref) return;
+    const remoteRaw = snap.val();
+    if (!remoteRaw) {
+      ref.update({ settings });
+      return;
+    }
+    const remote = { ...remoteRaw, templates: normalizeTemplates(remoteRaw.templates) };
+    const localSavedAt = Number(settings._savedAt || 0);
+    const remoteSavedAt = Number(remote._savedAt || 0);
+    const localTemplateStamp = templateSyncStamp(settings);
+    const remoteTemplateStamp = templateSyncStamp(remote);
+
+    if (localSavedAt > remoteSavedAt) {
+      ref.update({
+        settings,
+        templates: settings.templates,
+        templatesSavedAt: localTemplateStamp
+      });
+    } else if (localTemplateStamp > remoteTemplateStamp) {
+      ref.update({
+        'settings/templates': settings.templates,
+        'settings/_templatesSavedAt': localTemplateStamp,
+        'templates': settings.templates,
+        'templatesSavedAt': localTemplateStamp
+      });
+    }
+  }).catch(() => {});
+}
+
+function pushSettings() {
+  const ref = ownedRoomRef();
+  if (ref) ref.update({ settings });
+}
+
+function syncTemplates() {
+  const ref = ownedRoomRef();
+  if (!ref) return Promise.resolve(false);
+  ensureTemplateSyncStamp();
+  const stamp = templateSyncStamp(settings) || Date.now();
+  settings._templatesSavedAt = stamp;
+  return ref.update({
+    'settings/templates': settings.templates,
+    'settings/_templatesSavedAt': stamp,
+    'settings/_savedAt': settings._savedAt || stamp,
+    'templates': settings.templates,
+    'templatesSavedAt': stamp
+  })
+    .then(() => true)
+    .catch(err => { notifySyncWriteFailed(err); return false; });
+}
+
+function applyRemoteSettings(remoteSettings) {
+  if (!remoteSettings) return false;
+  const val = { ...remoteSettings, templates: normalizeTemplates(remoteSettings.templates) };
+  const remoteTs = Number(val._savedAt || 0);
+  const localTs  = Number(settings._savedAt || 0);
+  const localTemplates = normalizeTemplates(settings.templates);
+  const localTemplateStamp = templateSyncStamp({ ...settings, templates: localTemplates });
+  const remoteTemplateStamp = templateSyncStamp(val);
+  const remoteHasTemplates = val.templates.length > 0;
+  const localHasTemplates = localTemplates.length > 0;
+  let changed = false;
+  let pushLocalTemplates = false;
+
+  if (remoteTs > localTs) {
+    settings = { ...settings, ...val };
+    if (localTemplateStamp > remoteTemplateStamp && localHasTemplates) {
+      settings.templates = localTemplates;
+      settings._templatesSavedAt = localTemplateStamp;
+      pushLocalTemplates = true;
+    } else {
+      settings.templates = val.templates;
+    }
+    changed = true;
+  } else if (remoteTemplateStamp > localTemplateStamp) {
+    settings.templates = val.templates;
+    settings._templatesSavedAt = remoteTemplateStamp;
+    changed = true;
+  } else if (remoteHasTemplates && !localHasTemplates) {
+    settings.templates = val.templates;
+    settings._templatesSavedAt = remoteTemplateStamp || Number(val._savedAt || 0) || Date.now();
+    changed = true;
+  } else if (localTemplateStamp > remoteTemplateStamp) {
+    pushLocalTemplates = true;
+  }
+
+  if (changed) {
+    keepRemoteCopy('ta3-settings', JSON.stringify(settings));
+    if (val.timezone) keepRemoteCopy('ta3-tz', val.timezone);
+  }
+  if (pushLocalTemplates) syncSettings();
+  return changed;
+}
+
