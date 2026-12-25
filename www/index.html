@@ -8892,11 +8892,12 @@ function timerRunsForPlanItem(itemId) {
 }
 /** The plan item of the running ordinary timer, or null. A list asks once, not once per row (TASK-115). */
 function runningPlanItemId() {
-  const waited = waitedEndFrame();
-  if (!waited && (focusModeOn || awayActive || breakActive)) return null;
-  if (!waited && running) return currentTaskPlanItemId || null;
+  let view = null; try { view = ordinaryProvisionalState(); } catch {} // read once; an unreadable record is reported by the status line
+  const over = view && !view.conflict && (view.ended || view.behind); // as waitedEndFrame()
+  if (!over && (focusModeOn || awayActive || breakActive)) return null;
+  if (!over && running) return currentTaskPlanItemId || null;
   // Offline, a Start is provisional until it syncs; it still runs and must stop too.
-  try { const frame = ordinaryProvisionalState()?.frame; return (frame?.running && frame.currentTaskPlanItemId) || null; } catch { return null; }
+  return (view?.frame?.running && view.frame.currentTaskPlanItemId) || null;
 }
 async function stopTimerForCompletedPlanItem(itemId) {
   if (!timerRunsForPlanItem(itemId)) return true;
