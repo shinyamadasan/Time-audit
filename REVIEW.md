@@ -4426,3 +4426,69 @@ Computer 100 % busy during all runs, so only direction and rough size count. Bui
 tests/household-my-day.spec.js (needs the Meal Prep emulators), a real phone, the Android app, other browsers, real accounts, the live database, exact speed on a calm computer.
 
 Gate: `approved`, held for the owner, because it touches accounting reads and plan sync. Nothing was merged or deployed.
+
+## TASK-116, My Day in the morning — CHANGES REQUIRED, one must-fix (2026-12-25, head 18c5fa9, base fae0a7f / live 50cf576)
+
+Independent review by Claude (not the builder), with rendered UI QA. Made-up data and emulators only. No app code changed.
+
+The record is right and nothing is lost or shown to another account. The screen matches the approved picture. One message covers another in the exact morning flow this task is for.
+
+### Must-fix
+1. **After a tick, "Added to today · <name>" cannot be read.** `planning-continuity.css:205` (`.pc-completion-toast`, z-index 1200, bottom 84px) stands on the place of `.toast` (`style.css:523`, z-index 999).
+   This change moved the completion message out of the closed tools (`noticeHost()`, `planning-continuity-ui.js:94`), so the two now meet on My Day.
+   - Online: tick one of yesterday's tasks, then add a task (or press "Add to today") within 8 seconds. "Completion saved · Undo" lies over the middle of the new message.
+   - Offline: "Still checking completion" stays until the server answers, also after a reopen. It covers every short message on My Day for that whole time, not only this one.
+   - Measured at 390 px: short message 713 to 768, completion message 714 to 760. Pictures: r-390-added.png, r-320-added.png, offline-tick-then-add.png.
+   - It breaks the acceptance point "After Add: 'Added to today' with the task's name".
+   - Fix: the two messages never share a place, at 320 to 1280 px and with 200% text. Test: tick, add at once, read the whole message; the same offline. TASK-120 has a third message at the bottom (see Trial merges).
+
+### Should-fix
+1. **My Day goes blank for 3 seconds on every return while the plans are not loaded.** `household-my-day.css:63`: the 3 seconds start again each time the tab is shown. Store that never answers, Week and back, twice: 3,043 and 3,012 ms.
+   Log past time and Quick capture are gone meanwhile; on live they are there at once. Hold back once per start.
+2. **Four safeguards work but no test guards them.** Each was removed in a copy and all 27 new cases still passed:
+   - the 3-second reveal (without it My Day stays hidden for good). `tests/my-day-morning.spec.js:403` sets the class by hand, so the test does not prove the reveal. Hold back `calendarPlanAuthority` instead, as probe H1 does.
+   - clearing the open form on an account change, `planning-continuity-ui.js` `render()`. Without it the text account A typed shows for account B (probe H2).
+   - a running timer that stays visible while the cards are held back (Hard Rule 8).
+   - a priority whose time runs past midnight, in `refreshUnfinished()` of `daily-command-center.js`.
+3. **A form left open over midnight refuses the add.** `planning-continuity-ui.js:1321` keeps the old day. The heading says "Add a task for today", the day is folded away, and the answer is "Past My Days are history. Reschedule unfinished work from Unfinished instead."
+   The text is kept, but pressing Add again is refused again. Opened from here, it should follow today. The older form has the same rule, but shows its date.
+4. **Offline, a ticked row grows and the rows below move 37 px** (886 to 923 at 390 px), under the finger that ticks the next one. Only the saved case was fixed.
+
+### Nits
+- Escape does not close the add form (as on live). Cancel and ✕ do, and focus returns to the button.
+- With 200% text at 320 x 640 the Add button is below the bottom bar until you scroll. The acceptance point is for normal text.
+- At 1280 px "Brain Dump" stands alone on a second row of the toolbar.
+
+### Checked and good
+- Rendered at 320, 360, 390, 768 and 1280 px, and at 320 and 390 px with 200% text: no control under 44 px, no text under 12 px, contrast at least 4.5:1, nothing cut, no sideways scroll in the new parts. Phone sizes by touch, wide sizes by mouse.
+- Keyboard: order is add, then per row tick, name, "Add to today", menu. Adding, ticking and Undo work by keyboard.
+- Add is 2 taps plus typing. The whole form is above the bar at 320, 360 and 390 px. Typed text and the caret survive a redraw every 60 ms.
+- Hold-back: nothing is hidden for good and no wrong "0" shows. With a database that is silent on reopen, the cards and the running timer were there in the first sample. Completion server silent: all tasks are shown.
+- Account A to B, back, and signed out: no text of A was seen in any frame after the switch.
+- Dates: 23:58 to 00:03, before and after noon, Los Angeles and Auckland time, and a work day that starts at 18:00 (02:00, 18:30, New Year). The card always used the app's own previous day.
+- Record: the same tick in the card and in Unfinished on live 50cf576 gave equal records, streak and percentages at 08:00 and 13:00 (random ids and their hash left out). Double tap and two devices at once: one record, one operation. Card and Unfinished follow each other, also for Undo.
+- Work per plan redraw against live: 18 JSON reads and 11,808 bytes in both; small storage lookups 1,036 against 996; changed page parts 84 against 96. No extra full read.
+- Layout shift while loading, live to here: phone 0.23-0.52 to 0.23; 1280 px 0.11-0.28 to 0.10-0.11.
+- Reachability: every tool is where it was or nearer. The partner card is unchanged.
+
+### Tests
+- npm test: 116 commands, 3,186 tests, 3,185 passed, 0 failed, 1 skipped (run in three groups).
+- my-day-morning, daily-command-center, planning-continuity (2 files), unfinished-ux: 124 cases, 121 passed. The 3 failures are on the known list.
+- partner-plan (2), my-day (5), planning-numbers, task-completion, focus-my-day-controls, calendar-day-extended: 199 cases, 198 passed. One ran out of its 30 seconds on a full computer; alone it passes 3 of 3.
+- household-my-day with the Meal Prep emulators: 21 of 21. A first run stopped in its 30-second preparation, on a full computer.
+- The three adapted cases are not weaker: they check the same tasks in the new card. No case was removed.
+- 16 own mutants: 9 caught, 7 not. Four are should-fix 2. One changes nothing, and two are second lines of defence.
+- Web and bundle pins recomputed and equal. www/ is identical. One token, the shipped one is retired. Lint clean. The count 1,529 was not recounted by itself; hosted CI 51774047283 checks it (result taken from CI.txt).
+
+### Trial merges (git merge-tree only)
+- 1a4d2bf (privacy) and dc6e98b (full storage), the same for both: conflicts in ci.yml, CHANGELOG, TEST_REPORT, index.html, its www/ copy and personal-day-boundary-web-runtime.test.js. In index.html only the release token.
+  Token, counts and pins must be made new. The retired tokens of both sides must be kept.
+- With the conflicts taken from this side, the 27 cases of my-day-morning pass on both merged trees. The specs of the other branches were not run there.
+- Logic, privacy: none found. Its new sentence points to the closed tools "below", which is still true.
+- Logic, full storage: its lasting message also stands at the bottom, and it moves only `.toast` away. The completion message can meet it: solve it with the must-fix. On a full device the plans can stay "loading", so should-fix 1 shows more often there. Both read from the code, not run.
+
+### Not verified
+A real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server, exact speed on a calm computer.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261225-task116-review/ (pictures, probes.spec.js, logs/).
+Gate once the must-fix is in: `approved`, held for the owner. Nothing was merged or deployed.

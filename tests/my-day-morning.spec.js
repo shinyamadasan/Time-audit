@@ -128,7 +128,7 @@ const YESTERDAYS = [
 const OLD = [task('o1', 'Return the library books'), task('o2', 'Renew the lease')];
 const THREE = [task('t1', 'Write the report', { kind: 'priority' }), task('t2', 'Pay the rent', { kind: 'priority' }), task('t3', 'Python practice', { kind: 'priority' })];
 
-async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAYS, older = OLD, remembered = false, ready = true } = {}) {
+async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAYS, older = OLD, remembered = false, ready = true, held = false } = {}) {
   const day = items => ({ items, createdAt: at(OLDER, '08:00'), updatedAt: at(OLDER, '08:00'), updatedBy: 'device-original', timezone: TZ });
   const room = { calendarPlanAuthority: { 'ca1-task116': { schemaVersion: 1, id: 'ca1-task116', activationDate: '2026-09-01', activatedAtMs: at('2026-09-01', '00:00'), timezone: TZ, deviceId: 'device-original' } },
     calendarPlans: { ...(older.length ? { [`cal1:${OLDER}`]: day(older) } : {}), ...(yesterday.length ? { [`cal1:${YESTERDAY}`]: day(yesterday) } : {}), ...(today.length ? { [`cal1:${TODAY}`]: day(today) } : {}) } };
@@ -147,8 +147,10 @@ async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAY
     localStorage.setItem('ta3-entries:uid_account-a', '[]'); localStorage.setItem('ta3-plans:uid_account-a', '{}');
     localStorage.setItem('ta3-reviews', '{}'); localStorage.setItem('ta3-focus-redemptions', '[]');
   }, { now: at(TODAY, time), TZ, seed, remembered });
+  if (held) await page.addInitScript(() => { window.__delayCalendarAuthority = true; }); // the plans never arrive
   const service = await backend(page);
   await page.goto(appUrl);
+  if (held) { await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_account-a' && !!globalThis.HouseholdMyDay); return service; }
   await page.waitForFunction(() => globalThis.getChronaSenseRoomCode?.() === 'uid_account-a' && !!globalThis.PlanAuthority?.current() && !!globalThis.TaskCompletions);
   await expect(page.locator('#household-mine')).toBeVisible();
   if (ready && yesterday.length) await expect.poll(() => page.evaluate(() => PlanAuthority.rawStaleUnfinished().items.every(entry => TaskCompletions.view(entry)?.fresh))).toBe(true);
@@ -255,6 +257,67 @@ test('add: without internet the task is on this device at once', async ({ page }
   expect(await todayTasks(page)).toEqual(['Offline task']);
 });
 
+test('add: a form left open over midnight says so, keeps the text and adds to the new day', async ({ page }) => {
+  await openApp(page, { time: '23:58' });
+  const NEXT = '2026-09-28', plan = id => page.evaluate(id => PlanAuthority.items(PlanAuthority.targetById(id)).map(i => i.task), id);
+  await addButton(page).click(); await page.keyboard.type('Typed at 23:58');
+  // The clock passes midnight and nothing has redrawn the page yet: the press says it, the next one adds.
+  await page.evaluate(now => __setNow(now), at(NEXT, '00:03'));
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(form(page).getByRole('alert')).toHaveText('A new day has started. This task will be added to today, Mon, Sep 28.');
+  await expect(form(page).getByLabel('What do you want to do?')).toHaveValue('Typed at 23:58');
+  await expect(form(page).locator('[name=date]')).toHaveValue(NEXT);
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#toast')).toContainText('Added to today · Typed at 23:58');
+  expect([await plan(`cal1:${TODAY}`), await plan(`cal1:${NEXT}`)]).toEqual([[], ['Typed at 23:58']]);
+  // A redraw after midnight says it by itself; one press is enough then.
+  await page.evaluate(() => PlanningContinuityUI.addForToday()); await page.keyboard.type('Second');
+  await page.evaluate(now => { __setNow(now); refreshAuthoritativePlanSurfaces(); }, at('2026-09-29', '00:01'));
+  await expect(form(page).getByRole('alert')).toContainText('today, Tue, Sep 29');
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#toast')).toContainText('Added to today · Second');
+  expect(await plan('cal1:2026-09-29')).toEqual(['Second']);
+  // A date the owner chose is not changed in silence: once it is over, the form says so.
+  await page.evaluate(() => PlanningContinuityUI.addForToday()); await page.keyboard.type('Third');
+  await form(page).getByText('Day, time and details').click(); await form(page).locator('[name=date]').fill('2026-09-30');
+  await page.evaluate(now => { __setNow(now); refreshAuthoritativePlanSurfaces(); }, at('2026-10-01', '08:00'));
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(form(page).getByRole('alert')).toHaveText('Past My Days are history. The date is now today: press Add again, or choose another day.');
+  await expect(form(page).getByLabel('What do you want to do?')).toHaveValue('Third');
+  await form(page).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.locator('#toast')).toContainText('Added to today · Third');
+  expect([await plan('cal1:2026-09-30'), await plan('cal1:2026-10-01')]).toEqual([[], ['Third']]);
+});
+
+test('add: Escape closes the form while it is empty and keeps typed text', async ({ page }) => {
+  await openApp(page);
+  await addButton(page).click(); await expect(form(page).getByLabel('What do you want to do?')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(form(page)).toHaveCount(0); await expect(addButton(page)).toBeFocused();
+  await addButton(page).click(); await page.keyboard.type('Draft'); await page.keyboard.press('Escape');
+  await expect(form(page).getByLabel('What do you want to do?')).toHaveValue('Draft');
+});
+
+test('add: what one account typed is never shown to another', async ({ page }) => {
+  await openApp(page);
+  await addButton(page).click(); await page.keyboard.type('Secret of A');
+  await page.evaluate(() => __fbTest.signInAs('account-b'));
+  await expect.poll(() => page.evaluate(() => globalThis.getChronaSenseRoomCode?.())).toBe('uid_account-b');
+  await expect(card(page)).toBeHidden(); // drawn for B
+  await expect(form(page)).toHaveCount(0);
+  expect(await page.evaluate(() => [...document.querySelectorAll('input,textarea')].filter(e => e.value.includes('Secret')).length)).toBe(0);
+});
+
+test('yesterday: a priority whose time runs past midnight stays in the tools until it is over, then it is in the card', async ({ page }) => {
+  await openApp(page, { time: '01:00', yesterday: [task('n1', 'Night work', { kind: 'priority', when: '23:00', whenTz: TZ, durationMinutes: 240 }), YESTERDAYS[2]] });
+  const carry = page.locator('#unfinished-carry');
+  await expect(tick(page, 'Buy groceries')).toBeVisible(); await expect(tick(page, 'Night work')).toHaveCount(0);
+  expect(await carry.evaluate(e => [e.hidden, e.textContent.includes('Night work')])).toEqual([false, true]);
+  await page.evaluate(now => { __setNow(now); refreshAuthoritativePlanSurfaces(); }, at(TODAY, '04:00'));
+  await expect(tick(page, 'Night work')).toBeVisible();
+  expect(await carry.evaluate(e => e.hidden)).toBe(true);
+});
+
 test('yesterday: every unticked task has one tap, the count is that of the full list, the rest is one tap away', async ({ page }) => {
   await openApp(page);
   await expect(card(page).getByRole('heading', { name: 'Not ticked on Saturday' })).toBeVisible();
@@ -304,6 +367,30 @@ for (const width of [320, 390]) test(`yesterday: a tick moves no other row, also
   expect(await last()).toBe(before);
 });
 
+for (const [width, scale] of [[320, 1], [390, 1], [320, 2], [390, 2]]) test(`yesterday: a tick without internet moves no other row, at ${width}px${scale > 1 ? ', 200% text' : ''}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  const service = await openApp(page, { yesterday: [...YESTERDAYS.slice(0, 5), task('y8', 'Ask the landlord about the leaking kitchen tap and the broken window lock in the back room'), ...YESTERDAYS.slice(5)] });
+  if (scale > 1) await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+  const last = () => tick(page, 'Water the plants').evaluate(e => Math.round(e.getBoundingClientRect().top - e.closest('#household-yesterday').querySelector('.pc-row').getBoundingClientRect().top));
+  const before = await last();
+  // online first: the saved row, also with large text
+  await tick(page, 'Fold the laundry').click(); await expect(card(page).getByRole('button', { name: 'Undo completion: Fold the laundry' })).toBeEnabled();
+  expect(await last()).toBe(before);
+  service.mode('offline');
+  for (const [i, id] of ['y1', 'y3', 'y8'].entries()) {
+    await card(page).locator(`[data-pc-stale="${id}"]`).getByRole('checkbox').click();
+    await expect(card(page).getByRole('button', { name: /Check again/ })).toHaveCount(i + 1);
+    expect(await last()).toBe(before);
+  }
+  await card(page).getByRole('button', { name: 'Undo completion: Fold the laundry' }).click();
+  await expect(card(page).getByRole('button', { name: 'Check status: Fold the laundry' })).toBeEnabled();
+  expect(await last()).toBe(before);
+  service.mode('normal');
+  await card(page).getByRole('button', { name: /^Buy groceries\s+Check again/ }).click();
+  await expect(card(page).getByRole('button', { name: 'Undo completion: Buy groceries' })).toBeEnabled();
+  expect(await last()).toBe(before);
+});
+
 test('yesterday: one task reads "1 task", none leaves no card, and there is no "0" before the data is there', async ({ page }) => {
   await openApp(page, { yesterday: [task('y3', 'Buy groceries')], older: [OLD[0]], today: [THREE[0]] });
   await expect(card(page).locator('.pc-yesterday-count')).toHaveText('1 task left');
@@ -318,11 +405,11 @@ test('yesterday: one task reads "1 task", none leaves no card, and there is no "
 test('yesterday: without internet the tick says so, nothing is lost, and it can be checked again', async ({ page }) => {
   const service = await openApp(page); service.mode('offline');
   await tick(page, 'Call Mama').click();
-  await expect(card(page)).toContainText('Still checking');
+  await expect(card(page)).toContainText('Check again');
   await expect(page.locator('.pc-completion-toast')).toContainText('Still checking');
   expect(await stale(page, YESTERDAY)).toContain('Call Mama');
   service.mode('normal');
-  await card(page).getByRole('button', { name: /Still checking/ }).click();
+  await card(page).getByRole('button', { name: /Check again/ }).click();
   await expect(card(page).getByRole('button', { name: 'Undo completion: Call Mama' })).toBeEnabled();
   expect(Object.keys(await records(page))).toHaveLength(1);
 });
@@ -391,7 +478,7 @@ test('a past day opens with its timeline, without a dead button, and today gets 
   await expect(timeline).toBeVisible();
 });
 
-test('loading: the cards appear in their place, none jumps when the plan arrives; without an answer they show after 3 seconds', async ({ page }) => {
+test('loading: the cards appear in their place, none jumps when the plan arrives', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     window.__shifts = [];
@@ -400,12 +487,77 @@ test('loading: the cards appear in their place, none jumps when the plan arrives
   await openApp(page, { today: THREE });
   await expect(tick(page, 'Call Mama')).toBeVisible();
   expect(await page.evaluate(() => __shifts.reduce((sum, value) => sum + value, 0))).toBeLessThan(0.02);
-  await page.evaluate(() => { const root = document.getElementById('household-dashboard'); root.classList.add('is-loading'); }); // as when the server never answers
+});
+
+/** Milliseconds until the cards can be seen (6000 = not at all). */
+const untilCards = (page, back = false) => page.evaluate(async back => {
+  if (back) { showView('week'); await new Promise(r => setTimeout(r, 200)); showView('today'); }
+  const from = performance.now(), bar = document.querySelector('.household-toolbar');
+  while (!bar.checkVisibility({ checkVisibilityCSS: true }) && performance.now() - from < 6000) await new Promise(r => setTimeout(r, 30));
+  return Math.round(performance.now() - from);
+}, back);
+
+test('loading: plans that never arrive hold the cards back once, 3 seconds at most, and never show a wrong "0"', async ({ page }) => {
+  await openApp(page, { today: THREE, held: true });
+  await expect(page.locator('#household-dashboard')).toHaveClass(/is-loading/);
   await expect(page.locator('.household-toolbar')).toBeHidden();
-  await expect(page.locator('.household-toolbar')).toBeVisible({ timeout: 4500 });
+  expect(await untilCards(page)).toBeLessThan(4500);
+  expect(await page.locator('#household-dashboard').innerText()).not.toMatch(/\b0\b|All ticked|Nothing planned/i);
+  for (let i = 0; i < 2; i++) expect(await untilCards(page, true)).toBeLessThan(500); // Week and back
   // Focus hides the page behind it; cards that showed themselves after 3 seconds stay hidden behind it as well.
   await page.locator('#desktop-layout').evaluate(e => { e.style.visibility = 'hidden'; });
   await expect(page.locator('.household-toolbar')).toBeHidden();
+  await page.locator('#desktop-layout').evaluate(e => { e.style.visibility = ''; });
+  await page.evaluate(() => __fbTest.deliverAuthority());
+  await expect(tick(page, 'Call Mama')).toBeVisible();
+});
+
+test('loading: a running timer is seen and can be stopped while the cards are held back (Hard Rule 8)', async ({ page }) => {
+  await page.addInitScript(() => { const real = window.setTimeout; window.setTimeout = (fn, ms, ...rest) => (ms === 3000 ? 0 : real(fn, ms, ...rest)); }); // the hold does not end during this test
+  await openApp(page, { today: THREE, held: true });
+  await page.evaluate(async () => { await _startTimer('Writing'); HouseholdMyDay.refresh(); });
+  await expect(page.locator('#household-dashboard')).toHaveClass(/is-loading/);
+  await expect(page.locator('.household-toolbar')).toBeHidden();
+  await expect(page.locator('#household-timer')).toContainText('Writing');
+  await expect(page.locator('#household-timer').getByRole('button').first()).toBeVisible();
+});
+
+/** Every part of the message can be read: inside the screen, not cut, and no other message or bar over it. */
+const covered = (page, selector) => page.evaluate(selector => {
+  const e = document.querySelector(selector), r = e.getBoundingClientRect(), out = [];
+  if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) out.push(['outside', r.left, r.top, r.right, r.bottom]);
+  if (e.scrollWidth > e.clientWidth + 1) out.push(['cut', e.scrollWidth, e.clientWidth]);
+  for (const other of document.querySelectorAll('#toast.show, .pc-completion-toast, #time-ack-status, .nav')) {
+    if (other === e || other.contains(e) || !other.checkVisibility()) continue;
+    const b = other.getBoundingClientRect();
+    if (b.width && b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top) out.push(['meets', other.id || other.className, [r.top, r.bottom], [b.top, b.bottom]]);
+  }
+  return out;
+}, selector);
+
+for (const [width, scale] of [[320, 1], [390, 1], [1280, 1], [320, 2], [390, 2], [1280, 2]]) for (const online of [true, false]) test(`messages: the short one can be read while the completion message shows, ${online ? 'online' : 'offline'}, at ${width}px${scale > 1 ? ', 200% text' : ''}`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  const service = await openApp(page);
+  if (scale > 1) await page.addStyleTag({ content: 'html{font-size:200%!important}' });
+  if (!online) service.mode('offline');
+  await tick(page, 'Call Mama').click();
+  const lasting = page.locator('.pc-completion-toast');
+  await expect(lasting).toContainText(online ? 'Completion saved' : 'Still checking');
+  await addButton(page).click(); await page.keyboard.type('Buy printer paper and two blue pens for the shop'); await page.keyboard.press('Enter');
+  await expect(page.locator('#toast')).toHaveClass(/show/); await expect(page.locator('#toast')).toHaveCSS('opacity', '1');
+  await expect(page.locator('#toast')).toHaveText('Added to today · Buy printer paper and two blue pens for the shop');
+  await expect(lasting).toBeVisible();
+  expect(await covered(page, '#toast')).toEqual([]);
+  expect(await covered(page, '.pc-completion-toast')).toEqual([]);
+  await page.evaluate(() => showToast('Any other short message on My Day', 4000)); await expect(page.locator('#toast')).toHaveCSS('opacity', '1');
+  expect(await covered(page, '#toast')).toEqual([]);
+  // With a third one, the lasting notice at the bottom, all are readable together.
+  await page.evaluate(() => { globalThis.renderTimeAckStatus = () => {}; const line = document.getElementById('time-ack-status'); line.hidden = false; line.textContent = 'Saving your time. It is on this device and is sent again by itself.'; });
+  for (const selector of ['#toast', '.pc-completion-toast', '#time-ack-status']) expect(await covered(page, selector)).toEqual([]);
+  // The completion message belongs to My Day, as before.
+  await page.evaluate(() => showView('week')); await expect(lasting).toBeHidden();
+  expect(await page.evaluate(() => { const box = document.getElementById('toast').getBoundingClientRect(); return box.top > innerHeight / 2; })).toBe(true);
+  await page.evaluate(() => showView('today')); await expect(lasting).toBeVisible();
 });
 
 test('loading: when the app opens again the cards show as soon as the account and its plan are there, not after the 3 seconds', async ({ page }) => {

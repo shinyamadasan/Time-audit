@@ -90,13 +90,11 @@ function staleSection() {
 // ── TASK-116: parts of these surfaces that stand near the top of My Day (household-my-day.js makes the empty hosts) ──
 const cardSection = () => document.getElementById('household-yesterday');
 const addHost = () => document.getElementById('household-add-form');
-/** The completion message lives outside the closed tools, so it is seen wherever the tick was made. */
+/** The completion message stands with the other lasting messages (#status-dock), so none covers another; the short one goes to the top meanwhile (planning-continuity.css). */
 function noticeHost() {
   let host = document.getElementById('pc-completion-notice');
-  if (!host && document.getElementById('view-today')) {
-    host = document.createElement('div'); host.id = 'pc-completion-notice';
-    document.getElementById('view-today').append(host);
-  }
+  const dock = document.getElementById('status-dock');
+  if (!host && dock) { host = document.createElement('div'); host.id = 'pc-completion-notice'; dock.append(host); }
   return host;
 }
 const wired = new WeakSet();
@@ -142,9 +140,9 @@ function paintRows(host, html, owner) {
   if (last?.html === html && host.dataset.pcOwner === owner && (host.childElementCount || !html)) return;
   const active = host.contains(document.activeElement) && host.dataset.pcOwner === owner ? { ...document.activeElement.dataset } : null;
   // A ticked row keeps the height of the open one, so the next tick is still under the finger.
-  const heights = new Map([...host.querySelectorAll('.pc-row')].map(row => [row.dataset.pcStale || row.dataset.pcCompleted, row.offsetHeight]));
+  const heights = new Map([...host.querySelectorAll('.pc-row')].map(row => [row.dataset.pcStale || row.dataset.pcCompleted, row.getBoundingClientRect().height]));
   host.innerHTML = html; host.dataset.pcOwner = owner; painted.set(host, { html });
-  if (heights.size) for (const row of host.querySelectorAll('.pc-completed-row, .pc-row[aria-busy]')) row.style.minHeight = `${heights.get(row.dataset.pcStale || row.dataset.pcCompleted) || 0}px`;
+  if (heights.size) for (const row of host.querySelectorAll('.pc-completed-row, .pc-row[aria-busy], .pc-checking-row')) row.style.minHeight = `${heights.get(row.dataset.pcStale || row.dataset.pcCompleted) || 0}px`;
   if (!active) return;
   const controls = [...host.querySelectorAll('[data-pc-action]')].filter(el => !el.disabled);
   const row = controls.filter(el => el.dataset.id === active.id && el.dataset.day === active.day);
@@ -343,6 +341,16 @@ function taskFormHtml() {
   </form>`;
 }
 
+/** An add form left open until the next day follows today, and says so before anything is saved. True when the day has just changed. */
+function followToday() {
+  const form = state.itemForm, today = authority()?.current();
+  if (!form?.followsToday || !today || form.anchorDayId === today.id) return false;
+  const wasOpen = !!form.anchorDayId;
+  form.anchorDayId = today.id;
+  if (!wasOpen || form.dateTouched) return false; // a date the owner chose stays
+  state.formError = `A new day has started. This task will be added to today, ${formatCalendarDate(taskDateHint(today))}.`;
+  return true;
+}
 /** Task-form failures re-render from canonical item/anchor state, so the
  *  scheduling mode must reset with the visible date hint. Keeping
  *  dateTouched=true here would make the hint act like an explicit reschedule. */
@@ -364,6 +372,7 @@ function submitTaskForm(form) {
   const layer = authority();
   const context = appContext();
   if (!layer || !context) { refuseTaskForm('Your plan is still loading.'); return; }
+  if (followToday()) return; // the screen did not say it yet: the next press adds
   const data = new FormData(form);
   const title = String(data.get('title') || '').trim();
   const date = String(data.get('date') || '');
@@ -419,7 +428,12 @@ function submitTaskForm(form) {
     globalThis.refreshAuthoritativePlanSurfaces?.();
     if (added && typeof globalThis.showToast === 'function') globalThis.showToast(`Added to ${addedDayWord(resolved.target)} · ${title}`);
     if (inCard) focusAddButton();
-  } catch (err) { try { activity?.undo(); } catch { /* the unused session stays; it is never shown on an item */ } refuseTaskForm(err.message); }
+  } catch (err) {
+    try { activity?.undo(); } catch { /* the unused session stays; it is never shown on an item */ }
+    if (editing.item || !/^Past My Days/.test(err.message)) { refuseTaskForm(err.message); return; }
+    Object.assign(state.itemForm, { anchorDayId: layer.current()?.id, dateTouched: false, followsToday: true });
+    state.formError = 'Past My Days are history. The date is now today: press Add again, or choose another day.';
+  }
 }
 
 function readForm(form) {
@@ -590,11 +604,13 @@ function completionRowHtml(entry, { fact = null, button = '' } = {}) {
   const data = `data-id="${escape(item.id)}" data-day="${escape(sourceDayId)}"`;
   const planned = completionPlannedDate(entry);
   const date = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${planned}T12:00:00Z`));
-  return `<div class="pc-row pc-stale-row pc-completion-row" data-pc-stale="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
+  // In the card the line under the name says it, in words that fit one line, and is the button: a line more would move the rows below.
+  const checking = fact !== null && pending && !busy;
+  return `<div class="pc-row pc-stale-row pc-completion-row${checking ? ' pc-checking-row' : ''}" data-pc-stale="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
     <label class="pc-complete-target"><input type="checkbox" data-pc-action="complete-today" ${data} aria-label="Complete today: ${escape(item.task)}"${busy || pending || conflict ? ' disabled' : ''}></label>
-    <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="reveal-stale-title" ${data} aria-expanded="false"><span class="pc-complete-task">${escape(item.task)}</span>
-    <span class="pc-complete-date">${fact === null ? `Planned ${escape(date)}${busy ? ' · Saving…' : ''}` : busy ? 'Saving…' : fact}</span></button>
-    ${pending && !busy ? `<button type="button" class="pc-completion-retry" data-pc-action="retry-completion" ${data}>Still checking · Retry</button>` : ''}
+    <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="${checking ? 'retry-completion' : 'reveal-stale-title'}" ${data}${checking ? '' : ' aria-expanded="false"'}><span class="pc-complete-task">${escape(item.task)}</span>
+    <span class="pc-complete-date">${checking ? 'Check again' : fact === null ? `Planned ${escape(date)}${busy ? ' · Saving…' : ''}` : busy ? 'Saving…' : fact}</span></button>
+    ${pending && !busy && !checking ? `<button type="button" class="pc-completion-retry" data-pc-action="retry-completion" ${data}>Still checking · Retry</button>` : ''}
     ${conflict ? '<span class="pc-completion-warning">Changed or ambiguous · refresh before resolving</span>' : ''}</div>${button ? `<span class="pc-row-end">${button}` : ''}
     <button type="button" class="pc-complete-more" data-pc-action="completion-menu" ${data} aria-haspopup="menu" aria-expanded="false" aria-label="More actions: ${escape(item.task)}">···</button>${button ? '</span>' : ''}
   </div>`;
@@ -816,7 +832,7 @@ function completedEntries(raw) {
   // Newest resolution first, by the server's own assertion instant.
   return out.sort((a, b) => (b.receipt.recordedAt || 0) - (a.receipt.recordedAt || 0));
 }
-function completedRowHtml({ entry, receipt }) {
+function completedRowHtml({ entry, receipt, inCard = false }) {
   const { item, sourceDayId } = entry;
   const data = `data-id="${escape(item.id)}" data-day="${escape(sourceDayId)}"`;
   const busy = completions()?.busy(entry) || undoInFlight.has(`${sourceDayId}\u0000${item.id}`);
@@ -829,8 +845,8 @@ function completedRowHtml({ entry, receipt }) {
   return `<div class="pc-row pc-completed-row" data-pc-completed="${escape(item.id)}" data-pc-day="${escape(sourceDayId)}"${busy ? ' aria-busy="true"' : ''}>
     <span class="pc-completed-mark" aria-hidden="true">✓</span>
     <div class="pc-complete-copy"><button type="button" class="pc-complete-title" data-pc-action="reveal-stale-title" ${data} aria-expanded="false"><span class="pc-complete-task">${escape(item.task)}</span>
-    <span class="pc-complete-date">${busy ? 'Saving…' : checking && !pending ? 'Checking…' : `Completed ${escape(when)}${pending ? ' · Still checking…' : ''}`}</span></button></div>
-    <button type="button" class="pc-completed-undo" data-pc-action="undo-completed" ${data}${busy || (checking && !pending) ? ' disabled' : ''} aria-label="${pending && !busy ? 'Check status' : 'Undo completion'}: ${escape(item.task)}">${pending && !busy ? 'Check status' : 'Undo'}</button>
+    <span class="pc-complete-date">${busy ? 'Saving…' : checking && !pending || inCard && pending ? 'Checking…' : `${inCard ? 'Done' : 'Completed'} ${escape(when)}${pending ? ' · Still checking…' : ''}`}</span></button></div>
+    <button type="button" class="pc-completed-undo" data-pc-action="undo-completed" ${data}${busy || (checking && !pending) ? ' disabled' : ''} aria-label="${pending && !busy ? 'Check status' : 'Undo completion'}: ${escape(item.task)}">${pending && !busy ? inCard ? 'Check' : 'Check status' : 'Undo'}</button>
   </div>`;
 }
 function completedHtml(raw) {
@@ -872,7 +888,7 @@ function yesterdayHtml(stale, raw, feedback) {
   const carry = new Map((globalThis.DailyCommandCenter?.unfinishedFromYesterday() || { rows: [] }).rows?.map(row => [row.item.id, row.id]));
   const rows = all.map(entry => {
     const { item } = entry;
-    if (!openIds.has(item.id)) return kept(entry) ? completedRowHtml({ entry, receipt: completions().settled(entry.target, item) }) : '';
+    if (!openIds.has(item.id)) return kept(entry) ? completedRowHtml({ entry, receipt: completions().settled(entry.target, item), inCard: true }) : '';
     yesterday.seen.add(item.id);
     const id = carry.get(item.id);
     return completionRowHtml(entry, { fact: entry.kind === 'task' ? '' : 'Top priority', // the heading already names the day
@@ -1033,6 +1049,13 @@ function showAddForm() {
   form?.querySelector('input')?.focus({ preventScroll: true });
   form?.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
+/** Escape closes the add form while nothing is typed in it; typed text is not thrown away by one key. */
+function closeEmptyForm(event) {
+  const fields = event.currentTarget.querySelector('form')?.elements;
+  if (event.key !== 'Escape' || event.isComposing || !fields?.title || fields.title.value.trim() || fields.description?.value.trim()) return;
+  event.preventDefault(); event.stopPropagation();
+  state.itemForm = null; state.formError = ''; render(); focusAddButton();
+}
 function focusAddButton() {
   const button = document.getElementById('household-add-button');
   button?.focus({ preventScroll: true });
@@ -1129,6 +1152,7 @@ export function render() {
   globalThis.TaskCompletions?.ensure(raw.items);
   const stale = layer.staleUnfinished(nowMs);
   const inCard = state.itemForm?.host === 'today' && !!addHost();
+  followToday();
   let html = '', editor = '';
   try {
     const notice = state.notice
@@ -1149,6 +1173,7 @@ export function render() {
   paint(root, html);
   if (addHost()) {
     paint(wire(addHost()), inCard ? editor : '');
+    addHost().onkeydown = closeEmptyForm;
     const button = document.getElementById('household-add-button');
     if (button) button.hidden = inCard;
   }
@@ -1193,7 +1218,7 @@ function onClick(event) {
   switch (action) {
     case 'open-item-form': {
       const current = authority()?.current();
-      state.itemForm = { type: 'task', anchorDayId: current?.id, dateTouched: false };
+      state.itemForm = { type: 'task', anchorDayId: current?.id, followsToday: true, dateTouched: false };
       state.formOpen = false; state.formError = ''; render(); break;
     }
     case 'add-commitment': state.itemForm = { type: 'commitment', ...(state.itemForm?.host ? { host: state.itemForm.host } : {}) }; state.formOpen = true; state.formError = ''; state.formPending = null; render(); break;
@@ -1221,6 +1246,7 @@ function onClick(event) {
       if (input) input.value = control.dataset.date;
       if (state.itemForm?.type === 'task') {
         state.itemForm.anchorDayId = control.dataset.day;
+        state.itemForm.followsToday = control.dataset.day === authority()?.current()?.id;
         state.itemForm.dateTouched = false;
       }
       break;
@@ -1318,7 +1344,7 @@ if (typeof window !== 'undefined') {
     },
     /** TASK-116: the same form, opened in the My priorities card instead of inside the closed tools. */
     addForToday() {
-      state.itemForm = { type: 'task', host: 'today', anchorDayId: authority()?.current()?.id, dateTouched: false };
+      state.itemForm = { type: 'task', host: 'today', anchorDayId: authority()?.current()?.id, followsToday: true, dateTouched: false };
       state.formOpen = false; state.formError = ''; state.formPending = null;
       render(); showAddForm();
     },

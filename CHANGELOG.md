@@ -8300,3 +8300,25 @@ unchanged: stored formats, completion and plan rules, numbers, sync, rules, Func
 known limits: if all of yesterday's tasks were ticked earlier, the card can show for a moment after a reload, until the server has answered. A name of three lines or more can move the
   rows below it by a few pixels when it is ticked.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-116, review fixes · 2026-12-25 · My Day in the morning (built by Claude)
+base: 18c5fa9. Answers the review in REVIEW.md (f742445). Place, look and wording only.
+  - Must-fix: the completion message ("Completion saved", "Still checking completion") now stands in `#status-dock`, under the other lasting notices. While it shows, the short message goes to the top of the
+    screen, as in Focus. So no message covers another. It is still shown on My Day only, and follows the reader's text size.
+  - The cards are held back once for each start of the app, 3 s at most, by a timer in household-my-day.js (it was a CSS animation that started again on every return to My Day).
+  - An add form left open until the next day follows today: "A new day has started. This task will be added to today, <date>." If the screen could not say it before Add was pressed, that press only says
+    it and the next one adds. A date the owner chose stays; once it is past, the form says so and goes to today. The typed text is kept. The older "+ Add" form does the same.
+  - A tick without internet no longer moves the rows below. In the card the line under the name becomes "Check again" and is the button; a finished row says "Done <date>". The menu and Undo are equally wide, so
+    a name wraps the same before and after a tick, also at 200 % text and for names of three lines or more (this ends the second known limit of the first entry).
+  - Nits: Escape closes the add form while nothing is typed; with typed text it stays open, so one key never throws text away. On a PC the four tools stand on one row.
+not taken: at 200 % text on 320 x 640 the Add button is under the bottom bar until you scroll.
+for the later merge with TASK-120 (task-120-full-storage, dc6e98b), keep all of these:
+  1. `#pc-completion-notice` inside `#status-dock`, after the three existing lines (planning-continuity-ui.js `noticeHost()`).
+  2. Both rules that send `.toast` to the top: `body:has(#time-ack-status.is-room…)` in style.css and `body:has(#view-today.active):has(#status-dock .pc-completion-toast)` in planning-continuity.css.
+  3. TASK-120's dock rules (60vh, touches for scrolling). This branch also sets 60vh while the completion message shows; the two agree.
+  Checked here with TASK-120's CSS and a made-up room message: all three are readable together at 390 and 1280 px. At 320 x 640 with 200 % text they need 32 px more than the dock has, so the dock scrolls there.
+  Run "messages: …" in tests/my-day-morning.spec.js again after the merge, with the real room message.
+release token: unchanged (20261225-task116 never shipped).
+files: planning-continuity-ui.js, planning-continuity.css, household-my-day.js, household-my-day.css, www/ copies, tests/my-day-morning.spec.js, ci.yml (count, pins), REVIEW.md (the reviewer's section, unchanged),
+  CODEMAP.md, SMOKETEST.md, TASKS.md.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
