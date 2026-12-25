@@ -399,6 +399,9 @@ test('loading: the cards appear in their place, none jumps when the plan arrives
   await page.evaluate(() => { const root = document.getElementById('household-dashboard'); root.classList.add('is-loading'); }); // as when the server never answers
   await expect(page.locator('.household-toolbar')).toBeHidden();
   await expect(page.locator('.household-toolbar')).toBeVisible({ timeout: 4500 });
+  // Focus hides the page behind it; cards that showed themselves after 3 seconds stay hidden behind it as well.
+  await page.locator('#desktop-layout').evaluate(e => { e.style.visibility = 'hidden'; });
+  await expect(page.locator('.household-toolbar')).toBeHidden();
 });
 
 test('every tool is still reachable, with no more taps than before', async ({ page }) => {

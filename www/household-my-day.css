@@ -61,7 +61,7 @@
 .household-column .household-toolbar .btn{border-color:var(--border2)}
 /* Held back while the account and its plans are still loading (nothing to press or jump yet), for 3 s at most. */
 :is(html[data-signin-state="restoring"] #household-dashboard,#household-dashboard.is-loading)>:not(#household-planning,#household-timer){visibility:hidden;animation:household-reveal 0s 3s forwards}
-@keyframes household-reveal{to{visibility:visible}}
+@keyframes household-reveal{to{visibility:inherit}} /* never "visible": Focus hides the page behind it */
 .household-next:has(>.household-next-empty){border-left:0;padding:0;margin:0}
 .household-next>.household-next-empty{margin:0;font:.9375rem/1.5 var(--ui);color:var(--text)}
 .household-add{margin-top:8px}
