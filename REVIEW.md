@@ -4751,3 +4751,73 @@ A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, 
 - If the phone is full and time is also logged on the PC, the phone's sessions come back later as "Kept for review", each to be added with "Log this time". That is so today without a connection, but a full phone stays that way for longer.
 
 Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-11, 120-12 and the test of 120-10. The next recheck can be short: these three, the full-storage files, npm test and pins. Not merged, not deployed.
+
+## TASK-120 round 4, with TASK-116 — CHANGES REQUIRED (2026-12-25, head f4779a46, diff 50b6ae1..f4779a46, live 6ae42cb)
+
+Independent reviewer, did not build it. No app code changed. Synthetic data and emulators only. Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task120-recheck4/` (probes, logs, pictures, two suggested fixes).
+
+The builder's points 1 to 5 hold in what I ran, and 48 random mixed histories came out right to the minute. Two things stop the release: a phone that can lock itself for good, and a way back that loses time. Both have a small fix that I tried in a copy.
+
+### Must-fix
+- **120-13. A full phone can lock itself for good when another device ends the same session** (index.html:4897 `throw Error('Missing provisional source')`; the error is kept at 5040, and then nothing is taken or sent).
+  Repro: phone, session running, storage full. Stop it (or end Away or a break), Start "Next". On the PC, end the same session and log something. On the phone, Stop "Next". Then make room.
+  The phone says "Stored time on this device could not be confirmed. Its original data is retained; logging is paused." It stays so after Check now, after reloads and with all storage free. No Start works any more. "Next" is not on the server, and the list offers no "Log this time" for it.
+  Seen in 14 of 14 runs with the phone's Stop after the PC's work (a plain Stop, Away and a break). With the Stop before it: Away and a break lock too, a plain Stop does not.
+  Live, the same clicks and the same free space: everything is sent, nothing locks. 50b6ae1 locks as well; round 3 did not find it.
+  Cause: an automatic refresh waits between that Start and that Stop. It is applied when the Start is already kept for review and the Stop is not yet. The drawing then looks for the Start, does not find it and throws.
+  The line itself is old. Live can reach it too, but only offline, with a reload or refresh between Start and Stop (reproduced on 6ae42cb). On a full device it is now the normal course.
+  Fix: one line before 4896, "if what it follows is kept for review, stop here" (`suggested-lockout-fix.diff`). With it 6 of 6 runs stay open and offer the time that is on no server. It also freed 8 of 8 phones that were already locked. I did not run the other suites on it. Test it with the refresh in between, full and offline.
+- **120-14. There is no safe way back yet.** See "Going back" below. Needed before the release: a way-back build, tested and ready, and #79 limit 15 corrected.
+
+### Going back to live 6ae42cb
+**Plain rollback is not safe.** Reproduced with data written by f4779a46 (13 histories that had something waiting, and 2 with nothing waiting).
+- *What happens:* online, live sends the end (or the log by hand). It then refuses the press after it (`ordinary-predecessor-unproven`) and keeps that and all that follows.
+- *What the person sees:* "Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation." Check now changes nothing. Every Start answers "Changing time waits for your retained accounting operation". In some cases the card shows a session that cannot be stopped.
+- *Is time lost?* What was pressed before is kept and arrives, with the right times, when this version is back (all cases). **What the person does while live is back is recorded nowhere.**
+- *Who is hit:* any device, also with plenty of storage. It is enough to have ended Away, a break or Focus, or logged by hand, offline or on a full device, and then pressed Start or Stop before that was sent. Seen offline and full for Away, a break, Focus with its own rounds and a log by hand, offline for Focus, full for a switch out of Away.
+- *Who is not hit:* a device with nothing waiting, with only Starts and Stops waiting, or with an end and nothing after it.
+- *Cause:* live index.html:4650 accepts only a Start or Stop as what a press follows. This version keeps presses behind an end. A phone locked by 120-13 stays locked on live too.
+- *The safe way back:* not 6ae42cb, but 6ae42cb with a small forward fix in index.html (about 25 lines, `suggested-way-back.diff`): `prepareOrdinaryAccounting` as in this version, with `accountingLeftBehind` and the two lists of names, and the line of 120-13. Tried on the same data: nothing blocked, all times right, new sessions recorded, locked phones freed. It also frees a device that plain live had already stopped. It needs its own release token, the `www/` copy, pins and a test run.
+- *Why must-fix:* a rollback is done in a hurry, for everybody at once, and it would stop logging without a word about lost time.
+- The builder's rollback test uses 50cf576, not live (tests/full-storage-support.js `PREVIOUS`), only offline data, and does not press anything on the old version. Change all three.
+
+### Should-fix
+- **"Keep server version" on an end with presses behind it.** Offline, after Away or Focus was ended and the next task logged, the line offers it. After "Confirm keep server" the device takes nothing any more, also online and after a reload (`captured-time-needs-resolution`), and the next task stays behind it. Live blocks the same way for Focus, but could not have later presses behind it. Do not offer the button while something waits behind that end. Nothing is deleted.
+
+### Nits
+1. Offline, the line says "saving and editing wait for confirmation" while Start and Stop work. Live says the same behind a waiting Start.
+2. At 200% text the notes "… has ended" and "… has already ended" stay small; the refusals grow.
+3. With two accounts on one browser, the second one reads "Everything you logged here is sent" while time of the first still waits there. True for that account, but not a reason to clear the browser.
+
+### The builder's points
+1. **120-11: fixed.** Begins only with room for the end; a waiting end counts at once; a second press changes nothing; the next task starts, also after a reload. Refused on an ordinary device: never seen.
+2. **120-12: fixed** (nit 3).
+3. **120-10: fixed.** staged-effects "failed Focus fact": 40 of 40, both accounts, with and without the refresh first. The app was at fault, the test was not weakened.
+4. **Merge with TASK-116:** both sides kept. my-day-morning 53 of 53, full-storage-morning all passed.
+5. **Later faults:** fixed; their tests pass. The change of the refresh is sound for what it touches; 120-13 is another place where a refresh gets in between.
+
+### Other checks
+- **Random histories:** 48 of 48. Each 16 steps of Start, Stop, switch, Away, break, Focus, reload, page closed right after a press, full at four amounts of room, offline and back. The server had exactly what the screen had shown, nothing doubled, nothing left waiting. The first 8 used a wrong Focus length and a wrong rule for Stop in a break in my own model (2 differences, explained, both right in the app).
+- **Another account on the same full browser:** neither sees or sends the other's time; both right at the end.
+- **Two devices, offline:** right, the same as live. A Start still running when the other device overtook it has no "Log this time"; live does the same.
+- **Changed tests:** none weakened. The new expectations describe the fault of 120-11 as fixed; learning-my-day-focus only got the existing helper for lost answers; the three unit tests got names for their benches.
+- **Pins** worked out again: equal. `www/` identical. Token new, no old token left in index.html. Known-failures list unchanged.
+- **Messages** at 320 and 390 px, 200% text: whole, no sideways scrolling. A short note can lie over the lasting message for some seconds.
+
+### Tests I ran
+- npm test: 3,229 tests, 3,228 passed, 1 skipped. Lint 0 errors.
+- full-storage, -history, -message, -screens, -morning: 73 of 73. full-storage-ends: 55 of 55 (in two overlapping parts). my-day-morning: 53 of 53.
+- Some of my own probe runs show "failed": a helper of mine called a function that live does not have. The cases were run again, except "Keep server version" on live for a break.
+
+### Only read, or not verified
+- Hosted CI 51842134667, 16 of 16: read in the builder's record, not run again. The accounting and wider suites were not run here.
+- The two suggested fixes were tried only with the histories above.
+- Focus taken over by another device while its end waits here: my probe did not complete the take-over.
+- A real phone, the Android app (a way back there needs its own build), Safari, Firefox, a screen reader, real accounts, the live database.
+
+### For the owner, before release
+- Do not go back to today's version after this release. Use the prepared way-back build.
+- Today's live version can also lock a phone: offline, Stop, Start, reload, Stop, while the PC ended the same session. The line of 120-13 fixes that too, so it is worth releasing soon.
+- As before: a full phone keeps saving, but the app offers no way to make room yet (TASK-055 B2). If time was logged on the PC meanwhile, the phone's sessions come back as "Kept for review".
+
+Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-13 and 120-14. The next recheck can be short: those two, the full-storage files, npm test and pins. Not merged, not deployed.
