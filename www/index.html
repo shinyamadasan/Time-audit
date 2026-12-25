@@ -6558,14 +6558,19 @@ function draftPing(draft, at, quiet) {
   draft.blockStartTime = at;
 }
 
-// TASK-120: with no room for one more command, or offline, the check-in still sounds, once per interval, but is not recorded: waiting,
-// it would keep the person's Stop from being taken. A ping logs nothing; the session keeps its start, so the next Stop logs all of it. Asked again at most every 30 seconds.
+// TASK-120: with no room for one more command the check-in still sounds, once per interval, but is not recorded: waiting, it would keep the
+// person's Stop from being taken. A ping logs nothing; the session keeps its start, so the next Stop logs all of it. Asked again at most every
+// 30 seconds. The same offline after "it was accidental" (answerRecovery): that session's check-in is often due at once. Kept across a reload.
 let _pingWithoutRoom = null;
+const RESUMED_OFFLINE_KEY = 'ta3-resumed-offline', resumedOfflineMark = () => `${roomCode}:${taskStartTime}`;
+function resumedOffline() {
+  if (_timeAckOnline?.room === roomCode && _timeAckOnline.online) return false;
+  try { return sessionStorage.getItem(RESUMED_OFFLINE_KEY) === resumedOfflineMark(); } catch { return false; }
+}
 function accountingPingFits(dueAt, quiet) {
   const now = Date.now(), session = `${roomCode}:${dueAt}`, last = _pingWithoutRoom;
   if (last?.session === session && now >= last.at && now - last.at < 30_000) return false;
-  const offline = _timeAckOnline?.room === roomCode && !_timeAckOnline.online;
-  if (!offline && accountingHasRoom()) { _pingWithoutRoom = null; return true; }
+  if (accountingHasRoom() && !resumedOffline()) { _pingWithoutRoom = null; return true; }
   const round = Math.floor(Math.max(0, now - dueAt) / Math.max(60_000, totalSecs * 1000));
   if (!quiet && !(last?.session === session && last.round >= round)) playAlert(2, 400);
   _pingWithoutRoom = { session, round, at: now };
@@ -7105,7 +7110,10 @@ async function answerRecovery(intentional) {
   const closeQuestion = () => { if (window._timerRecoveryState === recovery) invalidateTimerRecovery(); };
   if (!accountingHasRoom() || !(_timeAckOnline?.room === roomCode && _timeAckOnline.online)) {
     // "It was accidental" records nothing. Kept, it would only wait and keep the person's Stop from being taken.
-    if (!intentional) { closeQuestion(); _startHeartbeat(); updateRing(); showToast(`Timer resumed · ${task}`); return true; }
+    if (!intentional) {
+      try { sessionStorage.setItem(RESUMED_OFFLINE_KEY, resumedOfflineMark()); } catch { /* a check-in may then wait, as before */ }
+      closeQuestion(); _startHeartbeat(); updateRing(); showToast(`Timer resumed · ${task}`); return true;
+    }
     // "I closed it" is a Stop at the time of closing. Kept as one, the next Start and Stop can follow it.
     if (ordinaryCaptureAllowed()) return captureOrdinaryTimer('stop', null, null, recovery);
   }
