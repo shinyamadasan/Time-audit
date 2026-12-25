@@ -4404,7 +4404,7 @@ function accountingFullText({ stored, page, blocked }) {
   const waits = blocked ? 'New changes are not possible until there is room. ' : '';
   const saved = `${stored}${page ? ' more' : ''} change${stored === 1 ? ' is' : 's are'} saved here but not sent yet. ${waits}Don't clear your browser data.`;
   return 'Storage on this device is full. ' + (page ? pageHeldAccountingText(page) + ' ' + (stored ? saved : waits)
-    : stored ? saved : (accountingAllSent() ? 'Everything you logged here is sent. ' : ACCOUNTING_KEPT_HERE) + 'Time from your other devices may be missing.');
+    : stored ? saved : accountingSentText() + 'Time from your other devices may be missing.');
 }
 /** Whether everything logged on this device is on the server: nothing waits, is held in the page, or is kept here for the person to decide. */
 function accountingAllSent() {
@@ -4415,7 +4415,16 @@ function accountingAllSent() {
         .some(operation => operation.input.name !== 'hydrate-accounting' && operation.phase !== 'provisional-observation');
   } catch { return false; }
 }
-const ACCOUNTING_KEPT_HERE = 'Some of your time was not saved to your account and is kept here for you to review. ';
+/** The first sentence of the notices of a full device: what became of the time logged here. Empty when neither can be said for certain. */
+function accountingSentText() {
+  if (accountingAllSent()) return 'Everything you logged here is sent. ';
+  try {
+    const kept = accountingReviewItems();
+    if (kept.some(item => item.loggable)) return 'Some of your time was not saved to your account and is kept here for you to review. ';
+    if (kept.some(item => item.held)) return 'A change is kept here for you to review. ';
+  } catch { /* an unreadable record is reported by the status line */ }
+  return '';
+}
 /** Little room is left even without the spare copy of the time log, which the app gives back by itself (looked at once a minute). */
 function accountingRoomLow() {
   if (Date.now() - _roomLow.at >= 60_000 || Date.now() < _roomLow.at) {
@@ -6055,7 +6064,7 @@ function renderTimeAckStatus(override = null) {
     el.hidden = false; el.dataset.phase = `room-${notice}`; el.classList.add('is-room');
     const text = document.createElement('span'), ok = document.createElement('button');
     text.textContent = notice === 'low' ? `Storage on this device is almost full. ${accountingAllSent() ? 'Your time' : 'New time'} is still saved and sent.`
-      : `Storage on this device is full. ${accountingAllSent() ? 'Everything you logged here is sent. ' : ACCOUNTING_KEPT_HERE}New time is saved here, but not sent until there is room.`;
+      : `Storage on this device is full. ${accountingSentText()}New time is saved here, but not sent until there is room.`;
     ok.type = 'button'; ok.className = 'btn sm ghost'; ok.textContent = 'OK'; ok.onclick = () => dismissRoomNotice(notice);
     el.append(text, ok);
     return;

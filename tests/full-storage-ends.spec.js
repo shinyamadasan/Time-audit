@@ -46,8 +46,8 @@ async function back(d) {
 const press = async (page, name) => { await page.getByRole('button', { name }).filter({ visible: true }).first().click(); await settle(page); };
 const nearLine = async (page, over) => {
   await page.evaluate(() => { localStorage.removeItem('ta3-entries:' + roomCode); localStorage.setItem('ta3-accounting-room-v1', '200000'); });
-  await fillTo(page, 200_000 + over);
-  expect(await page.evaluate(() => accountingCoordinator().recordRoom())).toBe(over);
+  // Again if the page wrote a small key of its own in between.
+  await expect(async () => { await fillTo(page, 200_000 + over); expect(await page.evaluate(() => accountingCoordinator().recordRoom())).toBe(over); }).toPass({ timeout: 10_000 });
 };
 const toast = page => page.locator('#toast');
 /** The person's view of what is on: Away, a break, Focus or a session. */
@@ -282,18 +282,22 @@ test('full: a session of another device is stopped here, shown as stopped, and t
   expect(await serverSince(d.world, d.uid)).toEqual([['On the PC', 0, 20], ['Call the bank', 25, 35]]);
 });
 
-test('"Everything you logged here is sent" is not said while something is kept here for review (120-12)', async ({ context, browser }) => {
+for (const kept of [true, false]) test(`"Everything you logged here is sent" is not said while ${kept ? 'time is kept here for review' : 'a copy of time the server already has is listed'} (120-12)`, async ({ context, browser }) => {
   test.setTimeout(150_000);
-  const d = await device(context, 'kept'), { page } = d, line = page.locator('#time-ack-status');
+  const d = await device(context, `kept_${kept}`), { page } = d, line = page.locator('#time-ack-status');
   const notice = async over => { await nearLine(page, over); await page.evaluate(() => { _roomLow = { at: 0, low: false }; renderTimeAckStatus(); }); await expect(line).toContainText(/^Storage on this device is/); };
   await notice(10_000); await expect(line).toContainText('Everything you logged here is sent.'); await notice(60_000); await expect(line).toContainText('Your time is still saved and sent.');
   await page.evaluate(() => { localStorage.removeItem('zz-filler'); localStorage.removeItem('ta3-accounting-room-v1'); });
-  // A session stopped here offline that the other device had stopped first and gone on from: this one is kept for the person to decide.
-  await act(page, () => { _startTimer('On the phone'); }); await advance(page, 20); await cut(d, 'offline'); await advance(page, 40); await act(page, () => { stopAndLog(); });
+  // Both devices stop the same session, this one offline. Stopped earlier on the other one, the rest of this one's time is on no server.
+  await act(page, () => { _startTimer('On the phone'); }); await advance(page, 20); await cut(d, 'offline');
+  const stop = () => act(page, () => { stopAndLog(); });
+  if (!kept) { await advance(page, 40); await stop(); }
   const pc = await second(browser, d); await act(pc.page, () => { stopAndLog(); }); await advance(pc.page, 5); await act(pc.page, () => { _startTimer('On the PC'); }); await advance(pc.page, 5); await act(pc.page, () => { stopAndLog(); }); await pc.close();
+  if (kept) { await advance(page, 40); await stop(); }
   await advance(page, 30); d.how = 'online'; d.who.offline = false; await reload(d); await checkNow(page);
-  expect(await waiting(page)).toMatchObject({ page: [] }); expect(await page.evaluate(() => accountingReviewItems().length)).toBeGreaterThan(0);
-  await notice(10_000); await expect(line).toContainText('kept here for you to review. New time is saved here, but not sent until there is room.'); await expect(line).not.toContainText('Everything');
+  expect(await waiting(page)).toMatchObject({ page: [] }); expect(await page.evaluate(() => accountingReviewItems().map(item => item.loggable))).toEqual([kept]);
+  await notice(10_000); await expect(line).toContainText(kept ? 'full. Some of your time was not saved to your account and is kept here for you to review. New time is saved here, but not sent until there is room.'
+    : 'full. New time is saved here, but not sent until there is room.'); await expect(line).not.toContainText('Everything');
   await notice(60_000); await expect(line).toContainText('almost full. New time is still saved and sent.'); await expect(line).not.toContainText('Your time');
   expect(await page.evaluate(() => accountingFullText({ stored: 0, page: 0, blocked: false }))).not.toContain('Everything');
 });
@@ -323,6 +327,10 @@ for (const name of Object.keys(STATES)) test(`going back to the released version
   const kept = (await waiting(page)).stored.length;
   lab.build = PREVIOUS; await lab.open(page, d.who, { ready: false }); await settle(page); // still offline: it only reads what waits
   expect((await waiting(page)).stored).toHaveLength(kept);
+  // Online it sends the end, but cannot tell what the next press follows: it keeps that and what comes after it.
+  d.who.offline = d.who.alone = false; await lab.open(page, d.who, { ready: false }); await settle(page);
+  await expect.poll(async () => (await waiting(page)).stored.length, { timeout: 15_000 }).toBe(kept - 1);
+  expect((await serverSince(d.world, d.uid)).at(-1)).toEqual([state.logged, 10, 20]);
   lab.build = null; await advance(page, 30); await back(d);
   const next = state.left === 'running' ? 30 : 25;
   expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 10], [state.logged, 10, 20], ...(state.left === 'running' ? [['Work', 20, 25]] : []), ['Next', next, next + 10]]);
