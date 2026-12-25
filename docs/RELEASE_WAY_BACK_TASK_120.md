@@ -20,5 +20,8 @@ No data has to be changed.
 2. Merge `way-back-task-120`. Check that the web tree is the pinned one (RELEASE_WEB_TREE in ci.yml), then push once, with both commits.
 3. The website is on this build about two minutes later. Close all ChronaSense tabs and open the app again.
 
+These steps were rehearsed with git on December 25, 2026, without touching a branch: they give exactly the pinned files.
+To go forward to the storage release again: revert the merge of step 2 (`git revert -m 1`), then the revert of step 1, and push once.
+
 ## Not tested
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts and the live database.

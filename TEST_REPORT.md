@@ -7088,3 +7088,15 @@ browser, local: my-day-morning, settings-sync and partner-sharing-text 123 of 12
 not run here, only hosted: My Day and learning, week, tabs-look.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r4/
+
+## The way back from TASK-120 · 2026-12-25 (tested by Claude, the builder)
+branch: way-back-task-120. App code last changed in ee2aaae. Later commits change tests, counts, pins and records only. Hosted CI: see CI.txt in the evidence folder.
+tests/full-storage-way-back.spec.js, 23 cases, real presses on this build, on data written by the real code of 979de77 (TASK-120), f4779a4 (its build that locks itself) and live 6ae42cb:
+  an end of Away, a break, Focus, and a log by hand, with a session running behind it, on a full, an offline and an ordinary device: Stop, Start, reload, Stop here, then forward to 979de77, Start and Stop there, and back. All sessions once, exact to the minute, nothing left over.
+  a device that live has already stopped (4), a phone that locked itself (with f4779a4 and with live), Focus left in its break and in its next round, and the Stop button on the screen of My Day (3).
+  the whole file: 22 of 23, the one failure was the preparation of "full: Focus" (the device freed enough room by itself and sent). It now starts further over the line; the four "full" cases then passed 12 of 12.
+npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). The first run found 10 failures: the harness of two files did not know the new functions, and behind that one test found that the row with Stop read the record twice; that was corrected in the app.
+my-day-morning, settings-sync and all partner specs: 165 of 165. Lint 0 errors, www parity.
+release steps: rehearsed with git objects. Reverting the storage release and merging this branch gives exactly the pinned web and bundle trees; two reverts give the storage release again.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. Focus, planning and learning files: hosted run only.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round6/
