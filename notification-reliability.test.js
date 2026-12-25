@@ -145,6 +145,11 @@ test('deferred delivery is invalidated by Stop while registration is pending',as
   assert.equal(w.notifications.length,0);assert.equal(w.timers.size,0);
 });
 
+test('after a Stop that waits on this device no backup check-in is scheduled for the stopped session (TASK-120)',async()=>{
+  const w=await world();w.run('accountingPendingStop=()=>true');await w.hide(true);
+  assert.equal(w.timers.size,0);w.advance(60000);await w.fire();assert.equal(w.notifications.length,0);
+});
+
 test('account detach cancels the cached old-room session after roomCode changes',async()=>{
   const w=await world();await w.hide(true);
   w.run("roomCode='uid_new';running=false;cancelNativePing()");await w.flush();w.advance(60000);await w.fire();

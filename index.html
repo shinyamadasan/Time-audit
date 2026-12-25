@@ -17190,7 +17190,7 @@ function swDeliverPing(dueAt) {
 
 // Schedule a keyed backup; page and worker completion share the same due instant.
 function swSchedulePing() {
-  if (!running || breakActive || timerOwnerDeviceId !== syncedDeviceId) return;
+  if (!running || breakActive || timerOwnerDeviceId !== syncedDeviceId || accountingPendingStop()) return; // a Stop that waits here is a Stop
   const dueAt = timerStartedAt + totalSecs * 1000;
   if (isInQuietHours(dueAt)) return;
   const sessionKey = swPingSessionKey();
