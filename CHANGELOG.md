@@ -8250,7 +8250,8 @@ statuses: as on each side; TASK-112 and TASK-113 are `done`, from main.
 count: 905 mandatory, 1,497 wider (1,489 + 8). Nothing merged to main or deployed.
 
 ## TASK-120 · 2026-12-25 · A full device never loses a press, and a new device loads a large history (built by Claude)
-branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits that can be reverted one by one, last first.
+branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits: 0d69834 (part 1), 18e27bb (part 2), 9403b3a (part 3). Parts 2 and 3 can each be
+  reverted alone; part 1 after both.
 changed:
   - accounting-command.js, storage.js, index.html (part 1): the accounting record leaves the last 200,000 characters of storage to presses. A device already past that
     line keeps half of what it has left. The spare entry cache is removed before anything waits. Check-in pings, live PC time, scheduled blocks and phone usage stand back
