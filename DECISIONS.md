@@ -2215,3 +2215,45 @@ Number 71 belongs to TASK-102.
 **Alternatives rejected.**
 - Copying old records to the right name: a second device on the old version would write the old one again, and red-zone data would be rewritten.
 - Looking under both names only around New Year: more special cases, and last year's records would stay split.
+
+## 82. Settings merge by one rule in both directions; refused names travel as text; in doubt sharing is OFF (TASK-123, December 25, 2026)
+
+(#79 to #81 are used by, or kept free for, TASK-120, 118 and 115.)
+
+**Context.** `settings.activityColors` and `settings.learnedEnergy` have activity names as keys. Firebase refuses `. # $ / [ ]`, control characters and the empty name, and `update()` then throws before it sends
+anything. One name such as "Email / admin" stopped every settings change of that account, without a word ("Email / Slack" is one of the app's own default presets). Turning sharing OFF could stay unsent, and the throw also skipped
+the partner's update. Such devices drifted apart for weeks: each holds changes, with its own save times, that no other device ever saw.
+
+**Decision.**
+1. **Names.** Entries whose name cannot be a key go into one text, `settings/_otherNames` (JSON: map, name, value). All other names stay ordinary keys. So nothing is encoded, nothing can be encoded twice, no two names can collide,
+   and an older version reads what it can use and ignores the text. Also in the text: `__proto__`, half characters, and names over 128 characters (the path limit is 768 bytes). Names in memory and on the device are unchanged.
+2. **One rule for both directions** (`mergeSettings`). A copy that arrives and a copy that is sent are merged the same way, and every send is a transaction on `rooms/<room>/settings`. The server's newest copy therefore counts at the
+   moment of writing, also for a change made offline. The newest save time wins, as before. Colours of all names are kept, the newest copy's first. Day templates go by their own time, as before.
+3. **Sharing has its own rule.** The switch notes its choice with its time (`_partnerShareChoice: {on, at}`). ON holds only if it was certainly chosen after the last OFF. Two copies from before this version that disagree: OFF. An
+   older version changes the value but not the note, so its OFF counts as made at its save time, and its ON has no time and does not beat an OFF.
+4. **A device with ON does not send the list before it has heard the server** (the settings, and everything changed while it was offline). Before, it sent its old choice to the partner at every start.
+5. **A device that was held up shares what only it had, once.** Held up: it has such a name and has not yet shared its settings with this version. Its extra presets, budgets and hidden suggestions are added to the newest copy.
+   Its extra day templates are not, because a deleted block could come back and log time by itself: a message names them, with "Add back". On equal save times it sends what differs, because the old version moved the server's time
+   together with the templates only. `syncTemplates` no longer does that.
+6. **Never silent.** A throw, a refusal and a lost connection all end in `settingsNotSent`: the message "Sync failed, saved locally", again after 30 s (then 1, 2, ... up to 10 minutes) and at every connection. Sync now says "sync retry needed".
+   The partner's update does not wait for any of it, nor for this device's own storage.
+7. **`pushSettings()` is the one call after a change.** It sets a save time later than any seen, keeps it and sends. Budgets, presets, the avatar and the sleep times use it now; before, they waited for another settings change.
+
+**The first start after the update, for devices that drifted apart.** In any order: sharing is OFF if any of them says OFF; reminder times, goals and the like come from the device that changed them last; presets, budgets and hidden
+suggestions of all are kept; the newest day templates hold and the others are named. `settings-sync.test.js` runs 400 random histories of 2 to 4 devices; all end equal, stop writing, and never turn an OFF into ON.
+The Plan-by deadline is not in these settings: each change is its own record (`planByDeadlineRevisions`), was never blocked by a name, and is not touched.
+
+**Known limits.**
+1. For the owner: if one device had sharing ON and another one an older OFF from before this version, it is OFF on both after the update, also when ON was the later wish. The old copies do not say which was later.
+   The switch turns it on again. For the same reason a device still on the old version (an Android app not yet updated) can turn sharing OFF but not ON.
+2. Of two devices that both changed a goal, a time or the tone, the later save wins as a whole, as before.
+3. If the old version had already replaced a device's settings by older ones from the server, those are gone.
+4. A preset or budget that was removed on one held-up device while another still had it comes back once.
+5. Learned waste names and new colours travel with the next settings change, as before.
+6. The day-template message is shown for 30 seconds and not stored.
+
+**Alternatives rejected.**
+- Encoding every key (`%2F`): an old version would show the encoded names as activities and send them back, and names that contain `%` become ambiguous.
+- Not sending colours at all: they depend on the order in which names were first seen, so every device would show other ones.
+- Newest wins for sharing too: a reminder changed later on a device with the old choice would turn sharing ON again.
+- A save time per setting: safer for limit 2, but a larger change than this bug needs.

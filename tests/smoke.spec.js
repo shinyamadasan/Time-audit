@@ -1635,6 +1635,12 @@ test('sync now uploads local recurring templates when remote is empty', async ({
               path === 'templatesSavedAt' ? 0 :
               null
             });
+          },
+          // TASK-123: the settings are written in a transaction on their own node.
+          transaction(change) {
+            const next = change({ _savedAt: 100, _templatesSavedAt: 0, templates: [] });
+            updates.push({ [path]: next });
+            return Promise.resolve({ committed: next !== undefined });
           }
         };
       },
@@ -1657,6 +1663,7 @@ test('sync now uploads local recurring templates when remote is empty', async ({
     'settings/templates': expect.arrayContaining([expect.objectContaining({ activity: 'Scribe shift' })]),
     'settings/_templatesSavedAt': 900
   }));
+  expect(result.updates).toContainEqual({ settings: expect.objectContaining({ _savedAt: 900, templates: [expect.objectContaining({ activity: 'Scribe shift' })] }) });
 });
 
 test('today template rows expose log and off actions without settings clutter', async ({ page }) => {

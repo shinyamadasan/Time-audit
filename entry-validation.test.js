@@ -105,7 +105,8 @@ function harness() {
   const end = storage.indexOf('// ── Goal helpers', begin);
   assert.ok(begin >= 0 && end > begin);
   vm.runInContext(storage.slice(begin, end), context);
-  for (const name of ['accountLocalKey', 'setAccountLocal', 'removeAccountLocal', 'bindAccountLocalState', 'persist', 'resolveEntrySync', 'syncEntries']) {
+  vm.runInContext(storage.slice(storage.indexOf('const NAMED_SETTINGS ='), storage.indexOf('// Differences in these alone')).replace('const ', 'var '), context); // TASK-123
+  for (const name of ['settingsFromWire', 'accountLocalKey', 'setAccountLocal', 'removeAccountLocal', 'bindAccountLocalState', 'persist', 'resolveEntrySync', 'syncEntries']) {
     vm.runInContext(fn(storage, name), context);
   }
   // TASK-066 rework: endBreak runs the real shared clock guard against the fixture's frame.
