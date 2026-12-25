@@ -2225,7 +2225,7 @@ Number 71 belongs to TASK-102.
 - A write that does not grow is never refused. A write that finishes a change the server already has may use up to 30,000 of the room, because planning and sending needed full room before.
 - **A device already past the line when it updates** keeps half of what is left, at least 60,000. What it could send yesterday it can send today. The line is stored in `ta3-accounting-room-v1` while less than 600,000 are free, and decided anew after that. Below 60,000 it only keeps presses. A stored line that cannot be read, or is below 60,000, counts as not decided.
 - Before anything waits, the record is made smaller, one step at a time: the copy of the first download, the spare entry cache (`releaseSpareEntryCache`, only when the confirmed log is proven to hold it), the verified history cut of Decision 47.
-- The app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back while the record has no room. Waiting, it would make the app refuse the person's Stop. Nothing is lost: the running session keeps its start.
+- The app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back while the record has no room. Waiting, it would make the app refuse the person's Stop. Nothing is lost: the running session keeps its start. The check-in ping also stands back offline, for the same reason. Phone usage first tries to send once, because "full" may be over by then.
 - Heartbeats of a waiting Start are reduced to the newest, so a long session cannot use up the room.
 
 **Decision 2: a device with no older local time stores the first download once.**
@@ -2233,7 +2233,7 @@ Number 71 belongs to TASK-102.
 - **A device an earlier version filled or left stuck** gives that copy back when its record is full: waiting in its slot, waiting in the queue, or applied. The complete original is first written to the on-device archive and read back byte for byte. If that fails, nothing changes.
 - **The two existing switches stay off.** `ref-first-hydrate` keeps only a fingerprint of the server's entries. If another device writes one between the download and its use, the fingerprint no longer matches and the first load is refused for good. `strip-first-hydrate` drops the copy without an archive, and also on devices with older local time. The rule above gives the same room without either.
 
-**Decision 3: one lasting message** in the status dock, made from what is stored, so a reload does not hide it. A new device whose first download does not fit has a small record that looks as if it had room; there the last try to send decides (`lastDrainFull`). It counts what the person did; an automatic refresh that waits beside it is held just the same but not counted. The list of waiting changes opens on request. One early notice below 600,000 free characters, which OK puts away for a week. The spare entry cache counts as free there, because the app removes it by itself. "Keep server version" is not offered for a change that only waits for room.
+**Decision 3: one lasting message** in the status dock, made from what is stored, so a reload does not hide it. A new device whose first download does not fit has a small record that looks as if it had room; there the last try to send decides (`lastDrainFull`). It counts what the person did; an automatic refresh that waits beside it is held just the same but not counted. The list of waiting changes opens on request. One early notice below 600,000 free characters, "almost full, still saved and sent", only while there is room to send. At the line, while nothing waits yet, it says instead that new time is saved but not sent until there is room. OK puts each of the two away for a week. The spare entry cache counts as free there, because the app removes it by itself. "Keep server version" is not offered for a change that only waits for room.
 
 **Decision 4 (round 2, Tech Lead decision): on a full device a new action that would block later presses is refused before it is kept.** The app takes a Start or Stop behind a waiting Start or Stop, but behind anything else that waits it takes nothing. On a full device that wait has no end, so one Break cost every later session. Now such an action first frees what a send would free (`makeRoom`). If there is still no room, nothing is kept or changed, and the app says so: "Storage is full, so a break can't be saved. Your session is still running. Start and Stop still work." The rule: refuse only what the person can simply do again later. Never refuse what ends or records time already spent.
 
@@ -2242,18 +2242,24 @@ Number 71 belongs to TASK-102.
 | Start, Stop (also "Resume" and "Stop" after a crash, for a session that itself still waits) | kept; later Start and Stop go on | the same |
 | Break, Away chosen by hand | kept, then blocks all | **refused**; the session runs on |
 | Switch, Start on another task while one runs | kept, then blocks all | **refused**; the session runs on |
-| Focus: start, or from a running session | kept, then blocks all | **refused**; the Focus screen does not open |
+| Focus: start, or from a running session | kept, then blocks all | **refused**; the Focus screen does not open. From a running session it takes two commands (that session's end, then Focus), so the room of both is asked before the first |
 | 25-minute sprint in a running session | kept, then blocks all | **refused**; the interval goes back |
 | Take over a session or Focus from another device | kept, then blocks all | **refused**; it runs on there |
 | Undo | kept, then blocks all | **refused**; the Undo button stays |
-| Edit an entry, "update the others too" | kept, then blocks all | **refused**; the form stays open with the text |
+| Edit an entry, "update the others too" | kept, then blocks all | **refused**; the form stays open with the text. When the edit fits and the others do not, the edit is saved and the words say so |
 | Delete, clear a day or all, rename an activity, repair entries | kept, then blocks all | **refused** |
 | End of Away, a Break or Focus work; leave Focus; end or skip a Focus break | kept, then blocks all | the same: it ends time already spent |
 | Switch, Focus or Away pressed during Away or a Break | kept, then blocks all | the same: it ends that Away or Break too |
 | Stop pressed for a session on another device; Stop of a Break without logging | kept, then blocks all | the same: it ends a session |
 | Log by hand: check-in answer, full form, past block, quick log, same as last, sleep, "Log this time" | kept, then blocks all | the same: it records time already spent |
-| Crash recovery of a session the server has, a finished learning step | kept, then blocks all | the same: it records time already spent |
+| "Timer was running", answer "I closed it", for a session the server has (also offline) | kept, then blocks all; the question stayed open | kept as an ordinary Stop at the time of closing, so Start and Stop go on; the question closes at once |
+| The same question, answer "accidental" (also offline) | kept, then blocks all; the question stayed open | **nothing is kept**, because it records no time; the question closes and the session runs on |
+| A finished learning step | kept, then blocks all | the same: it records time already spent |
 | Check-in ping, automatic log, live PC time, scheduled blocks, phone usage | stands back, found again later | the same |
+
+**What the screens go by (review round 2).** A Stop can wait for days on a full device, and all that time the confirmed session still runs. `shownTimer()` answers what the person did: what a waiting Start or Stop leaves, else the confirmed session. Every screen and every guard for a new Start asks it (My Day card and rows, Start on another task, chips, Mark done, links, the big button, routines, learning). Three things still go by the confirmed `running`: writing a change, taking over a server state, and the gaps of untracked time, which would otherwise offer the waiting session's time to be logged again. A Stop that only the open page holds counts too. If the server says something else (a conflict), the confirmed session counts until the person decides.
+
+**The words.** "Start and Stop still work" is said only while one Start and one Stop still fit (8,400 characters). "Nothing was changed" is not said when an earlier step of the same press did change something.
 
 One that needs more than the 16,000 characters of a normal change (very many entries at once) is measured by its own size: about 1.5 times that, measured with 10, 100 and 400 entries. So a very large delete is refused also where a small one still fits. Before, it existed only in the page and blocked everything.
 
@@ -2264,7 +2270,14 @@ One that needs more than the 16,000 characters of a normal change (very many ent
 - `lastDrainFull` compares the record's generation, not a remembered answer.
 - Tests: `accounting-room.test.js` ("with TASK-115") asks both tabs after every storage write on a full device; `accounting-idle-read.test.js` lets another tab write between the two reads of one question.
 
-**What the previous version sees.** The record's format is unchanged. The light first download is an ordinary one, and the digest form is known since storage-growth A1. It ignores the two new small keys (`ta3-accounting-room-v1`, `ta3-room-notice`). It does not keep the room, so the old loss is possible again there, also in an old tab beside a new one.
+**Why 200,000, and why not less (asked in review round 2).** The room is for presses that wait, and it is the only thing between a full device and lost time.
+- One waiting session takes 7,400 to 7,900 characters. Measured from the line: 27 sessions at 230,000, 11 at 120,000, 8 at 60,000. Eight sessions are one or two days of work.
+- A smaller line gives little. On a long-used device, where old evidence is trimmed, a sent session costs 830 to 1,290 characters, so 140,000 less reserve is 110 to 170 more sent sessions, once. After that the same device has room for 8 presses instead of 27.
+- Sending into the room is not safe as it is. Where nothing can be trimmed yet (fewer than about 50 finished changes, or no IndexedDB) a sent session costs 8,700 to 25,500 characters, more than the 7,900 it frees. A send may also bring in entries of other devices, edits and refreshes, which free nothing.
+- So the line stays. A safe version would let only a waiting Start or Stop be sent into the room, only where the trimmed record is proven to end smaller than before, and hold back refreshes in the same queue. That is a task of its own. TASK-055 step B2 removes the cause.
+- The cost: the device stops sending about 240 short or 155 long entries earlier than the previous version. One already past its line sends nothing more, though the previous version still would for a while. Nothing is lost; it is not on the other devices.
+
+**What the previous version sees.** The record's format is unchanged. The light first download is an ordinary one, and the digest form is known since storage-growth A1. It ignores the new small keys (`ta3-accounting-room-v1`, `ta3-room-notice`, `ta3-room-notice-full`). It does not keep the room, so the old loss is possible again there, also in an old tab beside a new one.
 
 **Known limits.**
 1. This does not raise the limit of a device in use (TASK-055 step B2 does).

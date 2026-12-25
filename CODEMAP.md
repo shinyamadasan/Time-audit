@@ -436,14 +436,19 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
 - `index.html`: `accountingHasRoom(chars)` (before `accountingTransportRefused`) is asked by `scheduledAutoLogReady`, `accountingPingFits` (`doPing`),
   `autoLogBlock` and `syncPhoneUsage`. `lightFirstDownload` and `accountingSourcesEmpty` stand before `hydrateAccounting`.
   The message, after `pageHeldAccountingText`: `accountingFullState`, `accountingFullShown`, `accountingFullText`, `accountingRoomLow`,
-  `roomNoticeWanted`, `dismissRoomNotice`; drawn by `renderTimeAckStatus` with the class `is-room` (style.css).
+  `roomNoticeWanted` ('low', 'full' or null), `dismissRoomNotice(kind)`, `accountingPressesFit`; drawn by `renderTimeAckStatus` with the class `is-room` (style.css).
   The refusal of a new action on a full device, just after: `ACCOUNTING_FULL_WORDS`, `ACCOUNTING_ROOM_REFUSED` (which kinds), `accountingRoomRefusable`,
   `accountingFullRefusalText`, `showAccountingFullRefusal`, `accountingMakesRoom`; asked by `stageAccountingChange`, `enterFocusMode` (focus-mode.js) and `timeAckBlocks`.
   A new kind of user change goes into that list only if the person can simply do it again later (table in DECISIONS #79).
 - `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
-- Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` (when the early notice was put away). Neither is synced.
+- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, running, task, planItemId, pending }`. Every screen and
+  every guard for a new Start asks it, never `running`: `runningPlanItemId`, `todayGuidedAction`, `renderTodayActionStrip`, `toggleTimer`, `openLog`, `openBreakModal`, `isPlanTaskActive`, `getPlanItemStatus`,
+  `getIntelligenceAppContext`, `startOrSwitchTask` (`startPlanItem`, `useChip`, the start link), daily-command-center.js, household-my-day.js (card), learning-ui.js `itemBeingTimed`. `computeGaps` and
+  everything that writes stay with `running`. `waitingStartWords` (before `renderTodayActionStrip`) names a Start that waits.
+  "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
+- Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
 - Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
-  `full-storage-message.spec.js` with `full-storage-support.js` (serves any earlier build from git beside this one).
+  `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line) with `full-storage-support.js` (serves any earlier build from git beside this one).
 
 ## TASK-041 historical orphan-heartbeat recovery - November 24 local only
 
