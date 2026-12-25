@@ -111,7 +111,9 @@ for (const uid of ['alice', 'bob']) {
       return [result, document.getElementById('toast')?.textContent || null, running, timerOwnerDeviceId === syncedDeviceId, timerStateOwnedByCurrentAccount()]; });
     expect(saved[0], JSON.stringify(saved)).toBe(true);
     await expect.poll(async () => (await live(world, uid)).filter(entry => entry.activity === 'Smoke').length, { timeout: 15_000 }).toBe(1);
-    expect(await queued(page)).toEqual([]);
+    // Nothing the person did waits, at once. An automatic refresh may just have been taken in; it settles by itself, without a push.
+    expect((await queued(page)).filter(([name]) => name !== 'hydrate-accounting')).toEqual([]);
+    await expect.poll(() => queued(page), { timeout: 15_000 }).toEqual([]);
   });
 }
 

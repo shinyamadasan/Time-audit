@@ -29,6 +29,14 @@ function proofEndpoint(value) {
     && [String(emulator?.port), url && new URL(url).port].includes(parsed.port);
 }
 
+/** Ends the page's process from outside, at once. 'Page.crash' goes through the crash reporter of the computer, which on a busy Windows
+ *  PC took up to 11 seconds and in 3 of 25 runs more than 90. */
+async function endRenderer(context,page){
+  const root=await context.browser().newBrowserCDPSession(),crashed=page.waitForEvent('crash');
+  const renderers=(await root.send('SystemInfo.getProcessInfo')).processInfo.filter(item=>item.type==='renderer');expect(renderers.length).toBeGreaterThan(0);
+  for(const {id}of renderers)process.kill(id,'SIGKILL');
+  await crashed;await root.detach();
+}
 test.use({ serviceWorkers: 'block' });
 test.beforeAll(async ({}, info) => {
   await info.attach('exact-runtime-manifest', { contentType: 'application/json', body: JSON.stringify(manifest, null, 2) });
@@ -331,7 +339,7 @@ for (const uid of ['alice', 'bob']) {
       else await expect.poll(()=>page.evaluate(()=>window.__killReached)).toBe(point);
       const original=await page.evaluate(()=>{const c=accountingCoordinator(),state=c.snapshot();return [...state.queue,...state.history,...c.captures(roomCode).map(item=>item.captured),...c.failedCaptures(roomCode)].find(op=>op.input.name==='quick-save');});
       expect(original).toBeTruthy();expect(original.at).toBe(T0+10*MIN);
-      const session=await context.newCDPSession(page);const crashed=page.waitForEvent('crash');session.send('Page.crash').catch(()=>{});await crashed;await page.close();
+      await endRenderer(context,page);await page.close();
       const restored=await context.newPage();await open(restored,world,uid);await pinned(restored,world);await restored.evaluate(()=>timeAckUserAction('check'));
       const actual=await remote(world,uid);
       if(point==='before-capture'){
@@ -370,7 +378,7 @@ for (const uid of ['alice', 'bob']) {
       await expect.poll(()=>page.evaluate(()=>window.__nativeKill)).toBe(point);
       const original=await page.evaluate(()=>phoneUsageSources(accountingCoordinator(),roomCode).find(op=>op.input.name==='native-usage'));
       expect(original).toBeTruthy();expect(original.at).toBe(T0+10*MIN);
-      const cdp=await context.newCDPSession(page),crashed=page.waitForEvent('crash');cdp.send('Page.crash').catch(()=>{});await crashed;await page.close();
+      await endRenderer(context,page);await page.close();
       const restored=await context.newPage();await open(restored,world,uid);await pinned(restored,world);
       if(point==='query-await'){
         expect(await restored.evaluate(async({at,MIN})=>{
