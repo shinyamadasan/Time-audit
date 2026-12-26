@@ -334,8 +334,9 @@ env:
   # TASK-127 (4fdbaa8): index.html, timer-command.js, root and www/, token 20261225-offline-checkin (also on timer-command.js). Was web c5033d83..., bundle dbe8e95f... at f4779a4. Rules unchanged.
   # TASK-127 round 2 (1672872) with TASK-120 (a638005): index.html, timer-command.js, root and www/, token 20261225-checkin-privacy. Was web 6b4cf222..., bundle f3ee66af... at d6ce5a0. Rules unchanged.
   # TASK-128 (eee7977): index.html, accounting-command.js, timer-command.js, root and www/, token 20261226-overtaken-start. Was web 5c9c7d8b..., bundle a96b7e3f... at 1672872. Rules unchanged.
-  RELEASE_WEB_TREE: aa8cd352d3a16ed370f82bde4268dfbd28d57bceab01b72382aa491df0dfb96e
-  RELEASE_BUNDLE_TREE: d403e4a8b08549e2791459485a82d459edd847bc0735039acb09261101daf5bf
+  # TASK-128, Log this time in a second tab (b996db8): index.html, root and www/; token unchanged (never shipped). Was web aa8cd352..., bundle d403e4a8... at eee7977. Rules unchanged.
+  RELEASE_WEB_TREE: 6bd0386d16b1000e44d4070a828c1e05dfc708407943d384759a5fb36c0da6b7
+  RELEASE_BUNDLE_TREE: 550b9725edf1d5e4f6ad787098cb4990d323a747418cc0752b6f63019442d330
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
