@@ -1,0 +1,67 @@
+// The way back from TASK-121 with TASK-127 and TASK-120 (docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md). The device has run the release for real: its files are stored
+// and presses made without a network wait on it. This build must delete the stored files, send every press with its own time, take new ones, and let the release come back.
+// A real browser with the real sw.js of both builds; real clicks; no app function is called to act.
+import { test, expect } from '@playwright/test';
+import * as L from './offline-lab.mjs';
+
+const RELEASE = 'e4057bc4682aed22d0fa9fd1f00270b03b849e70'; // the app files of branch release-offline-opening
+const MIN = 60000;
+let lab, d, world, pressed;
+test.use({ serviceWorkers: 'allow' });
+test.describe.configure({ timeout: 300000 });
+test.beforeAll(async () => { lab = await L.startLab(); });
+test.afterAll(() => lab?.stop());
+test.beforeEach(async () => { Object.assign(lab.state, { build: RELEASE, age: 660, change: null, fail: null, fontHangs: false }); lab.gate.set('on'); pressed = []; world = await lab.world({ anna: L.account('anna', 'Anna work') }); d = await L.device(lab, 'anna'); });
+test.afterEach(async () => { await d?.close(); d = null; });
+
+const button = (page, name) => page.getByRole('button', { name }).filter({ visible: true }).first();
+const runs = page => page.evaluate(() => { const view = (typeof ordinaryProvisionalState === 'function' && ordinaryProvisionalState()) || accountingWaitingBefore(); return view ? view.frame.running : running; });
+const now = page => page.evaluate(() => Date.now());
+const start = async (page, task) => { await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(task); const at = await now(page); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => runs(page)).toBe(true); pressed.push([task, at]); };
+const stop = async page => { const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
+const later = async minutes => { const page = await d.context.newPage(); await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: 'x' })); // moves the clock of every page of this device
+  await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); await page.close(); };
+const noted = page => page.waitForFunction(() => Object.keys(localStorage).some(key => key.includes('ta3-heartbeat-ts') && Date.now() - Number(localStorage.getItem(key)) < 20000), null, { timeout: 25000 });
+const waits = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue.map(item => item.action || item.command?.action || item.kind), ...c.captures(roomCode).map(item => item.action)]; });
+const isRelease = page => page.evaluate(() => /20261226-offline-opening/.test(document.querySelector('meta[name="pdb-release"]').content));
+const names = page => page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('chrona-app-files-')));
+
+/** The device ran the release: files stored; offline a check-in came due, then Stop and the next Start. Session B runs and the app is closed. */
+async function ranTheRelease() {
+  const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); expect(await isRelease(page)).toBe(true); expect(await L.stored(page)).toBe(true);
+  await start(page, 'Session A'); await L.settle(page); await d.net('offline'); await later(31); await noted(page); await L.sleep(2500);
+  await stop(page); await later(4); await start(page, 'Session B'); await L.settle(page, true); await L.sleep(1500); expect((await waits(page)).length).toBeGreaterThan(1); await page.close();
+}
+/** Everything has arrived, each session once, and with the time of the press. */
+async function arrived(page) {
+  await L.settle(page); expect(await page.evaluate(() => [accountingHasPending(), accountingReviewItems().length])).toEqual([false, 0]);
+  const saved = Object.values(await world.read(`rooms/${L.room('anna')}/entries`)).filter(entry => /^Session/.test(entry.activity)).sort((a, b) => a.tsStart - b.tsStart), ended = pressed.filter(item => item.length === 3);
+  expect(saved.map(entry => entry.activity)).toEqual(ended.map(item => item[0]));
+  saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(2000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(2000); });
+}
+/** The site has this build now, and the device opens it until its sw.js has taken over. */
+async function goBack() { lab.state.build = null; await d.net('on'); const { page, first } = await L.newWorker(d, null); expect(first.error).toBeNull(); expect(await isRelease(page)).toBe(false); await L.usable(page); return page; }
+
+for (const opened of ['online', 'offline first, from the old files']) test(`presses wait, and the device is opened ${opened}: the stored files go, everything is sent with its own time, and work goes on`, async () => {
+  await ranTheRelease();
+  if (opened !== 'online') { lab.state.build = null; await later(1); const { page, error } = await d.open(); expect(error).toBeNull(); await L.usable(page); expect(await isRelease(page)).toBe(true); // still the release, from the device
+    expect(await runs(page)).toBe(true); await later(6); await stop(page); await later(2); await start(page, 'Session C'); await L.settle(page, true); await L.sleep(1500); await page.close(); }
+  await later(1); const page = await goBack(); await expect.poll(() => names(page)).toEqual([]); await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true);
+  await L.settle(page); await later(3); await stop(page); await L.settle(page); await later(2); await start(page, 'Session D'); await later(5); await stop(page); await arrived(page);
+  expect(d.errors).toEqual([]);
+});
+
+test('presses made with this build wait, and the release comes back: everything is sent, the files are stored again, and the app opens offline', async () => {
+  await ranTheRelease(); await later(1); let page = await goBack(); await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page);
+  await d.net('offline'); await later(3); await stop(page); // My Day shows no Start before this Stop is sent, as in the live version (6ae42cb)
+  await L.settle(page, true); await L.sleep(1500); await page.close();
+  const closed = await d.open({ timeout: 15000 }); expect(closed.error).not.toBeNull(); await closed.page.close(); // as before TASK-121: no network, no app
+  lab.state.build = RELEASE; await d.net('on'); await later(1); ({ page } = await L.newWorker(d, null)); await L.usable(page); expect(await isRelease(page)).toBe(true); await L.settle(page); await later(2); await start(page, 'Session C'); await later(4); await stop(page); await arrived(page);
+  await page.close(); ({ page } = await d.open()); await L.usable(page); expect(await L.stored(page)).toBe(true); await page.close();
+  await d.net('offline'); const again = await d.open(); expect(again.error).toBeNull(); await L.usable(again.page); expect(await isRelease(again.page)).toBe(true); expect(d.errors).toEqual([]);
+});
+
+test('for comparison, with the sw.js of the live version instead of the switched-off one: nothing is lost either, but the stored files stay on the device', async () => {
+  await ranTheRelease(); await later(1); lab.state.build = '52428f6d'; await d.net('on'); const { page, first } = await L.newWorker(d, null); expect(first.error).toBeNull(); await L.usable(page); expect(await isRelease(page)).toBe(false);
+  await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page); await later(3); await stop(page); await arrived(page); expect((await names(page)).length).toBeGreaterThan(0); expect(d.errors).toEqual([]);
+});

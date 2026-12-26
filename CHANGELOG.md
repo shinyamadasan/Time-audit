@@ -8500,3 +8500,9 @@ unchanged: entry, rules and sync format, Functions, Worker, rules, storage.js, s
 
 after the first hosted run (51879380450 on 95ab15f), which failed four cases of accounting-long-timer.spec.js: they describe the old fault, that an answer is refused while a check-in waits. The spec is now as in TASK-127, which adapted them there (a change that still blocks takes the
   place of the check-in, every expectation stays) and added four for the new behaviour. Two lines differ: this build has no `shownTimer()`, and it also keeps a check-in that comes due offline, which can then stand behind the change that blocks (hosted run 51885011712 met that). Count 909. No app change.
+
+## TASK-121 · 2026-12-26 · The way back from the offline opening (built by Claude)
+what: `way-back-task-127` (52428f6) with `sw.js` of `release-offline-opening`, switched off. No other app file differs from way-back-task-127. Token unchanged (sw.js has none).
+the release is a parent of this branch, so going back is one merge. Steps: docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md.
+files: sw.js, www/sw.js, tests/offline-opening-way-back.spec.js, tests/offline-lab.mjs (from the release), personal-day-boundary-web-runtime.test.js (the release's token is retired here), ci.yml (count, pins), docs.
+→ status `review`; held for the owner. Nothing merged or deployed.
