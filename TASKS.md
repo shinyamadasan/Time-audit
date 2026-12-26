@@ -6170,8 +6170,8 @@ test steps:
   - [ ] Rendered check at 320, 390, 1280 px and 200% text, with the bottom bar and with a dialog open
 
 ### TASK-118 - Settings says truthfully what your partner can see
-status: todo
-owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+status: review
+owner: Claude (built by the owner's decision, to save Codex); independent review by the other Claude account, with rendered UI QA
 source: BQ-118 (owner 2026-12-24: "continue improvements with chronasense like polishing ui wise and speed wise."; proposal, the owner has not confirmed its details yet)
 priority: P1 (it is a privacy statement and it is false; smallest of the four, may go first)
 depends-on: TASK-107 and TASK-109 (both on main first)
@@ -6184,19 +6184,22 @@ context (checked in the publishing code and by reading the partner's copy on the
   - Sharing ON adds: the full task list (name, time, done; before noon yesterday's list if today is empty), the planning streak and the planned and done counts.
   - My Day tells the partner "only their top 3 priorities", also wrong.
 design brief: under the tick, a list "What <partner> can see now" that changes with the tick, one plain line each, then what is not shared. No new switch.
+result: branch task-118-true-sharing, built 2026-12-25; see CHANGELOG.md, TEST_REPORT.md and DECISIONS.md #81 (was #80 on its branch). Merged with TASK-123 for release/20261225c-privacy. Gate stays `approved` (privacy, held for the owner).
+  Review 2026-12-25 (REVIEW.md, head e078a52): changes required, 4 must-fix and 2 low points. Round 2 answers all six; status `review` again. The owner decided that OFF will also stop activities, times
+  and priorities: that is TASK-124, after this task and TASK-123, and not part of it.
 acceptance:
-  - [ ] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
-  - [ ] "Not shared" names only things a test proves are absent from the published record.
-  - [ ] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
-  - [ ] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
-  - [ ] What is sent is byte for byte the same as before, for ON and for OFF.
-  - [ ] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
+  - [x] The list for OFF and for ON names everything the partner receives. A test compares it with the published record, field by field, so a new shared field without a line fails the test.
+  - [x] "Not shared" names only things a test proves are absent from the published record.
+  - [x] The tick changes the list at once only when the change was accepted; offline or refused shows the real state. Without a partner the card says what would be shared before the invitation is accepted.
+  - [x] The My Day partner message for a partner with sharing OFF is true and does not suggest that nothing else is shared.
+  - [x] What is sent is byte for byte the same as before, for ON and for OFF.
+  - [x] Text at least 12 px in rem, 4.5:1; the tick row at least 44 px; 320, 360, 390, 1280 px and 200% text without sideways scroll in this card; read correctly by keyboard and screen-reader names.
 constraints:
   - Words only. No change to what is shared, to the default, to rules or to the server.
   - Open question for the owner, not part of this task: should OFF also stop sending activity names and times? That changes behaviour and needs its own decision and task.
   - Gate `approved`: held for the owner's merge (privacy).
 test steps:
-  - [ ] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
+  - [x] Two test people on the emulator with real rules: OFF, ON, OFF again; compare the payload with the list; npm test; partner-view and household specs; pins; hosted CI
 
 ### TASK-119 - Log past time, Edit and End of day are easy to read and tap, also with large text
 status: todo
@@ -6233,7 +6236,7 @@ test steps:
   - [ ] Rendered check at 320, 360, 390, 768, 1280 px and 200% text; SMOKETEST.md items for logging and editing
 
 ### TASK-123 - Settings always reach your other devices and your partner, whatever an activity is called
-status: todo
+status: review
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-123 (bug found while building TASK-118, cause read in the live code by the Tech Lead; bug fixes are allowed in the freeze; held for the owner's merge)
 priority: P1 (privacy: turning sharing OFF can fail to be sent)
@@ -6245,16 +6248,25 @@ context:
   - pushSettings() has no catch and nobody is told. In setPartnerDailyTaskSharing the throw also skips publishSharedAccountability, so the partner keeps the full list until a reload.
   - Measured on d22adf7 (TASK-118 evidence): 6 s after OFF the partner still had the full list; after a reload not, but the stored choice was still ON.
 acceptance:
-  - [ ] With names containing each of . # $ / [ ] and control characters, an empty key, a very long name and names in other scripts, every settings change reaches the database and a second device, with the same names there.
-  - [ ] Sharing OFF: the partner's copy loses the full list at once, also when the settings write fails for any other reason. A write that fails is never silent and is sent again later.
-  - [ ] First sync after the update: devices of one account that drifted apart end in a stated, tested way. A choice of sharing OFF is never turned ON by an old copy; no template, preset or deadline is lost silently.
-  - [ ] Old and new app versions side by side: neither breaks the other, no loop of writes, colours stay the same for the same name.
-  - [ ] Same check for every other write that uses a free text as a key (search all update/set calls); list what was found.
+  - [x] With names containing each of . # $ / [ ] and control characters, an empty key, a very long name and names in other scripts, every settings change reaches the database and a second device, with the same names there.
+  - [x] Sharing OFF: the partner's copy loses the full list at once, also when the settings write fails for any other reason. A write that fails is never silent and is sent again later.
+  - [x] First sync after the update: devices of one account that drifted apart end in a stated, tested way. A choice of sharing OFF is never turned ON by an old copy; no template, preset or deadline is lost silently.
+  - [x] Old and new app versions side by side: neither breaks the other, no loop of writes, colours stay the same for the same name.
+  - [x] Same check for every other write that uses a free text as a key (search all update/set calls); list what was found.
+result (builder, 2026-12-25; the reviewer decides): Decision 82, CHANGELOG.md, TEST_REPORT.md. Two corrections to the context above, from the code:
+  - The Plan-by deadline is not in the settings. It has its own records (planByDeadlineRevisions), was never blocked by a name, and is not touched.
+  - Other free-text key: only the partner code. connectPartner writes pairs/<code> with what was typed; "ABC.12" throws and nothing is shown. Reported, not changed.
+  For the owner: two devices whose copies from before the update disagree about sharing end with sharing OFF, also when ON was the later wish.
+  Merged with TASK-118 for release/20261225c-privacy; round 2 has no independent review yet.
+  Round 2 (2026-12-25, after CHANGES REQUIRED): both must-fix and all should-fix points of REVIEW.md, see CHANGELOG.md and Decision 82. For the owner as well: update every device, the Android app
+  included. A device on the old version can turn sharing ON again after an OFF, until a device with the new version is opened. An ON pressed without a connection may not hold; the app says so.
+  From the TASK-118 review: after an OFF, neither another device nor the server's refresh after a plan change gives the list back (four cases). An OFF made before the update
+  counts from the first start of that device with the new version.
 constraints:
   - No rules or server change, no live data change, no migration job. Entries, timer and the time record are not touched (Hard Rule 9).
   - Gate `approved`: held for the owner's merge (privacy, sync).
 test steps:
-  - [ ] Failing test first on the emulator with real rules: two devices and a partner; npm test; partner, settings, templates and planning-streak specs; pins; hosted CI
+  - [x] Failing test first on the emulator with real rules: two devices and a partner; npm test; partner, settings, templates and planning-streak specs; pins; hosted CI (result: CI.txt in the evidence folder)
 
 ### TASK-124 - Sharing OFF also stops activities, times and priorities
 status: todo
@@ -6328,6 +6340,8 @@ round 2: review c5d6ed8 (CHANGES REQUIRED, core sound), 120-1 to 120-5 done, als
 combined with TASK-115 (live, main 50cf576) on 2026-12-25, one token 20261225-speed-storage; its review's two should-fix points are done here too. For the independent recheck of the whole.
 round 4: review 3d75118 (CHANGES REQUIRED), 120-10, 120-11, 120-12 and nits 2 to 5 done, nit 1 written down (DECISIONS #79, decision 5 and limits 11 to 16). For the independent recheck.
 merge: live main 6ae42cb (TASK-116) merged in as 9e1fa4a on 2026-12-25; the last own commit before it is bc58078. New checks: tests/full-storage-morning.spec.js.
+round 5: review e3e5fd3 and e7ff4d5 (CHANGES REQUIRED), 120-13 and "Keep server version" done here (DECISIONS #79, decision 6, limits 12, 15 and 17); 120-14, the way back, is a build of its own on branch way-back-task-120
+  (docs/RELEASE_TASK_120_STORAGE.md, "How to go back"). Then the privacy release e83c715 merged in. For the independent recheck.
 constraints: red zone (accounting record, never lose time). No entry, rules or sync format change. Nothing on the device is deleted without a verified copy.
   This does not raise the limit of a device in use: that is TASK-055 step B2 (one stored copy), needed on main before mid-February 2027. TASK-055's step B1
   adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.

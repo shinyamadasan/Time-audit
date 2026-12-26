@@ -8334,6 +8334,139 @@ release token: unchanged (never shipped).
 files: planning-continuity-ui.js, www/ copy, tests/my-day-morning.spec.js, tests/task-completion.spec.js (one expectation: the new words and the code in data-reason), ci.yml (count, pins), records.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
 
+## TASK-118 · 2026-12-25 · Settings says truthfully what the partner can see (built by Claude)
+base: d22adf7 (app files as on main 5288b29). Branch task-118-true-sharing. Nothing merged or deployed.
+changed:
+  - index.html, partner card in Settings: the false sentence is gone. Under the tick stands "What <partner> can see now" with one line per thing that is sent (7 with OFF, 10 with ON), then
+    what is not shared. Without a partner, and before an invitation is accepted: "What your partner will see once you are connected".
+  - The list shows what the server has. While a change has not arrived: "Your choice is not online yet. Until then, <partner> sees this list."
+  - The whole card: text in rem and at least 12 px, 4.5:1, buttons and fields at least 44 px, long names wrap (a long name ran under Remove at 320 px).
+  - `setPartnerDailyTaskSharing()`: same steps in the same order. The text is now also redrawn when saving on this device fails; the error is still thrown.
+  - household-my-day.js: the partner's My Day no longer says "only their top 3 priorities"; it says what else can be seen, and where.
+  - partner-view.css: the look of the card.
+found in the code and missing in the task text: the avatar, day template blocks, times with nothing recorded, and whether a priority was started. An account without a name shares the start of
+  its email address as its name; the text then says so.
+not changed: storage.js, the models, rules, server, default.
+files: index.html, household-my-day.js, partner-view.css, www/ copies, tests/partner-sharing-text.spec.js (new), ci.yml (count 1506, pins), CODEMAP.md, DECISIONS.md #81.
+token: 20261225-task118 on household-my-day.js and partner-view.css only. The governed group's files did not change, so it keeps 20261224-tabs-streak.
+
+## TASK-118 round 2 · 2026-12-25 · The sharing card never says less than the partner can read (built by Claude)
+base: e078a52 plus the review (ee508bf). Branch task-118-true-sharing. Nothing merged or deployed. Answers the review in REVIEW.md, points 1 to 6.
+changed, all in the partner card of index.html:
+  - 1 "Nothing is shared until then" stands there only after the server said that there is no partner. Before that (Remove pressed offline, a new device): "Checking. If you have a partner, they may
+    still see your day, your full task list and planning numbers." The rest of the task list is not called "not shared" then.
+  - 2 A remembered "OFF" without a fresh answer, or without a connection, reads as "Checking. ... may also see ...". A remembered "ON" stays.
+  - 3 "Saved. This list is up to date." needs the choice saved online to equal the tick. If not: "Your choice is not saved online yet. Your full list may be shared again." (with the tick on: "... may
+    stop being shared."). While the card is on the screen it follows the own record, the saved choice and the connection. It stops listening when the card is left, at sign-out and at a change of account.
+  - 4 After "Not shared": "A task you log time on, or a Brain Dump note you turn into a task, can show up above."
+  - 5 Shorter: one timeline line and one priority line. 4 lines with OFF (were 7), 7 with ON (were 10). Every published field still has a true line. The reviewer's priority line said "if today's are
+    started or finished"; the record has that for tomorrow's too, so the line covers both days.
+  - 6 The button says "Remove partner".
+not changed: what is sent (byte for byte the same), storage.js, the models, rules, server, default. The cause of the failed save (activity names as database keys) is TASK-123. TASK-124 is not built here.
+files: index.html, www/index.html, tests/partner-sharing-text.spec.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md #81, REVIEW.md (the review, merged).
+
+## TASK-123 · 2026-12-25 · Settings are always sent, whatever an activity is called (built by Claude)
+base: a5236ab. Decision 82 has the rules, the first start after the update, and the limits.
+cause: activity names are keys in two settings maps. Firebase refuses . # $ / [ ] in keys, so one name such as "Email / admin" stopped every settings change of the account, unseen.
+  A default preset, "Email / Slack", has such a name, so ordinary use was enough.
+code:
+  - storage.js: names Firebase refuses travel as one text (settings/_otherNames); all others stay as they were. One merge rule for what arrives and what is sent, inside a transaction.
+    Sharing has its own rule: ON holds only if it was certainly chosen after the last OFF. A send that fails shows "Sync failed, saved locally" and is repeated after 30 s, then less often, up to every
+    10 minutes, and at every connection. Sync now no longer says that all is well when something was not sent.
+  - storage.js, partner: the update does not wait for the settings or for this device's storage. A device with sharing ON sends the list only after it has heard the server.
+    Before, every start sent its old choice, so a device that had missed the OFF gave the list back for a moment.
+  - storage.js, templates: saving a day template no longer moves the server's settings time without sending the settings. Blocks that only a held-up device had are named once, with "Add back".
+  - index.html: budgets, presets, the avatar and the energy of a preset are sent when they are changed. Before, they waited for another settings change. An activity named "__proto__" gets a colour.
+changed tests: smoke.spec.js, "sync now uploads local" and "sync now pulls newer remote recurring templates": their stand-in database got a transaction, and each has one check more.
+  In the second one the server has templates but no settings, so this device's settings are now sent, with the pulled block in them. entry-validation.test.js loads two more functions. Nothing weakened.
+found, not changed: the partner code is also typed text used as a key. "ABC.12" in Connect throws, and nothing is shown. All other keys are made ids, dates, week names or encoded.
+  Plan-by deadline: a failed send is silent, and is repeated at the next connection. It is not part of the settings.
+files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js and settings-sync.test.js (new), fixtures/settings-sync-before-task123.js.txt (new, the old functions word for word),
+  tests/smoke.spec.js, entry-validation.test.js, personal-day-boundary-web-runtime.test.js, package.json, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, TASKS.md.
+from the TASK-118 review (N2, N3, p-server.txt): four more cases, no app change needed. After an OFF, another device changes a task and the server's refresh after a plan change
+  (functions/src/partner-plan-update.js, the real code) runs. The partner does not get the full list again and the saved choice stays OFF, also after a restart and with every device closed.
+main 7cea182 (TASK-122: tests and records) merged in, without conflicts.
+token: 20261225-settings-sync; 20261224-tabs-streak is on the retired list. Rules unchanged. Count: 905 mandatory, 1,512 wider (1,497 + 15).
+
+## TASK-123, round 2 · 2026-12-25 · Fixes after the review (built by Claude, another account than round 1)
+base: e5baa83 (review: CHANGES REQUIRED). Decision 82, points 3 and 5 to 7 and the known limits are rewritten.
+must-fix 1, a press never moves another setting back:
+  - index.html: presets, budgets and the avatar are no longer sent at once. As on main, they go with the device's next settings change.
+  - Sleep times of the set-up window: sent alone, on top of the server's newest copy (`pushSettings(keys)`, `_pressed`). On main they were sent with the old save time and other devices ignored them.
+  - Day templates: a press no longer moves the save time of all settings. In round 1 it did, and a held-up device then sent its whole old copy. Found here, not in the review.
+  - The Settings form and the sharing switch still send the whole copy, as on main (limit 2).
+must-fix 2, the sharing choice has the server's time (`_partnerShareChoice: {on, at, over}`): `.info/serverTimeOffset`, last value kept per device. ON holds only over the OFFs it knew, or when it is
+  more than a minute later. An OFF before the first value is known is later than any ON. A choice made here that does not hold is said, with buttons, until it is answered.
+should-fix 3: tests for the wait for the server, the publish after "live", and the other lines the review's mutants showed.
+should-fix 4: blocks that only the older schedule had stay in the account's storage (`ta3-settings-notice`) until "Add back" or "Dismiss". Three are named, "and N more". No "undefined".
+should-fix 5: after a refusal nothing is sent until the stated time, a new change here or a new connection. A waiting turn of one account no longer holds up the next account.
+should-fix 6: Decision 82, limit 1 corrected; the nits that are not fixed are limits 6 to 8 or below.
+also found and fixed: a settings change and a day template saved in the same moment, while another device had just changed something. Firebase forgot the settings write: it stayed on this device, nothing was
+  sent again and nothing was said. Not on main. Template writes now wait for a settings write under way.
+not changed, older than this task: OFF pressed offline in one of two tabs that is then closed is lost when the other tab saves; a silent loss of connection with a publish under way gives the partner the list back
+  for some 20 to 45 ms; deleting the last day template before the server was heard brings it back; a direct change of account stops with a page error in `startSync` (`deviceRef`); the partner code "ABC.12" throws.
+changed tests: entry-validation.test.js, the stand-in browser got `clearTimeout`. settings-sync.test.js and .spec.js: the budget case expects the behaviour of main again. Nothing weakened.
+files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js, settings-sync.test.js, entry-validation.test.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, TASKS.md.
+token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,525 wider (1,512 + 13).
+
+## Privacy release: TASK-118 and TASK-123 on the live version · 2026-12-25 (merged by Claude, the builder of TASK-123 round 2)
+base: main 50cf576 (TASK-115, live). Merged: review/task-118 778fe95 (approved), then task-123-settings-sync 9381510. Owner's page: docs/RELEASE_20261225c_PRIVACY.md.
+conflicts: index.html, `setPartnerDailyTaskSharing`: all of both sides (the choice's time, sending also when the device is full, the card drawn last, also after an error). All other places in index.html are tokens.
+  package.json: the test list of main with settings-sync.test.js. personal-day-boundary-web-runtime.test.js and ci.yml: new token, counts and pins. Records: both sides.
+  tests/partner-sharing-text.spec.js, "this device cannot save the change": three expectations, because the choice now reaches the server from a full device (planned in both reviews).
+found in the combination and fixed:
+  - The card said "Saved. This list is up to date." after another device's choice had held over the one pressed here, while the message said the opposite. "Saved" is now only for the choice pressed here.
+  - storage.js (TASK-123): two OFFs in the same millisecond got the same time; an ON between them then seemed to know the second one, which was dropped. Every OFF has a time of its own now.
+decision numbers: TASK-118's decision is #81 (it was #80 on its branch and in its two reviews, which are left as written). #80 is TASK-115, #79 is kept for TASK-120.
+token: 20261225-privacy for the governed files, accounting-command.js and partner-view.css. 20261225-task115 (live), 20261225-settings-sync and 20261225-task118 are retired.
+count: 905 mandatory, 1,548 wider (1,502 + 15 + 31). Rules, functions, extension, entries and timer unchanged. Nothing merged to main or deployed.
+
+## Privacy release, fixes after the review of 1a4d2bf · 2026-12-25 (built by Claude, who merged)
+base: 1a4d2bf with the review 05c6239 (CHANGES REQUIRED). Its section in REVIEW.md is unchanged. Decision 82: points 2, 3 and 7, known limits 6 and 9 to 13.
+must-fix 1, a message about sharing that is not true any more:
+  - storage.js: `dropSharingNotice()` takes it from the storage and the screen when the choice changes (a copy that arrives, a press here) and when the partner is removed. Another message on the screen is left alone. Without a partner it is not shown.
+  - A message on the screen also goes when another account signs in. Found here: its buttons did nothing then, and it named the blocks of the other person.
+must-fix 2, the only day template, deleted while a settings write waits, came back:
+  - index.html `removeTemplate()` notes the time of the emptied list (`_templatesEmptied`). With that time the empty list holds in `mergeSettings()` and `applyRemoteTemplates()`. No other empty list wins, so a new device can not empty the schedule.
+S1, docs/RELEASE_20261225c_PRIVACY.md: what the old Android app does with OFF, its old text, "use the website"; two sentences are now said of the website only.
+S2, equal save times: every save has an id (`_savedId`), see Decision 82, point 2. The same for sleep times that are sent alone. The rule for sharing is not touched.
+S3, full device: a message, and the partner card for as long as it is so: "This device is full ...". The error is still thrown, as before.
+S4: tests for the four lines. Nits: "Another device turned sharing on." without "after"; a comment for the lines on two OFFs. The other nits are known limits 6, 9, 12 and 13.
+changed tests: the text of the message in one case; the harness of settings-sync.test.js has `dropSharingNotice` in place of `keepSettingsNotice`. Nothing weakened.
+files: storage.js, index.html, www/ copies, tests/settings-sync.spec.js, settings-sync.test.js, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, the release page.
+token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,561 wider (1,548 + 13).
+
+## Privacy release, fixes after the recheck of 2678410 · 2026-12-25 (built by Claude, the builder)
+base: 2678410 with the recheck d97c304 (CHANGES REQUIRED). Its section in REVIEW.md is unchanged. Decision 82: points 3 and 7, known limits 13 and 14 are new.
+point 1, a full device that is online: no message that sharing "may stay on/off" when the server has the choice. The message is shown only while the choice is really not there, and it leaves the screen, with the
+  sentence in the card, when the choice arrives (`sharingChoiceSaved()`, called for the server's copy). It is not shown to another account.
+point 2, the only day template came back after a change of account: the list and its time are read one after the other, and an old list could come with the time of the new, empty one. With equal times a list emptied on this device holds;
+  any other empty list still takes the blocks of the second copy (tests/smoke.spec.js, "sync now pulls newer remote recurring templates").
+point 3, a new block of a device whose clock is behind was deleted:
+  - `templatesChanged()` (storage.js) is called in all five places that change the list. The change gets a time later than the version it replaces, so the clocks do not decide between a list and a change made to it.
+  - The mark of an emptied list ends when the server has it. Until then it wins only against versions this device had or heard, not against a list it has never seen.
+  Also better than live, from the same rule: a block deleted or edited on a device whose clock is behind the last change holds. Live undid it.
+point 4: the release page. Also two other sentences that promised too much: sharing OFF stays OFF "once the server has it, if all your devices use this version", and what a full device says.
+changed tests: tests/settings-sync.spec.js, full device: the online case demanded the wrong message; it now demands none, in both directions, and the message when the write is refused. The offline cases demand more.
+  settings-sync.test.js, the emptied list: the harness says which versions are known; two checks more. entry-validation.test.js: three names for its stand-in browser. Nothing weakened.
+files: storage.js, index.html, www/ copies, the three test files, ci.yml (count, pins), CODEMAP.md, DECISIONS.md, the release page.
+token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,568 wider (1,561 + 7).
+
+## Privacy release merged with live 6ae42cb (TASK-116, the morning in My Day) · 2026-12-25 (Claude)
+A normal merge of origin/main after the fixes above (last own commit afffd44). Conflicts: version tokens in index.html, the token test, count and pins in ci.yml, and this log, REVIEW.md and TEST_REPORT.md, where both sides are kept, those of main first.
+token: one new token for everything, `20261225-morning-privacy`. `20261225-task116` was shipped and `20261225-privacy` was published on the candidate branch, so both are retired. partner-view.css keeps the common token (TASK-118).
+count: 905 mandatory, 1,621 wider (1,502 + 53 of TASK-116 + 66 of this release). Pins recomputed, www/ written from the merged files. No code of either side was changed.
+
+## Privacy release, fix after the third recheck of 4f0118e · 2026-12-25 (built by Claude, the builder)
+base: 4f0118e with the recheck aaccceef (CHANGES REQUIRED). Its section in REVIEW.md is unchanged. Decision 82: point 3 and known limit 13 (the two nits).
+the fault: with three devices open, one could keep an old list of day templates with the time of the newer one, and its next change deleted the newer block everywhere.
+cause, traced: the second copy of the list arrives, and its time is read after that. The device hears the old list and at once sends its own newer one again. Both reads of the time then answer with the newer time, and the answer for the old list can be the last one.
+fix, storage.js: the listener notes the newest list that arrived (`_templatesHeard`). When the time comes and another list has arrived meanwhile, the pair is dropped; the later list brings its own. `forceSyncNow()` ("Sync now") read the two apart in the same way and
+  could delete another device's new block; it has the same check. The settings copy holds list and time in one place and needs none. No other value of the app is read apart from its time.
+  Not `>=` in `applyRemoteTemplates()`: it covers the symptom, but with really equal times every device would keep its own list. `>` lets the list the server got last hold on all.
+tests: 4 more cases in tests/settings-sync.spec.js. Nothing weakened.
+files: storage.js, www/storage.js, tests/settings-sync.spec.js, ci.yml (count, pins), DECISIONS.md, CODEMAP.md. Token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,625 wider (1,621 + 4).
+
 
 ## TASK-120 · 2026-12-25 · A full device never loses a press, and a new device loads a large history (built by Claude)
 branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits: 0d69834 (part 1), 18e27bb (part 2), 9403b3a (part 3). Parts 2 and 3 can each be
@@ -8471,6 +8604,36 @@ seen, not changed, the same in 6ae42cb:
   with almost no character of storage left (20 in the test) "Add to today" adds nothing and shows the browser's own English error instead of plain words. The tick says it plainly.
 for the privacy release: the notes of round 3 and round 4 stay as they are.
 unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
+
+## TASK-120 round 5 · 2026-12-25 · What the recheck of f4779a4 asked for (built by Claude)
+branch: task-120-full-storage, with the review commits e3e5fd3 and e7ff4d5 brought in. For the independent recheck; held for the owner.
+120-13, a phone locked itself for good when another device had ended the same session first: index.html `ordinaryProvisionalState`. The press before a waiting one is now also looked for in the queue and the slots. If it is there and not decided, what
+  follows it is "not decided" instead of "unreadable"; sending goes on. It still throws when that press is nowhere. The cause was as the review said. The change is wider than its proposal: an undecided press that is not put aside for review counts too.
+  Every path was looked at: Stop, Away (also ended by a new task), a break, a check-in, a log by hand, a session resumed after a crash. All had the fault, all are cured by this one place. Focus never locked. Phones locked by f4779a4 or by live get free.
+120-14, the way back: a build of its own on branch way-back-task-120, from e83c715. Its own log is there. Here: limit 15 of DECISIONS #79, the new owner page docs/RELEASE_TASK_120_STORAGE.md, and the test in full-storage-ends.spec.js that goes back to it,
+  presses there and goes forward again. The old test of going back to the plain earlier version stays as the proof that one must not.
+should-fix, "Keep server version": `accountingKeepServerEligible` says no for an end or a log by hand that was never sent. It was worse than reported: pressed on such a change it blocked the device also with nothing behind it.
+found, not changed:
+  a Focus session that another device took over *and ended*: "Keep server version" cannot close the question, and this device takes nothing new. Live does the same. It follows from #49 and #50; limit 12. It needs its own task.
+  a device on which "Keep server version" was already pressed on a waiting end by an earlier version keeps that change undecided; limit 17.
+not touched: doPing, handleRecovery and ordinaryCaptureAllowed (TASK-127 works on them). On the way-back branch ordinaryCaptureAllowed did have to change.
+unchanged: the reserve of 200,000, entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the token on this branch (never shipped).
+files: index.html, www/index.html, tests/full-storage-overtaken.spec.js (new), full-storage-ends.spec.js, full-storage-support.js, ci.yml (counts 907 and 1722, pins), records.
+
+## TASK-120 combined with the privacy release · 2026-12-25 (Claude, builder)
+branch: task-120-full-storage, the privacy release e83c715 (TASK-118 and TASK-123) merged into 648fd77, a normal merge and the last step of round 5. If the order of the releases changes, 648fd77 is the last own commit before it.
+conflicts: release tokens in index.html (one new token, 20261225-storage-privacy; partner-view.css keeps the common token as in the privacy release), the token test (both sides' lists, both candidate tokens and 20261225-way-back retired), count and pins in ci.yml,
+  package.json (both sides' new test files), the harness of entry-validation.test.js (both lists of names), and this log, REVIEW.md and TEST_REPORT.md: both kept, those of the privacy release first.
+no code of either side was changed. storage.js merged by itself: settings sync of the one side, the spare entry copy of the other. No function was changed by both.
+counts: 907 mandatory, 1,792 wider (1,722 + 70 of the privacy release). Pins recomputed, www/ identical.
+
+## TASK-120, one token for timer-command.js · 2026-12-26 (Claude, builder)
+found by the builder of TASK-127: TASK-120 changes timer-command.js since round 4, but index.html still asked for it with the shipped token 20261222-task086r2, so a browser could keep the old file beside the new page.
+index.html: it now has the common token 20261225-storage-privacy, as accounting-command.js. The old token is retired. www/ identical, pins recomputed, counts unchanged (npm test is not counted there).
+a small test in personal-day-boundary-web-runtime.test.js now compares every script and style the page loads with each shipped version (6ae42cb and e83c715; add every new one to `SHIPPED`). A file that differs must have a token that version did not use for it.
+  With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (way-back-task-120) no differing file shares a token either.
+this commit (d6ce5a0) stands on top of the merge with e83c715. If the releases change order, it goes with 648fd77, the last commit before that merge.
+tests/full-storage-ends.spec.js: the full device of the rollback cases has first freed all it can by itself. tests/full-storage-support.js: the way-back build is now 2acd43a.
 
 ## TASK-127 · 2026-12-25 · Without a network, a check-in or the "Timer was running" question never blocks Start and Stop (built by Claude)
 branch: task-127-offline-checkin, on f4779a46 (TASK-120 with TASK-116). For the independent review; held for the owner. Reasons and limits: DECISIONS #84.
