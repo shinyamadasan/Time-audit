@@ -6387,6 +6387,8 @@ items:
   6. Day templates: the only block, deleted offline, returns if the app is closed before it is sent; a new block of a device with a slow clock can be lost (live too; table in 20261225-release-privacy-r3).
   7. Moved to TASK-127.
   8. Signing in to another account without a reload, while connected: startSync() logs "Cannot access 'deviceRef' before initialization" and skips the rest of that connection step until the next connection (live too).
+  9. P2, accounting red zone, own task needed: Focus taken over and ended on another device leaves the phone refusing everything new; "Keep server version" does not settle it (live too; touches decisions 49 and 50).
+  10. accounting-qualification-closure.spec.js:513 fails now and then, on unchanged e83c7159 too (2 of 160).
 
 ### TASK-127 - Without a network, a check-in or the "Timer was running" question never blocks Start and Stop
 status: todo
