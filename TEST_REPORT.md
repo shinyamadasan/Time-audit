@@ -7255,3 +7255,14 @@ the results of npm test, the affected files and the hosted run on the final comm
 SMOKETEST.md: section 12e is new, not walked by hand; the browser cases cover it. Focus, a break and Away have no new case here: no check-in is made in them, and the older specs run them.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the tree merged with TASK-121 or the privacy release.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/
+
+## TASK-127 round 2 · 2026-12-26 (tested by Claude, the builder)
+app code last changed in 1672872; then the merge of a test correction of TASK-120, tests, counts, pins and records. Emulator and made-up data only.
+failing first: the presses in the wait (page closed, page hidden, Start after "Yes", late answer, pressed twice, long session): 8 of 8 red before the fix. The lock test on bb48cda3: 4 of 4 `ordinary-source-unreadable`; after the merge with TASK-120 it passes.
+local, final app code: offline-checkin 46 and accounting-long-timer 76: 122 of 122. All full-storage files 167 of 167; its cases that go back use the new way-back build. settings-sync and partner specs 112 of 112.
+npm test: 3,259 tests, 3,258 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www identical.
+hosted run 51879368607 (e6b2f4e): one failure outside the list, focus-my-day-controls:350 (Tab key, scrolling), 13 px under the notice after 5 seconds. It passed 38 of 38 here and 30 of 30 on a638005 at the same time, and TASK-120's report names it too. Test and list not changed. The run on the final commit: CI-final.txt in the
+  evidence folder.
+the way back: its own report on branch way-back-task-127.
+SMOKETEST.md 12e: not walked by hand. untested: a real phone and a real lock screen (simulated by the page's hidden event and clock), the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/ (r2*.log)
