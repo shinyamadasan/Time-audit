@@ -8499,4 +8499,4 @@ token 20261225-checkin-way-back; the tokens of way-back-task-120 and of TASK-127
 unchanged: entry, rules and sync format, Functions, Worker, rules, storage.js, scripts/ci-known-failures.json.
 
 after the first hosted run (51879380450 on 95ab15f), which failed four cases of accounting-long-timer.spec.js: they describe the old fault, that an answer is refused while a check-in waits. The spec is now as in TASK-127, which adapted them there (a change that still blocks takes the
-  place of the check-in, every expectation stays) and added four for the new behaviour. One line differs, because this build has no `shownTimer()`. Count 909. No app change.
+  place of the check-in, every expectation stays) and added four for the new behaviour. Two lines differ: this build has no `shownTimer()`, and it also keeps a check-in that comes due offline, which can then stand behind the change that blocks (hosted run 51885011712 met that). Count 909. No app change.

@@ -587,7 +587,7 @@ test.describe('TASK-103', () => {
     await expect(refused).toBeInViewport({ timeout: 15000 });
     await shot(page, `offline-ping-${answer.rows.length ? answer.rows[0].e : 0}`);
     await answer.kept?.(page);
-    expect(await page.evaluate(() => [running, taskStartTime, accountingCoordinator().snapshot().queue.map(op => op.input.name)])).toEqual([true, T0, ['start-sprint']]);
+    expect(await page.evaluate(() => [running, taskStartTime, accountingCoordinator().snapshot().queue.map(op => op.input.name).filter(name => name !== 'ping')])).toEqual([true, T0, ['start-sprint']]); // no Stop; this build also keeps the check-in that comes due offline
     expect(await rows(world, uid)).toEqual([]);
     await online(page);
     await quiet(page);
