@@ -6927,6 +6927,346 @@ without a test: the form's words just after a time zone change (one condition, r
 untested: a real phone, the Android app, a screen reader, other browsers, real accounts, the real completion server.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task116/ (offline-real-390.png, offline-real-320-200.png, CI-offline.txt)
 
+## TASK-118 · 2026-12-25 · True sharing text (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+new, tests/partner-sharing-text.spec.js, 9 cases, all pass (the first two were written first and failed): the record read as the partner through the real rules, field by field against the
+  list, for OFF, ON, OFF again, and before noon with yesterday's list; six invented fields are each noticed; private text (notes, Brain Dump, reflections, other tasks) is absent; offline,
+  refused by the server, storage error, not known yet; no partner, invitation, waiting; account without a name; the partner's My Day and View day; 320, 360, 390 and 1280 px at 100% and 200%
+  text in three states (nothing sticks out, 12 px, 4.5:1, 44 px), Tab and Space, names for a screen reader.
+sent, before and after: payload.mjs runs d22adf7 and this branch with one fixed clock and records every write to /public, /shared and the settings for OFF, ON, OFF, ON, OFF, in the afternoon
+  and before noon with an empty day: 10 steps, byte for byte the same (sha256 0d6c89a8...).
+npm test: 3,170 tests, 3,169 passed, 1 skipped (as before), 0 failed. Lint, www parity: pass.
+browser: household-my-day 21 of 21 (with the Meal Prep emulators), partner-plan-after-midnight 12, partner-plan-empty-day 11, planning-numbers 21, partner-view, mobile navigation, pairing, shared
+  accountability and start-saved-text 31: all pass. today-persistent-sections and smoke: my local run was cut short by a time limit after 10 failures, so it is no result; CI runs both files in
+  full and decides (in run 51710554900 none of their failures was outside the recorded baseline, and the due-check heartbeat cases passed).
+first CI run, 51710554900 on a0154f9: failed. One failure was in the new spec: "this device cannot save the change" broke the first save after the tick was prepared, and a timer's own save could use
+  that up first. It now breaks only the tick's save, still requires the error, and passed 20 of 20 under load and in the full spec (9 of 9). The other is brain-dump-organised.spec.js:634,
+  a known unreliable case (TASK-122).
+old bug found, also on main, not changed: with an activity whose name has a "/" or "." ("Email / admin", a website address), saving the settings throws. The tick is then not sent: 6 s after
+  turning OFF, the partner still had the full list, and the saved setting stayed ON. After a reload the partner no longer had the list, but the setting saved online was still ON (names.mjs). The new text shows the real state in that time.
+untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase. The app is dark only, so there is no light look to check.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/ (pair-settings-phone.png, pair-myday-phone.png, shots/, payload/)
+
+## TASK-118 round 2 · 2026-12-25 · The card never says less than the partner can read (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (round2/CI.txt), because the run is on this commit.
+new cases, tests/partner-sharing-text.spec.js 9 -> 15. All were written first and failed on e078a52. They compare the card with what the partner's account reads at that moment:
+  Remove while offline, a Remove that was lost by closing the app, removed online, connected again by another device, a new device before the answer; a remembered OFF and ON offline, opened again and
+  left open, with a second device that changes the tick, and back on the screen; a choice that is not saved online, for OFF and ON, with the list sent again by the second device and by a server
+  record, and a reload; listening (counted on the wire) starts and stops with the card, at sign-out and at a change of account; logged time on a task and a Brain Dump note made into a task.
+changed cases: an offline device with a remembered OFF now expects "Checking" (review point 2); line texts and counts (review point 5); the case "cannot save" checks with a connection first.
+result: 15 of 15 in one run. Repeats under load found two wrong assumptions in my tests (a second device, and the app after a new sign-in, send their record again by themselves). Corrected; the two cases
+  then passed 6 times each. The other two cases with a second device or a Remove passed 5 times each.
+the reviewer's own probes on this code (p-offline, p-names, p-server, p-accounts, p-stale, p-dump): in every line the card says at least what the partner reads (round2/review-probes/).
+sent, before and after: payload.mjs, d22adf7 against this code, with the card open: 10 steps, byte for byte the same (sha256 0d6c89a8..., as in round 1).
+npm test: 3,170 tests, 3,169 passed, 1 skipped (as before), 0 failed. Lint 0 errors, 181 warnings (as before).
+browser: pairing, partner-view, mobile navigation, shared accountability, partner plans, planning-numbers, start-saved-text 75 of 75; household-my-day 21 of 21 (Meal Prep emulators; a first start ran into
+  the 30 s limit because the emulators were slow, no test ran then); 11 other files that open Settings: 156 passed, 25 failed, all 25 titles are in scripts/ci-known-failures.json.
+first CI run of this round, 51727356421 on 790b21b: failed, one blocking failure, my fault: smoke.spec.js "sync now pulls newer remote recurring templates" (6 of 6 failed here too, 6 of 6 passed on
+  d22adf7). Its stand-in database cannot listen; the card threw and the rest of Settings was not drawn. The card now takes that as "not known" and Settings is drawn; that case passes, unchanged.
+  The npm test chain, the partner specs, all of smoke.spec.js and the byte comparison were run again on that code; results in round2/after-fix.txt. The numbers above are from before that fix.
+rendered, 320, 360, 390, 1280 px at 100% and 200% text, looked at: nothing sticks out, at least 12 px, 4.5:1, 44 px, keyboard and names. Height at 390 px: see round2/pair-settings-phone.png.
+not proven here: the end state after a change of account with a connection (the test database keeps the first person's token, so the card stays at "Checking").
+untested: a real phone, the Android app, a screen reader by ear, Safari, Firefox, real accounts, live Firebase, the real assistant server.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task118/round2/
+
+## TASK-123 · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Local runs of the neighbouring browser specs and the trial merges are there too.
+failing first: tests/settings-sync.spec.js on the old code, database emulator with the real rules, two devices and a partner: 11 of 11 failed, for the reasons in the task (red.log).
+after the change: 11 of 11 pass (15 with the review case below). They cover: such names on both devices; OFF at once at the partner, the server and the other device; the same when the settings are refused, and when this device is full;
+  two drifted devices in both opening orders; a device with the old choice at its start and from offline; old and new version side by side, and that the writing stops.
+settings-sync.test.js: 10 of 10. One case runs 400 random histories of 2 to 4 devices. Eight faults put into storage.js on purpose were each caught (mutations.txt).
+npm test chain: 117 commands, 3,179 tests, 3,178 passed, 0 failed, 1 skipped (as before). The colour case in settings-sync.test.js came after that run and passes.
+Lint 0 errors, www parity, functions/shared and rules checks pass.
+neighbouring browser specs, local, 12 files: 264 tests, 176 passed, 88 failed. 86 are on the known-failures list. The other two pass now: the smoke template case (its stand-in database
+  had no transaction, see CHANGELOG) and a phone-width case of partner-view-mobile-navigation (a time-out on a busy PC).
+first hosted run (51723242251, on ada6111), each test compared with the run on 5288b29 (same app files as the base): two results differ, that template case and brain-dump-organised.spec.js:634,
+  a known unreliable test that TASK-122 repairs. Accounting shard 2 had not ended at that time. Nothing on the known-failures list is newly broken.
+hosted runs before the merge of main: 51723242251 (ada6111) and 51726608546 (0e0586b, failed jobs run again once) ended red. On 0e0586b the only failure was brain-dump-organised.spec.js:634,
+  both times. TASK-122 repairs that test and came in with main 7cea182. The case failed in CI on TASK-118 and TASK-120 too; local, 10 of 10 pass on the base and on this branch.
+the case from the TASK-118 review, four variants with "Email / admin": devices in step; drifted apart before the update, the OFF device opened first, and last; drifted apart, the other device
+  started only after the OFF, with settings saved a day in the future. Each: another device adds a task and ticks a priority, the real refresh of partner-plan-update.js runs, again after
+  a restart of both, and once more with every device closed. Every state of the record the partner's account was sent is checked. With the saved choice set to ON, the same refresh does
+  send the list, so the check can fail. Old code: 4 of 4 fail (red2.log). Now: 4 of 4 pass, the whole spec 15 of 15 (sync3.txt).
+limit: a device that was turned OFF before the update has to be opened once with the new version. Until then the saved choice is still ON, and the partner can still get the list.
+UI quick checks: pass (one message with one button, in the app's existing toast).
+untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task123/
+
+## TASK-123, round 2 · 2026-12-25 (tested by Claude, the builder of round 2)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+failing first: the new cases of tests/settings-sync.spec.js on the reviewed code e5baa83 (red.txt): presses on a preset, budget, avatar, the sleep times and a day template; sleep times at once; a clock 2 hours ahead;
+  a dropped OFF without a message; the server's time; blocks that wait; a refused template. The case "news for the partner" is proven by a planted fault, because the code there was right and only untested.
+now: tests/settings-sync.spec.js 28 of 28 (was 15), settings-sync.test.js 19 of 19 (was 10). Database emulator, real rules, two devices and a partner.
+planted faults (mut.mjs): 23, all caught, among them the eight the review reported as not caught where the line still exists.
+random histories (q2.mjs), 4,000 per row, 2 to 4 devices, offline, reloads:
+  clocks right, 1 hour off, up to 2 years off: 0 of about 2,000 last OFFs end ON, 0 accepted OFFs turned back, ON can always be set, all devices agree.
+  a clock that moves while the device is offline: 0, 29 and 38 of 2,010 end ON; each was said on the device, none had been accepted by the server.
+  beside devices on the old version: 0, 1 and 1 end ON, none accepted. An old version turned the server's choice back for a time in 22, 19 and 16; an OFF pressed on an old version was lost in 45, 83 and 112.
+  both together: 1, 13 and 19 end ON; 1 of them had been accepted by the server. Repeated with 600 per row after the last change: the same picture.
+the review's probes on this code: the time zone and the goal of the other device stay; OFF holds with a clock 2 hours ahead; a refused template is written once in 12 s (was 225); idle 0 writes; rollback to 7cea182 works.
+npm test chain: 117 commands, 3,189 tests, 3,188 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+neighbouring browser specs: partner-view, the two partner-plan specs and planning-numbers 59 of 59; smoke with settings-sync 79 of 105; phone navigation, pairing, shared accountability and account isolation 55 of 94.
+  All 65 failures are on the known-failures list, which is unchanged. household-my-day 21 of 21 (Meal Prep emulators).
+messages: looked at and pressed at 390 px, 320 px and 320 px with 200% text; all inside the screen (ui.txt, shots/).
+untested: live Firebase, real accounts, a real phone, the installed Android app, Safari, Firefox, a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task123-r2/
+
+## Privacy release: TASK-118 and TASK-123 on the live version · 2026-12-25 (tested by Claude, who merged)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+npm test chain: 117 commands, 3,206 tests, 3,205 passed, 0 failed, 1 skipped (as before).
+browser, local: settings-sync 31, partner-sharing-text 15, the partner-plan specs and partner-view: 84 of 84. Week, saved text: 70 of 70. tabs-look 31 of 31. household-my-day 21 of 21 (Meal Prep emulators).
+  Planning, plan and calendar-plan specs 254 of 268; My Day and learning specs 221 of 246; account, pairing and phone navigation specs 55 of 94; smoke 51 of 77. All 104 failures are on the known-failures list, which is unchanged.
+failing first: two card cases (another device's choice holds over an offline ON and OFF) and the same-millisecond OFF fail on the plain merge and pass now. A third new case (refused settings: message and card agree, then "Saved" after
+  the waiting send) passed at once.
+random sharing histories on this code, 4,000 per row: updated devices 0, 0 and 0 wrong; clock moved while offline 0, 29 and 38 of about 2,010, all said on the device, none accepted by the server; beside old versions 0, 1 and 1;
+  both 1, 13 and 19, of which 1 accepted. As in TASK-123 round 2.
+card against what the partner reads: random steps with two devices, 3 seeds, 233 steps, 466 comparisons: 0 say less, 0 page errors.
+sent data against the live version, OFF, ON, OFF, ON, OFF, afternoon and empty morning: the partner's record is the same in 10 of 10 steps. Intended differences, only in the own settings: they are sent alone at rooms/<own>/settings,
+  not with the whole room; new fields `_partnerShareChoice` and `_otherNames`; the second ON sends the partner one complete record, where the live version sent it in two parts.
+first start with 60 plan days, 4 states, 3 runs each, live beside this: the same number of redraws and of sends, in the same order. A device with an old ON while the server says OFF: the live version sends the full list, this one never.
+rollback: 50cf576 opens with all settings; changes made there arrive after going forward again.
+layout: card at 320 to 1280 px, 100% and 200% text, ON and OFF: nothing outside the card, smallest target 44 px. Settings scrolls 25 px sideways at 320 px, as on the live version. Messages at 390, 320 and 320 px with 200% text: inside, buttons pressable.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and assistant server.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy/
+
+## Privacy release, fixes after the review of 1a4d2bf · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+failing first: the 13 new cases of tests/settings-sync.spec.js on 1a4d2bf: 13 of 13 fail (old-red.txt). Now: the whole spec 44 of 44, settings-sync.test.js 23 of 23 (was 20).
+planted faults (mut.mjs): 15, one line removed or undone each, all caught. Among them the four lines of S4 (storage.js 416, 1279, 1335, 1379 at 1a4d2bf). The fault at 1279 was first not caught, because the server's answer
+  cleared the message as well; the case now presses without a connection.
+must-fix 1: a lost ON and a lost OFF, left open and after a restart; partner removed here, and elsewhere while this device was closed; the switch instead of the button; another message on the screen; another account.
+must-fix 2: only block deleted, one of two deleted, edited, added, each offline and slow online: device, settings and second copy are right, also after a restart. Another account in between, and a refused write: it stays deleted, no loop.
+the review's probes on this code: p1 no false message in 4 of 4; p2 and p4 the same as live in every line; p5 all devices end with the last sender; p3 the full device says it; p8 as before, no message after the partner was removed.
+random histories: 1,000 with saves at equal times on 2 to 4 devices: all end the same, with the last sender, and the writing stops. Sharing, 4,000 per row, 12 rows: 0 wrong with updated devices; the other rows as before the fixes (Decision 82, limit 6).
+card against what the partner reads, random steps, a new seed: 122 comparisons, 0 say less, 0 page errors.
+npm test chain: 117 commands, 3,209 tests, 3,208 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser, local: partner specs with settings-sync and partner-sharing-text 97 of 97; week and saved text 70 of 70; tabs-look 31 of 31; household-my-day 21 of 21 (Meal Prep emulators).
+  Planning and plan specs 254 of 268; My Day and learning 221 of 246; account, pairing and phone navigation 55 of 94; smoke 51 of 77. All 104 failures are on the known-failures list, which is unchanged.
+layout: all messages and the card on a full device at 390, 320 and 320 px with 200% text: inside the screen, buttons 44 px high and pressable.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in for it).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r2/
+
+## Privacy release, fixes after the recheck of 2678410 · 2026-12-25 (tested by Claude, the builder)
+hosted: on the merge with TASK-116, see the next section. These results are from this code (b8a58f9) before that merge.
+failing first: 8 new or changed cases of tests/settings-sync.spec.js on 2678410: 8 of 8 fail (old-red.txt). Now: the whole spec 51 of 51, settings-sync.test.js 24 of 24.
+planted faults (mut.mjs): 12, one line removed or undone each, all caught; two of them (the mark that does not end, the equal time) only by settings-sync.test.js, one by tests/smoke.spec.js.
+day templates, all paths beside live 50cf576 (table.md): delete the last, edit, add; a settings write waiting or not; online, slow, offline, restart, another account in between; another device that adds before, after or without hearing the deletion;
+  clocks right and off by plus and minus 20 s, 2 min and 1 h. 294 combinations: 182 as live, 112 better, 0 worse. 24 are not as one would want, all known limits:
+  the only block, deleted offline, comes back if the app is closed before it was sent (14, limit 10); without a waiting settings write a block of another device is lost when it was added before a deletion it did not hear,
+  with its clock right or behind (4), or when its clock is behind (6), limit 13.
+found by the full run: tests/smoke.spec.js "sync now pulls newer remote recurring templates" failed on 0d659fa, because every empty list held at an equal time. Now only one that was emptied on this device does.
+the review's probes on 0d659fa: q1 no message online in both directions, the offline message goes with "Saved", another account is told nothing; q3 the new block is kept with a clock 20 and 120 s behind; q8 empty everywhere in 4 of 4; p1 no false message.
+npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). Lint 0 errors.
+browser, local: partner specs with settings-sync and partner-sharing-text 104 of 104; planning and plan 254 of 268; My Day and learning 221 of 246; accounts, pairing and phone navigation 55 of 94; smoke 51 of 77.
+  All failures are on the known-failures list, which is unchanged. On 0d659fa two plan cases failed once in a long run; alone, and in the next full run, they pass.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in for it). Clocks were moved in the page, not on the PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r3/
+
+## Privacy release merged with live 6ae42cb (TASK-116) · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. All results here are from the merged code e701c6d; only this section came after it.
+my-day-morning, settings-sync and partner-sharing-text together: 119 of 119 (53, 51 and 15).
+npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+other browser specs, local: partner specs 38 of 38; week and saved text 70 of 70; tabs-look 31 of 31; household-my-day 21 of 21 (Meal Prep emulators).
+  Planning and plan 254 of 268; My Day and learning 220 of 246; accounts, pairing and phone navigation 55 of 94; smoke 51 of 77. Of these 105 failures 104 are on the known-failures list, which is unchanged.
+  The other one, focus-my-day-controls "1280x600, learning run", ran into its 30 s limit with four lanes side by side; alone it passes 5 of 5.
+not repeated after the merge: the table of day templates, the planted faults and the review's probes. storage.js is the same file as in b8a58f9, and TASK-116 does not touch it.
+untested: as in the section above.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r3/
+
+## Privacy release, fix after the third recheck of 4f0118e · 2026-12-25 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. All results are from 51b5855; only this section came after it.
+cause: traced on 4f0118e (trace-1.txt, trace-2.txt): 4 or more cases, each time the answer for the old list came last and carried the newer time.
+failing first: the 4 new cases of tests/settings-sync.spec.js on 4f0118e: 4 of 4 fail (old-red.txt); they hold back the answers, so the order is fixed. Now 4 of 4 pass. Each of the two checks taken out alone is caught by its own case (mut-ge.txt, mut-old.txt).
+  With `>=` alone the case with really equal times fails (ge-cases.txt).
+random, three open devices, right clocks (random.mjs), after every round all lists have to be the one changed last: this code 0 wrong of 194 rounds (3 seeds, 600 changes); 4f0118e 9 of 20; live 8 of 25.
+  One device on live beside two new ones: 6 of 38; five times only the live device was wrong, once its own "Sync now" sent an old list again. The reviewer's scenario (apart.mjs): 0 of 26.
+day templates, all paths beside live: 294 combinations, 182 as live, 112 better, 0 worse, every row the same as before this fix (table.md). The live side is the run of 50cf576, whose storage.js is the live one.
+npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser, local: my-day-morning, settings-sync and partner-sharing-text 123 of 123 (53, 55, 15); partner specs 38 of 38; household-my-day 21 of 21 (Meal Prep emulators).
+  Planning and plan 252 of 268; accounts, pairing and phone navigation 55 of 94; smoke 51 of 77. All 81 failures are on the known-failures list, which is unchanged.
+  Two of them, plan.spec.js 220 and 322, passed in the round before; at the same moment they also failed on live, 2 of 4 (plan-rel15live.txt).
+not run here, only hosted: My Day and learning, week, tabs-look.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r4/
+
+
+## TASK-120 · 2026-12-25 (tested by Claude, the builder)
+hosted: first run 51708544737 on a48f210: 12 of 16 jobs passed; two browser shards, and the two jobs that sum them up, failed on two cases outside the baseline. learning-finish.spec.js:397 was a real fault of this task, fixed (CHANGELOG).
+  brain-dump-organised.spec.js:634 is the unreliable test of TASK-122, not changed here. The final run is in the evidence folder (CI.txt), because it is on this commit.
+local: npm test chain 117 commands, 3,195 tests, 3,194 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+failing first: on 4e8662b the third press of "an almost full device" was gone after a reload; all five first cases of full-storage-history.spec.js failed (one because of its own fixture, corrected).
+new unit tests, coordinator with a storage that really refuses: accounting-room.test.js 13, accounting-first-download.test.js 12 (stopped at every write, no archive, another copy read back, account switch).
+new browser cases, real app, Firebase emulator, Chromium's real limit: full-storage 10, full-storage-history 8, full-storage-message 7.
+  80 sessions at 4,190 entries: run once at the real size (15 minutes, 80 of 80 on the server, exact, nothing waiting). The routine case gives a small history the same free room, because a
+  session takes some eight seconds at that size. FULL_STORAGE=1 runs the real one.
+safeguards removed one at a time in a copy: 11 of 13 turn a test red. The other two change nothing that can be reached: one is covered by a second condition, one guards a slot that the import already removes.
+related browser specs, before the last wording change: storage durability, history archive, bounded history, startup, planning numbers, partner sharing and view, second device, takeover and others: all
+  pass except focus-reload-recovery (24) and one no-pc-autostart case, which are on the known-failure list and fail on the base too, and the three cases named in CHANGELOG, which pass now.
+speed: a Start or Stop at 2,000 entries takes 2.5 s here and 2.6 s in 5288b29.
+looked at: the message at 320, 360 and 390 px, 100% and 200% text, open and closed, page-held, after a break, and the early notice (evidence folder).
+UI verification: Playwright, touch phone profile. Whole message on the screen or scrollable by finger, buttons at least 44 px, no sideways scroll, every page control can be scrolled clear of it.
+SMOKETEST.md: not walked by hand. New section 12d is covered by the browser cases. The rest is for the owner's check.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators).
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/
+
+## TASK-120 round 2 · 2026-12-25 (tested by Claude, the builder)
+hosted: the run on the final commit is in the evidence folder (CI.txt). An earlier run on 90a880a (51747308567) was red: one failure outside the list, accounting-storage-durability "failed capture shows the
+  actual count", also red 6 of 6 here and green on 6bfabec. Nothing was lost (both changes stayed held); the message counts the person's changes only. The test now names both held changes: 4 of 4. scripts/ci-known-failures.json is unchanged.
+local: npm test chain 117 commands, 3,202 tests, 3,201 passed, 0 failed, 1 skipped (as before). www parity.
+failing first, each on the code before its fix: the unreadable line and "0" (120-4); 20 readings of the record against 8, and with refreshes 33 against 9 (120-3); "Saving…" for ever instead of the
+  message on a new device, and on a stuck one without IndexedDB (120-1); six of the seven new refusal cases (120-2; the seventh keeps what must stay); an IndexedDB that never answers (nit 2).
+unit: accounting-room.test.js 19, accounting-first-download.test.js 13.
+browser, real app, Firebase emulator, Chromium's real limit: full-storage 15, full-storage-history 8 (with the previous version before and after), full-storage-message 19. All pass.
+symmetric paths of the refusal: ten actions in a row with the running session, entries, screen and server compared before and after; Start and Stop before, between and after; offline; second tab; reload;
+  room again; session changed while room is being made; nothing running; a Stop waiting; a break that waited offline before the device was full; typed text of an edit.
+rollback, a separate run: waiting Start and Stop beside a refused break, opened by 5288b29 with room again and still full; and a break that 5288b29 kept, opened by this version. Each arrived once (3 of 3).
+two devices (2 cases in full-storage-message): taking over a session and a Focus session, a Data Doctor repair and a rename are refused with the right words, nothing is kept and the other device's session is unchanged; a Stop
+  for a session of another device is kept and arrives once.
+safeguards removed one at a time in a copy: 14 of 16 turned a test red. For one of the others (the Focus screen from idle) a check was added and it is red now; the last had no effect and was taken out.
+  One more changes speed only and is covered by the count of readings.
+full device, 4,000 entries, 51 finished changes, two presses waiting, middle of 7, PC under full load from other work, before (6bfabec) and after: one try to send 1,663 and 237 ms; the 30-second check
+  4,832 and 1,445 ms; Start 4,277 and 2,245 ms; Stop 4,067 and 2,284 ms; longest freeze 2,606 and 1,445 ms. A refused break answers in 120 ms. Only the comparison counts.
+sessions stored until a press exists only in the page: 27 from 230,000 free, 17 from 100,000, 11 from 120,000 on a device that drew its line late (64,036), 8 from 60,000.
+focus and My Day specs: 220 cases, 186 passed, 34 failed, all 34 in scripts/ci-known-failures.json.
+accounting specs, all 861 on one PC: 851 passed, 10 failed. Six are in the list. One is the page-held test above, now corrected. The other three also fail on main 7cea182 with the same message:
+  first-start-upgrade "a browser upgraded from the previous version settles": 4 of 24 here, 4 of 24 on 6bfabec, 3 of 24 on main; the time is saved, the test looks while an automatic refresh is queued.
+  staged-effects "pending-span Switch and Break refuse a different owning device": 1 of 16 here, 2 of 48 on main; the press is refused either way, the old wait answer returns undefined instead of false.
+  qualification-closure "G1 renderer termination before-capture": 9 of 30 here, 8 of 30 on main; the page does crash, the browser tool on this PC does not always report it.
+  These three are not in the list and were not changed; they are test timing, for a separate task.
+looked at: the refusal alone, over an edit form, on the Focus screen and beside the lasting message at 320, 390 and 1,280 px, 100% and 200% text; the new device over the limit; the page-held message.
+  Inside the screen, no cut words, no sideways scroll. At 320 px and 200% text the refusal lies over a part of the lasting message for up to 12 seconds.
+seen, not changed: after Stop waits (offline too, in the live version as well) the My Day card still reads "Tracking now · provisional".
+SMOKETEST.md: not walked by hand; section 12d has one more line. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the
+  Meal Prep emulators), speed on a quiet PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/ (round2/)
+
+## TASK-120 combined with TASK-115 · 2026-12-25 (tested by Claude, the builder)
+hosted: a first run on d28ab24 (51761971142) was red: 13 of 16 jobs passed; wider shard 3/4, and the two jobs that sum it up, failed on one case outside the list, personal-day-boundary "a same-clock-time
+  proposal in a DIFFERENT timezone". The trace shows the press on Save done 1.6 s after a reload, with neither "Saved" nor an error. A redraw of that panel in the middle of a press loses the press; made on
+  purpose it does the same here and on 50cf576. The panel's files are the same in both, and so is the number of redraw calls. Alone: 12 of 12 here, 12 of 12 on 50cf576. Neither the app nor the test was changed.
+  The run on the final commit is in the evidence folder (CI.txt).
+local: npm test chain 116 commands, 3,221 tests, 3,220 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity. (117 commands before: both test files of TASK-120 now share one.)
+the two unprotected conditions of TASK-115, each broken in a copy: record looked at before the slots, 1 red; text remembered without validation, 1 red. Page-held not asked 1 red, slots not asked 5 red.
+both tasks together: a probe in the real app compared waitingSnapshot() with a full read after every accounting storage write, in the full-storage and storage-durability specs: 3,450 answers, 0 different.
+steadied tests, repeated: O1 recovery expiry 16 of 16, and red 4 of 4 with the app's guard taken out; Switch and Break 48 of 48; first-start-upgrade 24 of 24; renderer termination 24 of 24.
+browser: full-storage, with the rollback probe against the live 50cf576 (forward, back and forward again with waiting changes) 45 of 45. Focus and My Day: 191 passed, 34 failed, all 34 in the list.
+accounting specs, all 861: 852 passed, 9 failed, six of them in the list. The other three pass in hosted CI and also fail on 50cf576 on this PC, with other work at 100% processor. Repeated alone, here / 50cf576:
+  staged-effects "integrated cancellation preserves a usable guarded Undo": 11 / 8 of 24, same message. In every failure looked at (4) the Save had already applied by itself and its entry was there.
+  stale-command "mixed builds: a phone shape settled by M2": 3 / 5 of 12, an automatic refresh arrives between two looks of the test.
+  stale-command "MF3: a reload between the confirmed log and the fence": 0 / 1 of 12, the check-in length typed by the test is put back by a redraw before the Start.
+  These three and the hosted one are not in the list and were not changed.
+times, 50cf576 and here in turn, same PC, 4 runs each, middle values. Only the comparison counts.
+  a normal device with 2,000 entries, six sessions a run, all saved: Start answers after 422 and 352 ms and is sent after 2,008 and 1,675 ms; Stop sent after 2,037 and 1,719 ms; the 30-second check 1,097 and 851 ms.
+  opening again, six months of data, PC: usable after 1,872 and 1,631 ms, longest freeze 973 and 791 ms.
+  a full device cannot be compared fairly: with 5,000 characters free 50cf576 still sends (two of three runs), while this version keeps its last 200,000 for presses, holds them safely and sends once there is room
+  (DECISIONS #79). Here one look at a waiting press takes 184 ms, the 30-second check 1.4 s, a refused Break answers in 110 ms.
+seen, not changed: after Stop waits the My Day card still reads "Tracking now · provisional" (the live version too).
+owner pictures: the early notice, the full-device message, a refused Break, 390 px phone (round3/owner/).
+SMOKETEST.md: not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, tests/household-my-day.spec.js (needs the Meal Prep emulators), speed on a quiet PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round3/
+
+## TASK-120 round 3 · 2026-12-25 (tested by Claude, the builder)
+hosted: an early run on 88bc562 and its records (51790458380) was red, and useful. Accounting: 4 of the "offline with a ping waiting" cases (TASK-106); the change that skipped every offline check-in was too wide and
+  is now only for a session resumed offline with "it was accidental". Wider: my page-held Stop broke a rule of TASK-115, taken back; two of my own new cases (one counted on the plan list without any connection, one on
+  this PC's time zone); and one closed browser on the runner (guided-measurement "planned routine activity"), which passes here. The run on the final commit is in the evidence folder (CI.txt).
+local: npm test chain 116 commands, 3,229 tests, 3,228 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+real clicks, tests/full-storage-screens.spec.js (20 cases): full and offline, with and without reloads: Stop, Start other, Mark done of the first while the second runs, Stop; the server then has 0-20 and 25-55. Mark done on the
+  running task, chips, a refused switch. "Timer was running": both answers, full and offline, also after the interval ran out, both buttons pressed in one go: one answer, closed at once, then Stop, Start and Stop with the
+  right times. Focus from a running session at 17,000, 22,000 and 28,000 above the line: nothing done and said so; at 34,000 both steps done. From a break, the edit with "the others too", the two notices, the words with no room
+  for a press. The quick bar on a full device: kept, there after a reload, sent once with 08:30-08:50 (the row the review could not finish).
+the seven uncovered faults: each put into a copy of accounting-command.js; each turns exactly one new unit test red, and none without it.
+120-10: staged-effects:1355, 18 times for each of its two accounts, alone: 36 of 36.
+browser: all full-storage files on the final code 62 of 62. household-my-day (with the Meal Prep emulators) 21 of 21.
+Focus, My Day, planning and time-ack files: 322 cases, 255 passed, 67 failed. 65 are in the list. One is the page-held rule above, now passing. focus-my-day-controls:350 (Tab key) passed 6 of 6 alone.
+accounting, all 861, on a busy PC and partly before the two corrections: 846 passed, 15 failed, 6 of them in the list. Four are the offline check-in cases, now passing. extension-mv3:249 ran out of its 2 minutes; 4 of 4 alone.
+  stale-command 337, 768 and 909: the check-in length typed by the test is put back by a redraw; alone, two at a time, 18 of 18 here and 18 of 18 on 50cf576 (768 failed once more here while another suite ran). stale-command 516: 3 of 6 failed here and 3 of 6 on 50cf576 (known, an
+  automatic refresh arrives between two looks of the test). None is in the list; the list and these tests were not changed.
+measured for the reserve, 20 and 500 entries: a session that waits takes 7,900 characters; one that is sent 25,500 while its evidence cannot be trimmed yet. With the numbers of the review (8,700; 830 to 1,290 once trimmed) this is
+  why the reserve stays (DECISIONS #79).
+found by an older test and corrected: at 320 x 568 and 200% text the running card and the lasting message covered "Tracking tools".
+seen, not changed: opened again with no connection at all, My Day keeps saying "Loading your plan" (50cf576 too); "Start timer" works there. On the Android app a check-in that was already scheduled can still sound once after a Stop
+  that waits (by reading; the live version too).
+owner pictures, 390 px phone: full device after Stop, the next task running, "Timer was running", after the answer, the notice at the line (round4/owner/).
+SMOKETEST.md: two more lines in 12d, not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, speed on a quiet PC, the tree merged with TASK-116 and the privacy release.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round4/
+
+## TASK-120 round 4, and combined with TASK-116 · 2026-12-25 (tested by Claude, the builder)
+commits: bc58078 is the last own one before the merge, 9e1fa4a the merge of live main 6ae42cb. App code last changed in 0074fcf. Later commits change one test's preparation, counts, pins and records only.
+hosted, four runs. The last one is on the final commit and is in the evidence folder (CI.txt). The three before it were red and each time something was corrected:
+  51817724348 (dfb62b1, before the merge): staged-effects:1793, stale-command:2337, stabilization-nav-focus:161, today-simplification:159. Four faults of round 4 in the app, fixed, tests unchanged.
+  51825615742 (c006a71): accounting-focus-authority-v1:220, two accounts. A fault of bc58078 in the app, fixed, test unchanged.
+  51833493255 (31e11af): one failure outside the list, the new test "an automatic refresh that found no room itself". Its preparation used an older refresh that did fit. It now sends everything first and takes the room away in the same moment.
+local, on the merged tree with the final app code: npm test chain 116 commands, 3,229 tests, 3,228 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+  all full-storage files and my-day-morning 181 of 181; household-my-day with the Meal Prep emulators 21 of 21.
+  120-10, the test that depended on timing: 48 of 48 here, 168 of 168 in all, half with the refresh set by hand, most under load.
+  all accounting files: 855 passed, 8 failed. Six are in the list. stale-command:516 (it loads an older app version) and :782 failed once each with five at a time and passed 6 of 6 each alone and in the hosted run.
+  Focus, My Day, planning, learning, daily, today and time-ack files: 481 passed, 121 failed, 120 in the list. learning-plan-ui:1619 is not: it fails now and then on this PC, 3 of 4 here and 2 of 4 on live 6ae42cb, with the same message, and
+    passes in the hosted runs. Not changed.
+failing first: the tests of 120-11 and 120-12 on 50b6ae1, 48 of 48. Most on what a person sees or can do; a few because they ask for state that did not exist, and one because of the harness. "An automatic refresh that found no room itself" on c006a71.
+going back to the released version, a separate run: see CHANGELOG round 4 and DECISIONS #79, limit 15.
+the card "Not ticked on <weekday>": 10 of 10. A full device, offline, and beside a waiting Stop, at 320 and 390 px, 100% and 200% text. The same cases against live 6ae42cb show the known fault: after an offline Stop the timer card stays.
+looked at: the three messages together, the no-room refusals, and the end of Away, a break and Focus (evidence folder, round5/owner and round5/morning).
+SMOKETEST.md: not walked by hand; section 12d is covered by the browser cases.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, and the tree merged with the privacy release.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round5/
+
+## TASK-120 round 5 · 2026-12-25 (tested by Claude, the builder)
+branch: task-120-full-storage before the privacy release was merged in. App code last changed in 979de77; later commits change tests, counts, pins and records only. The browser runs were done on the merged tree (next section, or the privacy release's report if the order changes).
+failing first, on f4779a4: tests/full-storage-overtaken.spec.js, 23 of 23 cases red ("the page cannot read its record any more", or the button that was offered). The Focus cases pass there too: Focus never locked.
+the new file asks after every single write of the record whether the page can still read it, so it does not depend on the moment a screen is drawn. 30 cases: another device ends the same session, Away, break, or Away by a new task, or after a check-in or a log
+  by hand, before or after the phone's next Stop, on a full device and offline with a reload in between, with "Check now", a reload and freed storage; phones locked by f4779a4 (3) and by the released build (1); a session resumed after a crash (2); Focus (2);
+  "Keep server version" (3); a change left undecided by an earlier build (1).
+the way back: 9 new cases in full-storage-ends.spec.js. This version leaves an end with a session behind it, the way-back build takes a Stop, a Start, a reload and a Stop, then this version again. Full, offline and ordinary; all exact.
+  The old cases of going back to the plain earlier version stay (3), as the proof that it stops there.
+npm test chain: 116 commands, 3,229 tests, 3,228 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+found by a repeat run and corrected in the test: with an automatic refresh first in line the button "Keep server version" is still shown (as before this task). Pressed there it changes nothing that waits, and everything arrives. The test now asks for each waiting
+  press itself, and presses the button all the same.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round6/
+
+## TASK-120 combined with the privacy release · 2026-12-25 (tested by Claude, the builder)
+on the merged tree; hosted CI on the final commit: see CI.txt in the evidence folder.
+npm test chain: 117 commands, 3,253 tests, 3,252 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, pins and counts computed on this tree.
+all full-storage files and my-day-morning: 219 of 220 in one run (116 and 104). The one failure was the case of "Keep server version" behind an automatic refresh, corrected in the test before this merge; those three cases then passed 15 of 15 here. No app file differs between the two runs.
+settings-sync and all partner specs: 112 of 112.
+the steps of going back were rehearsed with git objects: reverting this merge on main and merging way-back-task-120 gives exactly the pinned files of that build, and two reverts give this version again.
+untested: as above.
+
+## TASK-120, one token for timer-command.js · 2026-12-26 (tested by Claude, the builder)
+npm test chain: 117 commands, 3,254 tests, 3,253 passed, 0 failed, 1 skipped (as before). The new test fails with the old token put back (for 6ae42cb and for e83c715) and passes with the new one. Lint 0 errors, www parity.
+going to the way-back build and forward again, with its corrected app files (2acd43a): 9 of 9, full, offline and ordinary, after Away, a break and Focus.
+with the corrected preparation of a full device the three "full" cases again: 9 of 9.
+hosted: 61159f0, before the token, 16 of 16; the final commit: see CI.txt in the evidence folder.
+
+## TASK-127 · 2026-12-25 (tested by Claude, the builder)
+emulator and made-up data only. App code last changed in 4fdbaa8; later commits change counts, pins and records only.
+failing first: tests/offline-checkin.spec.js on the unfixed f4779a46: 22 failed, 7 passed, at the reported points.
+final code, local: tests/offline-checkin.spec.js 33 of 33 in one run. It covers, with real clicks: a check-in due offline and on a silent network, with and without reloads; the connection lost after sending, also with the answer lost; the sound; both
+  answers in either order and twice; closed and opened again; another device that takes over; another account; a full device; live PC time; and going back to the released 6ae42cb and forward again.
+hosted run 51852976133, on the first version (9d74abe): 6 failures outside the list, both causes corrected.
+  accounting-long-timer 568 (three) and 594: they described the fault, see CHANGELOG.
+  accounting-stale-command:1731 (phone and PC, clock guard of TASK-093): a real change of online behaviour in my first version, a Stop pressed while the check-in is being sent was taken at once. The app was corrected, the test is unchanged and passes.
+local failures outside the list, looked at one by one:
+  staged-effects:386 bob: once, 6 of 6 alone.
+  full-storage-morning:147: once, passed in every repeat alone.
+  cross-device-acceptance C1-2: 6 of 69 here, 0 of 48 on f4779a46. The test waits for the queue of one device and looks once at the other, where an automatic refresh can be on its way. A copy of the test that measured it, on both versions at the same
+    time, met such a refresh on f4779a46 too; it was gone within 7 to 62 ms each time. Not changed.
+the results of npm test, the affected files and the hosted run on the final commit are in the evidence folder (npm-final.log, affected.log, CI.txt).
+SMOKETEST.md: section 12e is new, not walked by hand; the browser cases cover it. Focus, a break and Away have no new case here: no check-in is made in them, and the older specs run them.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the tree merged with TASK-121 or the privacy release.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/
+
+## TASK-127 round 2 · 2026-12-26 (tested by Claude, the builder)
+app code last changed in 1672872; then the merge of a test correction of TASK-120, tests, counts, pins and records. Emulator and made-up data only.
+failing first: the presses in the wait (page closed, page hidden, Start after "Yes", late answer, pressed twice, long session): 8 of 8 red before the fix. The lock test on bb48cda3: 4 of 4 `ordinary-source-unreadable`; after the merge with TASK-120 it passes.
+local, final app code: offline-checkin 46 and accounting-long-timer 76: 122 of 122. All full-storage files 167 of 167; its cases that go back use the new way-back build. settings-sync and partner specs 112 of 112.
+npm test: 3,259 tests, 3,258 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www identical.
+hosted run 51879368607 (e6b2f4e): one failure outside the list, focus-my-day-controls:350 (Tab key, scrolling), 13 px under the notice after 5 seconds. It passed 38 of 38 here and 30 of 30 on a638005 at the same time, and TASK-120's report names it too. Test and list not changed. The run on the final commit: CI-final.txt in the
+  evidence folder.
+the way back: its own report on branch way-back-task-127.
+SMOKETEST.md 12e: not walked by hand. untested: a real phone and a real lock screen (simulated by the page's hidden event and clock), the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/ (r2*.log)
+
 ## TASK-121 · 2026-12-25 · Opening without a network (tested by Claude, the builder)
 hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
 local, on the final app code (e6d7ab6): npm test 116 commands (three at a time), 3,190 tests, 3,189 passed, 0 failed, 1 skipped. offline-opening.spec.js 15 of 15. ESLint 0 errors. www/ parity passes.

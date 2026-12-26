@@ -98,10 +98,22 @@ async function pinned(page, world) {
     await accountingCoordinator().drain();
   });
 }
+/** The app's one-second tickers, held from now on: they run only when the test calls __second(), which returns how many ran. */
+const holdSeconds = page => page.addInitScript(() => {
+  const set = window.setInterval.bind(window), clear = window.clearInterval.bind(window), seconds = new Map();
+  window.__held = false;
+  window.setInterval = (run, ms, ...args) => {
+    const id = set(ms === 1000 ? () => { if (!window.__held) run(...args); } : run, ms, ...args);
+    if (ms === 1000) seconds.set(id, () => run(...args));
+    return id;
+  };
+  window.clearInterval = id => { seconds.delete(id); clear(id); };
+  window.__second = () => { const due = [...seconds.values()]; due.forEach(run => run()); return due.length; };
+});
 for (const uid of ['alice', 'bob']) {
   for (const acknowledgeBeforeChoice of [false, true]) {
     test(`${uid}: O1 recovery expiry stays frozen while modal crosses deadline; ACK before choice ${acknowledgeBeforeChoice}`, async ({ page }) => {
-      const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
+      const world = await emulator.fresh(rules); await holdSeconds(page); await open(page, world, uid); await pinned(page, world);
       const pattern = `http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`; await page.route(pattern, route => route.abort('failed'));
       expect(await page.evaluate(() => _startTimer('Frozen recovery decision'))).toBe(true);
       await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, T0 + 5 * MIN);
@@ -110,6 +122,10 @@ for (const uid of ['alice', 'bob']) {
       await expect(page.locator('#recovery-overlay')).toBeVisible();
       await page.evaluate(at => window.__setNow(at), T0 + 45 * MIN);
       if (acknowledgeBeforeChoice) { await page.unroute(pattern); await page.evaluate(() => accountingCoordinator().drain()); }
+      // A second that passes while the question is open changes nothing. After the answer the 30-minute ping is due, and the next
+      // second would rightly send it; so the seconds are held from the answer on, however fast or slow this computer is.
+      expect(await page.evaluate(() => { window.__held = true; return window.__second(); })).toBeGreaterThan(0);
+      expect(await page.evaluate(() => [pingCount, entries.length])).toEqual([0, 0]);
       expect(await page.evaluate(() => handleRecovery(false))).toBe(true);
       await page.evaluate(at => window.__setNow(at), T0 + 90 * MIN);
       if (!acknowledgeBeforeChoice) await page.unroute(pattern);
@@ -1336,7 +1352,9 @@ for (const uid of ['alice', 'bob']) {
       expect(await peer.evaluate(() => breakActive)).toBe(true); expect(await remote(world, uid)).toEqual(original);
     } finally { await peerContext.close(); }
   });
-  test(`${uid}: failed Focus fact precedes native classification without losing its original event`, async ({ page }) => {
+  // The second one sets by hand what a slow server connection did now and then: the send that saves the Focus end also applies a refresh.
+  for (const refresh of [false, true]) {
+  test(`${uid}: failed Focus fact precedes native classification without losing its original event${refresh ? ', also when an automatic refresh gets in first' : ''}`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => enterFocusMode({ task: 'Manual before native', workMinutes: 5, autoStart: true }))).toBe(true);
     await page.evaluate(at => {
@@ -1351,15 +1369,27 @@ for (const uid of ['alice', 'bob']) {
     const original = await page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).find(op => op.input.name === 'focus-end-work'));
     try {
       expect(original.at).toBe(T0 + 5 * MIN);
-      const result = await page.evaluate(async ({ at, MIN }) => {
+      const result = await page.evaluate(async ({ at, MIN, refresh }) => {
+        if (refresh) await accountingCoordinator().drain(); // the last try to send found the device full
+        const full = accountingCoordinator().lastDrainFull();
         window.__restoreFocusNative(); window.__setNow(at + 6 * MIN);
+        if (refresh) {
+          if (!full) throw Error('The last send must have ended full');
+          const coordinator = accountingCoordinator(), drain = coordinator.drain;
+          coordinator.drain = async (...args) => { coordinator.drain = drain; const sent = await drain.apply(coordinator, args);
+            await hydrateAccounting(); window.__refreshedLast = coordinator.snapshot().committed.operationId; return sent; };
+        }
         return syncPhoneUsage({ queryEvents: async () => ({ events: [
           { pkg: 'com.instagram.android', type: 1, ts: at + MIN },
           { pkg: 'com.instagram.android', type: 2, ts: at + 4 * MIN },
         ] }) });
-      }, { at: T0, MIN });
+      }, { at: T0, MIN, refresh });
       const state = await page.evaluate(() => accountingCoordinator().snapshot());
       expect(result, JSON.stringify({ queue: state.queue, sources: state.sources, history: state.history.map(op => ({ id: op.id, name: op.input.name, phase: op.phase, reason: op.reason })) })).toBe(true);
+      if (refresh) { // the refresh really stood in front when the request was made
+        const last = await page.evaluate(() => window.__refreshedLast);
+        expect(last).toBeTruthy(); expect(last).not.toBe(original.id);
+      }
       const manual = state.history.find(op => op.id === original.id), native = state.history.find(op => op.input.name === 'native-usage');
       expect(manual.input).toEqual(original.input); expect(manual.at).toBe(original.at);
       expect(native.source.requestDependency).toBe(original.id);
@@ -1367,6 +1397,7 @@ for (const uid of ['alice', 'bob']) {
       expect((await remote(world, uid)).entries).toEqual([expect.objectContaining({ activity: 'Manual before native', tsStart: T0, ts: T0 + 5 * MIN, blockIntervalMin: 5 })]);
     } finally { await page.evaluate(() => window.__restoreFocusNative()); }
   });
+  }
   for (const corrupt of ['focus', 'phone', 'clock', 'zero-clock']) {
   test(`${uid}: stored ${corrupt} local frame corruption is retained before any remote send or apply receipt`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
@@ -2246,12 +2277,24 @@ for (const uid of ['alice', 'bob']) {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
     expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
     const before = await remote(world, uid);
-    await page.evaluate(() => { timerOwnerDeviceId = 'another-device'; });
-    expect(await page.evaluate(() => switchToTask('Next task'))).toBe(false);
-    expect(await page.evaluate(() => switchTaskMidBlock())).toBe(false);
-    expect(await page.evaluate(() => startBreak(5))).toBe(false);
+    // The other owner is put into this page only, so an automatic refresh that is being settled meanwhile would rightly find that the
+    // page differs from what was confirmed, and hold. So the owner is set and the press made in one moment, with nothing waiting.
+    const press = action => page.evaluate(async action => {
+      while (accountingHasPending()) await new Promise(resolve => setTimeout(resolve, 20));
+      const owner = timerOwnerDeviceId; timerOwnerDeviceId = 'another-device';
+      try { return await { switchTo: () => switchToTask('Next task'), midBlock: () => switchTaskMidBlock(), break: () => startBreak(5) }[action](); }
+      finally { timerOwnerDeviceId = owner; }
+    }, action);
+    for (const action of ['switchTo', 'midBlock', 'break']) {
+      expect(await press(action), action).toBe(false);
+      if (action !== 'break') await expect(page.locator('#toast')).toContainText(/take over this timer before/i);
+      // Nothing of the press was kept, at once; and nothing stays behind.
+      const waits = () => page.evaluate(() => [...accountingCoordinator().snapshot().queue, ...accountingCoordinator().captures(roomCode).map(item => item.captured),
+        ...accountingCoordinator().failedCaptures(roomCode)].map(op => op.input.name));
+      expect((await waits()).filter(name => name !== 'hydrate-accounting')).toEqual([]);
+      await expect.poll(waits, { timeout: 15_000 }).toEqual([]);
+    }
     expect(await remote(world, uid)).toEqual(before);
-    expect(await page.evaluate(() => accountingCoordinator().snapshot().queue)).toHaveLength(0);
   });
   test(`${uid}: pending-span failed durable capture cannot close work or begin Break`, async ({ page }) => {
     const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);

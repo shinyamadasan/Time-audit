@@ -24,8 +24,12 @@ function browser() {
     const coordinator = AccountingCommand.createCoordinator({ storage, identity: () => identity.uid && { ...identity }, lock: async (_, work) => work(),
       transport: {}, randomId: () => `idle_test_${String(++sequence).padStart(5, '0')}`, same: TimeAckCore.same, prepare: () => ({ status: 'wait' }), project: () => null, reconcile: () => null, apply: () => {} });
     const app = { _accountingCoordinator: coordinator, accountingIdentity: () => identity.uid && { ...identity }, AccountingCommand, cloneUndoValue: structuredClone,
-      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTaskPlanItemId: null };
-    const source = slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
+      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTask: null, currentTaskPlanItemId: null, settings: { intervalMin: 30 },
+      roomCode: `uid_${uid}`, _shownTimer: null, queueMicrotask: work => work() }; // every question here is a drawing of its own
+    // TASK-120 round 4: what an end or a log by hand leaves is part of the answer, with its own three lists of names.
+    const names = html.match(/\nconst WAITING_ENDS = [\s\S]*?\nconst WAITING_FOCUS = .*/)[0];
+    const source = names + slice('accountingFollowable') + slice('draftBreakResumed') + slice('accountingLeftBehind') + slice('accountingWaitingBefore')
+      + slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('shownTimer') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
     const run = src => new Function('app', `with (app) { ${src}; return { view: ordinaryProvisionalState, row: timerRunsForPlanItem, item: typeof runningPlanItemId === 'function' ? runningPlanItemId : null }; }`)(app);
     const now = run(source);
     // The same function, but the record is parsed on every question.
@@ -122,6 +126,37 @@ test('an unreadable record or command still throws on every question; the row th
   pc.values.set(slot, record('alice', [start('alice')])); assert.equal(tab.item(), 'plan-item-1');
 });
 
+/** Lets `change` (another tab) happen inside one question, right after its first read of a key that `at` accepts. */
+function between(pc, at, change) {
+  const read = pc.storage.getItem; let done = false;
+  pc.storage.getItem = key => { const value = read(key); if (!done && at(key)) { done = true; change(); } return value; };
+  return () => { pc.storage.getItem = read; return done; };
+}
+
+test('a Start that another tab moves from its slot into the record during one question is found in one of the two', () => {
+  const pc = browser(), tab = pc.tab(), slot = recordSlot('uid_alice'), waiting = start('alice'), intake = intakeSlot('uid_alice', waiting.id);
+  pc.values.set(slot, record('alice')); assert.equal(tab.view(), null); // this text is remembered as "nothing waits"
+  pc.values.set(intake, JSON.stringify(waiting));
+  // As an import does it: the record first, then the slot. It happens after whichever of the two is read first.
+  const end = between(pc, key => key === slot || key === intake, () => { pc.values.set(slot, record('alice', [waiting])); pc.values.delete(intake); });
+  const found = tab.coordinator.waitingSnapshot('uid_alice');
+  assert.equal(end(), true, 'the other tab did write in between');
+  assert.deepEqual(found?.queue.map(op => op.id), [waiting.id]);
+});
+
+test('only the text that was read, validated and found idle is remembered, not one that another tab replaced during the question', () => {
+  const slot = recordSlot('uid_alice'), idle = record('alice'), busy = record('alice', [start('alice')]);
+  for (const first of [busy, '{', idle.replace('uid_alice', 'uid_bob')]) {
+    const pc = browser(), tab = pc.tab(); pc.values.set(slot, first);
+    const end = between(pc, key => key === slot, () => pc.values.set(slot, idle));
+    assert.equal(tab.view(), null, 'the record is idle by the time it is parsed');
+    assert.equal(end(), true, 'the other tab did write in between');
+    pc.values.set(slot, first); // the first text comes back (a restored copy, or the older tab): it is parsed again
+    if (first === busy) { assert.equal(tab.item(), 'plan-item-1'); assert.notEqual(tab.coordinator.waitingSnapshot('uid_alice'), null); }
+    else assert.throws(() => tab.view(), undefined, first.slice(0, 40));
+  }
+});
+
 test('2,000 random changes by two tabs, reloads, switches, damage and full storage: always the answer of a full read', () => {
   let seed = 115; const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
   const pc = browser(); let tabs = [pc.tab(), pc.tab()]; const texts = { alice: [], bob: [] }, seen = { stop: 0, idle: 0, throws: 0 };
@@ -147,7 +182,7 @@ test('2,000 random changes by two tabs, reloads, switches, damage and full stora
   assert.ok(Object.values(seen).every(n => n > 300), JSON.stringify(seen));
 });
 
-test('Focus, Away, Break and a running timer give every row the same answer as before', () => {
+test('Focus, Away, Break, a running timer and a waiting Start or Stop: which row shows Stop', () => {
   const pc = browser(), tab = pc.tab(), slot = recordSlot('uid_alice');
   for (const text of [record('alice'), record('alice', [start('alice')]), record('alice', [start('alice', { item: null })]), '{']) for (let bits = 0; bits < 16; bits++) for (const current of ['plan-item-1', 'plan-item-2', null, undefined]) {
     pc.values.set(slot, text);
@@ -156,8 +191,10 @@ test('Focus, Away, Break and a running timer give every row the same answer as b
     for (const id of ['plan-item-1', 'plan-item-2', null, undefined, '']) {
       const before = (() => {
         if (!id || state.focusModeOn || state.awayActive || state.breakActive) return false;
-        if (state.running) return current === id;
-        try { const frame = tab.always()?.frame; return !!frame?.running && frame.currentTaskPlanItemId === id; } catch { return false; }
+        // TASK-120 (120-6): what waits here (a Stop, or a Stop and the next Start) counts before the confirmed session, for days if need be.
+        let frame = null; try { frame = tab.always()?.frame; } catch { /* unreadable: the confirmed session counts */ }
+        if (frame) return !!frame.running && frame.currentTaskPlanItemId === id;
+        return state.running && current === id;
       })();
       assert.equal(tab.row(id), before, JSON.stringify({ state, id }));
     }

@@ -39,6 +39,8 @@
     if (input.name === 'takeover-timer' && input.timer) return 'takeover';
     if (input.name === 'stop-and-log' && input.timer && input.timer.running === false) return 'stop';
     if (input.observation && ['ping', 'automatic-log'].includes(input.name)) return input.name;
+    // TASK-127: an answer to "Timer was running" logs the session until it was closed, or like a ping no time at all.
+    if (input.observation && input.name === 'recovery') return input.observation.facts?.entry ? 'automatic-log' : 'ping';
     return null;
   }
   const isTimerCommand = op => !!op?.input && (!!kind(op) || !!op.input.timer || !!op.input.ordinary
@@ -270,7 +272,9 @@
       if (EDIT_REASONS.has(reason) && !isTimerCommand(op)) return held('edit-source-changed', 'U', op);
       // Any other staged timer change (switch, Away, Break, reset) planned on a stale timer, or whose own entry path
       // changed on the server: no automatic rule in M2. Held, never a blocking conflict with "Keep server version".
-      if ((STALE_REASONS.has(reason) || SERVER_SOURCE(reason)) && op.input.timer && !isFocus(op)) {
+      // The end of an Away names no timer, but another device can have ended that Away too (TASK-120 round 4): what was pressed
+      // after it here waits behind it, so it may not block either.
+      if ((STALE_REASONS.has(reason) || SERVER_SOURCE(reason)) && (op.input.timer || op.input.name === 'end-away') && !isFocus(op)) {
         const land = landing(op, raw, same);
         if (land.landed === true) return verdict('applied', 'operation-on-server', land.proof, { serverTimer: summarize(raw?.timer) });
         return held('timer-command-stale', land.proof, op, { serverTimer: summarize(raw?.timer), span: entrySpan() });
@@ -291,7 +295,9 @@
     // A chained ordinary command whose predecessor did not apply (superseded or not proven) is never planned alone.
     if (op.input.ordinary && op.dependsOn) {
       const parent = (ctx.history || []).find(item => item.id === op.dependsOn);
-      if (!parent || parent.phase !== 'local-applied') return held('predecessor-not-applied', land.proof, op, { serverTimer: server, span: entrySpan() });
+      // TASK-127: a check-in or an answer that carries no time and was itself overtaken takes nothing away from the Stop behind it.
+      const empty = k === 'stop' && parent?.phase === 'fenced-reconciled' && parent.device === op.device && kind(parent) === 'ping';
+      if (!parent || parent.phase !== 'local-applied' && !empty) return held('predecessor-not-applied', land.proof, op, { serverTimer: server, span: entrySpan() });
     }
     if (k === 'start' || k === 'resume' || k === 'takeover') {
       if (op.input.records?.length) return null; // never true for these kinds; fail closed to previous behaviour
@@ -332,6 +338,12 @@
     // written for it unless its whole observed span is covered by confirmed time; otherwise it is held with that span.
     const facts = op.input.observation?.facts || {}, r = raw?.timer, b = basis.timer;
     const session = facts.session ?? b?.trackingStartedAt ?? b?.taskStartTime ?? null;
+    // Both buttons were pressed (an earlier version left the question open offline): the first answer, "I closed it", ended the session.
+    const first = op.input.name === 'recovery' && proven && (ctx.history || []).find(item => item.id === op.dependsOn);
+    if (first && first.input?.name === 'recovery' && first.phase === 'local-applied' && first.device === op.device
+      && first.input.observation?.facts?.intentional && first.input.observation.facts.session === session) {
+      return verdict('superseded', 'answered-before', land.proof, { serverTimer: server, span: null });
+    }
     if (r?.running && r.ownerDeviceId === op.device && (r.trackingStartedAt || r.taskStartTime) === session) return null;
     const span = k === 'automatic-log' && facts.entry ? [facts.entry.tsStart, facts.entry.ts] : [session ?? op.at, op.at];
     if (!finite(span[0]) || !finite(span[1])) return held('session-ended-elsewhere', land.proof, op, { serverTimer: server });

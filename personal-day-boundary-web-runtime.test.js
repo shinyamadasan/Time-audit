@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { createPersonalDayBoundaryLiveWiring } from './personal-day-boundary-live.js';
@@ -302,9 +303,18 @@ test('every entry tag for the group, and storage.js, carries the SAME release to
 // TASK-107 changes storage.js, plan-authority.js and task-completion-sync.js and adds planning-numbers.js.
 // All three together. 'tabs-weeks' and 'task107' were published on candidate branches with other bytes, so both are retired.
 // TASK-115 changes calendar-plan-sync.js, household-my-day.js and accounting-command.js. '20261224-tabs-streak' was shipped (5288b29) and no URL keeps it, so it is retired.
+// TASK-120 changes storage.js. '20261224-tabs-streak' was shipped (5288b29) and no URL keeps it, so it is retired.
+// TASK-115 and TASK-120 together. '20261225-task115' was shipped (50cf576); '20261225-full-storage' and '20261225-task120' were published on a candidate branch with other bytes. All three are retired.
 // TASK-116 changes planning-continuity-ui.js, household-my-day.js and daily-command-center.js. '20261225-task115' was shipped (50cf576) and no URL keeps it, so it is retired.
-// TASK-121 changes index.html and sw.js. '20261225-task116' was shipped (6ae42cb) and no URL keeps it, so it is retired.
-const CURRENT_RELEASE = '20261225-task121';
+// TASK-123 changes storage.js. '20261224-tabs-streak' was shipped (5288b29) and no URL keeps it, so it is retired.
+// Privacy release: TASK-115 (shipped, 50cf576), 118 and 123 together. '20261225-task115' was shipped; 'settings-sync' and 'task118' were published on candidate branches with other bytes. All three are retired.
+// Morning and privacy together: TASK-116 (shipped, 6ae42cb) with the privacy release. '20261225-task116' was shipped; 'privacy' was published on its candidate branch with other bytes. Both are retired.
+// TASK-120 on top of TASK-116. '20261225-task116' was shipped (6ae42cb); '20261225-speed-storage' was published on a candidate branch with other bytes. Both are retired.
+// Storage and privacy together: TASK-120 with the privacy release (e83c715). '20261225-storage-morning' and '20261225-morning-privacy' were published with other bytes; both are retired, and so is the token of the way back from here, '20261225-way-back'.
+// TASK-127 on top of both. '20261225-storage-privacy' and '20261225-offline-checkin' were published on candidate branches with other bytes; both are retired, and so is the token of the way back from here, '20261225-checkin-way-back'.
+// TASK-121 changes index.html and sw.js; '20261225-task121' was published on its candidate branch.
+// Opening offline on top of all of these. '20261225-checkin-privacy' and '20261225-task121' were published with other bytes; both are retired, and so is the token of the way back from here, '20261226-offline-way-back'.
+const CURRENT_RELEASE = '20261226-offline-opening';
 const BRAIN_DUMP_RELEASE = '20261224-task108-brain-dump-v1';
 // Brain Dump entry tokens that were published (on main or a candidate branch) and must never be reused.
 // (Its round-1 entries also used '20261002-brain-dump-eisenhower-v1-fix1', which is still the governed
@@ -348,7 +358,8 @@ test('no Brain Dump module pins its own ?v= import, and no governed module impor
 });
 // '20260924-cross-store-account-isolation-v1' was never deployed (review candidate only), but it was
 // published on the candidate branch, so it is retired like a shipped token.
-const PREVIOUS_RELEASES = ['20261225-task116', '20261225-task115', '20261224-tabs-streak', '20261224-tabs-weeks', '20261224-task107', '20261224-task113', '20261224-task109', '20261224-task106', '20261223-task102', '20261223-task095', '20261222-task087', '20261222-task084', '20261210-task067', '20261206-task064-m1', '20261206-task063-m1', '20261120-stabilization-nav-focus-v1', '20261111-my-day-command-center-v1', '20261111-my-day-sop-execution-v1', '20261101-task039-shipped-capability-v1', '20261111-my-day-learning-execution-candidate', '20261028-task039-accounting-hazards-v1', '20261030-task039-unified-accounting-v1', '20261027-task039-release-integration-v1', '20261027-task033-visual-refinement-v1', '20261023-task023-qa-unblock-v1', '20261023-task022-nudge-replay-v1', '20261015-task018-completion-v1', '20261015-task017-unfinished-ux-v1', '20261014-task014-normal-tracking-hud-v1', '20261012-task011-plan-action-items-v1', '20261010-task009-boundary-wire-v1', '20261007-intelligence-v1', '20261005-location-bound-fence-v1', '20260921-pdb-web-sync-v1', '20260922-pdb-wire-format-v1', '20260923-pdb-legacy-recovery-v2', '20260924-operational-plan-account-isolation-v1', '20260924-cross-store-account-isolation-v1', '20260924-cross-store-account-isolation-fix1', '20260924-remaining-remote-account-isolation-v1', '20260924-focus-redemption-account-isolation-v1', '20260925-device-local-account-isolation-v1', '20260926-device-local-account-isolation-fix1', '20260927-calendar-day-extended-my-day-v1', '20260927-calendar-day-extended-my-day-fix1', '20260927-calendar-native-plan-identity-v1', '20260927-calendar-native-activation-safety-fix1', '20260928-calendar-native-activation-safety-fix2', '20260928-calendar-native-activation-safety-fix3', '20260930-timer-away-account-isolation-v1', '20261001-daily-plan-ux-v2-time-ranges-extended-my-day1', '20261002-brain-dump-eisenhower-v1-fix1', '20261003-brain-dump-promotion-fence-v1'];
+// TASK-120 changes timer-command.js. Its own token '20261222-task086r2' was shipped with other bytes, so it is retired; the file now has the common token.
+const PREVIOUS_RELEASES = ['20261225-checkin-privacy', '20261225-task121', '20261226-offline-way-back', '20261225-storage-privacy', '20261225-offline-checkin', '20261225-checkin-way-back', '20261222-task086r2', '20261225-morning-privacy', '20261225-storage-morning', '20261225-way-back', '20261225-privacy', '20261225-task116', '20261225-task115', '20261225-settings-sync', '20261225-task118', '20261224-tabs-streak', '20261224-tabs-weeks', '20261224-task107', '20261224-task113', '20261224-task109', '20261224-task106', '20261223-task102', '20261223-task095', '20261222-task087', '20261222-task084', '20261210-task067', '20261206-task064-m1', '20261206-task063-m1', '20261120-stabilization-nav-focus-v1', '20261111-my-day-command-center-v1', '20261111-my-day-sop-execution-v1', '20261101-task039-shipped-capability-v1', '20261111-my-day-learning-execution-candidate', '20261028-task039-accounting-hazards-v1', '20261030-task039-unified-accounting-v1', '20261027-task039-release-integration-v1', '20261027-task033-visual-refinement-v1', '20261023-task023-qa-unblock-v1', '20261023-task022-nudge-replay-v1', '20261015-task018-completion-v1', '20261015-task017-unfinished-ux-v1', '20261014-task014-normal-tracking-hud-v1', '20261012-task011-plan-action-items-v1', '20261010-task009-boundary-wire-v1', '20261007-intelligence-v1', '20261005-location-bound-fence-v1', '20260921-pdb-web-sync-v1', '20260922-pdb-wire-format-v1', '20260923-pdb-legacy-recovery-v2', '20260924-operational-plan-account-isolation-v1', '20260924-cross-store-account-isolation-v1', '20260924-cross-store-account-isolation-fix1', '20260924-remaining-remote-account-isolation-v1', '20260924-focus-redemption-account-isolation-v1', '20260925-device-local-account-isolation-v1', '20260926-device-local-account-isolation-fix1', '20260927-calendar-day-extended-my-day-v1', '20260927-calendar-day-extended-my-day-fix1', '20260927-calendar-native-plan-identity-v1', '20260927-calendar-native-activation-safety-fix1', '20260928-calendar-native-activation-safety-fix2', '20260928-calendar-native-activation-safety-fix3', '20260930-timer-away-account-isolation-v1', '20261001-daily-plan-ux-v2-time-ranges-extended-my-day1', '20261002-brain-dump-eisenhower-v1-fix1', '20261003-brain-dump-promotion-fence-v1', '20261225-speed-storage', '20261225-full-storage', '20261225-task120'];
 
 test('the release is a NEW generation: never a previously shipped token, and no URL is left on an old one', () => {
   assert.equal(release, CURRENT_RELEASE);
@@ -376,6 +387,24 @@ test('the release is a NEW generation: never a previously shipped token, and no 
   const liveTags = [...html.matchAll(/src="personal-day-boundary-live\.js\?v=([^"]+)"/g)];
   assert.equal(liveTags.length, 1);
   assert.equal(`./personal-day-boundary-live.js?v=${liveTags[0][1]}`, importMap['./personal-day-boundary-live.js']);
+});
+
+// A script or style that changed since a version people already run, but keeps the ?v= it had there, can stay the old one in a browser's cache beside
+// the new index.html (TASK-120: timer-command.js). Add every shipped commit here. www/ holds exactly the files the page loads; index.html and sw.js have no token.
+const SHIPPED = ['6ae42cb', 'e83c715'];
+test('every script and style that differs from a shipped version has a token that version never used for it', () => {
+  const git = (...args) => execFileSync('git', args, { cwd: HERE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const tokens = (page, file) => new Set([...page.matchAll(new RegExp(`["/]${file.replace(/[.]/g, '\\.')}(?:\\?v=([^"]*))?"(?!\\s*:)`, 'g'))].map(match => match[1] || 'none'));
+  const stale = [];
+  for (const commit of SHIPPED) {
+    const before = git('show', `${commit}:index.html`);
+    const changed = git('diff', '--name-only', commit, '--', 'www').split('\n').map(name => name.replace('www/', '')).filter(name => /\.(js|css)$/.test(name) && name !== 'sw.js');
+    for (const file of changed.filter(name => existsSync(path.join(HERE, name)))) {
+      const now = tokens(html, file), old = tokens(before, file);
+      if (!now.size || now.has('none') || [...now].some(token => old.has(token))) stale.push(`${file} changed since ${commit}, its token: ${[...now].join() || 'none'}`);
+    }
+  }
+  assert.deepEqual(stale, []);
 });
 
 test('every import of a group module, from any runtime module, is covered by the map — none can resolve to an unversioned URL', () => {

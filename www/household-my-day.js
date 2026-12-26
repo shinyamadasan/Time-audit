@@ -1,5 +1,5 @@
 /* global PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
-  showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
+  showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
   runningPlanItemId, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
@@ -144,8 +144,8 @@
     if (streak) for (const el of document.querySelectorAll('[data-planning-streak]')) if (el.textContent !== streak.text) el.textContent = streak.text;
     const bar = byId('household-timer'), remote = getActiveTimerOwnerSnapshot();
     const shell = byId('up-next')?.dataset.state;
-    const active = owner() && (remote || running || focusModeOn || ['away','break'].includes(shell)
-      || byId('today-action-sub')?.textContent === 'Started offline — waiting to sync');
+    const timer = shownTimer(), waiting = timer.waits && timer.running; // a Start that waits here; after a waiting Stop nothing runs
+    const active = owner() && (remote || timer.running || focusModeOn || ['away','break'].includes(shell));
     bar.hidden = !active || !isViewingToday();
     const idle = byId('household-planning').querySelector('button:last-child'); idle.hidden = !!active;
     if (!active) { bar.replaceChildren(); delete bar.dataset.renderKey; return; }
@@ -153,10 +153,11 @@
     const mode = remote ? 'remote' : focusModeOn ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
     const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
       : mode === 'away' ? byId('hero-away-label')?.textContent || 'Away' : mode === 'break' ? 'Break'
-      : byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
-    const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
+      : waiting && timer.task || byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
+    const state = mode === 'remote' ? 'Running on another device' : mode !== 'work' && timer.endHeld ? `${timer.endHeld} is not saved yet · keep this page open`
+      : mode === 'focus' ? 'Focus session'
       : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
-      : byId('today-action-sub')?.textContent || 'Tracking now';
+      : timer.stopHeld ? 'Stop not saved yet · keep this page open' : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
     // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.
     const remoteStop = !!remote && !!guided?.remoteStop;
     if (changed(bar,[owner(),title,state,!!remote,remoteStop])) {
@@ -180,7 +181,7 @@
           bar.append(stop);
         }
       }
-      else if (mode === 'work' && (running || state.includes('waiting to sync'))) bar.append(action('Stop', guard(async () => {
+      else if (mode === 'work') bar.append(action('Stop', guard(async () => {
         const focused = bar.contains(document.activeElement);
         try { await stopAndLog(); } catch (err) { showToast(err.message); }
         refresh();
@@ -335,7 +336,7 @@
     const stop = item => () => invoke(item, () => stopAndLog()); // the hero's own Stop path
     const toggle = item => () => invoke(item, () => toggleTimelinePlanDone(target.id,item.id));
     const status = (item, index) => item.done ? 'Done'
-      : item.id === timerItem ? (elsewhere ? 'Tracking on another device' : 'Tracking now')
+      : item.id === timerItem ? (elsewhere ? 'Tracking on another device' : shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now')
       : item.id === focusItem ? 'In focus session' : labels[index];
 
     // Up Next hero.
@@ -358,7 +359,7 @@
       } else {
         const tracking = next.id === timerItem;
         hero.classList.toggle('is-tracking', tracking);
-        hero.append(node('p', tracking ? 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
+        hero.append(node('p', tracking ? shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
           node('div', next.task, 'household-next-title'),
           node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} ${left === 1 ? 'task' : 'tasks'} left in full plan`, 'household-next-meta'));
         if (learning(next)) hero.insertAdjacentHTML('beforeend', globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false));
@@ -372,7 +373,7 @@
 
     // Full list: compact rows.
     const restOpen = byId('household-rest')?.dataset.day === target.id && byId('household-rest')?.dataset.owner === owner() && byId('household-rest').open;
-    if (!changed(body,[owner(),target.id,items,labels,timerItem,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
+    if (!changed(body,[owner(),target.id,items,labels,timerItem,!!shownTimer().stopHeld,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
     if (!items.length) { if (active || routineAction || elsewhere) note(body,'Nothing planned for today yet.'); return; }
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
     const rest = node('details',null,'household-rest'); rest.id = 'household-rest';
@@ -430,7 +431,7 @@
       unavailable:`${name}’s shared day is unavailable. Partner sharing has to be connected on both sides in Settings › Partner.`,
       'not-published':`${name} hasn’t shared a day yet.`,
       stale:`${name} has no current-day shared update. The previous list is not shown as today’s work.`,
-      'not-shared':`${name} isn’t sharing their full daily list, only their top 3 priorities. They can turn it on in their own Settings › Partner.`,
+      'not-shared':`${name} isn’t sharing their full daily list. You can still see other parts of their day, like their timeline and top priorities: open “Timeline, tracking, planning and other tools” below and press “View day”. They can share the full list in their own Settings › Partner.`,
       error:'The shared list could not be read safely. Nothing is shown rather than a partial list.'
     };
     if (view.state === 'ready' || previous) {

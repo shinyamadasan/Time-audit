@@ -19,7 +19,11 @@
   `household-meal-config.js` configures it only on https://shinyamadasan.github.io.
   `meal-ready-food.js` supplies the existing prepared-meal ranking. Sign-in and sharing remain explicit.
 - `partner-view-model.js` projects full tasks only with `settings.partnerShareDailyTasks`; Settings ›
-  Partner retains `setPartnerDailyTaskSharing()`. Generic `sendNudge()` is short-lived in-app
+  Partner retains `setPartnerDailyTaskSharing()`. TASK-118 (DECISIONS #81): beside it in index.html, `PARTNER_SEES` (one line per
+  thing that is sent), `renderPartnerSees()` (`#partner-sees`), `askWhatPartnerSees()` (what the server really has: partner, record,
+  saved tick), `watchPartnerSees()` (listens only while the card is on the screen). Look:
+  `.partner-settings`, `.partner-share-daily`, `.partner-sees*` in `partner-view.css`. **Whoever adds a field to `/shared` or
+  `/public` adds its line there**; `tests/partner-sharing-text.spec.js` fails otherwise (hosted CI, no Meal Prep). Generic `sendNudge()` is short-lived in-app
   encouragement, not dependable task delivery; task-specific nudges remain separately scoped.
 - Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
   real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
@@ -438,6 +442,42 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
 - Loopback fault injection is in `tests/accounting-storage-durability.spec.js`; coordinator cut
   units in `accounting-archive-settled.test.cjs`. Decision 45 records the quota measurements and
   archive policy; Decision 47 the per-kind audit.
+
+## TASK-120 a full device (DECISIONS #79)
+
+- `accounting-command.js`: `ROOM`, `ROOM_SLOT`, `storageUse(storage)` (all exported). In the coordinator: `keptRoom`, `freeNow`,
+  `setKeptRoom`, `guardRoom` (called by `save(state, finish)`), `settleKeptRoom`, `recordRoom()` (room left for the record above the line;
+  negative at the line), `makeRoom(chars)` (asked before a change that would block is kept), `lastDrainFull(owner)` (a first download that does not
+  fit leaves a small record, so only the last drain knows). `importCaptures` skips a press that cannot fit; `importOne` keeps only the newest heartbeat of a waiting Start.
+  `relief` lists what `drainOnce` tries when the record is full, in order: `lightenFirstDownload`, the page's `release`, `relieveHistory`, `settleKeptRoom`.
+  Options from the page: `room`, `release(owner)`, `lightInput(op, others)`.
+- `index.html`: `accountingHasRoom(chars)` (before `accountingTransportRefused`) is asked by `scheduledAutoLogReady`, `accountingPingFits` (`doPing`),
+  `autoLogBlock` and `syncPhoneUsage`. `lightFirstDownload` and `accountingSourcesEmpty` stand before `hydrateAccounting`.
+  The message, after `pageHeldAccountingText`: `accountingFullState`, `accountingFullShown`, `accountingFullText`, `accountingRoomLow`,
+  `roomNoticeWanted` ('low', 'full' or null), `dismissRoomNotice(kind)`, `accountingPressesFit`; drawn by `renderTimeAckStatus` with the class `is-room` (style.css).
+  The refusal of a new action on a full device, just after: `ACCOUNTING_FULL_WORDS`, `ACCOUNTING_ROOM_REFUSED` (which kinds), `accountingRoomRefusable`,
+  `accountingFullRefusalText`, `showAccountingFullRefusal`, `accountingMakesRoom`; asked by `stageAccountingChange`, `enterFocusMode` (focus-mode.js) and `timeAckBlocks`.
+  A new kind of user change goes into that list only if the person can simply do it again later (table in DECISIONS #79).
+- Offline (TASK-127, DECISIONS #84), `index.html`, before `doPing`: `accountingOnline()` (the live connection of this account), `soundPing(dueAt, quiet)` (the only place the check-in sounds: once per interval), `accountingPingFits`.
+  Asked too by `autoLogBlock` and `answerRecovery`. `timer-command.js` `kind()` counts an answer (`recovery`) as an automatic log or a ping.
+- `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
+- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, ended, stopHeld, endHeld, away, pause, focus, running, task, planItemId, pending }`. Every screen and
+  every guard for a new Start asks it, never `running`: `runningPlanItemId`, `todayGuidedAction`, `renderTodayActionStrip`, `toggleTimer`, `openLog`, `openBreakModal`, `isPlanTaskActive`, `getPlanItemStatus`,
+  `getIntelligenceAppContext`, `startOrSwitchTask` (`startPlanItem`, `useChip`, the start link), daily-command-center.js, household-my-day.js (card), learning-ui.js `itemBeingTimed`. `computeGaps` and
+  everything that writes stay with `running`. `waitingStartWords` (before `renderTodayActionStrip`) names a Start that waits.
+- An end that waits counts at once (round 4, decision 5 in DECISIONS #79), `index.html`, after `stageAccountingChange`: `WAITING_ENDS`, `WAITING_LOGS`, `WAITING_FOCUS` (a new kind of end or log by hand belongs there), `WAITING_CHECKS` (a check-in or an answer to "Timer was running", TASK-127),
+  `accountingFollowable`, `accountingLeftBehind`, `accountingWaitingBefore(known)` (goes through what waits and gives the state after it), `accountingEndFollows`, `accountingEndBlocks` (= `timeAckBlocks` for an end),
+  `showWaitingEnd` (redraws). `draftBreakResumed` is shared with `prepareAccountingObservation`. `accountingOutcome(submitted, onOutcome, ends)` and `accountingEndedText` say it. `ACCOUNTING_BEGINS`: what needs the room of its end too.
+  `redrawWaitingSoon`: another tab changed what waits. `focus-mode.js`: `focusEndWaits`, `closeEndedFocus`, `focusWaitsForItself`, `showFocusBreakDone`, `leaveWaitingFocus` (Exit behind Focus' own waiting phases); `restoreFocusProducer` remembers the phases it passed.
+  `timer-command.js` `holdClass`: an end of Away that another device overtook is held for review.
+- What follows a press that is not decided yet (round 5, decision 6 in DECISIONS #79): `ordinaryProvisionalState` looks for the press before it also in the queue and the slots and then answers `conflict`; it throws only when that press is nowhere.
+  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to is branch `way-back-task-127` (#79 limit 15, #84).
+- The words of the notices: `accountingAllSent()`, `accountingSentText()` ("Everything you logged here is sent" only when that is so).
+- "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
+- Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
+- Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
+  `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line), `full-storage-ends.spec.js` (every state that begins and ends),
+  `full-storage-overtaken.spec.js` (another device ended the same thing first; asks after every write of the record whether the page can still read it), `full-storage-morning.spec.js` (the card "Not ticked on", three messages at once) with `full-storage-support.js` (serves any earlier build from git beside this one).
 
 ## TASK-041 historical orphan-heartbeat recovery - November 24 local only
 
@@ -1070,6 +1110,12 @@ local-only remains true for Daily Routines and Capability/Career.
 Lines: external file
 Purpose: All localStorage/Firebase persistence, data loading, debounced Today rendering, and cross-device sync helpers with throttled sync-failure feedback, timer sync visibility, and periodic timer/away reconciliation.
 Week names and weekly records (TASK-113, DECISIONS #78): `getWeekKey()` (ISO), `currentWeekKey()`, `weekKeyOffsetFromToday()`, `weekKeyMonday()`, `canonicalWeekKey()`, `weeklyText()`, `weeklyVersions(weekKey, part)`, `weeklyPartTime()`, `mergeWeeklyRecord()`, `sendUnsentWeekly()`; constant `WEEKLY_TEXT_FIELDS`; variable `weeklyOnServer`.
+Settings between devices (TASK-123, DECISIONS #82; **privacy: read it before changing**): `pushSettings()` after a change of the form or the sharing switch (whole copy), `pushSettings(keys)` for settings that go alone (sleep set-up); presets, budgets and
+the avatar are only kept here and go with the next one. `syncSettings()` compares with the server; `sendSettings()` is the only writer (transaction); `mergeSettings(local, raw)` is the one rule for arriving and leaving copies.
+Sharing choice: `newSharingChoice(on)` (call it before the value changes), `sharingChoice()`, `newestSharingChoice()`, `arrivedSharingChoice()`, in `serverTimeNow()` / `keepServerTimeOffset()`. Names Firebase refuses: `settingsToWire()` / `settingsFromWire()` /
+`settingsKeyFits()` (`_otherNames`). `settingsNotSent()` says it and retries. Messages that wait for an answer (blocks to add back, a choice that did not hold): `settingsNotice()`, `keepSettingsNotice()`, `showSettingsNotice()`, `hideSettingsNotice()`, `dropSharingNotice()` (the sharing choice or the partner changed); key `ta3-settings-notice`.
+Day templates: call `templatesChanged()` after every change made here (never set `_templatesSavedAt` by hand). The second copy and its time are read apart: use a pair only if `_templatesHeard` did not change in between. `sharingChoiceSaved()` in index.html ends what a full device said about a sharing choice.
+Tests: `settings-sync.test.js`, `tests/settings-sync.spec.js`.
 Functions: `persist()`, `normalizeTemplates()`, `templateSyncStamp()`, `ensureTemplateSyncStamp()`, `syncSettings()`, `syncTemplates()`, `applyRemoteTemplates()`, `applyRemoteSettings()`, `scheduleRenderToday()`, `numberFromStorage()`, `rememberTimerSyncStamp()`, `currentTimerSyncStamp()`, `remoteTimerSyncStamp()`, `isStaleRemoteTimerState()`, `rememberAwaySyncStamp()`, `currentAwaySyncStamp()`, `remoteAwaySyncStamp()`, `isStaleRemoteAwayState()`, `loadSyncEventLog()`, `syncEventWriterId()`, `syncEventCloudAt()`, `recordSyncEvent()`, `syncEventEscape()`, `renderSyncEventLog()`, `forceSyncNow()`, `reconcileRemoteActiveState()`, `syncDeviceLabel()`, `syncAgeLabel()`, `updateTimerSyncDetail()`, `renderTimerSyncDetail()`, `startSyncDetailAgeTicker()`, `stopSyncDetailAgeTicker()`, `startSyncReconcileTicker()`, `stopSyncReconcileTicker()`, `isLocalFocusTimerActive()`, `syncLocalActiveTimerState()`, `buildTimerPublication()`, `applyRemoteTimerState()`, `applyRemoteAwayState()`, `notifySyncWriteFailed()`, `resolveEntrySync()`, `syncEntries()`, `syncFocusRedemptions()`, `syncPlans()`, `normalizePlanItems()`, `getEntriesForDate()`, `_buildEntriesByDate()`, `getDateInTZ()`, `toDateKey()`, `getWeekKey()`, `tzDow()`, `tzHour()`, `tzParseTime()`
 Variables: `_renderTodayPending`, `_lastSyncErrorToastAt`, `_lastTimerSyncDetail`, `_syncDetailAgeTicker`, `_syncReconcileTicker`, `_syncReconcileInFlight`, `_syncEventLog`, `TIMER_SYNC_STAMP_KEY`, `AWAY_SYNC_STAMP_KEY`, `SYNC_EVENT_LOG_KEY`, `SYNC_EVENT_LOG_LIMIT`, `SYNC_RECONCILE_MS`
 Depends on: Firebase SDK globals, `focusRedemptions` global, `sumEnergyMinutes()`

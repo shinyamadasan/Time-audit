@@ -340,6 +340,8 @@ test('status offers only the explicit archive action; arm then confirm follows t
   expect(await world.read(`rooms/uid_${uid}/entries`)).toBeNull();
   expect(await world.read(`rooms/uid_${uid}/timeAckCancellations/${original.id}`)).toBe(true);
   await page.reload(); await pinned(page);
+  // The page reads the server twice after a load; for some 50 ms the second read is in the queue (seen on main as well).
+  await page.waitForFunction(() => accountingCoordinator().snapshot().queue.length === 0 && document.getElementById('time-ack-status').hidden);
   const reloaded = await page.evaluate(async id => ({ queue: accountingCoordinator().snapshot().queue.length,
     recovery: getComputedStyle(document.getElementById('recovery-overlay')).display, running, currentTask, timerOwnerDeviceId,
     status: document.getElementById('time-ack-status').hidden,

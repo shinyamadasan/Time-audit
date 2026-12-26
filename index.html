@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261225-task121">
+<meta name="pdb-release" content="20261226-offline-opening">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=20261210-task066r3">
+<link rel="stylesheet" href="style.css?v=20261226-offline-opening">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261225-task121">
-<link rel="stylesheet" href="partner-view.css?v=20260912-partner-view-v1">
+<link rel="stylesheet" href="capability-career.css?v=20261226-offline-opening">
+<link rel="stylesheet" href="partner-view.css?v=20261226-offline-opening">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261225-task121">
+<link rel="stylesheet" href="planning-continuity.css?v=20261226-offline-opening">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261225-task121">
-<link rel="stylesheet" href="household-my-day.css?v=20261225-task121">
-<link rel="stylesheet" href="tabs.css?v=20261225-task121">
+<link rel="stylesheet" href="learning-ui.css?v=20261226-offline-opening">
+<link rel="stylesheet" href="household-my-day.css?v=20261226-offline-opening">
+<link rel="stylesheet" href="tabs.css?v=20261226-offline-opening">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -1094,26 +1094,25 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
     </div>
   </div>
 
-  <div class="settings-section">
+  <div class="settings-section partner-settings">
     <div class="settings-title">Accountability Partner</div>
-    <div id="partner-signin-prompt" style="display:none;font-size:12px;color:var(--muted);padding:4px 0">Sign in to connect an accountability partner.</div>
+    <div id="partner-signin-prompt" style="display:none">Sign in to connect an accountability partner.</div>
     <div id="partner-settings-body">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5">Only your deep hours today are shared — no task names, no categories.</div>
       <!-- No partner yet -->
       <div id="partner-no-pair">
         <div style="margin-bottom:14px">
           <div class="setting-label" style="margin-bottom:6px">Your pair code</div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <div id="my-pair-code" style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--deep);letter-spacing:0.12em;flex:1">—</div>
+          <div class="partner-row">
+            <div id="my-pair-code" style="font-family:var(--mono);font-size:1.125rem;font-weight:700;color:var(--deep);letter-spacing:0.12em;flex:1">—</div>
             <button class="btn sm ghost" onclick="generateMyPairCode()">Generate</button>
             <button class="btn sm ghost" id="copy-pair-code-btn" onclick="copyPairCode()" style="display:none">Copy</button>
           </div>
         </div>
         <div>
           <div class="setting-label" style="margin-bottom:6px">Enter your partner's code</div>
-          <div style="display:flex;gap:8px">
-            <input id="partner-code-input" type="text" placeholder="ABC123" maxlength="6"
-              style="flex:1;font-family:var(--mono);font-size:14px;text-transform:uppercase;background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:8px 10px;border-radius:8px;outline:none;letter-spacing:0.1em">
+          <div class="partner-row">
+            <input id="partner-code-input" type="text" placeholder="ABC123" maxlength="6" aria-label="Your partner's code"
+              style="flex:1 1 8em;min-width:0;min-height:44px;font-family:var(--mono);font-size:1rem;text-transform:uppercase;background:var(--bg3);border:1px solid var(--border2);color:var(--text);padding:8px 10px;border-radius:8px;outline:none;letter-spacing:0.1em">
             <button class="btn sm" onclick="connectPartner()">Connect</button>
           </div>
         </div>
@@ -1124,19 +1123,26 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
       </div>
       <!-- Partner connected -->
       <div id="partner-connected" style="display:none">
-        <div style="display:flex;align-items:center;gap:12px;padding:10px 0 12px;border-bottom:1px solid var(--border);margin-bottom:12px">
-          <div style="width:36px;height:36px;border-radius:50%;background:var(--deep-dim);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">👤</div>
+        <div class="partner-row partner-row-who">
+          <div aria-hidden="true" style="width:36px;height:36px;border-radius:50%;background:var(--deep-dim);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0">👤</div>
           <div class="flex-min">
-            <div id="partner-settings-name" style="font-size:14px;font-weight:600"></div>
+            <div id="partner-settings-name"></div>
             <div class="hint">Accountability partner · active</div>
           </div>
-          <button class="btn sm danger" onclick="removePair()">Remove</button>
+          <button class="btn sm danger" onclick="removePair()">Remove partner</button>
         </div>
-        <label class="partner-share-daily" style="display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="partner-share-daily-tasks" onchange="setPartnerDailyTaskSharing(this.checked)">
-          <span>Share my full daily task list and my planning numbers with my partner (read only). Off shares only my top 3 priorities.</span>
+        <label class="partner-share-daily">
+          <input type="checkbox" id="partner-share-daily-tasks" aria-describedby="partner-sees-note" onchange="setPartnerDailyTaskSharing(this.checked)">
+          <span>Share my full task list and planning numbers</span>
         </label>
       </div>
+      <!-- What the partner can see: drawn by renderPartnerSees() from PARTNER_SEES (TASK-118) -->
+      <section id="partner-sees" class="partner-sees" aria-labelledby="partner-sees-title">
+        <h3 id="partner-sees-title"></h3>
+        <p id="partner-sees-note" class="partner-sees-note" role="status"></p>
+        <ul id="partner-sees-list" role="list"></ul>
+        <p class="partner-sees-not"></p>
+      </section>
     </div>
   </div>
 
@@ -2008,7 +2014,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261225-task121
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261226-offline-opening
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2027,50 +2033,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261225-task121",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261225-task121",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261225-task121",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261225-task121",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261225-task121",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261225-task121",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261225-task121",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261225-task121",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261225-task121",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261225-task121",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261225-task121",
-    "./plan-authority.js": "./plan-authority.js?v=20261225-task121",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261225-task121",
-    "./commitments-model.js": "./commitments-model.js?v=20261225-task121",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261225-task121",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261225-task121",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261225-task121",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261225-task121",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261225-task121",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261225-task121",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261225-task121",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261225-task121",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261225-task121",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261225-task121",
-    "./learning-sync.js": "./learning-sync.js?v=20261225-task121",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261225-task121",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261225-task121",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261225-task121",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261225-task121",
-    "./sop-model.js": "./sop-model.js?v=20261225-task121",
-    "./sop-repository.js": "./sop-repository.js?v=20261225-task121",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261225-task121",
-    "./planning-numbers.js": "./planning-numbers.js?v=20261225-task121",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261225-task121",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261225-task121",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261225-task121",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261225-task121",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261225-task121",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261225-task121",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261225-task121",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261225-task121",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261225-task121",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261225-task121",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261225-task121",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261226-offline-opening",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261226-offline-opening",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261226-offline-opening",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261226-offline-opening",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261226-offline-opening",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261226-offline-opening",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261226-offline-opening",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261226-offline-opening",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261226-offline-opening",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261226-offline-opening",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261226-offline-opening",
+    "./plan-authority.js": "./plan-authority.js?v=20261226-offline-opening",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261226-offline-opening",
+    "./commitments-model.js": "./commitments-model.js?v=20261226-offline-opening",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261226-offline-opening",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261226-offline-opening",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261226-offline-opening",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261226-offline-opening",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261226-offline-opening",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261226-offline-opening",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261226-offline-opening",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261226-offline-opening",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261226-offline-opening",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261226-offline-opening",
+    "./learning-sync.js": "./learning-sync.js?v=20261226-offline-opening",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261226-offline-opening",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261226-offline-opening",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261226-offline-opening",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261226-offline-opening",
+    "./sop-model.js": "./sop-model.js?v=20261226-offline-opening",
+    "./sop-repository.js": "./sop-repository.js?v=20261226-offline-opening",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261226-offline-opening",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261226-offline-opening",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261226-offline-opening",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261226-offline-opening",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261226-offline-opening",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261226-offline-opening",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261226-offline-opening",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261226-offline-opening",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261226-offline-opening",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261226-offline-opening",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261226-offline-opening",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261226-offline-opening",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261226-offline-opening",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2079,47 +2085,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261225-task121"></script>
+<script src="storage.js?v=20261226-offline-opening"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261225-task121"></script>
-<script src="timer-command.js?v=20261222-task086r2"></script>
-<script src="accounting-capability.js?v=20261225-task121"></script>
+<script src="accounting-command.js?v=20261226-offline-opening"></script>
+<script src="timer-command.js?v=20261226-offline-opening"></script>
+<script src="accounting-capability.js?v=20261226-offline-opening"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20261225-task121"></script>
-<script src="focus-wallet.js?v=20261225-task121"></script>
+<script src="insights.js?v=20261226-offline-opening"></script>
+<script src="focus-wallet.js?v=20261226-offline-opening"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261225-task121"></script>
-<script type="module" src="sop-ui.js?v=20261225-task121"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261225-task121"></script>
+<script type="module" src="daily-routines-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="sop-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261226-offline-opening"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261225-task121"></script>
-<script type="module" src="learning-sync.js?v=20261225-task121"></script>
-<script type="module" src="capability-career-ui.js?v=20261225-task121"></script>
-<script type="module" src="life-feed-ui.js?v=20261225-task121"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261225-task121"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261225-task121"></script>
+<script type="module" src="learning-plan-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="learning-sync.js?v=20261226-offline-opening"></script>
+<script type="module" src="capability-career-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="life-feed-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261226-offline-opening"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261225-task121"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261225-task121"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261226-offline-opening"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261225-task121"></script>
-<script type="module" src="partner-view-model.js?v=20261225-task121"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261225-task121"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261225-task121"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261225-task121"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261225-task121"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261226-offline-opening"></script>
+<script type="module" src="partner-view-model.js?v=20261226-offline-opening"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261226-offline-opening"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261226-offline-opening"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261225-task121'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261226-offline-opening'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261225-task121"></script>
-<script type="module" src="commitments-sync.js?v=20261225-task121"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261225-task121"></script>
-<script type="module" src="learning-ui.js?v=20261225-task121"></script>
+<script type="module" src="operational-plan-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="commitments-sync.js?v=20261226-offline-opening"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261226-offline-opening"></script>
+<script type="module" src="learning-ui.js?v=20261226-offline-opening"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -2645,6 +2651,7 @@ function showUndoToast(msg, energy) {
 // Approved policy: Undo starts only while connected. While an Undo is unresolved, deliberate
 // Save/Stop/Undo/entry edit/delete are refused before they touch local state; the timer keeps
 // running; the operation survives reloads, reconciles automatically and is never discarded.
+let _shownTimer = null;       // shownTimer(), remembered while one drawing runs
 let _timeAckOnline = null;     // {room, online} from the joined room's .info/connected
 let _timeAckBusy = false;      // this tab is running a lifecycle step
 let _timeAckRecheck = null;    // periodic reconcile while an Undo is unconfirmed
@@ -2832,10 +2839,8 @@ function restoreUnifiedAccounting() {
         .map(base => [base, localStorage.getItem(accountLocalKey(base))]));
       _accountingBootstrapSources.set(owner, source);
       try {
-        const meaningful = Object.entries(source).some(([base, raw]) => raw != null
-          && (!['ta3-entries', 'ta3-focus-redemptions'].includes(base) || raw !== '[]'));
         const input = { name: 'legacy-accounting-caches', attribution: 'unproven', source };
-        if (meaningful && ![...coordinator.snapshot().queue, ...coordinator.snapshot().history,
+        if (!accountingSourcesEmpty(source) && ![...coordinator.snapshot().queue, ...coordinator.snapshot().history,
           ...coordinator.captures(owner).map(item => item.captured), ...coordinator.failedCaptures(owner)]
           .some(operation => AccountingCommand.sameInput(operation.input, input))) coordinator.capture(input);
       } finally {
@@ -3068,6 +3073,16 @@ function accountingTransportState() {
   return _accountingTransport?.state(roomCode) || 'unverified';
 }
 
+// TASK-120: a command needs about 16,000 characters from its press until it is settled.
+const ACCOUNTING_COMMAND_ROOM = 16_000;
+/** False while the accounting record has no room left for `chars` more: a command captured now would wait on this device. Then the
+ *  app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back: none of it is lost, because the
+ *  running session keeps its start and the rest is found again later. Waiting, it would only keep the person's Stop from being taken. */
+function accountingHasRoom(chars = ACCOUNTING_COMMAND_ROOM) {
+  // A first download that does not fit leaves a small record that looks as if it had room: there only the last drain knows.
+  try { const left = _accountingCoordinator?.recordRoom?.(); return (left == null || left >= chars) && !_accountingCoordinator?.lastDrainFull?.(roomCode); } catch { return true; }
+}
+
 /** Facts are retained either way; a refused capability also holds new deliberate actions. */
 function accountingTransportRefused() {
   return !['proven', 'unverified'].includes(accountingTransportState());
@@ -3203,12 +3218,14 @@ const AccountingHistoryArchive = (() => {
   const open = () => opened ||= new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) { reject(Error('indexeddb-unavailable')); return; }
     const request = indexedDB.open(DB, 1);
+    // The account lock is held while this is waited for: a browser that never answers counts as unavailable, until the next try.
+    const limit = setTimeout(() => { reject(Error('indexeddb-open-timeout')); request.onsuccess = () => request.result.close(); }, 5_000);
     request.onupgradeneeded = () => {
       const store = request.result.createObjectStore(STORE, { keyPath: 'key' });
       store.createIndex('owner', 'owner');
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error || Error('indexeddb-open-failed'));
+    request.onsuccess = () => { clearTimeout(limit); resolve(request.result); };
+    request.onerror = () => { clearTimeout(limit); reject(request.error || Error('indexeddb-open-failed')); };
   }).catch(error => { opened = null; throw error; });
   const done = tx => new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = tx.onabort = () => reject(tx.error || Error('indexeddb-tx-failed')); });
   async function store(owner, records) {
@@ -3609,6 +3626,9 @@ function accountingCoordinator() {
     cancellable: operation => accountingKeepServerEligible(operation),
     spanOf: (operation, observedAt) => globalThis.TimerCommand ? TimerCommand.spanOf(operation, observedAt) : null,
     recover: accountingAutoSettle() ? recoverAccountingCommand : null,
+    room: AccountingCommand.ROOM,
+    lightInput: lightFirstDownload,
+    release: owner => typeof releaseSpareEntryCache === 'function' && releaseSpareEntryCache(owner),
     prepare(operation, raw, committed, history, pending, maps = {}) {
       if (window._accountingLegacyLoadError) return { status: 'wait', reason: 'accounting-cache-unreadable' };
       if (operation.input.name === 'legacy-accounting-caches' && legacyCachesOnServer(operation.input, raw)) {
@@ -3666,7 +3686,7 @@ function accountingCoordinator() {
         const covered = prepareKeptLog(operation, raw);
         if (covered) return covered;
       }
-      const input = operation.input.ordinary ? prepareOrdinaryAccounting(operation, raw, history)
+      const input = operation.input.ordinary ? prepareOrdinaryAccounting(operation, raw, history, maps)
         : operation.input.observation ? prepareAccountingObservation(operation, raw, committed, history, maps)
         : operation.input.remoteStop ? (globalThis.TimerCommand ? prepareRemoteStop(operation, raw) : { status: 'held', reason: 'remote-stop-unreadable' })
         : operation.input;
@@ -3980,6 +4000,24 @@ function accountingConfirmedRead(raw, base, pending) {
   return { raw: view, evidence: Object.keys(held).length ? { heldOwnPostImages: held } : null };
 }
 
+// TASK-120 (DECISIONS #79): a device with no older local time of its own does not store the first download twice. The frame of
+// a first read holds a copy of every entry the server just sent; it is evidence only next to local time that may differ from
+// it. The input without that copy, or null: the complete form stays (Decision 44) if any source cache held something, the
+// frame held an entry or a redemption, or an older version's caches are kept beside it. Records a planned command here writes
+// stay in the copy: the confirmed view shows them unchanged until that command settles (accountingConfirmedRead).
+function lightFirstDownload(operation, others) {
+  const { name, frame, sourceCaches } = operation.input;
+  if (name !== 'hydrate-accounting' || !frame || !sourceCaches || hydrateHasRefs(frame) || hydrateHasRefs(sourceCaches)) return null;
+  if (!accountingSourcesEmpty(sourceCaches) || frame.entries?.length !== 0 || frame.focusRedemptions?.length !== 0
+    || others.some(item => item.input.name === 'legacy-accounting-caches')) return null;
+  const written = new Set(others.flatMap(item => Object.keys(item.proposal?.patch || {})));
+  const copies = Object.entries(frame.physicalEntries || {}), kept = copies.filter(([key]) => written.has(`entries/${key}`));
+  return kept.length === copies.length ? null : { ...operation.input, frame: { ...frame, physicalEntries: Object.fromEntries(kept) } };
+}
+function accountingSourcesEmpty(source) {
+  return Object.entries(source).every(([base, raw]) => raw == null || ['ta3-entries', 'ta3-focus-redemptions'].includes(base) && raw === '[]');
+}
+
 async function hydrateAccounting() {
   const coordinator = accountingCoordinator();
   if (!coordinator) return Promise.resolve(false);
@@ -4014,13 +4052,16 @@ async function hydrateAccounting() {
   // This new bootstrap read has no confirmed physical beforeimage; the original intake keeps
   // its complete old image. Rebuild this derived SDK cache from the coherent server read.
   if (retryBootstrap && frame) frame.physicalEntries = {};
-  const ref = !committed && (retryBootstrap || accountingCompactionFlags().refFirstHydrate)
+  const refs = !committed && (retryBootstrap || accountingCompactionFlags().refFirstHydrate);
+  const ref = refs
     ? record => Object.fromEntries(Object.entries(record).map(([field, value]) => [field, hydrateRef(value)])) : record => record;
-  return accountingOutcome(coordinator.submit({ name: 'hydrate-accounting',
-    confirmedOnly: pending,
-    frame: frame ? ref(frame) : null, sourceCaches: committed ? null : ref(Object.fromEntries(
-      ['ta3-entries', 'ta3-focus-redemptions', TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer', 'ta3-heartbeat-ts']
-        .map(base => [base, localStorage.getItem(accountLocalKey(base))]))) }),
+  const sourceCaches = committed ? null : Object.fromEntries(
+    ['ta3-entries', 'ta3-focus-redemptions', TIMER_STORAGE_KEY, AWAY_STORAGE_KEY, BREAK_STORAGE_KEY, 'ta3-focus-timer', 'ta3-heartbeat-ts']
+      .map(base => [base, localStorage.getItem(accountLocalKey(base))]));
+  const input = { name: 'hydrate-accounting', confirmedOnly: pending, frame, sourceCaches };
+  const light = frame && !refs ? lightFirstDownload({ input }, [...coordinator.snapshot().queue, ...coordinator.snapshot().history,
+    ...coordinator.captures(roomCode).map(item => item.captured), ...coordinator.failedCaptures(roomCode)]) : null;
+  return accountingOutcome(coordinator.submit(light || { ...input, frame: frame ? ref(frame) : null, sourceCaches: sourceCaches && ref(sourceCaches) }),
     // TASK-069: the raw outcome, inside accountingOutcome's own settlement (no extra promise hop on this hot path).
     outcome => { if (outcome?.ownSettled) markAccountingConfirmedSync(context); });
 }
@@ -4054,7 +4095,7 @@ function scheduledAutoLogReady() {
   if (window._accountingConfirmedSync !== `${me.owner}:${me.generation}`) return false;
   try {
     const coordinator = accountingCoordinator();
-    return !!coordinator && !accountingHydratePending(coordinator, me.owner);
+    return !!coordinator && !accountingHydratePending(coordinator, me.owner) && accountingHasRoom();
   } catch { return false; }
 }
 // TASK-069: the producer also applies the send-time rule (scheduledSlotCoveredIn: full tracked-work union, or the
@@ -4335,25 +4376,176 @@ function buildAccountingInput(name, before, after, { timer = false, extra = {}, 
 }
 
 function pageHeldAccountingText(count) {
-  return `${count} accounting change${count === 1 ? ' is' : 's are'} held in this page. Keep this page open while storage recovers.`;
+  return `${count} change${count === 1 ? ' is' : 's are'} held in this page only. Keep this page open.`;
+}
+
+// ── A full device says so (TASK-120, DECISIONS #79) ─────────────────────────────────────────────
+// One lasting message in the status dock while something waits because this device has no room, built from what is stored, so it is
+// there after a reload and gone when nothing waits any more. Before that, one early notice the person can put away for a week.
+const ROOM_NOTICE_KEYS = { low: 'ta3-room-notice', full: 'ta3-room-notice-full' }, ROOM_NOTICE_REST = 7 * 86_400_000;
+let _roomNoticeAt = { low: 0, full: 0 }, _roomLow = { at: 0, low: false }, _roomDetails = false;
+
+/** What waits on this device because it is full: { stored, page, blocked }, or null when it is not full or nothing waits. */
+function accountingFullState() {
+  const coordinator = _accountingCoordinator;
+  if (!coordinator || !roomCode) return null;
+  try {
+    if (accountingHasRoom() && !coordinator.stuckCaptures().length) return null;
+    const record = coordinator.snapshot(roomCode), waiting = [...record.queue.filter(operation => !accountingHeld(operation)),
+      ...coordinator.captures(roomCode).map(item => item.captured).filter(operation => operation.phase !== 'provisional-observation')];
+    const changes = list => new Set(list.filter(operation => operation.input.name !== 'hydrate-accounting').map(operation => operation.id)).size;
+    const state = { stored: changes(waiting), page: changes(coordinator.failedCaptures(roomCode)) };
+    // As ordinaryCaptureAllowed(): Start and Stop follow each other, a log by hand and the end of Away, a break or Focus; behind
+    // anything else, and while one of those states is on, no other change is taken. Its end still is (accountingEndFollows).
+    const before = accountingWaitingBefore(record);
+    state.blocked = state.page > 0 || waiting.some(operation => !operation.input.ordinary && operation.input.name !== 'hydrate-accounting' && !accountingFollowable(operation))
+      || !!before && (before.conflict || !before.plain && !waiting.some(operation => operation.input.ordinary));
+    return state.stored || state.page || waiting.length || coordinator.failedCaptureCount(roomCode) ? state : null;
+  } catch { return null; }
+}
+/** Draws the lasting message now. True when it is on the screen: a toast would only repeat it, and lie over it. */
+function accountingFullShown() {
+  renderTimeAckStatus();
+  const el = document.getElementById('time-ack-status');
+  return !!el && !el.hidden && el.classList.contains('is-room') && !!accountingFullState();
+}
+function accountingFullText({ stored, page, blocked }) {
+  const waits = blocked ? 'New changes are not possible until there is room. ' : '';
+  const saved = `${stored}${page ? ' more' : ''} change${stored === 1 ? ' is' : 's are'} saved here but not sent yet. ${waits}Don't clear your browser data.`;
+  return 'Storage on this device is full. ' + (page ? pageHeldAccountingText(page) + ' ' + (stored ? saved : waits)
+    : stored ? saved : accountingSentText() + 'Time from your other devices may be missing.');
+}
+/** Whether everything logged on this device is on the server: nothing waits, is held in the page, or is kept here for the person to decide. */
+function accountingAllSent() {
+  try {
+    const coordinator = _accountingCoordinator;
+    return !!coordinator && !window._accountingLegacyLoadError && !coordinator.failedCaptureCount(roomCode) && !accountingReviewItems().length
+      && ![...coordinator.snapshot(roomCode).queue, ...coordinator.captures(roomCode).map(item => item.captured)]
+        .some(operation => operation.input.name !== 'hydrate-accounting' && operation.phase !== 'provisional-observation');
+  } catch { return false; }
+}
+/** The first sentence of the notices of a full device: what became of the time logged here. Empty when neither can be said for certain. */
+function accountingSentText() {
+  if (accountingAllSent()) return 'Everything you logged here is sent. ';
+  try {
+    const kept = accountingReviewItems();
+    if (kept.some(item => item.loggable)) return 'Some of your time was not saved to your account and is kept here for you to review. ';
+    if (kept.some(item => item.held)) return 'A change is kept here for you to review. ';
+  } catch { /* an unreadable record is reported by the status line */ }
+  return '';
+}
+/** Little room is left even without the spare copy of the time log, which the app gives back by itself (looked at once a minute). */
+function accountingRoomLow() {
+  if (Date.now() - _roomLow.at >= 60_000 || Date.now() < _roomLow.at) {
+    _roomLow = { at: Date.now(), low: false };
+    try {
+      const { used, presses } = AccountingCommand.storageUse(localStorage);
+      const spare = localStorage.getItem(accountLocalKey('ta3-entries'))?.length || 0;
+      _roomLow.low = AccountingCommand.ROOM.limit - used - presses + spare < AccountingCommand.ROOM.low;
+    } catch { /* storage cannot be read: other messages say so */ }
+  }
+  return _roomLow.low;
+}
+/** 'low' while there is still room to send, 'full' at the line while nothing waits, or null. Each can be put away for a week. */
+function roomNoticeWanted() {
+  if (!roomCode || !_accountingCoordinator || !accountingRoomLow()) return null;
+  const kind = accountingHasRoom() ? 'low' : 'full';
+  let seen = _roomNoticeAt[kind];
+  try { seen = Math.max(seen, Number(localStorage.getItem(ROOM_NOTICE_KEYS[kind])) || 0); } catch { /* this page remembers it */ }
+  return Math.abs(Date.now() - seen) >= ROOM_NOTICE_REST ? kind : null;
+}
+function dismissRoomNotice(kind) {
+  _roomNoticeAt[kind] = Date.now();
+  try { localStorage.setItem(ROOM_NOTICE_KEYS[kind], String(_roomNoticeAt[kind])); } catch { /* this page remembers it */ }
+  renderTimeAckStatus();
+}
+
+// A change kept on a full device waits there, and behind anything but Start and Stop no later press is taken. So a new action the
+// person can simply do again later is refused BEFORE it is kept (TASK-120 round 2, DECISIONS #79 has the whole table). Never
+// refused: what ends or records time already spent (Stop, end of Focus, Break or Away, a log by hand, check-in, recovery).
+// The key is what timeAckBlocks() calls the action: [what cannot be saved, what stays as it was (none: the session that runs), what still works].
+const ACCOUNTING_FULL_WORDS = {
+  'Starting a break': ["a break can't be saved"], 'Starting Away': ["Away can't be saved"], 'Switching tasks': ["the switch can't be saved"],
+  'Starting Focus': ["a Focus session can't be saved", null, ' Start and Stop on My Day still work.'], // that screen has a Start of its own
+  'Starting a sprint': ["the sprint can't be saved"],
+  'Taking over': ["this device can't take over", 'The session is still running on the other device.'],
+  'Taking over Focus': ["this device can't take over", 'Focus is still running on the other device.'],
+  Undo: ["Undo can't be saved"], Editing: ["this edit can't be saved", 'What you typed is still here.'],
+  'Updating entries': ["the other entries can't be updated", 'Your change to this entry is saved.'], Deleting: ['nothing can be deleted'], 'Clearing entries': ['nothing can be deleted'],
+  'Renaming activities': ["the new name can't be saved"], 'Repairing entries': ["the repair can't be saved"]
+};
+const ACCOUNTING_ROOM_REFUSED = {
+  'start-break': 'Starting a break', 'start-away': 'Starting Away', 'switch-task': 'Switching tasks', 'switch-mid-block': 'Switching tasks',
+  'enter-focus': 'Starting Focus', 'focus-start': 'Starting Focus', 'start-sprint': 'Starting a sprint',
+  'takeover-timer': 'Taking over', 'focus-takeover': 'Taking over Focus', undo: 'Undo', 'retro-edit': 'Editing',
+  'retro-bulk-category': 'Updating entries', 'delete-entry': 'Deleting', 'clear-selected-entries': 'Clearing entries', 'activity-cleanup': 'Renaming activities',
+  repairDataDoctorMetadata: 'Repairing entries', repairDataDoctorDuplicates: 'Repairing entries', repairDataDoctorFlaggedEntries: 'Repairing entries'
+};
+// What begins one of these needs room for its own end too: sent and settled, the end leaves the device as able to log as it was before.
+const ACCOUNTING_BEGINS = new Set(['start-away', 'start-break', 'focus-start', 'focus-takeover']);
+/** False for everything that is kept whatever the room; also for a new task that ends a running Away or Break with it. */
+function accountingRoomRefusable(name) {
+  return Object.hasOwn(ACCOUNTING_ROOM_REFUSED, name) && !(name === 'switch-task' && (awayActive || breakActive));
+}
+const ACCOUNTING_PRESSES_ROOM = 8_400; // one Start and one Stop take up to 4,200 characters each
+/** Whether one more Start and Stop can still be kept on this device, not only in the open page. */
+function accountingPressesFit() {
+  try { const { used, presses } = AccountingCommand.storageUse(localStorage); return AccountingCommand.ROOM.limit - used - presses >= ACCOUNTING_PRESSES_ROOM; } catch { return true; }
+}
+/** `done`: what an earlier step of the same press already did ("Away has ended."), so that the words stay true. */
+function accountingFullRefusalText(label, prefix = 'Storage is full', done = null) {
+  const [what, stays, still = ' Start and Stop still work.'] = ACCOUNTING_FULL_WORDS[label] || ["this can't be saved yet"];
+  const works = accountingPressesFit() ? still : ' There is no room for a new Start and Stop either: they are kept only while this page stays open.';
+  const frame = { ...captureAccountingFrame(), ...ordinaryProvisionalState()?.frame };
+  const other = frame.focus ? 'Focus is still running.' : frame.awayActive ? 'Away is still on.' : frame.breakActive ? 'Your break is still running.' : '';
+  const now = done || stays || other || (frame.running ? 'Your session is still running.' : 'Nothing was changed.');
+  // A change that waited before the device became full, or was kept because it ended something, still stops new ones: say so.
+  const next = accountingFullState()?.blocked ? ' New changes are not possible until there is room.'
+    : other || frame.running && frame.timerOwnerDeviceId !== syncedDeviceId ? '' : works;
+  const held = shownTimer().endHeld; // pressed, but not even its own characters fit: only this page has it
+  if (held) return `${prefix}. ${held} is not saved yet. Keep this page open.`;
+  return `${prefix}, so ${what}. ${now}${next}`;
+}
+function showAccountingFullRefusal(label, prefix, done) {
+  showActionToast(accountingFullRefusalText(label, prefix, done),
+    label === 'Undo' && lastUndoAction ? [{ label: 'Undo', onClick: undoLastAction }] : [], null, 12_000);
+  document.querySelector('#toast span').className = 'toast-room'; // follows the reader's text size, as the lasting message does
+}
+/** Before a refusable change is kept: tries to free the room it needs. False = refused in words, nothing kept or changed. */
+async function accountingMakesRoom(name, chars = ACCOUNTING_COMMAND_ROOM, done = null) {
+  const pressed = ordinaryPressTarget();
+  let room = false;
+  try {
+    const coordinator = accountingCoordinator();
+    if (coordinator.lastDrainFull()) await coordinator.drain(); // perhaps there is room by now
+    room = await coordinator.makeRoom(chars) && accountingHasRoom(chars);
+  } catch (error) { console.warn('[accounting] no room could be made', error.message); }
+  if (!TimeAckCore.same(pressed, ordinaryPressTarget())) { showToast('Your session has just changed, so nothing was changed. Try again.'); return false; }
+  if (!room) showAccountingFullRefusal(ACCOUNTING_ROOM_REFUSED[name], accountingHasRoom() ? 'There is too little storage left' : 'Storage is full', done);
+  return room;
 }
 
 let _accountingStorageFullShownAt = 0;
 function showAccountingStorageFull() {
   const held = _accountingCoordinator?.failedCaptureCount(roomCode);
+  if (accountingFullShown()) return;
   if (held) { showToast(pageHeldAccountingText(held)); return; }
   if (Date.now() - _accountingStorageFullShownAt < 10 * 60_000) return;
   _accountingStorageFullShownAt = Date.now();
-  showToast("This device's storage is full. Use Check now to retry accounting when space is available.");
+  showToast('Storage on this device is full. Your change is saved here and is sent when there is room.');
 }
 
 function showAccountingCaptureFailure(fallback) {
   const held = _accountingCoordinator?.failedCaptureCount(roomCode);
-  showToast(held ? pageHeldAccountingText(held) : fallback);
-  renderTimeAckStatus();
+  if (!accountingFullShown()) showToast(held ? pageHeldAccountingText(held) : fallback);
 }
 
-function accountingOutcome(submitted, onOutcome = null) {
+/** What an end that waits on this device did, for a toast: the screen already shows that it is over. */
+function accountingEndedText(what, already = false) {
+  return `${what} has ${already ? 'already ' : ''}ended. That is saved on this device and is sent when ${accountingFullState() ? 'there is room' : 'you are online again'}.`;
+}
+/** `ends`: what this command ends (accountingWaitingBefore() names it); while it only waits, the person is told that, not that it failed. */
+function accountingOutcome(submitted, onOutcome = null, ends = false) {
   const source = accountingIdentity();
   renderTimeAckStatus();
   return submitted.then(outcome => {
@@ -4366,6 +4558,9 @@ function accountingOutcome(submitted, onOutcome = null) {
         : 'Not applied: another device changed this first. Your original is kept.');
       return false;
     }
+    const after = ends && outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) ? shownTimer() : null;
+    if (after?.waits) { if (after.ended) showToast(accountingEndedText(after.ended)); return false; } // else the next Start is kept already
+    if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) && shownTimer().ended) return false; // a refresh beside that end: its words stay
     if (outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied)) { showToast(`Accounting retained: ${outcome.reason || outcome.status}`); return false; }
     return true;
   }).catch(error => {
@@ -4529,7 +4724,8 @@ function showAccountingClockBehind(verb = 'changed', detail = _accountingClockRe
 function stageAccountingChange(name, reduce, options = {}) {
   const coordinator = accountingCoordinator();
   if (!coordinator) { showToast('Accounting needs a signed-in account; nothing was changed'); return Promise.resolve(false); }
-  if (timeAckBlocks('Changing time')) return Promise.resolve(false);
+  const ends = WAITING_ENDS.has(name), blocks = () => options.follows ? accountingEndBlocks('Changing time') : timeAckBlocks('Changing time');
+  if (blocks()) return Promise.resolve(false);
   const existing = accountingExistingEvent(coordinator, options.eventKey);
   if (existing) return existing;
   const at = options.at ?? Date.now();
@@ -4549,9 +4745,18 @@ function stageAccountingChange(name, reduce, options = {}) {
   const input = buildAccountingInput(name, before, after, { ...options, at });
   // TASK-065: immutable intent fields the coordinator's prepare needs (one-press Stop, "Log this time").
   if (options.inputExtra) Object.assign(input, cloneUndoValue(options.inputExtra));
-  const dependsOn = accountingCommandDependency(coordinator, roomCode);
-  try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured: options.onCaptured })); }
-  catch (error) { showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
+  const send = () => {
+    const dependsOn = accountingCommandDependency(coordinator, roomCode);
+    const onCaptured = operation => { options.onCaptured?.(operation); if (ends) showWaitingEnd(); };
+    try { return accountingOutcome(coordinator.submit(input, { eventKey: options.eventKey || null, at, dependsOn, onCaptured }), null, ends); }
+    catch (error) { if (ends) showWaitingEnd(); showAccountingCaptureFailure('Accounting could not be captured'); return Promise.resolve(false); }
+  };
+  if (accountingRoomRefusable(name)) {
+    // One with many entries needs about one and a half times its own size in the record until it is settled (measured).
+    const chars = Math.max(ACCOUNTING_COMMAND_ROOM * (ACCOUNTING_BEGINS.has(name) ? 2 : 1), Math.ceil(JSON.stringify(input).length * 1.5));
+    if (!accountingHasRoom(chars)) return accountingMakesRoom(name, chars, options.done).then(room => room && !blocks() && send());
+  }
+  return send();
 }
 
 // O1: presentation derives from immutable captures; confirmed globals/caches remain ACK-only.
@@ -4562,6 +4767,113 @@ function detachOrdinaryProvisional() {
   clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null;
   _ordinaryProvisionalRecovery = null; _ordinaryProvisionalPaused = false;
 }
+
+// ── What an end leaves while it only waits here (TASK-120 round 4, DECISIONS #79) ───────────────
+// On a full device, or offline, the end of an Away, a break or Focus can wait for days. This device made it, so it knows what it
+// leaves: the screens show that, and the next Start or Stop follows it. The same behind a log by hand, which changes no session at all
+// or (Quick Save, a window cut out of the running one) says in its own frame what is left of it.
+const WAITING_ENDS = new Set(['end-away', 'switch-task', 'switch-mid-block', 'enter-focus', 'focus-exit', 'reset-timer', 'stop-and-log',
+  'break-end', 'focus-end-work', 'focus-end-break', 'focus-learning-finish']);
+const WAITING_LOGS = new Set(['retro-log', 'quick-retro-log', 'common-log', 'same-as-last-log', 'sleep-log', 'quick-save', 'scheduled-log']);
+const WAITING_FOCUS = new Set(['focus-start', 'focus-skip-break', 'focus-takeover']); // only in front of that Focus' own end
+// TASK-127: a check-in, or an answer to "Timer was running", that was kept while the connection was going or by an earlier version. No Start
+// or Stop may wait for it: what it leaves is known too.
+const WAITING_CHECKS = new Set(['ping', 'recovery']);
+/** Whether this device can tell what `operation`, which waits here, leaves behind. */
+function accountingFollowable(operation) {
+  const { input } = operation, me = accountingIdentity();
+  return !!me && !input.ordinary && operation.uid === me.uid && operation.device === me.device && !input.conflict
+    && !['conflict', 'cancelling'].includes(operation.phase) && !!(input.after || input.observation)
+    && (WAITING_ENDS.has(input.name) || WAITING_LOGS.has(input.name) || WAITING_FOCUS.has(input.name) || WAITING_CHECKS.has(input.name));
+}
+/** The break is over and the work goes on: one text for the server's version (prepareAccountingObservation) and for the screens. */
+function draftBreakResumed(draft, facts, at, device) {
+  draft.breakActive = false; draft._breakStateOwner = null; draft._breakStartedBy = null;
+  draft.totalSecs = facts.intervalMin * 60; draft.remaining = draft.totalSecs;
+  draft.timerStartedAt = at; draft.timerOwnerDeviceId = device; draft.running = true;
+  draft.taskStartTime = at; draft.blockStartTime = at;
+}
+/** What this device's own earlier changes left at `path` ('timer', 'awayState', 'breakState'), as a change that waits behind them must
+ *  find it: the newest of them that wrote it, else `basis`, what was confirmed when it was pressed. */
+function accountingLeftBehind(operation, path, basis, history, maps = {}) {
+  const seen = new Set();
+  for (let id = AccountingCommand.resolveDropped(maps, operation.dependsOn); id && !seen.has(id);) {
+    seen.add(id);
+    const parent = history.find(item => item.id === id);
+    if (!parent) break;
+    const value = parent.proposal?.patch?.[path] || parent.settledWrites?.[path];
+    if (value) return (value._csWrite?.revision || 0) > (basis?._csWrite?.revision || 0) ? value : basis;
+    id = AccountingCommand.resolveDropped(maps, parent.aliasOf || parent.dependsOn);
+  }
+  return basis;
+}
+/** What waits here in front of the first waiting Start or Stop, or null when nothing does (or its effect is not known):
+ *  { operationId, ids, frame, plain, ended, conflict, last, entries }. `ended` names what is over; `plain`: Start or Stop may follow. */
+function accountingWaitingBefore(known = null) {
+  const context = accountingIdentity(), coordinator = _accountingCoordinator, state = context && (known || coordinator?.waitingSnapshot(context.owner));
+  if (!state?.committed) return null;
+  const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id)), ordered = [];
+  const waits = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
+    .filter((item, index, all) => item.input.name !== 'hydrate-accounting' && item.phase !== 'provisional-observation' && !failed.has(item.id)
+      && all.findIndex(other => other.id === item.id) === index);
+  while (waits.length) {
+    const next = waits.findIndex(item => !waits.some(parent => parent.id === item.dependsOn));
+    if (next < 0) return null;
+    ordered.push(...waits.splice(next, 1));
+  }
+  const first = ordered.findIndex(item => item.input.ordinary), chain = first < 0 ? ordered : ordered.slice(0, first);
+  if (!chain.length || !chain.every(accountingFollowable)) return null;
+  const { entries: _e, focusRedemptions: _r, physicalEntries: _p, serverTimer, serverAway, serverBreak, ...confirmed } = state.committed.value;
+  let frame = { ...cloneUndoValue(confirmed), intervalMin: settings.intervalMin }, ended = null;
+  const without = new Set(); // a second answer about a session that the first one ended: it changes nothing, so nothing may follow it
+  for (const item of chain) {
+    const { name, after, observation } = item.input, was = frame;
+    if (WAITING_CHECKS.has(name)) {
+      const { facts } = observation;
+      if (!frame.running || (frame.trackingStartedAt || frame.taskStartTime) !== facts.session) { without.add(item); continue; }
+      frame = { ...frame };
+      if (facts.intentional) { draftStoppedTimer(frame, facts.intervalMin); ended = 'Your session'; }
+      else if (name === 'ping' || facts.timerExpired) draftPing(frame, item.at, facts.quiet);
+    } else if (after) frame = { ...frame, ...cloneUndoValue(after) };
+    else if (name === 'break-end') { if (frame.breakActive && frame.breakStartTs === observation.facts.startedAt) draftBreakResumed(frame = { ...frame }, observation.facts, item.at, item.device); }
+    else if (name.startsWith('focus-') && typeof capturedFocusFrame === 'function') {
+      frame = capturedFocusFrame(item, { ...frame, entries: [] }); delete frame.entries;
+    }
+    if (WAITING_ENDS.has(name)) ended = was.awayActive ? 'Away' : was.breakActive ? 'Your break' : was.focus ? 'Focus' : 'Your session';
+  }
+  const plain = !frame.awayActive && !frame.breakActive && !frame.focus, head = chain[0], source = head.input.observation?.source;
+  const basis = source ? [source.timer, source.awayState, source.breakState] : [head.input.timerBefore, head.input.auxBefore?.awayState, head.input.auxBefore?.breakState];
+  const conflict = ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
+    accountingLeftBehind(head, path, basis[index] || null, state.history, state) || null, [serverTimer, serverAway, serverBreak][index] || null));
+  const last = chain.findLast(item => !without.has(item)) || chain.at(-1);
+  return { operationId: last.id, ids: new Set(chain.map(item => item.id)), frame, plain, ended: plain ? ended : null, conflict, last,
+    entries: chain.filter(item => !without.has(item)).flatMap(item => [...(item.input.records || []).filter(record => record.store === 'entries').map(record => record.after), item.input.observation?.facts.entry])
+      .filter(entry => entry && !entry.deleted).map(entry => cloneUndoValue(entry)) };
+}
+/** Whether the end of Away, a break or Focus can be kept now: what waits here, if anything, only logged time and touched none of them. */
+function accountingEndFollows() {
+  try {
+    const coordinator = accountingCoordinator();
+    if (!coordinator || window._accountingLegacyLoadError || accountingTransportRefused() || timeAckOpenOperation()
+      || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting')) return false; // a refresh that found no room is nobody's press
+    const state = coordinator.snapshot();
+    // As a Stop: also offline after a reload, from what was last confirmed. It is sent only if that is still so.
+    if (window._accountingSourcesSeen?.size !== 4 && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
+    return [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)]
+      .every(item => item.input.name === 'hydrate-accounting' || item.phase === 'provisional-observation'
+        || accountingFollowable(item) && WAITING_LOGS.has(item.input.name) && !item.input.timer);
+  } catch { return false; }
+}
+/** timeAckBlocks() for an end: it goes on where that would refuse only because of what waits here, or of a reload offline. */
+function accountingEndBlocks(label) {
+  const goesOn = accountingIdentity() && (accountingHasPending() || window._accountingSourcesSeen?.size !== 4) && accountingEndFollows();
+  return !goesOn && timeAckBlocks(label);
+}
+/** An end was just kept on this device (or, `endHeld`, only in this page): every screen shows it at once. */
+function showWaitingEnd() {
+  renderOrdinaryProvisional(); renderTimeAckStatus();
+  setTimeout(() => { if (typeof renderTodayActionStrip === 'function') renderTodayActionStrip(); }, 0);
+}
 function ordinaryProvisionalState() {
   const context = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!context || !coordinator) return null;
@@ -4570,7 +4882,13 @@ function ordinaryProvisionalState() {
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id));
   const operations = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
     .filter((item, index, all) => item.input.ordinary && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
-  if (!operations.length) return null;
+  const before = accountingWaitingBefore(state);
+  if (!operations.length) {
+    if (!before?.ended || before.conflict) return null;
+    const { frame, last, ended } = before;
+    return { operationId: before.operationId, frame, observedAt: last.at, conflict: false, ended,
+      command: { kind: 'end', task: ended, endpoint: last.at }, pendingEntries: before.entries };
+  }
   const ordered = [], remaining = [...operations];
   while (remaining.length) {
     const ready = remaining.filter(item => !remaining.some(parent => parent.id === item.dependsOn));
@@ -4584,20 +4902,29 @@ function ordinaryProvisionalState() {
     if (i && item.dependsOn !== ordered[i - 1].id) throw Error('Unproven provisional predecessor');
   }
   const first = ordered[0], last = ordered.at(-1);
-  const parent = state.history.find(item => item.id === AccountingCommand.resolveDropped(state, first.dependsOn));
-  const expected = parent?.proposal?.patch?.timer || parent?.settledWrites?.timer || first.input.timerBefore;
-  const conflict = ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
+  // Pressed after the server's copy already showed what waits in front of it (written, but the answer was lost): `before` compared that.
+  const seen = before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
+  const expected = seen ? state.committed?.value.serverTimer || null : before ? first.input.timerBefore : accountingLeftBehind(first, 'timer', first.input.timerBefore, state.history, state);
+  const conflict = before?.conflict || ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
     || state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
   const frame = cloneUndoValue(last.input.after);
   const lineage = [], ancestry = new Set(), targetAnchor = frame.taskStartTime || last.input.before.taskStartTime;
-  let start = null, cursor = last;
+  let start = null, cursor = last, undecided = false;
   while (cursor) {
     if (ancestry.has(cursor.id)) throw Error('Cyclic provisional source');
     ancestry.add(cursor.id); lineage.push(cursor);
     if (cursor.input.ordinary?.kind === 'start' && !cursor.input.compacted && cursor.input.after.taskStartTime === targetAnchor) { start = cursor; break; }
-    if (!cursor.dependsOn) break;
-    cursor = [...ordered, ...state.history].find(item => item.id === AccountingCommand.resolveDropped(state, cursor.dependsOn));
-    if (!cursor) throw Error('Missing provisional source');
+    if (!cursor.dependsOn || before?.ids.has(cursor.dependsOn)) break;
+    const id = AccountingCommand.resolveDropped(state, cursor.dependsOn);
+    cursor = [...ordered, ...state.history].find(item => item.id === id);
+    if (!cursor) {
+      // What it follows is still here but gives no basis: kept for review because another device was first (this one is kept next), or
+      // the person has yet to decide about it. Neither is an unreadable record. That would lock this device for good (review 120-13).
+      const parent = [...state.queue, ...coordinator.captures(context.owner).map(item => item.captured)].find(item => item.id === id);
+      if (!parent) throw Error('Missing provisional source');
+      undecided = !accountingHeld(parent); break;
+    }
+    if (!cursor.input.ordinary) break; // it follows an end or a log, not a Start of its own
   }
   const observations = coordinator.captures(context.owner).map(item => item.captured)
     .filter(item => start && item.phase === 'provisional-observation' && !failed.has(item.id)
@@ -4605,11 +4932,41 @@ function ordinaryProvisionalState() {
       && item.input.sourceId === start?.id && Number.isSafeInteger(item.at) && item.at >= start.at);
   const observedAt = start ? Math.max(state.provisionalObserved?.[start.id] || start.at, ...observations.map(item => item.at),
     ...lineage.filter(item => item.input.ordinary?.kind === 'resume').map(item => item.at)) : last.at;
-  return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || frame.running && !start,
+  return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || undecided || frame.running && !start,
     command: { kind: last.input.ordinary.kind, task: last.input.before.currentTask || last.input.after.currentTask,
-      endpoint: last.input.ordinary.endpoint ?? last.at },
-    pendingEntries: ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
-      && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after))) };
+      endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before,
+    pendingEntries: [...before?.entries || [], ...ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
+      && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after)))] };
+}
+/** The session as the person knows it: what a waiting Start, Stop or end leaves, else the confirmed one (`running`, `awayActive`, `breakActive`,
+ *  Focus). `away`, `pause` and `focus` say which of these is on; `ended` names one whose end waits here. Every screen, and
+ *  every guard for a NEW Start, asks this; a Stop can wait for days on a full device (DECISIONS #79). What changes a record, and the
+ *  unlogged gaps, still go by the confirmed `running`. A drawing asks many times: it is read once, until this task of the page ends. */
+function shownTimer() {
+  const last = _shownTimer, inFocus = typeof pomodoroPhase !== 'undefined' && pomodoroPhase !== 'idle';
+  const from = [running, currentTask, currentTaskPlanItemId, awayActive, breakActive, inFocus];
+  if (last && last.from.every((value, index) => value === from[index])) return last;
+  let view = null;
+  try { view = ordinaryProvisionalState(); } catch { /* an unreadable record is reported by the status line */ }
+  if (view?.conflict && (running || awayActive || breakActive || inFocus)) view = null; // the server says something else: it counts until the person decides
+  // A Stop that only the open page holds (not even its own few characters fit) is lost if the page closes, so the timer still runs and
+  // keeps its Stop (TASK-115). `stopHeld` lets the card say what became of the press.
+  // The same for an end; `endHeld` names it.
+  const held = _accountingCoordinator?.failedCaptures(roomCode).findLast(item => item.input.ordinary || WAITING_ENDS.has(item.input.name));
+  const stopHeld = held?.input.ordinary?.kind === 'stop';
+  const confirmed = { awayActive, breakActive, focus: inFocus };
+  // A Start or Stop alone says nothing about Away, a break or Focus; an end in front of it does.
+  const frame = view ? { ...view.frame, ...(view.ended || view.behind ? {} : confirmed) } : { running, currentTask, currentTaskPlanItemId, ...confirmed };
+  const now = _shownTimer = { waits: !!view, ended: view?.ended || null, stopHeld,
+    endHeld: stopHeld ? 'Your Stop' : !held || held.input.ordinary ? null : awayActive ? 'The end of Away' : breakActive ? 'The end of your break' : inFocus ? 'The end of Focus' : 'Your change',
+    away: !!frame.awayActive, pause: !!frame.breakActive, focus: !!frame.focus, running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,
+    pending: view ? view.pendingEntries : [], from };
+  queueMicrotask(() => { _shownTimer = null; });
+  return now;
+}
+/** A new task from a list, a chip or a link: a switch while something runs, else a Start. */
+function startOrSwitchTask(task, planItemId = null) {
+  return shownTimer().running ? switchToTask(task, planItemId) : _startTimer(task, planItemId);
 }
 function transferOrdinaryRecovery(frame) {
   const recovery = _ordinaryProvisionalRecovery;
@@ -4643,13 +5000,17 @@ function validateOrdinaryAccounting(operation) {
     throw Error('Unreadable provisional timer');
   }
 }
-function prepareOrdinaryAccounting(operation, raw, history) {
+function prepareOrdinaryAccounting(operation, raw, history, maps = {}) {
   validateOrdinaryAccounting(operation);
   const input = cloneUndoValue(operation.input);
   let expected = input.timerBefore;
-  let parent;
-  if (operation.dependsOn) {
-    parent = history.find(item => item.id === operation.dependsOn);
+  const parent = operation.dependsOn && history.find(item => item.id === AccountingCommand.resolveDropped(maps, operation.dependsOn));
+  // Behind an end or a log of this device (accountingWaitingBefore): the server must hold exactly what those left, or what was confirmed
+  // at the press where they wrote nothing. The frame this was pressed on was computed from the same commands.
+  const follows = parent && !parent.input.ordinary && parent.device === operation.device && ['local-applied', 'fenced-reconciled'].includes(parent.phase)
+    && (WAITING_ENDS.has(parent.input.name) || WAITING_LOGS.has(parent.input.name) || WAITING_CHECKS.has(parent.input.name));
+  if (follows) expected = accountingLeftBehind(operation, 'timer', expected, history, maps);
+  else if (operation.dependsOn) {
     if (!parent || parent.phase !== 'local-applied' || parent.device !== operation.device || !parent.input.ordinary || parent.input.compacted) {
       return { status: 'conflict', reason: 'ordinary-predecessor-unproven' };
     }
@@ -4666,66 +5027,94 @@ function prepareOrdinaryAccounting(operation, raw, history) {
   // Only the exact accepted causal parent supplies a new revision basis; facts/command stay frozen.
   input.timerBefore = cloneUndoValue(expected);
   for (const path of ['awayState', 'breakState']) {
-    const basis = parent?.proposal?.patch?.[path] || input.auxBefore[path];
+    const basis = follows ? accountingLeftBehind(operation, path, input.auxBefore[path], history, maps) : parent?.proposal?.patch?.[path] || input.auxBefore[path];
     if (!TimeAckCore.same(raw[path] || null, basis)) return { status: 'conflict', reason: 'ordinary-auxiliary-source-changed' };
     input.auxBefore[path] = cloneUndoValue(basis);
   }
   return input;
 }
+/** TASK-127: the time of this device's last check-in, or answer to "Timer was running", that is not confirmed yet; else null. */
+function accountingCheckWaits() {
+  const coordinator = accountingCoordinator();
+  return [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured)].findLast(item => WAITING_CHECKS.has(item.input.name))?.at ?? null;
+}
 function ordinaryCaptureAllowed() {
   if (window._accountingLegacyLoadError || timeAckOpenOperation()) return false;
   const coordinator = accountingCoordinator();
-  if (!coordinator || coordinator.failedCaptures(roomCode).length) return false;
+  if (!coordinator || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting')) return false;
   const state = coordinator.snapshot(), view = ordinaryProvisionalState();
   // Offline intents can extend their proven local lineage; publication still needs exact server guards.
   if (window._accountingSourcesSeen?.size !== 4 && !view
     && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
   const pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
+  // TASK-127: a check-in sent a moment ago over a live connection is answered within moments; ordinaryCaptureSettles() waits for that, as before.
+  // Less than its 5 seconds, so that a press in the same moment is still taken when no answer comes.
+  // Not while the page is hidden: it may be closed or frozen before the answer comes.
+  if (!document.hidden && accountingOnline() && performance.now() - _checkSentAt < 4000 && accountingCheckWaits() !== null) return false;
+  const behind = pending.some(accountingFollowable), before = behind ? accountingWaitingBefore(state) : null;
   return pending.every(item => item.input.ordinary && item.device === syncedDeviceId
     && !['conflict', 'cancelling'].includes(item.phase) || item.input.name === 'hydrate-accounting'
-    || item.phase === 'provisional-observation') && !view?.conflict;
+    || item.phase === 'provisional-observation' || accountingFollowable(item))
+    && !view?.conflict && (!behind || (before ? !before.conflict && (!!view || before.plain) : !!view));
 }
 async function observeOrdinaryProvisional() {
   const source = cloneUndoValue(accountingIdentity());
   const view = ordinaryProvisionalState();
-  if (!view?.frame.running || view.conflict || _ordinaryProvisionalRecovery || _ordinaryProvisionalPaused) return false;
+  if (!view?.frame.running || !view.startId || view.conflict || _ordinaryProvisionalRecovery || _ordinaryProvisionalPaused) return false;
   try { return await _accountingCoordinator.observeProvisional(view.startId, Date.now()); }
   catch (error) {
     if (TimeAckCore.same(source, accountingIdentity())) { _ordinaryProvisionalPaused = true; renderOrdinaryProvisional(); renderTimeAckStatus(); }
     return false;
   }
 }
+// Set with every drawing below: a Stop waits (so nothing runs for the person), and whether what waits is waiting for room.
+let _ordinaryStopShown = false, _ordinaryWaitsForRoom = false;
 function renderOrdinaryProvisional() {
   let view;
+  _shownTimer = null; // a press was just kept, sent or settled
   try { view = ordinaryProvisionalState(); }
   catch (error) {
     _ordinaryProvisionalPaused = true;
     if (!error.accountingStorageRead) window._accountingLegacyLoadError = 'ordinary-source-unreadable';
   }
   const panel = document.getElementById('ordinary-provisional');
+  _ordinaryStopShown = shownTimer().waits && !shownTimer().running;
   if (!view) {
     if (panel) { panel.hidden = true; panel.textContent = ''; }
     // TASK-065: once the provisional command settled (applied or archived), its status line no longer applies.
     const status = document.getElementById('timer-status');
-    if (status && /^(Tracking paused|Started offline|Saved on this device)/.test(status.textContent)) {
+    if (status && /^(Tracking paused|Started offline|Running, saved|Saved on this device)/.test(status.textContent)) {
       status.textContent = running ? `Pinging every ${Math.round(totalSecs / 60)} min` : 'Ready';
     }
     clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null; return false;
   }
   const paused = view.conflict || _ordinaryProvisionalPaused;
   const active = view.frame.running && !paused;
+  const words = _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
+    : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
     panel.hidden = false; panel.dataset.phase = paused ? 'paused' : active ? 'running' : 'stopped';
-    panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : active
-      ? 'Started offline — awaiting sync.' : 'Saved on this device — awaiting sync.')
+    panel.textContent = (paused ? 'Tracking paused — original offline time retained.' : `${words}.`)
       + '\nProvisional only. Excluded from confirmed totals, exports and Undo.'
-      + `\n${({ start: 'Start', stop: 'Stop', resume: 'Resume' })[view.command.kind]} · ${view.command.task || 'Work block'} · ${tzTime(view.command.endpoint)}`
+      + (view.ended ? `\n${view.ended} ended · ${tzTime(view.command.endpoint)}`
+        : `\n${({ start: 'Start', stop: 'Stop', resume: 'Resume' })[view.command.kind]} · ${view.command.task || 'Work block'} · ${tzTime(view.command.endpoint)}`)
       + view.pendingEntries.map(entry => `\n${entry.activity}: ${tzTime(entry.tsStart)} → ${tzTime(entry.ts)} · ${entry.blockIntervalMin} min pending`).join('');
+  }
+  // What this end closed is confirmed as still on until it is sent: its own clock, row and button go now.
+  if (awayActive && !view.conflict) {
+    clearInterval(awayElapsedTicker); awayElapsedTicker = null;
+    const awayButton = document.getElementById('away-btn');
+    if (awayButton && awayButton.textContent !== '⊙ Away') { awayButton.textContent = '⊙ Away'; awayButton.style.borderColor = 'var(--away)'; awayButton.style.color = 'var(--away)'; }
+  }
+  if (breakActive && !view.conflict) {
+    clearInterval(breakTicker); breakTicker = null;
+    document.getElementById('break-active-row').classList.remove('show');
+    document.getElementById('main-btn').disabled = false;
   }
   showHeroState(active ? 'active' : 'idle');
   document.getElementById('hero-task-name').textContent = view.frame.currentTask || view.frame.lastTaskForRepeat || '';
-  document.getElementById('timer-status').textContent = paused ? 'Tracking paused — original offline time retained'
-    : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
+  document.getElementById('timer-status').textContent = paused ? 'Tracking paused — original offline time retained' : words;
+  document.getElementById('activity-hero').classList.toggle('tracking', active);
   const seconds = Math.max(0, Math.floor((Date.now() - (view.frame.taskStartTime || Date.now())) / 1000));
   document.getElementById('hero-ring-secs').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   document.getElementById('hero-elapsed').textContent = `${Math.floor(seconds / 60)}m · provisional`;
@@ -4739,7 +5128,7 @@ function renderOrdinaryProvisional() {
 }
 function restoreOrdinaryProvisional() {
   const view = ordinaryProvisionalState();
-  if (!view || !view.frame.running || view.conflict) { renderOrdinaryProvisional(); return; }
+  if (!view || !view.frame.running || !view.startId || view.conflict) { renderOrdinaryProvisional(); return; }
   if (Date.now() - view.observedAt >= 2 * 60000) {
     _ordinaryProvisionalRecovery = { operationId: view.operationId, shutdownTs: view.observedAt,
       timerExpired: Date.now() - view.frame.timerStartedAt >= view.frame.totalSecs * 1000 };
@@ -4765,7 +5154,11 @@ async function ordinaryCaptureSettles(limitMs = 5000) {
   const elapsedDeadline = performance.now() + limitMs, wallDeadline = Date.now() + limitMs;
   const expired = () => performance.now() >= elapsedDeadline || Date.now() >= wallDeadline;
   while (inFlight() && !expired()) {
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise(resolve => { // TASK-127: the page goes away (closed, phone locked): look at once, there may be no later
+      let timer = null;
+      const look = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look); resolve(); };
+      document.addEventListener('visibilitychange', look); timer = setTimeout(look, 100);
+    });
     if (expired()) return false; // a late poll cannot accept a settled ping
     if (ordinaryCaptureAllowed()) return true;
   }
@@ -4782,7 +5175,9 @@ function ordinaryPressTarget() {
 }
 // TASK-103: `answer` is the long-timer prompt's answer for a Stop past the limit ({ end, start, whole }; end null = save nothing).
 async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null) {
+  let pressedAt = null; // TASK-127: set when the wait ended without a reply; the press then keeps its own time
   if (!ordinaryCaptureAllowed()) {
+    const now = Date.now();
     // Pin what was pressed before waiting. If the account or the session changed meanwhile, the press is stale:
     // refuse it rather than apply it to whatever is displayed now.
     // Pin identity now. Stop uses settlement wall time so it follows the completed ping.
@@ -4791,18 +5186,20 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
       const session = kind === 'stop' && longTimerSession(); // TASK-106: past the limit the message says what to do
       timeAckBlocks('Changing time', session && Date.now() - session.start > LONG_TIMER_LIMIT_MS ? LONG_TIMER_STOP_WAITS : undefined); return false;
     }
+    const check = accountingCheckWaits();
+    if (check !== null) pressedAt = Math.max(now, check);
   }
   if (kind === 'stop' && !answer) {
     const asked = longTimerGate('stop-and-log', recovery?.shutdownTs);
     if (asked) return asked.then(chosen => (chosen ? captureOrdinaryTimer('stop', task, planItemId, null, chosen) : false));
   }
   const coordinator = accountingCoordinator(), source = cloneUndoValue(accountingIdentity());
-  const view = ordinaryProvisionalState(), before = captureAccountingFrame();
+  const view = ordinaryProvisionalState() || accountingWaitingBefore(), before = captureAccountingFrame();
   if (view) Object.assign(before, cloneUndoValue(view.frame));
   before.entries = cloneUndoValue(entries); before.focusRedemptions = cloneUndoValue(focusRedemptions);
   before.physicalEntries = cloneUndoValue(_accountingRawEntries || {});
   before.serverTimer = cloneUndoValue(_accountingRawTimer || null);
-  const after = cloneUndoValue(before), at = Date.now();
+  const after = cloneUndoValue(before), at = pressedAt ?? Date.now();
   let endpoint = null, conflict = null;
   let resumeExpired = false;
   const resumeQuiet = kind === 'resume' && isInQuietHours();
@@ -4863,7 +5260,8 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
         if (!TimeAckCore.same(source, accountingIdentity())) return;
         _ordinaryProvisionalPaused = false;
         _ordinaryProvisionalRecovery = null; document.getElementById('recovery-overlay').style.display = 'none';
-        renderOrdinaryProvisional(); renderTimeAckStatus(); } });
+        if (recovery && window._timerRecoveryState === recovery) window._timerRecoveryState = null;
+        renderOrdinaryProvisional(); renderTimeAckStatus(); setTimeout(renderTodayActionStrip, 0); } });
     if (!TimeAckCore.same(source, accountingIdentity())) return false;
     if (result.status === 'storage-full') showAccountingStorageFull();
     if (result.ownApplied && !ordinaryProvisionalState()) {
@@ -4921,11 +5319,12 @@ function stageAccountingObservation(name, facts, { eventKey, at = Date.now(), pr
       || (source.breakState && (!source.breakState.active || source.breakState.startedAt !== facts.startedAt))
       || (facts.automatic && (!source.timer || !source.breakState)))) return Promise.resolve(false);
     for (const field of ['entries', 'focusRedemptions', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak']) delete frame[field];
-    const dependsOn = accountingCommandDependency(coordinator, roomCode) || predecessor;
+    const dependsOn = accountingCommandDependency(coordinator, roomCode) || predecessor, ends = WAITING_ENDS.has(name);
     return accountingOutcome(coordinator.submit({ name, observation: { facts: cloneUndoValue(facts), frame, source } },
-      { eventKey, at, dependsOn, onCaptured }));
+      { eventKey, at, dependsOn, onCaptured(...args) { onCaptured?.(...args); if (ends) showWaitingEnd(); } }), null, ends);
   } catch (error) {
     onCaptureFailure?.(error);
+    if (WAITING_ENDS.has(name)) showWaitingEnd();
     showAccountingCaptureFailure('Automatic accounting could not be captured. Tracking is paused.');
     return Promise.resolve(false);
   }
@@ -5025,10 +5424,7 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
       if (!current) after.entries.unshift(cloneUndoValue(facts.entry));
       rememberCreatedUndo('break log', [facts.entry], [], after, operation.at);
     }
-    after.breakActive = false; after._breakStateOwner = null; after._breakStartedBy = null;
-    after.totalSecs = facts.intervalMin * 60; after.remaining = after.totalSecs;
-    after.timerStartedAt = operation.at; after.timerOwnerDeviceId = operation.device; after.running = true;
-    after.taskStartTime = operation.at; after.blockStartTime = operation.at;
+    draftBreakResumed(after, facts, operation.at, operation.device);
     timer = true;
   } else if (operation.input.name === 'scheduled-log') {
     const entry = facts.entry, basis = EntryPhysicalKeys.resolve(raw.entries || {}, entry.id);
@@ -5093,6 +5489,7 @@ function timeAckBlocks(label, waits = `${label} waits for your retained accounti
       const coordinator = accountingCoordinator();
       const operations = [...coordinator.snapshot().queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)];
       readOnly = !window._accountingLegacyLoadError && !accountingTransportRefused()
+        && !coordinator.failedCaptures(roomCode).some(operation => operation.input.name !== 'hydrate-accounting') // a press only this page holds
         && operations.length > 0 && operations.every(operation => operation.input.name === 'hydrate-accounting' && operation.phase === 'captured');
       // Only operations still being sent clear by themselves; every other retained state needs the status actions.
       inFlight = !accountingTransportRefused() && !coordinator.failedCaptures(roomCode).length
@@ -5101,7 +5498,8 @@ function timeAckBlocks(label, waits = `${label} waits for your retained accounti
           || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed');
     } catch {}
     if (!readOnly) {
-      if (!retryUndo) showToast(waits);
+      if (accountingFullState()) showAccountingFullRefusal(label);
+      else if (!retryUndo) showToast(waits);
       else if (inFlight) showToast('Undo did not run: an earlier change is still being confirmed. Nothing was changed — try Undo again', true);
       else showToast('Undo is unavailable until your retained time is resolved. Nothing was changed');
       return true;
@@ -5266,6 +5664,9 @@ function accountingKeepServerEligible(operation) {
   // uncovered block. The next drain re-reads it; a block that lost a race is then offered (any flag state).
   if (operation.input.name === 'scheduled-log' && operation.proposal
     && (['sealed', 'pending'].includes(operation.phase) || operation.phase === 'unknown' && operation.reason === 'write-unconfirmed')) return false;
+  // An end or a log by hand that was never sent is sent as it is. Fenced instead, its time is on no server, so the choice could never be
+  // completed: the device would take nothing any more, and what was pressed after it would stay behind it (review of TASK-120, round 4).
+  if (operation.phase === 'captured' && !operation.proposal && accountingFollowable(operation)) return false;
   if (!accountingAutoSettle()) return true;
   const focus = !!operation.input.focus || String(operation.input.name || '').startsWith('focus-') || operation.input.timer?.mode === 'focus';
   if (focus || !(globalThis.TimerCommand ? TimerCommand.isTimerCommand(operation) : operation.input.timer || operation.input.ordinary)) return true;
@@ -5339,7 +5740,7 @@ function accountingCommandEntry(operation) {
   return (input.after?.entries || []).find(item => !before.has(String(item.id))) || null;
 }
 function accountingCommandLabel(operation) {
-  const named = { 'quick-save': 'Save', undo: 'Undo' }[operation?.input?.name];
+  const named = { 'quick-save': 'Save', undo: 'Undo', recovery: operation?.input?.observation && 'Answer to "Timer was running"' }[operation?.input?.name];
   if (named) return named;
   const kind = globalThis.TimerCommand?.kind(operation);
   if (kind) return { start: 'Start', stop: 'Stop', resume: 'Resume', takeover: 'Take over', ping: 'Ping', 'automatic-log': 'Scheduled block' }[kind] || 'Timer change';
@@ -5408,11 +5809,15 @@ function accountingReviewItems() {
   if (!me || !coordinator) return [];
   const state = coordinator.snapshot(), dismissed = new Set(accountingDismissed(me.owner)), items = [];
   const cover = accountingLocalCoverage();
+  const heldSpan = operation => operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation));
   for (const operation of state.queue) {
     // This browser's own envelope for this account: still shown after a device-id change (never for another account).
     if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
-    const span = operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation));
-    const gaps = accountingGapsNow(span, accountingCoverFor(cover, operation));
+    const span = heldSpan(operation);
+    // TASK-127: a check-in in front of the Stop of its session: that Stop offers the same time, with the name of the task.
+    const inStop = span && globalThis.TimerCommand?.kind(operation) === 'ping' && state.queue.some(item => item.dependsOn === operation.id && accountingHeld(item)
+      && globalThis.TimerCommand.kind(item) === 'stop' && (stop => stop && stop[0] <= span[0] && stop[1] >= span[1])(heldSpan(item)));
+    const gaps = inStop ? [] : accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       span, gaps, loggable: gaps.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
   }
@@ -5505,6 +5910,7 @@ function renderAccountingReview() {
     else if (item.reason === 'held-clock-ping') text.textContent = `${item.label} was skipped because this device's clock was behind. Nothing was logged; a copy was backed up on this device.`;
     else if (item.reason === 'unclassified-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so this copy was backed up on this device and not logged again.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
+    else if (item.reason === 'answered-before') text.textContent = '"Timer was running" was answered twice. Your first answer counts: the session ended when the app was closed.';
     else if (item.reason === 'break-already-ended') text.textContent = 'This Break already ended on another device. No time was added twice.';
     else {
       const other = item.serverTimer?.running && item.serverTimer.lastTask ? `another device was tracking “${item.serverTimer.lastTask}”` : 'another device changed the timer first';
@@ -5608,7 +6014,12 @@ function renderTimeAckStatus(override = null) {
   if (typeof renderFocusRecoveryStatus === 'function') renderFocusRecoveryStatus();
   const el = document.getElementById('time-ack-status');
   if (!el) return;
-  if (!override && (accountingHasPending() || phoneUsageHasRequest())) {
+  const pending = !override && (accountingHasPending() || phoneUsageHasRequest());
+  const full = pending ? accountingFullState() : null;
+  if (_ordinaryWaitsForRoom !== !!full) { _ordinaryWaitsForRoom = !!full; renderOrdinaryProvisional(); }
+  el.classList.toggle('is-room', !!full);
+  if (!full) _roomDetails = false;
+  if (pending) {
     if (!_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
     el.hidden = false; el.dataset.phase = 'unconfirmed'; el.textContent = '';
     const text = document.createElement('span');
@@ -5617,14 +6028,15 @@ function renderTimeAckStatus(override = null) {
     let legacy = false;
     try { legacy = [..._accountingCoordinator.snapshot().queue, ..._accountingCoordinator.captures(roomCode).map(item => item.captured)]
       .some(operation => operation.input.name.startsWith('legacy-')); } catch {}
-    text.textContent = pageHeld ? pageHeldAccountingText(pageHeld)
+    text.textContent = pageHeld ? full ? accountingFullText(full) : pageHeldAccountingText(pageHeld)
       : window._accountingLegacyLoadError
       ? _accountingLegacyCaptureJobs.get(roomCode)?.length
         ? 'Legacy time could not be stored. Its original record is held in this page; logging is paused until storage recovers.'
         : 'Stored time on this device could not be confirmed. Its original data is retained; logging is paused.'
-      : legacy ? 'Legacy time needs recovery review. Its original record is retained unchanged; this version does not resend legacy writes.'
+      : legacy && !full ? 'Legacy time needs recovery review. Its original record is retained unchanged; this version does not resend legacy writes.'
       : focusPaused ? 'Focus could not be stored. Its original event is held in this page; logging waits for recovery. Use Check now to retry.'
       : accountingTransportRefused() ? 'This version is waiting for its accounting safeguards. Your original time is retained on this device and nothing new is being sent.'
+      : full ? accountingFullText(full)
       : !accountingHasPending() && phoneUsageHasRequest() ? 'Phone usage has a retained query. Its original range waits for recovery; other logging remains available. Use Check now to retry.'
       : accountingSaving() ? 'Saving…'
       : accountingBackupFailed() ? ACCOUNTING_BACKUP_UNAVAILABLE_TEXT
@@ -5636,7 +6048,10 @@ function renderTimeAckStatus(override = null) {
     keep.type = 'button'; keep.className = 'btn sm ghost'; keep.textContent = 'Keep server version';
     let armed = false, keepHead = null;
     try { keepHead = _accountingCoordinator?.snapshot().queue[0]?.id ?? null; } catch { keepHead = null; }
-    const keepMode = accountingKeepServerOffered();
+    // A change that only waits for room is not a disagreement with the server: discarding it is not offered.
+    let onlyWaits = false;
+    try { onlyWaits = !!full && _accountingCoordinator.snapshot().queue[0]?.phase === 'captured'; } catch { /* as before */ }
+    const keepMode = !onlyWaits && accountingKeepServerOffered();
     keep.onclick = async () => {
       if (keepMode === 'backed-up') {
         let head = null;
@@ -5648,6 +6063,17 @@ function renderTimeAckStatus(override = null) {
       keep.disabled = true; timeAckUserAction('keep-server', keepHead);
     };
     el.append(text, check);
+    // The list of what waits can fill a small phone: beside the full-device message it opens on request.
+    if (full && document.getElementById('ordinary-provisional')?.hidden === false) {
+      const details = document.createElement('button');
+      details.type = 'button'; details.className = 'btn sm ghost'; details.textContent = _roomDetails ? 'Hide' : 'Show';
+      details.setAttribute('aria-label', `${details.textContent} changes that wait`);
+      details.setAttribute('aria-expanded', String(_roomDetails)); details.setAttribute('aria-controls', 'ordinary-provisional');
+      details.onclick = () => { _roomDetails = !_roomDetails; renderTimeAckStatus(); el.querySelector('[aria-expanded]')?.focus({ preventScroll: true });
+        document.getElementById(_roomDetails ? 'ordinary-provisional' : 'time-ack-status').scrollIntoView({ block: 'nearest', behavior: 'instant' }); };
+      el.append(details);
+    }
+    el.classList.toggle('is-open', _roomDetails);
     let hasCommand = false;
     try { hasCommand = !focusPaused && (_accountingCoordinator?.snapshot().queue.length
       || accountingCapturedCommands(_accountingCoordinator, roomCode).length); } catch { /* keep recovery visible when storage cannot be read */ }
@@ -5692,6 +6118,16 @@ function renderTimeAckStatus(override = null) {
   if (recheck && !_timeAckRecheck) _timeAckRecheck = setInterval(timeAckReconcile, 30000);
   if (!recheck && _timeAckRecheck) { clearInterval(_timeAckRecheck); _timeAckRecheck = null; }
   el.textContent = '';
+  const notice = op ? null : roomNoticeWanted();
+  if (notice) {
+    el.hidden = false; el.dataset.phase = `room-${notice}`; el.classList.add('is-room');
+    const text = document.createElement('span'), ok = document.createElement('button');
+    text.textContent = notice === 'low' ? `Storage on this device is almost full. ${accountingAllSent() ? 'Your time' : 'New time'} is still saved and sent.`
+      : `Storage on this device is full. ${accountingSentText()}New time is saved here, but not sent until there is room.`;
+    ok.type = 'button'; ok.className = 'btn sm ghost'; ok.textContent = 'OK'; ok.onclick = () => dismissRoomNotice(notice);
+    el.append(text, ok);
+    return;
+  }
   if (!op) { el.hidden = true; el.removeAttribute('data-phase'); return; }
   el.hidden = false;
   el.dataset.phase = op.phase;
@@ -5709,6 +6145,11 @@ function renderTimeAckStatus(override = null) {
   button('Check now', 'check');
 }
 
+// Another tab kept, sent or settled something: what this one shows of it (an end, how many changes wait) follows, once for a burst.
+let _redrawWaiting = null;
+function redrawWaitingSoon() {
+  _redrawWaiting ||= setTimeout(() => { _redrawWaiting = null; if (accountingIdentity()) showWaitingEnd(); }, 300);
+}
 window.addEventListener('storage', event => {
   const owner = accountingIdentity()?.owner;
   if (!owner || !event.key) return;
@@ -5727,8 +6168,8 @@ window.addEventListener('storage', event => {
       }
       // Queue phases/attempt counts are progress, not a request for another send. Otherwise two
       // offline tabs would trigger each other's exact retry indefinitely through storage events.
-      if (!state.committed || state.committed.generation <= (_accountingAppliedGenerations.get(owner) ?? -1)) return;
-    } else if (event.newValue == null) return;
+      if (!state.committed || state.committed.generation <= (_accountingAppliedGenerations.get(owner) ?? -1)) { redrawWaitingSoon(); return; }
+    } else { redrawWaitingSoon(); if (event.newValue == null) return; }
     // Materialize the shared receipt under the account lock; do not create a new hydration echo.
     const coordinator = accountingCoordinator();
     coordinator.drain().catch(error => console.warn('[accounting] shared receipt retained', error.message));
@@ -5797,7 +6238,7 @@ function updateRing() {
 
   // Tracking glow class
   const hero = document.getElementById('activity-hero');
-  if (hero) hero.classList.toggle('tracking', running);
+  if (hero) hero.classList.toggle('tracking', running && !_ordinaryStopShown);
 
   // Legacy compat
   const cdEl = document.getElementById('countdown');
@@ -5809,8 +6250,9 @@ function updateRing() {
 }
 
 async function toggleTimer() {
-  if (ordinaryProvisionalState()?.frame.running) return stopAndLog();
-  if (!running) {
+  const now = shownTimer();
+  if (now.waits && now.running) return stopAndLog();
+  if (!now.running) {
     if (!intention.trim()) {
       showToast('Set your focus first');
       return;
@@ -5864,7 +6306,7 @@ async function confirmPreCommit() {
 function updateTimerTaskLabel() {
   const el = document.getElementById('timer-current-task');
   if (!el) return;
-  if (currentTask && running) {
+  if (currentTask && running && !_ordinaryStopShown) {
     el.textContent = currentTask;
     el.style.display = 'block';
   } else {
@@ -5876,10 +6318,10 @@ function updateTimerTaskLabel() {
 // (windows-hud-bridge.js). Null unless THIS device owns a running, account-owned,
 // non-Focus timer. Never mutates state; the bridge also polls it once a second.
 function getHudTrackingFields() {
-  if (!running || !currentTask || !Number.isFinite(taskStartTime) || taskStartTime <= 0) return null;
+  if (!running || _ordinaryStopShown || !currentTask || !Number.isFinite(taskStartTime) || taskStartTime <= 0) return null;
   if (typeof pomodoroPhase !== 'undefined' && pomodoroPhase !== 'idle') return null;
   if (syncedFocusTimer && syncedFocusTimer.running) return null;
-  if (breakActive || awayActive) return null;
+  if (breakActive || awayActive) return null; // also while their end waits: the companion shows only what is confirmed
   if (!timerOwnerDeviceId || timerOwnerDeviceId !== syncedDeviceId) return null;
   if (typeof timerStateOwnedByCurrentAccount !== 'function' || !timerStateOwnedByCurrentAccount()) return null;
   return { title: currentTask, startedAt: longTimerShownStart() };
@@ -6040,13 +6482,13 @@ function showStoppedTimerRuntime() {
 }
 
 async function resetTimer() {
-  if (timeAckBlocks('Stopping')) return false;
+  if (accountingEndBlocks('Stopping')) return false;
   const ownerRoom = timerStateOwnerRoom();
   const breakOwner = breakStateOwnerRoom();
   if (breakActive && (!ownerRoom || breakOwner !== ownerRoom || !breakStateOwnedByCurrentAccount())) return false;
   const intervalMin = parseInt(document.getElementById('interval-input').value)||30;
   const accepted = await stageAccountingChange('reset-timer', draft => draftStoppedTimer(draft, intervalMin),
-    { timer: true, extra: { stopped: true, lastTask: null, ownerRoom: ownerRoom || roomCode } });
+    { timer: true, follows: true, extra: { stopped: true, lastTask: null, ownerRoom: ownerRoom || roomCode } });
   if (!accepted) return false;
   _stopHeartbeat(ownerRoom);
   showStoppedTimerRuntime();
@@ -6221,8 +6663,8 @@ async function switchTaskMidBlock() {
 // BREAK TRACKING
 // ══════════════════════════════════════════════════════
 function openBreakModal() {
-  if (!running && !breakActive) { showToast('Start the timer first'); return; }
-  if (breakActive) { showToast('Break already in progress'); return; }
+  if (!shownTimer().running && !shownTimer().pause) { showToast('Start the timer first'); return; }
+  if (shownTimer().pause) { showToast('Break already in progress'); return; }
   document.getElementById('break-custom').value = '';
   document.getElementById('break-overlay').classList.add('open');
 }
@@ -6271,6 +6713,10 @@ async function endBreak(expiryRoom) {
   // The End early controls pass no argument, even when the press beats a delayed ticker.
   const automatic = expiryRoom !== undefined;
   if (automatic && _breakStartedBy !== syncedDeviceId) return false;
+  if (breakActive && !shownTimer().pause) { // its end waits here already
+    showWaitingEnd(); if (!automatic) showToast(accountingEndedText('Your break', true));
+    return false;
+  }
   const ownerRoom = automatic ? expiryRoom : breakStateOwnerRoom();
   if (!breakActive || !breakStateOwnedByCurrentAccount() || ownerRoom !== breakStateOwnerRoom()
     || ownerRoom !== timerStateOwnerRoom() || accountingPendingStop()) return false;
@@ -6300,7 +6746,15 @@ async function endBreak(expiryRoom) {
   } finally {
     if (endBreak.pending === eventKey) endBreak.pending = null;
   }
-  if (!accepted) return false;
+  if (!accepted) {
+    if (automatic && breakActive && !shownTimer().pause) playAlert(1, 0); // over, and kept here until it can be sent
+    if (!automatic && breakActive && shownTimer().endHeld) { // only this page has it; the try just made may have freed room for it
+      await _accountingCoordinator?.drain().catch(() => {});
+      const { endHeld, ended } = shownTimer();
+      if (endHeld) showToast(accountingFullRefusalText('Ending a break')); else if (ended) showToast(accountingEndedText(ended));
+    }
+    return false;
+  }
   clearInterval(breakTicker); breakTicker = null;
   document.getElementById('break-active-row').classList.remove('show');
   document.getElementById('hero-active').style.display = 'block';
@@ -6337,6 +6791,30 @@ function draftPing(draft, at, quiet) {
   draft.blockStartTime = at;
 }
 
+// The check-in sounds once when it is due and once per interval after that, however often it is tried.
+let _pingSounded = null;
+function soundPing(dueAt, quiet) {
+  const key = `${roomCode}:${dueAt}`, round = Math.floor(Math.max(0, Date.now() - dueAt) / Math.max(60_000, totalSecs * 1000));
+  if (_pingSounded?.key === key && _pingSounded.round >= round) return;
+  _pingSounded = { key, round };
+  if (!quiet) playAlert(2, 400);
+}
+/** The live connection of this account is up, as the database SDK says (navigator.onLine is also true on a network that never answers). */
+function accountingOnline() { return _timeAckOnline?.room === roomCode && _timeAckOnline.online; }
+// With no room for one more command (TASK-120) or no connection (TASK-127) the check-in only sounds and is not recorded: waiting, it would
+// come between the person and their Stop. A ping logs nothing; the session keeps its start, so the next Stop logs all of it. Room is asked
+// for again at most every 30 seconds, and the check-in is made as soon as the connection is back.
+let _pingStoodBack = null, _pingAsked = null;
+// When this page first sent the check-in that is due, or an answer to "Timer was running", on the clock that no one can set.
+let _checkSentAt = -Infinity;
+function accountingPingFits(dueAt, quiet) {
+  const now = Date.now(), key = `${roomCode}:${dueAt}`, online = accountingOnline(), last = _pingStoodBack;
+  if (last?.key === key && last.online === online && now >= last.at && now - last.at < 30_000) return false;
+  if (online && accountingHasRoom()) { _pingStoodBack = null; return true; }
+  soundPing(dueAt, quiet);
+  _pingStoodBack = { key, online, at: now };
+  return false;
+}
 async function doPing() {
   if (breakActive || accountingPendingStop()) return false;
   if (timerOwnerDeviceId !== syncedDeviceId) return false;
@@ -6345,13 +6823,17 @@ async function doPing() {
   // moves the block start back. The next due ping fires once the clock has passed it.
   if (accountingClockBehindAt()) return false;
   const quiet = isInQuietHours(), dueAt = timerStartedAt + totalSecs * 1000;
-  const accepted = await stageAccountingObservation('ping', { quiet, session: trackingStartedAt || taskStartTime },
-    { eventKey: `ping:${timerOwnerDeviceId}:${trackingStartedAt || taskStartTime}:${dueAt}` });
+  if (!accountingPingFits(dueAt, quiet)) return false;
+  const eventKey = `ping:${timerOwnerDeviceId}:${trackingStartedAt || taskStartTime}:${dueAt}`;
+  if (_pingAsked === eventKey) soundPing(dueAt, quiet); // sent a second ago and not answered: the reminder does not wait for that
+  else _checkSentAt = performance.now();
+  _pingAsked = eventKey;
+  const accepted = await stageAccountingObservation('ping', { quiet, session: trackingStartedAt || taskStartTime }, { eventKey });
   if (!accepted) return false;
   updateRing();
   if (!quiet) {
     if (document.hidden) { swDeliverPing(dueAt); swSchedulePing(); } else swCancelPing();
-    playAlert(2, 400); document.title = 'ChronaSense';
+    soundPing(dueAt, quiet); document.title = 'ChronaSense';
   }
   return true;
 }
@@ -6424,6 +6906,7 @@ async function autoLogBlock(activity, energy, tsStart, tsEnd, planItemId = null)
   if (accountingPendingStop()) return false;
   if (!running || !timerStateOwnedByCurrentAccount() || timerOwnerDeviceId !== syncedDeviceId) return false;
   if (Math.round((tsEnd - tsStart) / 60000) < 1) return false;
+  if (!accountingHasRoom() || !accountingOnline()) return false; // TASK-120, TASK-127: the session keeps its start; the next Stop logs this time too
   const entry = draftAutoLogBlock({ entries: [] }, activity, energy, tsStart, tsEnd, planItemId);
   const accepted = await stageAccountingObservation('automatic-log', { entry,
     session: trackingStartedAt || taskStartTime },
@@ -6844,7 +7327,16 @@ function showRecoveryModal(s = window._timerRecoveryState) {
   el.style.display = 'flex';
 }
 
+// One question, one answer: a second press (or the other button) while the first is being kept does nothing.
+let _recoveryAnswered = null;
 async function handleRecovery(intentional) {
+  const question = _ordinaryProvisionalRecovery || window._timerRecoveryState;
+  if (!question || question === _recoveryAnswered) return false;
+  _recoveryAnswered = question;
+  try { return await answerRecovery(intentional); }
+  finally { if (_recoveryAnswered === question) _recoveryAnswered = null; } // still open (the long-timer prompt was cancelled): ask again
+}
+async function answerRecovery(intentional) {
   if (_ordinaryProvisionalRecovery) {
     const view = ordinaryProvisionalState(), recovery = _ordinaryProvisionalRecovery;
     if (!view || view.operationId !== recovery.operationId || view.conflict) return false;
@@ -6856,15 +7348,28 @@ async function handleRecovery(intentional) {
   // TASK-103: [start, close] past the limit is a Stop that asks for the real end, not an automatic log.
   if (intentional && recovery.shutdownTs - (recovery.taskStartTime || recovery.timerStartedAt) > LONG_TIMER_LIMIT_MS) return captureOrdinaryTimer('stop', null, null, recovery);
   const task = recovery.task || 'Work block';
+  // TASK-120 (120-7): the question closes with the answer, not when the server has it; on a full device that never comes.
+  const closeQuestion = () => { if (window._timerRecoveryState === recovery) invalidateTimerRecovery(); };
+  if (!accountingHasRoom() || !accountingOnline()) {
+    // "It was accidental" records nothing. Kept, it would only wait and keep the person's Stop from being taken.
+    if (!intentional) {
+      closeQuestion(); _startHeartbeat(); updateRing(); showToast(`Timer resumed · ${task}`); return true;
+    }
+    // "I closed it" is a Stop at the time of closing. Kept as one, the next Start and Stop can follow it.
+    if (ordinaryCaptureAllowed()) return captureOrdinaryTimer('stop', null, null, recovery);
+  }
   const energy = entries.find(e => !e.missed && !e.deleted && !e.break && e.energy)?.energy || 'deep';
   const entry = intentional ? draftAutoLogBlock({ entries: [] }, task, energy,
     recovery.taskStartTime || recovery.timerStartedAt, recovery.shutdownTs) : null;
   const ownerRoom = recovery.ownerRoom;
   const intervalMin = parseInt(document.getElementById('interval-input').value)||30;
+  _checkSentAt = performance.now();
   const accepted = await stageAccountingObservation('recovery', { entry, intentional: !!intentional,
     intervalMin, timerExpired: recovery.timerExpired, quiet: isInQuietHours(),
     session: trackingStartedAt || taskStartTime },
-    { eventKey: `recovery:${ownerRoom}:${recovery.taskStartTime || recovery.timerStartedAt}:${recovery.shutdownTs}:${!!intentional}` });
+    { eventKey: `recovery:${ownerRoom}:${recovery.taskStartTime || recovery.timerStartedAt}:${recovery.shutdownTs}:${!!intentional}`,
+      // The answer may never come back (TASK-127): from now on the resumed session notes again that it is open.
+      onCaptured() { closeQuestion(); if (!intentional) _startHeartbeat(); } });
   if (!accepted) return false;
   invalidateTimerRecovery();
   if (intentional) { _stopHeartbeat(ownerRoom); showStoppedTimerRuntime(); }
@@ -6883,6 +7388,7 @@ window.addEventListener('beforeunload', e => {
     const key = ownerRoom && typeof accountLocalKey === 'function' ? accountLocalKey('ta3-heartbeat-ts', ownerRoom) : null;
     if (key && timerOwnerDeviceId === syncedDeviceId && !window._accountingLegacyLoadError
       && !accountingPendingStop()) writeAccountingHeartbeat(key); // final observed timestamp before close
+    if (_ordinaryStopShown) return; // stopped and kept on this device: nothing is lost by leaving
     e.preventDefault(); e.returnValue = 'Your focus timer is running. Leave anyway?'; return e.returnValue;
   }
 });
@@ -6918,7 +7424,7 @@ function longTimerSession() {
   const context = accountingIdentity();
   if (!context || window._accountingLegacyLoadError || typeof isFocusSessionRunning === 'function' && isFocusSessionRunning()) return null;
   const view = ordinaryProvisionalState();
-  const frame = view ? view.frame : { running, awayActive, breakActive, currentTask, lastTaskForRepeat, taskStartTime, blockStartTime,
+  const frame = view ? view.frame : accountingWaitingBefore()?.frame || { running, awayActive, breakActive, currentTask, lastTaskForRepeat, taskStartTime, blockStartTime,
     trackingStartedAt, timerOwnerDeviceId, _timerStateOwner };
   const start = frame.taskStartTime || frame.blockStartTime;
   if (view?.conflict || !frame.running || frame.awayActive || frame.breakActive || frame._timerStateOwner !== context.owner || !Number.isFinite(start)) return null;
@@ -7017,7 +7523,7 @@ function longTimerCheckin(restoring = false) {
   if (running && !pcTime && !(now - (taskStartTime || blockStartTime) > LONG_TIMER_LIMIT_MS)) return false;
   try {
     const session = longTimerSession();
-    // TASK-106: also not while a Stop would be refused (a ping waits offline): the answer could not be used. It comes back by itself.
+    // TASK-106: also not while a Stop would be refused (some other change waits offline): the answer could not be used. It comes back by itself.
     if (!session || session.remote || accountingPendingStop() || !ordinaryCaptureAllowed()) return false;
     const since = pcTime ? longTimerPcRun(session.start) : session.start;
     if (!(now - Math.max(since, longTimerYes(session, now)) > LONG_TIMER_LIMIT_MS)) return false;
@@ -7347,7 +7853,7 @@ function openLog(pingNum) {
       document.getElementById('retro-overlay').classList.contains('open') ||
       document.getElementById('quicklog-overlay').classList.contains('open')) return;
   // If no timer running and not a ping, send to retro log (has proper time inputs)
-  if (!pingNum && !running && !breakActive) {
+  if (!pingNum && !shownTimer().running && !shownTimer().pause) {
     openRetroLog();
     return;
   }
@@ -7508,7 +8014,7 @@ function setRetroEnergy(type, fromAI) {
 }
 
 async function saveRetroEntry() {
-  if (typeof timeAckBlocks === 'function' && timeAckBlocks('Saving')) return;
+  if (typeof timeAckBlocks === 'function' && timeAckBlocks(editingEntryId === null ? 'Saving' : 'Editing')) return;
   const activity = canonicalizeActivityInput(document.getElementById('retro-activity').value.trim());
   if (!activity) { showToast('Add an activity description'); return; }
   if (!retroEnergy) { showToast('Pick an energy type'); return; }
@@ -7787,7 +8293,7 @@ async function saveEntry() {
   // span again (and a ping before it dropped [task start, ping]). Quick Save's guards apply: this device must own the
   // timer, and a clock behind the session's recorded time is refused before anything is captured.
   if (!running) {
-    showToast(breakActive ? 'Nothing logged: you are on a break. End the break first, or log a past block.' : 'Start the timer first to log a block');
+    showToast(shownTimer().pause ? 'Nothing logged: you are on a break. End the break first, or log a past block.' : 'Start the timer first to log a block');
     return false;
   }
   const energy = selectedEnergy;
@@ -7879,12 +8385,13 @@ async function deleteEntry(id) {
 async function startSprint() {
   if (timeAckBlocks('Starting a sprint')) return false;
   if (running && timerOwnerDeviceId !== syncedDeviceId) { showToast('Take over this timer first'); return false; }
+  const field = document.getElementById('interval-input'), before = [settings.intervalMin, field.value];
   settings.intervalMin = 25;
-  document.getElementById('interval-input').value = 25;
+  field.value = 25;
   if (running) {
     if (!await stageAccountingChange('start-sprint', draft => {
       draft.intervalMin = 25; draft.totalSecs = 25 * 60; draft.remaining = draft.totalSecs;
-    }, { timer: true })) return false;
+    }, { timer: true })) { [settings.intervalMin, field.value] = before; return false; }
   } else { totalSecs = 25 * 60; remaining = totalSecs; }
   updateRing(); closeModal('log-overlay');
   if (!running) toggleTimer();
@@ -8255,8 +8762,9 @@ function getActivityColor(activity) {
     return getActivityColor(sub);
   }
   if (['Break','Away','Lunch','Walk','Exercise','Commute','Rest','Errand','Personal','Sleep','Offline / Away'].includes(activity)) return null;
+  if (activity === '__proto__') return ACTIVITY_PALETTE[0]; // cannot be kept as a key
   if (!settings.activityColors) settings.activityColors = {};
-  if (!settings.activityColors[activity]) {
+  if (!Object.hasOwn(settings.activityColors, activity)) {
     const idx = Object.keys(settings.activityColors).length;
     if (idx < ACTIVITY_PALETTE.length) {
       settings.activityColors[activity] = ACTIVITY_PALETTE[idx];
@@ -8789,10 +9297,10 @@ function timerRunsForPlanItem(itemId) {
 }
 /** The plan item of the running ordinary timer, or null. A list asks once, not once per row (TASK-115). */
 function runningPlanItemId() {
-  if (focusModeOn || awayActive || breakActive) return null;
-  if (running) return currentTaskPlanItemId || null;
-  // Offline, a Start is provisional until it syncs; it still runs and must stop too.
-  try { const frame = ordinaryProvisionalState()?.frame; return (frame?.running && frame.currentTaskPlanItemId) || null; } catch { return null; }
+  if (focusModeOn) return null;
+  // A waiting Start runs and must stop too; after a waiting Stop nothing runs any more, although `running` is still true.
+  const now = shownTimer();
+  return now.running && !now.away && !now.pause ? now.planItemId : null;
 }
 async function stopTimerForCompletedPlanItem(itemId) {
   if (!timerRunsForPlanItem(itemId)) return true;
@@ -9393,9 +9901,10 @@ function todayGuidedAction() {
     remoteStop: !remote.focus && accountingAutoSettle(),
     sub: !remote.focus && accountingAutoSettle() ? 'Running on another device. Stop it here, or take over to keep tracking.' : 'Running on another device.' };
   if (typeof focusModeOn !== 'undefined' && focusModeOn) return { title: 'Focus session running', sub: getFocusTaskLabel(), button: 'Open focus', action: 'enterFocusMode()' };
-  if (breakActive) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
-  if (awayActive) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
-  if (running) return { title: 'Working now', sub: currentTask, task: currentTask, button: 'Switch', action: 'openSwitchPanel()' };
+  if (shownTimer().pause) return { title: 'Break is running', sub: 'Return when ready.', button: 'End break', action: 'endBreak()' };
+  if (shownTimer().away) return { title: `Away: ${awayLabel || 'Away'}`, sub: 'Return when ready.', button: 'Back to work', action: 'toggleAway()' };
+  const now = shownTimer();
+  if (now.running) return { title: 'Working now', sub: now.task, task: now.task, ...(now.waits ? { button: 'Stop', action: 'stopAndLog()' } : { button: 'Switch', action: 'openSwitchPanel()' }) };
   // A timed one-off priority that's actually due outranks a due-now routine — it was
   // deliberately scheduled by the user for this moment, not just "expected around now".
   const target = currentPlanTarget();
@@ -9419,6 +9928,12 @@ function focusTodayAction() {
   enterFocusMode();
 }
 
+/** Under a session whose Start is kept on this device and not sent yet. */
+function waitingStartWords() {
+  return _ordinaryWaitsForRoom ? 'Running · saved here, waiting for room'
+    : shownTimer().ended ? 'Running · saved here, waiting to sync' : 'Started offline — waiting to sync';
+}
+
 function renderTodayActionStrip() {
   const el = document.getElementById('today-action-strip');
   if (!el) return;
@@ -9426,21 +9941,21 @@ function renderTodayActionStrip() {
   const state = todayGuidedAction();
   const remote = !!getActiveTimerOwnerSnapshot();
   const focus = typeof focusModeOn !== 'undefined' && focusModeOn;
-  // An offline Start is provisional (not `running` until it syncs). Show it as running anyway,
-  // with Stop, so nobody thinks Start failed and presses it again.
-  let offline = null;
-  if (!running && !remote && !focus) { try { const view = ordinaryProvisionalState(); offline = view?.frame?.running ? view.frame : null; } catch { offline = null; } }
-  const active = remote || focus || breakActive || awayActive || running || !!offline;
+  // A Start that waits (offline, or on a full device) is not `running` until it is sent. Show it as running anyway,
+  // with Stop, so nobody thinks Start failed and presses it again. After a Stop that waits nothing runs, whatever `running` says.
+  const now = shownTimer(), waiting = !remote && !focus && now.waits && now.running ? now : null, tracked = running && now.running && !waiting;
+  const pause = now.pause, away = now.away; // off as soon as their end is kept here
+  const active = remote || focus || pause || away || tracked || !!waiting;
   const free = !active && !state.task;
   const shell = document.getElementById('up-next');
   const previousState = shell.dataset.state;
-  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : breakActive ? 'break' : awayActive ? 'away' : running ? 'tracker' : free ? 'free' : 'known';
+  shell.dataset.state = remote ? 'remote' : focus ? 'focus' : pause ? 'break' : away ? 'away' : tracked ? 'tracker' : free ? 'free' : 'known';
   if (active) shell.classList.remove('choose-work');
   const esc = s => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const nativeControls = !remote && !focus && (breakActive || awayActive || running);
+  const nativeControls = !remote && !focus && (pause || away || tracked);
   el.style.display = 'flex';
-  if (offline) {
-    el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">Now</div><div class="today-action-title" id="today-action-title">${esc(offline.currentTask || 'Work block')}</div><div class="today-action-sub" id="today-action-sub">Started offline — waiting to sync</div></div>
+  if (waiting) {
+    el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">Now</div><div class="today-action-title" id="today-action-title">${esc(waiting.task || 'Work block')}</div><div class="today-action-sub" id="today-action-sub">${waitingStartWords()}</div></div>
     <button type="button" class="today-action-btn" id="today-action-primary" onclick="stopAndLog()">Stop</button>`;
   } else el.innerHTML = `<div class="today-action-main"><div class="today-action-kicker">${active ? 'Now' : 'Up next'}</div>
     ${nativeControls || free ? '' : `<div class="today-action-title" id="today-action-title">${esc(state.title.replace(/^Next: /, ''))}</div><div class="today-action-sub" id="today-action-sub">${esc(state.sub)}</div>`}</div>
@@ -9928,6 +10443,7 @@ function renderStatusBanner(todayE) {
 
 function getActiveTimerOwnerSnapshot() {
   if (!running || !timerOwnerDeviceId || timerOwnerDeviceId === syncedDeviceId) return null;
+  if (shownTimer().waits) return null; // stopped from here, and that Stop waits on this device
   const focus = syncedFocusTimer && syncedFocusTimer.running
     && syncedFocusTimer.ownerDeviceId === timerOwnerDeviceId
     ? syncedFocusTimer
@@ -9994,11 +10510,11 @@ function renderLeftPanel() {
           <span style="font-size:13px;font-weight:600;color:var(--deep);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${taskText}</span>
         </div>
         <div class="hint">Pomodoro · Focus</div>`;
-    } else if (running && currentTask) {
+    } else if (shownTimer().running && shownTimer().task) {
       nowEl.innerHTML = `
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
           <span style="width:7px;height:7px;border-radius:50%;background:var(--deep);flex-shrink:0;animation:lpPulse 2s infinite"></span>
-          <span style="font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${currentTask}</span>
+          <span style="font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${shownTimer().task}</span>
         </div>
         <div class="hint">Timer running</div>`;
     } else {
@@ -10153,9 +10669,9 @@ function renderSidePanel() {
 globalThis.getIntelligenceAppContext = (now, recentDays) => {
   const timezone = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const today = getDateInTZ(now, timezone);
-  const activeTimer = running && timerStateOwnedByCurrentAccount();
-  const activeAway = awayActive && awayStateOwnedByCurrentAccount();
-  const activeBreak = breakActive && breakStateOwnedByCurrentAccount();
+  const now_ = shownTimer(), activeTimer = now_.running && (now_.waits || timerStateOwnedByCurrentAccount());
+  const activeAway = now_.away && awayStateOwnedByCurrentAccount();
+  const activeBreak = now_.pause && breakStateOwnedByCurrentAccount();
   return {
     contextOwner: typeof _localStateOwner === 'string' ? _localStateOwner : null,
     timezone, today,
@@ -10171,7 +10687,7 @@ globalThis.getIntelligenceAppContext = (now, recentDays) => {
         eligible: !e.deleted && !e.missed && hasConfirmedEnergyClassification(e) };
     }),
     routineEntries: entries,
-    session: { active: activeTimer || activeAway || activeBreak, title: activeAway ? awayLabel : activeTimer ? currentTask : null,
+    session: { active: activeTimer || activeAway || activeBreak, title: activeAway ? awayLabel : activeTimer ? now_.task : null,
       state: activeAway ? 'Away state active' : activeBreak ? 'Break active' : 'Timer running' }
   };
 };
@@ -10807,7 +11323,8 @@ function confirmSwitch() {
 }
 
 async function switchToTask(task, planItemId = null) {
-  if (timeAckBlocks('Switching tasks')) return false;
+  const follows = awayActive || breakActive; // then it ends that too
+  if (follows ? accountingEndBlocks('Switching tasks') : timeAckBlocks('Switching tasks')) return false;
   if (!accountingIdentity() || (running && (!timerStateOwnedByCurrentAccount() || timerOwnerDeviceId !== syncedDeviceId))) {
     showToast('Take over this timer before switching on this device'); return false;
   }
@@ -10836,7 +11353,7 @@ async function switchToTask(task, planItemId = null) {
       logged = entry;
     }
     draftStartedTimer(draft, task, planItemId, intervalMin, tsEnd);
-  }, { timer: true, at: tsEnd, longTimer: answer });
+  }, { timer: true, at: tsEnd, longTimer: answer, follows });
   if (!accepted) return false;
   if (logged && answer?.end !== null) { getActivityColor(logged.activity); showUndoToast(`Logged: ${logged.activity} · ${fmtDur(logged.blockIntervalMin)}`, logged.energy); }
   document.getElementById('switch-panel').style.display = 'none';
@@ -11642,13 +12159,16 @@ function fmtPlanMin(m) {
  *  block was started from this row) so a mid-run rename doesn't lose "in progress" status; falls
  *  back to text match only when the running block carries no plan link at all. */
 function isPlanTaskActive(task, planItemId = null) {
-  if (!running) return false;
-  if (currentTaskPlanItemId) return planItemId ? currentTaskPlanItemId === planItemId : false;
-  return normalizePlanTask(currentTask) === normalizePlanTask(task);
+  const now = shownTimer();
+  if (!now.running) return false;
+  if (now.planItemId) return planItemId ? now.planItemId === planItemId : false;
+  return normalizePlanTask(now.task) === normalizePlanTask(task);
 }
 
 function getPlanItemStatus(item, target, trackedMin) {
   if (isPlanTaskActive(item.task, item.id)) return { key: 'in-progress', label: 'In progress' };
+  // Its Stop is kept on this device and not sent yet, so its time is not in the totals.
+  if (shownTimer().pending.some(entry => entry.planItemId === item.id)) return { key: 'logged', label: 'Saved, not sent yet' };
   if (trackedMin > 0) return { key: 'logged', label: 'Logged' };
   return { key: 'not-started', label: 'Not started' };
 }
@@ -12005,8 +12525,7 @@ function togglePlanDone(id, timerHandled = false) {
 async function startPlanItem(id) {
   const it = planItemsFor(currentPlanTarget()).find(x => x.id === id);
   if (!it) return;
-  if (running) switchToTask(it.task, it.id);
-  else await _startTimer(it.task, it.id);
+  await startOrSwitchTask(it.task, it.id);
   renderTodayPlan();
 }
 
@@ -12045,11 +12564,7 @@ function renderRecentChips() {
 function useChip(idx) {
   const task = recentChipTasks[idx];
   if (!task) return;
-  if (running) {
-    switchToTask(task);
-  } else {
-    _startTimer(task);
-  }
+  startOrSwitchTask(task);
 }
 
 function renderDailyBasics() {
@@ -12198,11 +12713,14 @@ function draftBreakEndEntry(draft, at) {
 }
 
 async function toggleAway() {
-  if (timeAckBlocks('Changing Away')) return false;
+  if (awayActive && !shownTimer().away) { // its end waits here already
+    showWaitingEnd(); showToast(`${accountingEndedText('Away', true)} A new one can start after that.`); return false;
+  }
+  if (awayActive ? accountingEndBlocks('Ending Away') : timeAckBlocks('Changing Away')) return false;
   if (awayActive) {
     if (!awayStateOwnedByCurrentAccount()) return false;
     let entry;
-    const accepted = await stageAccountingChange('end-away', (draft, at) => { entry = draftAwayEnd(draft, at); });
+    const accepted = await stageAccountingChange('end-away', (draft, at) => { entry = draftAwayEnd(draft, at); }, { follows: true });
     if (!accepted) return false;
     if (entry) showUndoToast(`${entry.activity} logged · ${fmtDur(entry.blockIntervalMin)}`, entry.energy);
     else showToast('Away ended');
@@ -13693,14 +14211,14 @@ function saveSleepSetup() {
   settings.sleepReminderMin = parseInt(document.getElementById('setup-reminder-min').value) || 30;
   settings.sleepSetupDone = true;
   persist();
-  pushSettings();
+  pushSettings(['sleepTime', 'wakeTime', 'sleepReminderMin', 'sleepSetupDone']);
   document.getElementById('sleep-setup-overlay').style.display = 'none';
 }
 
 function skipSleepSetup() {
   settings.sleepSetupDone = true;
   persist();
-  pushSettings();
+  pushSettings(['sleepSetupDone']);
   document.getElementById('sleep-setup-overlay').style.display = 'none';
 }
 
@@ -14971,8 +15489,7 @@ function skipTemplateOnDate(templateId, dateKey) {
   if (!tpl || !dateKey) { showToast('Schedule block not found'); return; }
   if (!Array.isArray(tpl.skipDates)) tpl.skipDates = [];
   if (!tpl.skipDates.includes(dateKey)) tpl.skipDates.push(dateKey);
-  settings._savedAt = Date.now();
-  settings._templatesSavedAt = Date.now();
+  templatesChanged();
   persist();
   syncTemplates();
   renderDayTemplatePanel();
@@ -15123,8 +15640,7 @@ function updateTemplateFromEntry(templateId, entry) {
   tpl.endTime = tzHHMM(entry.ts);
   tpl.autoLog = true;
   tpl.enabled = tpl.enabled !== false;
-  settings._savedAt = Date.now();
-  settings._templatesSavedAt = Date.now();
+  templatesChanged();
   persist();
   syncTemplates();
   renderDayTemplatePanel();
@@ -15282,8 +15798,7 @@ function addTemplate() {
   } else {
     settings.templates.push({ id: Date.now().toString(36), ...candidate, enabled: true });
   }
-  settings._savedAt = Date.now();
-  settings._templatesSavedAt = Date.now();
+  templatesChanged();
   // Clear and collapse the form instantly so settings stays focused on the selected day.
   resetTemplateForm();
   hideTemplateForm();
@@ -15324,8 +15839,7 @@ function removeTemplate(i) {
     _editingTplIdx--;
   }
   settings.templates.splice(i, 1);
-  settings._savedAt = Date.now();
-  settings._templatesSavedAt = Date.now();
+  templatesChanged();
   renderDayTemplatePanel();
   renderTemplateList();
   showToast('Recurring block deleted');
@@ -15564,13 +16078,164 @@ function renderPartnerViewScreen() {
 /** Household My Day V1 — explicit, revocable consent for the full daily list.
  *  Stored in synced settings; republishing immediately adds or removes the list. */
 function setPartnerDailyTaskSharing(on) {
+  settings._partnerShareChoice = newSharingChoice(on === true); // reads the choice before this one
   settings.partnerShareDailyTasks = on === true;
   settings._savedAt = Date.now();
-  persist();
-  pushSettings();
-  if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
-  renderPartnerSettings();
+  sharingChoiceSaved(); // the message of the press before
+  const press = _partnerSeesChanged = { uid: currentUser?.uid, on: on === true };
+  let kept = true;
+  try {
+    persist();
+  } finally { // TASK-123: also when this device could not save it, the choice reaches the partner and the server
+    try {
+      kept = pushSettings();
+      if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
+    } finally {
+      press.full = !kept; // the card says so until the server has the choice
+      renderPartnerSettings(); // TASK-118: the text shows what the server has
+      // Also as a message, after the one about the time log that comes with the same press.
+      if (!kept) setTimeout(() => {
+        if (_partnerSeesChanged !== press || !press.full || press.uid !== currentUser?.uid) return; // sent by now, pressed again, or another account
+        showActionToast(`This device is full. It could not save that you turned sharing ${on === true ? 'on, so sharing may stay off' : 'off, so sharing may stay on'}. Keep the app open and online until Settings says “Saved”.`, [{ label: 'OK' }], undefined, 30000);
+        press.text = _settingsNoticeText = document.querySelector('#toast span');
+      }, 1500);
+    }
+  }
   globalThis.HouseholdMyDay?.refresh();
+}
+
+/** The server has a sharing choice (this one, or another device's that holds): what the full device said about it is over. */
+function sharingChoiceSaved() {
+  const press = _partnerSeesChanged;
+  if (!press?.full) return;
+  press.full = false;
+  if (press.text && press.text === _settingsNoticeText) hideSettingsNotice();
+  renderPartnerSees();
+}
+
+// ── What the partner can see (TASK-118, DECISIONS #81) ──────────────────────
+/** One line for each thing that is sent. The text is a privacy promise: tests/partner-sharing-text.spec.js compares it field by
+ *  field with the record the partner receives. Whoever sends something new adds its line here. */
+const PARTNER_SEES = {
+  list: [ // only while the full list is shared
+    'All your tasks today: name, time, and if you started or finished them',
+    'Before noon, if today has no tasks yet: yesterday’s tasks',
+    'Your planning streak, and how many planned tasks you finished, finished late or added in the last 7 and 30 days'
+  ],
+  always: [
+    'Today’s timeline: what you did and when, its category, recorded computer time, apps and websites, blocks from your day templates, and empty times',
+    'Your deep work and waste time today',
+    'Your top 3 priorities today and tomorrow: name, time, if you started or finished them, and if tomorrow is planned'
+  ],
+  listInShort: 'your full task list and planning numbers', // what `list` is called while it is not known if it is shared
+  notWithoutList: 'the rest of your task list, your planning streak and numbers',
+  never: 'your Brain Dump, your reflections, and the notes in your time log',
+  canMove: 'A task you log time on, or a Brain Dump note you turn into a task, can show up above.'
+};
+let _partnerSees = null;       // the server's last answer: {uid, partner, list, choice}. `list`: the full list is shared; `choice`: the saved tick
+let _partnerSeesWatch = null;  // only while the card is on the screen: {uid, room, online, fresh, deaf, ask, timer, stop}. `fresh`: the answer is still true
+let _partnerSeesChanged = null; // the last press on the tick here: {uid, on, full: this device could not keep it}. The note says when it is saved, but not when another device's choice held (TASK-123)
+
+/** Starts or stops listening. On the screen, the card follows the connection, the own record and the saved tick. */
+function watchPartnerSees() {
+  const el = document.getElementById('partner-sees'), uid = currentUser?.uid, old = _partnerSeesWatch;
+  const shown = !!uid && !!fbDb && !!el?.offsetParent;
+  if (old && (!shown || old.uid !== uid || old.room !== roomCode)) old.stop();
+  if (!shown || _partnerSeesWatch) return;
+  const undo = [], watch = _partnerSeesWatch = { uid, room: roomCode, online: false, fresh: false, deaf: false, ask: 0, timer: null, stop() {
+    if (_partnerSeesWatch === watch) _partnerSeesWatch = null;
+    clearTimeout(watch.timer);
+    undo.forEach(off => off());
+  } };
+  const listen = (path, heard) => {
+    const on = snap => { if (watch === _partnerSeesWatch) heard(snap.val()); };
+    const deaf = () => { watch.deaf = true; renderPartnerSees(); }; // changes would go unseen, so nothing counts as true now
+    try {
+      const ref = fbDb.ref(path);
+      ref.on('value', on, deaf);
+      undo.push(() => ref.off('value', on));
+    } catch { deaf(); } // the rest of Settings must still be drawn
+  };
+  const left = new ResizeObserver(() => { if (!el.offsetParent) watch.stop(); }); // another screen, or signed out
+  left.observe(el);
+  const back = () => { if (document.visibilityState === 'visible') { watch.fresh = false; renderPartnerSees(); askWhatPartnerSees(); } }; // the phone may have slept
+  document.addEventListener('visibilitychange', back);
+  undo.push(() => left.disconnect(), () => document.removeEventListener('visibilitychange', back));
+  listen('.info/connected', online => {
+    watch.online = online === true;
+    if (!online) watch.fresh = false;
+    renderPartnerSees();
+    askWhatPartnerSees();
+  });
+  listen(`uid_${uid}/shared`, shared => { // also a change by another device or by the server, and an own one that is not sent yet
+    if (sharesFullList(shared) && !_partnerSees?.list) { watch.fresh = false; renderPartnerSees(); }
+    askWhatPartnerSees();
+  });
+  listen(`rooms/uid_${uid}/settings/partnerShareDailyTasks`, askWhatPartnerSees);
+}
+const sharesFullList = shared => shared?.partnerView?.today?.dailyTasksShared === true || shared?.planUpdate?.dailyTasksShared === true;
+
+/** Asks the server which partner, day record and tick it holds. get() alone is not enough: while a change waits, it answers with
+ *  this device's own copy. So first a request that changes nothing (there is no onDisconnect on this record). The server answers in
+ *  order, after every change sent before it, so a change that was refused or that waits for a connection is never shown as done. */
+async function askWhatPartnerSees() {
+  const watch = _partnerSeesWatch;
+  if (!watch?.online) return; // asked when the connection is back
+  const ask = ++watch.ask, sent = _lastSharedPayloadSignature, current = () => watch === _partnerSeesWatch && ask === watch.ask;
+  clearTimeout(watch.timer);
+  watch.timer = setTimeout(() => { // no answer yet: what was true before may be old now. A late answer still counts.
+    watch.fresh = false;
+    renderPartnerSees();
+  }, 5000);
+  try {
+    const own = `uid_${watch.uid}`;
+    await fbDb.ref(`${own}/shared`).onDisconnect().cancel();
+    if (!current()) return;
+    const [partner, shared, choice] = (await Promise.all([`${own}/partnerUid`, `${own}/shared`, `rooms/${own}/settings/partnerShareDailyTasks`]
+      .map(path => fbDb.ref(path).get()))).map(snap => snap.val());
+    if (!current()) return;
+    if (sent !== _lastSharedPayloadSignature) return askWhatPartnerSees(); // something newer went out meanwhile
+    clearTimeout(watch.timer);
+    _partnerSees = { uid: watch.uid, partner: partner || null, list: sharesFullList(shared), choice: choice === true };
+    watch.fresh = true;
+    renderPartnerSees();
+  } catch { // refused: not known, and asked again later
+    if (!current()) return;
+    clearTimeout(watch.timer);
+    watch.fresh = false;
+    renderPartnerSees();
+    watch.timer = setTimeout(askWhatPartnerSees, 5000);
+  }
+}
+
+/** Says never less than the partner may read. An old answer counts only when it says that more is shared. */
+function renderPartnerSees() {
+  const el = document.getElementById('partner-sees');
+  if (!el || !currentUser) return;
+  const chosen = settings.partnerShareDailyTasks, wanted = chosen === true, connected = !!localStorage.getItem('ta3-partner-uid');
+  const answer = _partnerSees?.uid === currentUser.uid ? _partnerSees : null, fresh = !!answer && _partnerSeesWatch?.fresh === true && !_partnerSeesWatch.deaf;
+  const nobody = !connected && fresh && !answer.partner; // the server said so, not only this device
+  const list = nobody ? wanted : answer?.list === true, without = !list && (nobody || fresh);
+  const found = partnerData?.name || partnerShared?.publisher?.displayName, name = connected && found && found !== 'Partner' ? found : 'your partner';
+  const who = name === 'your partner' ? 'Your partner' : name;
+  const say = (id, text) => { const node = document.getElementById(id); if (node.textContent !== text) node.textContent = text; };
+  say('partner-sees-title', connected ? `What ${name} can see now` : nobody ? 'What your partner will see once you are connected' : 'What your partner can see');
+  const full = _partnerSeesChanged?.uid === currentUser.uid && _partnerSeesChanged.full;
+  say('partner-sees-note', (full ? 'This device is full and could not save your choice. Keep the app open and online. ' : '') + (nobody ? 'Nothing is shared until then.'
+    : !connected ? `Checking. If you have a partner, they may still see your day, ${PARTNER_SEES.listInShort}.`
+    : !list && !fresh ? `Checking. ${who} may also see ${PARTNER_SEES.listInShort}.`
+    : chosen !== undefined && list !== wanted ? `Your choice is not online yet. Until then, ${name} sees this list.`
+    : !fresh ? ''
+    : chosen !== undefined && answer.choice !== wanted ? `Your choice is not saved online yet. Your full list may ${wanted ? 'stop being shared' : 'be shared again'}.`
+    : _partnerSeesChanged?.uid === currentUser.uid && _partnerSeesChanged.on === wanted ? 'Saved. This list is up to date.' : ''));
+  const me = currentUser.displayName ? 'Your name, avatar and time zone, and when your app last updated'
+    : 'The start of your email address as your name, your avatar and time zone, and when your app last updated';
+  const lines = [...(list ? PARTNER_SEES.list : []), ...PARTNER_SEES.always, me], ul = document.getElementById('partner-sees-list');
+  if (ul.dataset.lines !== lines.join('|')) {
+    ul.replaceChildren(...lines.map(text => Object.assign(document.createElement('li'), { textContent: text })));
+    ul.dataset.lines = lines.join('|');
+  }
+  el.querySelector('.partner-sees-not').textContent = `Not shared: ${without ? `${PARTNER_SEES.notWithoutList}, ` : ''}${PARTNER_SEES.never}. ${PARTNER_SEES.canMove}`;
 }
 
 function renderPartnerSettings() {
@@ -15582,6 +16247,7 @@ function renderPartnerSettings() {
   if (!currentUser) {
     signInPrompt.style.display = 'block';
     body.style.display = 'none';
+    watchPartnerSees(); // stops
     return;
   }
   signInPrompt.style.display = 'none';
@@ -15605,19 +16271,22 @@ function renderPartnerSettings() {
   } else if (claim) {
     show(noPair, false); show(connected, false); show(pending, true);
     document.getElementById('partner-pending-body').innerHTML =
-      `<div style="font-size:13px;line-height:1.5;margin-bottom:10px">Someone entered your pair code and is waiting to connect. Only accept if you know this is your partner.</div>
-       <div style="display:flex;gap:8px">
+      `<div class="partner-ask">Someone entered your pair code and is waiting to connect. Only accept if you know this is your partner. What they will see is listed below.</div>
+       <div class="partner-row">
          <button class="btn sm" onclick="acceptPairClaim()">Accept</button>
          <button class="btn sm ghost" onclick="rejectPairClaim()">Reject</button>
        </div>`;
   } else if (awaiting) {
     show(noPair, false); show(connected, false); show(pending, true);
     document.getElementById('partner-pending-body').innerHTML =
-      `<div style="font-size:13px;line-height:1.5;margin-bottom:10px">Request sent. Waiting for your partner to approve the connection.</div>
+      `<div class="partner-ask">Request sent. Waiting for your partner to approve the connection.</div>
        <button class="btn sm ghost" onclick="cancelPairRequest()">Cancel request</button>`;
   } else {
     show(noPair, true); show(pending, false); show(connected, false);
   }
+  watchPartnerSees();
+  renderPartnerSees();
+  askWhatPartnerSees();
 }
 
 function generateMyPairCode() {
@@ -15788,6 +16457,7 @@ function showActionToast(msg, actions = [], energy, timeout = 9000) {
   t.textContent = '';
   const text = document.createElement('span');
   text.textContent = msg;
+  text.style.overflowWrap = 'anywhere'; // a long name must not push the buttons off the screen
   t.appendChild(text);
   t.classList.toggle('has-undo', actions.length > 0);
   actions.forEach(action => {
@@ -16404,7 +17074,7 @@ function showInstallBanner(p){
 // Install stays optional. Observe existing surfaces instead of changing recovery or execution.
 function installUiBlocked() {
   if (document.readyState === 'loading' || window._timerRecoveryState) return true;
-  if (running || breakActive || awayActive || (typeof focusModeOn !== 'undefined' && focusModeOn)) return true;
+  if (running || shownTimer().pause || shownTimer().away || (typeof focusModeOn !== 'undefined' && focusModeOn)) return true;
   if (getActiveTimerOwnerSnapshot()) return true;
   if (!localStorage.getItem('ta3-onboarded') || document.getElementById('ob-overlay')?.classList.contains('open')) return true;
   return ['signin-overlay', 'recovery-overlay'].some(id => {
@@ -16822,7 +17492,7 @@ async function handleDeepLink(url) {
     const energy = u.searchParams.get('energy') || null;
     if (!task) return false;
     const action = u.host || u.pathname.replace(/^\/+/, '');
-    if (action === 'start') return running ? switchToTask(task) : _startTimer(task);
+    if (action === 'start') return startOrSwitchTask(task);
     if (action === 'quicklog') return _doQuickSave(task, energy || 'waste');
     return false;
   } catch(e) { showToast('This tracking link could not be applied'); return false; }
@@ -16961,7 +17631,7 @@ function swDeliverPing(dueAt) {
 
 // Schedule a keyed backup; page and worker completion share the same due instant.
 function swSchedulePing() {
-  if (!running || breakActive || timerOwnerDeviceId !== syncedDeviceId) return;
+  if (!running || breakActive || timerOwnerDeviceId !== syncedDeviceId || accountingPendingStop()) return; // a Stop that waits here is a Stop
   const dueAt = timerStartedAt + totalSecs * 1000;
   if (isInQuietHours(dueAt)) return;
   const sessionKey = swPingSessionKey();
@@ -17028,7 +17698,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261225-task121"></script>
+<script src="focus-mode.js?v=20261226-offline-opening"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -17270,6 +17940,14 @@ async function syncPhoneUsage(UsageStats) {
   const sourceKey = `${context.owner}:${context.device}`;
   let job = _phoneUsageCaptureFailures.get(sourceKey), reservation = job?.reservation;
   try {
+    // What this request follows is what was logged here before it. Noted before the send below, which can also apply an automatic
+    // refresh: that would stand in front of the change, and the request would no longer name it (review round 3, 120-10).
+    const follows = phoneUsageDependency(coordinator, context.owner);
+    // TASK-120 (120-10): "full" is what the last try to send found. Try once more before the usage is left for the next check.
+    if (!job && coordinator.lastDrainFull()) {
+      await coordinator.drain();
+      if (!TimeAckCore.same(accountingIdentity(), context)) return false;
+    }
     const sources = phoneUsageSources(coordinator, context.owner).filter(source => source.device === context.device);
     if (sources.some(source => source.phase === 'conflict')) { renderTimeAckStatus(); return false; }
     reservation ||= job ? sources.find(source => source.eventKey === job.options.eventKey)
@@ -17293,7 +17971,9 @@ async function syncPhoneUsage(UsageStats) {
           ownedContinuation: !!cursor,
           legacyWatermark: localStorage.getItem(PHONE_USAGE_KEY) } } };
       const options = { eventKey: `native:${context.device}:${startTime}:${endTime}`, at: endTime,
-        dependsOn: phoneUsageDependency(coordinator, context.owner) };
+        dependsOn: accountingCommandDependency(coordinator, context.owner) || follows };
+      // TASK-120: this request carries every server entry. Without room for it the phone keeps the usage and it is read later.
+      if (!accountingHasRoom(JSON.stringify(input).length + ACCOUNTING_COMMAND_ROOM)) return false;
       job = { input, options }; _phoneUsageCaptureFailures.set(sourceKey, job);
       reservation = coordinator.reserveSource(input, options);
     }
@@ -17349,11 +18029,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261225-task121"></script>
+<script defer src="daily-command-center.js?v=20261226-offline-opening"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261225-task121"></script>
+<script defer src="household-my-day-model.js?v=20261226-offline-opening"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261225-task121"></script>
+<script defer src="household-my-day.js?v=20261226-offline-opening"></script>
 </body>
 </html>

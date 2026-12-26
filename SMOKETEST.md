@@ -175,6 +175,21 @@ Only with TASK-127 in the same build.
 - [ ] Airplane mode, then Done → it says it is kept; back online → "Session finished" on both devices
 - [ ] Microphone at a box (real phone) → the words land in that box and nothing is logged
 
+## 12d. A full device (TASK-120, test profile only)
+
+- [ ] In a test account, fill local storage from the console until 30,000 characters are free, then Start and Stop → "Storage on this device is full" with the number of changes
+- [ ] After that Stop: My Day no longer says that a session runs; Start another task, Stop it, mark the first one done → each works, also after a reload
+- [ ] Close the page while a session runs on that device, open it again → "Timer was running" closes with either answer, and Stop works after it
+- [ ] While a session runs on that full device, press Break, Switch and Focus, and edit an entry → each says why it can't be saved, nothing starts, the edit stays open; Stop and Start still work
+- [ ] Begin Away, fill the storage, press "Back to work" → the card is gone at once, also after a reload; pressing it again on another open tab says it has already ended; Start another task and Stop it. The same with a break (the work goes on) and Focus, and once with the network off instead
+- [ ] Reload → the message and the number are the same; Show lists the sessions; a small phone and large text cut nothing off
+- [ ] Remove the filler, Check now → the message goes, and each session is in the timeline once with its own times
+
+## 12e. Offline while a session runs (TASK-127)
+
+- [ ] Start a session online, network off, wait until the 30-minute check-in is due → one sound, not every second; Stop → the card goes at once; Start and Stop another task; network on → both are in the timeline with the times of the presses
+- [ ] Start a session online, close the app, network off, open it after more than 2 minutes → "Timer was running" closes with either answer; after "accidental" Stop works; network on → one entry, nothing asks for "Check now"
+
 ---
 
 ## 13. Console — Final Check

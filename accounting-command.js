@@ -107,6 +107,29 @@
   const isQuotaError = error => !!error && (error.name === 'QuotaExceededError' || error.name === 'NS_ERROR_DOM_QUOTA_REACHED'
     || error.code === 22 || error.code === 1014 || /quota/i.test(String(error.message || '')));
 
+  // ── Room for presses (TASK-120, DECISIONS #79) ──────────────────────────────────────────────────────────────────
+  // A browser gives one site 5 Mi characters of local storage. The accounting record may not use the last KEEP_FREE of
+  // them: a write that would is refused as "storage full" (nothing changes, the command waits and is retried). A press is
+  // captured in its own small slot and may use that room, so it is on this device even when nothing more can be sent.
+  //   ROOM_SLOT  this device's kept room as a number. Written once the device comes near the line. A device that was past the
+  //              line already (written by an earlier version) keeps half of what it has left, at least MIN_KEEP, so what
+  //              worked yesterday does not stop today.
+  const ROOM_SLOT = 'ta3-accounting-room-v1';
+  const ROOM = Object.freeze({ limit: 5 * 1024 * 1024, keep: 200_000, minKeep: 60_000, low: 600_000, finish: 30_000 });
+  /** Characters stored for this site: `used` without the captured presses of any account, `presses` = those. */
+  function storageUse(storage) {
+    let used = 0, presses = 0;
+    for (let i = 0, n = storage.length; i < n; i++) {
+      const slot = storage.key(i);
+      if (slot == null) continue;
+      let size = slot.length;
+      // Counting must never be the reason that a write fails: a key that cannot be read counts by its name.
+      try { size += storage.getItem(slot)?.length || 0; } catch { /* its owner reports it */ }
+      if (slot.startsWith(`${INTAKE}:`)) presses += size; else used += size;
+    }
+    return { used, presses };
+  }
+
   // TASK-065 (M2) options, all optional (absent = the previous behaviour exactly):
   //   classify(op, raw, ctx)  -> TimerCommand verdict | null  (send-time classification of a stale command)
   //   domain(op)              -> paths an op writes or guards (disjoint dependents of a held op may proceed)
@@ -123,8 +146,12 @@
   //   spanOf(op, observedAt)  -> the [start, end] a command observed or would log, or null (kept as evidence)
   //   recover(op, raw, ctx)   -> TASK-066: a superseded/held verdict for a stale command classify() could NOT classify
   //                              (null = keep the conflict; the MF6 fallback stays available for it)
+  //   room                    -> TASK-120: { limit, keep, minKeep, low, finish } in characters (AccountingCommand.ROOM)
+  //   lightInput(op, others)  -> TASK-120: the input of a first download without its copy of the server's entries, or null when
+  //                              it must stay complete (the device had local time of its own; `others` = every other record)
+  //   release(owner)          -> TASK-120: true if the page freed derived local copies (the spare entry cache) for the record
   function createCoordinator({ storage, lock, transport, identity, randomId, same, prepare, project, reconcile, apply, validateLocal = () => {}, validateProjection = () => {}, compaction = {},
-    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null, spanOf = null, recover = null }) {
+    classify = null, domain = null, retain = null, settleProjection = null, uncovered = null, audit = null, cancellable = null, spanOf = null, recover = null, room = null, release = null, lightInput = null }) {
     // Storage fix F2: intake slots that could not be imported because local storage is full. Kept untouched.
     const stuck = new Map();
     const drains = new Map();
@@ -204,8 +231,49 @@
       }
       return Object.values(state.droppedEventKeys || {}).every(digest => typeof digest === 'string' && /^[0-9a-f]{64}$/.test(digest));
     }
-    function save(state) {
+    // The room this device keeps free (see ROOM_SLOT), or null while that is not decided.
+    function keptRoom() {
+      let raw = null;
+      try { raw = readStored(ROOM_SLOT); } catch { /* one unreadable key never stops accounting: not decided */ }
+      const value = /^\d{1,9}$/.test(raw || '') ? Number(raw) : null;
+      return value != null && value <= room.keep && value >= room.minKeep ? value : null;
+    }
+    // Free characters beside the record as it is stored now. Captured presses do not count: they live in the kept room.
+    const freeNow = () => room.limit - storageUse(storage).used;
+    function setKeptRoom(value) {
+      // Only a preference: without it (storage is truly full) the strict line applies until it can be written.
+      try { if (value == null) storage.removeItem(ROOM_SLOT); else storage.setItem(ROOM_SLOT, String(value)); } catch {}
+    }
+    // `finish`: the write completes something already sent to the server (or shrinks/settles one), so it may use a small part
+    // of the kept room instead of leaving a landed command looking unsent.
+    function guardRoom(slot, raw, finish) {
+      if (!room) return;
+      const stored = readStored(slot)?.length ?? null;
+      if (stored != null && raw.length <= stored) return; // never refuse a write that takes no more room
+      const free = freeNow(), kept = keptRoom();
+      if (free >= room.low) { if (kept != null) setKeptRoom(null); }
+      else if (kept == null && free >= room.keep) setKeptRoom(room.keep);
+      const keep = kept ?? room.keep;
+      if (free - raw.length + (stored ?? -slot.length) >= keep - (finish ? Math.min(room.finish, keep / 2) : 0)) return;
+      const error = Error('Accounting keeps the last room for presses');
+      error.name = 'QuotaExceededError'; error.accountingRoom = true;
+      throw error;
+    }
+    // Everything that could be freed was freed and the record still does not fit. A device that is past the line without this
+    // version having decided a line for it was past it before: it keeps half of what is left and goes on.
+    function settleKeptRoom() {
+      if (!room || keptRoom() != null) return false;
+      const free = freeNow();
+      if (free >= room.keep) return false;
+      const keep = Math.min(room.keep, Math.max(room.minKeep, Math.floor(free / 2)));
+      setKeptRoom(keep);
+      return keptRoom() === keep && free > keep;
+    }
+    /** Characters the record may still grow by; null = no line. */
+    function recordRoom() { return room ? freeNow() - (keptRoom() ?? room.keep) : null; }
+    function save(state, finish = false) {
       const raw = JSON.stringify(state);
+      guardRoom(key(state.owner), raw, finish);
       storage.setItem(key(state.owner), raw);
       if (readStored(key(state.owner)) !== raw) throw Error('Accounting envelope readback failed');
     }
@@ -348,8 +416,16 @@
     }
     function importCaptures(state) {
       pruneStuck();
+      let left = recordRoom();
       for (const item of captures(state.owner)) {
-        try { importOne(state, item); stuck.delete(item.slot); }
+        // Many presses can wait on a full device: one that cannot fit is not tried (each try rewrites the whole record).
+        if (left != null && item.captured.phase === 'captured' && readStored(item.slot).length > left
+          && ![...state.queue, ...state.history].some(op => op.id === item.captured.id || item.captured.eventKey && op.eventKey === item.captured.eventKey)
+          && !Object.hasOwn(state.droppedIds || {}, item.captured.id) && !Object.hasOwn(state.droppedEventKeys || {}, item.captured.eventKey || '')) {
+          stuck.set(item.slot, { id: item.captured.id, name: item.captured.input?.name || null, chars: readStored(item.slot).length });
+          continue;
+        }
+        try { importOne(state, item); stuck.delete(item.slot); left = recordRoom(); }
         catch (error) {
           if (!isQuotaError(error)) throw error;
           // save() failed, so nothing reached storage: reload the durable envelope and leave this slot as it is.
@@ -371,7 +447,14 @@
           // Storage wall: a Start that could not enter the full envelope is still held in intake. The envelope must
           // never reference an op it does not hold (load() rejects it permanently), so the observation stays in intake
           // until its Start is imported. Readers already merge intake observations (ordinaryProvisionalState).
-          if (![...state.queue, ...state.history].includes(source)) return;
+          if (![...state.queue, ...state.history].includes(source)) {
+            // TASK-120: only the newest of them counts (exactly the maximum kept below), and one arrives every 15 seconds:
+            // an older one is removed once a newer one is read back, so they never use up the room kept for presses.
+            if (captures(state.owner).some(other => other.slot !== slot && other.captured.phase === 'provisional-observation'
+              && other.captured.input.sourceId === source.id && other.captured.device === captured.device
+              && (other.captured.at > captured.at || other.captured.at === captured.at && other.slot > slot))) storage.removeItem(slot);
+            return;
+          }
           state.provisionalObserved ||= {};
           state.provisionalObserved[source.id] = Math.max(state.provisionalObserved[source.id] || source.at, captured.at);
           save(state); storage.removeItem(slot); return;
@@ -441,7 +524,8 @@
       }
     }
     function update(state, operation, fields) {
-      Object.assign(operation, fields); save(state); return operation;
+      // Planning and sending a command need full room; whatever records an outcome may finish (see guardRoom).
+      Object.assign(operation, fields); save(state, !['sealed', 'pending'].includes(fields.phase)); return operation;
     }
     function retained(operation) {
       return { status: operation.phase, id: operation.id, reason: operation.reason || null, retained: true };
@@ -958,7 +1042,7 @@
       if (compaction.stripFirstHydrate === true && strippableHydrate(next, operation, receipt)) record.input = compactedHydrateInput(operation);
       next.history.push(record);
       if (compaction.historyCut?.enabled === true) cutHistory(next);
-      save(next); Object.assign(state, next);
+      save(next, operation.attempts > 0 || operation.phase === 'accepted' || details.phase === 'fenced-reconciled'); Object.assign(state, next);
       if (attached(context)) apply(clone(projection), clone(committed));
       return generation;
     }
@@ -1228,9 +1312,70 @@
         return dropped;
       } catch { return 0; }
     }
+    // TASK-120: a first download written by an earlier version carries a second copy of every server entry (some 1.7 million
+    // characters at 4,000 entries): waiting in its own slot or in the queue, or already applied, in the history. For a device
+    // that had no local time of its own that copy is only what the server sent. It is given back here, when the record is
+    // full, and only after the complete original was read back byte for byte from the archive. Waiting: the same command
+    // without the copy, which every version can apply. Applied: the digest form of storage-growth A1.
+    async function lightenFirstDownload(context) {
+      if (typeof lightInput !== 'function') return false;
+      const owner = context.owner;
+      let freed = false;
+      try {
+        // Reading the record takes long and this runs for every press on a full device: it is read once for all that is looked at
+        // (`all`), and again only after a copy was archived, before it replaces anything.
+        const first = op => op.input.name === 'hydrate-accounting' && !op.input.compacted && !op.proposal && !op.hold;
+        const records = (state = load(owner)) => [...state.queue, ...state.sources || [], ...state.history,
+          ...captures(owner).map(item => item.captured), ...[...failed.values()].map(item => item.record).filter(item => item.owner === owner)];
+        const light = (op, all) => lightInput(clone(op), all.filter(item => item.id !== op.id));
+        const alone = (id, all) => all.filter(item => item.id === id).length === 1;
+        const slots = captures(owner).filter(({ captured }) => captured.phase === 'captured' && first(captured));
+        let all = slots.length ? records() : null;
+        for (const { slot, captured } of slots) {
+          const input = alone(captured.id, all) ? light(captured, all) : null;
+          if (!input) continue;
+          const raw = readStored(slot);
+          if (!await archived(owner, captured, 'original') || !attached(context) || readStored(slot) !== raw || !alone(captured.id, all = records())) continue;
+          storage.setItem(slot, JSON.stringify({ ...captured, input }));
+          freed = true; all = records();
+        }
+        const raw = readStored(key(owner));
+        const found = load(owner);
+        all = records(found);
+        for (const op of [...found.queue, ...found.history].filter(first)) {
+          const waiting = found.queue.includes(op);
+          // A leftover intake slot of the same command is compared with this record when it is replayed: leave both alone.
+          if (!alone(op.id, all) || !waiting && (op.phase !== 'local-applied' || dependedOn(found, op.id))) continue;
+          const input = light(op, all);
+          if (!input) continue;
+          if (!await archived(owner, op, 'original') || !attached(context) || readStored(key(owner)) !== raw || !alone(op.id, records())) break;
+          const next = load(owner), record = [...next.queue, ...next.history].find(item => item.id === op.id);
+          record.input = waiting ? input : compactedHydrateInput(op);
+          save(next); freed = true;
+          break; // one device has one first download
+        }
+      } catch { /* the complete record stays as it is */ }
+      return freed;
+    }
+    // What can be freed for the record, cheapest first; each step is tried once and the drain is retried if it freed room.
+    const relief = [
+      (owner, context) => lightenFirstDownload(context),
+      owner => { try { return typeof release === 'function' && release(owner) === true; } catch { return false; } },
+      owner => relieveHistory(owner) > 0,
+      () => settleKeptRoom()
+    ];
+    // The last drain on this page that ended full: { owner, generation }. A first download too large for this device leaves a
+    // small record with room in it, so only the drain itself knows (TASK-120 round 2). It is over once a drain finds nothing
+    // left to do, or anything was applied since, in any tab; a drain without a connection says nothing about the room.
+    let lastFull = null;
+    // Only a note about the last try: a record that cannot be read here must not hide why that try ended (null = unreadable).
+    const generationOf = owner => { try { return load(owner).generation; } catch { return null; } };
+    function lastDrainFull(owner = identity()?.owner) {
+      return !!owner && lastFull?.owner === owner && generationOf(owner) === lastFull.generation;
+    }
     function drainOnce(context) {
       return lock(context.owner, async () => {
-        let relieved = false;
+        const steps = [...relief];
         for (;;) {
           let result;
           try { result = await drainLocked(context); }
@@ -1239,9 +1384,27 @@
             result = { status: 'storage-full', reason: 'local-storage-full', retained: true, stuck: pruneStuck() };
           }
           const full = result.status === 'storage-full' || result.status === 'capture-unconfirmed' && result.quota === true;
-          if (!full || relieved || !attached(context) || !relieveHistory(context.owner)) return result;
-          relieved = true;
+          if (full) lastFull = { owner: context.owner, generation: generationOf(context.owner) };
+          else if (result.status === 'drained' && lastFull?.owner === context.owner) lastFull = null;
+          if (!full) return result;
+          let freed = false;
+          while (!freed && steps.length && attached(context)) freed = await steps.shift()(context.owner, context);
+          if (!freed) return result;
         }
+      });
+    }
+    /** TASK-120 round 2: true when the record can grow by `chars`, after freeing what a drain would free. Keeps and sends nothing,
+     *  so a change can be refused before it is kept: once kept it waits, and nothing pressed after it could be taken. */
+    function makeRoom(chars) {
+      const context = clone(identity());
+      if (!room || !context) return Promise.resolve(true);
+      return lock(context.owner, async () => {
+        for (const step of relief) {
+          if (recordRoom() >= chars) return true;
+          if (!attached(context)) return false;
+          await step(context.owner, context);
+        }
+        return recordRoom() >= chars;
       });
     }
     function drainLocked(context) {
@@ -1467,7 +1630,7 @@
           state.effectReceipts ||= {};
           state.effectReceipts[effect.id] = { v: 1, operationId: effect.operationId, outcome: clone(result ?? true) };
           state.effects = state.effects.filter(item => item.id !== effect.id);
-          save(state);
+          save(state, true);
         }
         return { status: 'effects-delivered', retained: false };
       });
@@ -1509,9 +1672,13 @@
       submit, drain, cancel, archiveSupersededStart, resolveHeld, runEffects, restore, snapshot, waitingSnapshot, observeProvisional, captures: owner => clone(captures(owner)),
       // undefined = not classified in this page yet; null = M2 could not classify it; else the last outcome.
       verdictOf: id => verdicts.has(id) ? verdicts.get(id) : undefined,
-      stuckCaptures: () => pruneStuck().map(clone) };
+      stuckCaptures: () => pruneStuck().map(clone),
+      /** TASK-120: characters the record may still grow by before its next command waits (null = no line). */
+      recordRoom, makeRoom,
+      /** TASK-120: the last drain of this account on this page ended because the device is full, and nothing was applied since. */
+      lastDrainFull };
   }
-  root.AccountingCommand = { VERSION, PROTOCOL, BASE, INTAKE, DIGEST_V, clone, pathValue, pathAllowed, createCoordinator,
+  root.AccountingCommand = { VERSION, PROTOCOL, BASE, INTAKE, ROOM, ROOM_SLOT, storageUse, DIGEST_V, clone, pathValue, pathAllowed, createCoordinator,
     ANCESTOR_DIGEST, isAncestorDigest, resolveDropped, ancestorSame: (a, b) => ancestorSameWith(root.TimeAckCore.same, a, b),
     sha256Hex, inputDigest, unknownDigest, sameInput: (a, b) => sameInputWith(root.TimeAckCore.same, a, b), isQuotaError };
 })(globalThis);

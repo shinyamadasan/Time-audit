@@ -73,13 +73,14 @@ function harness() {
     COMMON_LOG_OPTIONS: [], getViewingDateKey: () => '2026-10-24',
     learnWastePattern: noop, resetRetroBar: noop, checkBudget: noop, showToast: noop,
     breakStateOwnerRoom: () => context.roomCode, timerStateOwnerRoom: () => context.roomCode,
-    breakStateOwnedByCurrentAccount: () => true, clearInterval: noop, setInterval: () => 1,
+    breakStateOwnedByCurrentAccount: () => true, clearInterval: noop, setInterval: () => 1, clearTimeout: noop, _settingsRetry: null, _templatesKnown: null, _templatesKnownBy: {}, templateSyncStamp: () => 0,
     updateRing: noop, doPing: noop, syncTimerState: noop, syncBreakState: noop,
     breakTicker: null, ticker: null, currentTask: 'Synthetic task', lastTaskForRepeat: '',
     releaseBreakStateOwnership: noop, playAlert: noop, syncedDeviceId: 'fixture-device',
   });
   context.window = context;
   context.accountingPendingStop = () => false;
+  context.shownTimer = () => ({ waits: false, pause: context.breakActive, away: context.awayActive, running: context.running }); // nothing waits here
   context.timeAckBlocks = () => false;
   context._startHeartbeat = noop;
   context.cloneUndoValue = clone;
@@ -105,7 +106,8 @@ function harness() {
   const end = storage.indexOf('// ── Goal helpers', begin);
   assert.ok(begin >= 0 && end > begin);
   vm.runInContext(storage.slice(begin, end), context);
-  for (const name of ['accountLocalKey', 'setAccountLocal', 'removeAccountLocal', 'bindAccountLocalState', 'persist', 'resolveEntrySync', 'syncEntries']) {
+  vm.runInContext(storage.slice(storage.indexOf('const NAMED_SETTINGS ='), storage.indexOf('// Differences in these alone')).replace('const ', 'var '), context); // TASK-123
+  for (const name of ['settingsFromWire', 'accountLocalKey', 'setAccountLocal', 'removeAccountLocal', 'bindAccountLocalState', 'spareEntryCacheFits', 'persist', 'resolveEntrySync', 'syncEntries']) {
     vm.runInContext(fn(storage, name), context);
   }
   // TASK-066 rework: endBreak runs the real shared clock guard against the fixture's frame.

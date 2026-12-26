@@ -2216,6 +2216,109 @@ Number 71 belongs to TASK-102.
 - Copying old records to the right name: a second device on the old version would write the old one again, and red-zone data would be rewritten.
 - Looking under both names only around New Year: more special cases, and last year's records would stay split.
 
+## 79. A full device keeps its last room for presses, and the first download is stored once (TASK-120, December 25, 2026)
+
+**Context.** Chromium gives the app 5,242,880 characters of local storage. The accounting record could fill all of it. A Start or Stop then existed only in the open page, and a reload lost it. A new device stored every entry a third time (its first download, kept as evidence) and showed nothing above about 4,200 short entries.
+
+**Decision 1: the record may not use the last 200,000 characters.**
+- A record write that grows and would leave less counts as "storage full": nothing changes, the change waits, and it is tried again. Presses have their own small slots and may use that room. They do not count against it, so they never move the line.
+- A write that does not grow is never refused. A write that finishes a change the server already has may use up to 30,000 of the room, because planning and sending needed full room before.
+- **A device already past the line when it updates** keeps half of what is left, at least 60,000. What it could send yesterday it can send today. The line is stored in `ta3-accounting-room-v1` while less than 600,000 are free, and decided anew after that. Below 60,000 it only keeps presses. A stored line that cannot be read, or is below 60,000, counts as not decided.
+- Before anything waits, the record is made smaller, one step at a time: the copy of the first download, the spare entry cache (`releaseSpareEntryCache`, only when the confirmed log is proven to hold it), the verified history cut of Decision 47.
+- The app's own background work (check-in ping, live PC time, scheduled blocks, phone usage) stands back while the record has no room. Waiting, it would make the app refuse the person's Stop. Nothing is lost: the running session keeps its start. Offline the check-in ping stands back too (#84). Phone usage first tries to send once, because "full" may be over by then.
+- Heartbeats of a waiting Start are reduced to the newest, so a long session cannot use up the room.
+
+**Decision 2: a device with no older local time stores the first download once.**
+- The rule: every source cache was empty, the frame held no entry or redemption, and no record of an older version's caches is kept beside it. Then the first download is captured without its copy of the server's entries. Otherwise the full form stays as evidence, byte for byte (Decision 44).
+- **A device an earlier version filled or left stuck** gives that copy back when its record is full: waiting in its slot, waiting in the queue, or applied. The complete original is first written to the on-device archive and read back byte for byte. If that fails, nothing changes.
+- **The two existing switches stay off.** `ref-first-hydrate` keeps only a fingerprint of the server's entries. If another device writes one between the download and its use, the fingerprint no longer matches and the first load is refused for good. `strip-first-hydrate` drops the copy without an archive, and also on devices with older local time. The rule above gives the same room without either.
+
+**Decision 3: one lasting message** in the status dock, made from what is stored, so a reload does not hide it. A new device whose first download does not fit has a small record that looks as if it had room; there the last try to send decides (`lastDrainFull`). It counts what the person did; an automatic refresh that waits beside it is held just the same but not counted. The list of waiting changes opens on request. One early notice below 600,000 free characters, "almost full, still saved and sent", only while there is room to send. At the line, while nothing waits yet, it says instead that new time is saved but not sent until there is room. OK puts each of the two away for a week. The spare entry cache counts as free there, because the app removes it by itself. "Keep server version" is not offered for a change that only waits for room.
+
+**Decision 4 (round 2, Tech Lead decision): on a full device a new action that would block later presses is refused before it is kept.** The app takes a Start or Stop behind a waiting Start or Stop, and since round 4 behind a waiting end or log by hand (decision 5), but behind anything else that waits it takes nothing. On a full device that wait has no end, so one Break cost every later session. Now such an action first frees what a send would free (`makeRoom`). If there is still no room, nothing is kept or changed, and the app says so: "Storage is full, so a break can't be saved. Your session is still running. Start and Stop still work." The rule: refuse only what the person can simply do again later. Never refuse what ends or records time already spent.
+
+| Action | Before round 2 | Now |
+|---|---|---|
+| Start, Stop (also "Resume" and "Stop" after a crash, for a session that itself still waits) | kept; later Start and Stop go on | the same |
+| Break, Away chosen by hand | kept, then blocks all | **refused**; the session runs on. Near the line too: it begins only when there is room for its end as well (round 4) |
+| Switch, Start on another task while one runs | kept, then blocks all | **refused**; the session runs on |
+| Focus: start, or from a running session | kept, then blocks all | **refused**; the Focus screen does not open. From a running session, Away or a break it takes three changes (that one's end, Focus, and the end of Focus), so the room of all three is asked before the first; from nothing, of two (round 4) |
+| 25-minute sprint in a running session | kept, then blocks all | **refused**; the interval goes back |
+| Take over a session or Focus from another device | kept, then blocks all | **refused**; it runs on there. Focus is taken over only with room for its end too |
+| Undo | kept, then blocks all | **refused**; the Undo button stays |
+| Edit an entry, "update the others too" | kept, then blocks all | **refused**; the form stays open with the text. When the edit fits and the others do not, the edit is saved and the words say so |
+| Delete, clear a day or all, rename an activity, repair entries | kept, then blocks all | **refused** |
+| End of Away, a Break or Focus work; leave Focus; end a Focus break | kept, then blocks all | kept: it ends time already spent. Since round 4 it counts at once, and later Start and Stop go on |
+| Switch pressed during Away or a Break | kept, then blocks all | kept, for it ends that Away or Break too; later Start and Stop go on (round 4) |
+| Focus or Away pressed during Away or a Break | kept, then blocks all | **refused** without room for the new one's end (round 4). The Away or Break can be ended by itself |
+| Stop pressed for a session on another device; Stop of a Break without logging | kept, then blocks all | kept: it ends a session; later Start and Stop go on (round 4) |
+| Log by hand: check-in answer, full form, past block, quick log, same as last, sleep, scheduled block | kept, then blocks all | kept: it records time already spent; Start, Stop and the ends go on behind it (round 4) |
+| "Log this time" on a change kept for review | kept, then blocks all | the same: it records time already spent |
+| "Timer was running", answer "I closed it", for a session the server has (also offline) | kept, then blocks all; the question stayed open | kept as an ordinary Stop at the time of closing, so Start and Stop go on; the question closes at once |
+| The same question, answer "accidental" (also offline) | kept, then blocks all; the question stayed open | **nothing is kept**, because it records no time; the question closes and the session runs on |
+| A finished learning step | kept, then blocks all | the same: it records time already spent |
+| Check-in ping, automatic log, live PC time, scheduled blocks, phone usage | stands back, found again later | the same |
+
+**Decision 5 (round 4, review 120-11): an end that waits counts at once.** Decision 4 let an end be kept and then block everything. The card went on with "Away" for days, a second press got "Away is still on", and the next task could not be started.
+- *A begin needs room for its end.* The app asks for 32,000 characters for Away, a break and Focus, and 48,000 for Focus out of something that runs. That alone is not enough: other data can fill the device in the middle, the released version may have begun it, and offline the end always waits.
+- *So the app works out what a waiting end leaves.* `accountingWaitingBefore()` goes through what waits, oldest first, with the same functions that later write it to the server, and gives the state after it: nothing runs, or the work that a break interrupted. Screens and guards ask `shownTimer()`, as for a waiting Stop. The next Start or Stop names the end as what it follows and is sent after it.
+- It does so only for this device's own ends and logs by hand. The list is `WAITING_ENDS` and `WAITING_LOGS`; a new kind of end belongs there. A waiting begin (Away, a break or Focus begun offline), an edit, an undo or a delete still blocks, as before.
+- *What the person reads:* "Away has ended. That is saved on this device and is sent when there is room" (or "when you are online again"). A second press: "has already ended", and nothing is kept a second time.
+- *Focus and its own phases.* On a full device or offline the end of a work round and of its break wait too. Leave then ends the round that runs, behind those, with its own time. After a reload the session goes on in the round it was in.
+- *An end only the open page holds* (not even its own characters fit) is lost if the page closes, so that state stays on, as with a Stop. Card and message say "is not saved yet, keep this page open".
+- *When the server says something else.* If another device ended the same Away or break, what was pressed here is kept for review with "Log this time". For Away this is new: the stale end used to block for good, also in the released version.
+- *Rejected:* refusing the end (that loses time already spent), and showing the end but still blocking the next Start (the 30 minutes of the review would still be missing).
+
+**Decision 6 (round 5, review 120-13): a change that is not decided yet never makes the page unreadable.** The page works out what waiting presses leave (`ordinaryProvisionalState`). It followed a press back to the one before it and looked for that one only among those still in line and those already sent. When another device had ended the same session first, the first Stop here was neither: it had just been put aside for review, with the next Start and Stop still behind it. The page then counted the whole record as unreadable. Nothing was sent or taken any more, and "Check now", a reload or free storage did not help.
+- *Now:* such a press is also looked for in the queue and in the slots. If it is there, what follows it is "not decided": the screen asks, nothing is guessed, and sending goes on and puts the later ones aside too, with their own times and "Log this time". Only a press that is nowhere on the device still counts as unreadable.
+- A phone that is already locked is free as soon as it opens this version. Nothing it holds was damaged.
+- *Every path has the same cause and the same cure:* Stop, Away (also ended by a new task), a break, a check-in, a log by hand, a session resumed after a crash. Tested on a full device and offline, pressed before and after the other device's end. Focus never locked (see limit 12).
+- *"Keep server version" is not offered for an end or a log by hand that can still be sent.* It is meant for a press the server contradicts. Pressed on one that was simply waiting, it had nothing to compare with: the press was neither sent nor given up, and everything behind it stood still. Nothing is lost by leaving it out: the end is sent by itself.
+
+**What the screens go by (review round 2).** A Stop can wait for days on a full device, and all that time the confirmed session still runs. `shownTimer()` answers what the person did: what a waiting Start or Stop leaves, else the confirmed session. Every screen and every guard for a new Start asks it (My Day card and rows, Start on another task, chips, Mark done, links, the big button, routines, learning). Three things still go by the confirmed `running`: writing a change, taking over a server state, and the gaps of untracked time, which would otherwise offer the waiting session's time to be logged again. A Stop that only the open page holds is different: closing the page loses it, so the session still counts as running and keeps its Stop (#80), and the card says "Stop not saved yet". If the server says something else (a conflict), the confirmed session counts until the person decides.
+
+**The words.** "Start and Stop still work" is said only while one Start and one Stop still fit (8,400 characters). "Nothing was changed" is not said when an earlier step of the same press did change something.
+
+One that needs more than the 16,000 characters of a normal change (very many entries at once) is measured by its own size: about 1.5 times that, measured with 10, 100 and 400 entries. So a very large delete is refused also where a small one still fits. Before, it existed only in the page and blocked everything.
+
+**With the skipped readings of #80 (TASK-115).** The two do not hide anything from each other.
+- A command still waits in the same three places: held by the page, an intake slot, the queue of the record. This decision adds none. A refused action is in none of them, because it was never kept. So `waitingSnapshot()` needs no new place.
+- #80 remembers one thing: this exact text was read, validated and had an empty queue. Everything here that changes the record (`lighten`, the history cut, a send) writes another text, and a waiting command is in the queue or in a slot at every moment of it. So the next question reads again, in every tab.
+- "The record is read once per look" (`lightenFirstDownload`) never uses that memory. It reads the record itself, and again after every step that waited for something, before it replaces anything.
+- `lastDrainFull` compares the record's generation, not a remembered answer.
+- Tests: `accounting-room.test.js` ("with TASK-115") asks both tabs after every storage write on a full device; `accounting-idle-read.test.js` lets another tab write between the two reads of one question.
+
+**Why 200,000, and why not less (asked in review round 2).** The room is for presses that wait, and it is the only thing between a full device and lost time.
+- One waiting session takes 7,400 to 7,900 characters. Measured from the line: 26 sessions at 230,000, 15 at 120,000, 7 at 60,000 (review round 3; the 11 written here before was wrong). Seven sessions are one or two days of work.
+- A smaller line gives little. On a long-used device, where old evidence is trimmed, a sent session costs 830 to 1,290 characters, so 140,000 less reserve is 110 to 170 more sent sessions, once. After that the same device has room for 7 waiting sessions instead of 26.
+- Sending into the room is not safe as it is. Where nothing can be trimmed yet (fewer than about 50 finished changes, or no IndexedDB) a sent session costs 8,700 to 25,500 characters, more than the 7,900 it frees. A send may also bring in entries of other devices, edits and refreshes, which free nothing.
+- So the line stays. A safe version would let only a waiting Start or Stop be sent into the room, only where the trimmed record is proven to end smaller than before, and hold back refreshes in the same queue. That is a task of its own. TASK-055 step B2 removes the cause.
+- The cost: the device stops sending about 240 short or 155 long entries earlier than the previous version. One already past its line sends nothing more, though the previous version still would for a while. Nothing is lost; it is not on the other devices.
+
+**What the previous version sees.** The record's format is unchanged. The light first download is an ordinary one, and the digest form is known since storage-growth A1. It ignores the new small keys (`ta3-accounting-room-v1`, `ta3-room-notice`, `ta3-room-notice-full`). It does not keep the room, so the old loss is possible again there, also in an old tab beside a new one.
+
+**Known limits.**
+1. This does not raise the limit of a device in use (TASK-055 step B2 does).
+2. Start and Stop go on only as long as the kept room lasts. A press takes 2,800 to 4,200 characters. Measured: 230,000 free holds 26 sessions, 120,000 free 15, and 60,000 free (the smallest line) 7. After that a press exists only in the open page, as before this task, and a reload loses it. Nothing in the app makes room then, because a delete needs room too. The message says that the page must stay open.
+3. After a change that waited before the device became full and is no end and no log by hand (an edit, an undo, a begin), after "Log this time", and while a press exists only in the page, the app takes no new change until there is room, not even Stop. That is the rule for offline use too. The message says so, and the running session goes on.
+4. At the line, new entries from other devices may not show on this device. The message says so when nothing else waits.
+5. 5,242,880 is Chromium's number. A browser with less behaves as before: its own refusal comes first.
+6. Without a working IndexedDB (some private windows) a stuck device stays stuck, unchanged. One that never answers counts as not working after 5 seconds, until the next try; the account lock is held no longer than that.
+7. A device with less than 60,000 free stops sending at once, where the live version still sent at 40,000. It keeps the presses instead.
+8. The line is not decided anew when an older version used up the room in between: the new version then keeps presses and sends nothing until there is room. The cures work only for the account that is signed in.
+9. A new device that is offline right after a reload does not know yet that its download did not fit; it shows the older text until it has tried once.
+10. The old version's phone-usage requests carry a copy of all entries on Android phones with usage access. That lowers their limit and is not changed here.
+
+11. Away, a break or Focus begun *offline* still waits and blocks as in the released version: the screen shows it only after the server has it. On a full device it is refused instead.
+12. Leaving a Focus session that another device has taken over stays an open conflict for the person to decide (#49, #50). A Start or Stop pressed after it waits behind it. If the other device also *ended* it, "Keep server version" cannot close the question, and this device then takes nothing new. It is not locked: what it holds is readable, with its own times. The live version 6ae42cb does the same. Changing it means changing #49 and #50, so it needs its own task.
+13. The gaps offer no time of a session the server already knows. A session started *and* stopped while everything waits is offered as untracked (review round 3). Logging it is refused, so nothing is doubled. The released version does the same offline.
+14. The desktop companion shows only what is confirmed, so an ended Away stays there until it is sent.
+15. **Never go back to the plain earlier version (review 120-14). Go back only to the build on branch `way-back-task-120`; with TASK-127 (#84) in the release, only to `way-back-task-127`, which contains it.** The versions before this one do not know a press that follows a waiting end. They send the end, stop at the press behind it and then take no new time. The way-back build is the privacy release (e83c715) plus what is needed to read, show and send such data; it takes new presses meanwhile, and going forward again works. Tested with real presses on it, on a full, an offline and an ordinary device. It has no reserve of storage: when a device is really full a press may again exist only in the open page. A device that did run on a plain earlier version gets free with either build. Steps: docs/RELEASE_WAY_BACK_TASK_120.md on that branch.
+16. "Timer was running" takes one answer by a flag and by closing at once. Either alone is enough, so no test turns red when the flag is taken out.
+17. "Keep server version" that was already pressed on a waiting end or log by hand with an earlier version leaves that change undecided: it stays on the device with its own time, readable, but it is not sent and offers no "Log this time", and what was pressed after it waits. No device is known to be in this state. A way out needs its own rule for giving up such a press.
+
+**Rejected.** A dummy "ballast" key that is deleted when room is needed (two tabs can both delete it, and a crash between delete and write leaves none). Counting waiting presses as used room (each press would then move the line). Refusing at once on a device past the line (it would stop what works today).
+
 ## 80. When the accounting record is not parsed again, and one redraw per download (TASK-115, December 25, 2026)
 
 (#79 is taken by TASK-120.)
@@ -2240,6 +2343,118 @@ Number 71 belongs to TASK-102.
 - `accounting-command.js` got a new release token. With the old file from a browser cache the page would call a function that is not there, and logging would pause.
 
 **Alternatives rejected.** Remembering the parsed record (a caller could change it, and it is large); a changed-counter in storage (every writer, also an old app version in another tab, would have to keep it); skipping hidden tabs at sign-in (another account's text could stay behind).
+
+## 81. The sharing text is held to the published record, and shows what the server has (TASK-118, December 25, 2026)
+
+(#80 is TASK-115. This one was #80 on its own branch, and is called that in its two reviews.)
+
+**Problem.** Settings said "Only your deep hours today are shared" and "Off shares only my top 3 priorities". Both were false. The text and the data had no connection, so each new shared field made the text more wrong.
+
+**Decision.** Words only; nothing that is sent changes.
+- `PARTNER_SEES` in index.html holds one line for each thing that is sent. `tests/partner-sharing-text.spec.js` reads the record as the partner, through the real rules, and maps every field to a line. A field without a line fails, and so does a line without a field.
+- "Not shared" names only things the test finds missing from the record: with OFF the rest of the task list and the planning numbers; always Brain Dump, reflections and the notes in the time log.
+- **The list shows what the server has, not what the tick says.** After a change it is redrawn when the server has answered. Not known yet: the text says the partner may see more, never less.
+- **An answer has an age (review, round 2).** An answer that says "more is shared" may be kept. An answer that says "less" counts only while it is known to be true now: the card is open, there is a connection, and the server has answered since both began. Otherwise the text is "Checking. ...". This holds for "the full list is off" and for "there is no partner".
+- **Three things are asked, not one:** the own `partnerUid`, the own `/shared`, and the saved tick `rooms/uid_<own>/settings/partnerShareDailyTasks`. "Nothing is shared until then" needs the first to be empty on the server. "Saved" needs the third to equal the tick; if it does not, another device or the assistant's server may send the full list again, and the text says so.
+- **The card listens while it is on the screen** (connection, own `/shared`, saved tick) and asks again after each change, because another device or the server can write the record. It stops when the card leaves the screen (`ResizeObserver`: hidden means no size), at sign-out and at a change of account (both redraw Settings). Back on the screen after the phone slept, it asks again. If the server refuses to let it listen, nothing counts as true now.
+- "Not shared" is followed by one sentence, because an activity name or a title can carry something over: a task with logged time is in the timeline, and a Brain Dump note made into a task is a task.
+- The question to the server is `onDisconnect().cancel()` on the own `/shared` (there is none, so it changes nothing), then `get()`. `get()` alone is wrong here: while a complete record waits to be sent, SDK 10.12.2 answers with the device's own unsent copy. The server answers in order, so after the first answer nothing older is waiting. A publish that starts in between is noticed by `_lastSharedPayloadSignature`, and the question is asked again.
+
+**Known limits.**
+1. With ON, the planning numbers are named also in the short time in which a new device does not know them yet.
+2. If only one side is connected, the text says what the partner can see, although the rules still refuse them.
+3. Internal fields have no line of their own: the task ids (an id made in the app contains the time it was made; an id that starts with `bdp1|` shows that the task came from the Brain Dump) and the format number. The pair record holds the two account ids and the time of the code. A nudge carries the sender's name.
+4. While the card is open, a connection that died without a sign counts as alive until the SDK notices it or a question stays without an answer for 5 seconds.
+   While nothing is asked, this has no upper time.
+5. An activity name no longer stops the choice from being saved (TASK-123). When the server refuses it for another reason, the card says so, the app says "Sync failed" and tries again by itself; the card follows.
+
+**With TASK-123 (privacy release).** The choice of another device can hold over the one pressed here. Then a message says so, and the card shows the list without "Saved": that word is only for the choice that was pressed here (`_partnerSeesChanged: {uid, on}`).
+
+**For TASK-124** (OFF will also stop activities, times and priorities): move those lines in `PARTNER_SEES` from `always` to `list` and change `listInShort` and `notWithoutList`; the test then asks for the matching record.
+
+**Alternatives rejected.**
+- Ask the server every few seconds: traffic without an end, and still late.
+- Show nothing until the answer is there: the card would be empty exactly when the reader is offline.
+- Return the write's promise from `publishSharedAccountability()`: storage.js is the publishing code and stays untouched, and the promise says nothing about a change made before a reload.
+- Make the list from the record on the screen: a new field would appear by its technical name, or not at all.
+- Turn the tick back when the server refuses: the choice is saved on this device and is sent later, so an unticked box would be false.
+
+## 82. Settings merge by one rule in both directions; refused names travel as text; in doubt sharing is OFF (TASK-123, December 25, 2026)
+
+(#79 to #81 are used by, or kept free for, TASK-120, 118 and 115.)
+
+**Context.** `settings.activityColors` and `settings.learnedEnergy` have activity names as keys. Firebase refuses `. # $ / [ ]`, control characters and the empty name, and `update()` then throws before it sends
+anything. One name such as "Email / admin" stopped every settings change of that account, without a word ("Email / Slack" is one of the app's own default presets). Turning sharing OFF could stay unsent, and the throw also skipped
+the partner's update. Such devices drifted apart for weeks: each holds changes, with its own save times, that no other device ever saw.
+
+**Decision.**
+1. **Names.** Entries whose name cannot be a key go into one text, `settings/_otherNames` (JSON: map, name, value). All other names stay ordinary keys. So nothing is encoded, nothing can be encoded twice, no two names can collide,
+   and an older version reads what it can use and ignores the text. Also in the text: `__proto__`, half characters, and names over 128 characters (the path limit is 768 bytes). Names in memory and on the device are unchanged.
+2. **One rule for both directions** (`mergeSettings`). A copy that arrives and a copy that is sent are merged the same way, and every send is a transaction on `rooms/<room>/settings`. The server's newest copy therefore counts at the
+   moment of writing, also for a change made offline. The newest save time wins, as before. Each save has an id of its own (`_savedId`): when the account's time is ahead, two devices that did not hear each other both save at
+   "the newest time known + 1". Equal times with another id mean that this save never arrived. It is sent with a later time, so all devices end with the last sender. Colours of all names are kept, the newest copy's first. Day templates go by their own time, as before.
+3. **Sharing has its own rule: in doubt OFF.** The switch notes its choice (`_partnerShareChoice: {on, at, over}`): `at` in the server's time, `over` the OFFs this device knew at that moment (the last 12). ON holds over an OFF only if it knew
+   that OFF, or is more than a minute later. Every OFF is later than the choice it replaces, and has a time that no OFF known here has: otherwise an ON in between would seem to know it. Two copies from before this version that disagree: OFF. An older version changes the value but not the note, so its OFF counts as
+   made at its save time, or just after the ON in its note, whichever is later; its ON has no time and does not beat an OFF.
+   *The server's time* is this device's clock plus Firebase's `.info/serverTimeOffset`; the last value is kept per device (`ta3-server-time-offset`). A clock can be moved while a device is offline, so that kept value is used in the safe direction only:
+   an ON pressed without a connection gets no time and holds only over the OFFs it knew; an OFF pressed without a connection uses it, and gets the time of its arrival once the server has it. Before the first value is known, an OFF is later than any ON.
+   A choice made here that does not hold is said, with a button to turn sharing off again, and the message waits in the account's storage until it is answered.
+   It goes, from the storage and from the screen, as soon as it is not true any more: the choice changes, here or on another device, or the partner is removed. Without a partner it is not shown.
+   A device that is full and could not keep a choice says so, as a message and in the partner card, but only while the server does not have it.
+4. **A device with ON does not send the list before it has heard the server** (the settings, and everything changed while it was offline). Before, it sent its old choice to the partner at every start.
+5. **A device that was held up shares what only it had, once.** Held up: it has such a name and has not yet shared its settings with this version. Its extra presets, budgets and hidden suggestions are added to the newest copy.
+   Its extra day templates are not, because a deleted block could come back and log time by itself: a message names them, with "Add back" and "Dismiss". They stay in this account's storage
+   (`ta3-settings-notice`) and are named at every start until one of the two is pressed. On equal save times it sends what differs, because the old version moved the server's time
+   together with the templates only. `syncTemplates` no longer does that.
+6. **Never silent.** A throw, a refusal and a lost connection all end in `settingsNotSent`: the message "Sync failed, saved locally", again after 30 s (then 1, 2, ... up to 10 minutes) and at every connection. While a send waits for its turn nothing else
+   repeats it, except a new change made here or a new connection. Once a change gets through, what waited is sent too. Sync now says "sync retry needed". The partner's update does not wait for any of it, nor for this device's own storage.
+7. **What each press sends.** One press must not move another setting back on a device that has not heard the newest copy (offline, or new with a slow first answer).
+   - The form in Settings and the sharing switch send the whole copy with a new save time, as before (limit 2).
+   - The sleep times of the set-up window go alone (`pushSettings(keys)`, kept in `_pressed` until the server has them): on top of the newest copy, unless that one was saved later than the press. Before, they were sent with the old save time, so other devices ignored them.
+   - Presets, budgets and the avatar are kept on the device and sent with its next change of the form, the switch or the sleep times, as before this task. If a newer copy arrives first, that copy holds, as before.
+   - Day templates go alone, with their own time. They no longer move the save time of the device's other settings. They wait for a settings write that is under way: an update of two paths inside `settings` during a transaction there
+     makes Firebase (10.12.2) forget the transaction, and the change then stayed on the device without a word. 
+     Every change made here gets a time later than the version it replaces (`templatesChanged()`), whatever the device's clock says: so a device that heard a list and then changes it always comes after it.
+     An empty list normally never wins, because it can be a missing copy. One whose last block was deleted by hand (`_templatesEmptied`) wins until the server has it, and only against versions this device had or heard (`_templatesKnown`,
+     in memory, for each account). It also holds against a list with the same time: the time is read after the list, so an old list can come with the time of the empty one that replaced it. Any other empty list still takes the blocks.
+     The second copy of the list and its time are two places in the database and are read one after the other. So a list counts only if no other list arrived before its time was read (`_templatesHeard`); the later list then brings its own time. With really equal times
+     the list the server got last holds on all devices.
+     A list it has never seen is kept, whatever its time: a block too many can be deleted again, a lost one is lost.
+
+**The first start after the update, for devices that drifted apart.** In any order: sharing is OFF if any of them says OFF; reminder times, goals and the like come from the device that changed them last; presets, budgets and hidden
+suggestions of all are kept; the newest day templates hold and the others are named. `settings-sync.test.js` runs 400 random histories of 2 to 4 devices; all end equal, stop writing, and never turn an OFF into ON.
+The Plan-by deadline is not in these settings: each change is its own record (`planByDeadlineRevisions`), was never blocked by a name, and is not touched.
+
+**Known limits.**
+1. For the owner: if one device had sharing ON and another one an older OFF from before this version, it is OFF on both after the update, also when ON was the later wish. The old copies do not say which was later. The switch turns it on again.
+   **A device still on the old version (an Android app not yet updated) can turn sharing ON again after an OFF.** It sends its whole copy without looking. If it was offline during the OFF, or has a later save time, the server says ON and the partner gets the
+   full list until a device with this version opens or is open; that one turns it OFF again. New code cannot prevent it, so every device has to be updated. An ON pressed on the old version after an OFF does not hold, and an OFF pressed there can lose to a newer copy.
+2. Of two devices that both changed something in the Settings form, the later save wins as a whole, as before. The form and the sharing switch send the whole copy, so on a device that has not heard the newest settings they can still move
+   other settings back, the time zone included. This is the same as before the task.
+3. If the old version had already replaced a device's settings by older ones from the server, those are gone.
+4. A preset or budget that was removed on one held-up device while another still had it comes back once.
+5. Learned waste names and new colours travel with the next settings change, as before. Removing the last budget does not reach other devices, as before.
+6. An OFF pressed offline on a device whose clock was moved after its last connection can lose to an ON on another device, if by that clock it was made more than a minute before it. Random histories: 29 of 2,010 (clocks off by up to an hour) and
+   38 of 2,010 (up to 2 years) that ended with a press on OFF. Each was said on that device, and none had been accepted by the server
+   (if the app was not closed in the moment between the server's answer and the time of arrival). With an old-version device among them as well, 1 accepted OFF of 2,031 ended ON.
+7. An ON pressed without a connection does not hold if there was an OFF this device did not know, also if that OFF was earlier. This is also said. Pressing ON with a connection sets it; beside an old version with a wrong clock it can take a second press.
+8. With equal save times, a held-up device whose only difference is the time zone neither sends nor takes it. It settles with the next change of any setting.
+9. A new device that hears an ON from an old version beside the note of an OFF takes the ON; a device that knew the OFF does not. It settles, on OFF, when a device that knew the OFF opens.
+10. The only day template, deleted without a connection, comes back if the app is closed before the deletion was sent. This is the same as before the task.
+11. On a full device, an OFF pressed without a connection is lost if the app is closed before it was sent. The device says so when it is pressed. If not even a few bytes are free, Firebase cannot connect again and nothing is sent, as before the task.
+12. A publish to the partner that was sent, but not answered when the connection broke, is sent again by Firebase: after an OFF the partner can have the list for 11 to 65 ms. Older than this task.
+13. The day templates of two devices changed at the same moment, or while one is offline: without a waiting settings write the last sender wins, as before the task; a block added on the other device can then be lost,
+    when it was added before the deletion, or when that device's clock is behind.
+    With a waiting settings write it is the other way round: a deletion is undone when another device changed the list and this device had not heard of it. The deleted block comes back together with the new one ("a block too many can be deleted again").
+    A block deleted and another one added on two devices in the same millisecond, also when both are online: one device can keep the list while the other and the server are empty, until the next change.
+14. A lost OFF is not said to a person who had no partner, started the app again and only then links one. The card and the tick show ON.
+15. Messages use 12 px and do not grow with larger text, like all messages of the app.
+
+**Alternatives rejected.**
+- Encoding every key (`%2F`): an old version would show the encoded names as activities and send them back, and names that contain `%` become ambiguous.
+- Not sending colours at all: they depend on the order in which names were first seen, so every device would show other ones.
+- Newest wins for sharing too: a reminder changed later on a device with the old choice would turn sharing ON again.
+- A save time per setting: safer for limit 2, but a larger change than this bug needs.
 
 ## 83. The app opens from one stored set when the network does not answer (TASK-121, December 25, 2026)
 
@@ -2295,3 +2510,29 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
 
 **Alternatives rejected.** A list of files with checksums inside `sw.js` (a generated step in every release, and every merge conflicts there); storing files as they pass (the July fault); answering from the set first and
 updating behind it (an old version while online); trusting `navigator.onLine` (it is true on networks that never answer).
+
+## 84. Offline, a check-in is only a sound, and Start and Stop follow a check-in or an answer that was kept (TASK-127, December 25, 2026)
+
+(#81 to #83 are used on other branches.)
+
+**Context.** A 30-minute check-in that came due offline was kept as a command that waits for the server. So was an answer to "Timer was running". Start and Stop waited for it: they were refused, and the moment of a Stop was lost (pressed at 31 minutes, logged at 51). The answers "Yes" and then "No" left a command that could never be applied, so the account was blocked online too. TASK-120 (#79) had already made both answers close at once and keep nothing that blocks when the app knows that it is offline.
+
+**Decision.**
+1. **Known to be offline: nothing is kept.** A check-in logs no time, it only moves the block clock. It sounds once when it is due and once per interval after that, and is made as soon as the connection is back. Live PC time stands back in the same way; the running session keeps its start, so the next Stop logs all of it. "Offline" is what the database connection says (`accountingOnline()`), not `navigator.onLine`. Until the connection of this account is known to be up it counts as offline.
+2. **Kept all the same** (the connection went in the middle, a network that never answers, an earlier version): Start and Stop follow it, as they follow a waiting end since #79 decision 5. This device made it, so it knows what it leaves: a check-in moves the block clock, "I closed it" stops the session, "accidental" changes nothing or is a check-in. The list is `WAITING_CHECKS`.
+3. **Both buttons pressed on an earlier version:** the first answer counts, as since #79. "Yes", then "No": the second one is archived with a notice, and nothing follows it. Only when this device's own first answer is proven to have ended that session; else it is held for review.
+4. **Another device ended the session meanwhile:** an answer is judged like a check-in or an automatic log. Archived when the time is already logged, else held for review with "Log this time". Before, it blocked. A Stop behind a check-in that was archived this way is judged by itself, because the check-in carried no time.
+5. After "accidental" the session notes at once again that it is open, not when the server has answered. Otherwise a second close would be asked about from the first one.
+
+**Online nothing changes.** A press within 4 seconds after this page sent its own check-in, or answer, over a live connection still waits for the reply, and is refused when the clock jumps meanwhile (TASK-093). New is only what happens when no reply comes: after those 4 seconds, counted on a clock that nobody can set, the press is taken instead of refused, with the time of the press. A network that never answers looks like a slow one, so this wait cannot be avoided there; it happens once per check-in. **If the page is closed or hidden during that wait** (phone locked, another app), the press is kept at once behind the check-in: there may be no later moment (round 2). This goes for Start, Stop and the answer to the long-timer question, the only presses that wait. Switch and the begin of Away, a break or Focus are refused at once, in words, and their ends need no such wait, because no check-in is made in them.
+
+**Rejected.** Only allowing the press in `ordinaryCaptureAllowed()`: the Stop is then planned on the clock before the check-in, and the device stays at "unconfirmed". Taking a waiting check-in back: it may already be on the server.
+
+**Never go back to a plain earlier version. Go back only to the build on branch `way-back-task-127`.** The earlier versions, and also `way-back-task-120`, do not know a press that follows a check-in or an answer. Offline they refuse every press. Online they send the check-in, stop at the press behind it and take no new time until this version is back; nothing is lost then, but new work is not logged meanwhile. The way-back build reads, sends and goes on with the data of TASK-120 and of this task, takes every press with its own time, and going forward again works. Tested with real presses on it, offline, on a silent network and online, also when another device was first. The stored format is unchanged. Steps: docs/RELEASE_WAY_BACK_TASK_127.md on that branch.
+
+**Known limits.**
+1. A device that an earlier version already blocked *online* ("Yes", then "No") needs one start of this version online before Start and Stop work. Opened offline before that, it stays refused.
+2. Live PC time that an earlier version kept offline still blocks until it is sent, as before.
+3. Break, Away, Switch and edits are still refused while something waits offline (#79).
+4. While the check-in only sounds, the ring stays at zero.
+5. After another device was first, the time is offered once, on the Stop, not also on the check-in in front of it. If the person archives that Stop, the check-in then offers the time, without the name of the task.

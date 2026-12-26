@@ -88,7 +88,22 @@ function clearFocusLearningPlanContext() {
 }
 
 function isFocusSessionRunning() {
-  return pomodoroPhase !== 'idle';
+  return pomodoroPhase !== 'idle' && !focusEndWaits();
+}
+
+/** The confirmed Focus session was ended here and that end waits on this device (no room, or offline; DECISIONS #79): it is over. */
+function focusEndWaits() {
+  return pomodoroPhase !== 'idle' && typeof shownTimer === 'function' && !shownTimer().focus;
+}
+
+/** Focus is over on this device while its end waits: what materializeFocusAccountingFrame() does once it is sent. */
+function closeEndedFocus() {
+  stopFocusProducer(); clearInterval(pomodoroTimer); pomodoroTimer = null;
+  _stopHeartbeat(); pushHudFocusEnded(); stopFocusMusic();
+  focusModeOn = false; focusOverlayHidden = false;
+  document.getElementById('focus-overlay')?.classList.remove('open');
+  renderFocusLearningPanel();
+  if (typeof showWaitingEnd === 'function') showWaitingEnd();
 }
 
 // ══════════════════════════════════════════════════════
@@ -112,9 +127,10 @@ function renderFocusRecoveryStatus() {
   const retained = context && _retainedUnprovenFocusCaches.has(context.owner);
   const provisional = context && _focusProducer && TimeAckCore.same(_focusProducer.context, context)
     && !TimeAckCore.same(_focusProducer.frame.focus, captureFocusAccountingFrame());
-  panel.hidden = !context || !retained && !provisional && pomodoroPhase === 'idle';
+  const session = isFocusSessionRunning();
+  panel.hidden = !context || !retained && !provisional && !session;
   panel.textContent = (provisional ? 'Provisional Focus — captured on this device, awaiting confirmation.'
-    : pomodoroPhase !== 'idle' ? 'Confirmed Focus — restored from authoritative accounting.' : '')
+    : session ? 'Confirmed Focus — restored from authoritative accounting.' : '')
     + (retained ? ' Retained-unproven Focus data remains unchanged. It has not been activated.' : '');
 }
 
@@ -381,7 +397,13 @@ function tickFocusProducer(at = Date.now()) {
   // Observe both at the same instant, even if the first ACK arrives much later.
   const next = _focusProducer;
   if (next?.frame.focus.pomodoroPhase === 'break' && !next.waitingLearning && !focusCaptureIsPaused()
-    && focusSecondsLeft(next.frame.focus, at) === 0) endPomodoroBreak({ producer: next, at });
+    && focusSecondsLeft(next.frame.focus, at) === 0) {
+    endPomodoroBreak({ producer: next, at }).then(sent => {
+      if (sent || !focusModeOn || !focusEndWaits()) return;
+      // Over by itself while its end waits here: the same choice as once it is sent, not a break that stands at 0:00.
+      stopFocusProducer(); clearInterval(pomodoroTimer); pomodoroTimer = null; _stopHeartbeat(); showFocusBreakDone();
+    });
+  }
 }
 
 function capturedFocusFrame(operation, base) {
@@ -404,15 +426,19 @@ function restoreFocusProducer(state, coordinator, at) {
   const operations = [...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)]
     .filter(operation => operation.input.name !== 'hydrate-accounting' && !(typeof accountingHeld === 'function' && accountingHeld(operation)));
   const resolved = new Set(state.history.map(operation => operation.id)), pending = [...operations];
+  const passed = frame.focus ? [focusPhaseKey(frame)] : [];
   while (pending.length) {
     const index = pending.findIndex(operation => !operation.dependsOn || resolved.has(operation.dependsOn));
     if (index < 0) { stopFocusProducer(); return; }
     const operation = pending.splice(index, 1)[0];
     if (operation.uid !== currentUser.uid || operation.device !== syncedDeviceId || operation.phase === 'cancelling') { stopFocusProducer(); return; }
     frame = capturedFocusFrame(operation, frame); resolved.add(operation.id); parentId = operation.id;
+    if (frame.focus) passed.push(focusPhaseKey(frame));
   }
   adoptFocusProducer(frame, { restoreAt: at, parentId });
   const producer = _focusProducer;
+  // The confirmed phase lies behind this one, so drawing it does not set the session back for a second: an Exit just then ended nothing.
+  if (producer) for (const key of passed) producer.phases.add(key);
   if (producer && state.effects?.some(effect => effect.kind === 'focus-learning-outcome'
     && effect.phaseStartedAt === producer.frame.focus.pomodoroPhaseStartedAt)) producer.waitingLearning = true;
   if (producer?.remaining === 0) tickFocusProducer(at);
@@ -427,7 +453,7 @@ function prepareFocusAccountingObservation(operation, raw, before) {
   const after = cloneUndoValue(before);
   let effects = [];
   if (operation.input.name === 'focus-end-work') {
-    effects = focusCompletionEffects(focus, facts.entry, true);
+    effects = focusCompletionEffects(focus, facts.entry, !facts.early); // early: ended by the person, before its time
     draftFocusWorkEnd(after, facts);
   } else if (operation.input.name === 'focus-end-break' && facts.next) draftFocusStart(after, facts.next, operation.at);
   else if (['focus-end-break', 'focus-learning-finish'].includes(operation.input.name)) {
@@ -457,7 +483,7 @@ function runFocusAccountingEffects() {
       if (typeof globalThis.onLearningPlanFocusSessionEnded !== 'function') return false;
       const handled = globalThis.onLearningPlanFocusSessionEnded(effect.outcome) !== false;
       if (!TimeAckCore.same(source, accountingIdentity())) return false;
-      if (handled && committed.focus?.pomodoroPhase === 'break'
+      if (handled && !accountingPendingStop() && committed.focus?.pomodoroPhase === 'break'
         && committed.focus.pomodoroPhaseStartedAt === effect.phaseStartedAt) {
         // Capture synchronously while delivering the effect; do not await the account lock recursively.
         const eventKey = `focus-learning-finish:${effect.operationId}`;
@@ -509,6 +535,18 @@ function renderFocusLearningPanel() {
   try { globalThis.LearningUI?.renderFocusPanel(); } catch (error) { console.warn('[focus] learning panel', error); }
 }
 
+/** The Focus screen after a break that ran out and no next round: the person chooses what comes next. */
+function showFocusBreakDone() {
+  document.getElementById('focus-phase-label').textContent = 'BREAK DONE';
+  document.getElementById('focus-phase-sub').textContent = 'ready for the next one?';
+  document.getElementById('focus-settings-row').style.display = 'flex';
+  document.getElementById('focus-task-input').style.display = 'block';
+  document.getElementById('focus-intention-text').style.display = 'none';
+  const button = document.getElementById('focus-start-btn');
+  button.textContent = 'Start next session'; button.onclick = startPomodoro; button.style.display = 'block';
+  setPomodoroCountdown(pomodoroWorkMin * 60);
+}
+
 function materializeFocusAccountingFrame(focus, previous, receipt) {
   if (!focus) {
     focusOverlayHidden = false;
@@ -516,16 +554,8 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
     if (previous) {
       stopFocusProducer(); clearInterval(pomodoroTimer); pomodoroTimer = null;
       _stopHeartbeat(); pushHudFocusEnded();
-      if (receipt?.effectName === 'focus-end-break') {
-        _exitBreakMusic(); playAlertSound();
-        document.getElementById('focus-phase-label').textContent = 'BREAK DONE';
-        document.getElementById('focus-phase-sub').textContent = 'ready for the next one?';
-        document.getElementById('focus-settings-row').style.display = 'flex';
-        document.getElementById('focus-task-input').style.display = 'block';
-        document.getElementById('focus-intention-text').style.display = 'none';
-        const button = document.getElementById('focus-start-btn');
-        button.textContent = 'Start next session'; button.onclick = startPomodoro; button.style.display = 'block';
-        setPomodoroCountdown(pomodoroWorkMin * 60);
+      if (receipt?.effectName === 'focus-end-break' && focusModeOn) { // not after an Exit that waited here
+        _exitBreakMusic(); playAlertSound(); showFocusBreakDone();
       } else {
         stopFocusMusic(); focusModeOn = false;
         document.getElementById('focus-overlay')?.classList.remove('open');
@@ -617,7 +647,8 @@ function restoreFocusSession() {
   const at = Date.now();
   const coordinator = accountingCoordinator(), committed = coordinator?.snapshot().committed;
   if (committed) {
-    try { retainUnconfirmedCompatibilityCaches(coordinator); validateFocusAccountingFrame(committed.value.focus); }
+    let waited = 0;
+    try { waited = coordinator.captures(roomCode).length; retainUnconfirmedCompatibilityCaches(coordinator); validateFocusAccountingFrame(committed.value.focus); }
     catch (error) {
       stopFocusProducer();
       if (!error.accountingStorageRead) window._accountingLegacyLoadError = 'focus-cache-unreadable';
@@ -625,6 +656,10 @@ function restoreFocusSession() {
     }
     applyFocusAccountingFrame(committed.value.focus);
     restoreFocusProducer(coordinator.snapshot(), coordinator, at);
+    // Ended here before: it stays closed. If it ran out while the app was closed, that was only noted just now: tickFocusProducer() goes on.
+    let ended = false;
+    try { ended = coordinator.captures(roomCode).length === waited && focusEndWaits(); } catch { /* not readable for a moment: the confirmed Focus is shown, the next look closes it */ }
+    if (ended) { closeEndedFocus(); requestAccountingRefresh(); return false; }
     materializeFocusAccountingFrame(committed.value.focus, null, { ...committed, effectName: 'focus-restored' });
     requestAccountingRefresh();
     return !!committed.value.focus;
@@ -914,7 +949,7 @@ async function startPomodoro(options = {}) {
   const accepted = await stageAccountingChange('focus-start', draft => {
     if (draft.running || draft.awayActive || draft.breakActive || draft.focus) return false;
     draftFocusStart(draft, facts, at);
-  }, { timer: true, at, effects, onCaptured(operation) { adoptFocusProducer({ ...captureAccountingFrame(), ...operation.input.after }, { parentId: operation.id }); } });
+  }, { timer: true, at, effects, done: options.done, onCaptured(operation) { adoptFocusProducer({ ...captureAccountingFrame(), ...operation.input.after }, { parentId: operation.id }); } });
   if (!accepted) return false;
   pendingFocusLearningPlan = null; pendingFocusContext = ''; pendingFocusPlanItemId = null;
   await runFocusAccountingEffects();
@@ -942,12 +977,13 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && _focusProducer) tickPomodoro();
 });
 
-function endWorkSession({ producer = _focusProducer, at = Date.now() } = {}) {
+/** `early`: the person ends it at `at`, before its time. */
+function endWorkSession({ producer = _focusProducer, at = Date.now(), early = false } = {}) {
   const frame = producer?.frame || captureAccountingFrame(), focus = frame.focus;
   if (!focus || focus.pomodoroPhase !== 'work' || frame.timerOwnerDeviceId !== syncedDeviceId || accountingPendingStop()) return Promise.resolve(false);
   const tsStart = Number.isFinite(focus.focusStartTime) ? focus.focusStartTime : focus.pomodoroPhaseStartedAt;
-  const endedAt = tsStart + focus.pomodoroWorkMin * 60000, entry = focusEntry(tsStart, endedAt, frame);
-  const facts = { phase: 'work', phaseStartedAt: focus.pomodoroPhaseStartedAt, endedAt, entry };
+  const endedAt = early ? at : tsStart + focus.pomodoroWorkMin * 60000, entry = focusEntry(tsStart, endedAt, frame);
+  const facts = { phase: 'work', phaseStartedAt: focus.pomodoroPhaseStartedAt, endedAt, entry, ...(early ? { early: true } : {}) };
   return captureFocusObservation('focus-end-work', facts, { at, producerFrame: frame, predecessor: producer?.parentId,
     eventKey: `focus-end-work:${frame._timerStateOwner}:${focus.pomodoroPhaseStartedAt}:${endedAt}`,
     onCaptured(operation) {
@@ -960,11 +996,12 @@ function endWorkSession({ producer = _focusProducer, at = Date.now() } = {}) {
     } });
 }
 
-function endPomodoroBreak({ producer = _focusProducer, at = Date.now() } = {}) {
+/** `leave`: the person ends Focus here, so no next round starts. */
+function endPomodoroBreak({ producer = _focusProducer, at = Date.now(), leave = false } = {}) {
   const frame = producer?.frame || captureAccountingFrame(), focus = frame.focus;
   if (!focus || focus.pomodoroPhase !== 'break' || frame.timerOwnerDeviceId !== syncedDeviceId || accountingPendingStop()
-    || producer?.waitingLearning) return Promise.resolve(false);
-  const timely = at - focusPhaseEnd(focus) <= FOCUS_AUTO_START_GRACE_MS;
+    || producer?.waitingLearning && !leave) return Promise.resolve(false);
+  const timely = !leave && at - focusPhaseEnd(focus) <= FOCUS_AUTO_START_GRACE_MS;
   let next = _pomodoroAutoStart && timely ? { owner: frame._timerStateOwner, device: syncedDeviceId, task: frame.currentTask,
     workMin: parseInt(document.getElementById('pomo-work-min').value) || 25,
     breakMin: parseInt(document.getElementById('pomo-break-min').value) || 5, count: focus.pomodoroCount } : null;
@@ -1187,7 +1224,13 @@ async function enterFocusMode(options = {}) {
   if ((running || breakActive) && timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId) {
     showToast('Take over the active timer before starting Focus'); return false;
   }
-  if (running || awayActive || breakActive) {
+  // TASK-120 round 2: on a full device the start would be refused; then this screen does not open as if Focus had begun.
+  // From a running session it takes two commands (that session's end, then Focus): both must fit before the first, or neither is done.
+  // One more for the end of Focus itself (review round 3, 120-11): begun without it, it could not have been ended.
+  const steps = running || awayActive || breakActive ? 2 : 1, room = (steps + 1) * ACCOUNTING_COMMAND_ROOM;
+  if (accountingRoomRefusable('enter-focus') && !accountingHasRoom(room) && !await accountingMakesRoom('enter-focus', room)) return false;
+  const ended = awayActive ? 'Away has ended.' : breakActive ? 'Your break has ended.' : running ? 'Your session was stopped and saved.' : null;
+  if (steps === 2) {
     const accepted = await stageAccountingChange('enter-focus', (draft, at) => {
       if (draft.awayActive) draftAwayEnd(draft, at);
       if (draft.breakActive) draftBreakEndEntry(draft, at);
@@ -1255,6 +1298,7 @@ async function enterFocusMode(options = {}) {
   scrollFocusToTop();
   syncFocusOverlayFromRemote();
   if (launch.autoStart) return startPomodoro({
+    done: ended,
     dailyRoutine: launch.dailyRoutine,
     task: launchTask,
     planItemId: pendingFocusPlanItemId,
@@ -1291,8 +1335,36 @@ function hideFocusOverlay() {
   return true;
 }
 
+/** Focus' own phases wait here (its work ended, a break or the next round began), and nothing else: this device knows where it stands. */
+function focusWaitsForItself() {
+  if (!_focusProducer || !TimeAckCore.same(_focusProducer.context, accountingIdentity()) || timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId
+    || window._accountingLegacyLoadError || focusCaptureIsPaused()) return false;
+  const coordinator = accountingCoordinator();
+  if (!coordinator || coordinator.failedCaptures(roomCode).some(item => item.input.name !== 'hydrate-accounting') || accountingTransportRefused() || timeAckOpenOperation()) return false;
+  const waits = [...coordinator.snapshot().queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)]
+    .filter(item => item.input.name !== 'hydrate-accounting' && item.phase !== 'provisional-observation');
+  return waits.some(item => item.input.name.startsWith('focus-')) && waits.every(item => accountingFollowable(item)
+    && (item.input.name.startsWith('focus-') || WAITING_LOGS.has(item.input.name) && !item.input.timer));
+}
+/** Exit behind those: the running phase ends now, by the same two facts that end it on time, so each can follow what waits. */
+async function leaveWaitingFocus(at = Date.now()) {
+  const { focus } = _focusProducer.frame, started = focus.pomodoroPhaseStartedAt;
+  if (at < started) { showAccountingClockBehind('changed'); return false; }
+  const plannedEnd = started + focus.pomodoroWorkMin * 60000;
+  const work = focus.pomodoroPhase === 'work' ? endWorkSession({ at, early: at < plannedEnd }) : null;
+  const left = endPomodoroBreak({ at, leave: true });
+  if (focusEndWaits()) closeEndedFocus();
+  await work; await left;
+  if (pomodoroPhase !== 'idle' && !focusEndWaits()) return false;
+  if (focusModeOn) closeEndedFocus();
+  await runFocusAccountingEffects();
+  return pomodoroPhase === 'idle';
+}
+
 async function confirmExitFocus() {
-  if (timeAckBlocks('Leaving Focus')) return false;
+  if (focusEndWaits()) { closeEndedFocus(); return false; } // ended here already; the answer is whether that is confirmed
+  if (focusWaitsForItself()) return leaveWaitingFocus();
+  if (accountingEndBlocks('Leaving Focus')) return false;
   if (timerOwnerDeviceId && timerOwnerDeviceId !== syncedDeviceId) {
     stopFocusMusic(); focusModeOn = false; document.getElementById('focus-overlay').classList.remove('open');
     return true;
@@ -1311,7 +1383,8 @@ async function confirmExitFocus() {
   const effects = focusCompletionEffects(frame.focus, entry, false);
   const accepted = await stageAccountingChange('focus-exit', draft => {
     draftFocusEntry(draft, entry); draft.focus = null; draftStoppedTimer(draft, draft.intervalMin);
-  }, { timer: true, at, effects, extra: { stopped: true, lastTask: null, mode: 'focus' }, onCaptured: stopFocusProducer });
+  }, { timer: true, at, effects, follows: true, extra: { stopped: true, lastTask: null, mode: 'focus' }, onCaptured: stopFocusProducer });
+  if (!accepted && focusEndWaits()) closeEndedFocus();
   if (!accepted) return false;
   _stopHeartbeat(); await runFocusAccountingEffects();
   return true;

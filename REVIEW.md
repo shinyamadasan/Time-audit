@@ -4542,6 +4542,811 @@ A real phone, the Android app, a screen reader, other browsers, real accounts, t
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task116-review/round2/ (probes, pictures, logs/).
 Gate: `approved`, held for the owner, because it touches plan and completion screens. Nothing was merged to main or deployed.
 
+## TASK-118 - Settings says truthfully what your partner can see — CHANGES REQUIRED (2026-12-25, head e078a52)
+Reviewer: a different Claude account than the builder. Base d22adf7 (app files as on main 5288b29). Evidence, probes, output and pictures: `D:/ChronaSenseQualificationEvidence/20261225-task118-review/`. Synthetic people, RTDB emulator, real rules.
+
+The list itself is right, and what is sent did not change. But in four situations the card says less is shared than the partner can really read. For a privacy text that is a blocker. No data is lost and nothing extra is sent.
+
+### Must fix
+1. **HIGH: "Nothing is shared until then" while the partner still reads everything** (index.html:15629, 15636). "Not connected" is read only from this device (`ta3-partner-uid`), not from the server. Seen twice, with the full task list
+   readable by the partner's account each time:
+   - Remove pressed while offline (p-offline.txt A1, shots/A1-remove-offline.png). True again once the device is online; if the app is closed before that, the removal is lost.
+   - A new device whose server answer has not come (B1). It also lists 7 lines instead of 10 and says "Not shared: the rest of your task list".
+   Smallest fix: say it only after the server has confirmed that the own `partnerUid` is empty, asked the same way as `/shared` (cancel, then get). Until then: "Checking. If you have a partner, they may still see your day." Do not say "Not shared: the rest of your task list" then.
+2. **HIGH: an old OFF answer is shown as "now"** (index.html:15618, 15630). Once `_partnerSees` is known it stays known. Device A saw OFF and went offline; device B turned ON; Settings opened on A shows the OFF list without any note, also after
+   7 s, while the partner has the full list (C3).
+   Smallest fix: when the question gets no answer, or the device is offline, treat a remembered OFF as not known, so the existing "Checking. … may also see …" appears. A remembered ON may stay: it says too much, never too little.
+3. **HIGH: "Saved. This list is up to date." when the choice is not saved and the list is old** (index.html:15621-15622, 15639). "Saved" looks only at `/shared`, not at the saved setting, and the question stops after the first matching answer.
+   With an activity called "Email / admin" (the older bug below) on two devices: A turns OFF; the next change on A sends the OFF record; A says "Saved." although the setting online is still ON. Then B changes a task and the partner has the full list again,
+   while A, still open, says "Saved. This list is up to date." with the OFF list (N2, N3, shots/N3-saved-but-full-list.png). After a reload of A the same happens without the word "Saved" (N5, N6). Opening Settings again shows the truth (N4).
+   One device is enough too: the real server refresh that follows a plan change by the assistant (functions/src/partner-plan-update.js) reads the saved setting and sent the full list again; 7 s later the open card still said "Saved." (p-server.txt).
+   Without the name bug I could not produce this: a second device that still had ON in memory did not send the list again (p-stale.txt).
+   Smallest fix: (a) say "Saved" only if `rooms/<own>/settings/partnerShareDailyTasks` online equals the tick, otherwise "Your choice is not saved online yet. Your full list may be shared again."; (b) while the card is on the screen, listen to the own
+   `/shared` and ask again when it changes.
+4. **MEDIUM: "Not shared" is too absolute** (index.html:15647).
+   - OFF: "the rest of your task list" is not shared, but as soon as time is logged on such a task its name is in the timeline the partner reads (p-private.txt P1).
+   - ON: "your Brain Dump" is not shared, but after "Do today" the text of the note is in the shared task list (p-dump.txt). With OFF it is not sent, unless it becomes a priority or time is logged on it.
+   Smallest fix, one sentence after the list: "A task you log time on, or a Brain Dump note you turn into a task, can show up above."
+   Each of the four needs a test that compares the card with what the partner's account reads.
+
+### Low, no need to wait
+5. Length: 623 px with OFF and 797 px with ON at 390 px wide, 894 px with ON at 320 px. Readable, in plain words, but ON fills a phone screen. Shorter and still true: one timeline line ("Today's timeline: what you did and when, its category, recorded
+   computer time, apps and websites, template blocks and empty times") and one priority line ("Your top 3 priorities today and tomorrow, with times; if today's are started or finished; and if tomorrow is planned"). That gives 4 lines with OFF and 7 with ON.
+6. "Remove" has no object in its accessible name; "Remove partner" is clearer (older than this task).
+
+### The questions of the brief
+- **What the partner can read.** Rules: only `/public` and `/shared` of a partner linked on both sides, and the pair record (two account ids, accepted, time). Nothing else, and no path from older versions. Every field in `/public` and `/shared` has a true line,
+  OFF and ON. After OFF the full list, yesterday's list, the numbers and `planUpdate` are gone from the record. Notes, project, client, rate and reflections were never in it.
+- **Text that names more than is visible** (planning numbers on a new device; connected on one side only): acceptable. It errs on the safe side and corrects itself.
+- **Technical data without a line** (task ids that can hold a creation time, and `bdp1|` ids that show the task came from Brain Dump; account ids; format number): acceptable. No screen shows them, they hold no private text, and naming them would make the card
+  harder to understand. DECISIONS #80 lists them; add the `bdp1|` ids there.
+- **Sent data.** Read from the WebSocket on both trees, OFF, ON, OFF, ON, OFF, afternoon and empty morning, with and without planning numbers: 20 of 20 steps identical byte for byte, settings writes included. New traffic: one read and one cancel that changes nothing.
+  storage.js, the models, the rules and the functions are unchanged.
+- **Guard test.** Fails for a new top-level field in `/shared`, a new field in `/public`, a new field in a timeline row, a new planning number, a removed OFF line and a removed ON line. The unchanged copy passes.
+- **Other states.** Right: invitation pending, accepted here only, both sides, partner name missing, tick changed offline, change on another device while online (0.2 s), signed out (card hidden). Account switch while offline: names too much, never too little; the harness keeps the
+  first person's token, so the end state is not proven. Refused writes: covered by the builder's spec, which passes here.
+- **Rendered UI**, 320, 360, 390, 768, 1280 px at 100% and 200%, OFF and ON: nothing sticks out of the card, lowest contrast 5.99:1, smallest text 13 px, smallest target 44 px, clear focus mark, Tab and Space work, names and status are right. Dark only. At 320 px Settings
+  scrolls sideways by 25 px; the same on base, from other buttons.
+- **Merge** (`git merge-tree`). main 7cea182 (moved during this review, TASK-122: tests and records only): no conflict. task-115-speed-build 3594ac5: ci.yml, DECISIONS.md, index.html, www/index.html. task-120-full-storage 6bfabec: the same four, CHANGELOG.md and TEST_REPORT.md. Recompute pins and counts then.
+
+### Older bug, confirmed on base d22adf7 (TASK-123, not fixed here)
+Cause: `settings.activityColors` (index.html:8264, 8270) uses the activity name as a database key, and `pushSettings()` (storage.js:1098) sends the whole settings object. Firebase refuses keys with `.` `#` `$` `/` `[` `]` and throws. Names with each of them were tried on base (p-base-names.txt); one such name on the timeline is enough.
+- The settings save of that device then fails every time. Hit: the sharing tick, everything saved with the Settings form (interval, time zone, goals and so on), and sleep setup, where the window also stays open (read, not run). `syncSettings()` (storage.js:1061) fails at each start without a message.
+  `settings.learnedEnergy` (index.html:6592) has the same fault for waste names (read). Day templates have their own path and are not hit.
+- The card is true directly after the failed tick ("Your choice is not online yet", full list). It is not true in the cases of must-fix 3.
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 1 skipped, 0 failed. Lint 0 errors. www/ copies equal.
+- partner-sharing-text 9 of 9. partner-plan-after-midnight, partner-plan-empty-day and planning-numbers 44 of 44. household-my-day 21 of 21 (Meal Prep emulators). partner-view, mobile navigation,
+  pairing, shared accountability and start-saved-text 31 of 31. A first run of those last five failed at page start because I started it from the wrong folder; it is no result.
+- Hosted CI 51713740475: 16 of 16 on e078a52. scripts/ci-known-failures.json unchanged.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader by ear, real accounts, the live database, the real assistant server. Pins were not recomputed here; the CI job that checks them passed.
+
+Gate after the fixes: `approved` = held for the owner (privacy). TASKS.md is not changed here: set TASK-118 back to `status: codex`, or to its builder. Nothing was merged or deployed.
+
+## TASK-118 round 2 - Settings says truthfully what your partner can see — APPROVED (2026-12-25, head 786d157)
+Reviewer: a different Claude account than the builder. Diff e078a52..786d157. Evidence, probes, output and pictures: `D:/ChronaSenseQualificationEvidence/20261225-task118-review/round2/`. Synthetic people, RTDB emulator, real rules.
+
+All six points of round 1 are fixed. I found one state in which the card can still say less than the partner reads: the stated limit (S1). It is narrow, recorded in DECISIONS #80 (known limit 4), and acceptable.
+**Gate: `approved`, held for the owner** (privacy). Nothing was merged or deployed.
+
+### Must fix
+None.
+
+### Should fix (not needed before the merge)
+- **S1. The stated limit has no upper time** (index.html:15601-15635, 15641). When the connection dies without any sign and the card stays open, nothing asks again. Repro, q-silent.mjs: card open with OFF, all messages swallowed both ways, second device turns ON:
+  the card still showed the OFF list after 240 s of page time, while the partner had the full list. In real use the system usually ends such a connection, but the app sets no limit of its own.
+  It needs all of these at once: a silent loss, the card left open, and the same person turning ON on another device. An ordinary loss shows "Checking" after 21 ms (q-loss.mjs); opening Settings again or returning to the app shows it at once.
+  Fix when convenient: ask again about once a minute while the card is visible. That is one small question per minute, only on this screen, and it bounds the limit to about 65 s.
+
+### Nits
+- N1. DECISIONS.md #80, known limit 4: add that there is no upper time (unless S1 is done). There is also an empty line between points 3 and 4 of that list.
+- N2. index.html:15593, "can show up above": right, but with OFF a Brain Dump note made into a task shows up only if it is a priority or has logged time. It errs on the safe side; no change needed.
+
+### Round 1 points, repeated
+| Point | Result now |
+|---|---|
+| 1 Remove offline; new device before the answer | "Checking. If you have a partner, they may still see your day, ..."; "the rest of your task list" is not called "not shared" (p-offline A1, B1). "Nothing is shared until then" came only when the partner's account was refused (A2, S6) |
+| 2 Old OFF answer | "Checking. ... may also see your full task list and planning numbers" (C3). A remembered ON stays |
+| 3 "Saved" | With "Email / admin": "Your choice is not saved online yet. Your full list may be shared again." The open card follows device B and the real server refresh by itself (p-names N2-N6, p-server) |
+| 4 "Not shared" too absolute | The extra sentence is there, OFF and ON (p-private, p-dump) |
+| 5 Length | 4 lines OFF, 7 ON. At 390 px 587 and 743 px high (were 623 and 797) |
+| 6 "Remove partner" | Done |
+
+### My own checks
+- **Random steps** (q-fuzz.mjs): two devices of one account, tick, offline/online, leave and re-open, reload, remove, link again, publish. 3 seeds, 232 steps, 464 comparisons of the card with what the partner reads about half a second after each step: 0 say less, 0 page errors.
+- **Quick ticks** (q-race.mjs): 250 samples right after turning ON: 0 say less. 21 changes in one go end in the true state.
+- **Listeners** (q-listen.mjs, counted on the wire): one listener on the own `/shared` while the card is open; the connection and the saved choice add no server listener. Drawing 20 times or leaving and coming back 10 times adds none.
+  Gone after leaving, silent afterwards. Open for 8 s: no traffic, so no loop. No write from the card; the only extra message is the `onDisconnect` cancel, which changes nothing. When reads are refused it asks every 5 s, only while on the screen.
+- **Refused** listener on the connection, the record or the choice, by error and by exception: "Checking", and the rest of Settings is drawn.
+- **Accounts.** The other person on the same device, with a real token of their own: the card asks only for that person's partner, record and choice, and shows their own state. Signed out: card hidden.
+- **Every field has a true line.** The guard fails for a new top-level field, timeline field, planning number and `/public` field, and for a removed OFF line and ON line: 6 of 6. The unchanged copy passes.
+- **Sent data.** WebSocket writes and the partner's record against base d22adf7, OFF, ON, OFF, ON, OFF, afternoon and empty morning: 10 of 10 steps byte for byte the same. storage.js, models, rules and functions unchanged since d22adf7.
+- **Rendered**, 320, 360, 390, 768, 1280 px at 100% and 200%, OFF and ON: nothing sticks out of the card, lowest contrast 5.99:1, smallest text 13 px, smallest target 44 px, keyboard and names right. At 320 px Settings scrolls sideways by 25 px, as in round 1, where base had the same.
+  Picture for the owner: `shots/pair-before-after-phone.png` (today's main beside this branch, ON and OFF).
+- **Tests not weakened.** The changed expectations follow review points 2, 4, 5 and 6. "Cannot save" now checks with a connection first and "Checking" when offline, which is stricter. scripts/ci-known-failures.json unchanged.
+
+### Tests
+- npm test: 3,170 tests, 3,169 passed, 1 skipped, 0 failed (116 commands, 7 at a time). A first run stopped in obsidian-life-ledger-sync.test.js, because my shell had a short `DEVLAB~1` temp path; with the normal path it passes.
+- partner-sharing-text 15 of 15. partner-plan-after-midnight, partner-plan-empty-day and planning-numbers 44 of 44. household-my-day 21 of 21 (Meal Prep emulators).
+- partner-view, mobile navigation, pairing, shared accountability, start-saved-text: 30 of 31 while much else ran; the one timeout (320px and 390px) passed 3 of 3 with little load. household-my-day also first hit its 30 s start limit under that load; the 21 of 21 is the repeat.
+- Hosted CI 51731043499: 16 of 16 on 786d157, from the builder's record.
+
+### Merge, trial only (`git merge-tree`)
+- origin/main 7cea182: no conflict.
+- task-115-speed-build 5036b29: ci.yml, CHANGELOG.md, DECISIONS.md, TEST_REPORT.md, index.html, www/index.html. In index.html only version tokens. No logic conflict found by reading.
+- task-123-settings-sync d3248d4: the same six files. In index.html tokens and **`setPartnerDailyTaskSharing`, a logic conflict**. The merged function needs all of:
+  `_partnerShareChoice` and `_partnerSeesChanged`; `pushSettings()` and the publish also when `persist()` throws (TASK-123); `renderPartnerSettings()` last, also after a throw (TASK-118). Taking either side whole loses one of them.
+  Tried in a scratch copy on 0e0586b (merge123.cjs): random steps 72, 0 say less; partner-sharing-text 14 of 15. The one failure is "this device cannot save the change" (tests/partner-sharing-text.spec.js:283): TASK-123 sends the choice although the device cannot store it,
+  so "Saved. This list is up to date." is what TASK-123 intends. **Change that expectation in the merge.** Recompute pins, counts and tokens, and run both tasks' specs on the merged tree.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader by ear, real accounts, the live database, the real assistant server. A direct change of account without a reload, with a connection: the test database keeps the first person's token, so the card stays at "Checking" there. Pins were not recomputed here.
+
+## TASK-123 - Settings always reach your other devices and your partner, whatever an activity is called — CHANGES REQUIRED (2026-12-25, head d3248d4)
+Reviewer: a different Claude session than the builder. Base: main 7cea182. Evidence, probes and output: `D:/ChronaSenseQualificationEvidence/20261225-task123-review/`. Synthetic people, RTDB emulator, real rules. Main was run beside it.
+
+The reported bug is fixed: refused names no longer stop anything, OFF reaches the partner at once, and with right clocks an OFF is never turned back by an updated device. Two things must change first. Both are cases in which today's main does better.
+
+### Must fix
+1. **HIGH, data, worse than main: one press on a preset, a budget or the avatar can put the whole account back to old settings, time zone included** (index.html:13153-13154, 13197, 13267-13268, 15346; storage.js:1226, 1136-1141).
+   These presses now call `pushSettings()`, which gives the device's whole copy the newest save time. The merge then takes all of it, also when this device had not heard the newest settings yet. p-whole.mjs, both trees:
+   - Device B offline. On A the time zone is changed to Tokyo and the goal to 40. On B only the avatar (or a budget) is pressed, then B goes online. Here the account and A go back to Manila and 33. On main they stay Tokyo and 40.
+   - New device, first answer slow, avatar pressed. Here the account gets this browser's time zone (New York), goal 20, sleep 23:00, rate 250 and the default presets; the person's own presets are gone. On main nothing changes.
+   A wrong time zone moves logged days. Known limit 2 does not cover this: it speaks of two devices that both changed a goal or a time, and here one only pressed an avatar.
+   Smallest fix (not tried): tell `pushSettings()` which settings were pressed. If the server's copy is newer than the last one this device had heard, the transaction keeps the server's copy and puts only those on top.
+   Tests: both cases above, for preset, budget and avatar.
+2. **HIGH, privacy: with a wrong device clock an old ON beats a later OFF, also one the server had accepted** (storage.js:1127, 1233-1235; index.html:15561). p-clock.mjs, A's clock 2 hours ahead:
+   - A offline: OFF, then ON again. Later B: OFF, accepted, the partner's list is gone. A comes online: sharing is ON everywhere and the partner has the full list. (Main does this too, even with right clocks.)
+   - B offline still shows ON. A: OFF, then ON. Later B: OFF, then online. The OFF is dropped, the partner keeps the list, B is told nothing. **On main this OFF holds.**
+   4,000 random histories per row (q-fuzz.mjs): right clocks 0 wrong. Clocks off by up to 1 hour: 292 of the 2,055 that ended with a press on OFF end ON, 63 of them after the server had accepted the OFF. Off by up to 2 years: 334 of 1,974.
+   It needs a wrong clock, a device that was offline, and the switch pressed twice there, so it is rare. But Decision 82 says ON holds "only if it was certainly chosen after the last OFF", and that is not so.
+   Smallest fix: stamp the choice with server time (`Date.now()` plus Firebase's `.info/serverTimeOffset`, last value kept on the device). Simulated with 2 s left-over error: 1 and 0 wrong instead of 292 and 334, and ON can still always be set. The save time could use the same clock.
+
+### Should fix
+3. **The rule that protects the partner's list has no test** (storage.js:2241, 1587). Without the line that waits for the server, a device that comes back from offline sends the full list after an OFF, 3 of 3 (p-gate-removed.txt); with it, 0 of 3. The code is right, but
+   settings-sync.spec.js still passes when the line is removed, because it calls `publishPublicStats()`, which does not send that record. Let the offline device change something the partner sees. The same for the publish after "live". The mutants below show six more lines without a test.
+4. **"Add back" can be gone before it is read** (storage.js:1255-1266). Any other message within the 30 seconds replaces it, and a hidden tab shows it to nobody. The block is then nowhere: not on the device, not on the server, not offered again (p-once.txt, 2).
+   The brief says no template is lost silently. Keep the blocks in this account's storage until "Add back" or a dismissal.
+5. **A refused day template is sent in a loop**: 225 writes in 12 seconds (p-traffic.txt), because every refusal wakes the settings listener, which calls `syncSettings()` again (storage.js:1290). Main has the same (238), and the rules refuse this only in unusual cases. But point 6 of Decision 82 says
+   30 s, then less often. While `_settingsRetry` waits, line 1290 should not send. A refused goal is right: 1 write.
+6. **Known limit 1 says too little about old versions** (DECISIONS.md, 82). It says an old version "can turn sharing OFF but not ON". Seen (p-old.txt, 2): OFF accepted, updated devices closed, then a device on main with a later save starts: the server says ON and the partner has the full list,
+   until an updated device opens. New code cannot prevent that; the record and the owner's release note must say it.
+
+### Nits
+- storage.js:1257: a block without a start time reads "No time undefined". Many blocks make a tall message (16 blocks: 300 px high at 390 px); name three and "and 13 more". Plainer: "Missing from your newest schedule: Choir 19:00."
+- storage.js:1067: with equal save times, a held-up device whose only difference is the time zone neither sends nor takes it (p-rule.txt, C1). It settles with the next change of any setting. Write it down as a limit.
+- storage.js:1120: an old version that turned ON and then OFF, offline, keeps the older time of the earlier OFF, so an ON in between wins (p-rule.txt, B1). Very rare.
+- Older than this task (the first two run on main as well, the last two by reading): two tabs, OFF pressed offline in one which is then closed, the other tab saves: the OFF is lost (p-switch.txt, p-tabs-main.txt). A silent loss of connection with a publish under way: the partner gets the list back for about 20 ms (p-misc.txt).
+  Deleting the last day template on a device that has not heard the server brings it back (p-rule.txt, E1). A direct change of account stops with a page error in `startSync` (`deviceRef`, storage.js:1589).
+
+### Is it wider than needed?
+| Part | Verdict |
+|---|---|
+| Names as text, one merge rule, transaction, own rule for sharing, wait for the server, partner's copy apart from the settings write, message and retry | Needed for the acceptance points |
+| Equal save times, joining presets, budgets and hidden suggestions once (`_joined`) | Needed for "first sync after the update" |
+| Presets, budgets and avatar sent at once | Fits "every settings change", but was not part of the bug, and causes must-fix 1. Either fix 1 or take it out; taking it out is the smaller change |
+| "Add back" | Needed only for "no template is lost silently"; as built it does not guarantee that (4) |
+
+### Tried, and right
+- **Orders** (clocks right): OFF and ON on 2 to 4 devices, offline, app closed after the press, reload: the last OFF always holds, the devices always agree, ON can always be set. An OFF pressed offline and an app that was closed: sent at the next start, and the partner never gets the list in between.
+- **Accounts**: change of account in the same moment as a send, after an offline send, and with "Add back" open: the other account's settings on the server are the same byte for byte, and the first account's change waits on the device. Sign-out while a retry waits: nothing is sent, and the change arrives when that person is back.
+- **Names**: refused characters, empty, 900 characters, other scripts, control characters, `__proto__`, `constructor`: the builder's cases pass. 5,000 refused names of 900 characters: 4.6 million characters, 145 ms. Damaged or odd values in the text field do no harm.
+- **Traffic**: idle 0 writes, 60 new colours with 10 redraws 0, one budget 1, one template 3 (main 1).
+- **Once**: a removed preset or budget does not come back after a restart; the mark is stored at the first start.
+- **Rollback to 7cea182**: opens with all settings, colours and presets; changes made there arrive after the next update. As before, main cannot send with such a name.
+- **Untouched**: entries, timer, time record, rules, functions and the extension. The assistant's refresh reads the stored choice, checked by the builder's four cases, which pass here.
+- **Message** at 390 and 320 px: readable, button inside and pressable; it adds each block once, and only the named ones. It does not grow with 200% text set on the page, as with all messages of the app; real phone text sizes were not tried.
+- **Records**: web, bundle and rules pins recomputed, equal. 1,512 = 1,497 + 15. www/ copies equal. One token, the old one retired. scripts/ci-known-failures.json unchanged. No test weakened: the two changed smoke cases check more than before.
+
+### Tests
+- npm test: 3,180 tests, 3,179 passed, 1 skipped, 0 failed. Lint 0 errors; www, shared and rules checks pass.
+- settings-sync 15 of 15. partner-plan-after-midnight, partner-plan-empty-day, partner-view 38 of 38. planning-numbers and smoke 72 of 98; partner-view-mobile-navigation, pairing, shared accountability and account isolation 35 of 53. All 44 failures are on the known-failures list.
+  Nine of them are the account-isolation cases for settings, so these say nothing about this change; the account probes above do.
+- household-my-day 21 of 21 (Meal Prep emulators). A first run stopped at case 17 (household-my-day.spec.js:498): the test read two countdowns on either side of a second, 04:58 and 04:59.
+- Hosted CI 51738255450: 16 of 16 on d3248d4, read from GitHub.
+- My mutants (mutants-0.txt, mutants-1.txt), 14 faults, each run against settings-sync.test.js and the matching browser cases, not the whole suite:
+  6 caught: full device stops the rest; refusal not announced; no retry; held up for ever; budget not sent; an old OFF counted as time 0.
+  **8 not caught:** ON sent without waiting for the server; no publish after "live"; choice time and save time that ignore what was heard; the account check inside the transaction; a cancelled send not repeated; a template save that moves the settings time; "Add back" without looking for the same block.
+  The first two do harm (point 3; the second read, not run). The two times matter for must-fix 2 and belong in its tests. For the account check I could not produce a fault without it (p-guard.mjs); the others were not taken further.
+
+### Merge with task-118-true-sharing 786d157, trial only (`git merge-tree`)
+Conflicts: ci.yml, CHANGELOG.md, DECISIONS.md, TEST_REPORT.md, index.html, www/index.html. In index.html three places: two are tokens, one is `setPartnerDailyTaskSharing`. **Neither side may be taken whole.** After `settings._savedAt = Date.now();` it must read:
+```js
+  _partnerSeesChanged = currentUser?.uid;
+  try {
+    persist();
+  } finally { // TASK-123: also when this device could not save it, the choice reaches the partner and the server
+    try {
+      pushSettings();
+      if (typeof publishSharedAccountability === 'function') publishSharedAccountability();
+    } finally { renderPartnerSettings(); } // TASK-118: the text shows what the server has
+  }
+  globalThis.HouseholdMyDay?.refresh();
+```
+The line `settings._partnerShareChoice = ...` above it stays. In tests/partner-sharing-text.spec.js the case at line 283 ("this device cannot save the change") needs **three** changes, not one, because the choice now does reach the server:
+- line 293: expect `Saved. This list is up to date.`; line 294: `linesFor(true)`;
+- line 298, offline: expect an empty note instead of `CHECKING`, with the lines of `linesFor(true)`, because a remembered ON stays.
+
+Tried in a scratch copy (merge/): both specs together 29 of 30; the last one ("the card listens only while it is on the screen") timed out under load and passes alone. Then take a new token, recompute the pins, set the count to both sides' new cases, copy index.html to www/, and run both specs again.
+If must-fix 2 changes `sharingChoiceTime()`, nothing here changes.
+
+### For the owner, before a release
+- After the update sharing is OFF if any device says OFF, also if ON was the later wish. The switch turns it on again.
+- An OFF pressed before the update counts only once that device has been opened with the new version. Until then the partner may still get the full list.
+- **Update every device, the Android app too.** A device on the old version can still turn the list on again after an OFF (point 6).
+- At the first start the device that saved last decides the time zone, goals and reminder times. Check the time zone in Settings on each device.
+- The partner code bug ("ABC.12" fails without a message) is confirmed by reading (index.html:15651) and not part of this task.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the real assistant server, a really full device (only a failing save), more than two devices in the browser (four only in the simulation). The fix for must-fix 1 was not tried.
+
+Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here: set TASK-123 back to `status: codex`, or to its builder. Nothing was merged or deployed.
+
+## Privacy release - TASK-118 with TASK-123, and TASK-123 round 2 — CHANGES REQUIRED (2026-12-25, head 1a4d2bf)
+Reviewer: a different Claude session than the builder and the coordinator. TASK-123 round 1 was built by this same account in an earlier session; the code round 2 touches was read again from the start.
+Base: live 50cf576. Read: e5baa83..9381510, 50cf576..1a4d2bf, 6e7d6b5. Evidence, probes, output, pictures: `D:/ChronaSenseQualificationEvidence/20261225-release-privacy-review/`. Synthetic people, RTDB emulator, real rules; live was run beside it.
+
+The core holds. With updated devices no OFF the server had accepted was turned back, and no OFF was dropped without a message, except on a full device (S3, as on live). Both must-fix points of round 1 are fixed.
+Two things must change: a message about sharing that can be false, and a deleted day template that comes back. Both fixes are small; I tried them in a scratch copy (`probes/fix.mjs`).
+
+### Must fix
+1. **HIGH, privacy, false sentence: a kept message about sharing is shown although it is no longer true** (storage.js:1330-1347; nothing in `applyRemoteSettings`, 1374, looks at it again). p1-notice.mjs, 4 of 4:
+   - B: ON pressed offline does not hold, the message is kept. Later A: ON; server ON, the partner has the full list. B (still open, or started again) says for up to 30 s: **"Sharing with your partner stays off. Another device turned it off."**
+     The card on the same screen says ON with 7 lines, and "Saved. This list is up to date." if B was still open. Picture: `probes/p1-on-restart.png`.
+   - The other way round: "Your partner can see your daily list ..." with "Turn off" and "Keep on", while sharing is OFF everywhere. Also after the partner was removed (p8-roll.txt, 3).
+   Only a press on that same device, or an answer, clears the message. The message and the card contradict each other, and the first form says less than the partner can read.
+   Fix, tried: after each copy that arrives, drop `sharing` from the notice, and from the screen, when the choice is no longer the one it speaks of. Also show "off" only with a partner (not tried).
+   Tests: both directions, open and after a restart. Mutant 12 below shows that not even the clearing by a press has a test.
+2. **MEDIUM, data, worse than live: the only day template, deleted just after a change in Settings, comes back** (storage.js:1303 with 1162). p2-lastblock.mjs, p4-slow.mjs:
+   - Offline: change a goal in Settings, delete the only block, go online. Here the block is back on the device, in the settings and in the second copy. On live it stays deleted.
+   - Online with a slow connection (400 ms each way): the same when the delete comes 150 ms after the change. On live it stays deleted.
+   Cause: `syncTemplates()` now waits for a settings write under way. Until then the server's copy still has the block, and an empty list never wins against a list. A block with automatic logging then logs time again by itself.
+   Deleting one of two blocks, and editing, are right. Without a waiting settings write it is as on live.
+   Fix, tried: while a template write waits for its turn, the list here holds, also when it is empty (`_templatesWaiting` in `keepMine`; reset at a change of account). p2 and p4 then equal live, settings-sync.test.js 20 of 20. Tests: offline, and slow online.
+
+### Should fix
+- **S1. The owner's note leaves out half of what the old Android app does** (docs/RELEASE_20261225c_PRIVACY.md, "What to do" 2). It says the old app can turn sharing ON again. It does not say that **an OFF pressed there may reach nobody**: with a name such as "Email / admin" the app shows OFF, says nothing,
+  and the partner keeps the full list (p8-roll.txt, 1). The old, wrong text about what is shared also stays in that app, and its settings still may not be sent. So "Sharing OFF now stays OFF" and "Your settings reach your other devices again" are not true for it yet.
+  Add, for example: "Do not use the Android app to turn sharing off: it may not be sent, and the app does not tell you. Use the website. The app also still shows the old, wrong text about what your partner sees."
+- **S2. Equal save times: a change in Settings can stay on one device for good, without a word** (storage.js:1184, 1188, 1249). When the account's save time is ahead (a device with a fast clock saved once), two devices that did not hear each other both save at "last time + 1".
+  The second neither sends nor takes. p5-equal.mjs: server and A have Manila and 41, B keeps Tokyo and 52, also after a restart. On live all end with the last sender. It needs a fast clock and two unheard changes, so it is rare; known limit 8 names only held-up devices with another time zone.
+  In my random histories: 0 of 40,000 with right clocks, 19 of 20,000 with clocks off by up to an hour. Fix: with equal times and different content, let one rule on the content decide for both, or send with + 1.
+- **S3. A full device: an OFF pressed offline is gone after a restart** (p3-full.txt). The person sees only a message about storage, nothing about sharing. The card says "Checking" at the time, which is true. Live is the same, but acceptance says "never silent". Say that the choice was not kept.
+- **S4. Lines without a test** (mutants 11, 12, 14, 15; read, their harm was not run): the heard save time is set again at a change of account (storage.js:416), a new press clears the kept message (1279), new blocks
+  are added to the waiting ones and do not replace them (1379), and a message of one account is not shown to the next one on the same device (1335). The last one guards names of day template blocks between two people.
+
+### Nits
+- storage.js:1122-1126: a new device that hears an ON from an old version, beside a note of an OFF, takes the ON; a device that knew the OFF does not. The copy holds the evidence for "in doubt OFF". It settles when a device that knew the OFF opens.
+- "Another device turned sharing on **after** you turned it off here" can be wrong with a moved clock (known limit 6). "Another device turned sharing on" is enough.
+- Known limit 6 says that none of these OFFs had been accepted by the server. That holds only if the app is not closed in the moment between the server's answer and the time of arrival. Seen only in my first model, which left that moment open.
+- Older, as on live: a publish that was sent but not answered when the connection broke is sent again by Firebase. The partner gets the list for 11 to 65 ms (live 9 to 11). In the ordinary offline case this version sends it never, live for 8 to 42 ms (p9).
+- Messages use 12 px and do not grow with larger text, as all messages of the app.
+- Mutants 4 and 16 (storage.js:1142, 1139) survive. In 40,000 and 20,000 histories they did no harm to an OFF. Say in one line what they are for.
+
+### The "more than a minute later" rule, and the first moment without a server time
+Both are right. Every loss I could make errs to OFF. The minute is needed: without it 8 unit cases fail. Before the first server time an OFF is later than any ON, gets its real time when it arrives, and one press with a connection sets ON again.
+My own histories (h-fuzz2.mjs: slow and cut-off writes, crash before storing, old copies, 2 to 4 devices, 20,000 each):
+
+| Clocks | Last press OFF, ends ON | of these accepted by the server | without a message | ON cannot be set |
+|---|---|---|---|---|
+| right | 0 of 10,035 | 0 | 0 | 0 |
+| right, app closed in the middle of a write | 0 of 10,037 | 0 | 0 | 0 |
+| off by up to 1 h | 0 of 10,010 | 0 | 0 | 0 |
+| off, and moved while offline | 109 of 9,920 | 0 | 0 | 0 |
+
+A simpler first model (h-fuzz.mjs) without the immediate time of arrival showed 5 accepted OFFs undone with moved clocks; the trace shows it was that missing step. Its rows with full devices (162 without a message, S3) and with old versions (156 of 9,972; with moved clocks 463 of 9,959, 2 of them accepted) are known limit 1 and S3.
+
+### Tried, and right
+- **Settings against live**: avatar, preset, budget, sleep times, one day template and the sharing switch, by the builder's cases, which pass here. The only new cases worse than live are must-fix 2 and S2.
+- **Card**: random steps on two devices, 2 new seeds, 91 steps, 182 comparisons with what the partner reads: 0 say less, 0 page errors; 250 quick samples 0. Refused listeners, loss, another account: right. "Saved" after an overruled press is gone (mutant 2 is caught).
+- **Combination**: all of 118, 123 and 115 is in `setPartnerDailyTaskSharing`, `startSync` and the publish. The redraw cases of TASK-115 pass. Idle 0 writes, a refused goal or template 1 write in 12 s. A change of account leaves the other account's settings as they were.
+- **"Add back"**: kept through another message and a restart, added once, then gone from the storage. A removed day template of the newest list is never added by itself.
+- **Other names as keys**: only the partner code ("ABC.12"), as reported.
+- **Rollback** to 50cf576 opens with all settings; changes made there arrive after going forward.
+- **Rendered**, 320 and 390 px, 100% and 200% text: card ON and OFF and three messages, nothing outside, smallest target 44 px, smallest card text 13 px.
+- **Records**: pins recomputed on 1a4d2bf (web 8c0e527f, bundle fb63a9d7, rules 14031b8f), equal to ci.yml. www/ equal. 1,548 = 1,502 + 15 + 31. No old token left. Known-failures list unchanged. No test weakened: the three changed expectations in partner-sharing-text and the budget case follow the reviews.
+- The rest of the owner's note is true and plain.
+
+### Tests
+- npm test: 3,206 tests, 3,205 passed, 1 skipped, 0 failed (117 commands). Lint 0 errors; www, shared and rules checks pass. Hosted CI 51769960673: 16 of 16 on 1a4d2bf, read from GitHub.
+- settings-sync 31 of 31. partner-sharing-text 15 of 15. partner-view, the two partner-plan specs, phone navigation, pairing, shared accountability 52 of 52. Planning and plan specs 164 of 164. household-my-day 21 of 21 (Meal Prep emulators).
+- smoke 51 of 77 and the account specs 59 of 98: all 65 failures are on the known-failures list.
+- My Day, routines and Focus specs 143 of 150. Three failures are on the list. Four are not (daily-routines-ui:358, focus-my-day-controls:390, my-day-daily-workflow:483, my-day-timeline:336). The PC was at 100% with other agents' suites. Repeated on their own, all four pass;
+  the last one only with a longer limit (36 s here, 29 s on live beside it, limit 30 s). All four pass in hosted CI.
+- My mutants (mutants-*.txt), 17 faults on the new rules, unit file and then the whole settings-sync spec: 11 caught. Not caught: 4, 11, 12, 14, 15, 16 (S4 and nits). The unchanged copy passes 31 of 31.
+
+### Trial merge with task-120-full-storage dc6e98b (`git merge-tree`, result unpacked in a scratch folder)
+Text conflicts: ci.yml, CHANGELOG, REVIEW, TEST_REPORT, package.json, entry-validation.test.js, personal-day-boundary-web-runtime.test.js, index.html and its www/ copy. **storage.js merges without a conflict**, and index.html conflicts only in tokens.
+- index.html: a new token; keep `partner-view.css` on the new one, 120 has the old one there. entry-validation.test.js: the function list needs both `settingsFromWire` and `spareEntryCacheFits`, and the line with `NAMED_SETTINGS`. package.json: 120's first command (two more files) and `settings-sync.test.js`.
+- Logic, full device: OFF online reaches the server and the partner as here. OFF offline is lost at a restart as here (S3). 120's text "Your change is saved here and is sent when there is room" must not be used for settings: they are not saved then.
+- Run on the unpacked result: 118 of 118 unit cases (settings, entry validation, day boundary, 120's accounting files); settings-sync 31, partner-sharing-text 15, full-storage and its messages 34: 80 of 80. Two of the 34 first failed because the scratch folder had no git history to read the old version from.
+- Must-fix 1 and 2 change storage.js only; 120's storage.js change is elsewhere (`persist()`), so the merge stays free of conflicts there.
+
+### For the owner, before a release
+- Not ready yet: two small fixes, then a short recheck.
+- Until the Android app has its own update, turn sharing on and off on the website only, and check the partner tick there after the phone app was used.
+- After the first start: sharing is OFF if any device had it OFF. Look at the tick, the time zone and the goals once.
+
+### Not verified
+A real phone, the Android app itself (the live website code stood in for it), Safari, Firefox, a screen reader, real accounts, the live database, the real assistant server, a really full browser storage (a failing save stood in). The draft fixes passed the probes named above, not the whole suite.
+
+Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
+
+## Privacy release, recheck of the fixes — CHANGES REQUIRED (2026-12-25, head 2678410)
+Reviewer: a Claude session that built none of this. Scope: 1a4d2bf..2678410 and what it reaches. Evidence, probes, output, pictures: `D:/ChronaSenseQualificationEvidence/20261225-release-privacy-review/round2/`. Synthetic people, RTDB emulator, real rules, live 50cf576 beside it.
+
+The privacy core holds: no OFF that the server had accepted was turned back by updated devices, and the kept sharing message now goes and comes as it should. S1, S2 and S4 are fixed.
+Four small things must change: one false message, two faults with the last day template, one sentence on the owner's page. I tried the three code fixes together in a scratch copy (`probes/fix-tried.patch`, storage.js and index.html).
+
+### Must fix
+1. **False sentence, every time: a full device that is online says "sharing may stay on" while the server already has OFF** (index.html:15583). q1-full.mjs:
+   - The message is started by a timer 1.5 s after the press, whatever the server has answered. In both directions it came at 1.5 s, when the server and the partner's record were already right, and it was still there when sampling stopped at 6 s (it is set for 30 s).
+     In 35 of 47 samples the message ("It could not save that you turned sharing off, so sharing may stay on. Keep the app open ... until Settings says "Saved"") stood beside the card's "Saved. This list is up to date."
+   - Pressed offline it is true, but it stays after the connection is back and the card says "Saved".
+   Fix, tried: show it only if the press is still not on the server and the same account is signed in, and take it from the screen where the card clears `full`. Then: online no message, offline the message, gone with "Saved".
+   The online case at tests/settings-sync.spec.js:829 demands the false message. It has to expect none; the offline cases stay.
+2. **Data, worse than live: the deleted only block comes back on the device when another account was signed in in between, and it stays** (storage.js:1396, reached from the listener on `templates`, 1812). q8-account.mjs, 3 of 3 cases with a settings change:
+   - Change a goal, delete the only block, sign in as the other account (connection back before or after that), return to the first account. The device has the block, the settings and the second copy on the server are empty, also after a restart. Live: empty everywhere, 3 of 3.
+   - Cause: the old list arrives, then its time is read separately, and by then it is already the time of the new, empty list. With equal times the empty list does not hold. After that both sides have the same time, so nothing is ever sent or corrected. A block with automatic logging logs time again.
+   Fix, tried: in `applyRemoteTemplates`, an empty list here with the same time (not 0) as the arriving one holds. 4 of 4 as live. The builder's case for another account goes online only after returning, so it does not see this.
+3. **Data of another device, worse than live: a new block is deleted without a word when that device's clock is behind** (storage.js:1168, 1396). q3-blocks.mjs, clocks 20 s and 120 s behind, 2 of 2:
+   - A deletes the only block. B hears it, and 1.5 s later the person adds a new block on B. A still holds its empty list, because `_templatesEmptied` lasts as long as the app is open, and sends it again. The new block is gone on B, A and the server. Live keeps it everywhere, 2 of 2.
+   - It needs a clock that is further behind than the time between the two actions. It is the loss the emptied mark must not cause.
+   Fix, tried: the mark ends when the server has confirmed the empty list (`syncTemplates`, after the update). It is only needed while the deletion waits, as Decision 82 says.
+4. **Owner's page, one sentence is not true** (docs/RELEASE_20261225c_PRIVACY.md, "What may look different"): "ON pressed without internet may not hold, if another device had turned it OFF. The website tells you."
+   q9-on2.mjs: A turns OFF offline, B turns ON offline and connects, so ON is saved. Then A connects: OFF everywhere, which is the right side, but B is told nothing. In my histories 216 to 267 of about 10,000 last ONs end so. "Nearly always tells you", as before, was right. Better: "The website usually tells you. Look at the tick."
+
+With the tried fixes: q1, q3, q8, p2 and p4 as wanted or as live, settings-sync.test.js passes, settings-sync.spec.js 43 of 44 (the one is the online case of point 1). Not run on the whole suite.
+
+### Should fix
+- Tests for points 1 to 3: online and full, no message; offline and full, message gone with "Saved"; the other account while the connection returns; a block added on a device with a slow clock.
+
+### Nits
+- A block deleted and another one added on two devices in the same millisecond: one device keeps the list, the other and the server are empty (q5-moment.mjs). Also at 1a4d2bf, not seen on live. A window of 1 ms.
+- A lost OFF is not said to a person who had no partner, started the app again, and only then links one. The card and the tick show ON. It is the later choice of the other device, so it is not against a choice.
+
+### Checked, and right
+- **Must-fix 1 of the last review**: p1 4 of 4, no false message, open and after a restart, both directions. A needed message is still there: open, after a restart, and when the partner link is not on the device yet at the start. It goes when the partner is removed, after two changes elsewhere, and after "Keep on".
+  With another account signed in: nothing shown in 4.5 s and nothing in that account's storage; back again, it is shown.
+- **Must-fix 2 of the last review, without another account**: p2 (offline, closed early) and p4 (slow) equal live in every line. A block that B added after A's deletion survives; one that A did not know of when it deleted later is lost, as on live.
+- **`_savedId`**: 4 new devices saving at equal times for 32 s, 1 new with 1 live, 2 new with 1 live: all end the same, 0 settings writes in 12 s idle, no page errors, real rules accept it. A live version copies a stale id and changes the time: no harm.
+  Rollback to 50cf576 and forward: settings kept, goals saved by live arrive, sharing stays OFF, 0 writes idle.
+- **Random histories**, new seeds, 20,000 each. "Accepted" = the server had that OFF.
+
+| Histories | Last press OFF, ends ON | accepted by the server | without a message | devices differ |
+|---|---|---|---|---|
+| right clocks | 0 of 10,115 | 0 | 0 | 0 |
+| right clocks, writes cut off | 0 of 9,819 | 0 | 0 | 0 |
+| clocks off by up to 1 h | 0 of 10,140 | 0 | 0 | see below |
+| off, and moved while offline | 113 of 10,053 | 0 | 0 | see below |
+| the same, cut off | 129 of 9,977 | 0 | 0 | see below |
+| with day templates, settings and sleep times mixed in: right | 0 of 10,014 | 0 | 0 | 0 |
+| the same, cut off | 0 of 10,017 | 0 | 0 | 0 |
+| the same, 1 h off, moved, cut off | 109 of 9,956 | 0 | 0 | 0 |
+| the same, 2 s off | 0 of 9,922 | 0 | 0 | 0 |
+
+  The 109 to 129 are known limit 6. In the first five rows my older model gives saves no id, so 20 to 46 differ with moved clocks; with ids it is 0. With old versions among them 385 of 10,039 end ON and 901 times an accepted OFF was undone for a time, the same numbers as at 1a4d2bf (known limit 1).
+  Full devices: 173 of 9,875, not said in the model; the app now says it at the press. My model has no second copy of the templates, so it cannot show point 2.
+- **Card**: a new seed, 75 steps, 150 comparisons with what the partner reads: 0 say less, 0 page errors; 250 quick samples 0; refused listeners and connection loss as before.
+- **Faults planted by me**: 10 of 10 caught, among them the four lines of S4 (`mut-0.txt`, `mut-1.txt`).
+- **Records**: pins recomputed (web 631430d8, bundle ecb63318, rules 14031b8f), equal to ci.yml. www/ equal. 1,561 = 1,548 + 13. No old token. Known-failures list unchanged. No test weakened.
+- **Owner's page**: the rest is true and plain, and the part about the old Android app is now complete (p8 confirms both sentences on OFF and ON).
+
+### Tests
+- npm test: 3,209 tests, 3,208 passed, 1 skipped, 0 failed (117 commands). Lint 0 errors. Hosted CI 51794090292: success, 16 of 16, on 2678410, read from GitHub.
+- settings-sync and partner-sharing-text 59 of 59. Partner specs 52 of 52. household-my-day 21 of 21 (Meal Prep emulators).
+- Planning and plan specs 162 of 164, My Day, routines and Focus 147 of 150, account specs 59 of 98, smoke 51 of 77. All failures are on the known-failures list.
+
+### Not verified
+A real phone, the Android app itself (live website code stood in for it), Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in). Clocks were moved in the page, not on the PC.
+
+### For the owner
+- Not ready yet: three small code fixes and one sentence, then a short recheck of these points.
+- Sharing itself is safe in this version: what went wrong here is a message that says too much is shared, and the list of day templates.
+- As before: turn sharing on and off on the website only, until the Android app has its own update.
+
+Gate after the fixes: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
+
+## Privacy release, third recheck, with TASK-116 merged — CHANGES REQUIRED, one must-fix (2026-12-25, head 4f0118e)
+Reviewer: a Claude session that built none of this. Scope: 2678410..afffd44 and the merge with live 6ae42cb. Evidence, probes, output, pictures: `D:/ChronaSenseQualificationEvidence/20261225-release-privacy-review/round3/`. Synthetic people, RTDB emulator, real rules, live 6ae42cb beside it.
+
+The four must-fixes of d97c304 are fixed on every path I tried, the privacy core holds and the merge is right. One fault is left, in the day templates. It was already in 2678410 and my last review did not find it.
+
+### Must fix
+1. **Data of another device, worse than live: a device is left with an old list of day templates, and its next change deletes the newer block on all devices** (storage.js:1406, reached from the listener at 1827).
+   - Three open devices, clocks right. C changes the list offline. A or B then changes it online. C comes back. Expected: the later list everywhere.
+     The server ends right. In 17 of 70 rounds on this head, A or B is left with C's older list, although it has the time of the newer one (r2-apart.mjs, r4-next.mjs). At 2678410 7 of 16. **Live: 0 of 76.** With two devices I did not see it (0 of 22).
+   - It says nothing and does not correct itself: 6 s later the same. A restart heals it (r3-after.mjs, 1 of 1). Without a restart the next block added on that device sends the old list with a new time: the newer block is gone on all three devices, in the settings
+     and in the second copy, 2 of 2 (r4.txt).
+   - Cause: `templates` arrives with C's list and its time is read after that. Meanwhile this device sends its own list again, so the time that comes back is its own. `localStamp > incomingStamp` is false for equal times, so the old list is taken. It is must-fix 2 of the
+     last review again, for a list that is not empty. The line is the same on live, but here the device sends its list again later (`syncSettings()`, then `syncTemplates()`), and that fits my measurements; I did not trace the messages one by one.
+   - Fix, tried in a scratch copy: `>=` in place of `>` in `if (localTemplates.length && localStamp > incomingStamp) return false;`. Then 0 of 48. settings-sync.spec.js 51 of 51 and settings-sync.test.js pass; smoke "sync now": 2 of 3, the one that fails is on the known list.
+     It also cures two histories in which live itself drifts apart (705 and 712 below). Add a test with three devices, or one that hands an old list with the time of the newer one to `applyRemoteTemplates`.
+
+### Should fix
+- None.
+
+### Nits
+- Decision 82, limit 13: with a waiting settings write, a deletion is undone when another device changed the list and this device had not heard it (table 41, 125, 209, 293: the deleted block comes back together with the new one; live deletes both). It is the stated rule "a block too many can be deleted again", and it saves
+  the new block. Limit 13 speaks only of the case without a waiting write. One sentence more would make it complete.
+- "Both online, the same moment" (q3): one device kept the list, the other and the server were empty. It is the known case of one millisecond in limit 13; live empties all.
+
+### Checked, and right
+- **Point 1 of d97c304, full device** (q1, n1, n2, both directions): online no message. Offline the message and the card's sentence, both gone with "Saved". Back online before the message is due: never shown. Pressed again while it is on the screen: the old one goes, one for the new press comes.
+  Another device's choice arrives first: it goes, and a lost ON is told. Another message that took its place stays. Refused by the server: said; allowed again: gone. Another account: shown nothing; back again, the choice still arrives.
+  No "Saved" while the server had something else.
+- **Point 2** (q8): empty everywhere in 4 of 4, also after a restart. **Point 3** (q3): the new block is kept with a clock 20 and 120 s behind. **Point 4**: the sentence is right.
+- **The new rule for day templates**
+  - The builder's table: 44 of 294 combinations repeated by me on this head and on live. All 44 give the builder's result on both sides: 24 as live, 20 better, 0 worse.
+  - Not in the table: random histories with three devices, one or two blocks, skip a date, update from an entry, form, restart, another account, clocks off by up to 1 h. 40 on both versions: 34 end as on live (3 of them drift apart on both), 5 better, 1 worse (700, the must-fix).
+    A first run of 16 on an overloaded PC was cut off after 13, 11 of them complete: 7 as live, 2 better, 507 drifts apart on both, 511 here only (not in 4 repeats).
+  - No list wandered: 0 writes at rest in every complete history. Only in memory: which versions are known, and the mark of an emptied list. After a restart an unsent deletion of the last block comes back, as on live (limit 10).
+  - "Add back" uses the same function; it is covered by the builder's spec, not by a probe of mine.
+- **Privacy core**, new seeds, 20,000 histories each, model brought up to the new rule. "Accepted" = the server had that OFF.
+
+| Histories | Last press OFF, ends ON | accepted by the server | without a message | devices differ |
+|---|---|---|---|---|
+| right clocks | 0 of 10,024 | 0 | 0 | 0 |
+| right clocks, cut off | 0 of 9,963 | 0 | 0 | 0 |
+| 2 s off | 0 of 10,036 | 0 | 0 | 0 |
+| 1 h off | 0 of 9,917 | 0 | 0 | 0 |
+| 1 h off, moved, cut off | 95 of 9,993 | 0 | 0 | 0 |
+| 1 h off, with old versions | 393 of 10,038 | 0 | 0 | 3 |
+| full devices | 178 of 9,951 | 0 | 178 (not in the model; the app says it at the press) | 0 |
+
+  95 is known limit 6. With old versions an accepted OFF was undone for a time in 861 histories, known limit 1. The model has no second copy of the templates, so it cannot show the must-fix.
+  Card, new seed: 70 steps, 140 comparisons with what the partner reads, 0 say less, 0 page errors.
+- **Merge**: every code line and test line of 50cf576..6ae42cb is in the merge once; apart from the token index.html differs only in the order of one line. My Day files, my-day-morning.spec.js and docs/RELEASE_20261225d_MORNING.md are the same. One token, 20261225-morning-privacy; the older names stand in comments and in the retired list.
+  Pins recomputed: web 6df2e699, bundle 4cfb0d88, rules 14031b8f, equal to ci.yml. Count 1,621 = 1,502 + 53 + 66. www/ equal. Known-failures list unchanged. No test weakened.
+  Messages together at 390, 320 and 320 with 200% text: "Not saved. You are offline" below and the sharing or full message at the top stand apart, all buttons can be pressed, no sideways scroll (`probes/notice/`).
+- **Rollback** to 6ae42cb and forward: settings kept, sharing stays OFF, goals saved by live arrive, 0 writes in 8 s idle, no page errors. storage.js at 6ae42cb is byte for byte that of 50cf576, so the sentence on the owner's page is true.
+- **Owner's page**: every sentence true and plain. It says nothing about the must-fix, and needs nothing when that is fixed.
+- **Faults planted by me**: 6 of 6 caught (`mut-0.txt` to `mut-3.txt`). In mut-0 the line "SURVIVED" for fault 2 is a run that my own time limit cut off; repeated to the end it is caught.
+- **focus-my-day-controls:350**: the builder says it can fail now and then, on live as well. It passes 10 of 10 here and 10 of 10 on live 6ae42cb, so I did not see it fail on live. But it failed in the builder's CI and once in the evidence of TASK-120, a branch without this release
+  (the field was 13 px under the notice, line 363). So it is an unsteady case that this release does not cause. It is worth a look of its own, not here.
+
+### Tests
+- npm test: 3,210 tests, 3,209 passed, 1 skipped, 0 failed (117 commands). Lint 0 errors. Hosted CI 51832994817: 16 of 16 on this head, as checked by the coordinator; an earlier run on this head, 51826566136, ended red after two attempts; the first had case 350.
+- settings-sync, partner-sharing-text and my-day-morning 119 of 119. Partner specs 52 of 52. household-my-day 21 of 21 (Meal Prep emulators).
+- Planning and plan specs 164 of 164, My Day, routines and Focus 147 of 150, account specs 59 of 98, smoke 51 of 77. All failures are on the known-failures list.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, a really full browser storage (failing saves stood in). Clocks were moved in the page. The PC was very busy; the rate of the must-fix depends on timing.
+
+### For the owner
+- Not ready yet: one small fix in one line of code, a test, new pins, then a short recheck of that point.
+- Sharing itself is safe in this version. The fault is about the list of day templates when three devices or tabs are open.
+- As before: turn sharing on and off on the website only, until the Android app has its own update.
+
+Gate after the fix: `approved` = held for the owner (privacy, sync). TASKS.md is not changed here. Nothing was merged or deployed, and no app code was changed.
+
+
+## TASK-120 review — CHANGES REQUIRED (2026-12-24, head 6bfabec, base 4e8662b, live app 5288b29)
+Independent review; the reviewer built none of it. Own worktree, own probes and faults, database emulator and made-up data only.
+Evidence, probes and pictures: `D:/ChronaSenseQualificationEvidence/20261225-task120-review/`. Suggested fixes for 120-1, 120-3 and 120-4: `proposed-small-fixes.patch` there (not applied on any branch).
+
+**Verdict: the core is sound. No press that the screen accepted was lost, sent twice or changed in any test, and a device an earlier version left stuck is cured without a moment lacking a complete copy.
+One must-fix: a new device whose history is too big gets no full-device message at all, and that is the person most likely to clear the browser. Two small should-fixes, one text error, and one limit that
+needs a fix or the owner's written yes.**
+
+### Must-fix
+- **120-1. A new device over the limit does not say that it is full** (index.html:4380, `accountingFullState`).
+  Repro: new device, 7,200 short entries (also 1,000 entries with 700,000 characters free), Start, Stop, reload. The app shows no entries, two changes wait, and the message is "Accounting is unconfirmed.
+  Your original pending operation is retained; saving and editing wait for confirmation", with "Check now" and "Keep server version". The older card below it does say "Saved on this device — awaiting sync" with the session. Nothing says that the device is full, why the history is missing, or not to clear browser data.
+  The same on a stuck device where IndexedDB does not work. Pictures: `over-limit-new.png`, `far-over-limit-as-built.png`.
+  Why: the first download waits in its slot, the record itself is small, so `accountingHasRoom()` is true and nothing counts as stuck. The function then says "not full", though the last drain ended `storage-full`.
+  Harm: an empty app without a reason invites clearing the data or reinstalling, and that deletes the waiting sessions. Change 3 of the task asks for exactly this message.
+  Fix: the coordinator remembers whether its last drain ended full; `accountingFullState` uses it. Tried in the browser: "Storage on this device is full. 2 changes are saved here but not sent yet.
+  Don't clear your browser data.", also after a reload, and "Keep server version" is gone. Add a test with a first download that does not fit even once, before and after a reload.
+
+### Should-fix
+- **120-2. On a full device one Break, Switch, Focus, Undo or edit stops all logging until there is room** (index.html:4758 `ordinaryCaptureAllowed`, with the new line in accounting-command.js:246).
+  Repro: 199,000 characters free, line at 200,000. Break, Stop, Start, Stop. The live version sends all of it. The new version keeps the Break and refuses every later Start and Stop, also after reloads: 0 of 3
+  later sessions taken. With only Start and Stop it is 3 of 3.
+  Judgment on the "blocked Stop" limit: **should-fix, not a blocker.** The refusal is shown, the running session goes on with its start, and nothing accepted is lost. The live version has the same rule offline. But
+  offline ends by itself and a full device does not. It also starts about 200,000 characters (roughly 240 entries) earlier than the live version's own wall. At that wall the live version loses the presses, so there the new one is better.
+  Fix, one of two: (a) while the record has no room, refuse these actions before they are kept, in plain words, so that Start and Stop go on working; this changes acceptance point 2, where they are kept.
+  Or (b) let such a change use the kept room down to 60,000 when it is the first one waiting. Not tried. Otherwise the owner accepts the limit in writing.
+- **120-3. A full device freezes at every press and at every 30-second check** (accounting-command.js:1340, `lightenFirstDownload`).
+  4,000 entries, 78 finished changes in the record, busy PC, live to new: one send attempt 37 to 1,726 ms, the 30-second check 1,684 to 4,620 ms (longest freeze 2.4 s), Start 2,040 to 3,761 ms, Stop 1,242 to 3,507 ms.
+  Why: `alone(op.id)` reads and parses the whole record again for every finished change, before asking whether it is a first download at all.
+  Fix, one line before it: `if (op.input.name !== 'hydrate-accounting' || op.input.compacted) continue;`. Tried: 1,630-2,020 ms becomes 451-583 ms. A phone will be slower than this PC (not measured).
+- **120-4. The fault CI found is still there for the new key itself** (accounting-command.js:235, `keptRoom`).
+  If `ta3-accounting-room-v1` cannot be read, `keptRoom()` throws, and every submit throws with it. The press stays in its slot, but nothing is sent, on a normal device too. Any other unreadable key is fine now.
+  Fix: read it in a try/catch and treat it as "not decided". Also refuse a value below 60,000: today "0" is accepted and keeps no room. Tried: sent normally; 118 of 118 accounting unit tests pass.
+- **120-5. DECISIONS #79, known limit 2, is wrong: "Start and Stop can follow each other without limit".** Each press takes 3,400 to 4,800 characters. From 230,000 free, 28 sessions were stored; then a press
+  existed only in the page. At the smallest line (60,000) it is about 7 sessions (calculated). After that a reload loses the press, as before the task, and nothing in the app makes room: a delete waits too.
+  The live version stored 3 sessions in the same setup. Fix: write the real numbers. The page-held message is right.
+
+### Nits
+1. A device with less than 60,000 free stops sending at once, where the live version still sent at 40,000. #79 says so.
+2. The archive step waits for IndexedDB without a time limit while it holds the account lock. If the open never answers, sending stops until the next visit. Presses are still kept, and the next visit heals.
+3. The line is not decided anew when an older version used up the room in between. The new version then sends nothing until there is room. Rare.
+4. At 320 px and 200% text the page-held message fills up to 60% of the height and needs scrolling. The buttons are reachable.
+5. The refusal of a blocked press still reads "Changing time waits for your retained accounting operation" (older text).
+6. The "applied" and "waiting" cures work only while the same account is signed in; a second account's stuck download waits for that person.
+
+### The ten questions
+1. **Loss.** Nothing lost, doubled or moved. Coordinator walk: 780 runs, about 11,850 presses, about 5,030 crashes at any storage write or just after a server write, room at, one below and one above each limit and at zero.
+   Browser: Start, Stop, check-in, Focus, Break, Away, Switch, Undo, edit, delete; reloads, two tabs, an old tab beside a new one, offline, account A to B and back.
+2. **Cure.** 14 cases (waiting or applied; IndexedDB missing, never answering, failing, full, returning a changed copy, losing the row, healthy): a complete copy existed at every moment, and the session arrived once.
+   8 page kills and three tabs at once: the same. The archived copy put back by hand opens in the live version. All kills fell before the archive write; the moment between archive and replacement is covered by the lost-row case and the builder's unit tests.
+3. **Limits.** Honest about the blocked Stop, wrong about "without limit": 120-2 and 120-5.
+4. **Normal device.** Same behaviour. 2,000 entries, back to back, middle of 6: Start 3,835 to 3,362 ms, Stop 4,153 to 3,647 ms, memory 40 and 40 MB, stored 3,457,693 to 2,619,803 characters. Measuring the used space costs
+   under 0.1 ms. At 4,190 entries the live version reached its wall after the first sessions, so there is no fair before; new: Start 6,680, Stop 7,048 ms, no freeze between. The PC was fully loaded, so only the comparison counts.
+5. **Rollback.** True in both directions, with waiting Start and Stop, Undo, Break, Switch and Focus: the previous version sends each once. The stated revert order (3, 2, the key fix, 1) has no conflict, and the unit tests pass at each step.
+6. **Unreadable keys.** One left: 120-4.
+7. **storage.js.** Needed: the new line comes before the browser's own refusal, which used to remove the spare copy. Minimal. By reading, no path removes a copy that is not proven to be in the confirmed log.
+8. **Adapted tests.** None is weaker. entry-validation: loads the new helper. notification-reliability: a stand-in for the new function. accounting-storage-durability: only the wording.
+   accounting-superseded-start: waits for an empty queue, then the same checks; a stuck queue fails it. zz-ref-deref: a fixed limit of 5,000 for both forms instead of a ratio, which is stricter.
+9. **Message.** Rendered at 320, 360 and 390 px, 100% and 200% text (24 pictures): no cut words, no sideways scrolling, buttons at least 44 px, gone when nothing waits. Wrong only in the state of 120-1.
+   "Keep server version" pressed three times on a device over the limit lost nothing.
+10. **With TASK-115** (ef559e1). No conflict in logic. Conflicts only in version tokens, the test chain in package.json, the DECISIONS end, CURRENT_RELEASE and the CI count and pins. On the trial merge: npm test 3,211 tests, 3,210 passed, 0 failed, 1 skipped; full-storage, message, history and My Day specs 35 of 36;
+    three accounting specs and zz-ref-deref 57 of 59. The three failures come from the loaded PC and passed when repeated (details under Tests).
+    **TASK-115 first, if it is ready**, because TASK-120 goes back once more. The second one then needs one new common version token (accounting-command.js too), both test files in the chain, both old tokens retired, the new wider count
+    (1,527 before main's own changes) and new pins; rerun the accounting, full-storage, accounting-idle-read and My Day specs and CI. origin/main has since moved to 7cea182 (TASK-122: tests and records only); 6bfabec merges into it without conflict.
+
+### Tests
+- CI 51712789135 is on 6bfabec: 16 of 16 jobs. Accounting 905 of 905 (323, 415, 167). Wider suite 1,522: 1,296 passed, 226 failed, none outside `scripts/ci-known-failures.json`. That file is unchanged. The counts 905 and 1,522 (+25) are right.
+- npm test here: 3,195 tests, 3,194 passed, 0 failed, 1 skipped.
+- 80 sessions on a new device with 4,190 entries, on 6bfabec: passed (16.4 min on a loaded PC).
+- Accounting suite here, on a PC at 100% load from other work: 901 of 905. Storage, message, focus, account-switch and break specs: 137 of 183; 45 of the 46 failures are in the known list. The other failures, each looked at:
+  - accounting-staged-effects:103 (3 times): the test jumps the clock 45 minutes, and the normal check-in, which runs every second, fires before the test stops it. The block start moves, the session start stays right. Then 68 of 68 on this branch and 68 of 68 on the base.
+  - accounting-qualification-closure:294: the browser does not report the forced page crash in time. The same on the base: 8 of 16 fail there, 10 of 16 here.
+  - accounting-qualification-closure:513, accounting-undo-refusal-retry:159 (page closed), focus-my-day-controls:473: passed when repeated. For 513 the cause was not looked into further.
+  - On the trial merge: accounting-superseded-start:146 ran out of its 30 seconds (6 of 6 with 90 seconds), accounting-account-successors:129 (6 of 6 when repeated), and full-storage-message:77.
+- **full-storage-message.spec.js:91 (new test) can fail on a slow computer.** It reads the server once, right after Stop. In the failed run the Stop was still in the send queue, so nothing was lost; 5 of 5 on both trees when repeated. Let it wait for the server (`expect.poll`), or CI will fail one day without a fault.
+
+### Not verified
+A real phone, the Android app, Safari and Firefox, a screen reader, real accounts, the live database. SMOKETEST.md by hand. household-my-day.spec.js (needs the Meal Prep emulators). Phone usage and scheduled blocks on a full device
+over several days. Speed on a quiet PC. A page kill exactly between the archive write and the replacement.
+
+Gate for the next round: `approved`, held for the owner. It touches the accounting record and what is sent. Set the task back to `codex` with 120-1 to 120-5. For the recheck: the new test for 120-1, the drain time on a full device,
+the unreadable line key, and the owner's decision on 120-2. Nothing was merged, deployed or pushed except this review branch.
+
+---
+
+## TASK-120 round 2, with TASK-115 — CHANGES REQUIRED (2026-12-25, head dc6e98b, live 50cf576)
+
+Independent reviewer, did not build it. No app code changed. Synthetic data and emulators only. Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task120-review/round2/`.
+
+The store underneath is sound: no accepted press was lost, doubled or moved. The fault is in the screens above it. On a full device they say "Start and Stop still work" where that is not true, and work time then goes unrecorded or gets a wrong end.
+Hard Rule 9 comes first, so this goes back once more.
+
+### Must-fix
+- **120-6. After a waiting Stop, My Day has no working Start** (daily-command-center.js:38; household-my-day.js:134-160 and its list; index.html `runningPlanItemId` 8984, `stopTimerForCompletedPlanItem` 8990, `startPlanItem` 12201, `useChip` 12242).
+  Repro, real clicks at 390 and 1280 px: start a planned task with room, let the server confirm it, let the device become full, press Stop. The Stop is kept (0-20 is right later). The card still says "Tracking now" with Stop.
+  Start on another task answers "A session is already active. Use its current controls before starting another task." No other Start is reachable, also not after a reload. 30 minutes of the next task were recorded nowhere.
+  "Mark done" on the stopped task answers "The timer could not be stopped … Stop it, then mark it done", without end. A second Stop does nothing and says nothing; it does no harm. Picture: `card-new-full-start-other.png`.
+  Why: these screens read the confirmed `running`; the waiting Stop exists only in the provisional frame. A device that was idle when it became full works: three sessions by real clicks, all right on the server.
+  **This is the state in owner-2-storage-full.png. Fix it in this task, not separately.** The live version has the same fault offline and with 5,000 characters free. But offline ends by itself and a full device does not, and with 30,000 or 199,000 free the live version still sends and works.
+  Fix: these screens and guards use `ordinaryProvisionalState()?.frame.running` when there is a provisional state. Test with real clicks: Stop, Start other, Stop, reload in between, Mark done; full and offline.
+- **120-7. The "Timer was running" question never closes on a full device, and one answer leads to a wrong end** (index.html:7039-7067, `handleRecovery`).
+  Repro: confirmed session running, device full, close, reopen. Either answer is stored as `recovery`, but the question stays and covers the whole app until a reload. A second, different answer is stored too; with room again one of them stays behind as "couldn't be matched".
+  After "No, it was accidental" and a reload, Stop at 60 minutes is refused: "Storage is full, so this can't be saved yet. Your session is still running. New changes are not possible until there is room." With room at 180 minutes the entry became **0-180**.
+  DECISIONS #79 keeps this action because "it records time already spent". That is true of "Yes, I closed it intentionally". "Accidental" records nothing and blocks everything. Live has the open question too, offline and at 5,000 free; at 30,000 free it works.
+  Fix: without room, "accidental" closes the question and keeps no command; "intentional" is kept and closes the question at once; no second answer. Correct the row in #79. Test both answers, then Start and Stop.
+- **120-8. Focus from a running session near the line ends the session, then says "Nothing was changed"** (focus-mode.js:1191-1193 and 914).
+  Repro: running session, 300 entries, 17,000 to 24,000 characters above the line. There is room for `enter-focus` (session logged and stopped), then `focus-start` is refused: "Storage is full, so a Focus session can't be saved. Nothing was changed." At 28,000 it fits. Picture: `focus-two-steps-22000.png`.
+  The logged time is right, but the person believes the session still runs. Fix: ask for the room of both commands before the first, or do both in one.
+
+### Should-fix
+- **120-9. "Storage on this device is almost full. Your time is still saved and sent." is also shown when there is no room any more** (index.html:5865). Then the next press is not sent. It stands beside "Storage is full…". Dismissed (7 days), nothing is said at the line until a press waits. Show it only while `accountingHasRoom()`.
+- **120-10. accounting-staged-effects:1355 now depends on timing.** This branch failed 9 of 18 runs alone, live 0 of 18. After one refused write `lastDrainFull` stays true until the next send attempt, so `syncPhoneUsage` returns false (index.html:3073, 17428). The Focus session still arrived every time looked at.
+  The phone usage is asked for again at the next check, 15 minutes later (by reading). No time is lost, but CI will fail one day. Fix: send once before giving up, as index.html:4475 already does for a person's press, or let the test wait for that.
+
+### Nits
+1. Seven of my 18 deliberate faults in accounting-command.js are not caught by the unit tests: `lastDrainFull` for any account; no second read after the archive (record, and slot); `makeRoom` ignoring an account change; refusing a write that makes the record smaller; finishing with all the room; not looking at the room again after an import. The code is right in each place.
+2. "Start and Stop still work" is also said when less than one press (about 4,200 characters) is free. By reading.
+3. "Show" says "Started offline — awaiting sync" on a full device that is online (index.html:4870).
+
+### The eight checks
+1. **Round 1.** 120-1, 120-4 and 120-5 are done; 120-4 with eight unreadable or odd values. 120-3: the change is there, the builder's times were not measured again. 120-2 is done in the functions, but 120-6 and 120-7 bring the same harm back.
+2. **Action table.** Refused with nothing changed on screen, in storage or on the server, typed text kept: clear a day, rename, Away, Switch, sprint, Undo, bulk update, and the builder's rows. Kept, still there after a reload, sent once with the right times: quick save, same as last, common, form and sleep log, leaving Focus, Focus work end, Focus during Away, Away during a Break, break without logging, Stop.
+   Wrong: recovery (120-7) and Focus from a running session (120-8). The quick-retro row was not finished.
+3. **TASK-115 beside it.** Every deliberate fault in its slot copy, page-held presses, order, length comparison and queue is caught. Random runs with two tabs: 880 runs, about 13,300 presses, 5,100 crashes, 66,000 answers compared with a full read: nothing lost, doubled, changed or hidden.
+4. **Owner picture:** 120-6, before release.
+5. **Nearly full device.** It stops sending about 200,000 characters earlier than live: about 240 short or 155 long entries. A device already past its line sends nothing more, though live would still send for a while, and nothing in the app makes room until TASK-055 B2. For the early notice see 120-9.
+6. **Changed tests.** None checks less. accounting-storage-durability now names both held changes and the text; the steadied tests check as much or more. The builder's three load-dependent tests pass alone on this branch and on live, so they are not new faults.
+7. **Suites:** see Tests. Pins (web, bundle, rules), the counts (2,474 = 905 + 25 + 1,544), the tokens and the `www/` mirror were worked out again and are right. Messages at 320 and 390 px and 200% text: readable, not cut, buttons reachable.
+8. **Trial merge** with release/20261225c-privacy (1a4d2bf): conflicts in ci.yml, CHANGELOG, REVIEW, TEST_REPORT, package.json, two test files, index.html and its mirror. In index.html only version tokens. entry-validation.test.js needs both lists of names. No conflict in logic by reading. The merged tree was not run; it needs one new token, new counts and pins, and all suites again.
+
+### Tests
+- CI 51769695030 on dc6e98b: 16 of 16 jobs.
+- npm test: 3,221 tests, 3,219 passed, 1 skipped, 1 failed (partner-view-freshness, busy PC; 3 of 3 alone).
+- full-storage, -history, -message, accounting-storage-durability: 49 of 49. household-my-day: 21 of 21 on the third try; the first two failed while opening the page (time limit, then a refused connection to the test server).
+- Accounting: 901 of 905, on a PC at 100% load from other work. The four failures: staged-effects:1355 is 120-10. superseded-start:146 runs out of its 30 seconds (3 of 3 on both versions with 120).
+  undo-refusal-retry:159 passed 8 of 8 alone (live 2 of 4). stale-command:1848 waited 30 seconds for its result in vain; 8 of 8 alone on both versions, cause not looked into further.
+- Focus and My Day: 190 of 225. 34 of the 35 failures are in `scripts/ci-known-failures.json`; my-day-timeline:336 passed 2 of 2 alone on both versions.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. The merged tree. The drain times of 120-3. SMOKETEST.md by hand, except its full-device item, whose line "Stop and Start still work" fails by 120-6.
+
+### For the owner
+- A nearly full device stops sending earlier than today (about 240 short entries). What is logged stays on the device, but the app offers no way to make room yet. TASK-055 B2 is needed soon.
+- Today's live version also has 120-6 and 120-7, offline and when almost no storage is left.
+
+Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-6 to 120-10. Recheck: the three must-fixes by real clicks, full and offline, and all suites after the merge. Not merged, not deployed.
+
+## TASK-120 round 3 — CHANGES REQUIRED (2026-12-25, head 50b6ae1, diff dc6e98b..50b6ae1, live 50cf576)
+
+Independent reviewer, did not build it. No app code changed. Synthetic data and emulators only. Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task120-review/round3/`.
+
+120-6 to 120-9 are fixed for Start and Stop, with the right times on the server. Two small things remain. The first is the harm of 120-6 again, this time for Away, Break and Focus.
+
+### Must-fix
+- **120-11. Near the line the app lets Away, a Break or Focus begin, but then cannot end it on screen, and nothing can be started any more** (index.html:4711 `stageAccountingChange`, 4454 `accountingRoomRefusable`, 4468 the words; focus-mode.js:1192).
+  Repro, real clicks at 390 px, no other change in between: running session, 16,500 characters above the line, Away "Lunch" is accepted. After 10 minutes press "Back to work". The end is kept (10-20 is right later), but it no longer fits to be sent.
+  The card goes on: "Lunch · Away · 15:00 · Back to work", also after a reload. A second press answers "Storage is full, so this can't be saved yet. **Away is still on.**" That is false, its end is stored. Start on another task answers "A session is already active. Use its current controls".
+  The next 30 minutes of work were recorded nowhere. Live, same clicks and same free space: Lunch 10-20 and the next task 25-55 are on the server. Picture: `pictures/away-near-line-new-1.png`.
+  Measured: Away and a Break are stuck when begun at 16,500 and free at 19,000. Focus from idle is stuck at 16,200 and at 18,000. The same happens at any distance if other data fills the device during the Away.
+  DECISIONS #79 accepts that such an end "blocks all", and rounds 1 and 2 let that pass. But here the app itself allows the start a moment before, and it need not.
+  Fix: ask for the room of the start AND its end: 32,000 for `start-away`, `start-break` and `focus-start`, and three commands for Focus from a running session. Tried in a copy (`suggested-120-11.patch`, without the Focus part): no start that was allowed got stuck.
+  Also, while an end waits, do not say "Away is still on" or "Your break is still running"; say that the end is saved and waits. Test with real clicks: start just above the line, end, Start other.
+- **120-12. "Everything you logged here is sent" can be false** (index.html:5909-5910, `roomNoticeWanted` 4419).
+  Repro: a change of this device was not applied because another device logged meanwhile, and is kept for review. Then the device reaches the line. The notice says "Everything you logged here is sent", directly above "Stop · Phone B · 9:50 → 10:00 (10m) — not applied … Kept for review". Those 10 minutes are on no server. The "almost full" notice says "Your time is still saved and sent" in the same state.
+  Whoever believes it may clear the browser data. Pictures: `pictures/held-full.png`, `held-low.png`. Fix: leave that sentence out while anything is kept for review. Live has no such notice.
+
+### Should-fix
+- **120-10 is not finished: accounting-staged-effects:1355 still depends on timing.** As it stands it failed 5 of 42 runs here, on a busy PC, and 0 of 20 on live beside it.
+  The cause is new: the extra send lets an automatic refresh in first, so the phone usage depends on that refresh and not on the Focus change (line 1381). It does no harm: with that one line relaxed, 24 of 24 passed, 1 of them with the refresh first, and all times were right. But CI will fail one day. Fix the test (accept a refresh that follows the Focus change), or take the dependency before the extra send. No endless sending: one extra try per check.
+
+### Nits
+1. The "one question, one answer" guard (`_recoveryAnswered`) can be taken out without a test failing. Closing the question already stops the second press, also online. Harmless.
+2. DECISIONS #79 says 11 sessions fit at 120,000 characters. Measured here: 26 at 230,000, 15 at 120,000, 7 at 60,000. The conclusion stays.
+3. #79 says the gaps do not offer waiting time. That holds for a session the server already had. A session started and stopped while everything waits is offered as untracked. Logging it is refused, so nothing is doubled. Offline live does the same.
+4. The status line of a second tab can say "1 change" while 2 wait, until it is drawn again.
+5. With a Stop held only in the page, a second Stop says "Your session is still running" beside "Stop not saved yet".
+
+### The ten checks
+1. **120-6: fixed for Stop and Start.** Two tabs, full and offline: the second tab knows of the Stop at once, starts the next task, and the first tab stops it: 0-20 and 25-35 on the server. Neither tab can start over the other. `shownTimer` was compared with a fresh answer at every call in all 20 screen cases, and while the account changed in one open page (4 cases): never stale.
+   Another device logs meanwhile: what waited is kept for review with "Log this time", the same as live offline. Heartbeat, pings and the crash question were right in every run. A partner sees the server's state, so an old session shows as running until there is room (by reading; the same offline).
+2. **Page-held Stop:** words and button are true. Closing the page warns, and the session then runs on.
+3. **120-7: fixed.** Both answers, full and offline, also for a session whose own Start waits, a second question, and a check-in that was due: right times, no loss when the ping is not recorded.
+4. **120-8: fixed.** 11 amounts of room from -20,000 to 45,000, each from running and from idle: never half done, "Nothing was changed" only when true. Quick retro right.
+5. **120-9** fixed, except 120-12. **120-10** see above.
+6. **Changed tests:** the new expectation in accounting-idle-read is right, because the old one described the fault. The stub in notification-reliability only adds a name. 14 fixes undone one by one: 13 turn a test red, the other is nit 1. Known-failures list unchanged.
+   stale-command 516 and 768: 12 of 12 alone here and 12 of 12 on live, and both passed in the full run. Load, not this branch.
+7. **Sending line:** keeping 200,000 is right, and the numbers are plausible apart from nit 2. The text about it is true and plain, but should also say what 120-11 is about.
+8. **TASK-115's gains are there.** Idle: the same number of storage reads and draws. While a timer runs, the waiting state is asked for about 2.5 times as often (40 against 16 in 15 s). That costs 1.7 ms against 1.3 ms with a 2.5 to 3.7 million character record: not noticeable.
+9. **Pins, counts (2,494 = 905 + 25 + 1,564), token and `www/`** were worked out again and are right. Messages at 320 and 390 px with 200% text: whole, not cut, every button reachable by scrolling.
+10. **Trial merges, not committed.**
+    TASK-116 (6ae42cb): conflicts in ci.yml, CHANGELOG, REVIEW, TEST_REPORT, household-my-day.js, index.html (8 places, only version tokens), personal-day-boundary-web-runtime.test.js, and the two `www/` copies. In household-my-day.js keep both: `!!shownTimer().stopHeld` in the redraw key, and the new empty-day line. On the merged files: my-day-morning 53 of 53, full-storage-message and -screens 39 of 39, six unit files 83 of 83.
+    Privacy release (2678410): conflicts in ci.yml, the three records, entry-validation.test.js (both name lists), package.json (both test lists), personal-day-boundary-web-runtime.test.js, index.html (8 places, only tokens) and its copy. storage.js merges by itself and keeps both sides. No conflict in logic by reading; not run.
+
+### Tests
+- CI 51795729099: 16 of 16 (checked by the coordinator).
+- npm test: 3,229 tests, 3,228 passed, 1 skipped. Lint 0 errors.
+- full-storage files and accounting-storage-durability: 69 of 69. household-my-day with emulators: 21 of 21.
+- Accounting with the two related files: 913 of 920. Six failures are in the known list, the seventh is staged-effects:1355.
+- Focus and My Day: 210 of 244. All 34 failures are in the known list.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the partner's screen itself, all other suites on the merged trees. SMOKETEST.md was not walked by hand. The PC was at full load all the time.
+
+### For the owner
+- A device that is nearly full stops sending about 240 short entries earlier than today. Start and Stop go on being saved there, about 26 sessions, but the app offers no way to make room yet. TASK-055 B2 is needed soon.
+- If the phone is full and time is also logged on the PC, the phone's sessions come back later as "Kept for review", each to be added with "Log this time". That is so today without a connection, but a full phone stays that way for longer.
+
+Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-11, 120-12 and the test of 120-10. The next recheck can be short: these three, the full-storage files, npm test and pins. Not merged, not deployed.
+
+## TASK-120 round 4, with TASK-116 — CHANGES REQUIRED (2026-12-25, head f4779a46, diff 50b6ae1..f4779a46, live 6ae42cb)
+
+Independent reviewer, did not build it. No app code changed. Synthetic data and emulators only. Evidence: `D:/ChronaSenseQualificationEvidence/20261225-task120-recheck4/` (probes, logs, pictures, two suggested fixes).
+
+The builder's points 1 to 5 hold in what I ran, and 48 random mixed histories came out right to the minute. Two things stop the release: a phone that can lock itself for good, and a way back that loses time. Both have a small fix that I tried in a copy.
+
+### Must-fix
+- **120-13. A full phone can lock itself for good when another device ends the same session** (index.html:4897 `throw Error('Missing provisional source')`; the error is kept at 5040, and then nothing is taken or sent).
+  Repro: phone, session running, storage full. Stop it (or end Away or a break), Start "Next". On the PC, end the same session and log something. On the phone, Stop "Next". Then make room.
+  The phone says "Stored time on this device could not be confirmed. Its original data is retained; logging is paused." It stays so after Check now, after reloads and with all storage free. No Start works any more. "Next" is not on the server, and the list offers no "Log this time" for it.
+  Seen in 18 of 18 runs with the phone's Stop after the PC's (a plain Stop, Away and a break). With the Stop before it: Away and a break lock too, a plain Stop does not.
+  Live, the same clicks and the same free space: everything is sent, nothing locks. 50b6ae1 locks as well; round 3 did not find it.
+  Cause: an automatic refresh waits between that Start and that Stop. It is applied when the Start is already kept for review and the Stop is not yet. The drawing then looks for the Start, does not find it and throws.
+  The line itself is old. Live can reach it too, but only offline, with a reload or refresh between Start and Stop (reproduced on 6ae42cb). On a full device it is now the normal course.
+  Fix: one line before 4896, "if what it follows is kept for review, stop here" (`suggested-lockout-fix.diff`). With it 6 of 6 runs stay open and offer the time that is on no server. It also freed 8 of 8 phones that were already locked. I did not run the other suites on it. Test it with the refresh in between, full and offline.
+- **120-14. There is no safe way back yet.** See "Going back" below. Needed before the release: a way-back build, tested and ready, and #79 limit 15 corrected.
+
+### Going back to live 6ae42cb
+**Plain rollback is not safe.** Reproduced with data written by f4779a46: 13 histories stopped logging, 9 others went on.
+- *What happens:* online, live sends the end (or the log by hand). It then refuses the press after it (`ordinary-predecessor-unproven`) and keeps that and all that follows.
+- *What the person sees:* "Accounting is unconfirmed. Your original pending operation is retained; saving and editing wait for confirmation." Check now changes nothing. Every Start answers "Changing time waits for your retained accounting operation". In some cases the card shows a session that cannot be stopped.
+- *Is time lost?* What was pressed before is kept and arrives, with the right times, when this version is back (all cases). **What the person does while live is back is recorded nowhere.**
+- *Who is hit:* any device, also with plenty of storage. It is enough to have ended Away, a break or Focus, or logged by hand, offline or on a full device, and then pressed Start or Stop before that was sent. Seen offline and full for Away, a break, Focus and a log by hand, and full for a switch out of Away.
+- *Who is not hit:* a device with nothing waiting, with only Starts and Stops waiting, or with an end and nothing after it.
+- *Cause:* live index.html:4650 accepts only a Start or Stop as what a press follows. This version keeps presses behind an end. A phone locked by 120-13 stays locked on live too.
+- *The safe way back:* not 6ae42cb, but 6ae42cb with a small forward fix in index.html (about 25 lines, `suggested-way-back.diff`): `prepareOrdinaryAccounting` as in this version, with `accountingLeftBehind` and the two lists of names, and the line of 120-13. Tried on the same data: nothing blocked, all times right, new sessions recorded, locked phones freed. It also frees a device that plain live had already stopped. It needs its own release token, the `www/` copy, pins and a test run.
+- *Why must-fix:* a rollback is done in a hurry, for everybody at once, and it would stop logging without a word about lost time.
+- The builder's rollback test uses 50cf576, not live (tests/full-storage-support.js `PREVIOUS`), only offline data, and does not press anything on the old version. Change all three.
+
+### Should-fix
+- **"Keep server version" on an end with presses behind it.** Offline, after Away or Focus was ended and the next task logged, the line offers it. After "Confirm keep server" the device takes nothing any more, also online and after a reload (`captured-time-needs-resolution`), and the next task stays behind it. Live blocks the same way for Focus, but could not have later presses behind it. Do not offer the button while something waits behind that end. Nothing is deleted.
+
+### Nits
+1. Offline, the line says "saving and editing wait for confirmation" while Start and Stop work. Live says the same behind a waiting Start.
+2. At 200% text the notes "… has ended" and "… has already ended" stay small; the refusals grow.
+3. With two accounts on one browser, the second one reads "Everything you logged here is sent" while time of the first still waits there. True for that account, but not a reason to clear the browser.
+
+### The builder's points
+1. **120-11: fixed.** Begins only with room for the end; a waiting end counts at once; a second press changes nothing; the next task starts, also after a reload. Refused on an ordinary device: never seen.
+2. **120-12: fixed** (nit 3).
+3. **120-10: fixed.** staged-effects "failed Focus fact": 40 of 40, both accounts, with and without the refresh first. The app was at fault, the test was not weakened.
+4. **Merge with TASK-116:** both sides kept. my-day-morning 53 of 53, full-storage-morning all passed.
+5. **Later faults:** fixed; their tests pass. The change of the refresh is sound for what it touches; 120-13 is another place where a refresh gets in between.
+
+### Other checks
+- **Random histories:** 48 of 48. Each 16 steps of Start, Stop, switch, Away, break, Focus, reload, page closed right after a press, full at four amounts of room, offline and back. The server had exactly what the screen had shown, nothing doubled, nothing left waiting. The first 8 used a wrong Focus length and a wrong rule for Stop in a break in my own model (2 differences, explained, both right in the app).
+- **Another account on the same full browser:** neither sees or sends the other's time; both right at the end.
+- **Two devices, offline:** right, the same as live. A Start still running when the other device overtook it has no "Log this time"; live does the same.
+- **Changed tests:** none weakened. The new expectations describe the fault of 120-11 as fixed; learning-my-day-focus only got the existing helper for lost answers; the three unit tests got names for their benches.
+- **Pins** worked out again: equal. `www/` identical. Token new, no old token left in index.html. Known-failures list unchanged.
+- **Messages** at 320 and 390 px, 200% text: whole, no sideways scrolling. A short note can lie over the lasting message for some seconds.
+
+### Tests I ran
+- npm test: 3,229 tests, 3,228 passed, 1 skipped. Lint 0 errors.
+- full-storage, -history, -message, -screens, -morning: 73 of 73. full-storage-ends: 55 of 55 (in two overlapping parts). my-day-morning: 53 of 53.
+- Some of my own probe runs show "failed": a helper of mine called a function that live does not have. The cases were run again, except "Keep server version" on live for a break.
+
+### Only read, or not verified
+- Hosted CI 51842134667, 16 of 16: read in the builder's record, not run again. The accounting and wider suites were not run here.
+- The two suggested fixes were tried only with the histories above.
+- Focus taken over by another device while its end waits here: my probe did not complete the take-over.
+- A real phone, the Android app (a way back there needs its own build), Safari, Firefox, a screen reader, real accounts, the live database.
+
+### For the owner, before release
+- Do not go back to today's version after this release. Use the prepared way-back build.
+- Today's live version can also lock a phone: offline, Stop, Start, reload, Stop, while the PC ended the same session. The line of 120-13 fixes that too, so it is worth releasing soon.
+- As before: a full phone keeps saving, but the app offers no way to make room yet (TASK-055 B2). If time was logged on the PC meanwhile, the phone's sessions come back as "Kept for review".
+
+Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-13 and 120-14. The next recheck can be short: those two, the full-storage files, npm test and pins. Not merged, not deployed.
+
+## TASK-127, offline check-in and "Timer was running" — CHANGES REQUIRED (2026-12-25, head bb48cda, base f4779a4, live 6ae42cb)
+Reviewer: Claude (independent, did not build it). "Ran" means I ran it: real app files, real database SDK and rules in the emulator, made-up data. "Read" means code only.
+"Merged tree" = this branch with TASK-120's current head d6ce5a0 (its round 5 and the privacy release), made in a temporary folder. In index.html only version tokens conflicted.
+
+The main fault is fixed: offline and on a silent network Start and Stop are kept with their times and arrive once. No entry was doubled in any run. Two faults in the app and one release condition are left.
+
+### Must fix
+**M1. After a check-in and a Stop on a silent network, the phone can lock itself for good if another device stopped the same session earlier.** index.html:4910 (`throw Error('Missing provisional source')`).
+- Ran, without any trick: A runs, network goes silent, check-in is sent at 34, Stop at 35. The PC stopped A at 20. Phone online again: 5 of 8 runs ended with `ordinary-source-unreadable`. No Start is taken; a reload does not help. Saved data stays.
+- With a screen redraw forced in the middle of a write: 2 of 2. It depends on the moment, so the builder's own case (offline-checkin.spec.js:194, PC stops at 20) can pass.
+- On the base f4779a4 the same steps do not lock (2 of 2): the Stop is refused there. So this change newly opens the way. The cause is TASK-120's 120-13, already fixed there (ad622b9).
+- Fix: merge TASK-120's current head; no new code. On the merged tree: 6 of 6 free, four of them with the forced redraw, and the times are offered with "Log this time". Add a test: check-in kept, Stop, PC stopped earlier, forced redraw.
+  **This branch may not go live without that fix.**
+
+**M2. On a silent network a Stop pressed within 4 seconds after the check-in is dropped when the page is closed or the phone is locked in that wait.** index.html:5128-5146, 5159-5169.
+- Ran: Stop, page closed 1 s later, opened after 1 minute: the timer runs on, no word, no question. Stop, phone locked 0.5 s later, looked at after 3 minutes: the timer runs on; the message is only "Changing time waits for your retained accounting operation".
+- During the wait the screen shows nothing. Pressing Stop at the check-in sound and putting the phone away is a normal thing to do.
+- Opened after more than 2 minutes, the question offers the time of closing, which is right to within those seconds.
+- Live does the same, so it is not a new loss. But it is the loss this task is for, and acceptance point 2 ("at once", "kept over a reload") does not hold there.
+- Smallest fix, tried on a copy: when the page becomes hidden, end the wait at once and keep the press behind the check-in (patches/wait-ends-when-hidden.patch, 3 lines). Both cases then gave one entry, 0 to 31. Add both as tests, and correct
+  DECISIONS #84 ("the press is taken instead of refused").
+
+**M3. Release condition: the way-back build does not know this data.** See "Going back".
+
+### Going back
+Tested with way-back-task-120 at 6a9e627, five kinds of data written by this version: check-in + Stop; + next session ended; + next session running; "Yes" + next session; "No" + Stop + next session.
+- **It handles none of the five.** Offline it refuses every press ("Checking your confirmed time"). Online it sends the check-in or the answer, then stops at the press behind it (`ordinary-predecessor-unproven`) and takes nothing more.
+  Nothing is lost: when this version is back, everything arrives with its own times (5 of 5). A check-in alone, or presses made while the app knew that it was offline, are handled.
+- What it lacks (patches/way-back-needs.patch): 1. `WAITING_CHECKS` (`ping`, `recovery`) in `accountingFollowable`; 2. its branch and `without` in `accountingWaitingBefore`; 3. the same list in `follows` of `prepareOrdinaryAccounting`;
+  4. `seen` in `ordinaryProvisionalState`; 5. the three TASK-127 rules in timer-command.js.
+- Tried: with exactly these, 5 of 5 were read, took new presses offline and online, sent all with exact times, and went forward again. Overtaken by another device was not tried there.
+- Its test must name the new build (`NEWER`), and #84 must say "go back only to that build", as #79 does.
+
+### The eight points
+1. **Exact, once (ran).** 30 random histories on one device (Start, Stop, check-in due, close with Yes/No or both, reload, offline, silent, full, reconnect): 30 right. 18 on the merged tree: 16 right; the other two came from my script, which closed the page before the
+   app's one-second tick; with the tick both are right. The wait: M2. A second press in the wait does no harm, but shows a refusal although the first one was taken.
+2. **No reply, press taken (ran).** Answers 2.5 to 9 s late, presses 0.3 to 4.5 s after sending: one entry each, exact. Check-in written but answer lost, and the PC took over and stopped later: only the PC's entry; the phone's copy is archived with a notice.
+3. **Refused or overtaken (ran).** 34 random histories with two devices on the merged tree: no minute twice, every minute the phone kept is logged or offered, or runs on the PC; the next Start and Stop worked. A next session behind an overtaken Stop is
+   kept for review with "Log this time", not logged by itself. The same on the base.
+4. **"Timer was running" (ran).** Both answers, both orders, twice, offline, silent, online; no false question after a clean exit in any history. Rules 4, 7 and 8: read, the guard and the restore order are untouched. A device that only follows makes no check-in.
+5. **Sound (ran).** Work: none at 24 minutes, one when due, two after the next interval, no extra one when back online; offline and silent. Focus, break and Away: none, and nothing is left waiting. The base made no sound offline. After a reload offline an overdue check-in sounds once more.
+6. **Old stuck devices (ran).** Free at once, except one blocked online by "Yes" then "No" and first opened offline: "Checking your confirmed time — nothing was changed", free at the first online start. Note: true, rare, documented.
+   Break, Away and Switch refused while a check-in waits: note. The session runs on and can be stopped, so the person can still end it at the right time. "Starting Away waits for your retained accounting operation" is true but not plain.
+   An Away begun offline still blocks the next Stop until online (#79, as before).
+7. See "Going back".
+8. **Tests and records.** Not weakened. The four long-timer cases keep every expectation with a change that still blocks, and four new ones show the new behaviour. notification-reliability said "no connection" for a device that was meant to be online. wall-observation got one name.
+   `www/` equal, pins worked out again and equal, known-failures unchanged, token new in history, every script and style file changed since live has a new one.
+
+### Should fix
+- After an overtaken check-in the review lists the same time twice: "Ping · 9:00 → 9:34" and "Stop · Session A". Pressing "Log this time" on the first logs it as "Work block", without the name of the task. No time is doubled (ran, both orders). Offer it only on the Stop.
+- No test covers Focus, break and Away sounds, or a page closed in the wait.
+
+### Tests
+- npm test: 3,234 tests, 3,233 passed, 0 failed, 1 skipped.
+- offline-checkin, accounting-long-timer and all full-storage files: 236 of 237. The failure, full-storage-ends:203 "full: Away is ended although a log by hand waits", passed 5 of 5 alone; an Away was still being sent when the test looked, and this PC was fully loaded.
+- offline-checkin on the merged tree, without the cases that need the released version: 20 of 20.
+- Hosted CI 51867915791, 16 of 16: from the coordinator, not checked here.
+
+### Not verified
+A real phone and a real lock screen (simulated by the page's hidden event and clock), the Android app, Safari, Firefox, a screen reader, real accounts, the live database, all other suites on the merged tree, SMOKETEST.md by hand, ESLint.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261225-task127-review/ (harness/, raw/, logs/, patches/).
+Gate when fixed: `approved`, held for the owner (accounting and timer state). The recheck can be short: M1 and M2 on the tree with TASK-120, the way-back build with the five kinds of data, pins. Nothing was merged, pushed or deployed; the candidate's app code was not changed.
+
 ## TASK-121, the app opens without a network — CHANGES REQUIRED, two must-fix (2026-12-25, head 4bb67dc, live 6ae42cb)
 Reviewer: Claude (independent, did not build it). "Ran" means I ran it against the real sw.js and app files, in Chromium 149 with the database emulator and made-up data. "Read" means code only.
 
