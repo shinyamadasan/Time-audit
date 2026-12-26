@@ -30,7 +30,7 @@ Open the app once with internet and leave it open for about 10 seconds. From the
 - **The phone app (Android) is not included.** It already has its files on the phone.
 
 ## How to go back
-1. Best: in `sw.js` and `www/sw.js` change `OFFLINE_OPENING = true` to `false` and push. At the next opening online the copy is deleted and everything works as before.
+1. Best: in `sw.js` and `www/sw.js` change `OFFLINE_OPENING = true` to `false` and push. At the next opening online, sometimes the one after it, the copy is deleted and everything works as before.
 2. Or revert the release merge on `main`. The effect is gone too, but about 4 MB of unused files stay in the browser.
 
 Either way your data stays as it is.

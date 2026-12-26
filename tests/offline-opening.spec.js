@@ -151,7 +151,7 @@ test('from the live worker and page (6ae42cb) to this one and back: the effect i
   lab.state.change = null; await (await visit()).close(); expect(await open.evaluate(() => [entries.length, !!navigator.serviceWorker.controller])).toEqual([12, true]); await open.close();
   await d.net('offline'); let next = await d.open({ count: 12 }); expect(next.error).toBeNull(); await next.page.close();
   // Rollback to 6ae42cb.
-  await d.net('on'); lab.state.change = live; next = await d.open({ count: 12 }); await expect.poll(() => next.page.evaluate(() => fetch('./sw.js').then(() => navigator.serviceWorker.ready).then(reg => !reg.installing && !reg.waiting && reg.active.state))).toBe('activated');
+  await d.net('on'); next = await L.newWorker(d, live); expect(next.error).toBeNull();
   await L.sleep(1500); await next.page.reload(); await L.usable(next.page, 12); expect(await next.page.evaluate(() => 'appFiles' in document.documentElement.dataset)).toBe(false); await next.page.close();
   await d.net('offline'); expect((await d.open({ count: 12, timeout: 8000 })).error).not.toBeNull(); // as before the release: it does not open
 });
@@ -161,24 +161,18 @@ test('the off switch: one changed constant in sw.js deletes the set and gives ba
   lab.state.age = 660; d = await L.device(lab, 'anna'); await (await visit()).close();
   const off = text => { const changed = text.replace('const OFFLINE_OPENING = true;', 'const OFFLINE_OPENING = false;'); expect(changed).not.toBe(text); return changed; };
   // First a worker that never answers a page, the worst fault: the safety belt opens the page from the network after 30 s, and then the browser takes the next sw.js.
-  lab.state.change = (file, text) => (file === 'sw.js' ? text.replace('async function openApp(event) {', 'async function openApp(event) {\n  await new Promise(() => {});') : text);
-  const before = await d.open({ count: 12 }); await L.sleep(2500); await before.page.close();
-  lab.state.change = (file, text) => (file === 'sw.js' ? off(text) : text);
-  const stuck = await d.open({ count: 12, timeout: 60000 }); expect(stuck.error).toBeNull(); expect(stuck.commit).toBeGreaterThan(25000);
-  // The browser takes the next sw.js during this opening or the one after it (DECISIONS #83). It must be there after the second one.
-  const taken = page => expect.poll(async () => (await L.sets(page)).names, { timeout: 15000 }).toEqual([]).then(() => true, () => false);
-  let gone = await taken(stuck.page); await stuck.page.close();
-  if (!gone) { const second = await d.open({ timeout: 60000 }); gone = await taken(second.page); await second.page.close(); }
-  expect(gone, 'replaced at the second opening at the latest').toBe(true);
+  await (await L.newWorker(d, (file, text) => (file === 'sw.js' ? text.replace('async function openApp(event) {', 'async function openApp(event) {\n  await new Promise(() => {});') : text))).page.close();
+  const stuck = await L.newWorker(d, (file, text) => (file === 'sw.js' ? off(text) : text)); expect(stuck.first.error).toBeNull(); expect(stuck.first.commit).toBeGreaterThan(25000); await stuck.page.close();
   const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); await expect.poll(async () => (await L.sets(page)).names).toEqual([]);
   await L.sleep(4500); expect((await L.sets(page)).names).toEqual([]); await page.close();
   await d.net('offline'); expect((await d.open({ count: 12, timeout: 8000 })).error).not.toBeNull();
 });
 
 test('no room for the app files: nothing half is left, the last set stays, and the app works', async () => {
-  d = await L.device(lab, 'anna'); await (await visit()).close(); lab.state.change = (file, text) => (file === 'sw.js' ? `const __put = Cache.prototype.put; Cache.prototype.put = function (key, value) { return String(key.url || key).includes('storage.js') ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : __put.call(this, key, value); };\n${text}` : L.release('second')(file, text));
-  const full = await d.open({ count: 12 }); expect((await L.running(full.page)).page).toBe('second');
-  await L.sleep(9000); await expect.poll(async () => (await L.sets(full.page)).names.length, { timeout: 20000 }).toBe(1); await full.page.close();
+  d = await L.device(lab, 'anna'); await (await visit()).close(); const full = (file, text) => (file === 'sw.js' ? `const __put = Cache.prototype.put; Cache.prototype.put = function (key, value) { return String(key.url || key).includes('storage.js') ? Promise.reject(new DOMException('full', 'QuotaExceededError')) : __put.call(this, key, value); };\n${text}` : text);
+  await (await L.newWorker(d, full)).page.close(); lab.state.change = (file, text) => (file === 'sw.js' ? full(file, text) : L.release('second')(file, text)); // the device is full, then a release comes
+  const opened = await d.open({ count: 12 }); expect((await L.running(opened.page)).page).toBe('second');
+  await L.sleep(9000); await expect.poll(async () => (await L.sets(opened.page)).names.length, { timeout: 20000 }).toBe(1); await opened.page.close();
   await d.net('offline'); const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); expect(await L.running(page)).toEqual({ page: 'first', files: {} });
 });
 

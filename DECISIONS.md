@@ -2275,6 +2275,8 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
 - Without a network a crash of the whole browser soon after a Stop can lose that Stop, on 6ae42cb too: the browser writes local storage late. After 75 seconds it survived.
 - While a release spreads, a set can hold one old file until the repair above; the page that runs online has the same file.
 - After a release the first start must be complete (about 5 seconds) before the new version opens offline. Until then the previous one opens.
+- A released `sw.js` normally takes over about 3 seconds after an opening, as before. After an opening without a network it sometimes takes over only at the next opening (3 of 18 local runs; the worker had no work left, the browser just waits).
+  The page is the newest one all the same. For the off switch and a rollback it means: the effect may need a second opening.
 - A released worker that hangs costs 30 seconds, sometimes at two openings. When the next `sw.js` then replaces it in the middle of a page load, scripts can be missing until a reload (2 openings in local runs under load, one of 12 in the
   direct measurement). A healthy release does not do this: 0 of 120 openings, most with the change of worker during the load, as on 6ae42cb.
 - On a network that never answers the app needs about 35 seconds: 4 here, 30 in Firebase, which asks about the sign-in.
