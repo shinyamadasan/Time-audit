@@ -1072,6 +1072,7 @@ test('TASK-129: the id, the content, the original day and what the other copies 
   const content = ({ relocationRevision, updatedAt, updatedBy, deleted, ...rest }) => rest;
   assert.deepEqual(content(moved), content(copy));
   assert.equal(moved.id, CARRY_ID);
+  assert.deepEqual([moved.relocationRevision.sequence, moved.relocationRevision.fromDayId, moved.relocationRevision.toDayId], [2, SOURCE_DAY, `cal1:${TUE}`], 'stored right at once, not corrected afterwards');
   assert.deepEqual(content(left), content(copy));
   assert.equal(left.deleted, true);
   assert.deepEqual(left.relocationRevision, copy.relocationRevision);
@@ -1101,12 +1102,13 @@ test('TASK-129: plans already stored the wrong way: nothing is rewritten by itse
     move(a, 'a', MON);
     for (const day of hops) formAsBefore(a, 'a', day);
     await sync(a, z);
-    const stored = JSON.stringify(a.db.getAt('rooms/uid_A/calendarPlans'));
     await assert.rejects(serverReads(a), /incompatible data/);
-    a.authority.addItem({ destination: dayOf(a, MON), item: by('a')(item('another')) }); // a change of another task repairs nothing
+    const copies = () => JSON.stringify(Object.values(a.db.getAt('rooms/uid_A/calendarPlans')).map(record => record.items.filter(entry => entry.id === CARRY_ID)));
+    const stored = copies();
+    for (const day of [MON, TUE]) a.authority.addItem({ destination: dayOf(a, day), item: by('a')(item(`another-${day}`)) }); // a change of another task corrects nothing
     await sync(a, z);
+    assert.equal(copies(), stored);
     await assert.rejects(serverReads(a), /incompatible data/);
-    assert.ok(stored.length);
     change(z); await sync(a, z);
     const where = expected[name] || [TUE];
     for (const app of [a, z]) { assert.deepEqual(heldBy(app), where, `${name} after ${hops}`); assert.deepEqual(unfinished(app), name === 'deleted' ? ['source'] : []); }
@@ -1128,6 +1130,20 @@ test('TASK-129: correcting stored moves changes no number of a finished day', ()
     assert.equal(a.authority.rawItems(dayOf(a, SUN)).find(entry => entry.id === CARRY_ID).movedToDayId, undefined, 'corrected');
     assert.equal(JSON.stringify(a.authority.planningNumbers()), numbers);
   }
+});
+
+test('TASK-129: a finished day whose plan was confirmed keeps its place in the streak when the copy that left it is corrected', () => {
+  const { a } = movers(), hour = hhmm => { a.setNow(at(SUN, hhmm)); moveClock = at(SUN, hhmm); a.authority.invalidate(); };
+  hour('09:00');
+  a.authority.addItem({ destination: dayOf(a, SUN), item: by('a')(item('p1')) }); move(a, 'a', SUN);
+  a.authority.confirmPreparation(dayOf(a, SUN), { items: a.authority.rawItems(dayOf(a, SUN)), mode: 'normal', intentionalBlank: false, routineInstanceIds: [] });
+  hour('10:00'); removeIt(a, 'a', 'p1');
+  hour('13:00'); formAsBefore(a, 'a', WED);
+  a.setNow(at(MON, '10:00')); a.authority.invalidate();
+  const before = a.authority.planningNumbers();
+  assert.equal(before.streak.current, 1);
+  form(a, 'a', WED, { task: 'other' });
+  assert.deepEqual(a.authority.planningNumbers(), before);
 });
 
 test('TASK-129: a repair that cannot be stored does not undo the change it comes with', async () => {
@@ -1154,6 +1170,7 @@ test('TASK-129: carried from today to tomorrow (no original day in the copy): fo
       form(step % 2 ? z : a, step % 2 ? 'z' : 'a', day, {}, id); await sync(a, z);
       for (const app of [a, z]) assert.deepEqual(heldBy(app, id), [day], path.join());
       assert.deepEqual(await serverHas(a, id), [day], path.join());
+      assert.equal(a.authority.items(dayOf(a, day)).find(entry => entry.id === id).relocationRevision.sequence, step + 1, 'nothing had to be corrected');
       assert.ok((await serverReads(a, SUN)).includes('p1'), 'the original stays');
     }
   }
