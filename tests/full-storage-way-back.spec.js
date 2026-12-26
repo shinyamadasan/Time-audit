@@ -4,7 +4,7 @@
 // when the newer version is back. Real presses, the real database SDK and rules, the browser's real storage limit.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { MIN, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { MIN, T0, advance, checkNow, fillPastLine, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 const NEWER = '979de776', LOCKS = 'f4779a46', LIVE = '6ae42cb'; // the newer version; its build that could lock itself; the version live before this release
 let lab;
@@ -26,10 +26,7 @@ const open = async (d, build = lab.build) => { lab.build = build; await lab.open
 async function cut(d, how) {
   d.how = how;
   // Full as the newer version means it: it stops sending with 200,000 characters left and keeps those for presses. This build does not.
-  if (how === 'full') { await d.page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000'));
-    // Far over the line, and with nothing left that the app could free by itself; after a Focus that alone was enough room to send.
-    await fillTo(d.page, 100_000); await d.page.evaluate(() => accountingCoordinator().makeRoom(1_000_000)); return fillTo(d.page, 100_000);
-  }
+  if (how === 'full') return fillPastLine(d.page);
   d.who.offline = true; await d.page.evaluate(() => firebase.database().goOffline());
   await expect.poll(() => d.page.evaluate(() => _timeAckOnline.online)).toBe(false);
 }

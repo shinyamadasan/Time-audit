@@ -7095,7 +7095,7 @@ tests/full-storage-way-back.spec.js, 23 cases, real presses on this build, on da
   an end of Away, a break, Focus, and a log by hand, with a session running behind it, on a full, an offline and an ordinary device: Stop, Start, reload, Stop here, then forward to 979de77, Start and Stop there, and back. All sessions once, exact to the minute, nothing left over.
   a device that live has already stopped (4), another device that ended the same Away first, with a phone locked by f4779a4 and without the lock (2), Focus left in its break and in its next round, and the Stop button on the screen of My Day (3).
   apart from this file, the four locked-phone cases of TASK-120's full-storage-overtaken.spec.js on this build: phones locked by f4779a4 (Stop, Away, break) and by the released e83c715 (Stop) all get free, 4 of 4.
-  the whole file: 22 of 23, the one failure was the preparation of "full: Focus" (the device freed enough room by itself and sent). It now starts further over the line; the four "full" cases then passed 12 of 12.
+  the whole file: 22 of 23, the one failure was the preparation of "full: Focus" (corrected on December 26, see below); with a deeper start the four "full" cases then passed 12 of 12.
 npm test chain: 117 commands, 3,210 tests, 3,209 passed, 0 failed, 1 skipped (as before). The first run found 10 failures: the harness of two files did not know the new functions, and behind that one test found that the row with Stop read the record twice; that was corrected in the app.
 my-day-morning, settings-sync and all partner specs: 165 of 165. Lint 0 errors, www parity.
 release steps: rehearsed with git objects. Reverting the storage release and merging this branch gives exactly the pinned web and bundle trees; two reverts give the storage release again.
@@ -7105,4 +7105,5 @@ evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round6/
 ## The way back from TASK-120, after the first hosted run · 2026-12-26 (tested by Claude, the builder)
 npm test chain: 117 commands, 3,211 tests, 3,210 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
 tests/full-storage-way-back.spec.js: 23 of 23 in one run. accounting-stale-command, TASK-083 cases: 26 of 26. my-day-daily-workflow, TASK-115 cases: 5 of 5. Both had failed in the hosted run.
+the four "full" cases with the corrected preparation: 20 of 20, five times each.
 hosted: see CI.txt in the evidence folder.

@@ -88,6 +88,13 @@ export const fillTo = (page, keep) => page.evaluate(([keep, LIMIT]) => {
   const used = Object.keys(localStorage).reduce((sum, key) => sum + key.length + localStorage.getItem(key).length, 0);
   localStorage.setItem('zz-filler', 'f'.repeat(LIMIT - used - 9 - keep));
 }, [keep, LIMIT]);
+/** A full device with its line at 200,000: far past it, with nothing left that the app could free by itself, and with room for presses.
+ *  The line is set last. While much is free the app drops it, and then it decides a lower one and goes on sending. */
+export async function fillPastLine(page) {
+  await fillTo(page, 100_000); await page.evaluate(() => accountingCoordinator().makeRoom(1_000_000)); await fillTo(page, 100_000);
+  const room = await page.evaluate(() => { localStorage.setItem('ta3-accounting-room-v1', '200000'); return accountingCoordinator().recordRoom(); });
+  if (!(room < 0)) throw Error(`the device is not full: ${room}`);
+}
 /** What this device holds: waiting changes by kind (intake and queue), and those that exist only in the open page. */
 export const waiting = page => page.evaluate(() => {
   const coordinator = accountingCoordinator(), kinds = list => list.map(op => op.input.name).filter(name => name !== 'hydrate-accounting');
