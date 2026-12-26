@@ -541,10 +541,35 @@ test('TASK-128: a Focus is never given up without proof, and a clock conflict of
   for (const reason of ['observation-clock-regressed', 'ordinary-clock-regressed', 'operation-rejected']) assert.equal(ask(all, reason), null, reason);
   const own = { ...all, timer: { ...all.timer, updatedBy: PHONE } }; assert.equal(T.classify(op, own, { reason: op.reason, history: [] }).outcome, 'held');
   const sent = { ...op, attempts: 1, proposal: { patch: { timer: stamp(basis, { running: false }, op.id) } } };
-  assert.notEqual(T.classify(sent, { timer: stamp(basis, { running: false }, op.id), entries: {} }, { reason: op.reason, history: [] }).outcome, 'superseded');
+  const landed = T.classify(sent, { timer: stamp(basis, { running: false }, op.id), entries: {} }, { reason: op.reason, history: [] });
+  assert.deepEqual([landed.outcome, landed.reason], ['applied', 'operation-on-server'], 'its own write is on the server');
 });
 test('TASK-128: an Away or a break that is on counts as taken time from its start', () => {
   assert.deepEqual(T.uncoveredIntervals(AT, AT + 10, { awayState: { active: true, startedAt: AT + 4 } }), [[AT, AT + 4]]);
   assert.deepEqual(T.uncoveredIntervals(AT, AT + 10, { breakState: { active: true, startedAt: AT } }), []);
   assert.deepEqual(T.uncoveredIntervals(AT, AT + 10, { breakState: { active: false, startedAt: AT } }), [[AT, AT + 10]]);
+});
+/** A break here from AT - 20, on the server at `basis`; it ends here at AT and the work goes on until AT + 30. */
+function breakEnd({ automatic = false, ran = 30, ...change } = {}) {
+  const basis = stoppedBy(null, AT - 20 * MIN128, PHONE), pause = { ownerRoom: OWNER, active: true, startedAt: AT - 20 * MIN128, endsAt: AT, updatedAt: AT - 20 * MIN128, startedBy: PHONE, _csWrite: { revision: 1, operationId: 'op_break_start_01' } };
+  const op = { v: 1, owner: OWNER, uid: 'alice', device: PHONE, id: 'op_break_end_0001', at: AT, dependsOn: null, phase: 'conflict', reason: 'observation-timer-source-changed',
+    input: { name: 'break-end', observation: { facts: { startedAt: pause.startedAt, automatic, session: AT - 40 * MIN128, intervalMin: 30, entry: { id: AT, ts: AT, tsStart: pause.startedAt, activity: 'Break', energy: 'recovery' } },
+      frame: { currentTask: 'Work' }, source: { timer: basis, breakState: pause } } }, ...change };
+  return { basis, op, ask: (raw, extra = {}) => T.classify(op, { breakState: { ...pause, active: false }, ...raw }, { reason: op.reason, history: [], began: [AT, AT + ran * MIN128], ...extra }) };
+}
+test('TASK-128: work that goes on after a break which another device ended first goes on with its own start, or is kept with it', () => {
+  const at = minute => AT + minute * MIN128;
+  for (const automatic of [false, true]) {
+    const { basis, ask } = breakEnd({ automatic }), idle = stoppedBy(basis, at(-3));
+    const on = ask({ timer: idle, entries: logged128(at(-5), at(-3)) }); assert.deepEqual([on.outcome, on.reason, on.proof], ['rebase', 'server-idle', 'N1']);
+    const part = ask({ timer: stoppedBy(basis, at(10)), entries: logged128(at(-5), at(10), 'PC work') });
+    assert.deepEqual([part.outcome, part.span, part.gaps], ['held', [AT, at(30)], [[at(10), at(30)]]]);
+    const none = ask({ timer: running(idle, { task: 'PC work', start: at(-5) }), entries: {} }); assert.deepEqual([none.outcome, none.span], ['superseded', null], 'the PC has all of it: settled, and nothing waits for it');
+  }
+});
+test('TASK-128: a break that two devices see end at the same moment starts nothing again, and a write that may have landed is not moved', () => {
+  const { basis, ask } = breakEnd({ automatic: true, ran: 0.5 }), idle = { timer: stoppedBy(basis, AT), entries: {} };
+  assert.notEqual(ask(idle)?.outcome, 'rebase'); assert.notEqual(ask(idle, { began: undefined })?.outcome, 'rebase');
+  const sent = breakEnd({ attempts: 1, proposal: { patch: { timer: stamp(basis, { running: true }, 'op_break_end_0001') } } });
+  assert.notEqual(sent.ask(idle)?.outcome, 'rebase');
 });

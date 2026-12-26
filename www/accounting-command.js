@@ -1473,7 +1473,8 @@
             candidate = parent;
           }
           // TASK-128: a Start names no time of the press before it, so it is asked for itself: it goes on, or is kept with its known start.
-          const alone = blockedBy && typeof classify === 'function' && candidate.input.ordinary?.kind === 'start';
+          // The same for work that goes on after a break.
+          const alone = blockedBy && typeof classify === 'function' && (candidate.input.ordinary?.kind === 'start' || candidate.input.name === 'break-end');
           if (blockedBy && !alone && !(typeof domain === 'function' && disjointDomains(domain(candidate), blockedBy.hold.domain || ['*']))) {
             const held = await holdOperation(state, candidate, context, { v: 1, outcome: 'held', reason: 'held-predecessor', proof: null,
               domain: typeof domain === 'function' ? domain(candidate) : ['*'], span: null });

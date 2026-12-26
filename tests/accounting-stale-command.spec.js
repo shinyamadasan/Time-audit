@@ -331,7 +331,7 @@ async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}
       setItem.call(this, name, value);
       if (name !== key || !JSON.parse(value).queue.some(op => op.input.ordinary?.kind === 'stop' && op.hold)) return;
       Storage.prototype.setItem = setItem;
-      setTimeout(() => { doPing = ping; window.__pinged = { shown: running, owner: timerOwnerDeviceId }; ping(); }, 0);
+      setTimeout(() => { doPing = ping; window.__pinged = { shown: running, owner: timerOwnerDeviceId }; ping(); firebase.database().goOnline(); }, 0);
     };
   });
   await page.route(restPattern(uid), route => route.abort('failed'));
@@ -340,6 +340,8 @@ async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}
   const stop = (await live(page)).find(op => op.input.ordinary?.kind === 'stop');
   const pcEntry = { id: t0 + pcEnd * MIN, tsStart: t0, ts: t0 + pcEnd * MIN, updatedAt: t0 + pcEnd * MIN, blockIntervalMin: pcEnd, date: '2026-12-06', activity: 'Work',
     energy: 'deep', onPlan: true, retro: false, _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_pc_stop_entry_065' } };
+  // Shown before the ping, the PC's Stop leaves no session to check in. So the page hears of it only through its own read, until it has pinged.
+  if (pingFirst) await page.evaluate(() => firebase.database().goOffline());
   await world.seed(`rooms/uid_${uid}/entries/e_${pcEntry.id}`, pcEntry);
   // The PC's Stop, as the PC writes it: its own device in `updatedBy` (the proof that another device ended the session).
   const stopped = await page.evaluate(session => TimeAckCore.stamp(session, { ...session, running: false, ownerDeviceId: 'pc-device', lastTask: null,

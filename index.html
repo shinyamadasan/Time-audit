@@ -3766,9 +3766,10 @@ function accountingCoordinator() {
       if (projection.conflicts.length) return null;
       const { before, after } = operation.proposal.local;
       const live = captureAccountingFrame();
-      // TASK-128: a Start that went on although the session before it ended elsewhere: what the device shows now is confirmed, not what it was
+      const resumed = operation.input.name === 'break-end' ? operation.input.observation.source.timer : operation.input.ordinary?.kind === 'start' ? operation.input.timerBefore : undefined;
+      // TASK-128: a Start (or work after a break) that went on although the session before it ended elsewhere: what the device shows now is confirmed, not what it was
       // when Start was pressed. Only what is confirmed may be replaced.
-      const wentOn = operation.input.ordinary?.kind === 'start' && !!committed && !same(operation.input.timerBefore || null, operation.proposal.before.timer || null);
+      const wentOn = resumed !== undefined && !!committed && !same(resumed || null, operation.proposal.before.timer || null);
       const baseline = accountingWithPreferences(committed?.value || live, live);
       const expectedTimer = operation.proposal.patch.timer || baseline.serverTimer || null;
       const newerTimer = !same(raw.timer || null, expectedTimer);
@@ -3782,7 +3783,7 @@ function accountingCoordinator() {
       catch { return null; }
       // TASK-128: a Start behind an end of Away or a break that is kept for review. The server knows of no Away or break any more (startStands), but
       // this device still has its own as on: the end that another device gave it comes along, else a session would run beside it.
-      if (operation.input.ordinary?.kind === 'start' && operation.dependsOn && committed && !newerTimer) {
+      if ((operation.input.ordinary?.kind === 'start' && operation.dependsOn || operation.input.name === 'break-end' && wentOn) && committed && !newerTimer) {
         const aux = { awayActive: ['awayState', 'awayActive', 'awayStartTime', 'awayLabel', '_awayStateOwner'], breakActive: ['breakState', 'breakActive', 'breakStartTs', 'breakEndsAt', '_breakStateOwner', '_breakStartedBy'] };
         for (const [on, [path, ...fields]] of Object.entries(aux)) if (result[on] && raw[path]?.active !== true) {
           let confirmed; try { confirmed = accountingConfirmedFrame(raw, baseline, operation.owner, true); } catch { return null; }
@@ -4819,6 +4820,11 @@ function accountingLeftBehind(operation, path, basis, history, maps = {}) {
   }
   return basis;
 }
+/** TimerCommand.startStands for what the server last confirmed. */
+function accountingStands(operation, { serverTimer, serverAway, serverBreak, physicalEntries }) {
+  const raw = { timer: serverTimer, awayState: serverAway, breakState: serverBreak, entries: physicalEntries };
+  return !!globalThis.TimerCommand && TimerCommand.startStands(operation, raw, accountingCoverageRaw(raw));
+}
 /** What waits here in front of the first waiting Start or Stop, or null when nothing does (or its effect is not known):
  *  { operationId, ids, frame, plain, ended, conflict, last, entries }. `ended` names what is over; `plain`: Start or Stop may follow. */
 function accountingWaitingBefore(known = null) {
@@ -4855,7 +4861,7 @@ function accountingWaitingBefore(known = null) {
   }
   const plain = !frame.awayActive && !frame.breakActive && !frame.focus, head = chain[0], source = head.input.observation?.source;
   const basis = source ? [source.timer, source.awayState, source.breakState] : [head.input.timerBefore, head.input.auxBefore?.awayState, head.input.auxBefore?.breakState];
-  const conflict = ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
+  const conflict = !(head.input.name === 'break-end' && accountingStands(head, state.committed.value)) && ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
     accountingLeftBehind(head, path, basis[index] || null, state.history, state) || null, [serverTimer, serverAway, serverBreak][index] || null));
   const last = chain.findLast(item => !without.has(item)) || chain.at(-1);
   return { operationId: last.id, ids: new Set(chain.map(item => item.id)), frame, plain, ended: plain ? ended : null, conflict, last,
@@ -4918,9 +4924,7 @@ function ordinaryProvisionalState() {
   const seen = before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
   const expected = seen ? state.committed?.value.serverTimer || null : before ? first.input.timerBefore : accountingLeftBehind(first, 'timer', first.input.timerBefore, state.history, state);
   // TASK-128: the press before it was put aside, and this Start goes on by itself (TimerCommand.startStands): then nothing is undecided.
-  const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && !!globalThis.TimerCommand && accountingNotApplied(first.dependsOn, state)
-    && (({ serverTimer, serverAway, serverBreak, physicalEntries }) => { const raw = { timer: serverTimer, awayState: serverAway, breakState: serverBreak, entries: physicalEntries };
-      return TimerCommand.startStands(first, raw, accountingCoverageRaw(raw)); })(state.committed.value);
+  const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && accountingNotApplied(first.dependsOn, state) && accountingStands(first, state.committed.value);
   const conflict = before?.conflict || ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
     || !goesOn && state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
   const frame = cloneUndoValue(last.input.after);
@@ -5392,6 +5396,14 @@ function prepareAccountingObservation(operation, raw, committed, history, maps =
     return prepareFocusAccountingObservation(operation, raw, before);
   }
   const after = cloneUndoValue(before);
+  // TASK-128: another device ended this break before, and the server proves that nobody has any of the time since: the work that went on here
+  // goes on with its true start. The break is that device's entry; none is written.
+  if (operation.input.name === 'break-end' && operation.replan?.reason === 'server-idle' && accountingRebaseProven(operation, raw, history)) {
+    for (const field of ['currentTask', 'currentTaskPlanItemId', 'lastTaskForRepeat', 'trackingStartedAt']) after[field] = cloneUndoValue(frame[field] ?? null);
+    for (const item of [before, after]) Object.assign(item, { running: false, _timerStateOwner: null, awayActive: false, _awayStateOwner: null, breakActive: false, _breakStateOwner: null, _breakStartedBy: null });
+    draftBreakResumed(after, facts, operation.at, operation.device); after._timerStateOwner = operation.owner;
+    return buildAccountingInput(operation.input.name, before, after, { timer: true, at: operation.at });
+  }
   let timer = false, extra = {};
   if (['automatic-log', 'recovery', 'break-end', 'ping'].includes(operation.input.name)) {
     if (!allowed('timer', source.timer)) return { status: 'conflict', reason: 'observation-timer-source-changed' };
@@ -5758,7 +5770,7 @@ function accountingCommandEntry(operation) {
   return (input.after?.entries || []).find(item => !before.has(String(item.id))) || null;
 }
 function accountingCommandLabel(operation) {
-  const named = { 'quick-save': 'Save', undo: 'Undo', recovery: operation?.input?.observation && 'Answer to "Timer was running"' }[operation?.input?.name];
+  const named = { 'quick-save': 'Save', undo: 'Undo', 'break-end': 'End of break', recovery: operation?.input?.observation && 'Answer to "Timer was running"' }[operation?.input?.name];
   if (named) return named;
   if (accountingFocusCommand(operation)) return 'Focus';
   const kind = globalThis.TimerCommand?.kind(operation);
@@ -5817,30 +5829,72 @@ function accountingNotApplied(id, state) {
   const parent = id && [...state.queue, ...state.history].find(item => item.id === id);
   return !!parent && (accountingHeld(parent) || ['archive-unconfirmed-start', 'superseded-command', 'keep-server'].includes(parent.resolution) && parent.phase === 'fenced-reconciled');
 }
-/** The session `operation` itself began on this device, by the person's press: { activity, from }, or null. */
+/** What `operation` itself began on this device, by the person's press or by itself, perhaps while it ended something else:
+ *  { activity, from, energy, limit, rest }, or null. `limit`: it ends by itself then; `rest`: an Away or a break, which needs no open app. */
 function accountingBegan(operation) {
-  const { name, ordinary, after } = operation?.input || {};
-  if (ordinary ? ordinary.kind !== 'start' : !['switch-task', 'switch-mid-block', 'focus-start', 'focus-skip-break'].includes(name)) return null;
-  return (after?.running || after?.focus) && after.taskStartTime === operation.at && after.timerOwnerDeviceId === operation.device
-    ? { activity: after.currentTask || 'Work block', from: operation.at } : null;
+  const { name, ordinary, before, after, observation, timer } = operation?.input || {}, at = operation?.at;
+  if (observation) {
+    const { facts, frame } = observation, activity = frame?.currentTask || frame?.lastTaskForRepeat || 'Work block';
+    if (name === 'break-end') return { activity, from: at };
+    if (name === 'focus-end-break' && facts.next) return { activity: facts.next.task || activity, from: at, limit: at + facts.next.workMin * 60000 };
+    if (name === 'automatic-log' && facts.entry) return { activity, from: facts.entry.ts }; // logged up to there, and it runs on
+    // "No, it was accidental": the session that was on still runs.
+    return name === 'recovery' && !facts.intentional && Number.isFinite(facts.session) ? { activity, from: facts.session, same: true } : null;
+  }
+  if (!after || !timer || name === 'undo' || ordinary && ordinary.kind !== 'start') return null;
+  if (after.awayActive && !before?.awayActive) return { activity: after.awayLabel || 'Away', from: after.awayStartTime, energy: AWAY_BUCKETS[after.awayLabel] || 'recovery', rest: true };
+  if (after.breakActive && !before?.breakActive) return { activity: 'Break', from: after.breakStartTs, energy: 'recovery', limit: after.breakEndsAt, rest: true };
+  if (!after.running && !after.focus || after.timerOwnerDeviceId !== operation.device || !Number.isFinite(after.taskStartTime)
+    || (before?.running || before?.focus) && after.taskStartTime <= before.taskStartTime) return null;
+  return { activity: after.currentTask || 'Work block', from: after.taskStartTime, ...(after.focus ? { limit: after.taskStartTime + after.focus.pomodoroWorkMin * 60000 } : {}) };
 }
-/** How long that session ran here and no later change of this device says so itself, as [start, end]. A Stop (or another end) behind it has the
- *  time as its own entry, so then `ended` is true. Else it ran until `until`, when it was put aside. After more than four hours, where the app
- *  asks about any session, only until it was last seen running (`observedAt`): `lastSeen`. */
+/** How long that ran here and no later change of this device says so itself, as [start, end]. A Stop (or another end, or the next beginning)
+ *  behind it has the time as its own entry, so then `ended` is true. Else it ran until `until`, when it was put aside. After more than four
+ *  hours, where the app asks about any session, only until it was last seen running (`observedAt`): `lastSeen`. `shut`: the longest
+ *  time in it that the app was not open here, as [from, to]; null when nothing says so (then it cannot be promised either). */
 function accountingBeganTail(operation, records, until, observedAt = null) {
-  const { from } = accountingBegan(operation), chain = new Set([operation.id]), later = [];
+  const { from, limit = Infinity, rest } = accountingBegan(operation), chain = new Set([operation.id]), later = [];
   for (let grew = true; grew;) {
     grew = false;
     for (const item of records) if (!chain.has(item.id) && chain.has(item.dependsOn)) { chain.add(item.id); later.push(item); grew = true; }
   }
-  const end = later.filter(item => item.input.ordinary?.kind === 'stop' || !item.input.ordinary && (WAITING_ENDS.has(item.input.name)
+  const next = item => { const began = item.evidence?.automatic ? null : accountingBegan(item); return began && !began.same ? began.from : null; };
+  const end = later.filter(item => item.input.ordinary?.kind === 'stop' || next(item) !== null || !item.input.ordinary && (WAITING_ENDS.has(item.input.name)
     || item.input.name === 'recovery' && item.input.observation?.facts.intentional)).sort((a, b) => a.at - b.at)[0];
-  if (end) return { span: [from, Math.max(from, end.input.ordinary?.endpoint ?? end.at)], ended: true };
-  // A check-in that was saved logged the time before it.
-  const start = Math.max(from, ...later.map(item => accountingCommandEntry(item)?.ts).filter(ts => Number.isFinite(ts) && ts <= until));
-  const plan = operation.input.after.focus, limit = plan ? from + plan.pomodoroWorkMin * 60000 : Infinity; // a Focus round ends by itself
-  const seen = Math.max(start, observedAt || 0, ...later.map(item => item.at)), lastSeen = until - from > LONG_TIMER_LIMIT_MS && until - seen > 60000;
-  return { span: [start, Math.max(start, Math.min(limit, lastSeen ? seen : until))], ended: false, lastSeen: lastSeen && seen < limit };
+  if (end) return { span: [from, Math.max(from, end.input.ordinary?.endpoint ?? next(end) ?? end.at)], ended: true };
+  const ran = accountingRanUntil(operation.owner)[operation.id] || [], known = Number.isFinite(observedAt ?? ran[0]) || later.length > 0;
+  const seen = Math.max(from, operation.at, observedAt || 0, ran[0] || 0, ...later.map(item => item.at));
+  const lastSeen = !rest && known && until - from > LONG_TIMER_LIMIT_MS && until - seen > 60000, to = Math.max(from, Math.min(limit, lastSeen ? seen : until));
+  const shut = [[seen, to], [Math.max(from, ran[1] || 0), Math.min(to, ran[2] || 0)]].sort((a, b) => b[1] - b[0] - a[1] + a[0])[0];
+  return { span: [from, to], ended: false, lastSeen: lastSeen && seen < limit, shut: rest || lastSeen || shut[1] - shut[0] <= 120000 ? undefined : known ? shut : null };
+}
+/** Until when the app was open here with something running that only waits here and is not a plain Start (that has its own note, in the record):
+ *  { id: [last seen, longest pause from, to] }. A note beside the record: an earlier version cannot read one there. Without it nothing is lost. */
+function accountingRanUntil(owner) {
+  try { const value = JSON.parse(localStorage.getItem(`ta3-ran-until:${owner}`) || '{}'); return value && typeof value === 'object' ? value : {}; } catch { return {}; }
+}
+function noteAccountingRan() {
+  try {
+    const me = accountingIdentity(), state = me && _accountingCoordinator?.waitingSnapshot(me.owner);
+    if (!state) return;
+    const waits = [...state.queue, ..._accountingCoordinator.captures(me.owner).map(item => item.captured)].filter(item => item.phase !== 'provisional-observation');
+    const last = waits.findLast(item => !accountingHeld(item) && item.device === me.device && !item.input.ordinary && accountingBegan(item)), now = Date.now();
+    if (!last) return;
+    const notes = accountingRanUntil(me.owner), [seen = last.at, from = 0, to = 0] = notes[last.id] || [];
+    const kept = Object.fromEntries(Object.entries(notes).filter(([id]) => waits.some(item => item.id === id)));
+    localStorage.setItem(`ta3-ran-until:${me.owner}`, JSON.stringify({ ...kept, [last.id]: [Math.max(seen, now), ...(now - seen > Math.max(120000, to - from) ? [seen, now] : [from, to])] }));
+  } catch {} // no room, or nothing readable: the offer then says that it does not know
+}
+setInterval(noteAccountingRan, 15000);
+/** Something begun before `operation`, and put aside too, is still on for `operation`: it is offered there. */
+function accountingBeganBefore(operation, state) {
+  for (let id = operation.dependsOn, hops = 0; id && hops++ < 200;) {
+    const parent = [...state.queue, ...state.history].find(item => item.id === id);
+    if (!parent || !accountingNotApplied(id, state) || TimerCommand.kind(parent) === 'stop') return false;
+    if (accountingBegan(parent)) return true;
+    id = parent.dependsOn;
+  }
+  return false;
 }
 const accountingBeganSpan = (operation, records, until, observedAt) => accountingBeganTail(operation, records, until, observedAt).span;
 // The same coverage plus confirmed entries of the command's own activity (also passive PC-time evidence): time an entry
@@ -5883,13 +5937,15 @@ function accountingReviewItems() {
     if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
     // TASK-128: a session begun here behind a press that another device overtook. Its own time is offered, beside the entry of the change, if any.
     const began = accountingBegan(operation);
+    if (began?.same && accountingBeganBefore(operation, state)) continue;
     if (began) {
       const tail = accountingBeganTail(operation, records ||= [...state.queue, ...state.history], operation.hold.classifiedAt, state.provisionalObserved?.[operation.id]);
-      const entry = accountingCommandEntry(operation), parts = [];
-      if (entry) parts.push(...accountingGapsNow([entry.tsStart, entry.ts], accountingCoverFor(cover, operation, entry.activity)).map(gap => [entry.activity, gap]));
-      if (!tail.ended) parts.push(...accountingGapsNow(tail.span, accountingCoverFor(cover, operation, began.activity)).map(gap => [began.activity, gap]));
-      items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, ended: tail.ended, lastSeen: !!tail.lastSeen,
-        gaps: parts.map(([, gap]) => gap), names: parts.map(([name]) => name), loggable: parts.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+      const parts = [], entries = (operation.input.records || []).filter(item => item.store === 'entries' && item.after && !item.after.deleted).map(item => item.after)
+        .concat(operation.input.name === 'automatic-log' ? operation.input.observation.facts.entry : []);
+      for (const entry of entries) parts.push(...accountingGapsNow([entry.tsStart, entry.ts], accountingCoverFor(cover, operation, entry.activity)).map(gap => [entry.activity, gap, entry.energy]));
+      if (!tail.ended) parts.push(...accountingGapsNow(tail.span, accountingCoverFor(cover, operation, began.activity)).map(gap => [began.activity, gap, began.energy]));
+      items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, ended: tail.ended, lastSeen: !!tail.lastSeen, shut: tail.shut,
+        gaps: parts.map(([, gap]) => gap), names: parts.map(([name]) => name), energies: parts.map(([, , energy]) => energy || null), loggable: parts.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
       continue;
     }
     const span = heldSpan(operation);
@@ -5978,7 +6034,8 @@ function renderAccountingReview() {
     const name = item.activity ? ` · ${item.activity}` : '';
     const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps, item.names)}.` : '';
     if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} is no longer running: ${item.why}. `
-      + (item.lastSeen ? `It was last seen running at ${_accountingReviewClock(item.span[1])}. ` : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
+      + (item.lastSeen ? `It was last seen running at ${_accountingReviewClock(item.span[1])}. ` : '')
+      + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
     else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
@@ -6045,7 +6102,8 @@ async function logAccountingKept(item) {
   const heard = accountingCoverageRaw({ entries: _accountingRawEntries || {} });
   const parts = (current?.gaps || []).flatMap((gap, index) => accountingGapsNow(gap, heard).map(part => [part, index])), gaps = parts.map(([part]) => part);
   if (!gaps.length) {
-    showToast('That time is already covered by tracked work; nothing was logged.');
+    // TASK-128: put away a moment ago (here or in another tab) is not the same as covered.
+    showToast(current ? 'That time is already covered by tracked work; nothing was logged.' : 'This is no longer in the list, so nothing was logged.');
     if (item.held) await resolveAccountingHeld(item.id, 'logged-by-user');
     return false;
   }
@@ -6066,7 +6124,7 @@ async function logAccountingKept(item) {
   const ids = gaps.map(([, tsEnd]) => freeId(tsEnd));
   if (ids.some(id => id == null)) { showToast('Not logged: that time could not be given its own entry. Log it from the timeline instead.'); return false; }
   const logged = gaps.map(([tsStart, tsEnd], index) => {
-    const activity = named(index), energy = energyOf(activity);
+    const activity = named(index), energy = current.energies?.[parts[index][1]] || energyOf(activity);
     const entry = { id: ids[index], ts: tsEnd, tsStart, blockIntervalMin: Math.max(1, Math.round((tsEnd - tsStart) / 60000)),
       date: toDateKey(new Date(tsEnd)), activity, energy, onPlan: energy !== 'distraction' && energy !== 'waste', retro: true, updatedAt: Date.now() };
     entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;

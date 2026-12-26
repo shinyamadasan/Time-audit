@@ -183,9 +183,10 @@
   /**
    * TASK-128 (DECISIONS #85): may a Start that follows a press which was not applied go on by itself, with its own start? Only when that
    * takes nothing from anybody: no session, Away, break or Focus on the server, and no logged time after its start (`cover`: what counts).
+   * The work that goes on after a break (`break-end`) is begun at that end, so the same holds for it.
    */
   function startStands(op, raw, cover = raw) {
-    return kind(op) === 'start' && !!raw?.timer && raw.timer.running !== true && (raw.timer.ownerRoom == null || raw.timer.ownerRoom === op.owner)
+    return (kind(op) === 'start' || op?.input?.name === 'break-end') && !!raw?.timer && raw.timer.running !== true && (raw.timer.ownerRoom == null || raw.timer.ownerRoom === op.owner)
       && raw.awayState?.active !== true && raw.breakState?.active !== true
       && !trackedIntervals({ entries: cover?.entries }).some(([, end]) => end > op.at);
   }
@@ -277,11 +278,22 @@
     const startSpan = () => (k !== 'start' ? null : Array.isArray(ctx.began) ? ctx.began : [op.at, Math.max(op.at, Number.isSafeInteger(ctx.observedAt) ? ctx.observedAt : op.at)]);
     if (!k && isFocus(op)) return overtakenFocus(op, raw, ctx, reason, same);
     if (!k) {
-      if (op.input.name === 'break-end' && (STALE_REASONS.has(reason) || reason === 'break-source-changed')
-        && breakEndConfirmed(op, raw)) {
-        const land = landing(op, raw, same);
-        if (NOT_LANDED.has(land.proof)) return verdict('superseded', 'break-already-ended', land.proof,
-          { serverTimer: summarize(raw.timer), span: null });
+      if (op.input.name === 'break-end' && (STALE_REASONS.has(reason) || reason === 'break-source-changed')) {
+        const land = landing(op, raw, same), over = NOT_LANDED.has(land.proof) && breakEndConfirmed(op, raw);
+        // TASK-128: another device ended this break first, or went on with something else. The work that went on here is not that device's:
+        // it goes on where nobody has any of its time, else it is kept with its known start. A break that two devices see end by itself at
+        // the same moment is not that: the work must have run here for a minute.
+        const ran = Array.isArray(ctx.began) && (op.input.observation?.facts?.automatic !== true || ctx.began[1] - ctx.began[0] >= 60000);
+        const peer = peerOvertook(op, raw, basisOf(op, ctx));
+        if (NOT_LANDED.has(land.proof) && ran && (peer || !over)) {
+          if (!peer) return held('not-overtaken-by-peer', land.proof, op, { serverTimer: summarize(raw.timer), span: ctx.began });
+          if (land.proof === 'N1' && startStands(op, raw, ctx.cover || raw)) return verdict('rebase', 'server-idle', 'N1', { serverTimer: summarize(raw.timer) });
+          if (uncoveredIntervals(ctx.began[0], ctx.began[1], ctx.cover || raw).length) {
+            return held('session-ended-elsewhere', land.proof, op, { serverTimer: summarize(raw.timer), span: ctx.began });
+          }
+          return verdict('superseded', 'break-already-ended', land.proof, { serverTimer: summarize(raw.timer), span: null });
+        }
+        if (over) return verdict('superseded', 'break-already-ended', land.proof, { serverTimer: summarize(raw.timer), span: null });
       }
       // Entry edits planned on a record that changed since: no automatic rule; held, visible, non-blocking (T2).
       if (EDIT_REASONS.has(reason) && !isTimerCommand(op)) return held('edit-source-changed', 'U', op);
@@ -366,6 +378,8 @@
     if (r?.running && r.ownerDeviceId === op.device && (r.trackingStartedAt || r.taskStartTime) === session) return null;
     const span = k === 'automatic-log' && facts.entry ? [facts.entry.tsStart, facts.entry.ts] : [session ?? op.at, op.at];
     if (!finite(span[0]) || !finite(span[1])) return held('session-ended-elsewhere', land.proof, op, { serverTimer: server });
+    // TASK-128: "No, it was accidental" said that the session still ran, after another device had ended it: it ran on here (`began`).
+    if (op.input.name === 'recovery' && k === 'ping' && Array.isArray(ctx.began) && uncoveredIntervals(span[0], span[1], ctx.cover || raw).length) span[1] = Math.max(span[1], ctx.began[1]);
     if (!uncoveredIntervals(span[0], span[1], ctx.cover || raw).length) return verdict('superseded', 'session-ended-elsewhere', land.proof, { serverTimer: server, span });
     return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span });
   }
