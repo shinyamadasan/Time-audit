@@ -26,7 +26,8 @@
 import {
   validDeadlineTime,
   validDeadlineTimezone,
-  pickCanonicalRevisionId,
+  deadlineIdSavedAt,
+  pickDeadlineRevisionId,
   proposeDeadlineRevision,
   normalizeDeadlineRevisionHistory,
   revisionsAreSemanticDuplicates,
@@ -232,9 +233,12 @@ export function createPlanByDeadlineRepository(deps = {}) {
       if (key === null) throw new Error('No account is active, so there is no plan-by-deadline cache to change.');
       const envelope = readDeadlineEnvelope(storage, key);
       const existingUsable = usableRevisions(envelope);
-      const { revision, revisions } = proposeDeadlineRevision(existingUsable, { id: idGenerator(), deadlineTime: candidate.deadlineTime, timezone: candidate.timezone }, nowMs);
+      const stored = envelope ? Object.values(envelope.revisions) : [];
+      const id = deadlineIdSavedAt(idGenerator(), stored, nowMs);
+      const { revision, added, revisions } = proposeDeadlineRevision(existingUsable, { id, deadlineTime: candidate.deadlineTime, timezone: candidate.timezone }, nowMs,
+        { leftOut: stored.filter(r => !existingUsable.includes(r)) });
       const nextRevisions = { ...(envelope ? envelope.revisions : {}) }; // preserves any old conflicting entries untouched
-      revisions.forEach(r => { nextRevisions[r.id] = r; });
+      added.forEach(r => { nextRevisions[r.id] = r; });
       writeDeadlineEnvelope(storage, key, { schemaVersion: PLAN_BY_DEADLINE_SCHEMA_VERSION, revisions: nextRevisions });
       return { revision, revisions };
     },
@@ -276,7 +280,7 @@ export function createPlanByDeadlineRepository(deps = {}) {
         }
         const semanticMatchId = Object.keys(candidateById).find(existingId => existingId !== id && revisionsAreSemanticDuplicates(candidateById[existingId], remote));
         if (semanticMatchId) {
-          if (pickCanonicalRevisionId(semanticMatchId, id) === id) {
+          if (pickDeadlineRevisionId(semanticMatchId, id) === id) {
             delete candidateById[semanticMatchId];
             candidateById[id] = remote;
             droppedIds.push(semanticMatchId);

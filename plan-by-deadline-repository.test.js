@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlanByDeadlineRepository, PLAN_BY_DEADLINE_SCHEMA_VERSION, scopedCacheKeyForRoom } from './plan-by-deadline-repository.js';
+import { deadlineInstantForCalendarDate } from './plan-by-deadline-model.js';
 
 const MANILA = 'Asia/Manila';
 const memory = () => { const map = new Map(); return { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, v) }; };
@@ -219,4 +220,93 @@ test('a malformed persisted deadline envelope reports invalid, not unconfigured'
   const status = r.deadlineStatus();
   assert.equal(status.status, 'invalid');
   assert.throws(() => r.readDeadlines(), /malformed JSON/);
+});
+
+// ── TASK-114: the choice saved last wins, on both devices ─────────────────
+
+const at = (date, hhmm) => Date.parse(`${date}T${hhmm}:00+08:00`);
+const TEN = '2026-12-10', LATER_DAYS = ['2026-12-11', '2026-12-12'];
+const save = (device, time, date, hhmm) => device.proposeDeadline({ deadlineTime: time, timezone: MANILA }, at(date, hhmm));
+const rawById = device => Object.fromEntries(device.listAllDeadlinesRaw().map(revision => [revision.id, revision]));
+/** Both devices send what they have, the server keeps all of it, and both read it. */
+function syncBoth(a, b, reverse = false) {
+  const server = { ...rawById(a), ...rawById(b) };
+  const sent = reverse ? Object.fromEntries(Object.entries(server).reverse()) : server;
+  for (const device of reverse ? [b, a] : [a, b]) device.mergeRemoteDeadlines(sent);
+  return server;
+}
+const cutoff = (device, date) => { const ms = deadlineInstantForCalendarDate(date, device.readDeadlines()); return ms === null ? null : new Date(ms + 8 * 3600e3).toISOString().slice(11, 16); };
+const shown = device => device.readDeadlines().at(-1).deadlineTime; // what Settings has in the field
+
+test('TASK-114: two choices saved on two devices that did not know of each other: the later one wins on both', () => {
+  for (const reverse of [false, true]) {
+    const a = repo(), b = repo();
+    save(a, '20:00', TEN, '05:00');
+    save(b, '07:00', TEN, '06:00');
+    syncBoth(a, b, reverse);
+    for (const device of [a, b]) {
+      assert.deepEqual([TEN, ...LATER_DAYS].map(date => cutoff(device, date)), ['07:00', '07:00', '07:00']);
+      assert.equal(shown(device), '07:00');
+      assert.equal(device.deadlineStatus().status, 'configured');
+    }
+    assert.equal(a.listAllDeadlinesRaw().length, 2, 'the choice that lost is kept');
+  }
+});
+
+test('TASK-114: the same with the later time saved last, and with a choice both devices already had', () => {
+  for (const [first, second] of [['07:00', '20:00'], ['06:30', '07:00'], ['07:00', '06:30'], ['07:00', '07:00']]) for (const reverse of [false, true]) {
+    const a = repo(), b = repo();
+    save(a, '21:00', TEN, '04:00');
+    syncBoth(a, b);
+    save(a, first, TEN, '05:00');
+    save(b, second, TEN, '06:00');
+    syncBoth(a, b, reverse);
+    for (const device of [a, b]) {
+      assert.deepEqual(LATER_DAYS.map(date => cutoff(device, date)), [second, second], `${first} then ${second}`);
+      assert.equal(shown(device), second);
+      assert.deepEqual(device.deadlineConflict(), [], 'no made-up conflict');
+    }
+    assert.deepEqual(a.readDeadlines().map(revision => revision.id), b.readDeadlines().map(revision => revision.id));
+  }
+});
+
+test('TASK-114: the same time saved on both devices, with another choice between: the last one still counts as last', () => {
+  const a = repo(), b = repo();
+  save(a, '07:00', TEN, '05:00'); save(a, '20:00', TEN, '05:30');
+  save(b, '07:00', TEN, '06:00');
+  syncBoth(a, b);
+  for (const device of [a, b]) assert.deepEqual(LATER_DAYS.map(date => cutoff(device, date)), ['07:00', '07:00']);
+});
+
+test('TASK-114: choices stored by the version before this one keep their meaning, and a new choice wins over a waiting one', () => {
+  const device = repo();
+  const old = [['x', '20:00'], ['y', '07:00']].map(([id, time]) => [id, { id, deadlineTime: time, timezone: MANILA, effectiveFromInstant: at(TEN, time) }]);
+  device.mergeRemoteDeadlines(Object.fromEntries(old));
+  assert.deepEqual([TEN, ...LATER_DAYS].map(date => cutoff(device, date)), ['07:00', '20:00', '20:00'], 'when they were saved is not known: nothing is judged again');
+  save(device, '06:30', TEN, '06:00');
+  assert.deepEqual([TEN, ...LATER_DAYS].map(date => cutoff(device, date)), ['06:30', '06:30', '06:30']);
+  for (const [id, revision] of old) assert.deepEqual(rawById(device)[id], revision, 'nothing stored is rewritten');
+});
+
+test('TASK-114: a new choice also ends a conflict that has not started yet', () => {
+  for (const [time, dates] of [['07:00', [TEN, ...LATER_DAYS]], ['20:00', LATER_DAYS], ['22:00', LATER_DAYS]]) {
+    const device = repo();
+    device.mergeRemoteDeadlines({
+      x: { id: 'x', deadlineTime: '20:00', timezone: MANILA, effectiveFromInstant: at(TEN, '20:00') },
+      y: { id: 'y', deadlineTime: '21:00', timezone: 'Asia/Tokyo', effectiveFromInstant: at(TEN, '20:00') },
+    });
+    assert.equal(device.deadlineStatus().status, 'conflict');
+    save(device, time, TEN, '06:00');
+    assert.equal(device.deadlineStatus().status, 'configured');
+    assert.deepEqual(dates.map(date => cutoff(device, date)), dates.map(() => time));
+  }
+});
+
+test('TASK-114: records keep the same four fields, so every version of the app can read them', () => {
+  const device = repo();
+  save(device, '20:00', TEN, '05:00'); save(device, '07:00', TEN, '06:00');
+  for (const revision of device.listAllDeadlinesRaw()) {
+    assert.deepEqual(Object.keys(revision).sort(), ['deadlineTime', 'effectiveFromInstant', 'id', 'timezone']);
+    assert.match(revision.id, /^[\w-]{1,200}$/, 'a valid database key');
+  }
 });

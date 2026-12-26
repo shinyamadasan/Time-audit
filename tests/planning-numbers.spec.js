@@ -436,6 +436,36 @@ test('the first deadline, saved in the afternoon, does not turn a late plan into
   } finally { await context.close(); }
 });
 
+test('TASK-114: of two deadlines saved in one morning the last one counts, on both devices, today and tomorrow', async ({browser}) => {
+  await setup({mine: manyDays(3)});
+  const one = await open(browser, 'me', {now: at(back(0), '05:00')}), two = await open(browser, 'me', {now: at(back(0), '06:00')});
+  const settings = page => page.locator('#plan-by-deadline-settings');
+  const save = async (page, value) => {
+    await page.evaluate(() => showView('settings'));
+    await page.locator('#plan-by-deadline-time').fill(value);
+    await settings(page).getByRole('button', {name: 'Save', exact: true}).click();
+    await expect(settings(page)).toContainText('Saved.');
+  };
+  const cutoff = page => page.evaluate(() => new Date(PlanAuthority.planningNumbers().today.deadlineInstantMs + 8 * 3600e3).toISOString().slice(0, 16));
+  try {
+    await save(one.page, '20:00');
+    await expect.poll(() => two.page.evaluate(() => PlanByDeadlineSync.repository.readDeadlines().length), {timeout: 30000}).toBe(1);
+    await save(two.page, '07:00');
+    await expect.poll(() => one.page.evaluate(() => PlanByDeadlineSync.repository.readDeadlines().at(-1).deadlineTime), {timeout: 30000}).toBe('07:00');
+    for (const {page} of [one, two]) {
+      await page.evaluate(() => { showView('today'); showView('settings'); });
+      await expect(page.locator('#plan-by-deadline-time')).toHaveValue('07:00');
+      await expect(settings(page)).not.toContainText('applies from the next day');
+      expect(await cutoff(page)).toBe(`${back(0)}T07:00`);
+      await page.clock.setSystemTime(at(back(-1), '05:30'));
+      expect(await cutoff(page)).toBe(`${back(-1)}T07:00`);
+    }
+    // Saving the time that is already there is no error, and changes nothing.
+    await save(two.page, '07:00');
+    expect(await cutoff(two.page)).toBe(`${back(-1)}T07:00`);
+  } finally { await one.context.close(); await two.context.close(); }
+});
+
 test('a very long name without spaces wraps inside the card', async ({browser}) => {
   await setup();
   const name = 'Mariaalexandraconstantinopolitanawolfeschlegelstein Berg';

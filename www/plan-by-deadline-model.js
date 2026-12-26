@@ -67,6 +67,43 @@ function validRevisionId(value) {
   return typeof value === 'string' && value.length > 0 && value.length <= 200 && !value.includes(':');
 }
 
+// ── which choice was saved last (TASK-114) ──────────────────────────────
+//
+// `effectiveFromInstant` says when a choice STARTS, not when it was made, so 07:00 saved after 20:00 on the same
+// morning used to lose to it from the next day on. Two things together put that right, and neither changes the
+// stored shape or any stored record:
+//   - a choice made while another one is still waiting to start is stored twice: once at its own start, and once
+//     within the minute after the waiting one starts (the takeover). Every version of the app then uses it from the next day on.
+//   - the id ends in the moment of saving ("-s" + base36 ms). Only that can order two choices made on two devices
+//     that did not know of each other. An id without it (an older version) keeps the old meaning.
+
+const MINUTE_MS = 60000;
+const SAVED_AT = /-s([0-9a-z]{8,9})$/;
+
+function savedAtOf(id) {
+  const match = SAVED_AT.exec(id);
+  return match ? parseInt(match[1], 36) : null;
+}
+
+/** An id that carries the moment of saving. A choice already known here is always the earlier one, also when the
+ *  clock of the device that made it is ahead. @param {string} id @param {object[]} known @param {number} nowMs */
+export function deadlineIdSavedAt(id, known, nowMs) {
+  return `${id}-s${Math.max(Math.floor(nowMs), ...known.map(r => (savedAtOf(r.id) ?? 0) + 1)).toString(36)}`;
+}
+
+/** Of two semantic duplicates, the id every device keeps: the one saved last, else the ordinary canonical one. */
+export function pickDeadlineRevisionId(idA, idB) {
+  const a = savedAtOf(idA) ?? 0, b = savedAtOf(idB) ?? 0;
+  return a === b ? pickCanonicalRevisionId(idA, idB) : a > b ? idA : idB;
+}
+
+/** Leaves out every choice that a later one overtook before it started. Decided only between two known save times. */
+function withoutOvertaken(sorted) {
+  const saved = sorted.map(r => savedAtOf(r.id));
+  return sorted.filter((r, i) => saved[i] === null
+    || !sorted.some((s, j) => saved[j] !== null && saved[j] > saved[i] && s.effectiveFromInstant <= r.effectiveFromInstant));
+}
+
 // ── validation ──────────────────────────────────────────────────────────
 
 /** @param {*} revision @returns {boolean} true for a structurally valid DeadlineRevision.
@@ -132,14 +169,15 @@ export function findEqualAuthorityConflicts(revisions) {
 /** Validates and sorts a deadline revision history ascending by effective
  *  instant. An empty array is valid and means "never configured." Throws on
  *  any structural violation — these are caller bugs, not runtime states to
- *  degrade through silently.
+ *  degrade through silently. A choice that a later one overtook before it started is left out (TASK-114);
+ *  it stays in storage.
  *  @param {object[]} revisions @returns {object[]} */
 export function normalizeDeadlineRevisionHistory(revisions) {
   if (!Array.isArray(revisions)) throw new Error('A deadline revision history array is required (empty is valid).');
   if (!revisions.every(validateDeadlineRevision)) throw new Error('Every deadline revision must be valid.');
   if (new Set(revisions.map(r => r.id)).size !== revisions.length) throw new Error('Deadline revision ids must be unique.');
   if (new Set(revisions.map(r => r.effectiveFromInstant)).size !== revisions.length) throw new Error('Deadline revision effective instants must be unique.');
-  return [...revisions].sort((a, b) => a.effectiveFromInstant - b.effectiveFromInstant);
+  return withoutOvertaken([...revisions].sort((a, b) => a.effectiveFromInstant - b.effectiveFromInstant));
 }
 
 /** The revision governing a given instant — the latest revision whose
@@ -167,21 +205,30 @@ export function activeDeadlineRevision(revisions, instantMs) {
  *  account's current timezone AT PROPOSAL TIME becomes an immutable historical
  *  fact; a later account timezone change never touches this revision (see
  *  module header).
+ *  While another choice is still waiting to start, a second record (the takeover) makes this one win after it too;
+ *  see the TASK-114 note above. `leftOut`: stored records that are not in `revisions` (a conflict).
  *  @param {object[]} revisions @param {{id:string,deadlineTime:string,timezone:string}} candidate
- *  @param {number} nowMs @returns {{revision:object, revisions:object[]}} */
-export function proposeDeadlineRevision(revisions, candidate, nowMs) {
+ *  @param {number} nowMs @returns {{revision:object, added:object[], revisions:object[]}} `added`: the records to store */
+export function proposeDeadlineRevision(revisions, candidate, nowMs, { leftOut = [] } = {}) {
   if (!validRevisionId(candidate?.id) || !validDeadlineTime(candidate?.deadlineTime) || !validDeadlineTimezone(candidate?.timezone)) {
     throw new Error('A valid candidate revision (id, deadlineTime, timezone) is required.');
   }
   if (!Number.isFinite(nowMs)) throw new Error('A valid reference instant (nowMs) is required.');
   const timezone = canonicalizeOperationalDayTimezone(candidate.timezone);
-  const revision = {
-    id: candidate.id,
-    deadlineTime: candidate.deadlineTime,
-    timezone,
-    effectiveFromInstant: nextBoundaryInstant(nowMs, { boundaryTime: candidate.deadlineTime, timezone }),
-  };
-  return { revision, revisions: normalizeDeadlineRevisionHistory([...revisions, revision]) };
+  const starting = (id, effectiveFromInstant) => ({ id, deadlineTime: candidate.deadlineTime, timezone, effectiveFromInstant });
+  let start = nextBoundaryInstant(nowMs, { boundaryTime: candidate.deadlineTime, timezone });
+  const starts = [...revisions, ...leftOut].map(r => r.effectiveFromInstant);
+  while (starts.includes(start)) start++; // two records never share a start
+  const last = Math.max(...starts);
+  const revision = starting(candidate.id, start);
+  const added = [revision];
+  if (last > start) {
+    // Within the minute after the waiting choice starts, and later for a later save (1.6 s a step covers more than a
+    // day): two devices that both take over from the same waiting choice then never claim the same instant.
+    const minute = last - (last % MINUTE_MS);
+    added.push(starting(`t-${candidate.id}`, Math.max(last + 1, minute + MINUTE_MS - 1 - Math.ceil((minute - nowMs) / 1600))));
+  }
+  return { revision, added, revisions: normalizeDeadlineRevisionHistory([...revisions, ...added]) };
 }
 
 /** The deadline instant for one specific calendar date, or `null` if the
