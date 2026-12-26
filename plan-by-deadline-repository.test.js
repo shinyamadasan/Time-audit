@@ -350,21 +350,74 @@ test('TASK-114: a choice made after hearing of another one counts as the later o
   }
 });
 
+test('TASK-114: one save with a clock days ahead does not hold back a later save from a device that knows the server\'s time', () => {
+  for (const reverse of [false, true]) {
+    const a = repo(), b = repo(), days = [TEN, ...LATER_DAYS, '2026-12-19', '2026-12-25'];
+    save(a, '08:00', '2026-12-01', '05:00'); syncBoth(a, b, reverse);
+    save(a, '10:00', '2026-12-20', '05:00'); // really December 10
+    syncBoth(a, b, reverse);
+    b.proposeDeadline({ deadlineTime: '07:00', timezone: MANILA }, at(TEN, '21:00'), { sure: true });
+    syncBoth(a, b, reverse);
+    for (const device of [a, b]) {
+      assert.deepEqual(days.map(date => cutoff(device, date)), ['08:00', '07:00', '07:00', '07:00', '07:00']);
+      assert.equal(shown(device), '07:00');
+    }
+    // Saved again meanwhile, on the other device too: the last one still wins.
+    a.proposeDeadline({ deadlineTime: '09:00', timezone: MANILA }, at('2026-12-12', '21:00'), { sure: true }); syncBoth(a, b, reverse);
+    b.proposeDeadline({ deadlineTime: '06:00', timezone: MANILA }, at('2026-12-14', '21:00'), { sure: true }); syncBoth(a, b, reverse);
+    for (const device of [a, b]) {
+      assert.deepEqual(['2026-12-12', '2026-12-14', '2026-12-15', '2026-12-25'].map(date => cutoff(device, date)), ['07:00', '09:00', '06:00', '06:00']);
+      assert.equal(shown(device), '06:00');
+    }
+  }
+});
+
+test('TASK-114: two saves with clocks days ahead, by different amounts: no old choice comes back in between', () => {
+  const a = repo();
+  save(a, '08:00', '2026-12-01', '05:00');
+  save(a, '23:00', '2026-12-16', '20:30'); save(a, '12:00', '2026-12-16', '20:31'); // really December 6
+  save(a, '20:00', '2026-12-19', '18:32'); // really December 9
+  a.proposeDeadline({ deadlineTime: '05:00', timezone: MANILA }, at(TEN, '14:30'), { sure: true });
+  assert.deepEqual([...LATER_DAYS, '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20', '2026-12-24'].map(date => cutoff(a, date)), Array(8).fill('05:00'));
+});
+
+test('TASK-114: two saves in the same moment: the second one is the later one', () => {
+  const a = repo(), b = repo();
+  save(a, '08:00', '2026-12-01', '05:00');
+  save(a, '05:00', TEN, '21:00'); syncBoth(a, b);
+  save(b, '08:00', TEN, '21:00'); syncBoth(a, b);
+  for (const device of [a, b]) assert.deepEqual([TEN, ...LATER_DAYS].map(date => cutoff(device, date)), ['08:00', '08:00', '08:00']);
+});
+
+test('TASK-114: the save times of choices that disagree are known too: a clock that is behind does not start a new one before them', () => {
+  const device = repo(), savedAt = at('2026-12-18', '05:00').toString(36);
+  save(device, '08:00', '2026-12-01', '05:00');
+  const pair = [['x', '20:00'], ['y', '21:00']].map(([id, deadlineTime]) => ({ id: `${id}-s${savedAt}`, deadlineTime, timezone: MANILA, effectiveFromInstant: at('2026-12-18', '20:00') }));
+  device.mergeRemoteDeadlines(Object.fromEntries(pair.map(revision => [revision.id, revision])));
+  const { revision } = save(device, '07:00', '2026-12-13', '05:00');
+  assert.ok(revision.effectiveFromInstant >= at('2026-12-18', '05:00'));
+  assert.deepEqual(['2026-12-13', '2026-12-17'].map(date => cutoff(device, date)), ['08:00', '08:00']);
+});
+
 test('TASK-114: Settings saves with the server\'s time when it is known, so a wrong clock on one device does not hold up the others', async () => {
   const kept = { window: globalThis.window, document: globalThis.document, serverTimeNow: globalThis.serverTimeNow };
   const saved = [];
   try {
-    globalThis.window = { PlanByDeadlineSync: { repository: { proposeDeadline: (_candidate, nowMs) => saved.push(nowMs), readDeadlines: () => [], readOffDay: () => null }, pushAllDeadlines() {} } };
+    globalThis.window = { PlanByDeadlineSync: { repository: { proposeDeadline: (_candidate, nowMs, options) => saved.push([nowMs, options.sure]), readDeadlines: () => [], readOffDay: () => null }, pushAllDeadlines() {} } };
     const element = { querySelector: () => ({ value: '07:00' }), innerHTML: '' };
     globalThis.document = { getElementById: () => element };
     await import('./plan-by-deadline-ui.js');
-    globalThis.serverTimeNow = () => 1234567;
+    globalThis.window.PlanByDeadlineSync.serverTimeNow = () => 7654321; // heard on this connection
+    globalThis.window.savePlanByDeadline();
+    assert.deepEqual(saved.pop(), [7654321, true]);
+    globalThis.window.PlanByDeadlineSync.serverTimeNow = () => null;
+    globalThis.serverTimeNow = () => 1234567; // kept from an earlier time: used, but not sure
     globalThis.window.savePlanByDeadline();
     globalThis.serverTimeNow = () => null;
     const before = Date.now();
     globalThis.window.savePlanByDeadline();
-    assert.equal(saved[0], 1234567);
-    assert.ok(saved[1] >= before && saved[1] <= Date.now(), 'never heard: this device\'s clock');
+    assert.deepEqual(saved[0], [1234567, false]);
+    assert.ok(saved[1][0] >= before && saved[1][0] <= Date.now() && saved[1][1] === false, 'never heard: this device\'s clock');
   } finally {
     for (const [name, value] of Object.entries(kept)) if (value === undefined) delete globalThis[name]; else globalThis[name] = value;
   }

@@ -113,7 +113,7 @@ async function open(browser, who, {now = NOW, size = PC, sharing = true, newDevi
 }
 const shared = () => env.rtdb.read(SHARED);
 /** Settings saves a deadline in server time, and the emulator has the real time: here the server's clock agrees with the test's clock. */
-const sameClock = page => page.evaluate(() => { globalThis.serverTimeNow = () => Date.now(); });
+const sameClock = page => page.evaluate(() => { PlanByDeadlineSync.serverTimeNow = () => Date.now(); });
 /** Her app opens, publishes numbers that satisfy `ready`, and closes. */
 async function publishHers(browser, ready, options) {
   const her = await open(browser, 'alyssa', options);
@@ -496,6 +496,31 @@ test('TASK-114: a deadline corrected, or changed and changed back, in one evenin
     await expect(settings).not.toContainText('applies from the next day');
     await expect(page.locator('#plan-by-deadline-time')).toHaveValue('05:00');
   } finally { await context.close(); }
+});
+
+test('TASK-114: one deadline saved while the clock was ten days ahead does not hold back a later one on another device', async ({browser}) => {
+  const real = Date.now(), date = days => new Date(real + days * DAY + 8 * HOUR).toISOString().slice(0, 10); // the emulator has the real time
+  await setup();
+  const one = await open(browser, 'me', {now: real}), settings = page => page.locator('#plan-by-deadline-settings');
+  const timeKnown = page => expect.poll(() => page.evaluate(() => Math.abs((PlanByDeadlineSync.serverTimeNow() ?? 0) - Date.now()) < 60000), {timeout: 30000}).toBe(true);
+  const save = async (page, value) => {
+    await page.evaluate(() => showView('settings'));
+    await page.locator('#plan-by-deadline-time').fill(value);
+    await settings(page).getByRole('button', {name: 'Save', exact: true}).click();
+    await expect(settings(page)).toContainText('Saved.');
+  };
+  let two;
+  try {
+    await timeKnown(one.page);
+    await one.page.clock.setSystemTime(real + 10 * DAY); await save(one.page, '10:00'); await one.page.clock.setSystemTime(real);
+    two = await open(browser, 'me', {now: real});
+    await expect.poll(() => two.page.evaluate(() => PlanByDeadlineSync.repository.readDeadlines().length), {timeout: 30000}).toBe(1);
+    await timeKnown(two.page);
+    await save(two.page, '07:00');
+    const cutoffs = page => page.evaluate(async dates => { const {deadlineInstantForCalendarDate: cutoff} = await import('/plan-by-deadline-model.js');
+      return dates.map(day => cutoff(day, PlanByDeadlineSync.repository.readDeadlines()) - Date.parse(`${day}T07:00:00+08:00`)); }, [1, 2, 5, 9, 10, 11, 12].map(date));
+    for (const {page} of [two, one]) await expect.poll(() => cutoffs(page), {timeout: 30000}).toEqual(Array(7).fill(0));
+  } finally { await one.context.close(); await two?.context.close(); }
 });
 
 test('a very long name without spaces wraps inside the card', async ({browser}) => {

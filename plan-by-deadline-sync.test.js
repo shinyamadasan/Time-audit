@@ -121,6 +121,32 @@ test('attachDeadlines for a different room drops the previous room\'s listener f
   assert.deepEqual(repository.readDeadlines(), [{ id: 'remote-1', deadlineTime: '09:00', timezone: MANILA, effectiveFromInstant: 2000 }]);
 });
 
+// ── the server's time, for a deadline that is saved (TASK-114) ──────────────
+
+test('serverTimeNow: known only after this connection said it, and right when this device\'s clock is put back afterwards', () => {
+  const clock = { wall: 5_000_000, steady: 100 };
+  const callbacks = new Set();
+  const info = { on: (_event, fn) => callbacks.add(fn), off: (_event, fn) => { if (!fn) throw new Error('would also stop storage.js'); callbacks.delete(fn); } };
+  const roomRef = Object.assign(fakeRoomRef(), { root: { child: path => { assert.equal(path, '.info/serverTimeOffset'); return info; } } });
+  const bridge = createPlanByDeadlineSyncBridge({ repository: repoFor(TEST_ROOM), getRoomRef: () => roomRef, getRoomId: () => TEST_ROOM, now: () => clock.wall, steadyNow: () => clock.steady });
+  const say = value => callbacks.forEach(fn => fn({ val: () => value }));
+  assert.equal(bridge.serverTimeNow(), null);
+  bridge.attachAll(); bridge.attachAll();
+  assert.equal(callbacks.size, 1);
+  say(null);
+  assert.equal(bridge.serverTimeNow(), null, 'connected, but nothing heard yet');
+  say(1000);
+  clock.wall += 60_000; clock.steady += 60_000;
+  assert.equal(bridge.serverTimeNow(), 5_061_000);
+  clock.wall -= 10 * 86_400_000; // put back by hand
+  assert.equal(bridge.serverTimeNow(), 5_061_000);
+  bridge.detachAll(); assert.equal(callbacks.size, 0);
+  bridge.attachAll(); say(1000); // the same answer again, not a new one
+  assert.equal(bridge.serverTimeNow(), 5_061_000);
+  say(1000 + 10 * 86_400_000); // a new connection
+  assert.equal(bridge.serverTimeNow(), 5_061_000);
+});
+
 // ── off-day push/pull ────────────────────────────────────────────────────
 
 test('pushAllOffDays writes each local off-day record keyed by dateKey', async () => {

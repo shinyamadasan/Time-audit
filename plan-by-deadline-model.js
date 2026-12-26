@@ -102,11 +102,13 @@ export function pickDeadlineRevisionId(idA, idB) {
   return a === b ? pickCanonicalRevisionId(idA, idB) : a > b ? idA : idB;
 }
 
-/** Leaves out every choice that never started, because a later one was saved before that. Decided only between two known save times. */
+/** Leaves out every choice that never started, because a later one was saved before that, or starts no later (the save
+ *  time can lie in the future: a clock that was ahead). Decided only between two known save times. */
 function withoutOvertaken(sorted) {
   const saved = sorted.map(r => savedAtOf(r.id));
   return sorted.filter((r, i) => saved[i] === null
-    || !sorted.some((_, j) => saved[j] !== null && saved[j] > saved[i] && saved[j] < r.effectiveFromInstant));
+    || !sorted.some((s, j) => saved[j] !== null && saved[j] > saved[i]
+      && (saved[j] < r.effectiveFromInstant || s.effectiveFromInstant <= r.effectiveFromInstant)));
 }
 
 // ── validation ──────────────────────────────────────────────────────────

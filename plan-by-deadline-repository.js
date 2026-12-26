@@ -225,8 +225,10 @@ export function createPlanByDeadlineRepository(deps = {}) {
      *  the envelope (never deleted) as historical provenance, alongside the
      *  new one.
      *  @param {{deadlineTime:string, timezone:string}} candidate @param {number} nowMs
+     *  @param {{sure?:boolean}} [options] `sure`: nowMs is the server's time, heard on this connection. Then a save time in the
+     *  future came from a wrong clock, and the choice starts from nowMs (it still counts as the later one).
      *  @returns {{revision:object, revisions:object[]}} usable revisions only */
-    proposeDeadline(candidate, nowMs) {
+    proposeDeadline(candidate, nowMs, { sure = false } = {}) {
       if (!candidate || !validDeadlineTime(candidate.deadlineTime) || !validDeadlineTimezone(candidate.timezone)) {
         throw new Error('A candidate deadline revision (deadlineTime, timezone) is required.');
       }
@@ -235,9 +237,10 @@ export function createPlanByDeadlineRepository(deps = {}) {
       const envelope = readDeadlineEnvelope(storage, key);
       const existingUsable = usableRevisions(envelope);
       const stored = envelope ? Object.values(envelope.revisions) : [];
-      const savedAt = deadlineSaveTime(stored, nowMs); // also the start is counted from it: a clock that is behind never reaches back into finished days
+      const savedAt = deadlineSaveTime(stored, nowMs);
       const id = deadlineIdSavedAt(idGenerator(), stored, savedAt);
-      const { revision, added, revisions } = proposeDeadlineRevision(existingUsable, { id, deadlineTime: candidate.deadlineTime, timezone: candidate.timezone }, savedAt,
+      const { revision, added, revisions } = proposeDeadlineRevision(existingUsable, { id, deadlineTime: candidate.deadlineTime, timezone: candidate.timezone },
+        sure ? nowMs : savedAt, // not sure: a clock that is behind must never reach back into finished days
         { leftOut: stored.filter(r => !existingUsable.includes(r)) });
       const nextRevisions = { ...(envelope ? envelope.revisions : {}) }; // preserves any old conflicting entries untouched
       added.forEach(r => { nextRevisions[r.id] = r; });
