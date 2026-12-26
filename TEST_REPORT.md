@@ -7267,6 +7267,41 @@ the way back: its own report on branch way-back-task-127.
 SMOKETEST.md 12e: not walked by hand. untested: a real phone and a real lock screen (simulated by the page's hidden event and clock), the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/ (r2*.log)
 
+## TASK-128 · 2026-12-26 (tested by Claude, the builder)
+app code last changed in the commit named in the last pin of ci.yml; later commits change pins and records only. Emulator and made-up data only.
+failing first: the first 33 cases of tests/overtaken-start.spec.js on the unfixed code: 33 of 33 red. Some of those were red for a mistake in the test (a build that does not exist; no "Take over" on the PC). Corrected, those and the new ones were run on the unfixed 27ab5f1e again: 11 of 11 red (red2.log).
+"Log this time" in a second tab, forced on 27ab5f1e: the same picture as in the hosted run (local-applied and fenced-reconciled, the second id one millisecond lower), one entry on the server. With the fix one command (m1red.log, m1.log).
+two of the new or changed cases were unsteady in a first full run (the app was not closed while the time passed); corrected in the tests.
+the double line: with the new check switched off, the two cases "noted just before the Stop" fail; with it they pass.
+hosted run 51907222696 (d7310fa3) red: it showed a real fault (a next session behind an Away that another device ended stayed unconfirmed for good; full-storage-ends.spec.js) and a wording that hid the reason. Both fixed.
+hosted run 51914759288 (2e8f7074) red, two cases of today-simplification.spec.js: the fix for the Away also acted on a Start that nothing was waiting before (narrowed), and index.html is now over 1 MiB, the limit of one git call in that test (raised there).
+repeats on the final app code, about 3 workers, other agents' tests beside them: the whole file full-storage-overtaken.spec.js 20 times, 800 of 800; accounting-stale-command.spec.js:242 24 of 24; "SF: the kill switch" and "execution break dominates" 30 times each, 60 of 60; overtaken-start.spec.js once more, 47 of 47.
+the other affected files (full-storage*, offline-checkin, c1-scheduled-autolog, accounting-stale-command, accounting-long-timer, staged-effects), one local run before the last narrowing: 764 of 766. The two: a race in the helper heldStop (corrected), and the case below. All ran again in the hosted run on the final code.
+STILL UNSTEADY, not from this task: accounting-stale-command.spec.js "MF6: Keep server version with a ping held ahead of the Stop", 2 of 60 on the unchanged 27ab5f1e and 1 of 24 here, under load. The PC's Stop is shown before the test's check-in; the app then rightly sends none, and the test waits for it. Not changed, not on the known-failures list.
+npm test on 437b561: 3,270 tests, 3,269 passed, 0 failed, 1 skipped (as before; npm4.log). Lint 0 errors, www identical.
+the git steps of the way back, rehearsed with the privacy release live first (merge, fast-forward) and without it: identical files both ways (git-rehearsal.txt). The earlier steps conflict without it.
+the way back (build 6345490, the app files of way-back-task-127 and way-back-task-128): 7 of 7, with real presses there, on line and offline, and forward again. No new build needed.
+looked at: the notice at 390 and 1280 px (review-390.png, review-1280.png).
+hosted run on the final app code: 51921377519 (32bc76a7), 16 of 16 jobs green. Later commits change records only.
+SMOKETEST.md 12f: new, not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/
+
+## TASK-128 round 2 · 2026-12-26 (tested by Claude, the builder)
+app code last changed in ec246d62; later commits change tests, pins and records only. Emulator and made-up data only.
+failing first, on b65f37be: 18 of the first 61 cases were run, 14 red. Three of those (Away, break, switch on a full device) were red for a wrong expectation: the app refuses these at the press and says so. Corrected.
+npm test: 3,273 tests, 3,272 passed, 0 failed, 1 skipped (as before; npm-final.log). Lint 0 errors, www identical.
+both two-device files on the final app code: 135 of 138 (f1.log). The three were tests: twice the old expectation without Work 20 to 22, and "the way back ... no check-in in front of its Stop", which looked for a text field that build does not show and was red every time (10 of 10). Corrected: 2 of 2 and 5 of 5 (r1.log, al9.log).
+the way back, back and forward: "opened offline, with the next session that goes on" 10 of 10 (f2.log); the other kinds once each, all right (f1.log). No new way-back build needed: its app files are unchanged.
+MF6 "Keep server version with a ping held ahead of the Stop": 30 of 30 with the order forced (f3.log).
+random histories of the reviewer (made-up data, two or three devices) on the final app code: seeds 0 to 124, 122 of 125 passed; no lost and no doubled minutes in the app. The three, each looked into:
+  84 and 123: the phone leaves Focus on a silent network and the script counts the Focus on, because its screen is still open after 7 seconds. Waiting 20 seconds, both pass (g84w.log, g123w.log). Known limit 3.
+  11: both devices end the Focus in the same millisecond, because they share one clock. One second apart it passes (g11v0.log, g11v1.log). DECISIONS #85, limit 7. "Check now" does not free it, "Keep server version" does, and the next session goes on (same.log). A round that runs out by itself on both devices blocks nothing.
+planted faults in the new code (planted-faults-1.txt, -2.txt; the two added tests with n7 and n10): 8 of 10 noticed. Not noticed: the time limit of a next Focus round (the app records the end of the round itself when it is opened again, so the limit was never reached) and the check that leaves out a second line for "No" (the free time is counted once without it as well). Both are second safeguards. Also without a test of their own: the search through the history in `inStop`, and the time in the notice about a Focus.
+hosted run 51951297976, before these test corrections, red for four cases: the two breaks, the way-back case, and "concurrent End: switch" (it expected the PC to stay unconfirmed for good; CHANGELOG). Nothing else outside the recorded baseline.
+hosted run on the final head: see TASKS.md.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. SMOKETEST.md 12f not walked by hand.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/
+
 ## TASK-121 · 2026-12-25 · Opening without a network (tested by Claude, the builder)
 hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
 local, on the final app code (e6d7ab6): npm test 116 commands (three at a time), 3,190 tests, 3,189 passed, 0 failed, 1 skipped. offline-opening.spec.js 15 of 15. ESLint 0 errors. www/ parity passes.

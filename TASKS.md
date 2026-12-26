@@ -6400,6 +6400,40 @@ acceptance:
   - [ ] npm test, CI 16/16, DECISIONS entry, pins, token, www/ mirror.
 constraints: Hard Rules 4, 6, 7, 8, 9. Do not merely loosen ordinaryCaptureAllowed (tried: the device stays unconfirmed). Gate `approved`, held for the owner.
 
+### TASK-128 - Time started after another device ended the session or the Focus is never lost
+status: review
+owner: allocated at dispatch; independent review by the other Claude account
+source: faults found in TASK-120's rounds 4 and 5, the same on live 6ae42cb, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (Hard Rule 9: logged time is lost)
+depends-on: TASK-120 and TASK-127 (same code; build on TASK-127's approved head)
+context: REVIEW.md at 2b28944a (branch review/task-120), 120-15 and point 7; evidence D:/ChronaSenseQualificationEvidence/20261225-task120-recheck5/.
+  1. Phone offline or full: stop "Work", start "Next". The PC stops "Work". When the phone sends again, "Next" still running is dropped: "time not known", only "Archive".
+  2. Focus taken over and ended on another device: the first device refuses every new Start, "Keep server version" does not settle it, and a session started after it is never sent and not offered.
+acceptance:
+  - [x] Failing tests first with two devices, for 1 and 2. A running session goes on with its true start, or is offered with its known start; nothing is dropped silently.
+  - [x] The device takes new time in every case; nothing doubled; devices already stuck get free. Decisions 49 and 50 are kept, or a change of them is written down first.
+  - [x] npm test, CI 16/16, DECISIONS, pins, tokens, www/ mirror, and a way back that knows the new data.
+constraints: stop and report if a stored format, database rules or the server must change. Gate `approved`, held for the owner.
+
+**Why the time is dropped, and the rule (written before building, 2026-12-26)**
+- *Fault 1.* A press waits behind the one before it. When that one is overtaken by another device, everything behind it is put aside unseen
+  (accounting-command.js `drainLocked`, "held-predecessor"; timer-command.js, "predecessor-not-applied"). A Stop put aside carries its own entry and is
+  offered. A Start carries no end, so the list says "time not known" and offers nothing.
+- *Fault 2.* `classify()` returns nothing for Focus (#49 leaves Focus as it was before M2). The end of the Focus then stays the first in line for good, and
+  nothing behind it is sent. "Keep server version" compares the timer with the one at the press; another device changed it, so it can never finish.
+- *What #49 and #50 protect.* A press is never sent again on a basis that is gone, confirmed time is never changed or doubled, nothing is given up
+  without a verified copy, and what is not certain is kept and shown. A clock that ran backwards never moves confirmed time.
+- *Rule 1.* A Start behind such a press goes on with its true start only when the server proves that it takes nothing from anybody: never sent, no session,
+  Away, break or Focus on the server, and no logged time after its start. Only the comparison basis moves, as in the existing rebase.
+- *Rule 2.* Otherwise it is kept for review as before, now with its known start, and as its end the Stop, or the moment it was put aside. Only what
+  no other session covers is offered. An Away or break that is on elsewhere counts as covered, so its minutes cannot be logged twice.
+- *Behind an Away or a break (added 2026-12-26).* The same two rules. The end that the other device gave it is taken over with that Start.
+- *Release.* TASK-120, 127 and 128 are one release. The one build to go back to, for the data of all three: `way-back-task-128` (the app files of `way-back-task-127`, web tree 30e7efd0; steps in docs/RELEASE_TASK_120_STORAGE.md).
+- *Rule 3.* A Focus command that another device overtook is kept for review like every other timer command (#49 "Held"), and no longer blocks.
+- *Round 2 (review b65f37be, 128-1 to 128-6).* Work after a break, and every other press or automatic step that ends one thing and begins another, follows rules 1 and 2 as well (DECISIONS #85, 9). Status `review`: a second look by another agent is due.
+- *#49 and #50.* Kept, not reversed. Rule 3 narrows one sentence of #49 (Focus keeps its previous recovery): that recovery stays wherever it can finish, that is
+  while the timer is unchanged. No stored format, database rule or server change is needed.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

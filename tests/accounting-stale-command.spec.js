@@ -280,6 +280,36 @@ test('an uncovered offline Start is archived and its time is offered once: "Log 
   for (const alias of kept.history.filter(op => op.phase === 'coalesced')) expect(alias.aliasOf).toBe(executed[0].id);
 });
 
+// The order behind a rare second command in the test above (hosted run 51901547427), forced: the other tab has heard of the new entry from the
+// server, but has not drawn its list from it yet, and is pressed then. It used to send the same time under another id. The server check refused
+// that, so no entry was doubled, but the person was told that another device had logged it.
+test('TASK-128: "Log this time" in a tab that has just heard of the entry logs nothing, keeps nothing and says that the time is covered', async ({ page, context }) => {
+  const uid = 'm2_uncovered_late', world = await emulator.fresh(rules);
+  await phoneShape(page, world, uid, { pcStart: T_TAP + MIN });
+  await page.evaluate(() => localStorage.removeItem('ta3-accounting-flag-no-auto-settle')); await page.reload();
+  await page.waitForFunction(() => accountingIdentity() && !accountingCoordinator().snapshot().queue.length && !accountingCoordinator().captures(roomCode).length, null, { timeout: 30000 });
+  const tab = await context.newPage(); await open(tab, world, uid);
+  for (const p of [page, tab]) await p.waitForFunction(() => window._accountingSourcesSeen?.size === 4 && accountingReviewItems().some(item => item.loggable));
+  // The press comes in the same moment in which the tab hears of the entry, before it draws anything from it.
+  await tab.evaluate(id => {
+    window.__said = []; const say = showToast, refresh = requestAccountingRefresh; showToast = (text, ...rest) => { window.__said.push(text); return say(text, ...rest); };
+    window.__pressed = new Promise(resolve => { requestAccountingRefresh = (...args) => {
+      const item = Object.values(_accountingRawEntries).some(entry => entry.id === id) && accountingReviewItems().find(item => item.loggable);
+      if (item) { requestAccountingRefresh = refresh; logAccountingKept(item).then(resolve); }
+      return refresh(...args);
+    }; });
+  }, OBSERVED);
+  expect(await page.evaluate(() => logAccountingKept(accountingReviewItems().find(item => item.loggable)))).toBe(true);
+  expect(await tab.evaluate(() => window.__pressed)).toBe(false);
+  expect(await tab.evaluate(() => window.__said)).toEqual(['That time is already covered by tracked work; nothing was logged.']);
+  // The same a little later: nothing waits any more, and this tab's list is still the old one. This gave the second command of the hosted run.
+  await tab.waitForFunction(() => !accountingHasPending() && !accountingReviewItems().some(item => item.loggable));
+  expect(await tab.evaluate(id => { entries = entries.filter(entry => entry.id !== id); window.__said = []; return logAccountingKept(accountingReviewItems().find(item => item.loggable)); }, OBSERVED)).toBe(false);
+  expect(await tab.evaluate(() => window.__said)).toEqual(['That time is already covered by tracked work; nothing was logged.']);
+  expect((await envelope(page)).history.filter(op => op.eventKey?.startsWith('kept:')).map(op => op.phase)).toEqual(['local-applied']);
+  expect(Object.values(await world.read(`rooms/uid_${uid}/entries`)).filter(row => row.activity === 'Work')).toEqual([expect.objectContaining({ id: OBSERVED, tsStart: T_TAP, ts: OBSERVED })]);
+});
+
 // A Stop the phone pressed offline at 04:35 after the PC had already stopped the same session at 04:20 and logged it.
 // `pingFirst`: the check-in ping due at minute 30 is captured as soon as the Stop is held, before the PC's Stop is shown.
 async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}) {
@@ -287,9 +317,9 @@ async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}
   await open(page, world, uid, { at: t0 - MIN }); await pinned(page);
   // A 60-minute check-in: at 30 minutes a ping is already due at the Stop (t0 + 35), and the ticker may capture it around
   // the Stop. It is then held too, at the head of the queue, so the Stop under test is not the held head (`pingFirst`).
-  await page.evaluate(({ at, intervalMin }) => { window.__setNow(at); document.getElementById('interval-input').value = String(intervalMin); },
-    { at: t0, intervalMin: pingFirst ? 30 : 60 });
-  expect(await page.evaluate(() => _startTimer('Work'))).toBe(true);
+  // Set and started in one step: the settings of the account, when they arrive a moment later, put their own interval back.
+  expect(await page.evaluate(({ at, intervalMin }) => { window.__setNow(at); settings.intervalMin = intervalMin; document.getElementById('interval-input').value = String(intervalMin); return _startTimer('Work'); },
+    { at: t0, intervalMin: pingFirst ? 30 : 60 })).toBe(true);
   await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.length);
   const session = await world.read(`rooms/uid_${uid}/timer`);
   expect(session.intervalSecs).toBe(pingFirst ? 1800 : 3600);
@@ -301,7 +331,7 @@ async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}
       setItem.call(this, name, value);
       if (name !== key || !JSON.parse(value).queue.some(op => op.input.ordinary?.kind === 'stop' && op.hold)) return;
       Storage.prototype.setItem = setItem;
-      setTimeout(() => { doPing = ping; window.__pinged = { shown: running, owner: timerOwnerDeviceId }; ping(); }, 0);
+      setTimeout(() => { doPing = ping; window.__pinged = { shown: running, owner: timerOwnerDeviceId }; ping(); hydrateAccounting = window.__refresh; hydrateAccounting(); }, 0);
     };
   });
   await page.route(restPattern(uid), route => route.abort('failed'));
@@ -310,6 +340,8 @@ async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}
   const stop = (await live(page)).find(op => op.input.ordinary?.kind === 'stop');
   const pcEntry = { id: t0 + pcEnd * MIN, tsStart: t0, ts: t0 + pcEnd * MIN, updatedAt: t0 + pcEnd * MIN, blockIntervalMin: pcEnd, date: '2026-12-06', activity: 'Work',
     energy: 'deep', onPlan: true, retro: false, _csWrite: { v: 1, baseExists: false, baseRevision: 0, revision: 1, operationId: 'op_pc_stop_entry_065' } };
+  // Shown before the ping, the PC's Stop leaves no session to check in. So the page draws nothing new from the server until it has pinged.
+  if (pingFirst) await page.evaluate(() => { window.__refresh = hydrateAccounting; hydrateAccounting = () => Promise.resolve(false); });
   await world.seed(`rooms/uid_${uid}/entries/e_${pcEntry.id}`, pcEntry);
   // The PC's Stop, as the PC writes it: its own device in `updatedBy` (the proof that another device ended the session).
   const stopped = await page.evaluate(session => TimeAckCore.stamp(session, { ...session, running: false, ownerDeviceId: 'pc-device', lastTask: null,
@@ -881,7 +913,7 @@ test('MF3: "Log this time" re-checks coverage at send time: a peer device that l
   } finally { await pcContext.close(); }
 });
 
-test('MF3: an offline Start + Stop give overlapping recovery items; logging one removes the other: exactly one entry', async ({ page }) => {
+test('MF3: an offline Start + Stop offer their time once (TASK-128), and a stale copy of the other line logs nothing: exactly one entry', async ({ page }) => {
   const uid = 'rw_mf3_chain', world = await emulator.fresh(rules);
   await open(page, world, uid); await pinned(page);
   const start = await offlineStart(page, uid);
@@ -891,10 +923,13 @@ test('MF3: an offline Start + Stop give overlapping recovery items; logging one 
   await page.evaluate(at => window.__setNow(at), T_TAP + 21 * MIN);
   await page.unroute(restPattern(uid));
   for (let i = 0; i < 3; i++) await page.evaluate(() => accountingCoordinator().drain());
-  await page.waitForFunction(() => accountingReviewItems().filter(item => item.loggable).length === 2, null, { timeout: 20000 });
-  const items = await page.evaluate(() => accountingReviewItems().filter(item => item.loggable));
-  expect(items.map(item => item.gaps)).toEqual([[[T_TAP, T_TAP + 10 * MIN]], [[T_TAP, T_TAP + 10 * MIN]]]);
-  const [first, second] = items;
+  await page.waitForFunction(() => accountingReviewItems().length === 2, null, { timeout: 20000 });
+  const items = await page.evaluate(() => accountingReviewItems()), first = items.find(item => item.loggable), other = items.find(item => !item.loggable);
+  // The Stop offers the time; the Start stays listed as a notice, without the same minutes a second time.
+  expect(items.map(item => [item.kind, item.gaps]).sort()).toEqual([['held', [[T_TAP, T_TAP + 10 * MIN]]], ['notice', []]]);
+  expect([other.id, other.span]).toEqual([start.id, [T_TAP, T_TAP + 10 * MIN]]);
+  // As a page of the build before still has it on its screen.
+  const second = { ...other, gaps: first.gaps, loggable: true };
   expect(await page.evaluate(item => logAccountingKept(item), first)).toBe(true);
   // A stale copy of the other item, pressed afterwards, logs nothing.
   expect(await page.evaluate(item => logAccountingKept(item), second)).toBe(false);
@@ -1676,7 +1711,8 @@ test.describe('TASK-086 End early', () => {
       expect(await act(pc, () => window.__end)).toBe(false);
       await pinned(pc);
       if (mode === 'switch') {
-        expect(await pending(pc)).toContainEqual(['break-end', 'conflict', 'observation-timer-source-changed']);
+        await expect.poll(() => pending(pc)).toEqual([]); // TASK-128: the PC lost, had no work of its own after the break, and is not left waiting
+        await expect(pc.locator('#accounting-review')).toContainText('This Break already ended on another device. No time was added twice.');
         expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ lastTask: 'Reading', running: true });
       } else {
         await settled(page, 'phone'); await settled(pc, 'phone');

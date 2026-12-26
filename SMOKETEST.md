@@ -190,6 +190,14 @@ TASK-127 is in this release; without it this step fails.
 - [ ] Start a session online, network off, wait until the 30-minute check-in is due → one sound, not every second; Stop → the card goes at once; Start and Stop another task; network on → both are in the timeline with the times of the presses
 - [ ] Start a session online, close the app, network off, open it after more than 2 minutes → "Timer was running" closes with either answer; after "accidental" Stop works; network on → one entry, nothing asks for "Check now"
 
+## 12f. Another device was first (TASK-128, test profile, two devices)
+
+- [ ] Phone: start "Work", network off, Stop, start "Next". PC: stop "Work". Phone: network on → "Next" still runs with its own start; Stop → one entry
+- [ ] The same, but the PC stops "Work" some minutes after "Next" began → "Next" no longer runs; the list offers it from the PC's Stop on; "Log this time" → one entry, no overlap
+- [ ] Phone: Focus, network off, exit, start "Next". PC: take the Focus over and end it. Phone: network on → "Next" is offered, and Start works at once
+- [ ] Phone: start "Work", take a break, network off, end the break. PC: end the break earlier and stop. Phone: network on → "Work" still runs from the end of the break on the phone
+- [ ] Close the app for a while before the network is back → the offer names the time the app was closed
+
 ---
 
 ## 13. Console — Final Check

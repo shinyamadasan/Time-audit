@@ -8661,6 +8661,47 @@ new tests in offline-checkin.spec.js: 13 (the page closed and locked in the wait
   accounting-wall-observation.test.js: its bench has the two event functions of a page. No expectation changed.
 unchanged: stored format, rules, sync format, Functions, Worker, scripts/ci-known-failures.json.
 
+## TASK-128 · 2026-12-26 · Time started after another device ended the session or the Focus is never lost (built by Claude)
+branch: task-128-overtaken-start, on 27ab5f1e (TASK-127 with TASK-120 and the privacy release). For the independent review; held for the owner. Reasons, rule and limits: DECISIONS #85.
+  timer-command.js: a Start behind a press that another device overtook goes on with its own start when the server is idle and nobody has any of its time; else it is kept with its known start and end. An overtaken Focus is judged like every other timer command.
+    An Away or break that is on elsewhere counts as taken time.
+  accounting-command.js: such a Start is asked for itself instead of being put aside unseen. A Focus on which "Keep server version" could never finish is kept for review, and nothing waits behind it.
+  index.html: the list to review shows such a session with its start, its end and what nobody else has; after more than four hours up to when it was last seen running, in words. Not the same minutes twice (Start, Resume or check-in in front of the kept Stop).
+    A Start behind this device's own kept end of an Away or a break takes over the end that the other device gave it; before that fix the new session was on the server, but this device could not read its own state and waited for good (found by hosted run 51907222696, not live).
+  release token 20261226-overtaken-start for every file of the common group.
+three unsteady tests of hosted run 51901547427:
+  accounting-stale-command.spec.js:242 (a second "kept:" command): the app, not the test. `logAccountingKept` now also counts the entries just heard from the server (DECISIONS #85, 7). The test stays as strict as it was; a new case forces the order.
+  full-storage-overtaken.spec.js:114 (a refresh between the end of the Focus and the Start): the app is right. That case is gone with fault 2; two new cases force such a refresh and expect the same exact result.
+  full-storage-overtaken.spec.js:138, line 143 ("No" is not stored): the app is right. A page that is still open when the time jumps notes the session at the new time; then the app was not closed for long, asks nothing, and "No" has nothing to answer. The session goes on, no time is lost.
+    When the app was really closed, it asks, and asks again after a second reload until it is answered. Four new cases force both orders (full and offline). The old case now really closes the app first.
+  The same case, line 148 (the same unlogged time offered twice, 8 of 64 runs on 27ab5f1e): the app. One line per time now (DECISIONS #85, 6); forced by noting the session just before the Stop.
+new tests: tests/overtaken-start.spec.js (47 cases, two devices); 7 in timer-command.test.js, 4 in timer-command-coordinator.test.js; 1 in accounting-stale-command.spec.js; 6 in full-storage-overtaken.spec.js (the refresh, the question).
+changed tests, tests/full-storage-overtaken.spec.js: (1) two cases expected that a Focus taken over and ended elsewhere blocks what follows. That was the fault; Focus now stands in the common list, with the stricter expectations of the others.
+  (2) The unsteady case "resumed after a crash" looked only at lines that end at minute 15 and could see the same time twice. The app now lists it once; the case checks the whole list, and also runs with the page noting the session just before the Stop. The app is now really closed before the time passes there; an open page could note the new time first, and then the question was not asked.
+  full-storage-ends.spec.js, "another device ended the same Away": the next session, already stopped, was offered; by the new rule it now arrives by itself, and only the rest of the Away is offered.
+  accounting-stale-command.spec.js, MF3 "an offline Start + Stop": expected the same minutes on two lines. Now one line offers them; pressing a stale copy of the other line still logs nothing.
+  In the two-device files the other device presses only when nothing of its own is on its way (a check-in that came due); the app refuses such a press with a message. A request on a silent network gives up after 3 s there instead of 60 s.
+  accounting-stale-command.spec.js, helper `heldStop`: the interval is set and the session started in one step. The settings of the account could arrive between the two and put 30 minutes back (the same on 27ab5f1e). What it checks is unchanged.
+  today-simplification.spec.js: reads HEAD:index.html through git; that file is now just over 1 MiB, the default limit of that call, so the limit is raised.
+  personal-day-boundary-web-runtime.test.js: the token.
+unchanged: stored format, rules, sync format, Functions, Worker, storage.js, focus-mode.js, scripts/ci-known-failures.json.
+
+## TASK-128 round 2 · 2026-12-26 · The second half of one press is never lost (built by Claude, after the review at b65f37be)
+must-fix 128-1. timer-command.js: the end of a break that another device ended first now also looks at the work that goes on here: it goes on with its true start, or is kept with it; it no longer blocks when the other device left the break for something else.
+  A kept "No, it was accidental" is offered until now. accounting-command.js: the end of a break is asked for itself, like a Start.
+  index.html: `accountingBegan` knows every press and automatic step that begins something while it ends something else (break end, next Focus round, switch, check-in, Away, break, Focus, "No"); each half is offered once, under its own name and kind.
+128-2: the offer names the time the app was not open here (more than 2 minutes), or says that the device cannot tell. New small key `ta3-ran-until:<account>`; the accounting record keeps its form.
+128-3: "Log this time" on a line that was just archived says that it is no longer in the list. 128-4: DECISIONS #85, point 6, corrected; points 9 and 10 new.
+labels: the end of a break was called "Scheduled block" in the list to review; it is "End of break" now.
+found with the reviewer's random histories (seeds 24, 29, 33), also before this round: while a check-in or a "No" was kept for review, a Stop pressed within 4 seconds after the next check-in was refused without a word. `accountingCheckWaits` no longer counts what is kept for review.
+new tests: tests/overtaken-second-half.spec.js (86 cases); 3 in timer-command.test.js. tests/overtaken-support.js: the helpers of overtaken-start.spec.js, moved, not changed.
+changed tests: overtaken-start.spec.js, "the way back, opened offline, with the next session that goes on": the order is forced both ways (a check-in in front of the Stop, or none); one case more (128-6). There the next session begins with the call behind a planned task's Start, because that build's My Day has no "Start timer" until the phone is online.
+  overtaken-start.spec.js, "the PC ended the same break before the phone did" (offline and full): Work 20 to 22, done after the break, is now expected as well. The old expectation had not noticed that it was lost (128-1).
+  accounting-stale-command.spec.js, TASK-086 "concurrent End: switch": expected that the PC's late end of the break stays unconfirmed for good. Now nothing waits, and the PC says that the break already ended elsewhere. Entries and timer: the same.
+  Six new cases go back and forward with the end of a break and with Focus rounds.
+  accounting-stale-command.spec.js, helper `heldStop` with `pingFirst`: the page hears of the other device's Stop only after its own check-in, which is the order the case is about (MF6). What it checks is unchanged.
+  timer-command.test.js: a Focus that landed must be `applied`, not only "not superseded" (128-5).
+
 ## TASK-121 · 2026-12-25 · The app opens without a network, also long after the last visit (built by Claude)
 base: 6ae42cb (live). Reasons: DECISIONS.md #83.
   - `sw.js` 1.2.0: network first; if the page does not come (error, 5xx, or no answer in 4 s) the last complete set of app files opens. One cache per version, complete only with its info record. Off switch:
