@@ -2353,7 +2353,7 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 - Newest wins for sharing too: a reminder changed later on a device with the old choice would turn sharing ON again.
 - A save time per setting: safer for limit 2, but a larger change than this bug needs.
 
-## 86. A move counts on from the last one known; a deadline's id says when it was saved (TASK-111 and TASK-114, December 26, 2026)
+## 86. A move counts on from the last one known; a deadline's id says when it was saved (TASK-111, TASK-114 and TASK-129, December 26, 2026)
 
 **Moves (TASK-111).** A task taken from Unfinished keeps one id in every day it is put in. Every new claim on a day was numbered 1. After "tomorrow, then today" the deleted copy in tomorrow and the
 live one in today both had number 1, the tie went to tomorrow by name, and the task was in no plan.
@@ -2366,10 +2366,22 @@ live one in today both had number 1, the tie went to tomorrow by name, and the t
 - **Tasks already lost this way are not put back by themselves.** They are in Unfinished and every day can be chosen again; before, the app refused some. Letting a live copy win over a deleted one of the same number when reading would
   bring them back in the day chosen then. Rejected: it changes shared rules (so server functions), it changes finished days, and a task that was dismissed or finished meanwhile would return.
 
+**The day of a carried task changed in the plan form (TASK-129).** `updateItem()` wrote the day the copy left as `fromDayId`, and put `movedToDayId` on the copy left behind. The server accepts neither for a carried copy and refused every plan of the account.
+- The new move names the original day (`originDayOf()`), as a move from Unfinished does. The copy left behind is deleted with its own number and day, without `movedToDayId`, after the new copy is stored.
+- Back in its original day, the task has no carry link any more; its id still names where it came from. That day then holds the original and the copy, as before.
+- An ordinary task that was never carried is stored as before. Ids, history and logged time stay.
+- **Plans already stored wrongly are not rewritten by themselves.** When the person changes such a task (move, edit, done, delete), `movesToRepair()` stores the move data of its known copies correctly with that change.
+  Only the move data changes, and a deleted copy in another day gets no new time, so finished days keep their numbers. If a write to another day fails, the person's change stays saved and the next change tries again.
+- **Proposal for a later Functions release** (not built; it needs its own approval). To read what the app cannot repair, `validateRelocations` in functions/src/plan-read.js would have to:
+  (a) when two copies have the same highest number, choose with the shared rule in plan-item-relocation.js, as the app does, and not refuse; (b) for a carried copy, accept a move whose `fromDayId` is not `carriedFromDayId`;
+  (c) accept a deleted copy whose `movedToDayId` differs from the `toDayId` of its own move; (d) accept a from-day that holds the item's own id and not `carriedFromId`.
+
 **Deadlines (TASK-114).** A record says when a choice starts, not when it was saved. 07:00 saved after 20:00 on one morning starts earlier, so 20:00 took over from it that evening.
 - The id of a new choice ends in the moment of saving (`-s` + base36 milliseconds; a choice already known on the device always counts as earlier). A choice that had not started when a later one was saved never counts, also when the later one starts after it.
   A new choice whose start is taken already starts 1 ms earlier, never later: that day's cutoff must still be in it.
 - The start is counted from that same moment, not from the bare device clock: a clock that is days behind would otherwise start the choice in finished days. Settings saves in server time when the device has ever heard it (`serverTimeNow()`).
+- A start in the future because of a clock that was ahead must not hold back a later choice. So when the page heard the server's time itself (`PlanByDeadlineSync.serverTimeNow()`, carried on by a clock that does not jump), the start is counted from that real time (`sure`).
+  Otherwise it is counted from after the last known save, as before. The offset storage.js keeps is not enough for this: it can be from before the clock was changed, and a start too early would judge finished days again.
 - When another choice is still waiting to start, the new one is stored a second time, within the minute after that start (the takeover). An older version, or the app after going back, then uses the right time from the day after at the latest.
 - The four stored fields, the schema version, the rules and every stored record stay as they are. Without a save time in the ids of both records, reading is exactly as before, so days judged from old records do not change.
 - What is in force keeps a date whose cutoff comes before the new time starts, as before (section 76, limit 6). Saving the same time twice is no error any more.
@@ -2383,8 +2395,10 @@ live one in today both had number 1, the tie went to tomorrow by name, and the t
 5. A choice saved offline counts from the moment it was saved, so days since then can get that cutoff on the other device when it arrives.
 6. A deadline saved by an older version less than a day before the update, and not started yet, can still decide one day, the day after the next save.
 7. An older version can differ on the day of the save and the day after: there it still uses a waiting choice that was replaced. A deadline saved on an older version has no save time and can still lose.
-8. A device that never heard the server's time and has a clock that is ahead saves a choice in the future; a choice made after it on another device starts after that moment.
-9. Two moves made at the same time on two devices can get the same number. The app shows the task in one day, but the server refuses the plans until the task is moved to another day, as before.
+8. A device whose clock is ahead and that has not heard the server's time since the page was opened, or whose clock was changed after that, can save a choice in the future. A later choice on a device that has heard the server starts from the real time and wins.
+   A later choice on a device that has not heard it still starts after that moment. In that state a corrected mistake can count for one day, and two devices that save at the same time can get an error about two choices, which a new save ends.
+9. Two moves made at the same time on two devices can get the same number. The app shows the task in one day, but the server refuses the plans until the task is moved to another day, as before. An edit does not end this.
 10. Two older choices that disagree since before this change stay as they are until a time is saved again.
+11. Plans stored wrongly before TASK-129 are repaired only by the person's own change of that task on an updated device that has loaded the plans. A copy that can no longer be changed is not repaired, and an older version can store a wrong move again.
 
-**Do not:** give the deleted copy the new move's number; number a claim from the item at hand instead of from all known copies; delete the old copy before the new one is stored; order deadlines by the save time alone.
+**Do not:** give the deleted copy the new move's number; number a claim from the item at hand instead of from all known copies; delete the old copy before the new one is stored; order deadlines by the save time alone; count a start from the kept server offset or the device clock without the last known save; repair stored moves without a change by the person.

@@ -6021,7 +6021,7 @@ found, not fixed (needs its own task): a real press in Brain Dump can be lost. S
 constraints: test files and records only. Suggested gate `done` (only tests change).
 
 ### TASK-111 - A task moved to tomorrow and then back to today disappears from both days
-status: review
+status: approved
 owner: Claude (implementer, branch task-111-114-planning); independent review by the other Claude account
 source: BQ-111 (bug found in the TASK-107 review, confirmed on main 9b61183; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1
@@ -6030,13 +6030,14 @@ context: rescheduleStaleItem: move an unfinished task to tomorrow, then change i
   day and returns to Unfinished. Nothing is lost. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107/.
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86; tasks already lost stay in Unfinished and can be moved again.
   Review round 1: changes required (must-fix 3); answered the same day, see CHANGELOG.md.
+  Review round 2: approved at a59c636 (c27e757). Round 3 changed the deadline part (TASK-114) and the plan form (TASK-129), not this one.
 acceptance:
   - [x] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
   - [x] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
 constraints: relocation order rules in plan-item-relocation.js and the server's move rules stay compatible. Gate `approved`, held for the owner.
 
 ### TASK-114 - A new planning deadline can lose to an older one that has not started yet
-status: review
+status: approved
 owner: Claude (implementer, branch task-111-114-planning); independent review by the other Claude account
 source: BQ-114 (old bug found in the TASK-107 recheck, also on main; bug fixes are allowed in the freeze; held for merge approval)
 priority: P2
@@ -6046,6 +6047,7 @@ context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantF
   The person sees a deadline they did not choose last. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/probes/oldbug.mjs.
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86. For the reviewer: the save time is carried in the record id, no field is added.
   Review round 1: changes required (must-fix 1 and 2, and a clock that is behind); answered the same day, see CHANGELOG.md.
+  Review round 2: approved at a59c636 (c27e757). Round 3 changed what a wrong clock does (should-fix 1, A.1 of the brief): that part needs a recheck before the merge.
 acceptance:
   - [x] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
   - [x] Finished days are not judged again.
@@ -6370,6 +6372,20 @@ acceptance:
         inside the Android app is checked, or it is off there.
 constraints: vanilla JS, no build step, no library. Only app files are stored, never answers from the database or the sign-in service. Restore order (Hard
   Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
+
+### TASK-129 - A carried task whose day is changed in the plan form never makes the server refuse the whole account
+status: review
+owner: Claude (implementer, branch task-111-114-planning); independent review by the other Claude account
+source: bug found in the TASK-111 review, 914555c8, on live too, 2026-12-26 (bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (ChatGPT can then read no plan of that account)
+depends-on: TASK-111 (same code)
+context: carry a task from Unfinished, then change its day in the plan's own form: functions/src/plan-read.js:98 answers CONFLICT for the whole account. Evidence D:/ChronaSenseQualificationEvidence/20261226-task111-review/.
+  Built 2026-12-26 (Claude): cause, fix, what happens to plans already stored wrongly and a proposal for the server are in DECISIONS.md section 86; plain words in docs/RELEASE_TASK_111_114_PLANNING.md.
+acceptance:
+  - [x] Failing test first with the real function code. After the change the server reads the plan, and the task is in the chosen day once, on both devices.
+  - [x] It is written down what happens to accounts already in this state, and how they get free.
+  - [ ] npm test, pins, CI 16/16. (npm test and pins: TEST_REPORT.md. CI runs on the head that holds this entry; its result is in the evidence folder, r3/CI.txt.)
+constraints: fix on the app side. If a function change is needed, stop and report: a Functions deploy needs its own owner approval. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->
 

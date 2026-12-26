@@ -8477,4 +8477,11 @@ round 2, after the review (REVIEW.md, last section), commits 62cbc74 and 74ae01c
   plan-by-deadline-model.js, -repository.js: a choice that had not started when a later one was saved never counts; an equal start goes 1 ms earlier, not later; new `deadlineSaveTime()`, also used for the start. plan-by-deadline-ui.js: saves in server time when known.
   tests: 4 new cases for TASK-111, 6 for TASK-114, 1 browser case. Changed expectation: the exhaustive case in plan-by-deadline-model.test.js described the old behaviour (a replaced choice still counted on the next day); it now compares with a plain model of the rule.
   Setup only: the browser cases that save a deadline on a faked clock let the server's clock agree with it. Token unchanged (never shipped). Count: 1,631 wider.
+round 3, after the approval of a59c636 (review c27e757), commits 30e808a, d60d35a and 90e13c1:
+  should-fix 1, plan-by-deadline-repository.js, -sync.js, -ui.js: a choice saved while a clock was ahead no longer holds back a later one from a device that has heard the server's time.
+    The reviewer's trial fix was not taken as it was: it trusted a kept server offset, and with a clock that is behind it judged finished days again.
+  plan-by-deadline-model.js `withoutOvertaken()`: the condition "starts no later" that round 2 took out is back; it is needed after two saves with different wrong clocks.
+  should-fix 2: the owner page names the same task moved on two devices without a connection. should-fix 3: the two unnoticed faults are caught; the cause in TEST_REPORT.md is corrected.
+  TASK-129, plan-authority.js: changing the day of a carried task in the plan form stores a move the server's reader accepts; a task already stored wrongly is stored correctly with the person's next change of it. No function or rule changed.
+  tests: new cases in plan-by-deadline-repository, plan-by-deadline-sync and plan-authority-calendar, 1 browser case in planning-numbers, 1 in unfinished-ux. Token unchanged (never shipped). Count: 1,633 wider.
 token: `20261226-planning` for the whole governed group (the repo's rule: one token), `20261225-morning-privacy` retired. index.html has token changes only. Rules, functions, stored fields, entries, timer, sw.js, storage.js and extension unchanged. Count: 905 mandatory, 1,630 wider (1,625 + 5).
