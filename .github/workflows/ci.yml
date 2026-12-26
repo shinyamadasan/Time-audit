@@ -164,7 +164,9 @@ env:
   # TASK-121: 1555 -> 1570 (15 cases in the new tests/offline-opening.spec.js; playwright --list).
   # TASK-121 review fixes: 1570 -> 1571 (1 more case in tests/offline-opening.spec.js; playwright --list).
   # TASK-121 review round 2 (M3): 1571 -> 1574 (3 more cases in tests/offline-opening.spec.js; playwright --list).
-  WIDER_COUNT: 1838
+  # TASK-121 with TASK-127: 1574 -> 1577 (3 cases in tests/offline-opening-timer.spec.js; playwright --list).
+  # Offline opening with TASK-127: 1838 + 19 + 3 = 1860 (playwright --list).
+  WIDER_COUNT: 1860
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
