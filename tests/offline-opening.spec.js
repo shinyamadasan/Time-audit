@@ -89,6 +89,25 @@ test('a page opened from the stored set takes no file from a newer release, and 
   const next = await d.open({ count: 12 }); expect((await L.running(next.page)).page).toBe('second');
 });
 
+for (const way of ['while it loads', 'asked for by a second tab', 'with two tabs loading']) test(`a new sw.js takes over (${way}): a page opened from the stored set still gets every file from that set, and then the new worker is there`, async () => {
+  test.setTimeout(240000);
+  lab.state.age = 660; d = await L.device(lab, 'anna'); await (await visit()).close(); const second = L.release('second'); let n = 0;
+  lab.state.fail = file => (file === 'index.html' ? 503 : null); // the page does not come, everything else does, with the next release
+  const slowed = async () => { const page = await d.page(); await (await d.context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 }); return page; }; // about a slow phone: loading takes 4 s
+  if (way !== 'asked for by a second tab') await d.context.addInitScript(() => { navigator.serviceWorker?.getRegistration().then(reg => reg?.update()).catch(() => {}); });
+  const helper = await d.page(); if (way === 'asked for by a second tab') { lab.state.fail = null; await helper.goto(lab.url); await L.usable(helper, 12); lab.state.fail = file => (file === 'index.html' ? 503 : null); }
+  for (let round = 0; round < 3; round++) {
+    n++; lab.state.change = (file, text) => (file === 'sw.js' ? `${text}\n// release ${n}\n` : second(file, text)); lab.state.log.length = 0;
+    const pages = [await slowed()]; if (way === 'with two tabs loading') pages.push(await slowed());
+    await Promise.all(pages.map(page => page.goto(lab.url, { waitUntil: 'commit' }))); if (way === 'asked for by a second tab') await helper.evaluate(() => navigator.serviceWorker.getRegistration().then(reg => reg.update()).then(() => true));
+    for (const page of pages) { await L.usable(page, 12); await page.waitForFunction(() => performance.getEntriesByType('navigation')[0].loadEventEnd > 0); expect(await L.running(page)).toEqual({ page: 'first', files: {} }); }
+    expect(lab.state.log.map(([url]) => url).filter(url => /\.(js|css|woff2)/.test(url) && !url.startsWith('/app/sw.js')), 'files from the network').toEqual([]);
+    const ready = () => pages[0].evaluate(() => navigator.serviceWorker.getRegistration().then(reg => !reg.installing && !reg.waiting && reg.active.state));
+    await expect.poll(ready, { timeout: 15000 }).toBe('activated'); expect(lab.state.log.some(([url, status]) => url === '/app/sw.js' && status === 200)).toBe(true);
+    for (const page of pages) await page.close();
+  }
+});
+
 test('a set stored with one old file, while a release was still spreading, repairs itself at the next complete online start; there is a whole set at every moment', async () => {
   d = await L.device(lab, 'anna'); await (await visit()).close();
   const second = L.release('second'); lab.state.change = (file, text) => (file === 'storage.js' ? text : second(file, text)); // the new page, one versioned file still old

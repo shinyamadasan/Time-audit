@@ -15,6 +15,7 @@ const WAIT_MS = 4000;           // no answer for this long: open the stored set
 const PATIENT_WAIT_MS = 20000;  // once, after an answer that did come but too late: a slow line must not stay on an old version
 const BELT_MS = 30000;          // longer than any wait in openApp()
 const STORE_LIMIT_MS = 120000;
+const HOLD_MS = 60000;          // for a page that is closed before it has all its files; a very slow device needs about 20 s
 const FONT_SHEET_LIMIT_MS = 10000;
 const ROOM_TO_LEAVE = 50 * 1024 * 1024; // with less than this free for the site, no app files are stored
 
@@ -126,7 +127,7 @@ self.addEventListener('notificationclick', event => {
 // ── The stored set of app files ───────────────────────────
 // Network first. A set is written after a complete online start and counts only once its info record, written last, is there.
 // Only app files: the page, and scripts, styles and fonts of this app, or of another site when the page itself names them in a tag.
-const openedFromSet = new Map(); // client id -> { cache, urls } of pages opened from a set; all other pages are left alone
+const openedFromSet = new Map(); // client id -> { cache, urls, left: own files not asked for yet, loaded() } of pages opened from a set; all other pages are left alone
 const setInfoUrl = () => new URL('__app-files-set', self.registration.scope).href;
 const sameItems = (a, b) => a.length === b.length && a.every((item, i) => item === b[i]);
 
@@ -181,7 +182,10 @@ async function openApp(event) {
     if (late) { late.body?.cancel(); await setPatient(found, true); }
   })());
   if (openedFromSet.size >= 20) openedFromSet.delete(openedFromSet.keys().next().value);
-  openedFromSet.set(event.resultingClientId, { cache: found.cache, urls: new Set(found.info.urls) });
+  const page = { cache: found.cache, urls: new Set(found.info.urls), left: new Set(found.info.urls.filter(isOwnFile)) };
+  openedFromSet.set(event.resultingClientId, page);
+  // While this worker has work, the browser does not put a new sw.js in its place; that one would not know this page and give it newer files.
+  event.waitUntil(new Promise(done => { page.loaded = done; setTimeout(done, HOLD_MS); }));
   return found.page;
 }
 
@@ -198,6 +202,7 @@ async function openAppSafely(event) {
 function fileOfSet(event) {
   const from = openedFromSet.get(event.clientId), { url, method } = event.request;
   if (!from || method !== 'GET') return null;
+  if (from.left.delete(url) && !from.left.size) from.loaded();
   if (from.urls.has(url)) return from.cache.match(url, { ignoreVary: true }).then(hit => hit || Response.error());
   return isOwnFile(url) ? Response.error() : null;
 }

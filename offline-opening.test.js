@@ -27,6 +27,24 @@ test('the worker answers the app page only; files, data and sign-in requests of 
   for (const url of ['./storage.js?v=1', './', 'https://x.firebaseio.com/rooms/uid_a.json', 'https://securetoken.googleapis.com/v1/token']) assert.equal(w.answers(url), false, url);
 });
 
+test('while a page from the set still has to get files, the worker has work (so no new sw.js replaces it); the last file or the time limit ends that', async () => {
+  const scope = 'https://app.example/app/', own = ['a.js?v=1', 'b.js', 'c.css'].map(file => scope + file), other = 'https://cdn.example/sdk.js', timers = [], handlers = {}, waits = [];
+  const cache = { match: async url => (url === scope ? 'the page' : url), put: async () => {} };
+  vm.runInContext(source, vm.createContext({ URL, console, Response: { error: () => 'error' }, setTimeout: (done, ms) => timers.push({ done, ms }), clearTimeout: () => {}, fetch: () => Promise.reject(Error('no network')), clients: {},
+    self: { location: new URL(`${scope}sw.js`), registration: { scope }, addEventListener: (name, handler) => { handlers[name] = handler; }, skipWaiting: () => {} },
+    caches: { keys: async () => ['chrona-app-files-1'], open: async () => cache, match: async () => ({ json: async () => ({ seq: 1, urls: [...own, other] }) }) } }));
+  const open = async id => { let answer; waits.length = 0; handlers.fetch({ request: { url: scope, method: 'GET', mode: 'navigate' }, resultingClientId: id, respondWith: value => { answer = value; }, waitUntil: promise => waits.push(promise) }); assert.equal(await answer, 'the page');
+    const state = { over: false }; Promise.all(waits).then(() => { state.over = true; }); return state; };
+  const ask = async (id, url) => { let answer; handlers.fetch({ request: { url, method: 'GET', mode: 'no-cors' }, clientId: id, respondWith: value => { answer = value; } }); const got = await answer; await new Promise(setImmediate); return got; };
+  const first = await open('one'), firstLimit = timers.filter(timer => timer.ms === 60000); assert.equal(firstLimit.length, 1);
+  for (const url of [own[0], own[0], own[1], other]) assert.equal(await ask('one', url), url);
+  assert.equal(first.over, false); // one own file is missing
+  const second = await open('two'); assert.equal(await ask('one', own[2]), own[2]);
+  assert.deepEqual([first.over, second.over], [true, false]); // each page for itself
+  assert.equal(await ask('one', own[0]), own[0]); // asked again: still from the set
+  timers.filter(timer => timer.ms === 60000).at(-1).done(); await new Promise(setImmediate); assert.equal(second.over, true);
+});
+
 test('inside the Android app (https://localhost) the worker answers no page and stores nothing', () => {
   assert.equal(JSON.parse(read('capacitor.config.json')).server.androidScheme, 'https');
   const w = worker({ origin: 'https://localhost' });
