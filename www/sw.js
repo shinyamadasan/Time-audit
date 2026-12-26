@@ -16,6 +16,7 @@ const PATIENT_WAIT_MS = 20000;  // once, after an answer that did come but too l
 const BELT_MS = 30000;          // longer than any wait in openApp()
 const STORE_LIMIT_MS = 120000;
 const HOLD_MS = 60000;          // for a page that is closed before it has all its files; a very slow device needs about 20 s
+const LAST_FILE_MS = 5000;      // for the last file to arrive: replaced at once, the worker sometimes cut it off
 const FONT_SHEET_LIMIT_MS = 10000;
 const ROOM_TO_LEAVE = 50 * 1024 * 1024; // with less than this free for the site, no app files are stored
 
@@ -202,7 +203,7 @@ async function openAppSafely(event) {
 function fileOfSet(event) {
   const from = openedFromSet.get(event.clientId), { url, method } = event.request;
   if (!from || method !== 'GET') return null;
-  if (from.left.delete(url) && !from.left.size) from.loaded();
+  if (from.left.delete(url) && !from.left.size) setTimeout(from.loaded, LAST_FILE_MS);
   if (from.urls.has(url)) return from.cache.match(url, { ignoreVary: true }).then(hit => hit || Response.error());
   return isOwnFile(url) ? Response.error() : null;
 }
