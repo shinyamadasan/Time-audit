@@ -8626,3 +8626,11 @@ conflicts: release tokens in index.html (one new token, 20261225-storage-privacy
   package.json (both sides' new test files), the harness of entry-validation.test.js (both lists of names), and this log, REVIEW.md and TEST_REPORT.md: both kept, those of the privacy release first.
 no code of either side was changed. storage.js merged by itself: settings sync of the one side, the spare entry copy of the other. No function was changed by both.
 counts: 907 mandatory, 1,792 wider (1,722 + 70 of the privacy release). Pins recomputed, www/ identical.
+
+## TASK-120, one token for timer-command.js · 2026-12-26 (Claude, builder)
+found by the builder of TASK-127: TASK-120 changes timer-command.js since round 4, but index.html still asked for it with the shipped token 20261222-task086r2, so a browser could keep the old file beside the new page.
+index.html: it now has the common token 20261225-storage-privacy, as accounting-command.js. The old token is retired. www/ identical, pins recomputed, counts unchanged (npm test is not counted there).
+a small test in personal-day-boundary-web-runtime.test.js now compares every script and style the page loads with each shipped version (6ae42cb and e83c715; add every new one to `SHIPPED`). A file that differs must have a token that version did not use for it.
+  With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (way-back-task-120) no differing file shares a token either.
+this commit (d6ce5a0) stands on top of the merge with e83c715. If the releases change order, it goes with 648fd77, the last commit before that merge.
+tests/full-storage-ends.spec.js: the full device of the rollback cases has first freed all it can by itself. tests/full-storage-support.js: the way-back build is now 2acd43a.

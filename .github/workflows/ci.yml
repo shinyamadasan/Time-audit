@@ -325,8 +325,9 @@ env:
   # TASK-120 with TASK-116 (live, main 6ae42cb): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-storage-morning. Was web d7608861..., bundle 5b23c81b... at 6ae42cb. Rules unchanged.
   # TASK-120 round 5 (979de77): index.html, root and www/. Was web c5033d83..., bundle dbe8e95f... Rules unchanged.
   # TASK-120 with the privacy release (e83c715): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-storage-privacy. Was web 9892e460..., bundle 322b0bdb... at e83c715. Rules unchanged.
-  RELEASE_WEB_TREE: 897be603a7de9486cab5455928d8119f20eae2f635d8c42697f947ca91cd2a14
-  RELEASE_BUNDLE_TREE: faca30cd88a6f7086b8ba39cb0a3b6975947b7371a52233441b885012faf0f05
+  # TASK-120, the common token on timer-command.js (d6ce5a0): index.html, root and www/. Was web 897be603..., bundle faca30cd... at 61159f0. Rules unchanged.
+  RELEASE_WEB_TREE: 6b4cf222c9db3506cadd83ad36fca1c767f2a4d23c5f29c04e9350320ac8efc8
+  RELEASE_BUNDLE_TREE: f3ee66aff36bfea0db14671a20810f6554b17a511976902176faf899acfb93a5
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
