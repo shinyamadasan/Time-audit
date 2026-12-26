@@ -3782,7 +3782,7 @@ function accountingCoordinator() {
       catch { return null; }
       // TASK-128: a Start behind an end of Away or a break that is kept for review. The server knows of no Away or break any more (startStands), but
       // this device still has its own as on: the end that another device gave it comes along, else a session would run beside it.
-      if (operation.input.ordinary?.kind === 'start' && committed && !newerTimer) {
+      if (operation.input.ordinary?.kind === 'start' && operation.dependsOn && committed && !newerTimer) {
         const aux = { awayActive: ['awayState', 'awayActive', 'awayStartTime', 'awayLabel', '_awayStateOwner'], breakActive: ['breakState', 'breakActive', 'breakStartTs', 'breakEndsAt', '_breakStateOwner', '_breakStartedBy'] };
         for (const [on, [path, ...fields]] of Object.entries(aux)) if (result[on] && raw[path]?.active !== true) {
           let confirmed; try { confirmed = accountingConfirmedFrame(raw, baseline, operation.owner, true); } catch { return null; }

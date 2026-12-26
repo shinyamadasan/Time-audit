@@ -217,7 +217,7 @@ test('rendered before/after phone and desktop hierarchy', async ({ page }) => {
     const measurements={};
     for (const version of ['before','after']) {
       if (version==='before') for (const file of ['index.html','style.css','daily-routines-ui.js']) {
-        const body=execFileSync('git',['show',`HEAD:${file}`],{cwd:APP_ROOT,encoding:'utf8'});
+        const body=execFileSync('git',['show',`HEAD:${file}`],{cwd:APP_ROOT,encoding:'utf8',maxBuffer:1<<26});
         await page.route(`**/${file}*`,route=>route.fulfill({status:200,contentType:file.endsWith('.html')?'text/html':file.endsWith('.css')?'text/css':'application/javascript',body}));
       }
       else await page.unrouteAll({behavior:'wait'});

@@ -317,9 +317,9 @@ async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}
   await open(page, world, uid, { at: t0 - MIN }); await pinned(page);
   // A 60-minute check-in: at 30 minutes a ping is already due at the Stop (t0 + 35), and the ticker may capture it around
   // the Stop. It is then held too, at the head of the queue, so the Stop under test is not the held head (`pingFirst`).
-  await page.evaluate(({ at, intervalMin }) => { window.__setNow(at); document.getElementById('interval-input').value = String(intervalMin); },
-    { at: t0, intervalMin: pingFirst ? 30 : 60 });
-  expect(await page.evaluate(() => _startTimer('Work'))).toBe(true);
+  // Set and started in one step: the settings of the account, when they arrive a moment later, put their own interval back.
+  expect(await page.evaluate(({ at, intervalMin }) => { window.__setNow(at); settings.intervalMin = intervalMin; document.getElementById('interval-input').value = String(intervalMin); return _startTimer('Work'); },
+    { at: t0, intervalMin: pingFirst ? 30 : 60 })).toBe(true);
   await page.waitForFunction(() => !accountingCoordinator().snapshot().queue.length);
   const session = await world.read(`rooms/uid_${uid}/timer`);
   expect(session.intervalSecs).toBe(pingFirst ? 1800 : 3600);

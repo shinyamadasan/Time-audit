@@ -8681,5 +8681,7 @@ changed tests, tests/full-storage-overtaken.spec.js: (1) two cases expected that
   full-storage-ends.spec.js, "another device ended the same Away": the next session, already stopped, was offered; by the new rule it now arrives by itself, and only the rest of the Away is offered.
   accounting-stale-command.spec.js, MF3 "an offline Start + Stop": expected the same minutes on two lines. Now one line offers them; pressing a stale copy of the other line still logs nothing.
   In the two-device files the other device presses only when nothing of its own is on its way (a check-in that came due); the app refuses such a press with a message. A request on a silent network gives up after 3 s there instead of 60 s.
+  accounting-stale-command.spec.js, helper `heldStop`: the interval is set and the session started in one step. The settings of the account could arrive between the two and put 30 minutes back (the same on 27ab5f1e). What it checks is unchanged.
+  today-simplification.spec.js: reads HEAD:index.html through git; that file is now just over 1 MiB, the default limit of that call, so the limit is raised.
   personal-day-boundary-web-runtime.test.js: the token.
 unchanged: stored format, rules, sync format, Functions, Worker, storage.js, focus-mode.js, scripts/ci-known-failures.json.
