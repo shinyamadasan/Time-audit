@@ -6961,3 +6961,16 @@ M1, tests/offline-opening-timer.spec.js (branch task-121-timer-tests, not in thi
   not pushed) 3 of 3 pass, and so do the 16 cases of offline-opening.spec.js.
 untested: as in the first report; the trial merge had only these two specs run.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task121/round2/
+
+## TASK-121 · 2026-12-26 · Review round 2, M3 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+fails first, on c647f8f1: a page from the set (503 for the page, processor slowed 6 times), a new sw.js asked for at once, from the page, from a second tab, and with two tabs loading: 3 of 3 cases mixed; with the second tab also storage.js.
+with the fix: the same cases pass. Larger runs, new sw.js forced during the load, no debugger on the worker: before, 157 of 159 rounds ran files of the next release; with the fix 0 of 474.
+  A first version ended the hold when the last file was asked for. In 1 of 170 pages that last file then did not arrive (status 0). Now 5 s later: 0 files missing or from the network in 378 pages with Playwright and 203 without. The event is too rare
+  for a proof; it could not be provoked on purpose.
+  The spec asks the page where each own file came from (`cache-storage`). The server's list is no measure: requests of the visit closed just before can still be in it.
+also run (round3/): takeover asked for through the developer tools; a second page opened while the next worker waits; processor slowed 20 times (loading took 33.6 s): no file from the network. Page closed early, then the off switch or
+  6ae42cb: taken over by itself 60 s after the opening (these four with the first version; the limit is the same), no set left with the off switch. During the hold a ping is shown (call recorded, 2.2 s for a 2 s ping) and a sound file is answered.
+local, on the final app code (a798fc2): npm test 116 commands, 3,191 tests, 3,190 passed, 0 failed, 1 skipped (one new unit test). offline-opening.spec.js 19 of 19. www/ parity passes. Counts: 1,571 -> 1,574 wider; the known-failures list is unchanged.
+untested: as before: a real phone, the Android app, Safari, Firefox (whether they also wait for a worker that has work), real accounts, GitHub Pages itself.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task121/round3/

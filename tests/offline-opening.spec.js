@@ -89,6 +89,21 @@ test('a page opened from the stored set takes no file from a newer release, and 
   const next = await d.open({ count: 12 }); expect((await L.running(next.page)).page).toBe('second');
 });
 
+for (const way of ['while it loads', 'asked for by a second tab', 'with two tabs loading']) test(`a new sw.js wants to take over (${way}): a page opened from the stored set still gets every file from that set`, async () => {
+  lab.state.age = 660; d = await L.device(lab, 'anna'); await (await visit()).close(); const second = L.release('second'), byTab = way === 'asked for by a second tab';
+  const helper = await d.page(); if (byTab) { await helper.goto(lab.url); await L.usable(helper, 12); } else await d.context.addInitScript(() => { navigator.serviceWorker?.getRegistration().then(reg => reg?.update()).catch(() => {}); });
+  // The page does not come, everything else does, with the next release. Slowed 6 times, about a slow phone, loading takes 4 s.
+  lab.state.fail = file => (file === 'index.html' ? 503 : null); lab.state.change = (file, text) => (file === 'sw.js' ? `${text}\n// the next release\n` : second(file, text)); lab.state.log.length = 0;
+  const pages = []; for (let i = 0; i < (way === 'with two tabs loading' ? 2 : 1); i++) { pages.push(await d.page()); await (await d.context.newCDPSession(pages[i])).send('Emulation.setCPUThrottlingRate', { rate: 6 }); }
+  await Promise.all(pages.map(page => page.goto(lab.url, { waitUntil: 'commit' }))); if (byTab) await helper.evaluate(() => navigator.serviceWorker.getRegistration().then(reg => reg.update()).then(() => true));
+  for (const page of pages) { await L.usable(page, 12, 60000); await page.waitForFunction(() => performance.getEntriesByType('navigation')[0].loadEventEnd > 0); expect(await L.running(page)).toEqual({ page: 'first', files: {} });
+    // The page itself says where each file came from. The server's list is no measure: a visit that was just closed can still be asking.
+    const own = await page.evaluate(() => performance.getEntriesByType('resource').filter(entry => entry.name.startsWith(location.origin + '/') && ['script', 'link', 'css', 'other'].includes(entry.initiatorType)).map(entry => [entry.name, entry.deliveryType]));
+    expect(own.length).toBeGreaterThan(100); expect(own.filter(([, from]) => from !== 'cache-storage'), 'files not from the set').toEqual([]); }
+  expect(lab.state.log.some(([url, status]) => url === '/app/sw.js' && status === 200), 'the next sw.js did arrive').toBe(true);
+  // When it takes over is not asked here: a debugger on the worker, as Playwright has, can keep the browser waiting (DECISIONS #83). offline-opening.test.js checks that the old worker's work ends.
+});
+
 test('a set stored with one old file, while a release was still spreading, repairs itself at the next complete online start; there is a whole set at every moment', async () => {
   d = await L.device(lab, 'anna'); await (await visit()).close();
   const second = L.release('second'); lab.state.change = (file, text) => (file === 'storage.js' ? text : second(file, text)); // the new page, one versioned file still old

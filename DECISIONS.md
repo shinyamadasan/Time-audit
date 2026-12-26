@@ -2257,6 +2257,10 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
   fails (only the font sheet may), or the page on the server changed meanwhile, everything of that attempt is deleted and the old set stays.
 - **No mix.** A page from the set gets its files only from that set; a file that is not in it fails instead of coming from the network. A page from the network gets nothing from the set. Files with a version come from the
   browser's cache, the 19 without one are checked with the server. A tab opened earlier never replaces the set of a later one.
+- **A new `sw.js` waits until such a page has all its files.** Only the worker that opened the page knows that it came from the set. If a new one took over while the page was loading, the rest came from the network: a mix (review M3). A browser does not
+  replace a worker that has work, so `openApp()` keeps one open piece of work until 5 seconds after the last own file of the page has been asked for (ended at once, the new worker sometimes cut off that last file, and the page lacked it). The files come from the device, so this depends on the processor, not on the line: 0.5 s here, 4 s on a processor slowed
+  6 times, 17 to 21 s slowed 20 times. If the page is closed before that, the work ends after 60 seconds (`HOLD_MS`). It is in the old worker, so it also protects the release of the off switch and a rollback. Pings and sounds go on meanwhile.
+  Rejected: a fixed 20 seconds (too close for a very slow device, and longer than needed for all others) and a message from the page (more code; the worker sees every request anyway).
 - **A set repairs itself.** GitHub's servers ignore `?v=`, so while a release spreads a new address can bring the old file. At every complete online start all own files are compared with the browser's copies (from its cache, no request). If one
   differs, a new set is written beside the old one, which stays until the new one is complete. The browser replaces its own copy after 10 minutes, so the set is right after the next complete start after that.
 - **Only app files.** Scripts, styles and fonts of the app's own folder, and files of other sites only if the page itself names them in a tag (the Firebase scripts, the font sheet). Data and sign-in requests are never looked at.
@@ -2276,12 +2280,16 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
 - While a release spreads, a set can hold one old file until the repair above; the page that runs online has the same file.
 - After a release the first start must be complete (about 5 seconds) before the new version opens offline. Until then the previous one opens.
 - A released `sw.js` normally takes over about 3 seconds after an opening, as before. After an opening without a network it sometimes takes over only at the next opening (3 of 18 local runs; the worker had no work left, the browser just waits).
+  When a page from the set was closed while it was loading, the new one waits up to 60 seconds.
+  Measured in Chromium with no debugger on the worker, right after a page from the set: 165 of 170 took over as soon as the work ended, 5 after about 30 more seconds (the browser's idle time) by themselves, and without the hold 3 of 63; in another run two pages were opened during each of 90 such waits, and all started. With a
+  debugger on the worker, as in Playwright, the wait does not end and the next opening can stay blank (over 90 seconds; a second one works). Seen with and without the hold, never without a debugger.
   The page is the newest one all the same. For the off switch and a rollback it means: the effect may need a second opening.
 - A released worker that hangs costs 30 seconds, sometimes at two openings. When the next `sw.js` then replaces it in the middle of a page load, scripts can be missing until a reload (2 openings in local runs under load, one of 12 in the
-  direct measurement). A healthy release does not do this: 0 of 120 openings, most with the change of worker during the load, as on 6ae42cb.
+  direct measurement). For a page from the network a healthy release does not do this: 0 of 120 openings, most with the change of worker during the load, as on 6ae42cb. A page from the set is protected by the
+  rule above.
 - On a network that never answers the app needs about 35 seconds: 4 here, 30 in Firebase, which asks about the sign-in.
 - **A forced stop of the worker in the middle of an opening from the set mixes versions** (4 of 4 forced tries: the old page with newer files; with no network the page is not usable). A reload repairs it. A browser does not stop a worker
-  that is answering, so this needs a forced stop. Protection was built and taken out again: keeping the page's id in the set works, but a worker that was started again or has just been released then has to answer the scripts of ordinary online
+  that is answering or has open work, so this needs a stop by force (developer tools, or a system that ends the process). Protection was built and taken out again: keeping the page's id in the set works, but a worker that was started again or has just been released then has to answer the scripts of ordinary online
   pages too, because it cannot know at once which page is which. That puts the worker into the path of the first opening after every release, a larger risk than the one it removes.
 - Rolling `sw.js` back to 6ae42cb removes the effect, but leaves the stored files (4.3 MB) unused on the device. The off switch deletes them.
 

@@ -123,14 +123,14 @@ export const stored = async (page, text = 'ChronaSense', timeout = 20000) => { c
   const base = location.href.split('#')[0].split('?')[0], info = await caches.match(`${base}__app-files-set`, { cacheName: names[0] }), html = info && await caches.match(base, { cacheName: names[0] }); return !!html && (await html.text()).includes(wanted); }, text).catch(() => false);
   for (const from = Date.now(); Date.now() - from < timeout; await sleep(250)) if (await look()) return true;
   return false; };
-/** Releases another sw.js and opens the app until it has taken over: during this opening, or at the next one (DECISIONS #83). Later is a fault.
+/** Releases another sw.js and opens the app until it has taken over: during this opening, or at the next one, after a restart of the browser (DECISIONS #83). Later is a fault.
  *  Returns the opening in which it took over, and the `first` one. */
 export async function newWorker(d, change) {
   const { state } = d.lab; state.change = change; state.log.length = 0; let first = null;
   const ready = page => page.evaluate(() => navigator.serviceWorker.ready.then(reg => !reg.installing && !reg.waiting && reg.active.state === 'activated')).catch(() => false);
   for (let i = 0; i < 2; i++) { const opened = await d.open({ timeout: 60000 }); first ||= { error: opened.error, commit: opened.commit };
     for (const from = Date.now(); Date.now() - from < 12000; await sleep(200)) if (state.log.some(([url, status]) => url.endsWith('/sw.js') && status === 200)) { await sleep(700); if (await ready(opened.page)) return { ...opened, first }; }
-    if (!i) await opened.page.close(); }
+    if (!i) { await opened.page.close(); await d.context.close(); await d.start(); } } // Playwright's debugger can keep the browser waiting for ever; closing the browser ends that
   throw Error('the new sw.js did not take over by the second opening');
 }
 /** Another release: a new token on every governed file, and a mark in the page, in a versioned file and in one without a version. */
