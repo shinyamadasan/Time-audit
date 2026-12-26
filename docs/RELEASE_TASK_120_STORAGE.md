@@ -20,9 +20,9 @@ Status: candidate on `task-120-full-storage`, not live. The privacy release goes
 - The Android app does not have any of this until it gets its own new version.
 
 ## How to go back
-**Never go back to the plain earlier version. Only to the build on branch `way-back-task-120`.** With the earlier version, a device where an Away, a break, Focus or a log by hand still waits would stop saving time.
+**Never go back to the plain earlier version. This release also contains TASK-127 (check-in offline), so go back only to the build on branch `way-back-task-127`, not to `way-back-task-120`.** With the earlier version, a device where an Away, a break, Focus or a log by hand still waits would stop saving time.
 1. On `main`, revert the merge of this release (`git revert -m 1 <that merge>`), but do not push yet.
-2. Merge `way-back-task-120`, check that the web tree is the one pinned in its ci.yml, then push both together.
+2. Merge `way-back-task-127`, check that the web tree is the one pinned in its ci.yml, then push both together.
 3. Close all ChronaSense tabs and open the app again. No data has to be changed.
 
 These steps were rehearsed with git: they give exactly the tested files of that build. To go forward again, revert both commits, the newer one first, and push once.

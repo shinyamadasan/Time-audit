@@ -8648,3 +8648,15 @@ adapted tests: accounting-long-timer.spec.js, four cases "offline with a ping wa
   was online but its bench said "no connection"; it now says online, and has the page's clock. accounting-wall-observation.test.js: one new name in its bench. personal-day-boundary-web-runtime.test.js: the token. No expectation was loosened.
 unchanged: stored format, rules, sync format, Functions, Worker, accounting-command.js, storage.js, scripts/ci-known-failures.json.
 files: index.html, timer-command.js, www/ copies, ci.yml (counts 911 and 1716, pins), tests, records.
+
+## TASK-127 round 2 · 2026-12-26 · What the review of bb48cda asked for (built by Claude)
+branch: task-127-offline-checkin, with the review (836a511) and TASK-120's head a638005 (its cure of 120-13, the privacy release) merged in. For the recheck; held for the owner.
+M1 the lock: cured by that merge, no new code. Only release tokens conflicted in index.html. One new token, 20261225-checkin-privacy, for every file of the common group; both sides' tokens are retired. New tests: check-in and Stop (and the next session) kept on a silent
+  network, the session already stopped on another device, the screen drawn in every write, then Start, reload, on line. On bb48cda3 4 of 4 end in `ordinary-source-unreadable`; now they pass.
+M2 the press in the wait: index.html, `ordinaryCaptureSettles` looks at once when the page is closed or hidden, and `ordinaryCaptureAllowed` does not wait on a hidden page. The reviewer's patch kept one waiter, so a second press would have taken the place of the first; here each press has its own.
+  Start after "Yes", and the answer to the long-timer question, wait in the same place and are covered. Switch, Away, break and Focus never wait there.
+review list: the time of an overtaken check-in is offered once, on its Stop, with the name of the task (`accountingReviewItems`).
+M3 the way back: a build of its own, branch way-back-task-127. DECISIONS #84 and #79 (limit 15), CODEMAP and the release page name only that one.
+new tests in offline-checkin.spec.js: 13 (the page closed and locked in the wait, the late answer, pressed twice, the long session, no sound in Focus, a break and Away, the lock, and going back to the way-back build). full-storage-support.js: `WAY_BACK` is the new build.
+  accounting-wall-observation.test.js: its bench has the two event functions of a page. No expectation changed.
+unchanged: stored format, rules, sync format, Functions, Worker, scripts/ci-known-failures.json.

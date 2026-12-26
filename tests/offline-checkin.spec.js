@@ -3,7 +3,7 @@
 // `offline` (nothing is reached) and `silent` (the live connection stays, so the app thinks it is online, but no request is ever answered).
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { MIN, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { MIN, T0, WAY_BACK, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 const LIVE = '6ae42cb27828310fd5518beb29e2c21bcdcd2e4a'; // the released build this one replaces
 let lab;
@@ -260,6 +260,20 @@ test('live PC time does not keep the Stop from being taken offline either', asyn
   expect(await waiting(page)).toEqual({ stored: [], page: [] });
   await advance(page, 5); await stop(page); await back(d);
   expect((await serverSince(d.world, d.uid)).map(entry => entry.slice(1))).toEqual([[0, 15]]);
+});
+
+for (const how of ['offline', 'online']) test(`going back to the way-back build, opened ${how}, while a check-in, a Stop and the next session wait: it goes on there, and forward again`, async ({ context }) => {
+  test.setTimeout(150_000);
+  const d = await device(context, `wayback_${how}`), { page } = d;
+  await start(page, 'Session A'); d.who.silent = true; await advance(page, 31); await ticks(page); await cut(d); await stop(page);
+  await advance(page, 5); await start(page, 'Session B'); await advance(page, 10); await stop(page); expect((await waiting(page)).stored).toEqual(['ping', 'stop-and-log', 'start-timer', 'stop-and-log']);
+  const there = () => page.evaluate(() => { const view = ordinaryProvisionalState() || accountingWaitingBefore(); return view ? view.frame.running && !view.conflict : running; });
+  lab.build = WAY_BACK; if (how === 'online') { await online(d); await reload(d); await checkNow(page); } else await reload(d);
+  await advance(page, 4); await page.evaluate(() => { _startTimer('Session C'); }); await expect.poll(there, { timeout: 7_000 }).toBe(true); await settle(page);
+  await advance(page, 6); await page.evaluate(() => { stopAndLog(); }); await expect.poll(there, { timeout: 7_000 }).toBe(false); await settle(page);
+  if (how === 'online') expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 31], ['Session B', 36, 46], ['Session C', 50, 56]]);
+  lab.build = null; await advance(page, 4); await reload(d); await start(page, 'Session D'); await advance(page, 5); await stop(page); await back(d);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 31], ['Session B', 36, 46], ['Session C', 50, 56], ['Session D', 60, 65]]);
 });
 
 test('going back to the released version while a check-in, a Stop and the next session wait loses nothing', async ({ context }) => {

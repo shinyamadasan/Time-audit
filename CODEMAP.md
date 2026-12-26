@@ -471,7 +471,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   `redrawWaitingSoon`: another tab changed what waits. `focus-mode.js`: `focusEndWaits`, `closeEndedFocus`, `focusWaitsForItself`, `showFocusBreakDone`, `leaveWaitingFocus` (Exit behind Focus' own waiting phases); `restoreFocusProducer` remembers the phases it passed.
   `timer-command.js` `holdClass`: an end of Away that another device overtook is held for review.
 - What follows a press that is not decided yet (round 5, decision 6 in DECISIONS #79): `ordinaryProvisionalState` looks for the press before it also in the queue and the slots and then answers `conflict`; it throws only when that press is nowhere.
-  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to is branch `way-back-task-120` (limit 15).
+  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to is branch `way-back-task-127` (#79 limit 15, #84).
 - The words of the notices: `accountingAllSent()`, `accountingSentText()` ("Everything you logged here is sent" only when that is so).
 - "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
 - Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
