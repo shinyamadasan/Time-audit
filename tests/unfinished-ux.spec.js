@@ -262,6 +262,27 @@ for (const store of ['operational', 'calendar']) for (const way of ['taken out o
   });
 }
 
+// TASK-129: "Move & edit" opens the plan's own form on the moved task; the server's real plan reader reads what the page stored.
+test('calendar: a moved task whose day is changed in the form is in that day, and the server can still read the plans', async ({ page }) => {
+  await seed(page, 'calendar');
+  const { createPlanRead } = await import('../functions/src/plan-read.js');
+  const serverSees = async day => {
+    const { id, now, room } = await page.evaluate(which => ({ id: PlanAuthority[which]().id, now: Date.now(), room: __fbTest.get('rooms/uid_account-a') }), day);
+    const read = await createPlanRead({ roomId: ROOM }, { domain: { readRoomCollection: async (_who, name) => (name === 'settings' ? { timezone: TZ } : room[name] ?? null) }, nowMs: now });
+    return (await read.read({ store: 'calendar', id })).items.map(entry => entry.task);
+  };
+  await row(page, 'a').getByRole('button', { name: /^More actions:/ }).click();
+  await page.getByRole('menuitem', { name: 'Move & edit', exact: true }).click();
+  const form = page.locator('#pc-task-form');
+  await expect(form.locator('[name="title"]')).toHaveValue('Task a');
+  await form.locator('[name="date"]').fill(await page.evaluate(() => PlanAuthority.upcoming().dateKey));
+  await form.locator('button[type="submit"]').click();
+  await expect.poll(() => page.evaluate(() => { PlanAuthority.invalidate(); return [PlanAuthority.current(), PlanAuthority.upcoming()].map(day => PlanAuthority.items(day).filter(entry => entry.carriedFromId === 'a').length); })).toEqual([0, 1]);
+  await expect.poll(() => serverSees('upcoming')).toEqual(['Task a']);
+  expect(await serverSees('current')).toEqual([]);
+  await expect(row(page, 'a')).toHaveCount(0);
+});
+
 test('125 tasks use five-item preview and bounded searchable backlog', async ({ page }) => {
   await seed(page, 'calendar', Array.from({ length: 125 }, (_, i) => item('large-' + i)));
   await expect(recovery(page).locator('[data-pc-stale]')).toHaveCount(5);

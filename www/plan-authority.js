@@ -83,7 +83,9 @@ import {
 } from './plan-tomorrow-model.js';
 import {
   canonicalPlanItemRelocations,
+  comparePlanItemRelocations,
   nextPlanItemRelocation,
+  normalizePlanItemRelocation,
   planItemIsActiveInDay,
 } from './plan-item-relocation.js';
 import { ACTION_PLAN_ITEM_MOVE_REFUSED, BRAIN_DUMP_MOVE_REFUSED, fencedMoveRefusal, fencedPresence, isActionPlanItem, isFencedItem, originOf, physicalTargetKey } from './plan-item-origin.js';
@@ -668,7 +670,80 @@ export function createPlanAuthority(deps = {}) {
     }
   }
 
-  function saveItems(target, nextItems, { allowLegacyRecovery = false } = {}) {
+  function saveItems(target, nextItems, options) {
+    const repair = movesToRepair(target, nextItems);
+    writeItems(target, repair ? repair.items : nextItems, options);
+    if (repair) try {
+      repair.others.forEach(([day, items]) => writeItems(day, items, { allowLegacyRecovery: true }));
+    } catch { /* the change itself is saved; the next change of this task tries again */ }
+    return target;
+  }
+
+  /** The day a carried copy was carried from, or null. A copy that "carry to tomorrow" made does not name it, but its id does. */
+  function originDayOf(item, records) {
+    if (item.carriedFromDayId) return item.carriedFromDayId;
+    return Object.keys(records).find(dayId => item.id.startsWith(`${OPERATIONAL_CARRY_ID_PREFIX}|${dayId}|`) || item.id.startsWith(`carry:${dayId}:`)) || null;
+  }
+
+  /** Would the server's plan reader (validateRelocations in functions/src/plan-read.js) refuse the move stored in this copy? */
+  function moveIsRefused(item, dayId, records) {
+    const move = normalizePlanItemRelocation(item);
+    if (!move) return false;
+    const holds = (day, id) => (records[day]?.items || []).some(candidate => candidate.id === id);
+    return (dayId !== move.fromDayId && dayId !== move.toDayId)
+      || (item.movedToDayId != null && item.movedToDayId !== move.toDayId)
+      || (item.carriedFromDayId != null && item.carriedFromDayId !== move.fromDayId)
+      || (dayId === move.toDayId && !holds(move.fromDayId, item.carriedFromId || item.id));
+  }
+
+  /** TASK-129. Before it, a change of day in the plan's own form stored copies of a carried task that the server refuses, and with
+   *  them every plan of the account. Nothing is rewritten by itself; when the person changes such a task, all its copies are stored
+   *  the right way with it. Only the move is corrected: id, content, times and the day it is in stay.
+   *  The corrected numbers are higher than every known one, so the other devices take them too. Null: nothing to correct. */
+  function movesToRepair(target, nextItems) {
+    const before = rawItems(target);
+    const changed = nextItems.filter(item => {
+      if (!item?.id || !normalizePlanItemRelocation(item)) return false;
+      const was = before.find(candidate => candidate.id === item.id);
+      if (was && JSON.stringify(was) === JSON.stringify(item)) return false;
+      const last = relocationIndex().get(item.id);
+      return was && planItemIsActiveInDay(was, target.id, relocationIndex()) ? true : !item.deleted && comparePlanItemRelocations(item, last) >= 0;
+    });
+    if (!changed.length) return null;
+    const days = recoverableDays();
+    const records = { ...allDayRecords(), [target.id]: { items: nextItems } };
+    let items = nextItems;
+    const others = new Map();
+    for (const item of changed) {
+      const copies = days.filter(day => day.target.id !== target.id)
+        .flatMap(day => (day.record?.items || []).filter(copy => copy.id === item.id).map(copy => ({ day: day.target, copy })));
+      if (!item.carriedFromId && !copies.some(({ copy }) => copy.carriedFromId)) continue;
+      const wrong = copies.filter(({ day, copy }) => moveIsRefused(copy, day.id, records));
+      const itself = moveIsRefused(item, target.id, records);
+      if (!itself && !wrong.length) continue;
+      const highest = Math.max(...[item, ...copies.map(({ copy }) => copy)].map(copy => normalizePlanItemRelocation(copy)?.sequence || 0));
+      const corrected = (copy, dayId, sequence) => {
+        const from = originDayOf(copy, records);
+        const { movedToDayId: _moved, ...next } = copy;
+        if (from === dayId) { delete next.carriedFromId; delete next.carriedFromDayId; } // back in its original day
+        next.relocationRevision = { ...copy.relocationRevision, sequence, fromDayId: from === dayId ? copy.relocationRevision.fromDayId : from, toDayId: dayId };
+        // A deleted copy never had a time of its own in that day; do not give a finished day one now (planning-numbers.js).
+        if (copy !== item && copy.deleted) delete next.relocationRevision.updatedAt;
+        return next;
+      };
+      const fixed = itself ? corrected(item, target.id, highest + 2) : { ...item, relocationRevision: { ...item.relocationRevision, sequence: highest + 2 } };
+      const fixedOthers = wrong.map(({ day, copy }) => ({ day, copy: corrected(copy, day.id, highest + 1) }));
+      if ([fixed, ...fixedOthers.map(({ copy }) => copy)].some(copy => !normalizePlanItemRelocation(copy))) continue; // the original day is not known here
+      items = items.map(candidate => (candidate.id === item.id ? fixed : candidate));
+      for (const { day, copy } of fixedOthers) {
+        const [, stored] = others.get(day.id) || [day, rawItems(day)];
+        others.set(day.id, [day, stored.map(candidate => (candidate.id === copy.id ? copy : candidate))]);
+      }
+    }
+    return items === nextItems ? null : { items, others: [...others.values()] };
+  }
+
+  function writeItems(target, nextItems, { allowLegacyRecovery = false } = {}) {
     assertLegacyWriteAuthority(target, allowLegacyRecovery);
     assertFencedItemsBelong(target, nextItems);
     if (target.store === 'legacy') {
@@ -1579,14 +1654,18 @@ export function createPlanAuthority(deps = {}) {
       return { moved: false, item: nextItem, destination };
     }
 
+    // A carried copy keeps naming the day it was carried from, wherever it goes: the server refuses anything else (TASK-129).
+    // Back in that day it is no carried copy any more.
+    const origin = current.carriedFromId ? originDayOf(current, allDayRecords()) : null;
     const relocationRevision = nextPlanItemRelocation(current, {
-      fromDayId: sourceTarget.id,
+      fromDayId: origin && origin !== destination.id ? origin : sourceTarget.id,
       toDayId: destination.id,
       updatedAt: nextItem.updatedAt,
       updatedBy: nextItem.updatedBy,
     });
     nextItem = { ...nextItem, relocationRevision };
     delete nextItem.movedToDayId;
+    if (origin === destination.id) { delete nextItem.carriedFromId; delete nextItem.carriedFromDayId; }
     const destinationNext = destinationItems.some(item => item.id === itemId)
       ? destinationItems.map(item => item.id === itemId ? nextItem : item)
       : [...destinationItems, nextItem];
@@ -1599,7 +1678,10 @@ export function createPlanAuthority(deps = {}) {
       updatedAt: nextItem.updatedAt,
       updatedBy: nextItem.updatedBy,
     };
-    saveItems(sourceTarget, sourceItems.map(item => item.id === itemId ? tombstone : item));
+    // A carried copy that stays behind keeps its own number and day, as in rescheduleStaleItem().
+    saveItems(sourceTarget, origin
+      ? rawItems(sourceTarget).map(item => item.id === itemId ? { ...item, deleted: true, updatedAt: nextItem.updatedAt, updatedBy: nextItem.updatedBy } : item)
+      : sourceItems.map(item => item.id === itemId ? tombstone : item));
     return { moved: true, item: nextItem, destination };
   }
 
