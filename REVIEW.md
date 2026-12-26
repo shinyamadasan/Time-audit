@@ -5456,3 +5456,33 @@ A real phone, Android, Safari, Firefox, real accounts, GitHub Pages with this wo
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task121-review/round2/
 Gate when fixed: `approved`, held for the owner, and only live after TASK-127. Nothing was pushed or deployed; the candidate's code was not changed.
+
+## TASK-121, the app opens without a network, round 3 (short recheck of M3) — APPROVED (2026-12-25, head 550cad75, round 2 c647f8f1)
+Reviewer: Claude (independent, did not build it). Real sw.js and app files, Chromium, database emulator, made-up data, a PC under full load. No must-fix.
+
+**M3 is fixed.** My round 2 forcing on this head (page from the set, new sw.js asked for at once): 0 of 20 mixed, no file from the network.
+Slowed 6 times: slow answer 6, 503 6. Normal processor: 4 and 4. The same script with the sw.js of c647f8f1 as control: 4 of 4 mixed.
+
+### The five checks
+1. **No blank or hanging opening without a debugger.** Own Chromium with no debugging port and no Playwright; a plain page opens the tabs, the app page reports itself. 391 openings and 69 quick reloads around changes of worker: next release,
+   off switch, rollback to 6ae42cb, a worker that never answers and then the off switch; the page answered normally, after 6.5 s or with 503; up to four tabs at once, some closed after 0 to 1.5 s, more tabs opened while the next worker waited.
+   0 blank, 0 unusable, 0 mixed (123 pages checked file by file, 90 of them from the set). Longest: 31 s, with the worker that never answers (the documented safety belt). With healthy workers one opening took 4.1 s, and pages answered after 6.5 s
+   took up to 19 s when several tabs asked for the page at once. The builder's statement about the debugger agrees with what I saw.
+2. **Not repeated by the builder after the 5 s, now run on this head.** Off switch and rollback take over by themselves, at the latest 63 s after the first opening of a round. During the hold a ping is shown (2.1 s for a 2 s ping) and a sound is answered. Closed early,
+   reloaded, several tabs: see 1. A page that never asks for its last file (one name added to its list): whole and usable, the next worker follows after the limit.
+3. **The new cases without the takeover time: right, but one thing is now tested less.** The three cases fail without the fix (builder's logs, my control). The unit test proves that the work ends. But `newWorker()` now restarts the browser between its two openings, so the spec
+   can no longer notice a worker that waits for ever in a running browser. Reason is sound (Playwright's debugger); check 1 covers it for this release. Whoever changes the hold later must repeat that check (round3/fuzz3.mjs).
+4. **DECISIONS #83: true, one sentence is incomplete (note, not must-fix).** "The new one waits up to 60 seconds" counts from the last page opened from the set. Every page closed early starts its own 60 s, also when it is reloaded. With such a tab opened every 3 s the next worker
+   had not come after 110 s. The app opens all the time, whole; pages from the network do not extend it (read). It only delays an off switch while the server is not answering. Please add the sentence.
+5. **TASK-127 merge.** 75bb2144 with a3ac2bde in a throwaway local merge: the 3 timer cases and the 19 offline cases pass (22 of 22), offline-opening.test.js 5 of 5 with the font link of TASK-121 kept. Conflicts in index.html (root and www/), package.json,
+   personal-day-boundary-web-runtime.test.js, ci.yml and records; I took the TASK-127 side for the test only. That side of package.json lacks offline-opening.test.js: the real merge must keep it, or the font link is not guarded.
+
+### Tests
+npm test: 116 commands, 3,191 tests, 3,190 passed, 0 failed, 1 skipped. offline-opening.spec.js 19 of 19. www/sw.js identical. Pins recomputed: web, bundle and rules equal ci.yml.
+My first off-switch runs showed "blank" openings: a fault of my script (a worker without a set shows the server's own 503 page, which did not report). Kept in round3/harness-fault/, repaired, run again.
+
+### Not verified
+A real phone, Android, Safari, Firefox, real accounts, GitHub Pages with this worker. Slowed processors only with a debugger on the page. The builder's rare lost last file was not provoked. Hosted CI 51894481241 is checked by the coordinator. TASK-127's code is reviewed elsewhere.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261225-task121-review/round3/
+Gate: `approved`, held for the owner (it decides which version of the app opens). Live only after TASK-127. Nothing was pushed, merged into main or deployed; the candidate's code was not changed.
