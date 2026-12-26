@@ -4751,3 +4751,67 @@ A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, 
 - If the phone is full and time is also logged on the PC, the phone's sessions come back later as "Kept for review", each to be added with "Log this time". That is so today without a connection, but a full phone stays that way for longer.
 
 Gate for the next round: `approved`, held for the owner (accounting record, sending). Back to `codex` with 120-11, 120-12 and the test of 120-10. The next recheck can be short: these three, the full-storage files, npm test and pins. Not merged, not deployed.
+
+## TASK-127, offline check-in and "Timer was running" — CHANGES REQUIRED (2026-12-25, head bb48cda, base f4779a4, live 6ae42cb)
+Reviewer: Claude (independent, did not build it). "Ran" means I ran it: real app files, real database SDK and rules in the emulator, made-up data. "Read" means code only.
+"Merged tree" = this branch with TASK-120's current head d6ce5a0 (its round 5 and the privacy release), made in a temporary folder. In index.html only version tokens conflicted.
+
+The main fault is fixed: offline and on a silent network Start and Stop are kept with their times and arrive once. No entry was doubled in any run. Two faults in the app and one release condition are left.
+
+### Must fix
+**M1. After a check-in and a Stop on a silent network, the phone can lock itself for good if another device stopped the same session earlier.** index.html:4910 (`throw Error('Missing provisional source')`).
+- Ran, without any trick: A runs, network goes silent, check-in is sent at 34, Stop at 35. The PC stopped A at 20. Phone online again: 5 of 8 runs ended with `ordinary-source-unreadable`. No Start is taken; a reload does not help. Saved data stays.
+- With a screen redraw forced in the middle of a write: 2 of 2. It depends on the moment, so the builder's own case (offline-checkin.spec.js:194, PC stops at 20) can pass.
+- On the base f4779a4 the same steps do not lock (2 of 2): the Stop is refused there. So this change newly opens the way. The cause is TASK-120's 120-13, already fixed there (ad622b9).
+- Fix: merge TASK-120's current head; no new code. On the merged tree: 6 of 6 free, four of them with the forced redraw, and the times are offered with "Log this time". Add a test: check-in kept, Stop, PC stopped earlier, forced redraw.
+  **This branch may not go live without that fix.**
+
+**M2. On a silent network a Stop pressed within 4 seconds after the check-in is dropped when the page is closed or the phone is locked in that wait.** index.html:5128-5146, 5159-5169.
+- Ran: Stop, page closed 1 s later, opened after 1 minute: the timer runs on, no word, no question. Stop, phone locked 0.5 s later, looked at after 3 minutes: the timer runs on; the message is only "Changing time waits for your retained accounting operation".
+- During the wait the screen shows nothing. Pressing Stop at the check-in sound and putting the phone away is a normal thing to do.
+- Opened after more than 2 minutes, the question offers the time of closing, which is right to within those seconds.
+- Live does the same, so it is not a new loss. But it is the loss this task is for, and acceptance point 2 ("at once", "kept over a reload") does not hold there.
+- Smallest fix, tried on a copy: when the page becomes hidden, end the wait at once and keep the press behind the check-in (patches/wait-ends-when-hidden.patch, 3 lines). Both cases then gave one entry, 0 to 31. Add both as tests, and correct
+  DECISIONS #84 ("the press is taken instead of refused").
+
+**M3. Release condition: the way-back build does not know this data.** See "Going back".
+
+### Going back
+Tested with way-back-task-120 at 6a9e627, five kinds of data written by this version: check-in + Stop; + next session ended; + next session running; "Yes" + next session; "No" + Stop + next session.
+- **It handles none of the five.** Offline it refuses every press ("Checking your confirmed time"). Online it sends the check-in or the answer, then stops at the press behind it (`ordinary-predecessor-unproven`) and takes nothing more.
+  Nothing is lost: when this version is back, everything arrives with its own times (5 of 5). A check-in alone, or presses made while the app knew that it was offline, are handled.
+- What it lacks (patches/way-back-needs.patch): 1. `WAITING_CHECKS` (`ping`, `recovery`) in `accountingFollowable`; 2. its branch and `without` in `accountingWaitingBefore`; 3. the same list in `follows` of `prepareOrdinaryAccounting`;
+  4. `seen` in `ordinaryProvisionalState`; 5. the three TASK-127 rules in timer-command.js.
+- Tried: with exactly these, 5 of 5 were read, took new presses offline and online, sent all with exact times, and went forward again. Overtaken by another device was not tried there.
+- Its test must name the new build (`NEWER`), and #84 must say "go back only to that build", as #79 does.
+
+### The eight points
+1. **Exact, once (ran).** 30 random histories on one device (Start, Stop, check-in due, close with Yes/No or both, reload, offline, silent, full, reconnect): 30 right. 18 on the merged tree: 16 right; the other two came from my script, which closed the page before the
+   app's one-second tick; with the tick both are right. The wait: M2. A second press in the wait does no harm, but shows a refusal although the first one was taken.
+2. **No reply, press taken (ran).** Answers 2.5 to 9 s late, presses 0.3 to 4.5 s after sending: one entry each, exact. Check-in written but answer lost, and the PC took over and stopped later: only the PC's entry; the phone's copy is archived with a notice.
+3. **Refused or overtaken (ran).** 34 random histories with two devices on the merged tree: no minute twice, every minute the phone kept is logged or offered, or runs on the PC; the next Start and Stop worked. A next session behind an overtaken Stop is
+   kept for review with "Log this time", not logged by itself. The same on the base.
+4. **"Timer was running" (ran).** Both answers, both orders, twice, offline, silent, online; no false question after a clean exit in any history. Rules 4, 7 and 8: read, the guard and the restore order are untouched. A device that only follows makes no check-in.
+5. **Sound (ran).** Work: none at 24 minutes, one when due, two after the next interval, no extra one when back online; offline and silent. Focus, break and Away: none, and nothing is left waiting. The base made no sound offline. After a reload offline an overdue check-in sounds once more.
+6. **Old stuck devices (ran).** Free at once, except one blocked online by "Yes" then "No" and first opened offline: "Checking your confirmed time — nothing was changed", free at the first online start. Note: true, rare, documented.
+   Break, Away and Switch refused while a check-in waits: note. The session runs on and can be stopped, so the person can still end it at the right time. "Starting Away waits for your retained accounting operation" is true but not plain.
+   An Away begun offline still blocks the next Stop until online (#79, as before).
+7. See "Going back".
+8. **Tests and records.** Not weakened. The four long-timer cases keep every expectation with a change that still blocks, and four new ones show the new behaviour. notification-reliability said "no connection" for a device that was meant to be online. wall-observation got one name.
+   `www/` equal, pins worked out again and equal, known-failures unchanged, token new in history, every script and style file changed since live has a new one.
+
+### Should fix
+- After an overtaken check-in the review lists the same time twice: "Ping · 9:00 → 9:34" and "Stop · Session A". Pressing "Log this time" on the first logs it as "Work block", without the name of the task. No time is doubled (ran, both orders). Offer it only on the Stop.
+- No test covers Focus, break and Away sounds, or a page closed in the wait.
+
+### Tests
+- npm test: 3,234 tests, 3,233 passed, 0 failed, 1 skipped.
+- offline-checkin, accounting-long-timer and all full-storage files: 236 of 237. The failure, full-storage-ends:203 "full: Away is ended although a log by hand waits", passed 5 of 5 alone; an Away was still being sent when the test looked, and this PC was fully loaded.
+- offline-checkin on the merged tree, without the cases that need the released version: 20 of 20.
+- Hosted CI 51867915791, 16 of 16: from the coordinator, not checked here.
+
+### Not verified
+A real phone and a real lock screen (simulated by the page's hidden event and clock), the Android app, Safari, Firefox, a screen reader, real accounts, the live database, all other suites on the merged tree, SMOKETEST.md by hand, ESLint.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261225-task127-review/ (harness/, raw/, logs/, patches/).
+Gate when fixed: `approved`, held for the owner (accounting and timer state). The recheck can be short: M1 and M2 on the tree with TASK-120, the way-back build with the five kinds of data, pins. Nothing was merged, pushed or deployed; the candidate's app code was not changed.
