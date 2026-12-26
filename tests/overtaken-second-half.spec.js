@@ -101,6 +101,12 @@ for (const how of ['offline', 'silent']) test(`${how}: opened again and "Timer w
   await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page);
   await untouched(d, [['Work', 0, 17]], []); await takesNew(d, 70); none(d);
 });
+test('silent: a check-in that came due by itself is offered under the name of the work, and nothing goes on', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, 'su_checkin', 'silent', { on: [[0, () => { startOrSwitchTask('Reading'); }]], off: [[31, itself('ping')]], pc: [[18, stopHere]] }, false), { page } = d;
+  expect(await timer(d)).toBeNull(); expect(await running(page)).toBe(false); expect(await serverSince(d.world, d.uid)).toEqual([['Reading', 0, 18]]);
+  expect(await offered(page)).toEqual([['Reading', 18, 31]]); await expect(review(page)).toContainText('Reading'); expect(await logAll(d)).toEqual([['Reading', 0, 18], ['Reading', 18, 31]]); none(d);
+});
 // The other way round: a press here after such a step counts.
 for (const how of ['offline', 'full', 'silent']) for (const [press, off, gaps, on] of [
   ['Stop', [[30, stopHere]], [['Work', 16, 30]], null],

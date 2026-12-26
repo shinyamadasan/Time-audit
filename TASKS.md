@@ -6428,7 +6428,7 @@ constraints: stop and report if a stored format, database rules or the server mu
 - *Behind an Away or a break (added 2026-12-26).* The same two rules. The end that the other device gave it is taken over with that Start.
 - *Release.* TASK-120, 127 and 128 are one release. The one build to go back to, for the data of all three: `way-back-task-128` (the app files of `way-back-task-127`, web tree 30e7efd0; steps in docs/RELEASE_TASK_120_STORAGE.md).
 - *Rule 3.* A Focus command that another device overtook is kept for review like every other timer command (#49 "Held"), and no longer blocks.
-- *Round 2 (review b65f37be, 128-1 to 128-6).* Work after a break, and every other press or automatic step that ends one thing and begins another, follows rules 1 and 2 as well (DECISIONS #85, 9). Status `review`: a second look by another agent is due.
+- *Round 2 (review b65f37be, 128-1 to 128-6).* Work after a break, and every other press or automatic step that ends one thing and begins another, follows rules 1 and 2 as well (DECISIONS #85, 9). Round 3 (review 381b01ee, R2-1): only what a person pressed goes on. Status `review`.
 - *#49 and #50.* Kept, not reversed. Rule 3 narrows one sentence of #49 (Focus keeps its previous recovery): that recovery stays wherever it can finish, that is
   while the timer is unchanged. No stored format, database rule or server change is needed.
 

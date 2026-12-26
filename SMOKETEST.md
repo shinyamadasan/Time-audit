@@ -184,6 +184,7 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] The same, but the PC stops "Work" some minutes after "Next" began → "Next" no longer runs; the list offers it from the PC's Stop on; "Log this time" → one entry, no overlap
 - [ ] Phone: Focus, network off, exit, start "Next". PC: take the Focus over and end it. Phone: network on → "Next" is offered, and Start works at once
 - [ ] Phone: start "Work", take a break, network off, end the break. PC: end the break earlier and stop. Phone: network on → "Work" still runs from the end of the break on the phone
+- [ ] The same with a short break that runs out by itself on the phone, nobody presses anything there → nothing runs; the list offers "Work" and says it began by itself
 - [ ] Close the app for a while before the network is back → the offer names the time the app was closed
 
 ---

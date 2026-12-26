@@ -5764,6 +5764,7 @@ function accountingCommandActivity(operation) {
   const input = operation?.input || {};
   if (input.observation?.facts?.entry?.activity) return input.observation.facts.entry.activity;
   if (input.ordinary?.kind === 'start' || ['takeover-timer', 'focus-start', 'focus-skip-break'].includes(input.name)) return input.after?.currentTask || null;
+  if (input.name === 'ping') return input.observation?.frame?.currentTask || null; // TASK-128: its time is offered under the name of the work, not as "Work block"
   return accountingCommandEntry(operation)?.activity || input.before?.currentTask || input.after?.currentTask || null;
 }
 // The entry a command creates or changes, for display (records first; else the frames' difference).
