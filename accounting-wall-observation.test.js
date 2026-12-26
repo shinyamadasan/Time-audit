@@ -68,7 +68,7 @@ async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = fal
   class Wall extends Date { static now() { return now; } }
   await runInNewContext(stopCode + '\ncaptureOrdinaryTimer("stop")', {
     Date: Wall, performance: { now: () => ticks }, window: {}, roomCode: 'a', syncedDeviceId: 'pc',
-    setTimeout(resolve) {
+    clearTimeout: noop, setTimeout(resolve) {
       ticks += elapsed;
       now = wall;
       frame.blockStartTime = check ?? 120500; // ping committed after the press
@@ -83,7 +83,7 @@ async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = fal
     ordinaryProvisionalState: noop, accountingWaitingBefore: noop, accountingCheckWaits: () => check, captureAccountingFrame: () => ({ ...frame }), cloneUndoValue: structuredClone,
     TimeAckCore: { same: (a, b) => isDeepStrictEqual(structuredClone(a), structuredClone(b)) },
     timeAckBlocks: noop, entries, focusRedemptions: [], _accountingRawEntries: {}, _accountingRawTimer: null,
-    document: { getElementById: () => ({ value: '30' }) }, canonicalizeActivityInput: x => x,
+    document: { addEventListener: noop, removeEventListener: noop, getElementById: () => ({ value: '30' }) }, canonicalizeActivityInput: x => x,
     toDateKey: noop, getBucket: noop, validateEntry: noop, draftStoppedTimer: noop,
     buildAccountingInput: (kind, before, after, options) => ({ after, at: options.at }),
     renderOrdinaryProvisional: noop, renderTimeAckStatus: noop,

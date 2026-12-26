@@ -5046,7 +5046,8 @@ function ordinaryCaptureAllowed() {
   const pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
   // TASK-127: a check-in sent a moment ago over a live connection is answered within moments; ordinaryCaptureSettles() waits for that, as before.
   // Less than its 5 seconds, so that a press in the same moment is still taken when no answer comes.
-  if (accountingOnline() && performance.now() - _checkSentAt < 4000 && accountingCheckWaits() !== null) return false;
+  // Not while the page is hidden: it may be closed or frozen before the answer comes.
+  if (!document.hidden && accountingOnline() && performance.now() - _checkSentAt < 4000 && accountingCheckWaits() !== null) return false;
   const behind = pending.some(accountingFollowable), before = behind ? accountingWaitingBefore(state) : null;
   return pending.every(item => item.input.ordinary && item.device === syncedDeviceId
     && !['conflict', 'cancelling'].includes(item.phase) || item.input.name === 'hydrate-accounting'
@@ -5150,7 +5151,11 @@ async function ordinaryCaptureSettles(limitMs = 5000) {
   const elapsedDeadline = performance.now() + limitMs, wallDeadline = Date.now() + limitMs;
   const expired = () => performance.now() >= elapsedDeadline || Date.now() >= wallDeadline;
   while (inFlight() && !expired()) {
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await new Promise(resolve => { // TASK-127: the page goes away (closed, phone locked): look at once, there may be no later
+      let timer = null;
+      const look = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', look); resolve(); };
+      document.addEventListener('visibilitychange', look); timer = setTimeout(look, 100);
+    });
     if (expired()) return false; // a late poll cannot accept a settled ping
     if (ordinaryCaptureAllowed()) return true;
   }
@@ -5801,11 +5806,15 @@ function accountingReviewItems() {
   if (!me || !coordinator) return [];
   const state = coordinator.snapshot(), dismissed = new Set(accountingDismissed(me.owner)), items = [];
   const cover = accountingLocalCoverage();
+  const heldSpan = operation => operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation));
   for (const operation of state.queue) {
     // This browser's own envelope for this account: still shown after a device-id change (never for another account).
     if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
-    const span = operation.hold.span || (entry => entry && [entry.tsStart, entry.ts])(accountingCommandEntry(operation));
-    const gaps = accountingGapsNow(span, accountingCoverFor(cover, operation));
+    const span = heldSpan(operation);
+    // TASK-127: a check-in in front of the Stop of its session: that Stop offers the same time, with the name of the task.
+    const inStop = span && globalThis.TimerCommand?.kind(operation) === 'ping' && state.queue.some(item => item.dependsOn === operation.id && accountingHeld(item)
+      && globalThis.TimerCommand.kind(item) === 'stop' && (stop => stop && stop[0] <= span[0] && stop[1] >= span[1])(heldSpan(item)));
+    const gaps = inStop ? [] : accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       span, gaps, loggable: gaps.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
   }

@@ -19,6 +19,7 @@ async function prepare(context, world, who) {
   // Asked before the harness' own route. `silent`: accepted, never answered. `lost`: the server does it, but its answer never arrives.
   await context.route(url => url.port === base, async route => {
     if (who.silent) { held.push(route); return; }
+    if (who.slow && route.request().method() === 'PATCH') { const answer = await route.fetch(); await new Promise(resolve => setTimeout(resolve, who.slow)); await route.fulfill({ response: answer }).catch(() => {}); return; }
     if (who.lost && route.request().method() === 'PATCH') { who.silent = true; await route.fetch(); held.push(route); return; }
     await route.fallback();
   });
@@ -272,4 +273,105 @@ test('going back to the released version while a check-in, a Stop and the next s
   expect((await waiting(page)).stored).toEqual(kept.slice(1)); // it sends the check-in, then stops at the press behind it, as documented
   lab.build = null; await advance(page, 30); await back(d);
   expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 31], ['Session B', 36, 46]]);
+});
+
+// ── Pressed in the moment after a check-in was sent, and then the page goes away (review of round 1, M2) ──
+const live = async (page, task) => { await start(page, task); await expect.poll(async () => (await waiting(page)).stored, { timeout: 15_000 }).toEqual([]); };
+/** Presses without waiting for what the press does. */
+const press = (page, action, arg) => page.evaluate(([source, arg]) => { (0, eval)(`(${source})`)(arg); }, [String(action), arg]);
+/** The phone is locked, or another app comes to the front: the page hears that it is hidden, and its clock goes on without it. */
+const lock = page => page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+  document.dispatchEvent(new Event('visibilitychange')); });
+const unlock = page => page.evaluate(() => { delete document.hidden; delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange')); });
+/** Session A runs since minute 0 and its check-in is sent now, at minute 31; nobody answers yet. */
+async function justSent(d, sent = { silent: true }) {
+  await live(d.page, 'Session A'); Object.assign(d.who, sent); await advance(d.page, 31);
+  await expect.poll(async () => (await waiting(d.page)).stored, { timeout: 5_000 }).toEqual(['ping']);
+}
+/** `minutes` pass while the page is closed, or while the phone is locked. */
+async function away(d, how, minutes) {
+  if (how === 'closed') { await d.page.waitForTimeout(500); await closedFor(d, minutes); return; }
+  await d.page.waitForTimeout(500); await lock(d.page); await advance(d.page, minutes); await d.page.waitForTimeout(5_500); await unlock(d.page); await settle(d.page);
+}
+for (const how of ['closed', 'locked']) {
+  test(`silent: Stop is pressed right after the check-in was sent and the page is ${how} at once: it counts, with its own time`, async ({ context }) => {
+    test.setTimeout(120_000);
+    const d = await device(context, `gone_${how}`), { page } = d; await justSent(d);
+    await button(page, /^Stop$/).click(); await away(d, how, 1);
+    expect(await running(page)).toBe(false); await expect(question(page)).toBeHidden(); expect((await waiting(page)).stored).toEqual(['ping', 'stop-and-log']);
+    await advance(page, 5); await start(page, 'Session B'); await advance(page, 10); await stop(page); await advance(page, 5); await back(d);
+    expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 31], ['Session B', 37, 47]]);
+  });
+  test(`silent: a new Start right after "Yes", and the page is ${how} at once: it counts, with its own time`, async ({ context }) => {
+    test.setTimeout(120_000);
+    const d = await device(context, `yes_${how}`), { page } = d; await live(page, 'Session A'); await advance(page, 10); await closedFor(d, 10);
+    d.who.silent = true; d.how = 'silent'; await answer(page, true).click(); await expect(question(page)).toBeHidden();
+    await press(page, () => { _startTimer('Session B'); }); await away(d, how, 1);
+    expect(await page.evaluate(() => [shownTimer().running, shownTimer().task])).toEqual([true, 'Session B']); expect((await waiting(page)).stored).toEqual(['recovery', 'start-timer']);
+    await advance(page, 9); await stop(page); await advance(page, 5); await back(d);
+    expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 10], ['Session B', 20, 30]]);
+  });
+  test(`the answer to the check-in comes after all, after the page was ${how}: Stop is there once`, async ({ context }) => {
+    test.setTimeout(120_000);
+    const d = await device(context, `late_${how}`), { page } = d; await justSent(d, { slow: 2_500 });
+    await button(page, /^Stop$/).click(); await away(d, how, 1);
+    expect(await running(page)).toBe(false); d.who.slow = 0; await advance(page, 5); await back(d);
+    expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 31]]);
+  });
+}
+test('silent: Stop is pressed twice right after the check-in was sent and the page is closed: it counts once', async ({ context }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, 'gone_twice'), { page } = d; await justSent(d);
+  await press(page, () => { stopAndLog(); }); await press(page, () => { stopAndLog(); }); await away(d, 'closed', 1);
+  expect(await running(page)).toBe(false); expect((await waiting(page)).stored).toEqual(['ping', 'stop-and-log']); await advance(page, 5); await back(d);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 31]]);
+});
+test('silent: the end chosen for a session of more than 4 hours, right after a check-in was sent, is kept when the page is closed at once', async ({ context }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, 'gone_long'), { page } = d; await live(page, 'Session A'); await advance(page, 250); await settle(page);
+  await expect.poll(async () => (await waiting(page)).stored, { timeout: 10_000 }).toEqual([]);
+  await press(page, () => { stopAndLog(); }); const dialog = page.locator('.long-timer-dialog'); await expect(dialog).toBeVisible();
+  d.who.silent = true; await advance(page, 31); await expect.poll(async () => (await waiting(page)).stored, { timeout: 5_000 }).toEqual(['ping']);
+  await page.evaluate(() => { [...document.querySelectorAll('.long-timer-dialog button')].find(item => /It is right as it is/.test(item.textContent)).click(); });
+  await away(d, 'closed', 1); expect(await running(page)).toBe(false); await advance(page, 5); await back(d);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 250]]);
+});
+
+test('Focus, a break and Away make no check-in and no check-in sound, and nothing waits after them', async ({ context }) => {
+  test.setTimeout(180_000);
+  const d = await device(context, 'quiet'), { page } = d; await live(page, 'Session A');
+  for (const [begin, end] of [[() => { startAway('Lunch'); }, () => { toggleAway(); }], [() => { startBreak(90); }, () => { endBreak(); }],
+    [() => { enterFocusMode({ task: 'Deep reading', workMinutes: 90, autoStart: true }); }, () => { confirmExitFocus(); }]]) {
+    if (!await running(page)) await live(page, 'Session B');
+    await press(page, begin); await settle(page); await expect.poll(async () => (await waiting(page)).stored, { timeout: 15_000 }).toEqual([]);
+    const before = await sounds(page); await cut(d); await advance(page, 65); await ticks(page); expect(await sounds(page)).toBe(before);
+    expect(await waiting(page)).toEqual({ stored: [], page: [] });
+    await online(d); await page.evaluate(() => firebase.database().goOnline()); await expect.poll(() => page.evaluate(() => accountingOnline()), { timeout: 30_000 }).toBe(true); await settle(page);
+    await press(page, end); await settle(page); await expect.poll(async () => (await waiting(page)).stored, { timeout: 15_000 }).toEqual([]);
+  }
+});
+
+// The record can be read at any moment, also when the screen is drawn between two steps of a send (review of round 1, M1; TASK-120's 120-13).
+for (const next of [false, true]) test(`silent: a check-in and Stop${next ? ' and the next session' : ''} are kept, and another device had stopped the same session at 20: the phone never locks`, async ({ context, browser }) => {
+  test.setTimeout(150_000);
+  const d = await device(context, `lock_${next}`), { page } = d; await live(page, 'Session A'); await cut(d, 'silent');
+  await advance(page, 34); await ticks(page); expect((await waiting(page)).stored).toEqual(['ping']); await page.waitForTimeout(2_000); await advance(page, 1); await stop(page);
+  if (next) { await advance(page, 4); await start(page, 'Session B'); await advance(page, 10); await stop(page); }
+  const other = await pc(browser, d); await advance(other.page, 18); await expect.poll(() => running(other.page), { timeout: 15_000 }).toBe(true);
+  await other.page.evaluate(() => { takeOverActiveTimer(); }); await settle(other.page); await advance(other.page, 2); await other.page.evaluate(() => { stopAndLog(); }); await settle(other.page);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Session A', 0, 20]]); await other.context.close();
+  await context.addInitScript(() => { // after every change of the record: can it be read, and is it drawn?
+    window.__unread = []; let asked = false; const real = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) { real.call(this, key, value); if (!/accounting/.test(key) || asked) return; asked = true;
+      queueMicrotask(() => { asked = false; try { renderOrdinaryProvisional(); ordinaryProvisionalState(); } catch (error) { if (!/before initialization|not defined/.test(error.message)) window.__unread.push(error.message); } }); };
+  });
+  const free = async () => expect(await page.evaluate(() => window._accountingLegacyLoadError || window.__unread[0] || null)).toBeNull();
+  await advance(page, 20); await online(d); await reload(d); await free(); await checkNow(page); await free();
+  const offered = await page.evaluate(T0 => accountingReviewItems().filter(item => item.loggable).map(item => [item.label, item.activity, ...item.gaps.map(gap => gap.map(at => (at - T0) / 60_000))]), T0);
+  console.log('LOCK', next, JSON.stringify(offered));
+  const from = await page.evaluate(T0 => (Date.now() - T0) / 60_000, T0);
+  await start(page, 'Session C'); await reload(d); await free(); await checkNow(page); await free(); expect(await running(page)).toBe(true);
+  await advance(page, 5); await stop(page); await settle(page); await free(); await reload(d); await free();
+  expect((await serverSince(d.world, d.uid)).filter(entry => entry[0] !== 'Session B')).toEqual([['Session A', 0, 20], ['Session C', from, from + 5]]);
+  expect(offered.filter(item => item[1] === 'Session A' || item[1] === null)).toEqual([['Stop', 'Session A', [20, 35]]]); expect(d.errors).toEqual([]);
 });
