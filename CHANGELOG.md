@@ -8466,3 +8466,10 @@ fix, storage.js: the listener notes the newest list that arrived (`_templatesHea
   Not `>=` in `applyRemoteTemplates()`: it covers the symptom, but with really equal times every device would keep its own list. `>` lets the list the server got last hold on all.
 tests: 4 more cases in tests/settings-sync.spec.js. Nothing weakened.
 files: storage.js, www/storage.js, tests/settings-sync.spec.js, ci.yml (count, pins), DECISIONS.md, CODEMAP.md. Token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,625 wider (1,621 + 4).
+
+## TASK-111 and TASK-114, planning · 2026-12-26 (Claude, branch task-111-114-planning from e83c715)
+TASK-111, plan-authority.js: `placeStaleItem()` numbers a move after the last one known for the task; `rescheduleStaleItem()` stores the new copy before it deletes the old one; `staleMoveDestination()` and "older plans" name only a copy that is in a plan.
+  planning-numbers.js `cameBack()`: a carried task put back on the same day after noon still counts as "added during the day" (its move number is now even).
+TASK-114, plan-by-deadline-model.js and -repository.js: save time in the id, the takeover record, and a choice overtaken before its start is left out when reading. Decision 86.
+tests: new cases in plan-authority-calendar, stale-plan-recovery, planning-numbers, plan-by-deadline-model and -repository, 4 browser cases in unfinished-ux, 1 in planning-numbers. No existing case changed, except the token list in personal-day-boundary-web-runtime.
+token: `20261226-planning` for the whole governed group (the repo's rule: one token), `20261225-morning-privacy` retired. index.html has token changes only. Rules, functions, stored fields, entries, timer, sw.js, storage.js and extension unchanged. Count: 905 mandatory, 1,630 wider (1,625 + 5).

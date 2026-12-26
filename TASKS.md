@@ -6021,31 +6021,33 @@ found, not fixed (needs its own task): a real press in Brain Dump can be lost. S
 constraints: test files and records only. Suggested gate `done` (only tests change).
 
 ### TASK-111 - A task moved to tomorrow and then back to today disappears from both days
-status: todo
-owner: allocated at dispatch; independent review by the other Claude account
+status: review
+owner: Claude (implementer, branch task-111-114-planning); independent review by the other Claude account
 source: BQ-111 (bug found in the TASK-107 review, confirmed on main 9b61183; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1
 depends-on: TASK-107 (same file, plan-authority.js)
 context: rescheduleStaleItem: move an unfinished task to tomorrow, then change it to today. The app reports success, but the task is in neither
   day and returns to Unfinished. Nothing is lost. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107/.
+  Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86; tasks already lost stay in Unfinished and can be moved again.
 acceptance:
-  - [ ] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
-  - [ ] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
+  - [x] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
+  - [x] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
 constraints: relocation order rules in plan-item-relocation.js and the server's move rules stay compatible. Gate `approved`, held for the owner.
 
 ### TASK-114 - A new planning deadline can lose to an older one that has not started yet
-status: todo
-owner: allocated at dispatch; independent review by the other Claude account
+status: review
+owner: Claude (implementer, branch task-111-114-planning); independent review by the other Claude account
 source: BQ-114 (old bug found in the TASK-107 recheck, also on main; bug fixes are allowed in the freeze; held for merge approval)
 priority: P2
 depends-on: TASK-107 (planCutoffMs and the Settings text read the same deadline records)
 context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantForCalendarDate. A deadline saved before the previous choice has started
   can lose to that older choice. Example: save 20:00 at 05:00, then 07:00 at 06:00 on the same day. That day uses 07:00, every later day 20:00.
   The person sees a deadline they did not choose last. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/probes/oldbug.mjs.
+  Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86. For the reviewer: the save time is carried in the record id, no field is added.
 acceptance:
-  - [ ] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
-  - [ ] Finished days are not judged again.
-  - [ ] Failing test first, with the example above and with the two choices saved on two devices; npm test, pins, CI 16/16.
+  - [x] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
+  - [x] Finished days are not judged again.
+  - [x] Failing test first, with the example above and with the two choices saved on two devices; npm test, pins, CI 16/16.
 constraints: no stored history is rewritten or deleted; records of older app versions stay readable. Gate `approved`, held for the owner.
 
 ### TASK-115 - The app opens faster and stops freezing: three small fixes

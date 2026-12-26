@@ -988,6 +988,9 @@ Firebase: `rooms/$roomId/brainDump/$captureId` is owner-only and governed by the
   interval without guessing DST ambiguity. Explicit date edits retain the approved local-noon or
   exact date/time ownership contract; `addItem()` and direct edits reject ended targets by interval
   end. Priority-cap checks stay authoritative.
+- `plan-authority.js` recovery (TASK-111, DECISIONS #86): `placeStaleItem()` is the one writer behind `moveStaleItem()` and `rescheduleStaleItem()`;
+  `visibleDays()` is every known day without the copies that lost to a later move. Deadlines (TASK-114): `deadlineIdSavedAt()`,
+  `pickDeadlineRevisionId()`, `withoutOvertaken()` in `plan-by-deadline-model.js`.
 - `plan-item-relocation.js`: pure relocation-revision normalization, deterministic comparison,
   next-sequence construction, and canonical active-location projection across both plan stores.
   Legacy and operational merge functions consult the same comparator, so ordinary stale source

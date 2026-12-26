@@ -2352,3 +2352,33 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 - Not sending colours at all: they depend on the order in which names were first seen, so every device would show other ones.
 - Newest wins for sharing too: a reminder changed later on a device with the old choice would turn sharing ON again.
 - A save time per setting: safer for limit 2, but a larger change than this bug needs.
+
+## 86. A move counts on from the last one known; a deadline's id says when it was saved (TASK-111 and TASK-114, December 26, 2026)
+
+**Moves (TASK-111).** A task taken from Unfinished keeps one id in every day it is put in. Every new claim on a day was numbered 1. After "tomorrow, then today" the deleted copy in tomorrow and the
+live one in today both had number 1, the tie went to tomorrow by name, and the task was in no plan.
+- A new claim takes the number after the highest one known for that id, deleted copies included. `fromDayId` stays the original day.
+- Changing the day writes the new copy first and deletes the old one after it. The deleted copy carries the new number, so a device that has not received the new day yet still counts on from it. It carries no `movedToDayId`: for the numbers
+  (section 76) it stays a copy that was taken back.
+- "Where was it moved to" follows the same rule as the plans: a live copy that lost to a later move is no destination. Success is returned only after the copy is found in the chosen day's plan.
+- `plan-item-relocation.js`, `stale-plan-recovery-model.js` and the merge are unchanged, so the server's copies and older apps decide the same way.
+- **Tasks already lost this way are not put back by themselves.** They are in Unfinished and every day can be chosen again; before, the app refused some. Letting a live copy win over a deleted one of the same number when reading would
+  bring them back in the day chosen then. Rejected: it changes shared rules (so server functions), it changes finished days, and a task that was dismissed or finished meanwhile would return.
+
+**Deadlines (TASK-114).** A record says when a choice starts, not when it was saved. 07:00 saved after 20:00 on one morning starts earlier, so 20:00 took over from it that evening.
+- The id of a new choice ends in the moment of saving (`-s` + base36 milliseconds; a choice already known on the device always counts as earlier). A choice is left out when a later one starts at or before its own start.
+- When another choice is still waiting to start, the new one is stored a second time, within the minute after that start (the takeover). An older version, or the app after going back, then uses the right time from the day after at the latest.
+- The four stored fields, the schema version, the rules and every stored record stay as they are. Without a save time in the ids of both records, reading is exactly as before, so days judged from old records do not change.
+- A date whose cutoff came before the new time starts keeps it, as before (section 76, limit 6). Saving the same time twice is no error any more.
+- Rejected: a new field `savedAt` (a stored format change); only the takeover (cannot order two devices that did not know of each other); only the save time (older versions would keep the wrong time for good).
+
+**Known limits.**
+1. A device with an older version can still lose a task that is moved there and back. It is then in Unfinished on every device.
+2. A plan further ahead than tomorrow that was created on another device is heard only after a reconnect or restart, as before. Until then a task moved there shows under Unfinished on this device. A later choice made here still wins.
+3. Two moves made at the same time on two devices: one wins, the same one on both, not necessarily the later one by the clock (as before).
+4. Changing the day rebuilds the copy from the original task, as before: a new name or time given to the copy in between is not taken along. A copy that is already ticked is not moved.
+5. A choice saved offline counts from the moment it was saved, so days since then can get that cutoff on the other device when it arrives.
+6. A deadline saved by an older version less than a day before the update, and not started yet, can still decide one day, the day after the next save.
+7. Two older choices that disagree since before this change stay as they are until a time is saved again.
+
+**Do not:** number a claim from the item at hand instead of from all known copies; delete the old copy before the new one is stored; order deadlines by the save time alone.
