@@ -5086,3 +5086,73 @@ Tried with `git merge-tree`, nothing committed. Conflicts in 7 files: ci.yml (co
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree. CI run 51916054219 was checked by the coordinator, not by me.
 
 Gate after the fixes: `approved` = held for the owner (planning records, sync). TASKS.md is not changed here. Nothing was merged, pushed or deployed, and no app code was changed.
+
+## TASK-111 and TASK-114, planning, recheck round 2 - APPROVED for both, held for the owner (2026-12-26, head a59c636e)
+Reviewer: Claude, independent of the builder. Range 914555c8..a59c636e. Evidence: D:/ChronaSenseQualificationEvidence/20261226-task111-review-r2/. "Ran" and "read" are kept apart below.
+
+**The three must-fix points of round 1 are fixed. No must-fix is left.** Should-fix 1 is a new, rare fault that live does not have. I do not hold the release for it, for the reasons given there. Should-fix 2 (words) belongs in this release.
+
+### Must fix
+None.
+
+### Should fix
+**1. TASK-114: after one save on a device whose clock was days ahead, no later deadline counts until that date, on any updated device. New in round 2; live does not do this.**
+`plan-by-deadline-repository.js:238-240`: the start is counted from `savedAt`, which is never earlier than the latest save time known, also when that time lies in the future.
+- Case, ran in the real page with the emulator: device one has heard the server's time and is open; its clock is set 10 days ahead, 10:00 is saved, the clock is put right. Device two, right clock, server time known, saves 07:00. Settings: "Saved. 07:00 applies from the next day."
+  In fact noon counts for the next ten days, then 07:00. Saving again does not help. On the version before this task 07:00 counts from the next day (`zz-cand.txt`, `zz-live.txt`, `clocks.txt`).
+- Limit 8 of decision 86 says "a device that never heard the server's time". That is too narrow: the kept offset is only renewed on a new connection (`storage.js:1284-1293`, `:1725`), so a clock that is moved after that is not noticed. The other way round, a clock put right after the offset was heard
+  gives a wrong server time until the next connection (read).
+- Why not must-fix: a deadline must be saved in just that window; 5 hours ahead showed no harm in my case; nothing logged or planned is touched; and once this is repaired, the next save cures the account. The rule came from my own round 1 advice.
+- Trial fix, 2 lines (`trial-fix.diff`): when the server's time is known, count the start from it and keep the later number only in the id. 07:00 then counts from the same morning (`clocks-proto.txt`), and the four deadline test files pass. A small follow-up task, or part of this release if it is opened again. Correct limit 8 with it.
+
+**2. Owner page, line 10-11: one more way the reading can stop is missing.** "It can still happen after you move such a task ... in the plan's own edit form" is not the only case left. Add: "or when the same task was moved on two devices without internet. Move it to another day once, then it works again."
+This is true today and is limit 9 of decision 86; only the owner's page leaves it out.
+
+**3. Small:** the test report says the two plan.spec.js cases fail "when run at the same hour". They fail now and then at any hour (see claim 6). Two of my planted faults are not noticed (claim 5).
+
+### The builder's claims
+**1. 05:00, 20:00, 05:00 in one evening: true** (ran, tests and oracle).
+
+**2. A replaced choice that never started does not count: the changed test is a correct reading, not a weakened one.** The acceptance says "the choice saved last wins from its start day on". The start day of the corrected 08:00 is the next day, so 05:00 has no claim to it. The old expectation (`before < start ? before`) described what the code did, not
+that sentence. The new test is stricter: it covers three times and moments against a separate model, and what WAS in force still keeps its date.
+My own oracle (`oracle2.mjs`, by date, not by record): 8,400 saves on one device and 8,400 on two connected ones: 0 wrong dates, 0 finished days changed, 0 differences, Settings always shows the last time. The same oracle finds thousands of wrong dates on the version before.
+
+**3. The server can read again after "Reschedule again": true.** The same random steps on both versions, real `createPlanRead`, 500 pairs with much offline work (`paired1.txt`, `paired2.txt`):
+
+| | before this task on both | new on both | new + old |
+|---|---|---|---|
+| refused after the last sync | 370 | 49 | 145 |
+| refused here, but readable before this task | - | 0 | 0 |
+| still refused after one more move to another day | 471 | 0 | 0 |
+
+- So it is no worse than live in any of the 500, and there is now a way out, which live mostly does not have.
+- **Live stores the same thing, proof:** two devices offline, one moves the task to Monday, the other to Tuesday. Both versions store exactly the same two copies, both number 1, and the reader refuses both (last lines of `paired1.txt`).
+- **Ship it and follow up.** The app shows the task in one day. The right cure is in the reader: on equal numbers use the shared rule that the app uses, instead of refusing (`functions/src/plan-read.js:111-115`). That is a Functions change with its own approval.
+
+**4. Clocks.** Ran, before and after, 10 days ahead, 10 days behind, 5 hours ahead, in all four pairs of old and new:
+- Right clocks, 2,500 random runs, offline and connected: last choice lost 930 times old with old, 0 new with new, 422 and 442 mixed. Never worse than old with old; 0 finished days changed on connected devices.
+- Clock behind: finished days are safe back to the last save made with a NEW version. Older records have no save time, so on a device that never heard the server, days since the wrong date are judged again, as on live. With server time known this does not happen.
+- Clock ahead: should-fix 1. With an old version as the first device it does not happen, because its records have no save time.
+- Never heard: this device's clock, as on live (ran, unit test and planted fault). Offset changing by moments between saves: the later save stays the later one (read).
+- Server time in Settings is a good addition. It is in the spirit of the task and I would keep it.
+
+**5. Planted faults:** the three of round 1 are caught (ran by me). 13 of my 15 are caught. Not noticed: a known choice counted as equal instead of earlier (`plan-by-deadline-model.js:91`; the takeover hides it), and save times of conflicting records left out (`plan-by-deadline-repository.js:238`, `stored`).
+
+**6. The two known failures** (plan.spec.js "today action strip ..." and "start next launches ..."): not this change. They fail now and then on this head, on round 1 and on the code before this task, in three time zones (`tz2.txt`): the summary "Other actions" lies over the Start button while the page settles. Both are on the known list, which has not grown.
+
+**7. Owner page:** plain and short; the save time and the devices that are not updated, Android included, are named. Rollback text is right. Only should-fix 2 is missing.
+
+### Also checked
+- npm test: 3,243 tests, 3,242 passed, 1 skipped, 0 failed (ran). Browser, 6 planning files: 106 of 106 (ran). CI 51925623749 was checked by the coordinator.
+- Pins recomputed: web 2ac5a9ba, bundle f15e552d, rules 14031b8f, equal to ci.yml. www/ equal for the changed files. Token 20261226-planning is only on this branch, never shipped. No change to functions, rules or the known-failures list in this branch.
+- Both sides: move and move back, removed and moved, first and later save, change and change back, first and second device: in the runs above.
+
+### TASK-129
+An app-side fix is right for new moves: `updateItem` (`plan-authority.js:1582-1597`) should let a carried copy keep naming its original day, and let the old copy keep its own number and day. A throwaway version of that made all six flows readable (`t129.mjs`).
+It does not by itself free plans already stored that way: both stored copies are wrong, and one more move leaves one of them. In the test they became readable only after a move through Unfinished back to the first day and then to the second.
+So the task needs either a careful one-time repair of those two copies by the app, or a reader that accepts them. The second is a Functions change and needs the owner.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree. household-my-day (Meal Prep emulators) and the rest of the browser suite: not run again by me.
+
+Gate: `approved` = held for the owner (planning records, sync). TASKS.md is not changed here. Nothing was merged, pushed or deployed, and no app code was changed.
