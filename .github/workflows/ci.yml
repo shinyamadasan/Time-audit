@@ -84,7 +84,8 @@ env:
   # refused, nothing is cancelled, and the uncovered time is logged once).
   # TASK-103: 833 -> 891 (58 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
   # TASK-106: 891 -> 905 (14 more cases in tests/accounting-long-timer.spec.js; playwright --list).
-  MANDATORY_COUNT: 905
+  # Way back from TASK-127: 905 -> 909 (accounting-long-timer, as in TASK-127: four cases with a waiting check-in, now taken at once; playwright --list).
+  MANDATORY_COUNT: 909
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js

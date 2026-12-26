@@ -163,13 +163,20 @@ async function answered(page) {
   return result.v;
 }
 async function asks(page) { await expect(heading(page)).toHaveText(/^When did .* end\?$/); }
-// TASK-106: the page's own ping, held until a test lets it go; offline it then waits in the queue.
+// TASK-106: the page's own ping, held until a test lets it go.
 const holdPing = page => page.evaluate(() => { window.__ping = doPing; window.doPing = async () => false; });
 const offline = async page => { await page.evaluate(() => firebase.database().goOffline()); await page.context().setOffline(true); };
 const online = async page => { await page.context().setOffline(false); await page.evaluate(() => firebase.database().goOnline()); };
+const queued = (page, names) => expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.map(op => op.input.name)), { timeout: 15000 }).toEqual(names);
+// A change that waits offline and that no Start or Stop can follow: a sprint. (Until TASK-127 the page's own ping was one.)
+async function sprintWaits(page) {
+  await page.evaluate(() => { window.doPing = window.__ping; startSprint(); });
+  await queued(page, ['start-sprint']);
+}
+// TASK-127: a ping waits only when it was sent just before the connection went; the page still thought it was online.
 async function pingWaits(page) {
-  await page.evaluate(() => { window.doPing = window.__ping; });
-  await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.map(op => op.input.name)), { timeout: 15000 }).toEqual(['ping']);
+  await page.evaluate(() => { const known = _timeAckOnline; _timeAckOnline = { ...known, online: true }; window.doPing = window.__ping; doPing(); _timeAckOnline = known; });
+  await queued(page, ['ping']);
 }
 async function endAt(page, day, hhmm) {
   const days = dialog(page).getByLabel('Day');
@@ -557,7 +564,7 @@ test.describe('TASK-103', () => {
     expect((await timerOf(world, uid)).running).toBe(false);
   });
 
-  // TASK-106 (103-7): a ping captured offline while the prompt is open refuses the Stop. The choice stays, the reason is said.
+  // TASK-106 (103-7): a change kept offline while the prompt is open refuses the Stop. The choice stays, the reason is said.
   const ANSWERS = [
     { name: 'the chosen end', choose: page => saveEndAt(page, 0, '15:00'), again: page => btn(page, 'Save until this time').click(), rows: [{ a: 'Work', s: 0, e: 180 }],
       kept: page => expect(dialog(page).getByLabel('Time')).toHaveValue('15:00') },
@@ -565,7 +572,7 @@ test.describe('TASK-103', () => {
     { name: '"Save nothing"', choose: async page => { await btn(page, 'Save nothing').click(); await btn(page, 'Yes, save nothing').click(); },
       again: page => btn(page, 'Yes, save nothing').click(), rows: [] },
   ];
-  for (const answer of ANSWERS) test(`offline with a ping waiting: ${answer.name} is kept in the prompt and works after reconnecting`, async ({ page }) => {
+  for (const answer of ANSWERS) test(`offline with a sprint waiting: ${answer.name} is kept in the prompt and works after reconnecting`, async ({ page }) => {
     const uid = 'rita', world = await emulator.fresh(rules);
     await start(page, world, uid, device);
     await go(page, 30);
@@ -574,13 +581,13 @@ test.describe('TASK-103', () => {
     await setNow(page, T0 + 600 * MIN);
     await press(page, 'stopAndLog()');
     await asks(page);
-    await pingWaits(page);
+    await sprintWaits(page);
     await answer.choose(page);
     const refused = dialog(page).getByRole('alert').filter({ hasText: 'Not saved yet: an earlier change on this device is still waiting to be confirmed. Check your connection, then press the same button again.' });
     await expect(refused).toBeInViewport({ timeout: 15000 });
     await shot(page, `offline-ping-${answer.rows.length ? answer.rows[0].e : 0}`);
     await answer.kept?.(page);
-    expect(await page.evaluate(() => [running, taskStartTime, accountingCoordinator().snapshot().queue.map(op => op.input.name)])).toEqual([true, T0, ['ping']]);
+    expect(await page.evaluate(() => [running, taskStartTime, accountingCoordinator().snapshot().queue.map(op => op.input.name)])).toEqual([true, T0, ['start-sprint']]);
     expect(await rows(world, uid)).toEqual([]);
     await online(page);
     await quiet(page);
@@ -591,15 +598,15 @@ test.describe('TASK-103', () => {
     expect(await rows(world, uid)).toEqual(answer.rows);
   });
 
-  test('offline with a ping waiting: the check-in does not open while a Stop would be refused, and opens after reconnecting', async ({ page }) => {
+  test('offline with a sprint waiting: the check-in does not open while a Stop would be refused, and opens after reconnecting', async ({ page }) => {
     const uid = 'rhea', world = await emulator.fresh(rules);
     await start(page, world, uid, device);
     await go(page, 30);
     await holdPing(page);
     await offline(page);
-    await page.evaluate(() => { window.__later = _longTimerLater = { session: trackingStartedAt || taskStartTime, from: Date.now(), until: Infinity }; }); // not before the ping
+    await page.evaluate(() => { window.__later = _longTimerLater = { session: trackingStartedAt || taskStartTime, from: Date.now(), until: Infinity }; }); // not before the sprint
     await setNow(page, T0 + 600 * MIN);
-    await pingWaits(page);
+    await sprintWaits(page);
     await page.evaluate(() => { _longTimerLater = null; });
     await page.waitForTimeout(6500); // the check-in looks every 5 s
     await expect(dialog(page)).toHaveCount(0);
@@ -609,6 +616,46 @@ test.describe('TASK-103', () => {
     await expect(dialog(page)).toHaveCount(0);
     await online(page);
     await expect(heading(page)).toHaveText('Are you still working on this?', { timeout: 30000 });
+    await untouched(page, world, uid);
+  });
+
+  // TASK-127: a ping that waits refuses nothing any more: the same answers are taken at once, and the check-in opens.
+  for (const answer of ANSWERS) test(`offline with a ping waiting: ${answer.name} is taken at once and written once after reconnecting`, async ({ page }) => {
+    const uid = 'rita', world = await emulator.fresh(rules);
+    await start(page, world, uid, device);
+    await go(page, 30);
+    await holdPing(page);
+    await offline(page);
+    await setNow(page, T0 + 600 * MIN);
+    await press(page, 'stopAndLog()');
+    await asks(page);
+    await pingWaits(page);
+    await answer.choose(page);
+    await expect(dialog(page)).toHaveCount(0);
+    await queued(page, ['ping', 'stop-and-log']);
+    expect(await page.evaluate(() => (ordinaryProvisionalState()?.frame ?? { running }).running)).toBe(false); // this build has no shownTimer()
+    expect(await rows(world, uid)).toEqual([]);
+    await online(page);
+    await quiet(page);
+    await expect.poll(async () => (await timerOf(world, uid)).running).toBe(false);
+    expect(await rows(world, uid)).toEqual(answer.rows);
+  });
+
+  test('offline with a ping waiting: the check-in opens, and "Yes" keeps the session as it is', async ({ page }) => {
+    const uid = 'rhea', world = await emulator.fresh(rules);
+    await start(page, world, uid, device);
+    await go(page, 30);
+    await holdPing(page);
+    await offline(page);
+    await page.evaluate(() => { _longTimerLater = { session: trackingStartedAt || taskStartTime, from: Date.now(), until: Infinity }; }); // not before the ping
+    await setNow(page, T0 + 600 * MIN);
+    await pingWaits(page);
+    await page.evaluate(() => { _longTimerLater = null; });
+    await expect(heading(page)).toHaveText('Are you still working on this?', { timeout: 15000 });
+    await btn(page, /^Yes/).click();
+    await expect(dialog(page)).toHaveCount(0);
+    await online(page);
+    await quiet(page);
     await untouched(page, world, uid);
   });
 

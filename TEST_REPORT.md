@@ -7107,3 +7107,16 @@ npm test chain: 117 commands, 3,211 tests, 3,210 passed, 0 failed, 1 skipped (as
 tests/full-storage-way-back.spec.js: 23 of 23 in one run. accounting-stale-command, TASK-083 cases: 26 of 26. my-day-daily-workflow, TASK-115 cases: 5 of 5. Both had failed in the hosted run.
 the four "full" cases with the corrected preparation: 20 of 20, five times each.
 hosted: see CI.txt in the evidence folder.
+
+## The way back from TASK-127 too · 2026-12-26 (tested by Claude, the builder)
+branch: way-back-task-127. App code last changed in 6345490. Emulator and made-up data only.
+tests/offline-checkin-way-back.spec.js, 23 cases, real presses on this build: the five kinds of data of the review (check-in + Stop; + next session ended; + next session running; "Yes" + next session; "No" + Stop + next session), written by the real code of 1672872 and
+  opened here offline, on a silent network and on line: Stop, Start, reload, Stop here, then forward again, Start and Stop there, and back on line. Every session once, exact to the minute, nothing to review. Also: another device had stopped the session first, with the screen drawn in
+  every write (3); an end of Away, a session with a check-in, and its Stop together (1); this build's own check-in with the page closed right after Stop (2); its own question answered offline (2).
+  first run 19 of 23. The four were the preparation: two closed the page after a jump of the clock before it had noted that it is open, so the question was right; two compared the order in storage. Corrected; then all 23 have passed (the 7 with a changed preparation in a second run).
+tests/full-storage-way-back.spec.js (data of TASK-120): 23 of 23. accounting-long-timer, cases with something waiting: 8 of 8.
+npm test: 3,215 tests, 3,214 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www identical.
+release steps rehearsed with git objects, no branch touched: reverting the release and merging this branch gives exactly this branch's tree; two reverts give the release again.
+hosted: see CI-way-back.txt in the evidence folder.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/ (wb-*.log)
