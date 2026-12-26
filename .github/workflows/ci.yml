@@ -164,7 +164,8 @@ env:
   # TASK-127 with TASK-120 (a638005) and the privacy release: 1792 + 46 = 1838 (tests/offline-checkin.spec.js; playwright --list).
   # TASK-128: 1838 -> 1895 (47 cases in the new tests/overtaken-start.spec.js, 10 more in tests/full-storage-overtaken.spec.js; playwright --list).
   # TASK-128 round 2: 1895 -> 1988 (86 cases in the new tests/overtaken-second-half.spec.js, 7 more in tests/overtaken-start.spec.js; playwright --list).
-  WIDER_COUNT: 1988
+  # TASK-128 round 3: 1988 -> 2004 (16 more in tests/overtaken-second-half.spec.js; playwright --list).
+  WIDER_COUNT: 2004
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -340,8 +341,8 @@ env:
   # TASK-128, the same only behind a waiting press (437b561): index.html, root and www/; token unchanged. Was web f5b1236e..., bundle fcb5c2b1... at a0a0e60. Rules unchanged.
   # TASK-128 round 2, the second half of a press (ad65d3f): index.html, accounting-command.js, timer-command.js, root and www/; token unchanged. Was web 7ff52626..., bundle e79494cd... at 437b561. Rules unchanged.
   # TASK-128 round 2, a check-in kept for review (ec246d6): index.html, root and www/; token unchanged. Was web 7076723a..., bundle 7e2d9f33... at ad65d3f. Rules unchanged.
-  RELEASE_WEB_TREE: 1ec8e45b31e7b5cd2c7f0f1ae4e83e099dd37587483905113db7305e6766c657
-  RELEASE_BUNDLE_TREE: 862514822aa4b96811b5c2745a969ed85129bfdc72b1269e744c199f663bfbb6
+  RELEASE_WEB_TREE: f98512541d19ff3dddd9688f5cf1e542d185e8d137ec8e428c82427dbc0e5e5c
+  RELEASE_BUNDLE_TREE: bdede878aee05f2b6911f14e5a34e16a832c367a02d4d605edbce800e1839890
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
