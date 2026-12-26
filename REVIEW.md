@@ -5346,3 +5346,72 @@ A real phone and a real lock screen (simulated by the page's hidden event and cl
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task127-review/ (harness/, raw/, logs/, patches/).
 Gate when fixed: `approved`, held for the owner (accounting and timer state). The recheck can be short: M1 and M2 on the tree with TASK-120, the way-back build with the five kinds of data, pins. Nothing was merged, pushed or deployed; the candidate's app code was not changed.
+
+## TASK-128, and TASK-120 + 127 + 128 as one release — CHANGES REQUIRED (2026-12-26, head 0bca80d, base 27ab5f1, live next e83c715)
+
+**TASK-128: CHANGES REQUIRED (one must-fix). Combined release: CHANGES REQUIRED, for the same point only. Way back (way-back-task-128 at 08abd2d7): APPROVED as it stands, with 128-6 as a note; it is used only together with a release, so run its cases again after the fix of 128-1.**
+
+The rule itself is right. Where it applies, no minute was lost, doubled or logged by itself, in my own random histories too. But it does not cover every way in which a session begins on the phone.
+
+### Must fix
+**128-1. Work that goes on after a break is lost without a word when another device ended that break and stopped.** timer-command.js:283 (`break-already-ended`, `span: null`), index.html:5823 (`accountingBegan` knows only a Start, a switch and two Focus commands).
+- Case (ran, offline and full): "Work" with a break. The phone loses the internet; the break ends there at 20 (by hand, or by itself when its time is up). "Work" goes on. The PC had ended the break at 15 and stopped at 17. Phone online at 55.
+  Server: Work 0-5, Break 5-15, Work 15-17. The phone is idle, offers nothing, and says only "This Break already ended on another device. No time was added twice." **Work 20-55 is nowhere.**
+- Before that the phone says "Work · Running · saved here, waiting to sync". Live and 27ab5f1 lose the same time offline (ran), but live shows "Break, remaining 00:00" and never promised it. With full storage live kept it in my run: the end of the break was sent and Work ran on from 20. So this release makes a promise that it does not keep.
+- If the person had pressed Stop, that Stop is offered (ran). Only the session that still runs is lost.
+- Also found by the random histories: seeds 56, 57, 93 and 102. Every loss of worked time in them is this one.
+- **The same with Focus rounds that follow each other by themselves** (`focus-end-break` with a next round; accounting-command.js:1478, index.html:5823). Phone offline, round 1 to 25, round 2 from 30, the other device ended round 1 at 16, phone online at 45: Deep 30-45 is listed as
+  "Focus · time not known", with "Archive" only. That is the words and the fault of TASK-128's own description. Not run on live; by the description of TASK-128 such a Focus blocks there.
+- Wanted: both follow the rule of #85: go on if nobody has any of the time, else be offered with the known start. Test both, with the break ended by hand and by itself.
+- docs/RELEASE_TASK_120_STORAGE.md says "your next session is not lost" and "What nobody else has is listed". Not true until this is fixed.
+
+### Should fix
+- **128-2. The end that is offered can be hours after the app was closed.** index.html:5842. "Next" from 25, last seen at 40, app closed, opened at 205, PC stopped "Work" at 35: the phone offers Next 35-205 in one tap and does not say that it was closed. It knows the 40: past four hours it does say
+  "last seen running at". A closed app asks "Timer was running" after 2 minutes everywhere else. Say it here too, or offer up to the last seen moment. Nothing is logged without a press. Live offers nothing here. The owner page should name it.
+- **128-3. The message "already covered by tracked work" is not true when the line was archived a moment before** (index.html:6048, `current` is null). Ran: Next 35-55 archived, then pressed on an old copy of the line: "That time is already covered", and it is not. Live has the same path (read, not run). Rare.
+- **128-4. DECISIONS #85, point 6, is not what the app does:** "If the Stop is archived without logging, the line of the Start offers the time again". When the Start is kept for review it does not (ran: Next 30-40 is offered nowhere after "Archive"). The person chose that, so correct the text.
+- **128-5. Planted faults that no test noticed:** the Focus limit in `accountingBeganTail` (index.html:5841), the start after a saved check-in (:5840), the time of a kept Stop instead of "now" (:5837), the search in the history in `inStop`, the time in the Focus notice, and the proof that a Focus landed (timer-command.js).
+  The code is right in what I ran. The first three decide which minutes are offered, so they deserve a test. The other three (an "I closed it" kept as a recovery, and two that only change whether the timer is shown as paused) matter little.
+- **128-6. A test of the way back is unsteady, and it shows an old display fault.** "the way back, opened offline, with the next session that goes on" (overtaken-start.spec.js:271) failed 3 of 13 times here ("Start timer" never comes). Cause, from the recording of the first failure and a direct test: on the way-back build, **and on live e83c715**, a plain Stop pressed offline
+  is kept right, but My Day keeps the strip "Next - Tracking now - 0m - provisional" with "Stop", also after a reload, until the phone is online. It looks right only when a check-in waits in front of that Stop, and that depends on timing. Ran on three builds: the Stop is exact on all (Next 25-40 on the server),
+  a second press adds nothing, and **this release shows it correctly**. So no data fault and not worse than live. Make the test force the order (or press Start in the other panel), and say in the way-back page that this display returns.
+- Note: the rest of a break that another device ended first (17-24 in seed 58) is not offered; the rest of an Away is. Live the same. Name it as a limit.
+
+### The ten points
+1. **Two and three devices (ran).** About 98 different random histories (one phone, one or two others; Start, Stop, break, Away, take-over; offline, silent, full) against my own count of the minutes: no minute twice, every worked minute logged, offered or running, except 128-1 (seeds 56, 57, 93, 102). Seed 58 is the break in the note below; seed 11 needed one more "Check now" after a silent network. My count does find faults: on 27ab5f1 it reports lost work in seeds 14 and 18, which are right on this version. Also right: a third device that starts in the same moment as the phone sends (4 of 4, two of them with the phone's request held back 1.5 s: the server refuses the second one, the time is offered); two phones that were both offline, in both orders;
+   six hours offline, then it goes on; the clock 15 minutes forward (kept as pressed) or back (Start is not taken, as before); an account switch while it waits and while it is kept (nothing crosses). A server that only looks idle cannot be overwritten: every write carries the revision it was planned on.
+2. **"Log this time" (ran).** Same time sent twice from an old list, on this version, 27ab5f1 and e83c715: always one entry on the server. The two earlier ones keep a second command, one millisecond lower, and the server check settles it. The builder's account is right. For the message see 128-3.
+   Two different devices do not offer the same press. Two entries written in the same instant by two devices are detected afterwards, not prevented; unchanged.
+3. **One line per time.** Hiding needs a kept Stop that covers the whole span, so time that exists only on the hidden line stays visible. No loss found, except by "Archive" (128-4).
+4. **Changed tests.** Correct readings, not weakened: full-storage-overtaken (Focus now has the stricter expectations of the others), full-storage-ends Away (the session arrives by itself), MF3 (one line; the old copy logs nothing), heldStop (setting and Start in one step),
+   the file limit (index.html is 1,049,394 bytes, over 1 MiB). The forced refresh and the "No" question: right in both orders, 160 of 160.
+5. **Unsteady.** The three formerly unsteady cases: "Log this time" 30 of 30, refresh and resumed session 20 times each, all variants 160 of 160. **MF6 is the test, not the app:** 30 of 30 here. I forced the order (check-in 1.5 s later): 2 of 2 fail in the builder's way, and the app is right: one kept Stop,
+   15 minutes offered once, nothing waits. The page has then already heard that the session ended, so there is nothing to check in. A person sees nothing odd. Make the test force its order.
+6. **Focus on a network that never answers (ran, real 60 s limits).** Screen open for 180 s. Live: still open after 240 s, so not worse. Closed 1 s after the press and opened again: Focus 0-20, once, on both.
+7. **Planted faults.** Command files, unit tests: 17 of 19 caught. App with the matching browser tests: 9 of 18 caught (one of them a unit fault that got through). Nine were not noticed by the groups I ran (not every group for every fault): see 128-5.
+8. **Way back.** See below.
+9. **Owner page.** Plain. Not true in 128-1, not complete in 128-2. The rest agrees with what I saw.
+10. **Mechanics (checked).** `www/` equal; every changed script and style file has the new token, which never existed before; service worker, rules, Functions and known-failures list unchanged; hosted run 51921377519 is 16 of 16 on 32bc76a, after it only TASKS.md and TEST_REPORT.md changed.
+    Hard rules: the merge, gap, view-date and heartbeat code is not in the diff; the device guard of the check-in is kept and one condition stricter; no build step or framework.
+
+### Way back
+- 08abd2d7 has the app files of 52428f6 byte for byte; one test helper and the records differ.
+- **The coordinator's judgement is right: a gap in the test, not in the app.** I had the same red run and cause before I read the message; 1 of 4 failed here on 55b10fc. On that build a check-in comes due offline and on a silent network: it is kept once, Stop and Start behind it are taken,
+  and the server gets Work 0-40 and Next 45-60, exact, also after going forward (4 of 4 runs). With a sprint in front the Stop is refused in words and the session runs on, as documented. That comes from the sprint, not from the check-in.
+- The test still catches a real fault: I let a Stop through behind a sprint, and all 3 answer cases went red. It no longer notices a check-in that is kept many times; that is not its subject, and it was kept once in my runs.
+- **Git, by the page's steps:** e83c715 (and plain live 6ae42cb) on main, this release, way back, forward: the tree is exact each time, every step a normal push. A second way back and forward works too.
+- Data: the cases with a next session that goes on, one kept for review, and a Focus with a next session, opened online and offline, and one not sent yet: nothing blocks, new time is taken, nothing doubles, and going forward offers all of it again. All right, apart from the unsteady case 128-6, where the Stop was kept as well (seen in the recording). A Stop pressed at twelve different moments around a due check-in: 12 of 12 exact.
+- Accept 128-6 or fix the display there; it is live today.
+- 128-1 will probably change the app files. The way back drops such a session as it does today, so it should not need new files; run its seven cases again with a break and a Focus round.
+
+### Tests
+- npm test: 3,270 tests, 3,269 passed, 0 failed, 1 skipped.
+- overtaken-start.spec.js in full: 46 of 47; the one is 128-6. "The PC started a Focus that still runs" 20 of 20.
+- ESLint: 0 errors. `www/` check OK. Web pins worked out again: equal for 0bca80d and 08abd2d.
+- Hosted: way back 51941082054 on 08abd2d is green; 51935640783 on 55b10fc was red as described.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, SMOKETEST.md by hand, and the pin of the Android bundle (the hosted run builds it). The other full-storage, offline-checkin and long-timer files were not run again here on the release; they are in the hosted run.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261226-task128-review/ (logs, my test files in harness/, git-rehearsal.txt).
+Gate when fixed: `approved`, held for the owner (timer state and accounting). The recheck can be short: 128-1 in both forms, the random histories, the way back. Nothing was merged, pushed or deployed; the app code was not changed.
