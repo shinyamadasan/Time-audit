@@ -307,9 +307,9 @@ env:
   # Fixes after the recheck (b8a58f9): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 631430d8..., bundle ecb63318... at 2678410. Rules unchanged.
   # Privacy release with TASK-116: recomputed on the merged tree (D:/t/pins.mjs), token 20261225-morning-privacy. Was web d7608861..., bundle 5b23c81b... at 6ae42cb (live). Rules unchanged.
   # Fix after the third recheck (be3c787): storage.js, root and www/; token unchanged (never shipped). Was web 6df2e699..., bundle 4cfb0d88... at 4f0118e. Rules unchanged.
-  # TASK-124 (b20857bd): the governed group, root and www/, token 20261226-task124. Was web 9892e460..., bundle 322b0bdb... Rules unchanged.
-  RELEASE_WEB_TREE: f703d5560e7db4e85147e824f220e477bc5d410afa0c2e6cb35cf15cc633240f
-  RELEASE_BUNDLE_TREE: 8e4144fd13088f1e3ca9897a89039745611ebc645575153005f2acd990060140
+  # TASK-124 (abe177d9): the governed group, root and www/, token 20261226-task124. Was web 9892e460..., bundle 322b0bdb... Rules unchanged.
+  RELEASE_WEB_TREE: d052fae4123798a183c6cef068981028f577aeb7035332daa3cdbdee2552d6e6
+  RELEASE_BUNDLE_TREE: 18a934484fce5b3137da7c5873282b68cc4b1a62d9f157ddc002faf4813ec2ae
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
