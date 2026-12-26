@@ -27,6 +27,7 @@ import {
   validDeadlineTime,
   validDeadlineTimezone,
   deadlineIdSavedAt,
+  deadlineSaveTime,
   pickDeadlineRevisionId,
   proposeDeadlineRevision,
   normalizeDeadlineRevisionHistory,
@@ -234,8 +235,9 @@ export function createPlanByDeadlineRepository(deps = {}) {
       const envelope = readDeadlineEnvelope(storage, key);
       const existingUsable = usableRevisions(envelope);
       const stored = envelope ? Object.values(envelope.revisions) : [];
-      const id = deadlineIdSavedAt(idGenerator(), stored, nowMs);
-      const { revision, added, revisions } = proposeDeadlineRevision(existingUsable, { id, deadlineTime: candidate.deadlineTime, timezone: candidate.timezone }, nowMs,
+      const savedAt = deadlineSaveTime(stored, nowMs); // also the start is counted from it: a clock that is behind never reaches back into finished days
+      const id = deadlineIdSavedAt(idGenerator(), stored, savedAt);
+      const { revision, added, revisions } = proposeDeadlineRevision(existingUsable, { id, deadlineTime: candidate.deadlineTime, timezone: candidate.timezone }, savedAt,
         { leftOut: stored.filter(r => !existingUsable.includes(r)) });
       const nextRevisions = { ...(envelope ? envelope.revisions : {}) }; // preserves any old conflicting entries untouched
       added.forEach(r => { nextRevisions[r.id] = r; });

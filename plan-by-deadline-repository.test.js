@@ -302,6 +302,74 @@ test('TASK-114: a new choice also ends a conflict that has not started yet', () 
   }
 });
 
+test('TASK-114: 05:00, then 20:00, then 05:00 again in one evening: the next day has its deadline', () => {
+  const device = repo();
+  save(device, '08:00', '2026-12-01', '07:00');
+  save(device, '05:00', TEN, '18:30'); save(device, '20:00', TEN, '18:31'); save(device, '05:00', TEN, '18:32');
+  assert.deepEqual([TEN, ...LATER_DAYS].map(date => cutoff(device, date)), ['08:00', '05:00', '05:00']);
+});
+
+test('TASK-114: changed and changed back on two connected devices: the last choice counts on both, and a corrected mistake on neither', () => {
+  for (const [first, second, third, expected] of [['05:00', '20:00', '05:00', '05:00'], ['05:00', '08:00', '08:00', '08:00'], ['20:00', '05:00', '20:00', '20:00']]) for (const hour of ['18', '20']) for (const reverse of [false, true]) {
+    const a = repo(), b = repo();
+    save(a, '08:00', '2026-12-01', '07:00'); syncBoth(a, b, reverse);
+    save(a, first, TEN, `${hour}:30`); syncBoth(a, b, reverse);
+    save(b, second, TEN, `${hour}:31`); syncBoth(a, b, reverse);
+    save(a, third, TEN, `${hour}:32`); syncBoth(a, b, reverse);
+    for (const device of [a, b]) {
+      const next = expected === '20:00' && hour === '20' ? '08:00' : expected; // 20:00 saved after 20:00 starts tomorrow evening
+      assert.deepEqual([TEN, ...LATER_DAYS].map(date => cutoff(device, date)), ['08:00', next, expected], `${first} ${second} ${third} from ${hour}:30`);
+      assert.equal(shown(device), expected);
+    }
+  }
+});
+
+test('TASK-114: a device whose clock is days behind saves a time: no finished day is judged again', () => {
+  const a = repo(), b = repo();
+  save(a, '08:00', '2026-12-01', '05:00'); save(a, '10:00', '2026-12-15', '05:00'); save(a, '07:00', '2026-12-18', '05:00');
+  syncBoth(a, b);
+  const finished = ['2026-12-10', '2026-12-13', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17'];
+  const before = finished.map(date => cutoff(a, date));
+  save(b, '09:00', '2026-12-13', '05:00'); // really December 23
+  syncBoth(a, b);
+  for (const device of [a, b]) {
+    assert.deepEqual(finished.map(date => cutoff(device, date)), before);
+    assert.deepEqual(['2026-12-24', '2026-12-25'].map(date => cutoff(device, date)), ['09:00', '09:00']);
+  }
+});
+
+test('TASK-114: a choice made after hearing of another one counts as the later one, also when the other device\'s clock is ahead', () => {
+  const a = repo(), b = repo();
+  save(a, '20:00', TEN, '06:30'); // really 05:59
+  syncBoth(a, b);
+  save(b, '07:00', TEN, '06:00');
+  syncBoth(a, b);
+  for (const device of [a, b]) {
+    assert.deepEqual([TEN, ...LATER_DAYS].map(date => cutoff(device, date)), ['07:00', '07:00', '07:00']);
+    assert.equal(shown(device), '07:00');
+  }
+});
+
+test('TASK-114: Settings saves with the server\'s time when it is known, so a wrong clock on one device does not hold up the others', async () => {
+  const kept = { window: globalThis.window, document: globalThis.document, serverTimeNow: globalThis.serverTimeNow };
+  const saved = [];
+  try {
+    globalThis.window = { PlanByDeadlineSync: { repository: { proposeDeadline: (_candidate, nowMs) => saved.push(nowMs), readDeadlines: () => [], readOffDay: () => null }, pushAllDeadlines() {} } };
+    const element = { querySelector: () => ({ value: '07:00' }), innerHTML: '' };
+    globalThis.document = { getElementById: () => element };
+    await import('./plan-by-deadline-ui.js');
+    globalThis.serverTimeNow = () => 1234567;
+    globalThis.window.savePlanByDeadline();
+    globalThis.serverTimeNow = () => null;
+    const before = Date.now();
+    globalThis.window.savePlanByDeadline();
+    assert.equal(saved[0], 1234567);
+    assert.ok(saved[1] >= before && saved[1] <= Date.now(), 'never heard: this device\'s clock');
+  } finally {
+    for (const [name, value] of Object.entries(kept)) if (value === undefined) delete globalThis[name]; else globalThis[name] = value;
+  }
+});
+
 test('TASK-114: records keep the same four fields, so every version of the app can read them', () => {
   const device = repo();
   save(device, '20:00', TEN, '05:00'); save(device, '07:00', TEN, '06:00');

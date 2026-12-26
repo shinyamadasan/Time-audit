@@ -335,17 +335,35 @@ test('TASK-114: changed many times in one morning, and saved twice in a row', ()
   assert.deepEqual(cutoffs(saveAll([['20:00', '2026-12-10', '05:00'], ['20:00', '2026-12-10', '05:01']], EIGHT), WEEK.slice(2)), ['20:00', '20:00', '20:00']);
 });
 
-test('TASK-114: over every pair of times and moments, the last choice governs every date from its start on, and every date before keeps its cutoff', () => {
+test('TASK-114: a time saved, changed and saved again in one evening counts from the next day', () => {
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '18:30'], ['20:00', '2026-12-10', '18:31'], ['05:00', '2026-12-10', '18:32']], EIGHT), WEEK), ['08:00', '08:00', '05:00', '05:00', '05:00']);
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '18:30'], ['05:00', '2026-12-10', '18:31'], ['05:00', '2026-12-10', '18:32']], EIGHT), WEEK), ['08:00', '08:00', '05:00', '05:00', '05:00']);
+});
+
+test('TASK-114: a mistake corrected before it started never counts', () => {
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '21:00'], ['08:00', '2026-12-10', '21:01']], EIGHT), WEEK), ['08:00', '08:00', '08:00', '08:00', '08:00']);
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '21:00'], ['09:00', '2026-12-10', '21:01']], EIGHT), WEEK), ['08:00', '08:00', '08:00', '09:00', '09:00'], 'the 08:00 in force comes first on the next day');
+  // It did start: the day it already decided stays.
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '21:00'], ['09:00', '2026-12-11', '05:01']], EIGHT), WEEK), ['08:00', '08:00', '05:00', '09:00', '09:00']);
+});
+
+/** The rule in its plainest form: one choice in force and at most one waiting; a new save replaces the waiting one. */
+function plainModel(saves) {
+  const history = [{ start: EIGHT[0].effectiveFromInstant, time: '08:00' }];
+  for (const [time, date, at] of saves) {
+    const nowMs = manila(date, at), day = 86400000, today = manila(date, time);
+    if (history.at(-1).start > nowMs) history.pop();
+    history.push({ start: today >= nowMs ? today : today + day, time });
+  }
+  return date => history.map(({ start, time }, i) => ({ start, at: manila(date, time), next: history[i + 1]?.start ?? Infinity })).find(({ start, at, next }) => start <= at && next > at)?.at ?? null;
+}
+
+test('TASK-114: over every three times and moments, the last choice governs every date from its start on; what was in force governs until then; a choice that never started governs nothing', () => {
   const times = ['00:00', '05:30', '06:00', '12:00', '20:00', '23:59'], moments = [['2026-12-10', '00:00'], ['2026-12-10', '05:45'], ['2026-12-10', '12:00'], ['2026-12-10', '23:30'], ['2026-12-11', '00:10'], ['2026-12-11', '21:00']];
   for (const first of times) for (const second of times) for (const third of times) for (let i = 0; i < moments.length - 2; i++) {
-    const one = saveAll([[first, ...moments[i]], [second, ...moments[i + 1]]], EIGHT);
-    const two = proposeDeadlineRevision(one, { id: deadlineIdSavedAt('last', one, manila(...moments[i + 2])), deadlineTime: third, timezone: MANILA }, manila(...moments[i + 2])).revisions;
-    const start = Math.min(...['2026-12-10', '2026-12-11', '2026-12-12'].map(date => manila(date, third)).filter(ms => ms >= manila(...moments[i + 2])));
-    for (const date of [...WEEK, '2026-12-14']) {
-      const before = deadlineInstantForCalendarDate(date, one);
-      const expected = before < start ? before : manila(date, third); // a date that already had its cutoff before the new time starts keeps it
-      assert.equal(deadlineInstantForCalendarDate(date, two), expected, `${first} ${second} ${third} ${i} ${date}`);
-    }
+    const saves = [[first, ...moments[i]], [second, ...moments[i + 1]], [third, ...moments[i + 2]]];
+    const revisions = saveAll(saves, EIGHT), expected = plainModel(saves);
+    for (const date of [...WEEK, '2026-12-14']) assert.equal(deadlineInstantForCalendarDate(date, revisions), expected(date), `${first} ${second} ${third} ${i} ${date}`);
   }
 });
 

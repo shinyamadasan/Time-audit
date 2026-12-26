@@ -64,7 +64,7 @@ function saveDeadline() {
   const value = input?.value;
   if (!bridge || !value) return;
   try {
-    bridge.repository.proposeDeadline({ deadlineTime: value, timezone: accountTimezone() }, Date.now());
+    bridge.repository.proposeDeadline({ deadlineTime: value, timezone: accountTimezone() }, globalThis.serverTimeNow?.() ?? Date.now()); // this device's clock can be wrong
     bridge.pushAllDeadlines();
     message = 'Saved.';
     if (window.PlanAuthority) window.PlanAuthority.invalidate();

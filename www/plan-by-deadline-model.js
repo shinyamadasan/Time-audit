@@ -85,10 +85,15 @@ function savedAtOf(id) {
   return match ? parseInt(match[1], 36) : null;
 }
 
-/** An id that carries the moment of saving. A choice already known here is always the earlier one, also when the
- *  clock of the device that made it is ahead. @param {string} id @param {object[]} known @param {number} nowMs */
+/** The moment a new choice counts as saved: now, but always after every choice already known here, also when the
+ *  clock of one of the devices is wrong. @param {object[]} known @param {number} nowMs */
+export function deadlineSaveTime(known, nowMs) {
+  return Math.max(Math.floor(nowMs), ...known.map(r => (savedAtOf(r.id) ?? 0) + 1));
+}
+
+/** An id that carries that moment. @param {string} id @param {object[]} known @param {number} nowMs */
 export function deadlineIdSavedAt(id, known, nowMs) {
-  return `${id}-s${Math.max(Math.floor(nowMs), ...known.map(r => (savedAtOf(r.id) ?? 0) + 1)).toString(36)}`;
+  return `${id}-s${deadlineSaveTime(known, nowMs).toString(36)}`;
 }
 
 /** Of two semantic duplicates, the id every device keeps: the one saved last, else the ordinary canonical one. */
@@ -97,11 +102,11 @@ export function pickDeadlineRevisionId(idA, idB) {
   return a === b ? pickCanonicalRevisionId(idA, idB) : a > b ? idA : idB;
 }
 
-/** Leaves out every choice that a later one overtook before it started. Decided only between two known save times. */
+/** Leaves out every choice that never started, because a later one was saved before that. Decided only between two known save times. */
 function withoutOvertaken(sorted) {
   const saved = sorted.map(r => savedAtOf(r.id));
   return sorted.filter((r, i) => saved[i] === null
-    || !sorted.some((s, j) => saved[j] !== null && saved[j] > saved[i] && s.effectiveFromInstant <= r.effectiveFromInstant));
+    || !sorted.some((_, j) => saved[j] !== null && saved[j] > saved[i] && saved[j] < r.effectiveFromInstant));
 }
 
 // ── validation ──────────────────────────────────────────────────────────
@@ -218,7 +223,7 @@ export function proposeDeadlineRevision(revisions, candidate, nowMs, { leftOut =
   const starting = (id, effectiveFromInstant) => ({ id, deadlineTime: candidate.deadlineTime, timezone, effectiveFromInstant });
   let start = nextBoundaryInstant(nowMs, { boundaryTime: candidate.deadlineTime, timezone });
   const starts = [...revisions, ...leftOut].map(r => r.effectiveFromInstant);
-  while (starts.includes(start)) start++; // two records never share a start
+  while (starts.includes(start)) start--; // two records never share a start; earlier, so that this day's cutoff is still in it
   const last = Math.max(...starts);
   const revision = starting(candidate.id, start);
   const added = [revision];

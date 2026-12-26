@@ -112,6 +112,8 @@ async function open(browser, who, {now = NOW, size = PC, sharing = true, newDevi
   return {context, page, card: page.locator('#household-numbers'), mine: page.locator('#household-numbers-mine'), theirs: page.locator('#household-numbers-partner')};
 }
 const shared = () => env.rtdb.read(SHARED);
+/** Settings saves a deadline in server time, and the emulator has the real time: here the server's clock agrees with the test's clock. */
+const sameClock = page => page.evaluate(() => { globalThis.serverTimeNow = () => Date.now(); });
 /** Her app opens, publishes numbers that satisfy `ready`, and closes. */
 async function publishHers(browser, ready, options) {
   const her = await open(browser, 'alyssa', options);
@@ -204,6 +206,7 @@ test('one streak on every screen, and it changes everywhere when a plan is made 
     await page.evaluate(() => { PlanAuthority.addItem({destination: PlanAuthority.current(), item: createPlanItem('Another task', '', 'task')}); });
     await everywhere('4-day planning streak');
     // 11:00 is saved at 10:30, so it governs today; the earlier days keep noon and are not judged again.
+    await sameClock(page);
     await page.evaluate(() => showView('settings'));
     await page.locator('#plan-by-deadline-time').fill('11:00');
     await page.locator('#plan-by-deadline-settings button', {hasText: 'Save'}).click();
@@ -425,6 +428,7 @@ test('the first deadline, saved in the afternoon, does not turn a late plan into
   const {page, context, mine} = await open(browser, 'me');
   try {
     await expect(mine).toContainText('0-day planning streak Best 3', {timeout: 30000});
+    await sameClock(page);
     await page.evaluate(() => showView('settings'));
     await page.locator('#plan-by-deadline-time').fill('20:00');
     await page.locator('#plan-by-deadline-settings button', {hasText: 'Save'}).click();
@@ -441,6 +445,7 @@ test('TASK-114: of two deadlines saved in one morning the last one counts, on bo
   const one = await open(browser, 'me', {now: at(back(0), '05:00')}), two = await open(browser, 'me', {now: at(back(0), '06:00')});
   const settings = page => page.locator('#plan-by-deadline-settings');
   const save = async (page, value) => {
+    await sameClock(page);
     await page.evaluate(() => showView('settings'));
     await page.locator('#plan-by-deadline-time').fill(value);
     await settings(page).getByRole('button', {name: 'Save', exact: true}).click();
@@ -464,6 +469,33 @@ test('TASK-114: of two deadlines saved in one morning the last one counts, on bo
     await save(two.page, '07:00');
     expect(await cutoff(two.page)).toBe(`${back(-1)}T07:00`);
   } finally { await one.context.close(); await two.context.close(); }
+});
+
+test('TASK-114: a deadline corrected, or changed and changed back, in one evening: Settings says from when it counts, and the next day has it', async ({browser}) => {
+  await setup({mine: manyDays(3)});
+  const {page, context} = await open(browser, 'me', {now: at(back(0), '05:00')});
+  const settings = page.locator('#plan-by-deadline-settings');
+  const save = async (value, time) => {
+    await page.clock.setSystemTime(at(back(0), time));
+    await sameClock(page);
+    await page.evaluate(() => showView('settings'));
+    await page.locator('#plan-by-deadline-time').fill(value);
+    await settings.getByRole('button', {name: 'Save', exact: true}).click();
+    await expect(settings).toContainText('Saved.');
+  };
+  const cutoffAt = async (day, time) => { await page.clock.setSystemTime(at(day, time)); return page.evaluate(() => { PlanAuthority.invalidate(); return new Date(PlanAuthority.planningNumbers().today.deadlineInstantMs + 8 * 3600e3).toISOString().slice(0, 16); }); };
+  try {
+    await save('08:00', '05:00');
+    await save('05:00', '21:00'); await save('08:00', '21:01'); // a mistake, corrected
+    await expect(settings).not.toContainText('applies from the next day');
+    expect(await cutoffAt(back(-1), '04:30')).toBe(`${back(-1)}T08:00`);
+    await save('05:00', '21:02'); await save('20:30', '21:03'); await save('05:00', '21:04'); // changed and changed back
+    await expect(settings).toContainText('Today still counts until 08:00. 05:00 applies from the next day.');
+    expect(await cutoffAt(back(-1), '04:30')).toBe(`${back(-1)}T05:00`);
+    await page.evaluate(() => { showView('today'); showView('settings'); });
+    await expect(settings).not.toContainText('applies from the next day');
+    await expect(page.locator('#plan-by-deadline-time')).toHaveValue('05:00');
+  } finally { await context.close(); }
 });
 
 test('a very long name without spaces wraps inside the card', async ({browser}) => {
