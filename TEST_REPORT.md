@@ -7298,6 +7298,18 @@ random histories of the reviewer (made-up data, two or three devices) on the fin
   11: both devices end the Focus in the same millisecond, because they share one clock. One second apart it passes (g11v0.log, g11v1.log). DECISIONS #85, limit 7. "Check now" does not free it, "Keep server version" does, and the next session goes on (same.log). A round that runs out by itself on both devices blocks nothing.
 planted faults in the new code (planted-faults-1.txt, -2.txt; the two added tests with n7 and n10): 8 of 10 noticed. Not noticed: the time limit of a next Focus round (the app records the end of the round itself when it is opened again, so the limit was never reached) and the check that leaves out a second line for "No" (the free time is counted once without it as well). Both are second safeguards. Also without a test of their own: the search through the history in `inStop`, and the time in the notice about a Focus.
 hosted run 51951297976, before these test corrections, red for four cases: the two breaks, the way-back case, and "concurrent End: switch" (it expected the PC to stay unconfirmed for good; CHANGELOG). Nothing else outside the recorded baseline.
-hosted run on the final head: see TASKS.md.
+hosted run on the final head 45ae9510: 51957791009, 16 of 16 green.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. SMOKETEST.md 12f not walked by hand.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/
+
+## TASK-128 round 3 · 2026-12-26 (tested by Claude, the builder)
+app code last changed in 632d44c9; later commits change pins and records only. Emulator and made-up data only.
+failing first, on 45ae9510: 17 new cases for what began by itself, 13 red, 4 already right (opened with internet, asleep, question unanswered twice) (r3red.log). Two of the 13, the automatic start on a phone, were red for a mistake in the test; corrected, and red again on the old code for the right reason (r3mm128.log). R2-3 and R2-5 red on the old code too (r3red3.log, r3red2.log), and the name of a kept check-in (r3pm128.log).
+with the fix: 17 of 17 (r3a.log, r3mb128.log), R2-3, R2-4, R2-5 4 of 4 (r3b.log), the check-in name (r3pb128.log).
+the way back, with what began by itself, there and forward again: 4 of 4 (r3w1.log, r3w2.log). The way-back build is unchanged.
+the reviewer's directed cases on the final app code: 8 of 8; on the untouched laptop nothing runs, and the free time is offered (dir.log).
+npm test: 3,274 tests, 3,273 passed, 0 failed, 1 skipped (as before; npm-r3b.log). Lint 0 errors, www identical.
+random histories, now with a rule for a person who was NOT there (a device nobody touched may not run anything after the stop). On the old code the rule finds R2-1 by itself (seed 3001, invold.log).
+@@SEEDS@@
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. SMOKETEST.md 12f not walked by hand.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/

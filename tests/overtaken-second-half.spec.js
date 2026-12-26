@@ -278,3 +278,85 @@ test('how long something ran here: a Focus until its round is over, a session un
   }, T0);
   expect(tails).toEqual([[25, 90, false], [25, 50, false], [25, 40, true], [25, 35, true], [35, 90, false], [25, 30, true], [30, 55, false]]);
 });
+
+// 5. A check-in that came due by itself and waits here too, at every place in the order. It logs nothing, so it is no line and no offer of its own while
+// its minutes belong to another change that is kept, that waits, or that runs; what only a check-in knows is offered under the name of the work.
+/** The app's own check-in, now: as when it came due the moment before the connection went, or the moment it was back. Each has its own key, so several can wait. */
+const checkIn = async page => { await page.evaluate(async () => { const fits = accountingPingFits, stage = stageAccountingObservation;
+  window.accountingPingFits = () => true; window.stageAccountingObservation = (name, facts, options) => stage(name, facts, { ...options, eventKey: `${options.eventKey}:${Date.now()}` });
+  try { doPing(); } finally { window.accountingPingFits = fits; window.stageAccountingObservation = stage; } }); await settle(page); };
+const pings = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue, ...c.captures(roomCode).map(item => item.captured)].filter(item => item.input.name === 'ping').length; });
+/** No minute twice, neither on the server and offered nor in two offers, and no line about a check-in. */
+async function once(d) {
+  const all = [...await serverSince(d.world, d.uid), ...await offered(d.page)].sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+  for (let i = 1; i < all.length; i++) expect(all[i][1], JSON.stringify(all)).toBeGreaterThanOrEqual(all[i - 1][2]);
+  expect(all.every(entry => entry[0]), JSON.stringify(all)).toBe(true);
+  if (await review(d.page).isVisible()) { const text = await review(d.page).innerText(); expect(text).not.toContain('Ping'); expect(text).not.toContain('time not known'); }
+}
+/** The check-in comes due right after a change was put aside here and before the screen shows the other device's version: then it waits behind nothing. */
+const checkInAfterTheHold = page => page.evaluate(() => {
+  const refresh = hydrateAccounting, setItem = Storage.prototype.setItem, key = AccountingCommand.BASE + ':' + roomCode; hydrateAccounting = () => Promise.resolve(false);
+  Storage.prototype.setItem = function (name, value) {
+    setItem.call(this, name, value); if (name !== key || !JSON.parse(value).queue.some(item => item.hold)) return; Storage.prototype.setItem = setItem;
+    setTimeout(() => { const fits = accountingPingFits; window.accountingPingFits = () => true; window.__pinged = [running, awayActive || breakActive]; try { doPing(); } finally { window.accountingPingFits = fits; hydrateAccounting = refresh; } hydrateAccounting(); }, 0);
+  };
+});
+// With a check-in waiting the app takes no such press and says so; the session just runs on here (as before TASK-128).
+const REFUSED = /waits for your retained accounting operation/;
+const PING = { // what the phone did, what the PC did, what is offered; [what is running then]
+  'a check-in answered "Work"': [[[20, () => { _doQuickSave('Work', 'deep'); }]], [[17, stopHere]], [['Work', 17, 20], ['Work', 20, 55]]],
+  'a switch in the middle of a block': [[[20, () => { switchTaskMidBlock('Next'); }]], [[17, stopHere]], [['Work', 17, 20], ['Work', 20, 55]]],
+  'an Away begun from work': [[[20, () => { startAway('Lunch'); }]], [[17, stopHere]], [['Work', 17, 20], ['Lunch', 20, 55]]],
+  'a break begun from work (10 minutes)': [[[20, () => { startBreak(10); }]], [[17, stopHere]], [['Work', 17, 20], ['Break', 20, 30]]],
+  'a Stop': [[[20, stopHere]], [[17, stopHere]], [['Work', 17, 20]]],
+  'a Stop and the next session': [[[20, stopHere], [25, next]], [[17, stopHere]], [['Work', 17, 20]], ['Next', 25, 'proof-device']],
+  'a Stop and the next session, while the PC worked on': [[[20, stopHere], [25, next]], [[17, () => { switchToTask('PC work'); }], [30, stopHere]], [['Next', 30, 55]]],
+  'nothing but the check-in': [[], [[17, stopHere]], []],
+};
+const ORDERS = { 'before the press': [19], 'after it': [21], 'when the phone is back': [55], 'before, after and when the phone is back': [19, 21, 55], 'made right after the change was put aside': [] };
+for (const how of ['offline', 'silent']) for (const [what, [off, pc, gaps, on = null]] of Object.entries(PING)) for (const [order, ats] of Object.entries(ORDERS)) {
+  if (how === 'silent' && !order.startsWith('before,') || !off.length && !ats.length) continue;
+  test(`${how}: ${what}, with the app's own check-in waiting ${order}: no minute is offered twice`, async ({ context, browser }) => {
+    test.setTimeout(120_000);
+    const d = await device(context, `pi_${how}_${Object.keys(PING).indexOf(what)}_${Object.keys(ORDERS).indexOf(order)}`), { page } = d;
+    await act(page, work); await sent(page); await to(page, 10); await cut(d, how); let refused = false, last = 0;
+    for (const [minute, press] of [...off, ...ats.map(at => [at, null])].sort((a, b) => a[0] - b[0])) {
+      await to(page, minute); if (press) { await act(page, press); refused ||= REFUSED.test(await page.evaluate(() => document.getElementById('toast')?.innerText || '')); } else { const had = await pings(page); await checkIn(page); if (await pings(page) > had) last = minute; }
+    }
+    // Behind a Stop, an Away or a break nothing runs that could come due: then the app makes no check-in.
+    const waited = await pings(page); if (ats.includes(19) || !off.length || /check-in|switch/.test(what) && ats.length) expect(waited).toBeGreaterThan(0); if (refused) expect(waited).toBe(ats.length);
+    await peer(browser, d, pc); await to(page, 55); if (!ats.length) await checkInAfterTheHold(page); await back(d, { reloads: false }); await sent(page);
+    if (!ats.length && /check-in|switch/.test(what)) expect(await page.evaluate(() => window.__pinged)).toEqual([true, false]);
+    const want = refused || !off.length ? [['Work', 17, last]] : gaps;
+    await once(d); expect((await offered(page)).sort((a, b) => a[1] - b[1])).toEqual(want); expect(await timer(d)).toEqual(on);
+    await reload(d); await once(d); if (on) { await to(page, 60); await stop(page); await sent(page); }
+    const all = await logAll(d); for (const gap of want) expect(all.filter(entry => String(entry) === String(gap))).toEqual([gap]);
+    await once(d); await expect(review(page)).not.toContainText('at its check-in'); await takesNew(d, 70); none(d);
+  });
+}
+for (const what of ['a check-in answered "Work"', 'nothing but the check-in']) test(`offline: ${what}, and the person puts it away: the app's own check-in does not offer that time again`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `pa_${what.length}`), { page } = d; await act(page, work); await sent(page); await to(page, 10); await cut(d, 'offline');
+  for (const [minute, press] of PING[what][0]) { await to(page, minute); await act(page, press); } await to(page, 40); await checkIn(page); expect(await pings(page)).toBe(1);
+  await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page); expect((await offered(page)).length).toBeGreaterThan(0);
+  for (let i = 0; i < 4 && await review(page).isVisible(); i++) { await review(page).getByRole('button', { name: 'Archive' }).first().click(); await review(page).getByRole('button', { name: 'Confirm archive' }).click(); await settle(page); }
+  for (const again of [false, true]) { if (again) await reload(d); expect(await offered(page)).toEqual([]); await expect(review(page)).toBeHidden(); expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.length)).toBe(0); }
+  expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 17]]); await takesNew(d, 70); none(d);
+});
+test('what a kept check-in can tell: from the last press here before it; nothing behind an end, unless that end never counted', async ({ context }) => {
+  const { page } = await device(context, 'pingtime');
+  const told = await page.evaluate(T0 => {
+    const min = n => T0 + n * 60_000, device = syncedDeviceId, idle = { running: false, focus: null }, on = from => ({ running: true, focus: null, currentTask: 'Next', taskStartTime: min(from), timerOwnerDeviceId: device });
+    const op = (id, at, input, more = {}) => ({ id, at: min(at), device, owner: roomCode, uid: 'x', phase: 'captured', input: { timer: {}, records: [], ...input }, ...more });
+    const ping = (from, at, session = from) => op('ping', at, { name: 'ping', timer: undefined, observation: { frame: { currentTask: 'Work', taskStartTime: min(from) }, facts: { session: min(session) } } });
+    const stop = more => op('stop', 40, { name: 'stop-and-log', ordinary: { v: 1, kind: 'stop', endpoint: min(40) }, before: on(0), after: idle }, more), begin = op('begin', 45, { name: 'start-timer', ordinary: { v: 1, kind: 'start' }, before: idle, after: on(45) });
+    const away = op('away', 40, { name: 'start-away', before: on(0), after: { ...idle, awayActive: true, awayLabel: 'Lunch', awayStartTime: min(40) } });
+    const log = op('log', 50, { name: 'retro-log', timer: null, before: on(0), after: on(0) });
+    const tell = (check, ...records) => { const { activity, span } = accountingPingTime(check, [...records, check]); return span && [activity, ...span.map(at => (at - T0) / 60_000)]; };
+    return { alone: tell(ping(0, 60)), afterASave: tell(ping(20, 60, 0)), behindALog: tell(ping(0, 60), log), behindAStop: tell(ping(0, 60), stop()), heldStop: tell(ping(0, 60), stop({ hold: { reason: 'session-ended-elsewhere' } })), behindAnAway: tell(ping(0, 60), away),
+      behindTheNext: tell(ping(0, 60), stop(), begin), stopLater: tell(ping(0, 30), stop()), otherDevice: tell(ping(0, 60), stop({ device: 'other' })), clock: tell(ping(0, 60), stop({ hold: { reason: 'clock-behind' } })),
+      keptServer: tell(ping(0, 60), stop({ phase: 'fenced-reconciled', resolution: 'keep-server' })), newSession: tell(ping(50, 60), stop()) };
+  }, T0);
+  expect(told).toEqual({ alone: ['Work', 0, 60], afterASave: ['Work', 20, 60], behindALog: ['Work', 0, 60], behindAStop: null, heldStop: null, behindAnAway: null, behindTheNext: ['Next', 45, 60], stopLater: ['Work', 0, 30],
+    otherDevice: ['Work', 0, 60], clock: ['Work', 0, 60], keptServer: ['Work', 0, 60], newSession: ['Work', 50, 60] });
+});

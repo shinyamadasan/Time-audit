@@ -861,12 +861,12 @@ test('MF6: "Keep server version" with a ping held ahead of the Stop is refused: 
   expect(JSON.stringify((await envelope(page)).queue)).toBe(JSON.stringify(before));
   expect(await world.read(`rooms/uid_${uid}/timer`)).toEqual(stopped);
   expect(await serverEntries(world, uid)).toEqual([pcEntry]);
-  // Both held commands offer the same uncovered 15 minutes; logging one leaves nothing to log from the other.
+  // The Stop offers the uncovered 15 minutes; the ping has none of its own, so it offers nothing (TASK-128; before, both offered them and the first one logged won).
   const items = await page.evaluate(() => accountingReviewItems().filter(item => item.loggable));
   const gaps = [[t0 + 20 * MIN, t0 + 35 * MIN]];
-  expect(items.map(({ id, gaps }) => ({ id, gaps }))).toEqual([{ id: ping.id, gaps }, { id: stop.id, gaps }]);
-  expect(await page.evaluate(item => logAccountingKept(item), items[1])).toBe(true);
-  expect(await page.evaluate(item => logAccountingKept(item), items[0])).toBe(false);
+  expect(items.map(({ id, gaps }) => ({ id, gaps }))).toEqual([{ id: stop.id, gaps }]);
+  expect(await page.evaluate(item => logAccountingKept(item), items[0])).toBe(true);
+  expect(await page.evaluate(({ item, id }) => logAccountingKept({ ...item, id }), { item: items[0], id: ping.id })).toBe(false);
   await page.evaluate(() => accountingCoordinator().drain());
   expect((await serverEntries(world, uid)).sort((a, b) => a.ts - b.ts))
     .toEqual([pcEntry, expect.objectContaining({ activity: 'Work', tsStart: t0 + 20 * MIN, ts: t0 + 35 * MIN, retro: true })]);

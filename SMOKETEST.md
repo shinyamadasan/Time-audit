@@ -186,6 +186,7 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 - [ ] Phone: start "Work", take a break, network off, end the break. PC: end the break earlier and stop. Phone: network on → "Work" still runs from the end of the break on the phone
 - [ ] The same with a short break that runs out by itself on the phone, nobody presses anything there → nothing runs; the list offers "Work" and says it began by itself
 - [ ] Close the app for a while before the network is back → the offer names the time the app was closed
+- [ ] In every list above: no line "Ping", and no minute stands in two lines
 
 ---
 

@@ -3340,6 +3340,13 @@ function projectSettledAccounting(raw, operation, committed, pending) {
 }
 // The coordinator's `classify`: TimerCommand's pure classifier with this page's clock tolerance.
 function classifyAccountingCommand(operation, raw, ctx) {
+  // TASK-128: a kept check-in with no minute left that is not confirmed (or behind a Stop: none at all) is settled; it needs no answer.
+  if (operation.hold && operation.hold.reason !== 'clock-behind' && operation.input.name === 'ping' && !operation.proposal) {
+    const { activity, span } = accountingPingTime(operation, accountingRecords(operation.owner)), landed = TimerCommand.landing(operation, raw, TimeAckCore.same);
+    if (landed.proof === 'N1' && !accountingGapsNow(span, accountingCoverFor(accountingCoverageRaw(raw), operation, activity)).length) {
+      return { v: 1, outcome: 'superseded', reason: 'session-ended-elsewhere', proof: 'N1', span, gaps: [], uncovered: null, serverTimer: null };
+    }
+  }
   const began = accountingBegan(operation) && !operation.hold ? accountingBeganSpan(operation, accountingRecords(operation.owner), Date.now(), ctx.observedAt) : null;
   return TimerCommand.classify(operation, raw, { ...ctx, ...(began ? { began } : {}), same: TimeAckCore.same, cover: accountingCoverageRaw(raw) });
 }
@@ -5902,6 +5909,32 @@ function accountingBeganBefore(operation, state) {
   }
   return false;
 }
+/** What a check-in that is kept for review can tell: { activity, span }. It logs nothing and began nothing; the session ran here when it came due, since
+ *  the last press (or automatic step) of this device before it. That one may still have waited then, or been put aside a moment before, while the page
+ *  went on showing the session before it. So what the check-in says itself of its session is not enough. `span` is null behind a Stop, an Away or a break;
+ *  not when that end never counted (a clock that was behind, "Keep server version") or the session of the check-in began after it. */
+function accountingPingTime(operation, records) {
+  const { facts, frame } = operation.input.observation, me = operation.device;
+  let from = Math.max(frame?.taskStartTime || 0, facts.session || 0) || operation.at, activity = accountingCommandActivity(operation), last = null;
+  for (const item of records) {
+    const { input, at } = item;
+    if (item.device !== me || at > operation.at || last && at < last.at || item.phase === 'coalesced' || item.resolution === 'keep-server'
+      || ['clock-behind', 'recorded-elsewhere'].includes(item.hold?.reason) || ['ping', 'hydrate-accounting', 'undo'].includes(input.name)) continue;
+    const kind = globalThis.TimerCommand?.kind(item), began = accountingBegan(item);
+    if (input.compacted || began || ['stop', 'resume', 'takeover'].includes(kind) || WAITING_ENDS.has(input.name) || input.name === 'recovery' && input.observation?.facts.intentional) {
+      last = { at, began, over: !began && !input.compacted && !['resume', 'takeover'].includes(kind) };
+    }
+  }
+  if (last && (frame?.taskStartTime || 0) > last.at) last = null;
+  if (last?.over || last?.began?.rest) return { activity, span: null };
+  if (last?.began) { from = Math.max(from, last.began.from); activity = last.began.activity; }
+  return { activity, span: operation.at > from ? [from, operation.at] : null };
+}
+/** The parts of `gap` that nothing in `taken` has. Less than a minute right beside something taken is that same session, noted a moment later. */
+function accountingGapWithout(gap, taken) {
+  return (TimerCommand.gapsIn(gap, { entries: taken.map(([tsStart, ts]) => ({ tsStart, ts: Math.min(ts, Number.MAX_SAFE_INTEGER) })) }) || [])
+    .filter(part => part[1] - part[0] >= 60000 || part[0] === gap[0] && part[1] === gap[1]);
+}
 const accountingBeganSpan = (operation, records, until, observedAt) => accountingBeganTail(operation, records, until, observedAt).span;
 // The same coverage plus confirmed entries of the command's own activity (also passive PC-time evidence): time an entry
 // of that activity already holds is never offered again as "Log this time" (no duplicate of the same work).
@@ -5919,7 +5952,8 @@ function accountingGapsNow(span, cover = accountingLocalCoverage()) {
 // shown now, so a stale action is never offered for time already covered. Any item with loggable time stays until the
 // owner acts (Log this time / Archive / Don't log): no date filter, and it survives reload and history compaction
 // (held commands stay in the queue; superseded records carry a resolution and are never compacted).
-function accountingReviewItems() {
+// `without`: as if that item were not there.
+function accountingReviewItems(without = null) {
   const me = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!me || !coordinator) return [];
   const state = coordinator.snapshot(), dismissed = new Set(accountingDismissed(me.owner)), items = [];
@@ -5937,10 +5971,12 @@ function accountingReviewItems() {
     }
     return false;
   };
+  const pings = [];
   let records = null;
   for (const operation of state.queue) {
     // This browser's own envelope for this account: still shown after a device-id change (never for another account).
-    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
+    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner || operation.id === without) continue;
+    if (operation.input.name === 'ping') { pings.push(operation); continue; }
     // TASK-128: a session begun here behind a press that another device overtook. Its own time is offered, beside the entry of the change, if any.
     const began = accountingBegan(operation);
     if (began?.same && accountingBeganBefore(operation, state)) continue;
@@ -5961,7 +5997,7 @@ function accountingReviewItems() {
   }
   const recent = Date.now() - 7 * 86400000;
   for (const operation of state.history) {
-    if (operation.uid !== me.uid || dismissed.has(operation.id)) continue;
+    if (operation.uid !== me.uid || dismissed.has(operation.id) || operation.id === without) continue;
     if (operation.audit?.kind === 'concurrent-coverage') {
       items.push({ id: operation.id, kind: 'audit', held: false, label: accountingCommandLabel(operation), activity: operation.audit.overlaps[0]?.activity || null,
         overlaps: operation.audit.overlaps, span: [operation.audit.overlaps[0]?.tsStart, operation.audit.overlaps[0]?.ts], gaps: [], loggable: false });
@@ -5993,12 +6029,35 @@ function accountingReviewItems() {
     // Only a timer press observed time; a scheduled block's slot or an observation is a plan, not time to log.
     const observedTime = ['start', 'stop', 'resume', 'takeover'].includes(globalThis.TimerCommand?.kind(operation)) || accountingFocusCommand(operation);
     const gaps = observedTime && !inStop(operation, span) ? accountingGapsNow(span, accountingCoverFor(cover, operation)) : [];
+    if (operation.input.name === 'ping' && classification.reason !== 'held-clock-ping') continue; // it had no time of its own: nothing to tell
     if (!gaps.length && !(operation.at >= recent)) continue; // an informational notice ages out; loggable time never does
     items.push({ id: operation.id, kind: 'notice', held: false, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       at: operation.at, observedMs: Number.isFinite(evidence.provisionalObservedAt) ? evidence.provisionalObservedAt - operation.at : null,
       reason: classification.reason, span, gaps, loggable: gaps.length > 0, serverTimer: classification.serverTimer || null });
   }
+  if (!pings.length) return items;
+  // TASK-128: a check-in is a line of its own only for minutes that no other change of this device has: none that is listed, and none that still waits.
+  records = accountingRecords(me.owner);
+  const taken = items.flatMap(item => item.gaps);
+  for (const item of records) if (!accountingHeld(item) && !['local-applied', 'fenced-reconciled', 'coalesced'].includes(item.phase)) {
+    const began = accountingBegan(item), entry = item.input.observation?.facts?.entry;
+    if (began) taken.push([began.from, began.limit || Infinity]);
+    for (const row of [...(item.input.records || []).filter(record => record.store === 'entries').map(record => record.after), entry]) if (row && !row.deleted) taken.push([row.tsStart, row.ts]);
+  }
+  for (const operation of pings.sort((a, b) => b.at - a.at)) {
+    const { activity, span } = accountingPingTime(operation, records);
+    const gaps = accountingGapsNow(span, accountingCoverFor(cover, operation, activity)).flatMap(gap => accountingGapWithout(gap, taken));
+    if (!gaps.length) continue;
+    taken.push(...gaps);
+    items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity, span, gaps, loggable: true, checkIn: true,
+      why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+  }
   return items;
+}
+/** Before the item `id` is put away: the check-ins that are not listed only because it has their minutes go with it, or they would offer them again. */
+async function archivePingsWith(id) {
+  const shown = new Set(accountingReviewItems().map(item => item.id));
+  for (const item of accountingReviewItems(id)) if (item.checkIn && !shown.has(item.id)) await accountingCoordinator()?.resolveHeld(item.id, 'archived-by-user');
 }
 // TASK-073: the block of a scheduled-log command settled by "Keep server version" after its permanent fence, when the
 // server this device last heard holds no record of that occurrence (not even a deleted one): its write never arrived and
@@ -6043,6 +6102,7 @@ function renderAccountingReview() {
       + (item.lastSeen ? `It was last seen running at ${_accountingReviewClock(item.span[1])}. ` : '')
       + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : item.loggable && item.byItself ? 'Log it only if you did work then. ' : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
     else if (item.pauseOnly && !item.loggable) text.textContent = 'The end of a Focus pause was not needed: that Focus had already changed on another device. No work time is missing, so you can archive this line.';
+    else if (item.checkIn) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} was still running here at its check-in: ${item.why}. It is not logged yet.${open}`;
     else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
@@ -6062,8 +6122,8 @@ function renderAccountingReview() {
     }
     row.append(text);
     if (item.loggable) row.append(accountingReviewButton('Log this time', 'Confirm log', () => logAccountingKept(item), `log:${item.id}`));
-    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', () => resolveAccountingHeld(item.id, 'archived-by-user'), `archive:${item.id}`));
-    else if (item.loggable) row.append(accountingReviewButton("Don't log", "Confirm don't log", () => dismissAccountingNotice(item.id), `skip:${item.id}`));
+    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', async () => { await archivePingsWith(item.id); return resolveAccountingHeld(item.id, 'archived-by-user'); }, `archive:${item.id}`));
+    else if (item.loggable) row.append(accountingReviewButton("Don't log", "Confirm don't log", async () => { await archivePingsWith(item.id); dismissAccountingNotice(item.id); }, `skip:${item.id}`));
     else row.append(accountingReviewButton('Dismiss', null, () => dismissAccountingNotice(item.id), `dismiss:${item.id}`));
     el.append(row);
   }
