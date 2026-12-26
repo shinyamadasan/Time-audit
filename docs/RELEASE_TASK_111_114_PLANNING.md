@@ -15,7 +15,7 @@ Status: built, waiting for review and your approval. Not live. Your logged time 
 1. Close all ChronaSense tabs and open the app again with internet, on every device.
 2. Look under Unfinished. A task that was lost this way is there. Choose a day for it again.
 3. Look at the planning deadline in Settings. If the time is not the one you want, save it once more.
-4. If Claude or your partner's page cannot read your plans now: find a task that you moved from Unfinished and then moved again, and **move it to another day once**. Renaming it or marking it done is not enough. Do the same for other tasks like it. You can move it back afterwards.
+4. If Claude or your partner's page cannot read your plans now: find a task that you moved from Unfinished and then moved again, or that you took along with "Carry to tomorrow" and then moved, and **move it to another day once**. Renaming it or marking it done is not enough. Do the same for other tasks like it. You can move it back afterwards.
 
 ## What is not repaired by itself
 - Plans that were already stored wrongly stay as they are until you move that task to another day yourself, on an updated device that has loaded your plans.

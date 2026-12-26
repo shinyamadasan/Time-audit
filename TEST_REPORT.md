@@ -7144,3 +7144,13 @@ npm test chain: 3,263 tests, 3,262 passed, 0 failed, 1 skipped. Lint 0 errors, w
 browser, local: planning, plan, My Day, week, carrying, calendar, partner, today, task completion and review specs: 643 of 652 passed; the 9 failures are on the unchanged known-failures list. daily-use and settings-sync only hosted this time. household-my-day (Meal Prep emulators): 21 of 21.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree; two devices without calendar plans (the test stand-in does not sync those).
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r4/
+
+## TASK-129, last round (a move wins over a rename on two updated devices) · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: 432 combinations (highest number 1 to 6; rename, tick, removal; moved in the form or under Unfinished; three days, also days that still hold an old copy; either device; either sync order): on 7d81a52 the move was lost in 144, all with number 3 or 5 (red-before-fix.txt).
+after the fix: 0 of 432 lost, both devices agree, and the server's real reader takes every result and finds the task in the chosen day (green.txt, full-race.test.js.txt). The test in the repository keeps all 36 kinds in both sync orders, because the full one takes most of a minute; it fails with the old sign.
+finished days, random, next to the real live code (finished.mjs, 3 new seeds): 1,051 changes, 453 with a correction: the correction changed a finished day 0 times; 0 differences where live has the task in the same day.
+npm test chain: 3,264 tests, 3,263 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: plan, planning, unfinished, tomorrow, calendar and personal-day specs: 318 of 326 passed; the 8 failures are on the unchanged known-failures list. All others only hosted this time.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r5/

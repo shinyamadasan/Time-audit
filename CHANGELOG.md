@@ -8489,4 +8489,7 @@ round 4, after the review 5d84b0b of TASK-129, commits 27a2656 and 5db992b:
     when the task came from a later day and was chosen for that day again.
   must-fix 2 and should-fix 4 and 5: the owner page says only "move it to another day" and "open the app again after you correct a clock"; decision 86 has limits 9, 11, 12 and 13.
   should-fix 3 and 6: tests for the other tasks of a corrected day, a copy from "carry to tomorrow", older personal days, a device that slept and the order of choices that disagree. Tests only in existing files; count unchanged (1,633 wider). Token unchanged (never shipped).
+round 5, after the approval of 7d81a52 (review 7e99936b), commit f9aaf2b:
+  plan-authority.js, one line in `movesToRepair()`: on two updated devices without a connection, a move of a task stored wrongly before wins over a rename, a tick or a removal also when the highest number was 3 or 5. Test first; count unchanged. Token unchanged (never shipped).
+  The owner page (step 4) also names tasks taken along with "Carry to tomorrow"; decision 86: limits 12 and 13 corrected, limit 14 added.
 token: `20261226-planning` for the whole governed group (the repo's rule: one token), `20261225-morning-privacy` retired. index.html has token changes only. Rules, functions, stored fields, entries, timer, sw.js, storage.js and extension unchanged. Count: 905 mandatory, 1,630 wider (1,625 + 5).

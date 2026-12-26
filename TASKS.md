@@ -6374,18 +6374,19 @@ constraints: vanilla JS, no build step, no library. Only app files are stored, n
   Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
 
 ### TASK-129 - A carried task whose day is changed in the plan form never makes the server refuse the whole account
-status: review
+status: approved
 owner: Claude (implementer, branch task-111-114-planning); independent review by the other Claude account
 source: bug found in the TASK-111 review, 914555c8, on live too, 2026-12-26 (bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (ChatGPT can then read no plan of that account)
 depends-on: TASK-111 (same code)
 context: carry a task from Unfinished, then change its day in the plan's own form: functions/src/plan-read.js:98 answers CONFLICT for the whole account. Evidence D:/ChronaSenseQualificationEvidence/20261226-task111-review/.
   Built 2026-12-26 (Claude): cause, fix, what happens to plans already stored wrongly and a proposal for the server are in DECISIONS.md section 86; plain words in docs/RELEASE_TASK_111_114_PLANNING.md.
-  Review round 1 (5d84b0b): changes required (two must-fix); answered the same day, see CHANGELOG.md. For the owner to decide: limit 13 of decision 86.
+  Review round 1 (5d84b0b): changes required (two must-fix); answered the same day, see CHANGELOG.md.
+  Review round 2 (7e99936b): approved at 7d81a52; limit 13 of decision 86 ships as it is. Its four should-fixes are closed after that, see CHANGELOG.md round 5: plan-authority.js, one line, needs a short recheck with race.mjs.
 acceptance:
   - [x] Failing test first with the real function code. After the change the server reads the plan, and the task is in the chosen day once, on both devices.
   - [x] It is written down what happens to accounts already in this state, and how they get free.
-  - [ ] npm test, pins, CI 16/16. (npm test and pins: TEST_REPORT.md. CI runs on the head that holds this entry; its result is in the evidence folder, r4/CI.txt.)
+  - [ ] npm test, pins, CI 16/16. (npm test and pins: TEST_REPORT.md. CI runs on the head that holds this entry; its result is in the evidence folder, r5/CI.txt.)
 constraints: fix on the app side. If a function change is needed, stop and report: a Functions deploy needs its own owner approval. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->
