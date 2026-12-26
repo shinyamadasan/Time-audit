@@ -397,6 +397,7 @@ test('TASK-114: the save times of choices that disagree are known too: a clock t
   const { revision } = save(device, '07:00', '2026-12-13', '05:00');
   assert.ok(revision.effectiveFromInstant >= at('2026-12-18', '05:00'));
   assert.deepEqual(['2026-12-13', '2026-12-17'].map(date => cutoff(device, date)), ['08:00', '08:00']);
+  assert.ok(parseInt(revision.id.split('-s').pop(), 36) > at('2026-12-18', '05:00'), 'and it counts as the later one');
 });
 
 test('TASK-114: Settings saves with the server\'s time when it is known, so a wrong clock on one device does not hold up the others', async () => {

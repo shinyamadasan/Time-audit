@@ -22,6 +22,7 @@ import { createCalendarPlanRepository } from './calendar-plan-repository.js';
 import { createCalendarPlanSyncBridge } from './calendar-plan-sync.js';
 import { createCalendarPlanLiveWiring } from './calendar-plan-live.js';
 import { fakeDatabase, memoryStorage } from './calendar-plan-test-support.js';
+import { computePlanningNumbers } from './planning-numbers.js';
 
 const MANILA = 'Asia/Manila';
 const LA = 'America/Los_Angeles';
@@ -1080,12 +1081,12 @@ test('TASK-129: the id, the content, the original day and what the other copies 
 });
 
 /** What the version before this change stored when the day was changed in the form. */
-function formAsBefore(app, name, day) {
-  const from = heldBy(app)[0], source = dayOf(app, from), current = app.authority.items(source).find(entry => entry.id === CARRY_ID);
+function formAsBefore(app, name, day, id = CARRY_ID) {
+  const from = heldBy(app, id)[0], source = dayOf(app, from), current = app.authority.items(source).find(entry => entry.id === id);
   const next = by(name)({ ...current });
-  const relocationRevision = { schemaVersion: 1, sequence: current.relocationRevision.sequence + 1, fromDayId: source.id, toDayId: `cal1:${day}`, updatedBy: name, updatedAt: next.updatedAt };
+  const relocationRevision = { schemaVersion: 1, sequence: (current.relocationRevision?.sequence || 0) + 1, fromDayId: source.id, toDayId: `cal1:${day}`, updatedBy: name, updatedAt: next.updatedAt };
   const { movedToDayId, ...live } = { ...next, relocationRevision };
-  const put = (target, value) => app.calendar.writePlanItems(target.dateKey, [...app.authority.rawItems(target).filter(entry => entry.id !== CARRY_ID), value]);
+  const put = (target, value) => app.calendar.writePlanItems(target.dateKey, [...app.authority.rawItems(target).filter(entry => entry.id !== id), value]);
   put(dayOf(app, day), live); put(source, { ...current, deleted: true, movedToDayId: `cal1:${day}`, relocationRevision, updatedAt: next.updatedAt, updatedBy: name });
   app.authority.invalidate();
 }
@@ -1144,6 +1145,110 @@ test('TASK-129: a finished day whose plan was confirmed keeps its place in the s
   assert.equal(before.streak.current, 1);
   form(a, 'a', WED, { task: 'other' });
   assert.deepEqual(a.authority.planningNumbers(), before);
+});
+
+/** What each finished day counts for, one by one: made / missed / unknown, and its counts. */
+function finishedDays(records, today, legacyOnly) {
+  const day = (id, store, dateKey) => ({ id, store, dateKey, timezone: MANILA, record: records[id] || null });
+  return Object.fromEntries([SOURCE_DAY, ...FORM_DAYS].filter(date => date < today).map(date => {
+    const own = legacyOnly || date === SOURCE_DAY ? day(date, 'legacy', date) : day(`cal1:${date}`, 'calendar', date), nowMs = at(today, '13:00');
+    const { streak } = computePlanningNumbers({ nowMs, days: [own, day('none', 'calendar', '2026-12-01')], records, revisions: [] });
+    const counts = computePlanningNumbers({ nowMs, days: [own], records, revisions: [] }).days7;
+    return [date, `${streak.best === 1 ? 'made' : streak.bestAtLeast ? 'unknown' : 'missed'} ${JSON.stringify(counts)}`];
+  }));
+}
+
+test('TASK-129: no finished day counts differently because a stored move was corrected, with and without calendar plans', () => {
+  const EVE = [SUN, '21:00'], LATE = [SUN, '21:30'], MORNING = [MON, '09:00'], AFTERNOON = [MON, '13:00'], TUESDAY = [TUE, '09:00'], THU = '2026-10-01';
+  const histories = { // the day chosen under Unfinished, then every change of day in the old form: [day, when it was done]
+    'came by a third day, after the cutoff': [[WED, EVE], [TUE, EVE], [MON, AFTERNOON]], 'came by a third day, in time': [[WED, EVE], [TUE, EVE], [MON, LATE]],
+    'came from the next day, after the cutoff': [[TUE, EVE], [MON, AFTERNOON]], 'came from the next day, in time': [[TUE, EVE], [MON, LATE]],
+    'there and back': [[MON, EVE], [TUE, MORNING], [MON, AFTERNOON]], 'there and back in time': [[MON, EVE], [TUE, LATE], [MON, MORNING]],
+    'left in time': [[MON, EVE], [WED, MORNING]], 'left after the cutoff': [[MON, EVE], [WED, AFTERNOON]],
+    'came from a later day, after the cutoff': [[WED, EVE], [MON, AFTERNOON]], 'came from a later day, in time': [[WED, EVE], [MON, LATE]],
+    'came and left': [[WED, EVE], [MON, LATE], [WED, AFTERNOON]], 'came late and left': [[WED, EVE], [MON, AFTERNOON], [WED, TUESDAY]],
+  };
+  let corrected = 0;
+  for (const legacyOnly of [false, true]) for (const [name, hops] of Object.entries(histories)) for (const other of [null, 'removed in time', 'kept'])
+    for (const removed of [true, false]) for (const change of ['choose again', 'choose today', 'rename', 'finish', 'change the day', 'remove']) {
+      const app = makeApp({ nowMs: at(SUN, '11:00'), boundary: null, legacySeed: { [SOURCE_DAY]: { items: [item('source')], updatedAt: 1 } } });
+      if (!legacyOnly) app.authority.activateCalendar();
+      const { authority } = app, id = legacyOnly ? `carry:${SOURCE_DAY}:source` : CARRY_ID, dayId = day => (legacyOnly ? day : `cal1:${day}`), target = day => authority.targetById(dayId(day));
+      const clock = (day, hhmm) => { app.setNow(at(day, hhmm)); authority.invalidate(); };
+      const stamp = value => ({ ...value, updatedAt: app.clock.now, updatedBy: 'a' }), put = (day, items) => { if (legacyOnly) app.legacy.saveItems(day, items); else app.calendar.writePlanItems(day, items); authority.invalidate(); };
+      const records = () => structuredClone({ ...app.legacy.plans, ...app.calendarRepository.listAllRaw() });
+      const where = () => [...FORM_DAYS, THU].find(day => authority.items(target(day)).some(entry => entry.id === id));
+      const choose = day => authority.rescheduleStaleItem({ sourceTarget: authority.targetById(SOURCE_DAY), itemId: 'source', destination: target(day), stamp });
+      if (other) { clock(SUN, '20:00'); authority.addItem({ destination: target(MON), item: stamp(item('x')) }); }
+      if (other === 'removed in time') { clock(SUN, '20:30'); put(MON, authority.rawItems(target(MON)).map(entry => stamp({ ...entry, deleted: true }))); }
+      const [[first, firstAt], ...rest] = hops;
+      clock(...firstAt); choose(first);
+      for (const [day, when] of rest) { // stored as the version before this change did
+        clock(...when);
+        const from = where(), current = authority.items(target(from)).find(entry => entry.id === id);
+        const relocationRevision = { schemaVersion: 1, sequence: current.relocationRevision.sequence + 1, fromDayId: dayId(from), toDayId: dayId(day), updatedBy: 'a', updatedAt: app.clock.now };
+        put(day, [...authority.rawItems(target(day)).filter(entry => entry.id !== id), stamp({ ...current, relocationRevision })]);
+        put(from, authority.rawItems(target(from)).map(entry => (entry.id === id ? stamp({ ...entry, deleted: true, movedToDayId: dayId(day), relocationRevision }) : entry)));
+      }
+      if (removed) { clock(where() === MON ? MON : TUE, '14:00'); const day = where(); put(day, authority.rawItems(target(day)).map(entry => (entry.id === id ? stamp({ ...entry, deleted: true }) : entry))); }
+      clock(WED, '13:00');
+      const day = where(), live = day && day >= WED;
+      if (!change.startsWith('choose') && !live) continue;
+      const before = records(), others = () => JSON.stringify(Object.entries(records()).map(([key, record]) => [key, record.items.filter(entry => entry.id !== id)]).filter(([, items]) => items.length));
+      const kept = others();
+      if (change.startsWith('choose')) choose(change === 'choose today' ? WED : THU);
+      else if (change === 'remove') authority.saveItems(target(day), authority.rawItems(target(day)).map(entry => (entry.id === id ? stamp({ ...entry, deleted: true }) : entry)));
+      else authority.updateItem({ sourceTarget: target(day), itemId: id, destination: target(change === 'change the day' ? THU : day), changes: change === 'rename' ? { task: 'other' } : change === 'finish' ? { done: true, doneAt: app.clock.now } : {}, stamp });
+      const after = records(), uncorrected = { ...after };
+      for (const finished of [SUN, MON, TUE].map(dayId)) if (before[finished]) uncorrected[finished] = before[finished];
+      if (JSON.stringify(uncorrected) !== JSON.stringify(after)) corrected++;
+      const what = `${name}, ${legacyOnly ? 'no calendar plans' : 'calendar plans'}, other task: ${other}, removed: ${removed}, then ${change}`;
+      const [now, asItWas] = [finishedDays(after, WED, legacyOnly), finishedDays(uncorrected, WED, legacyOnly)];
+      if (change === 'remove') delete now[SOURCE_DAY], delete asItWas[SOURCE_DAY]; // the original counts there again, as for a task that was stored right (decision 76)
+      assert.deepEqual(now, asItWas, what);
+      assert.equal(others(), kept, `${what}: the other tasks of every day stay, in order`);
+    }
+  assert.ok(corrected > 100, `${corrected} corrections`);
+});
+
+test('TASK-129: other tasks in a corrected day stay, in order', () => {
+  const { a } = movers();
+  for (const id of ['before-1', 'before-2']) a.authority.addItem({ destination: dayOf(a, MON), item: by('a')(item(id, '', { kind: 'task' })) });
+  move(a, 'a', MON);
+  a.authority.addItem({ destination: dayOf(a, MON), item: by('a')(item('behind', '', { kind: 'task' })) });
+  formAsBefore(a, 'a', TUE);
+  const others = () => a.authority.rawItems(dayOf(a, MON)).filter(entry => entry.id !== CARRY_ID), kept = others();
+  form(a, 'a', TUE, { task: 'other' });
+  assert.equal(a.authority.rawItems(dayOf(a, MON)).find(entry => entry.id === CARRY_ID).movedToDayId, undefined, 'corrected');
+  assert.equal(kept.length, 3);
+  assert.deepEqual(others(), kept);
+});
+
+test('TASK-129: a copy from "carry to tomorrow" that the version before this change moved on is stored right with the next own change', async () => {
+  const id = `ocarry1|${SUN_ID}|p1`, { a, z } = movers();
+  a.authority.addItem({ destination: dayOf(a, SUN), item: by('a')(item('p1')) });
+  a.authority.addItem({ destination: dayOf(a, MON), item: by('a')({ ...item(id), carriedFromId: 'p1' }) });
+  formAsBefore(a, 'a', TUE, id); await sync(a, z);
+  await assert.rejects(serverReads(a), /incompatible data/);
+  form(z, 'z', TUE, { task: 'other' }, id); await sync(a, z);
+  assert.deepEqual(await serverHas(a, id), [TUE]);
+  for (const app of [a, z]) assert.deepEqual(heldBy(app, id), [TUE]);
+});
+
+test('TASK-129: moved twice from Unfinished by the version before this change: only a move to another day ends it, not a rename or a tick', async () => {
+  const changes = { rename: [app => form(app, 'a', TUE, { task: 'other' }), null], finish: [app => form(app, 'a', TUE, { done: true, doneAt: 5 }), null], 'another day': [app => form(app, 'a', WED), WED] };
+  for (const [name, [change, day]] of Object.entries(changes)) {
+    const { a } = movers();
+    move(a, 'a', MON);
+    const [copy] = a.authority.items(dayOf(a, MON)); // both copies get number 1
+    a.calendar.writePlanItems(MON, [by('a')({ ...copy, deleted: true })]);
+    a.calendar.writePlanItems(TUE, [by('a')({ ...copy, relocationRevision: { ...copy.relocationRevision, toDayId: `cal1:${TUE}` } })]);
+    a.authority.invalidate();
+    assert.deepEqual(heldBy(a), [TUE]);
+    await assert.rejects(serverReads(a), /incompatible data/);
+    change(a);
+    if (day) assert.deepEqual(await serverHas(a), [day]); else await assert.rejects(serverReads(a), /incompatible data/, name);
+  }
 });
 
 test('TASK-129: a repair that cannot be stored does not undo the change it comes with', async () => {

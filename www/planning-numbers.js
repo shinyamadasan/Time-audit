@@ -128,6 +128,11 @@ function ownPlannedTime(item, dayId, nowMs, movedDays) {
   return handMadeItemTime(item.id, nowMs);
 }
 
+/** The same, for one stored copy: what a correction of its move must leave as it is (plan-authority.js, TASK-129). */
+export function plannedTimeInDay(item, dayId, records, nowMs) {
+  return ownPlannedTime(item, dayId, nowMs, daysOfMovedItems(records, canonicalPlanItemRelocations(records)));
+}
+
 /**
  * Judges one plan day. `made`: true / false / null (cannot be known). `planned`, `done`, `late`, `added` are counts;
  * `unknown` means some task's planning time cannot be known, so the day is left out of the percentage.

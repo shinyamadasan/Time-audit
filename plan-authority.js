@@ -89,7 +89,7 @@ import {
   planItemIsActiveInDay,
 } from './plan-item-relocation.js';
 import { ACTION_PLAN_ITEM_MOVE_REFUSED, BRAIN_DUMP_MOVE_REFUSED, fencedMoveRefusal, fencedPresence, isActionPlanItem, isFencedItem, originOf, physicalTargetKey } from './plan-item-origin.js';
-import { computePlanningNumbers, planningDateOf } from './planning-numbers.js';
+import { computePlanningNumbers, plannedTimeInDay, planningDateOf } from './planning-numbers.js';
 import {
   calendarAuthorityForDate,
   calendarItemInstants,
@@ -698,7 +698,8 @@ export function createPlanAuthority(deps = {}) {
 
   /** TASK-129. Before it, a change of day in the plan's own form stored copies of a carried task that the server refuses, and with
    *  them every plan of the account. Nothing is rewritten by itself; when the person changes such a task, all its copies are stored
-   *  the right way with it. Only the move is corrected: id, content, times and the day it is in stay.
+   *  the right way with it. Only the move is corrected: id, content, times and the day it is in stay. A finished day counts as before:
+   *  the planning numbers read "when did it come to this day" from the move, so a corrected move says the same time, or none.
    *  The corrected numbers are higher than every known one, so the other devices take them too. Null: nothing to correct. */
   function movesToRepair(target, nextItems) {
     const before = rawItems(target);
@@ -722,17 +723,19 @@ export function createPlanAuthority(deps = {}) {
       const itself = moveIsRefused(item, target.id, records);
       if (!itself && !wrong.length) continue;
       const highest = Math.max(...[item, ...copies.map(({ copy }) => copy)].map(copy => normalizePlanItemRelocation(copy)?.sequence || 0));
+      // Odd: an even number can mean "started here, went away and came back" (cameBack in planning-numbers.js).
+      const number = highest + 1 + (highest % 2);
       const corrected = (copy, dayId, sequence) => {
-        const from = originDayOf(copy, records);
+        const from = originDayOf(copy, records), plannedAt = plannedTimeInDay(copy, dayId, records, now());
         const { movedToDayId: _moved, ...next } = copy;
         if (from === dayId) { delete next.carriedFromId; delete next.carriedFromDayId; } // back in its original day
         next.relocationRevision = { ...copy.relocationRevision, sequence, fromDayId: from === dayId ? copy.relocationRevision.fromDayId : from, toDayId: dayId };
-        // A deleted copy never had a time of its own in that day; do not give a finished day one now (planning-numbers.js).
-        if (copy !== item && copy.deleted) delete next.relocationRevision.updatedAt;
+        if (plannedAt === null) delete next.relocationRevision.updatedAt; else next.relocationRevision.updatedAt = plannedAt;
         return next;
       };
-      const fixed = itself ? corrected(item, target.id, highest + 2) : { ...item, relocationRevision: { ...item.relocationRevision, sequence: highest + 2 } };
-      const fixedOthers = wrong.map(({ day, copy }) => ({ day, copy: corrected(copy, day.id, highest + 1) }));
+      const own = item.relocationRevision; // where it is right already, its number only rises: even stays even, odd stays odd
+      const fixed = itself ? corrected(item, target.id, number + 2) : { ...item, relocationRevision: { ...own, sequence: number + 2 - (own.sequence % 2 ? 0 : 1) } };
+      const fixedOthers = wrong.map(({ day, copy }) => ({ day, copy: corrected(copy, day.id, number) }));
       if ([fixed, ...fixedOthers.map(({ copy }) => copy)].some(copy => !normalizePlanItemRelocation(copy))) continue; // the original day is not known here
       items = items.map(candidate => (candidate.id === item.id ? fixed : candidate));
       for (const { day, copy } of fixedOthers) {

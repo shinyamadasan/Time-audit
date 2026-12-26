@@ -145,6 +145,8 @@ test('serverTimeNow: known only after this connection said it, and right when th
   assert.equal(bridge.serverTimeNow(), 5_061_000);
   say(1000 + 10 * 86_400_000); // a new connection
   assert.equal(bridge.serverTimeNow(), 5_061_000);
+  clock.wall += 8 * 3_600_000; // the device slept: its steady clock stood still
+  assert.equal(bridge.serverTimeNow(), 5_061_000 + 8 * 3_600_000);
 });
 
 // ── off-day push/pull ────────────────────────────────────────────────────
