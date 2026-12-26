@@ -7303,13 +7303,31 @@ untested: a real phone, the Android app, Safari, Firefox, a screen reader, real 
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/
 
 ## TASK-128 round 3 · 2026-12-26 (tested by Claude, the builder)
-app code last changed in 632d44c9; later commits change pins and records only. Emulator and made-up data only.
-failing first, on 45ae9510: 17 new cases for what began by itself, 13 red, 4 already right (opened with internet, asleep, question unanswered twice) (r3red.log). Two of the 13, the automatic start on a phone, were red for a mistake in the test; corrected, and red again on the old code for the right reason (r3mm128.log). R2-3 and R2-5 red on the old code too (r3red3.log, r3red2.log), and the name of a kept check-in (r3pm128.log).
+app code last changed in 8d228f84; later commits change pins and records only. Emulator and made-up data only.
+
+A. R2-1, automatic steps (final rule in 632d44c9, not changed after it)
+cause: work after a break that ran out by itself was treated like a press. fix: one condition, `byItself` in `startStands` (DECISIONS #85).
+failing first, on 45ae9510: 17 new cases, 13 red, 4 already right (opened with internet, asleep, question unanswered twice) (r3red.log). Two of the 13, the automatic start on a phone, were red for a mistake in the test; corrected, and red again on the old code for the right reason (r3mm128.log). R2-3 and R2-5 red on the old code too (r3red3.log, r3red2.log), and the name of a kept check-in (r3pm128.log).
 with the fix: 17 of 17 (r3a.log, r3mb128.log), R2-3, R2-4, R2-5 4 of 4 (r3b.log), the check-in name (r3pb128.log).
 the way back, with what began by itself, there and forward again: 4 of 4 (r3w1.log, r3w2.log). The way-back build is unchanged.
-the reviewer's directed cases on the final app code: 8 of 8; on the untouched laptop nothing runs, and the free time is offered (dir.log).
-npm test: 3,274 tests, 3,273 passed, 0 failed, 1 skipped (as before; npm-r3b.log). Lint 0 errors, www identical.
-random histories, now with a rule for a person who was NOT there (a device nobody touched may not run anything after the stop). On the old code the rule finds R2-1 by itself (seed 3001, invold.log).
-@@SEEDS@@
+the reviewer's directed cases: 8 of 8; on the untouched laptop nothing runs, and the free time is offered (dir.log, on 632d44c9).
+
+B. the waiting check-in: a line "Ping · time not known", or the same minutes offered twice (found by TASK-121's builder, 14 of 56 red under load on 45ae9510)
+cause: a check-in comes due as the device gets its connection back, while an older change is not settled yet. It is put aside behind that change (a line without a time), or, when that change was put aside a moment before, for itself, with all time since the start of the session (a second offer without a name). fix: DECISIONS #85, point 11.
+forced: 50 new tests. A check-in that waits before the press, after it, when the phone is back, all three, and made right after the change was put aside; over a check-in answered, a switch, an Away, a break, a Stop, a Stop and the next session (alone, and while the PC worked), and nothing but the check-in; archived; and the rule itself. On 45ae9510 13 of the first 15 of them red (pingred2.log, stopped there).
+the first version of the fix followed only what the check-in waited behind. The forced order "right after the change was put aside" was red with it (minutes after a Stop and in a break were offered), so it goes by the last press here before it (ping2.log, ping3.log).
+"Log this time" on both lines, pressed one after the other (olddouble.log, oldlive.log): no minute twice on the server, on live 6ae42cb2, 27ab5f1e, 45ae9510 and now. But live, 27ab5f1e and 45ae9510 all show the double offer, for a check-in and for a Stop; and behind a Stop at 20 they log 20 to 55 as "Work block", when nobody worked. Now only 17 to 20 is offered.
+the reported test, all four ways, repeated under load (3 workers) on the final code: 64 of 64 (rep64.log).
+both two-device files complete, under load, on the final code: 204 of 211 (full5.log). The seven were the new "silent" cases, wrong in the test: they counted exactly three check-ins, but on such a network the app thinks it is on line and makes a fourth itself; and one forced a check-in into the 3 seconds in which a Stop waits for an answer, which the app cannot do (its check-in keeps one key until it is answered). Corrected: 16 of 16, all eight silent cases twice (ping7.log). The whole file was not repeated 60 times (that would be about 17 hours); the reported test was.
+changed test: tests/accounting-stale-command.spec.js, "MF6 ... with a ping held ahead of the Stop", described the double offer as expected.
+
+both
+npm test on the final app code: 3,274 tests, 3,273 passed, 0 failed, 1 skipped (as before; npm-r3c.log). Lint 0 errors, www identical.
+random histories, with a rule for a person who was NOT there (a device nobody touched may not run anything after the stop). On the old code the rule finds R2-1 by itself (seed 3001, invold.log). On 632d44c9, without check-ins: 130 of 130 (inv4.log).
+On the final app code, with check-ins that wait, seeds 3000 to 3129: 127 of 130 (inv5.log); in 78 seeds the app made such check-ins (173), in 52 some were kept for review. On 45ae9510 the same script is red in 3 of the first 5 seeds (invold6.log). No minute lost, none doubled on the server or in the list, none invented. The three, each looked into, are faults of the script:
+  3026 and 3087: it forced a check-in during Focus, where the app makes none, and that kept Exit from being taken. Without it both pass (g3026.log, g2.log).
+  3041: it counted work on after a Stop pressed at 35, because it read the screen before the Stop was shown. The app is right; passes when repeated (g2.log).
+hosted run 51971849376 on bc9d6a75, before part B: one failure outside the recorded baseline, focus-my-day-controls.spec.js "My Day, real Tab presses with smooth scrolling" (13 px). This is TASK-126 item 1 on base-20261225: after Tab the browser's smooth scroll undoes the app's move; also seen on 6ae42cb and in run 51934902922. Not from this task (12 of 12 here on the old and the new code, sm-old.log, sm-new.log). Test and known-failures list unchanged.
+hosted run on the final head: in the report to the reviewer; a record in this file would make a new head.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. SMOKETEST.md 12f not walked by hand.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/

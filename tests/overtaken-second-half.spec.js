@@ -321,10 +321,10 @@ for (const how of ['offline', 'silent']) for (const [what, [off, pc, gaps, on = 
     const d = await device(context, `pi_${how}_${Object.keys(PING).indexOf(what)}_${Object.keys(ORDERS).indexOf(order)}`), { page } = d;
     await act(page, work); await sent(page); await to(page, 10); await cut(d, how); let refused = false, last = 0;
     for (const [minute, press] of [...off, ...ats.map(at => [at, null])].sort((a, b) => a[0] - b[0])) {
-      await to(page, minute); if (press) { await act(page, press); refused ||= REFUSED.test(await page.evaluate(() => document.getElementById('toast')?.innerText || '')); } else { const had = await pings(page); await checkIn(page); if (await pings(page) > had) last = minute; }
+      await to(page, minute); if (press) { await act(page, press); if (press === stopHere) await expect.poll(() => running(page), { timeout: 10_000 }).toBe(false); /* it waits 3 s for the answer to a check-in */ refused ||= REFUSED.test(await page.evaluate(() => document.getElementById('toast')?.innerText || '')); } else { const had = await pings(page); await checkIn(page); if (await pings(page) > had) last = minute; }
     }
     // Behind a Stop, an Away or a break nothing runs that could come due: then the app makes no check-in.
-    const waited = await pings(page); if (ats.includes(19) || !off.length || /check-in|switch/.test(what) && ats.length) expect(waited).toBeGreaterThan(0); if (refused) expect(waited).toBe(ats.length);
+    const waited = await pings(page); if (ats.includes(19) || !off.length || /check-in|switch/.test(what) && ats.length) expect(waited).toBeGreaterThan(0); if (refused) expect(waited).toBeGreaterThanOrEqual(ats.length); // silent: the app thinks it is on line and may make one more itself
     await peer(browser, d, pc); await to(page, 55); if (!ats.length) await checkInAfterTheHold(page); await back(d, { reloads: false }); await sent(page);
     if (!ats.length && /check-in|switch/.test(what)) expect(await page.evaluate(() => window.__pinged)).toEqual([true, false]);
     const want = refused || !off.length ? [['Work', 17, last]] : gaps;
