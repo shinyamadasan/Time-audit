@@ -5415,3 +5415,58 @@ A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, 
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261226-task128-review/ (logs, my test files in harness/, git-rehearsal.txt).
 Gate when fixed: `approved`, held for the owner (timer state and accounting). The recheck can be short: 128-1 in both forms, the random histories, the way back. Nothing was merged, pushed or deployed; the app code was not changed.
+
+## TASK-128 round 2, and TASK-120 + 127 + 128 as one release: final check — CHANGES REQUIRED (2026-12-26, head 45ae951, live next e83c715)
+
+**TASK-128: CHANGES REQUIRED (one must-fix, one condition in one line). Combined release: CHANGES REQUIRED, for the same point only. Way back (way-back-task-128 at 08abd2d7): APPROVED, no new build needed; two sentences are missing on the owner page (R2-2).**
+
+128-1 is fixed: in no run did work vanish. But the fix goes one step too far: it starts work again that the person had stopped, when nobody pressed anything here.
+
+### Must fix
+**R2-1. A break that runs out by itself on a device nobody touches starts "Work" again, although the person ended that break and stopped "Work" on another device.** timer-command.js:290 (`startStands` is asked for an automatic end as well), with :286.
+- Case (ran): Work from 0, a 10 minute break from 5 on the laptop. The laptop loses the internet. On the other device the person ends the break at 12 and stops at 13. On the laptop the break runs out by itself; nobody presses anything. Internet back at 55.
+  Server: `Work` **running since 16**. My Day shows "Work · Tracking now · 55m" and says nothing about it. Stop at 60 writes **Work 16-60: 44 minutes nobody worked.** Every device of the account gets that running session.
+- Also when the app was closed, is opened at 40 without internet, and the internet comes at 55: Work runs since 40, Stop at 60 writes Work 40-60.
+- Right already: opened with internet, or the internet back within a minute (nothing starts).
+- **Live (e83c715) and 27ab5f1: right in all four cases** (idle, "This Break already ended on another device"). So this is new in this round, and worse than live.
+- It contradicts the release page ("If you do nothing on this device after another device ended the session, the session just ends here too"), DECISIONS #85 limit 6, and the comment at timer-command.js:224 ("A ticker carries no user intent"). The next Focus round that begins by itself is, rightly, only offered.
+- The review of round 1 asked for this ("go on if nobody has any of the time ... ended by hand and by itself"). For "by itself" that was wrong; the builder did what it said.
+- Wanted: work after an *automatic* end does not go on by itself; it is offered from its known start. After a press of "End break" it goes on, as now.
+  Tried on a copy, `op.input.observation?.facts?.automatic !== true &&` in line 290: nothing runs, and "Work 16-55" is offered with "check before you log it". Nothing is lost for a person who did work on. That is an idea that was tried on these four cases only, not a tested fix.
+- Then: the four "over by itself" cases (overtaken-second-half.spec.js:50-52) expect the offer; add the two cases above; one line on the release page and in #85, point 9.
+
+### Should fix
+- **R2-2. The release page is not right for a break on the way back** (ran, back and forward).
+  (a) An end of a break that is still *unsent* when you go back: that build settles it as "already ended", and the work after it (20-45) is **not** offered again after going forward. Live does the same today. The page says "it is offered again as soon as this version is back"; that holds for "Next", for Focus rounds and for "No", not for this.
+  (b) An end of a break that is already *kept for review* is offered there as "Break 30-45", though it was Work. Logged there, it is counted as a break. After going forward it is right again. Say: log these after going forward.
+- **R2-3. "Timer was running" can stay on the screen with two buttons that do nothing.** index.html:7482 (returns when `view.conflict`). Seen 4 of 5 times in the case "both devices end one Focus in the same millisecond": the question covers the page, so "Keep server version" cannot be reached.
+  Opening the app again removes it, then "Keep server version" and "Confirm keep server" work, and "Next" goes on from 25. So nobody is locked in, and the case is close to impossible by hand. Close the question when a conflict comes, or say on the page: open the app again first.
+- **R2-4. Tests for minutes that are offered.** Not noticed: the end of a next Focus round (index.html:5839), the 15 second note (`setInterval(noteAccountingRan)`: every test calls it by hand; I checked that it runs), and in the unit tests "this end of a break did reach the server" (`NOT_LANDED` at timer-command.js:288). The code is right in all three. One line each is enough.
+- R2-5. When Focus rounds do not follow by themselves, the end of the pause is still listed as "Focus · time not known", with only "Archive". No time is missing; the line says nothing useful.
+- R2-6. A second way back is an ordinary commit, so for going forward after it `git revert -m 1` is refused. Without `-m 1` it works, and the files are exact. Add that to the page.
+
+### The eight points
+1. **128-1 is closed, apart from R2-1.** By hand: Work goes on from 20 and arrives as Work 20-60 (ran). Not seen in any history: work lost, doubled, or logged by itself. Covered: end of a break by hand and by itself, Focus rounds, switch, switch in the middle, Away, break, check-in, "No"; offline, full and silent; app closed in between.
+   The answers to the long-timer question (past four hours) were not in my own runs; they are in the hosted run.
+2. **The two statements are true.** *Rest of a break:* not offered (17 to 20 in the example). It is break time, never work; the work after it is always there. The app itself does not say it, only the release page does: enough. *Focus round:* the app says "Deep · 9:30 AM → 9:45 AM is no longer running", why, and that it is not logged yet, with "Log this time". Plain, and no work time is lost.
+3. **Random histories, my own:** 123 fresh seeds with a new oracle and new kinds of steps (breaks and rounds that end by themselves, check-ins, switches, Away and break begun here, app really closed, waiting time, the right *name* for every offered minute). No loss, no doubling, nothing blocked, new time always taken.
+   Five seeds were first reported (2004, 2017, 2044, 2048, 2061). All five were my oracle: it counted a Focus round on after its 25 minutes, or took the screen ("Work") for true after Away was pressed offline. Corrected, all five pass. My histories cannot see R2-1, because they count what the phone shows as worked; the direct cases found it.
+   *84 and 123:* explanation right. The script counts Focus on because the screen is still open after the press. The builder's proof by time is not reliable, though: here 84 passed with 7 seconds and failed with 22, 123 passed with both. The server has Focus 0-31 from the other device, and nothing real is missing. My own histories wait for the screen.
+   *11:* explanation right. Forced with my own case: same millisecond, the phone waits, "Check now" does not help, "Keep server version" does. One second apart, and rounds that end by themselves on both devices, block nothing. **Live blocks in all four cases**, so this is better than live.
+4. **The Stop after a check-in: right, and it was never live.** With a real check-in that came due: here the Stop is taken ("Later" 70-101); on 27ab5f1 it is refused with "Not applied: another device changed this first" and the session runs on. e83c715 does not have this code (it came with TASK-127); there the same story is stuck earlier. A check-in that really is under way is still waited for.
+5. **Changed tests: right readings, none weakened.** Work 20-22 was worked and had been lost. "Concurrent End: switch": the PC's end came a quarter of a second later, the phone's "Reading" has all of the time, so nothing is left to wait for; entries and timer are still checked. Way-back case: that build shows no "Start timer" there, which the test now checks before it uses the call behind Start; live is the same.
+6. **128-2 to 128-6 and MF6 are closed.** Planted faults: unit tests 7 of 11 caught, browser tests of the new file 9 of 16. The two that the builder calls harmless are: without the limit of a round, the app still records the end itself; a second line for "No" would only show the same minutes twice, and logging one empties the other. Mine that were not noticed are the three in R2-4 and backups: in the browser tests the end of a break behind a kept change (it is then offered instead of going on), the conflict display on a full device, one about "No", one about a session that is only changed; in the unit tests the missing proof of another device, the check against other logged time (the offer checks it again) and the same for "No".
+   The two paths without a test are low risk: `inStop` without the history search lists one time twice, but it can be logged only once; the time in the Focus notice is only text.
+7. **Way back: approved.** Own cases with an end of a break (goes on, and kept), Focus rounds and "No", each unsent and kept: nothing blocks, new time is taken, nothing doubles, forward offers it again, except R2-2 (a). The note `ta3-ran-until` is ignored there. Git: with e83c715 first and with plain live 6ae42cb first, the trees are exact at every step, all normal pushes, twice back and forward.
+   After R2-1 is fixed the way back needs no new build; run its break cases once more.
+8. **Owner page:** plain. Not true in R2-1 and R2-2; the rest agrees with what I saw. **Mechanics:** `www/` equal; web pins worked out again and equal (1ec8e45b, way back 30e7efd0); every changed script and style file has the token 20261226-overtaken-start, which is not live; rules, Functions, service worker and known-failures list unchanged; ESLint 0 errors. Hard Rules: the merge, gap, view-date and heartbeat code is not in this round's diff; the device guard of the check-in stands; no build step. #9 (time) is R2-1.
+
+### Tests
+- npm test: 3,273 tests, 3,272 passed, 0 failed, 1 skipped. Hosted 51957791009 (45ae951) and 51941082054 (08abd2d7): 16 of 16 each, commit checked.
+- The PC was fully loaded by other work during all browser runs; nothing failed for that reason.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, SMOKETEST.md by hand, the pin of the Android bundle (the hosted run builds it). The full suites of TASK-120 and 127 were not run again here; they are in the hosted run. The condition in R2-1 was not run against the whole suite.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261226-task128-recheck/ (logs, shots/, harness/, git-rehearsal.txt).
+Gate when fixed: `approved`, held for the owner (timer state and accounting). The next check can be short: R2-1 in its four cases, the break cases of the way back, pins. Nothing was merged, pushed or deployed; the app code was not changed.
