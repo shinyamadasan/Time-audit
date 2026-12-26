@@ -560,3 +560,38 @@ test('TASK-066: 7e86d4a reads an envelope holding an automatically recovered com
   assert.equal(f.envelope().queue.find(op => op.id === heldId).hold.reason, 'clock-behind');
   assert.ok(f.envelope().history.some(op => op.evidence?.classification?.reason === 'unclassified-covered'));
 });
+
+// TASK-128 (DECISIONS #85): what waits behind a press another device overtook, and a Focus another device changed.
+const ordinary128 = (kind, cursor) => startInput({ cursor, ordinary: { v: 1, kind }, records: { timer: { ownerRoom: 'uid_alice', cursor } } });
+test('TASK-128: a Start behind a held press is asked for itself (sent, or held with its own span); a Stop there is held unseen as before', async () => {
+  const f = fixture({ verdict: HELD }), c = f.create();
+  await c.submit(ordinary128('stop', 1), { at: 100 });
+  const first = f.envelope().queue[0]; assert.equal(first.hold.reason, 'session-ended-elsewhere');
+  const own = { ...HELD, reason: 'predecessor-not-applied', span: [200, 300], uncovered: [250, 300] }; f.state.verdict = own;
+  await c.submit(ordinary128('start', 2), { at: 200, dependsOn: first.id }); await c.drain();
+  const start = f.envelope().queue.find(op => op.at === 200);
+  assert.deepEqual([start.hold.reason, start.hold.span, start.hold.uncovered], ['predecessor-not-applied', [200, 300], [250, 300]]);
+  await c.submit(ordinary128('stop', 3), { at: 300, dependsOn: start.id }); await c.drain();
+  assert.equal(f.envelope().queue.find(op => op.at === 300).hold.reason, 'held-predecessor');
+  assert.equal(f.log.sends, 0);
+  // Nothing in its way any more: the Start behind a held press is sent, once, and the held one stays for review.
+  f.state.conflict = false; await c.submit(ordinary128('start', 4), { at: 400, dependsOn: first.id }); await c.drain();
+  assert.equal(f.log.sends, 1); assert.equal(f.raw.timer.cursor, 4);
+  assert.ok(f.envelope().queue.find(op => op.id === first.id).hold);
+});
+test('TASK-128: without classify (the kill switch) a Start behind a held press is still held unseen', async () => {
+  const f = fixture({ verdict: HELD }), c = f.create();
+  await c.submit(ordinary128('stop', 1), { at: 100 }); const first = f.envelope().queue[0];
+  delete f.deps.classify; const off = f.create();
+  await off.submit(ordinary128('start', 2), { at: 200, dependsOn: first.id }); await off.drain();
+  const start = f.envelope().queue.find(op => op.at === 200);
+  assert.equal(start.hold?.reason, 'held-predecessor'); assert.equal(f.log.sends, 0);
+});
+for (const name of ['focus-exit', 'end-away']) test(`TASK-128: "Keep server version" on a ${name} whose timer another device changed ${name === 'focus-exit' ? 'keeps it for review and blocks nothing' : 'stays as it was'}`, async () => {
+  const f = fixture({ verdict: null }); f.deps.reconcile = () => { throw Error('focus-session-changed'); }; const c = f.create();
+  await c.submit(startInput({ name }), { at: 100 }); const id = f.envelope().queue[0].id;
+  await c.cancel(id); assert.equal(f.envelope().queue[0].phase, 'cancelling');
+  f.state.verdict = HELD; await c.drain(); const kept = f.envelope().queue.find(op => op.id === id);
+  assert.equal(!!kept.hold, name === 'focus-exit'); assert.deepEqual(f.raw.timer, { ownerRoom: 'uid_alice', cursor: 0 });
+  await c.submit(entryInput('e_7'), { at: 200 }); assert.equal(!!f.raw.entries.e_7, name === 'focus-exit');
+});

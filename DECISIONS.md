@@ -1201,7 +1201,7 @@ The sync trap (M2 design §1): an ordinary timer command froze its compare-and-s
 
 **Why classification at send time.** Every rule above needs R; the tap-time view is exactly what went stale. Every "not landed" proof is independent of clocks (N1/N2/N3), and every clock-dependent case defaults to Held, which is visible and loses nothing.
 
-**Boundaries:** confirmed entries are never deleted or rewritten by M2; time is never converted into an entry automatically; "Keep server version" is not offered while the head is an ordinary timer command; Focus, recovery and legacy commands keep their previous behaviour. Kill switch: `ta3-accounting-flag-no-auto-settle=1`.
+**Boundaries** (Focus: narrowed by #85)**:** confirmed entries are never deleted or rewritten by M2; time is never converted into an entry automatically; "Keep server version" is not offered while the head is an ordinary timer command; Focus, recovery and legacy commands keep their previous behaviour. Kill switch: `ta3-accounting-flag-no-auto-settle=1`.
 
 **Rollback:** 7e86d4a reads every M2 envelope (it ignores `hold`, `resolution` and `evidence`; held commands are `replannable:false` conflicts it never re-sends). On 7e86d4a a held command is back in the pre-M2 trap (visible, nothing lost; its Keep server keeps a Stop with captured time for resolution), and rolling forward resolves it.
 
@@ -1212,7 +1212,7 @@ The sync trap (M2 design §1): an ordinary timer command froze its compare-and-s
 - **"Log this time" is re-checked at send time** against R under the account lock (`prepareKeptLog`): any overlap archives the log and writes nothing. A held command is marked `logged-by-user` only when a fresh read shows its whole span covered.
 - **One-press Stop is planned at send time** (`prepareRemoteStop`): the entry runs from the session's current start to the pressed endpoint and is in the same CAS PATCH as the timer stop. A clock behind the start is refused at press time; an anchor past the endpoint, a changed session, an endpoint id already used or overlapping logged time is held. The timer is never stopped without its entry.
 - **Q4 is measured against tracked work.** A delayed scheduled block is archived when confirmed non-scheduled work covers its whole slot, or when entries counting for the template cover at least half (as a union); otherwise it is written.
-- **"Keep server version" is offered only for Focus and non-timer commands** (Focus keeps its pre-M2 recovery, T2 constraint) and re-checked when pressed; the coordinator refuses held, settling and non-eligible heads under its lock. With the kill switch on, the pre-M2 recovery returns for everything except held or settling commands, which stay non-blocking and resolvable with Archive / Log this time. (Superseded for unclassified timer commands by the owner decision of 2026-12-09 below.) Holding such a head automatically was tried and withdrawn: it unblocked a reversed-clock Quick Save that shortened the confirmed entry (lost time; hosted CI 47935440502).
+- **"Keep server version" is offered only for Focus and non-timer commands** (Focus keeps its pre-M2 recovery, T2 constraint; narrowed by #85: only while nobody else changed its timer) and re-checked when pressed; the coordinator refuses held, settling and non-eligible heads under its lock. With the kill switch on, the pre-M2 recovery returns for everything except held or settling commands, which stay non-blocking and resolvable with Archive / Log this time. (Superseded for unclassified timer commands by the owner decision of 2026-12-09 below.) Holding such a head automatically was tried and withdrawn: it unblocked a reversed-clock Quick Save that shortened the confirmed entry (lost time; hosted CI 47935440502).
 
 **Owner decision 2026-12-09 — the backed-up fallback for a timer command M2 cannot classify (TASK-065 MF6).** A non-Focus timer command (Quick Save, Undo, automatic log, Start/Stop) that stays in a conflict no M2 rule classifies is offered "Keep server version" again, as an emergency fallback with a backup. The rules:
 
@@ -2310,7 +2310,7 @@ One that needs more than the 16,000 characters of a normal change (very many ent
 10. The old version's phone-usage requests carry a copy of all entries on Android phones with usage access. That lowers their limit and is not changed here.
 
 11. Away, a break or Focus begun *offline* still waits and blocks as in the released version: the screen shows it only after the server has it. On a full device it is refused instead.
-12. Leaving a Focus session that another device has taken over stays an open conflict for the person to decide (#49, #50). A Start or Stop pressed after it waits behind it. If the other device also *ended* it, "Keep server version" cannot close the question, and this device then takes nothing new. It is not locked: what it holds is readable, with its own times. The live version 6ae42cb does the same. Changing it means changing #49 and #50, so it needs its own task.
+12. *Settled by TASK-128 (#85).* Leaving a Focus session that another device had taken over stayed an open conflict, everything pressed after it waited behind it, and "Keep server version" could not close it. The live version 6ae42cb does the same.
 13. The gaps offer no time of a session the server already knows. A session started *and* stopped while everything waits is offered as untracked (review round 3). Logging it is refused, so nothing is doubled. The released version does the same offline.
 14. The desktop companion shows only what is confirmed, so an ended Away stays there until it is sent.
 15. **Never go back to the plain earlier version (review 120-14). Go back only to the build on branch `way-back-task-120`; with TASK-127 (#84) in the release, only to `way-back-task-127`, which contains it.** The versions before this one do not know a press that follows a waiting end. They send the end, stop at the press behind it and then take no new time. The way-back build is the privacy release (e83c715) plus what is needed to read, show and send such data; it takes new presses meanwhile, and going forward again works. Tested with real presses on it, on a full, an offline and an ordinary device. It has no reserve of storage: when a device is really full a press may again exist only in the open page. A device that did run on a plain earlier version gets free with either build. Steps: docs/RELEASE_WAY_BACK_TASK_120.md on that branch.
@@ -2481,3 +2481,28 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 3. Break, Away, Switch and edits are still refused while something waits offline (#79).
 4. While the check-in only sounds, the ring stays at zero.
 5. After another device was first, the time is offered once, on the Stop, not also on the check-in in front of it. If the person archives that Stop, the check-in then offers the time, without the name of the task.
+
+## 85. A session begun behind a press that another device overtook goes on, or is offered with its known start; an overtaken Focus blocks nothing (TASK-128, December 26, 2026)
+
+**Context.** Two faults, both also in the live version. (1) A phone that could not send had stopped "Work" and started "Next"; another device stopped "Work" as well. The phone's Stop was kept for review (#49), and everything behind it was put aside unseen. A Stop put aside has its entry and is offered; a Start has no end, so the list said "time not known" and the running session was dropped. (2) A Focus command was never classified (#49 left Focus as it was before). When another device had changed that timer, the command stayed first in line for good: "Keep server version" compares with the timer of the press, which is gone. The device took no new time, and what was pressed after it was neither sent nor offered.
+
+**What #49 and #50 protect, and still do.** A press is never sent again on a basis that is gone. Confirmed time is never changed or doubled. Nothing is given up without a verified copy. What is not certain is kept and shown. A clock that ran backwards never moves confirmed time.
+
+**Decision.**
+1. **It goes on** with its true start only when the server proves that this takes nothing from anybody: the Start was never sent, there is no session, Away, break or Focus on the server, and no logged time that ends after its start (`startStands`). Only the basis of the comparison moves (`rebase`, `server-idle`), as #49 already does for changes that touch no time.
+2. **Else it is kept for review** as before, now with its known start. Its end is its own Stop, or the moment it was put aside. After more than four hours, where the app asks about every session, the end is when the session was last seen running, and the line says so. Offered is only what nobody else has, with "Log this time" as always; nothing is logged by itself.
+3. **An Away or a break that is on counts as taken time** from its start. It becomes an entry when it ends, so offering its minutes would double them.
+4. **A Focus command that another device overtook** is kept for review like every other timer command, or settled when the server has all of its time. Nothing waits behind it. This narrows one sentence of #49: Focus keeps its earlier recovery only while nobody else changed its timer, which is where that recovery can finish. A clock conflict of a Focus is still not held (#50, rework 3).
+5. **Devices already stuck** get free by themselves on the first start on line: a dropped session is offered, a blocked Focus is classified, also after "Keep server version" was pressed.
+6. **One line per time.** A Start, Resume or check-in in front of the kept Stop of the same session does not offer the same minutes a second time.
+
+No stored format, database rule or server change. The kill switch of #49 brings back the earlier behaviour.
+
+**Rejected.** *Always letting the session go on:* the other device may be timing or have logged the same minutes; that is doubling, or ending its session. *Logging the time by itself:* the person must decide, because the end is only the moment the phone could send again. *Making "Keep server version" work for a changed Focus:* it would drop the time of the Focus without offering it.
+
+**The way back stays `way-back-task-127`.** It reads, shows and keeps what this version left, takes new presses, doubles nothing, and going forward again offers the same time. Tested with real presses, on line and offline. A session that this version had not sent yet is dropped there as before (fault 1); going forward again offers it. A Focus that blocks an earlier version blocks that build too (fault 2). So no new build was made.
+
+**Known limits.**
+1. A Start pressed with nothing before it that failed (the phone was idle), and overtaken by another device, is archived as since #49 (Q1) and offered up to when the page last noted it. Unchanged.
+2. A session that is kept for review does not run any more. The person starts it again; its time up to then is in the list.
+3. A break or Away begun offline cannot follow a waiting press (#79), so there is nothing new for them here.

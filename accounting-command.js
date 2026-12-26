@@ -1065,7 +1065,16 @@
       }
       let projection;
       try { projection = reconcile && await reconcile(clone(raw), clone(operation), clone(state.committed)); }
-      catch (error) { return retained(update(state, operation, { reason: error.message })); }
+      catch (error) {
+        // TASK-128: a Focus whose timer another device changed can never be settled here. It is kept for review, and nothing waits behind it.
+        const verdict = /^focus-/.test(operation.input.name || '') ? verdictFor(state, operation, raw, 'focus-session-changed') : null;
+        if (['held', 'superseded'].includes(verdict?.outcome)) {
+          update(state, operation, { reason: 'focus-session-changed' });
+          const settled = await settleStale(state, operation, context, verdict);
+          if (settled) return settled;
+        }
+        return retained(update(state, operation, { reason: error.message }));
+      }
       if (!projection) return retained(update(state, operation, { reason: 'fenced-reconciliation-unconfirmed' }));
       if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
       const paths = Object.keys(operation.proposal?.patch || {});
@@ -1463,7 +1472,9 @@
             if (parent.hold && !superseding(parent)) { blockedBy = parent; break; }
             candidate = parent;
           }
-          if (blockedBy && !(typeof domain === 'function' && disjointDomains(domain(candidate), blockedBy.hold.domain || ['*']))) {
+          // TASK-128: a Start names no time of the press before it, so it is asked for itself: it goes on, or is kept with its known start.
+          const alone = blockedBy && typeof classify === 'function' && candidate.input.ordinary?.kind === 'start';
+          if (blockedBy && !alone && !(typeof domain === 'function' && disjointDomains(domain(candidate), blockedBy.hold.domain || ['*']))) {
             const held = await holdOperation(state, candidate, context, { v: 1, outcome: 'held', reason: 'held-predecessor', proof: null,
               domain: typeof domain === 'function' ? domain(candidate) : ['*'], span: null });
             if (held?.status === 'held') { importCaptures(state); continue; }

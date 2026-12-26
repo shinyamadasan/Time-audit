@@ -145,6 +145,8 @@
       const start = [timer.trackingStartedAt, timer.taskStartTime, timer.blockStartTime, timer.startedAt].filter(finite);
       if (start.length) intervals.push([Math.min(...start), Infinity]);
     }
+    // TASK-128: an Away or a break that is on becomes an entry when it ends; until then its time is taken as well.
+    for (const state of [raw?.awayState, raw?.breakState]) if (state?.active === true && finite(state.startedAt)) intervals.push([state.startedAt, Infinity]);
     return intervals.sort((a, b) => a[0] - b[0]);
   }
   /** Parts of [start, end] no confirmed tracked interval in R covers, longest first. */
@@ -177,6 +179,16 @@
   // offered "Keep server version" (review must-fix 6): it is held for review instead of left as a blocking conflict.
   const SERVER_SOURCE = reason => typeof reason === 'string' && (EDIT_REASONS.has(reason) || /-(source|revision)-changed$/.test(reason));
   const isFocus = op => !!op?.input?.focus || String(op?.input?.name || '').startsWith('focus-') || op?.input?.timer?.mode === 'focus';
+
+  /**
+   * TASK-128 (DECISIONS #85): may a Start that follows a press which was not applied go on by itself, with its own start? Only when that
+   * takes nothing from anybody: no session, Away, break or Focus on the server, and no logged time after its start (`cover`: what counts).
+   */
+  function startStands(op, raw, cover = raw) {
+    return kind(op) === 'start' && !!raw?.timer && raw.timer.running !== true && (raw.timer.ownerRoom == null || raw.timer.ownerRoom === op.owner)
+      && raw.awayState?.active !== true && raw.breakState?.active !== true
+      && !trackedIntervals({ entries: cover?.entries }).some(([, end]) => end > op.at);
+  }
 
   const logged = op => (op.input.records || []).filter(record => record.store === 'entries' && record.after && !record.after.deleted
     && !record.before).map(record => record.after);
@@ -261,6 +273,9 @@
     if (!op?.input || op.input.compacted || /^legacy-/.test(op.input.name || '') || op.input.name === 'hydrate-accounting') return null;
     const k = kind(op);
     const entrySpan = () => { const entry = logged(op)[0]; return entry ? [entry.tsStart, entry.ts] : null; };
+    // A Start has no end of its own: the page says up to when this session ran here (`began`), else it was last seen running.
+    const startSpan = () => (k !== 'start' ? null : Array.isArray(ctx.began) ? ctx.began : [op.at, Math.max(op.at, Number.isSafeInteger(ctx.observedAt) ? ctx.observedAt : op.at)]);
+    if (!k && isFocus(op)) return overtakenFocus(op, raw, ctx, reason, same);
     if (!k) {
       if (op.input.name === 'break-end' && (STALE_REASONS.has(reason) || reason === 'break-source-changed')
         && breakEndConfirmed(op, raw)) {
@@ -297,7 +312,11 @@
       const parent = (ctx.history || []).find(item => item.id === op.dependsOn);
       // TASK-127: a check-in or an answer that carries no time and was itself overtaken takes nothing away from the Stop behind it.
       const empty = k === 'stop' && parent?.phase === 'fenced-reconciled' && parent.device === op.device && kind(parent) === 'ping';
-      if (!parent || parent.phase !== 'local-applied' && !empty) return held('predecessor-not-applied', land.proof, op, { serverTimer: server, span: entrySpan() });
+      if (!parent || parent.phase !== 'local-applied' && !empty) {
+        // TASK-128: the session before it is over anyway, so a Start goes on where nobody else has any of its time.
+        if (land.proof === 'N1' && startStands(op, raw, ctx.cover || raw)) return verdict('rebase', 'server-idle', 'N1', { serverTimer: server });
+        return held('predecessor-not-applied', land.proof, op, { serverTimer: server, span: startSpan() || entrySpan() });
+      }
     }
     if (k === 'start' || k === 'resume' || k === 'takeover') {
       if (op.input.records?.length) return null; // never true for these kinds; fail closed to previous behaviour
@@ -349,6 +368,24 @@
     if (!finite(span[0]) || !finite(span[1])) return held('session-ended-elsewhere', land.proof, op, { serverTimer: server });
     if (!uncoveredIntervals(span[0], span[1], ctx.cover || raw).length) return verdict('superseded', 'session-ended-elsewhere', land.proof, { serverTimer: server, span });
     return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span });
+  }
+
+  /**
+   * TASK-128 (DECISIONS #85): a Focus command whose timer another change has replaced. "Keep server version" compares with that same timer, so it
+   * could never finish, and everything pressed after it stayed behind it. It is kept for review instead, like every other timer command,
+   * with the time it would have logged; or settled, when another device ended that Focus and the server has all of that time.
+   */
+  function overtakenFocus(op, raw, ctx, reason, same) {
+    if (!STALE_REASONS.has(reason) && !['focus-timer-source-changed', 'focus-session-changed'].includes(reason)) return null;
+    const land = landing(op, raw, same), server = summarize(raw?.timer), input = op.input, r = raw?.timer;
+    if (land.landed === true) return verdict('applied', 'operation-on-server', land.proof, { serverTimer: server });
+    const entry = logged(op)[0] || input.observation?.facts?.entry || null;
+    const span = entry ? [entry.tsStart, entry.ts] : Array.isArray(ctx.began) ? ctx.began : null;
+    const proven = NOT_LANDED.has(land.proof), peer = peerOvertook(op, raw, basisOf(op, ctx));
+    if (!proven || !peer) return held(proven ? 'not-overtaken-by-peer' : 'outcome-unknown', land.proof, op, { serverTimer: server, span });
+    if (r?.running && r.mode === 'focus') return held('session-changed', land.proof, op, { serverTimer: server, span });
+    if (span && uncoveredIntervals(span[0], span[1], ctx.cover || raw).length) return held('session-ended-elsewhere', land.proof, op, { serverTimer: server, span });
+    return verdict('superseded', span ? 'already-logged-by-another-device' : 'session-ended-elsewhere', land.proof, { serverTimer: server, span });
   }
 
   /**
@@ -442,5 +479,5 @@
   }
 
   root.TimerCommand = { VERSION, STALE_REASONS, EDIT_REASONS, kind, isTimerCommand, isFocus, domain, disjoint, namesOperation, landing,
-    sameSession, auxNeutral, timeNeutral, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify, classifiable, spanOf, recover };
+    sameSession, auxNeutral, timeNeutral, startStands, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify, classifiable, spanOf, recover };
 })(globalThis);

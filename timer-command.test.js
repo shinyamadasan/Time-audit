@@ -472,3 +472,79 @@ test('TASK-127: a Stop behind an overtaken check-in is judged by itself; behind 
   assert.equal(reason([{ ...ping, device: PC }]), 'predecessor-not-applied');
   assert.equal(reason([{ ...ping, input: { name: 'end-away', timer: {} } }]), 'predecessor-not-applied');
 });
+
+// TASK-128 (DECISIONS #85): a Start whose predecessor another device overtook, and a Focus another device ended.
+const MIN128 = 60000, stoppedBy = (basis, end, id = 'op_pc_stop_0128') => stamp(basis, { running: false, stopped: true, ownerRoom: OWNER, updatedBy: PC, updatedAt: end }, id);
+const logged128 = (start, end, activity = 'Work', extra = {}) => ({ [`e_${end}`]: { id: end, ts: end, tsStart: start, activity, energy: 'deep', ...extra } });
+/** The phone: Work until AT - 5 min, its Stop overtaken and kept for review, and now a Start at AT behind it. */
+function behindOvertaken() {
+  const basis = running(null, { device: PHONE, start: AT - 30 * MIN128, id: 'op_phone_start_01' });
+  const parent = { ...stopOp({ start: AT - 30 * MIN128, end: AT - 5 * MIN128, timerBefore: basis }), hold: { reason: 'session-ended-elsewhere' } };
+  const op = { ...phoneStart(basis), id: 'op_next_phone_01', dependsOn: parent.id };
+  const ask = (raw, extra = {}, change = {}) => T.classify({ ...op, ...change }, raw, { reason: op.reason, history: [], began: [AT, AT + 30 * MIN128], ...extra });
+  return { basis, op, ask };
+}
+test('TASK-128: a never-sent Start behind an overtaken press goes on with its own start when nobody else has any of its time', () => {
+  const { basis, ask } = behindOvertaken(), raw = { timer: stoppedBy(basis, AT - 10 * MIN128), entries: logged128(AT - 30 * MIN128, AT - 10 * MIN128) };
+  assert.deepEqual([ask(raw).outcome, ask(raw).reason, ask(raw).proof], ['rebase', 'server-idle', 'N1']);
+  assert.equal(ask({ ...raw, awayState: { active: false, startedAt: AT }, breakState: { active: false, startedAt: AT } }).outcome, 'rebase');
+  // Time logged after the Start that does not count any more takes nothing: a deleted entry, and one that ends exactly at the Start.
+  assert.equal(ask({ ...raw, entries: { ...raw.entries, ...logged128(AT, AT + MIN128, 'Gone', { deleted: true }) } }).outcome, 'rebase');
+  assert.equal(ask({ ...raw, entries: logged128(AT - 30 * MIN128, AT) }).outcome, 'rebase');
+});
+test('TASK-128: the same Start is kept with its known start and end as soon as anybody else has some of its time', () => {
+  const { basis, ask } = behindOvertaken(), idle = stoppedBy(basis, AT - 10 * MIN128), held = (raw, gaps, extra, change) => {
+    const verdict = ask(raw, extra, change); assert.equal(verdict.outcome, 'held'); assert.deepEqual(verdict.span, [AT, AT + 30 * MIN128]); assert.deepEqual(verdict.gaps, gaps); };
+  const at = minute => AT + minute * MIN128;
+  held({ timer: stoppedBy(basis, at(10)), entries: logged128(AT - 30 * MIN128, at(10)) }, [[at(10), at(30)]]);
+  held({ timer: running(idle, { task: 'PC work', start: at(20) }), entries: {} }, [[AT, at(20)]]);
+  held({ timer: running(idle, { task: 'PC work', start: AT - MIN128 }), entries: {} }, []);
+  held({ timer: idle, awayState: { active: true, startedAt: at(12) }, entries: {} }, [[AT, at(12)]]);
+  held({ timer: idle, breakState: { active: true, startedAt: at(12) }, entries: {} }, [[AT, at(12)]]);
+  held({ timer: idle, entries: logged128(at(5), at(6), 'By hand') }, [[AT, at(5)], [at(6), at(30)]]);
+  // It may have been sent: then it is never moved to another basis (#49), whatever the server shows.
+  held({ timer: idle, entries: {} }, [[AT, at(30)]], {}, { attempts: 1, proposal: { patch: { timer: stamp(basis, { running: true }, 'op_next_phone_01') } } });
+  // Another account's timer is nobody's "idle".
+  held({ timer: { ...idle, ownerRoom: 'uid_bob' }, entries: {} }, [[AT, at(30)]]);
+});
+test('TASK-128: without a word from the page the end is when this session was last seen running, never now', () => {
+  const { basis, ask } = behindOvertaken(), raw = { timer: running(stoppedBy(basis, AT), { start: AT + 20 * MIN128 }), entries: {} };
+  assert.deepEqual(ask(raw, { began: undefined, observedAt: AT + 3 * MIN128 }).span, [AT, AT + 3 * MIN128]);
+  assert.deepEqual(ask(raw, { began: undefined }).span, [AT, AT]);
+});
+test('TASK-128: only a Start goes on; a Stop, a switch or an Away behind an overtaken press is kept as before', () => {
+  const { basis } = behindOvertaken(), raw = { timer: stoppedBy(basis, AT - 10 * MIN128), entries: {} };
+  const stop = { ...stopOp({ start: AT - 4 * MIN128, end: AT, timerBefore: basis, id: 'op_stop_phone_02' }), dependsOn: 'op_stop_phone_01' };
+  const verdict = T.classify(stop, raw, { reason: stop.reason, history: [] });
+  assert.deepEqual([verdict.outcome, verdict.reason, verdict.span], ['held', 'predecessor-not-applied', [AT - 4 * MIN128, AT]]);
+  assert.equal(T.startStands(stop, raw), false);
+});
+/** The phone ends its Focus at AT; another device took it over and changed it. */
+function focusExit(change = {}) {
+  const basis = { ...running(null, { device: PHONE, start: AT - 20 * MIN128, id: 'op_focus_start_01' }), mode: 'focus' };
+  const entry = { id: AT, ts: AT, tsStart: AT - 20 * MIN128, activity: 'Deep reading', energy: 'deep' };
+  const op = { v: 1, owner: OWNER, uid: 'alice', device: PHONE, id: 'op_focus_exit_01', at: AT, dependsOn: null, phase: 'conflict', reason: 'focus-timer-source-changed',
+    input: { name: 'focus-exit', focus: { v: 1 }, timer: { running: false, stopped: true }, timerBefore: basis, records: [{ store: 'entries', id: AT, before: null, after: entry }] }, ...change };
+  return { basis, op, ask: (raw, reason = op.reason) => T.classify(op, raw, { reason, history: [] }) };
+}
+test('TASK-128: a Focus another device ended is settled when all of it is logged, else kept with exactly what is missing', () => {
+  const { basis, ask } = focusExit(), start = AT - 20 * MIN128, all = { timer: stoppedBy(basis, AT + 15 * MIN128), entries: logged128(start, AT + 15 * MIN128, 'Deep reading') };
+  assert.equal(ask(all).outcome, 'superseded');
+  assert.equal(ask(all, 'focus-session-changed').outcome, 'superseded');
+  const part = ask({ timer: stoppedBy(basis, AT - 4 * MIN128), entries: logged128(start, AT - 4 * MIN128, 'Deep reading') });
+  assert.equal(part.outcome, 'held'); assert.deepEqual(part.gaps, [[AT - 4 * MIN128, AT]]);
+  const still = ask({ timer: { ...running(basis, { start }), mode: 'focus' }, entries: {} });
+  assert.equal(still.outcome, 'held'); assert.deepEqual(still.gaps, [], 'it runs there: nothing to log twice');
+});
+test('TASK-128: a Focus is never given up without proof, and a clock conflict of a Focus keeps its earlier recovery', () => {
+  const { basis, op, ask } = focusExit(), all = { timer: stoppedBy(basis, AT), entries: logged128(AT - 20 * MIN128, AT, 'Deep reading') };
+  for (const reason of ['observation-clock-regressed', 'ordinary-clock-regressed', 'operation-rejected']) assert.equal(ask(all, reason), null, reason);
+  const own = { ...all, timer: { ...all.timer, updatedBy: PHONE } }; assert.equal(T.classify(op, own, { reason: op.reason, history: [] }).outcome, 'held');
+  const sent = { ...op, attempts: 1, proposal: { patch: { timer: stamp(basis, { running: false }, op.id) } } };
+  assert.notEqual(T.classify(sent, { timer: stamp(basis, { running: false }, op.id), entries: {} }, { reason: op.reason, history: [] }).outcome, 'superseded');
+});
+test('TASK-128: an Away or a break that is on counts as taken time from its start', () => {
+  assert.deepEqual(T.uncoveredIntervals(AT, AT + 10, { awayState: { active: true, startedAt: AT + 4 } }), [[AT, AT + 4]]);
+  assert.deepEqual(T.uncoveredIntervals(AT, AT + 10, { breakState: { active: true, startedAt: AT } }), []);
+  assert.deepEqual(T.uncoveredIntervals(AT, AT + 10, { breakState: { active: false, startedAt: AT } }), [[AT, AT + 10]]);
+});

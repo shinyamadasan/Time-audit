@@ -312,7 +312,7 @@ test('every entry tag for the group, and storage.js, carries the SAME release to
 // TASK-120 on top of TASK-116. '20261225-task116' was shipped (6ae42cb); '20261225-speed-storage' was published on a candidate branch with other bytes. Both are retired.
 // Storage and privacy together: TASK-120 with the privacy release (e83c715). '20261225-storage-morning' and '20261225-morning-privacy' were published with other bytes; both are retired, and so is the token of the way back from here, '20261225-way-back'.
 // TASK-127 on top of both. '20261225-storage-privacy' and '20261225-offline-checkin' were published on candidate branches with other bytes; both are retired, and so is the token of the way back from here, '20261225-checkin-way-back'.
-const CURRENT_RELEASE = '20261225-checkin-privacy';
+const CURRENT_RELEASE = '20261226-overtaken-start';
 const BRAIN_DUMP_RELEASE = '20261224-task108-brain-dump-v1';
 // Brain Dump entry tokens that were published (on main or a candidate branch) and must never be reused.
 // (Its round-1 entries also used '20261002-brain-dump-eisenhower-v1-fix1', which is still the governed

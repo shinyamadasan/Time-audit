@@ -471,9 +471,12 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   `redrawWaitingSoon`: another tab changed what waits. `focus-mode.js`: `focusEndWaits`, `closeEndedFocus`, `focusWaitsForItself`, `showFocusBreakDone`, `leaveWaitingFocus` (Exit behind Focus' own waiting phases); `restoreFocusProducer` remembers the phases it passed.
   `timer-command.js` `holdClass`: an end of Away that another device overtook is held for review.
 - What follows a press that is not decided yet (round 5, decision 6 in DECISIONS #79): `ordinaryProvisionalState` looks for the press before it also in the queue and the slots and then answers `conflict`; it throws only when that press is nowhere.
-  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to is branch `way-back-task-127` (#79 limit 15, #84).
+  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to: #79 limit 15, #84, #85.
 - The words of the notices: `accountingAllSent()`, `accountingSentText()` ("Everything you logged here is sent" only when that is so).
 - "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
+- Another device was first (TASK-128, DECISIONS #85): `timer-command.js` `startStands` (a Start behind an overtaken press goes on), `overtakenFocus`; `trackedIntervals` counts an active Away or break. `accounting-command.js`: `drainLocked` asks for
+  such a Start itself (`alone`), `settleCancellation` keeps an overtaken Focus for review. `index.html`, before `accountingReviewItems`: `accountingRecords`, `accountingNotApplied`, `accountingBegan` (the session a press itself began),
+  `accountingBeganTail` (how long it ran here), `accountingBeganSpan`; rows with `began` carry `names` beside `gaps`; `inStop` (one line per time). Tests: `tests/overtaken-start.spec.js`.
 - Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
 - Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
   `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line), `full-storage-ends.spec.js` (every state that begins and ends),

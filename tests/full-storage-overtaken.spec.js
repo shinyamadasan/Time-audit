@@ -99,7 +99,7 @@ async function onceAndGoesOn(d, name, last) {
   expect((await serverSince(d.world, d.uid)).filter(entry => entry[0] === 'Next')).toEqual(left); expect(d.errors).toEqual([]);
 }
 
-for (const how of ['full', 'offline']) for (const name of Object.keys(ENDS).filter(name => name !== 'Focus')) for (const last of name.includes(' ') ? ['before'] : ['before', 'after'])
+for (const how of ['full', 'offline']) for (const name of Object.keys(ENDS)) for (const last of name.includes(' ') ? ['before'] : ['before', 'after'])
   test(`${how}: another device ended the same ${name === 'Stop' ? 'session' : name}, the phone stops its next session ${last} that: nothing locks, and that session is there once`, async ({ context, browser }) => {
     test.setTimeout(120_000);
     const d = await run(context, browser, { name, how, last }), { page } = d;
@@ -109,17 +109,8 @@ for (const how of ['full', 'offline']) for (const name of Object.keys(ENDS).filt
     await back(d); await free(page); await onceAndGoesOn(d, name, last);
   });
 
-// A Focus that another device has taken over is another matter: its end stays an open conflict for the person (#49, #50; limit 12 of #79), in the
-// released version too. What was pressed after it waits behind it. It is kept with its own times, and the record stays readable.
-for (const how of ['full', 'offline']) test(`${how}: another device took the same Focus over and ended it: the record stays readable and the next session is kept with its own times`, async ({ context, browser }) => {
-  test.setTimeout(120_000);
-  const d = await run(context, browser, { name: 'Focus', how, last: 'after' }), { page } = d;
-  await checkNow(page); await free(page); await back(d); await free(page); await reload(d); await checkNow(page); await free(page);
-  expect(await serverSince(d.world, d.uid)).toEqual(theirs('Focus', 'after'));
-  expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.map(item => [item.input.name, item.phase]))).toEqual([['focus-exit', 'conflict'], ['start-timer', 'captured'], ['stop-and-log', 'captured']]);
-  expect(await page.evaluate(T0 => ordinaryProvisionalState().pendingEntries.map(entry => [entry.activity, (entry.tsStart - T0) / 60_000, (entry.ts - T0) / 60_000]), T0)).toEqual([['Next', 25, 55]]);
-  await expect(page.locator('#ordinary-provisional')).toContainText('original offline time retained');
-});
+// TASK-128 (DECISIONS #85): a Focus that another device took over and ended is no exception any more, so it is in the list above. Until then this
+// file expected it to block: the end of the Focus stayed an open conflict and what was pressed after it waited behind it (limit 12 of #79).
 
 // A phone an earlier build has locked: the fourth round's own build, and the released one, which takes a Start only behind a Stop.
 for (const [build, name] of [['f4779a46', 'Stop'], ['f4779a46', 'Away'], ['f4779a46', 'break'], [PREVIOUS, 'Stop']]) test(`a phone that ${build.slice(0, 8)} has locked (${name}) gets free with this version, and its session is there once`, async ({ context, browser }) => {
@@ -135,16 +126,17 @@ for (const [build, name] of [['f4779a46', 'Stop'], ['f4779a46', 'Away'], ['f4779
 
 // The same chain with no other device at fault for the first press: a session started offline, continued after the app was closed ("it was
 // accidental"), and stopped, while another device had started one of its own. The Start is archived; Resume and Stop follow something kept.
-for (const how of ['full', 'offline']) test(`${how}: a session that was resumed after a crash and overtaken by another device's Start: nothing locks, its time is offered`, async ({ context, browser }) => {
+for (const how of ['full', 'offline']) for (const noted of [false, true]) test(`${how}: a session that was resumed after a crash and overtaken by another device's Start: nothing locks, its time is offered${noted ? ' once, also when the page noted it just before the Stop' : ''}`, async ({ context, browser }) => {
   test.setTimeout(120_000);
-  const d = await device(context, `resumed_${how}`), { page } = d; await cut(d, how);
+  const d = await device(context, `resumed_${how}_${noted}`), { page } = d; await cut(d, how);
   await act(page, ...start('Next'));
   await page.evaluate(ms => { localStorage.setItem('__now', String(Date.now() + ms)); location.reload(); }, 5 * MIN); await reload(d); await act(page, async () => { await handleRecovery(false); });
   expect((await waiting(page)).stored).toEqual(['start-timer', 'recovery']);
-  await peer(browser, d, [[1, () => { _startTimer('PC work'); }], [5, stop]]); await advance(page, 10); await act(page, stop); await advance(page, 5);
+  await peer(browser, d, [[1, () => { _startTimer('PC work'); }], [5, stop]]); await advance(page, 10); if (noted) await act(page, () => observeOrdinaryProvisional()); await act(page, stop); await advance(page, 5);
   await checkNow(page); await free(page); await back(d); await free(page); await checkNow(page);
   await sent(page); expect(await serverSince(d.world, d.uid)).toEqual([['PC work', 6, 11]]);
-  await expect.poll(() => offered(page).then(list => list.filter(item => item[2] === 15)), { timeout: 20_000 }).toEqual([['Next', 11, 15]]);
+  // The page notes a running session now and then; just before the Stop, its Resume has the same time as the Stop (review of round 5).
+  await expect.poll(() => offered(page), { timeout: 20_000 }).toEqual([['Next', 0, 6], ['Next', 11, 15]]);
   await act(page, ...start('Later')); await advance(page, 10); await act(page, stop); expect(await serverSince(d.world, d.uid)).toContainEqual(['Later', 20, 30]);
 });
 
