@@ -5233,3 +5233,81 @@ The two that round 2 found unnoticed are caught (ran by me). Of 18 faults of my 
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree. household-my-day (Meal Prep emulators) was not run by me. The corrected copies were not written against the real rules in a run; the rules check nothing they change (read).
 
 Gate after the fixes: `approved` = held for the owner (planning records, sync). A recheck of points 1 and 2 is enough. TASKS.md is not changed here. Nothing was merged, pushed or deployed, and no app code was changed.
+
+## TASK-129 round 2, and the planning release (TASK-111, TASK-114, TASK-129) as one - APPROVED, held for the owner (2026-12-26, head 7d81a521)
+Reviewer: Claude, independent of the builder. Range 5d84b0b0..7d81a521. Evidence: D:/ChronaSenseQualificationEvidence/20261226-task129-review2/. "Ran" and "read" are kept apart.
+
+| Part | Verdict |
+|---|---|
+| Must-fix 1 of the last review (a correction changed a finished day) | **Fixed** |
+| Must-fix 2 (owner page: renaming does not repair) | **Fixed** |
+| Planning release as one | **APPROVED**, gate `approved` (planning records, sync) |
+
+### Must fix
+None.
+
+### Should fix (none of them holds up the release)
+**1. New in this round: with BOTH devices updated, a rename can beat a move. Limit 12 of decision 86 says the opposite ("With both devices updated the move wins").**
+- Where: `plan-authority.js:737`, `number + 2 - (own.sequence % 2 ? 0 : 1)`.
+- Case, ran (`race.mjs`): the live version stored a task wrongly and its highest number is odd, 3 or more (chosen under Unfinished, then its day changed twice in the form). Two updated devices have no connection. One renames it, ticks it or removes it, the other moves it. After the sync the move is lost.
+  With number 3 or 5: 12 of 12 combinations. With 1, 2, 4 or 6: the move wins in all 24. On dc4c35b2 the move won in all 36, so this comes from the new odd/even rule.
+- Cause: the moved task has number 4 and gets 6; the renamed one has number 3 and gets 7.
+- What the person sees: the task stays in its old day; after a removal it is under Unfinished again. The server reads the plans and both devices agree. It can happen once for each such task. That is the same harm as limit 12, which was accepted, so it is no must-fix.
+- Trial fix, ran: `+ (own.sequence % 2 ? 0 : 1)` in place of `- (...)`. The move wins in all 36, the three plan test files pass, and in 271 random histories the correction changed no finished day. Until it is built, limit 12 must name this case. Add a test with number 3.
+
+**2. Owner page, step 4 names only tasks "moved from Unfinished and then moved again".** A task taken along with the button "Carry to tomorrow" and then moved in the form is stored wrongly in the same way (the builder's own test shows it). Add: "or that you carried to tomorrow and then moved".
+
+**3. Decision 86, limit 13, "from missed (3 times from unknown) to made, never the other way".** My runs also had unknown to missed, 4 times, with the same answer on live each time. Leave out "never the other way".
+
+**4. One more limit for decision 86.** Only in an account without calendar plans, and only for a task stored wrongly before: a finished day that is "unknown" stays "unknown" when the task leaves it later, where the uncorrected copy would turn it into "made" (`pairs.mjs`, part B).
+  The correction does not change that day; it keeps the answer the day had. No code change needed.
+
+### 1. A correction never changes a finished day
+- **Ran, my own generator** (`gen.mjs`, `gen2.mjs`): the histories are written by live, new and mixed devices, one or two, with and without calendar plans, three deadlines, tasks from two earlier days, "carry to tomorrow", removed and finished tasks. Then up to three further changes, some of them days later, the same steps on live (e83c7159), dc4c35b2, the one-condition fix, the new code, and the new code with the correction switched off.
+
+| 1,064 histories, 9,576 changes, 2,384 with a different stored result because of the correction | |
+|---|---|
+| the correction changed a finished day (made / missed / unknown, or a count) | **0** |
+| the same on dc4c35b2, in the 5 of 11 runs that had it (434 histories) | 130 |
+| the same with the one-condition fix, same 5 runs | 4 |
+| a finished day differs from live where live has the task in the same day | 0 |
+| another task changed / task in another day than chosen | 0 / 0 (live 1,981) |
+| the server refuses where it reads live | 0 |
+| two devices that change it without knowing of each other: not the same afterwards, or in two days | 0 / 0 of 1,064 |
+
+- In 16 changes a day differed from the uncorrected one. I looked at each kind: it is always should-fix 4, the day itself did not change.
+- The builder is right that the one condition was not enough.
+- Accounts without calendar plans on two devices, which the builder could not test: 347 histories, part of them with two devices joined by the app's own merge function. No difference. That is the merge, not the real sync of `storage.js`.
+- **Server and rules, ran** (`rules.mjs`): 60 cases against the emulator with the real rules, records before and after the correction. 336 of 336 writes allowed. The real `createPlanRead`, reading back from the emulator, refused 48 of 60 before and 0 after.
+
+### 2. Owner page and limit 9
+- Ran: 602 refused accounts. Moving each such task once made 584 of 584 readable, and moving it back afterwards kept 584 of 584 readable. In the other 18 my script could not move every task. Renaming was enough in only 83 of 160.
+- Read, sentence by sentence against the code and the runs: true and plain, apart from should-fix 2.
+
+### 3. Limit 13: the builder's claim is right, ship it as it is
+A concrete pair (`pairs.mjs`), the same with and without calendar plans, Monday before: "missed":
+
+| written by live, task chosen again on Wednesday | live | new, correction off | new |
+|---|---|---|---|
+| Unfinished to Monday, removed Monday 09:00 | task arrives, Monday **made** | made | made |
+| to Monday, to Tuesday, back to Monday, removed Monday 09:00 | task in no day, Monday missed | arrives, **made** | arrives, **made** |
+
+- The first row has nothing to correct and live gives the same answer, so it is the rule of decision 76. The second row differs only because live loses the task. The correction has no part in either.
+- I agree with shipping it. Another counting rule would judge days again that are finished now, and losing a task is worse. The page says it.
+
+### 4. Tests
+- Planted by me: 14 faults, 14 noticed (`mutants.mjs`), among them the two the last review found unnoticed in this code (other tasks lost, older days not writable). The control passes. The tests do not notice should-fix 1.
+- The device that slept and the order of choices that disagree now have a check (read; the builder's mutants cover them).
+
+### 5. Release mechanics, whole range e83c7159..7d81a521
+- Pins: web 6f1568b9 built again by me and equal; rules 14031b8f equal; bundle a3e7ded1 checked in the CI log only, not built here.
+- www/ equals the root (125 files). Token 20261226-planning is not in the history of origin/main. No change to rules, functions, storage.js, sw.js, scripts or the known-failures list. Counts 905 and 1,633.
+- origin/main is 6ae42cb, the merge base of this branch, so there is nothing newer to merge with.
+- CI 51948832313: this head, attempt 1, 16 of 16 (checked).
+- npm test, all 117 steps, in four parts side by side: 3,263 tests, 3,262 passed, 1 skipped, 0 failed. In the first run 70 Life Ledger tests in 6 files failed because my shell gave a short temp path (`DEVLAB~1`); with the full path all 148 tests of those files pass.
+- Browser: planning-numbers and unfinished-ux, 46 of 46.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions; two devices without calendar plans through the real sync; older personal days in my generator (one test of the builder covers them). The other browser files only hosted. Deadlines (TASK-114) were approved in the last review; their code did not change in this range (read).
+
+Nothing was merged, pushed or deployed, and no app code was changed. TASKS.md is not changed here. If should-fix 1 is built before the release, the pins change and a short recheck of that line with `race.mjs` is enough.
