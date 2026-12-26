@@ -54,7 +54,7 @@ const stopCode = ['function accountingClockEntryEnd(', 'function accountingClock
   'async function ordinaryCaptureSettles(', 'function ordinaryPressTarget(', 'async function captureOrdinaryTimer(', 'function longTimerGate(']
   .map(shipped).join('\n') + '\n' + html.match(/^const LONG_TIMER_(LIMIT_MS|STOP_WAITS) = .*$/gm).join('\n'); // TASK-103: the shipped gate and limit
 
-async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = false } = {}) {
+async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = false, check = null } = {}) {
   const identity = { owner: 'a', device: 'pc' };
   const frame = { running: true, currentTask: 'Work', taskStartTime: 1000, blockStartTime: 1000,
     timerOwnerDeviceId: 'pc', _timerStateOwner: 'a' };
@@ -68,10 +68,10 @@ async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = fal
   class Wall extends Date { static now() { return now; } }
   await runInNewContext(stopCode + '\ncaptureOrdinaryTimer("stop")', {
     Date: Wall, performance: { now: () => ticks }, window: {}, roomCode: 'a', syncedDeviceId: 'pc',
-    setTimeout(resolve) {
+    clearTimeout: noop, setTimeout(resolve) {
       ticks += elapsed;
       now = wall;
-      frame.blockStartTime = 120500; // ping committed after the press
+      frame.blockStartTime = check ?? 120500; // ping committed after the press
       if (overlap) entries.push({ tsStart: 110000, ts: 122000 });
       if (change === 'session') frame.taskStartTime++;
       if (change === 'account') identity.owner = frame._timerStateOwner = 'b';
@@ -80,10 +80,10 @@ async function waitingStop({ elapsed = 100, wall = 121000, change, overlap = fal
     },
     ordinaryCaptureAllowed: () => settled, timeAckOpenOperation: noop, accountingHeld: noop,
     accountingCoordinator: () => coordinator, accountingIdentity: () => identity,
-    ordinaryProvisionalState: noop, accountingWaitingBefore: noop, captureAccountingFrame: () => ({ ...frame }), cloneUndoValue: structuredClone,
+    ordinaryProvisionalState: noop, accountingWaitingBefore: noop, accountingCheckWaits: () => check, captureAccountingFrame: () => ({ ...frame }), cloneUndoValue: structuredClone,
     TimeAckCore: { same: (a, b) => isDeepStrictEqual(structuredClone(a), structuredClone(b)) },
     timeAckBlocks: noop, entries, focusRedemptions: [], _accountingRawEntries: {}, _accountingRawTimer: null,
-    document: { getElementById: () => ({ value: '30' }) }, canonicalizeActivityInput: x => x,
+    document: { addEventListener: noop, removeEventListener: noop, getElementById: () => ({ value: '30' }) }, canonicalizeActivityInput: x => x,
     toDateKey: noop, getBucket: noop, validateEntry: noop, draftStoppedTimer: noop,
     buildAccountingInput: (kind, before, after, options) => ({ after, at: options.at }),
     renderOrdinaryProvisional: noop, renderTimeAckStatus: noop,
@@ -114,6 +114,16 @@ test('Stop uses settlement time after the ping, within both deadlines', async ()
     assert.deepEqual(command.after.entries.map(e => [e.tsStart, e.ts]), [[1000, wall]]);
   }
   assert.equal((await waitingStop({ elapsed: 5000 })).length, 0);
+});
+test('TASK-127: when the check-in is still not answered after the wait, Stop keeps the time of the press', async () => {
+  const [command] = await waitingStop({ wall: 124500, check: 119000 });
+  assert.equal(command.conflict, undefined);
+  assert.equal(command.at, 120000);
+  assert.deepEqual(command.after.entries.map(e => [e.tsStart, e.ts]), [[1000, 120000]]);
+  const [later] = await waitingStop({ wall: 124500, check: 121000 }); // the check-in came during the wait: never before it
+  assert.equal(later.conflict, undefined);
+  assert.equal(later.at, 121000);
+  assert.equal((await waitingStop({ wall: 120000 + 8 * 3600000, check: 119000 })).length, 0);
 });
 test('Stop refuses a forward wall jump at or past five seconds even when the poll is prompt', async () => {
   for (const wall of [125000, 240000, 120000 + 8 * 3600000]) {
