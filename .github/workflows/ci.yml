@@ -349,8 +349,10 @@ env:
   # TASK-128 round 2, a check-in kept for review (ec246d6): index.html, root and www/; token unchanged. Was web 7076723a..., bundle 7e2d9f33... at ad65d3f. Rules unchanged.
   # TASK-121 (a798fc2): sw.js and index.html, root and www/, token 20261225-task121; review fixes in sw.js. Was web d7608861..., bundle 5b23c81b... at 17bf43c. Rules unchanged.
   # TASK-121 with TASK-127, TASK-120 and the privacy release (e4057bc): recomputed on the merged tree (D:/t/pins.mjs), token 20261226-offline-opening. Was web 5c9c7d8b..., bundle a96b7e3f... at 27ab5f1. Rules unchanged.
-  RELEASE_WEB_TREE: 0
-  RELEASE_BUNDLE_TREE: 0
+  # Offline opening on the time release (3029d9c): sw.js, index.html, root and www/; recomputed on the merged tree (D:/t/pins.mjs), token 20261226-offline-overtaken. Was web 1ec8e45b..., bundle 86251482... at ec246d6. Rules unchanged.
+  # The same with only the off switch changed (false in sw.js and www/sw.js): web 4cab905879f6c0621198aaf8ab949aa5600e414cd88fe938bd56a4701f8d1e74, bundle 57003113993dc8988880e895db24bf69ec90f5885e95999166119b4431432d77.
+  RELEASE_WEB_TREE: 5754b63a16252768b649a3a93bc69a03aecf70a68b0bcf6dd6c281d20b313774
+  RELEASE_BUNDLE_TREE: 50337e2fc9e5d1ded6b03daf098998504b61ecd88283370feee5c77f49df40f8
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

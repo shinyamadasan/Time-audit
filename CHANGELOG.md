@@ -8744,3 +8744,11 @@ release token: 20261226-offline-opening on every governed file; the tokens of bo
 new: one test (the off switch while presses wait), `build` in tests/offline-lab.mjs, the way back (DECISIONS #83, "Going back"; branch `way-back-offline-opening`), the reviewer's note about the 60 seconds in #83.
 corrected: the way back of TASK-120/127 said "revert the release, then merge the way-back branch". That fails when this release is merged straight onto the live 6ae42cb. The new branch needs one merge.
 → held for the owner (gate `approved`: accounting, timer state). Nothing merged to main or deployed.
+
+## TASK-121 · 2026-12-26 · Release candidate on the time release (built by Claude)
+merged: 45ae951 (task-128-overtaken-start: TASK-120, 127 and 128) into 06e9be3, as 3029d9c.
+app code: the time release plus exactly TASK-121's lines, the same 34 changed lines of index.html as on 27ab5f1, and sw.js unchanged. No app code change beyond the merge.
+conflicts: index.html, root and www/ (7 blocks each: 6 only tokens, 1 with the font link, TASK-121's kept); ci.yml (count and pins, counted and computed again); the token test (both sides' tokens retired); CHANGELOG, TEST_REPORT, REVIEW, CODEMAP, DECISIONS #79 limit 15 and docs/RELEASE_TASK_120_STORAGE.md (both sides; the way back in the words of the time release, with a pointer to this one).
+release token: 20261226-offline-overtaken. 20261226-offline-opening and 20261226-overtaken-start are retired; the time release 45ae951 is in SHIPPED.
+the way back changed: `way-back-offline-opening` is now the time release with this sw.js switched off. Before it was way-back-task-127 with it, which would have taken the time release back too (DECISIONS #83).
+→ held for the owner (gate `approved`). Nothing merged to main or deployed.

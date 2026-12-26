@@ -7360,3 +7360,12 @@ going back, with git in a throwaway clone, main at 6ae42cb and at e83c715: "reve
 found, same on 6ae42cb and in the way-back build, not in the release: after a Stop without a network, My Day keeps showing the old task and no Start until the device is online.
 untested: a real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages itself.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-release-offline-opening/
+
+## TASK-121 · 2026-12-26 · Release candidate on the time release (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (round2/CI.txt), because the run is on this commit. The local browser runs (offline opening, timer, check-in, full storage, overtaken) were still going when this was written; their results are there too.
+local, app code 3029d9c: npm test 117 commands, 3,278 tests, 3,277 passed, 0 failed, 1 skipped. www/ parity passes. Counts: 912 mandatory, 2,011 wider (playwright --list: 2,948 in all). The known-failures list is unchanged.
+going back, in a real browser with the real workers of both builds (tests/offline-opening-way-back.spec.js on branch way-back-offline-opening): 6 of 6. The files are stored and a check-in, a Stop and a Start wait: opened online; opened offline first; a whole day offline after the
+  site changed; an open page that is reloaded; forward again; and straight to way-back-task-128. The page then has the time release's token on every own file and nothing from a stored set. Each session once, each time within 2 s of the press.
+not proven: the hosted failure of full-storage-overtaken.spec.js on 06e9be3 (run 51904928142, first attempt) was not reproduced; the test and the code around it changed in TASK-128.
+untested: a real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages itself.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-release-offline-opening/round2/

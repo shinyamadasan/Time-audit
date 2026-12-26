@@ -1,8 +1,11 @@
-# Opening without internet, December 26, 2026 (TASK-121, with TASK-120, TASK-127 and the privacy release)
+# Opening without internet, December 26, 2026 (TASK-121)
 
 Status: release candidate on branch `release-offline-opening`, not live yet. What is already logged is not changed.
 
-**It is one release with three others:** the privacy release, the full storage (TASK-120) and the check-in without internet (TASK-127). They go live together. Their part is described in docs/RELEASE_TASK_120_STORAGE.md. This page is about opening the app without internet, and about going back.
+## The order
+1. First the privacy release.
+2. Then the time release (branch `task-128-overtaken-start`: full storage, check-in without internet, second device; docs/RELEASE_TASK_120_STORAGE.md). Without it, this release would show a question that cannot be answered offline.
+3. Then this one: on `main`, merge `release-offline-opening`, check that the web tree is the one pinned in ci.yml, push once. It adds only the opening without internet. If the time release changed after 45ae951, stop: this branch must get the change first.
 
 ## What is new
 - **The app opens without internet**, also a day after your last visit and after restarting the browser. You see your entries and the running timer. If the app was closed for more than 2 minutes while a timer ran, it asks "Timer was running", as it does online; both answers work.
@@ -29,20 +32,23 @@ Open the app once with internet and leave it open for about 10 seconds. From the
 - **The phone app (Android) is not included.** It already has its files on the phone.
 
 ## How to go back
-**Never go back to a plain earlier version.** It cannot read a Start or Stop that still waits on a device behind a check-in or an end, and would stop saving time there. There are two safe steps; take the first that is enough. In both, all logged time stays, and what waits is sent.
+Never go back to a version older than the time release: it cannot read a Start or Stop that still waits on a device, and would stop saving time there. In all steps below, logged time stays and what waits is sent. Take the first step that is enough.
 
-**1. Only the opening without internet makes trouble: the off switch.**
-In `sw.js` and `www/sw.js` change `OFFLINE_OPENING = true` to `false`, update the two pins in ci.yml (the new values are in the comment above them), push. At the next opening with internet, sometimes the one after it, the copy is deleted. The app then opens as it does today; everything else in the release stays.
+**1. The off switch.** In `sw.js` and `www/sw.js` change `OFFLINE_OPENING = true` to `false`, update the two pins in ci.yml (the new values are in the comment above them), push. At the next opening with internet, sometimes the one after it, the copy is deleted and the app opens as it did before this release.
 Our tests for opening without internet fail while it is off. That is expected.
 
-**2. The time tracking makes trouble too: the prepared way-back build.**
-On `main`, merge the branch `way-back-offline-opening` (one merge, nothing to revert), check that the web tree is the one pinned in its ci.yml, push once. Then close all ChronaSense tabs and open the app again with internet. That build is the privacy release plus what is needed to read, show and send what waits. It also deletes the copy.
-- A device without internet still opens this release from its own copy until it is online once. What you press there is kept and sent.
-- With that build, after a Stop without internet, My Day keeps showing the old task until you are online. The live version does this today.
-- To go forward again: revert that merge (`git revert -m 1 <that merge>`) and push. The copy is stored again.
-- If something else went live after this release, stop: the way-back build must get those changes first.
+**2. Take this release back.** You are then on the time release again.
+1. On `main`: `git merge --no-ff origin/way-back-offline-opening`. Nothing is reverted first. If git reports a conflict, or something else went live after this release, stop and ask.
+2. Check: `git diff --stat origin/way-back-offline-opening` prints nothing. Then push once.
+3. After about two minutes open the app again with internet, twice.
 
-Both steps were tried in a real browser with the copy stored and presses waiting, and step 2 with git as well. Details: docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md on that branch.
+The copy on each device is deleted too. A device without internet still opens this release from its own copy until it is online once; what you press there is kept and sent.
+To go forward again: `git revert -m 1 <that merge>` and push. The copy is stored again.
+If you must go back a second time after that: revert the commit that went forward (`git revert <that commit>`). Merging the branch again would change nothing.
+
+**3. The time release must go back too.** Do step 2 first, then the steps in docs/RELEASE_TASK_120_STORAGE.md (branch `way-back-task-128`).
+
+All steps were rehearsed with git. Steps 1 and 2 were also tried in a real browser with the copy stored and presses waiting, and so was step 3 for a device that skipped step 2.
 
 ## Not tested
 A real phone, Safari, Firefox, real accounts, and the live website itself.

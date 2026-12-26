@@ -31,7 +31,7 @@ Status: candidate on `task-128-overtaken-start`, which contains all three, not l
 
 ## How to go back
 **There is one build to go back to, for all three: branch `way-back-task-128` (the app files of `way-back-task-127`, web tree `30e7efd0`). Never go back to the plain earlier version, and not to `way-back-task-120`.** With those, a device where something still waits would stop saving time.
-If something else went live after this release, stop: the way-back build must get those changes first.
+If something else went live after this release, stop: the way-back build must get those changes first. The one exception is the opening without internet (TASK-121): take that back first (docs/RELEASE_OFFLINE_OPENING.md, step 2), then go on here.
 1. On `main`, make one merge that takes exactly the files of that branch. Nothing is reverted first:
 ```
 git merge -s ours --no-commit --no-ff origin/way-back-task-128
