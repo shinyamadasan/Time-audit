@@ -6424,6 +6424,19 @@ acceptance:
   - [ ] npm test, CI 16/16, DECISIONS, pins, tokens, www/ mirror, and a way back that knows the new data.
 constraints: stop and report if a stored format, database rules or the server must change. Gate `approved`, held for the owner.
 
+### TASK-129 - A carried task whose day is changed in the plan form never makes the server refuse the whole account
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: bug found in the TASK-111 review, 914555c8, on live too, 2026-12-26 (bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (ChatGPT can then read no plan of that account)
+depends-on: TASK-111 (same code)
+context: carry a task from Unfinished, then change its day in the plan's own form: functions/src/plan-read.js:98 answers CONFLICT for the whole account. Evidence D:/ChronaSenseQualificationEvidence/20261226-task111-review/.
+acceptance:
+  - [ ] Failing test first with the real function code. After the change the server reads the plan, and the task is in the chosen day once, on both devices.
+  - [ ] It is written down what happens to accounts already in this state, and how they get free.
+  - [ ] npm test, pins, CI 16/16.
+constraints: fix on the app side. If a function change is needed, stop and report: a Functions deploy needs its own owner approval. Gate `approved`, held for the owner.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
