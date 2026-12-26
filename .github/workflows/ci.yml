@@ -166,7 +166,8 @@ env:
   # TASK-121 review round 2 (M3): 1571 -> 1574 (3 more cases in tests/offline-opening.spec.js; playwright --list).
   # TASK-121 with TASK-127: 1574 -> 1577 (3 cases in tests/offline-opening-timer.spec.js; playwright --list).
   # Offline opening with TASK-127: 1838 + 19 + 3 = 1860 (playwright --list).
-  WIDER_COUNT: 1860
+  # The off switch while presses wait: 1860 -> 1861 (tests/offline-opening-timer.spec.js; playwright --list).
+  WIDER_COUNT: 1861
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -337,8 +338,9 @@ env:
   # TASK-127 (4fdbaa8): index.html, timer-command.js, root and www/, token 20261225-offline-checkin (also on timer-command.js). Was web c5033d83..., bundle dbe8e95f... at f4779a4. Rules unchanged.
   # TASK-127 round 2 (1672872) with TASK-120 (a638005): index.html, timer-command.js, root and www/, token 20261225-checkin-privacy. Was web 6b4cf222..., bundle f3ee66af... at d6ce5a0. Rules unchanged.
   # TASK-121 (a798fc2): sw.js and index.html, root and www/, token 20261225-task121; review fixes in sw.js. Was web d7608861..., bundle 5b23c81b... at 17bf43c. Rules unchanged.
-  RELEASE_WEB_TREE: 5c9c7d8b297cab1cd3266405826b2a851b3645f90edddf67d08f69d0fae7d1e6
-  RELEASE_BUNDLE_TREE: a96b7e3fb625bf0fd75984ee93f4c7107db8de2f28abbd4a79a847b25fb103a9
+  # TASK-121 with TASK-127, TASK-120 and the privacy release (e4057bc): recomputed on the merged tree (D:/t/pins.mjs), token 20261226-offline-opening. Was web 5c9c7d8b..., bundle a96b7e3f... at 27ab5f1. Rules unchanged. With only the off switch changed (false in sw.js and www/sw.js): web 8b77aa4e7f22a5e5e5b6f9550a45eb37e9e1f43b351dcc175b902f02097fdd7e, bundle 30b95ec6c6dbaba1e0e5a5f2111de4bf09c49176102fd782616ee5803c7192e5.
+  RELEASE_WEB_TREE: fd6bf13710a477352ec23c1791545f8809e26601621933dc0fe760b29ee56f6b
+  RELEASE_BUNDLE_TREE: 87187ec32174a0276e461f43588c0308333eeb34e67614b111f2246870899085
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

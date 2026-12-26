@@ -6351,10 +6351,10 @@ status: review
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-121 (bug found in TASK-115's measurement, reproduced 2026-12-24; bug fixes are allowed in the freeze; held for merge approval)
 priority: P2
-depends-on: TASK-107, TASK-109; goes live only after TASK-127 (review M1)
+depends-on: TASK-107, TASK-109; goes live only together with TASK-127 (review M1)
 files: sw.js, index.html (worker messages, font sheet link), www/, tests, records
-after TASK-127 is merged: also merge branch task-121-timer-tests (one commit: tests/offline-opening-timer.spec.js, 3 cases, WIDER_COUNT + 3). It must pass before the release.
-  In the merge with TASK-127 keep the font link of TASK-121 in index.html (`media="print" onload="this.media='all'"`), root and www/: both branches change the lines around it. offline-opening.test.js fails without it.
+release candidate: branch release-offline-opening = 550cad7 + task-127-offline-checkin (27ab5f1, with TASK-120 and the privacy release) + task-121-timer-tests (75bb214) + review 2acf798. Held for the owner. Way back: branch way-back-offline-opening.
+  The font link of TASK-121 in index.html (`media="print" onload="this.media='all'"`), root and www/, was kept in that merge. offline-opening.test.js fails without it.
 context: report, runs and trial worker: D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md. Line numbers are those of e5b8378.
   sw.js answers only sound files (sw.js:111). Everything else depends on the browser cache, which GitHub Pages limits to 10 minutes. With no network the
   app does not open 11 minutes, 1 hour or 1 day after the last visit. On a network that never answers it stays blank. Once open, time is safe: a

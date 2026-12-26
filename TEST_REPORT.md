@@ -7314,3 +7314,14 @@ also run (round3/): takeover asked for through the developer tools; a second pag
 local, on the final app code (a798fc2): npm test 116 commands, 3,191 tests, 3,190 passed, 0 failed, 1 skipped (one new unit test). offline-opening.spec.js 19 of 19. www/ parity passes. Counts: 1,571 -> 1,574 wider; the known-failures list is unchanged.
 untested: as before: a real phone, the Android app, Safari, Firefox (whether they also wait for a worker that has work), real accounts, GitHub Pages itself.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task121/round3/
+
+## TASK-121 · 2026-12-26 · Release candidate `release-offline-opening` (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. The same for the local runs of accounting-long-timer, full-storage and offline-checkin (specs1/), which were still going when this was written.
+local, on the final app code (e4057bc): npm test 117 commands, 3,264 tests, 3,263 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Counts: 911 mandatory, 1,861 wider (playwright --list: 2,797 in all).
+  offline-opening.spec.js with the timer cases 22 of 22, and the new off switch case 1 of 1. my-day-morning, settings-sync, partner specs, pair-accountability, wife-shared-accountability, personal-day-web-runtime, startup-truthful-signin: 191 of 191.
+going back, in a real browser with the real workers of both builds (tests/offline-opening-way-back.spec.js on branch way-back-offline-opening), files stored and a check-in, a Stop and a Start waiting: 4 of 4. Opened online; opened offline first from the
+  old files, with more presses; forward again with a waiting Stop; and with the live sw.js for comparison (nothing lost, the stored files stay). Every session once, each time within 2 s of the press.
+going back, with git in a throwaway clone, main at 6ae42cb and at e83c715: "revert the release, then merge way-back" conflicts from 6ae42cb. One merge of the new branch gives exactly the way-back files from both, and its revert gives the release again.
+found, same on 6ae42cb and in the way-back build, not in the release: after a Stop without a network, My Day keeps showing the old task and no Start until the device is online.
+untested: a real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages itself.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-release-offline-opening/

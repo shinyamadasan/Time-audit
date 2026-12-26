@@ -1,9 +1,8 @@
-# Opening without internet, December 25, 2026 (TASK-121)
+# Opening without internet, December 26, 2026 (TASK-121, with TASK-120, TASK-127 and the privacy release)
 
-Status: ready for review, not live yet. Your logged time, timer, plans and numbers are not touched.
+Status: release candidate on branch `release-offline-opening`, not live yet. What is already logged is not changed.
 
-**This release goes live only after TASK-127** (the check-in and the question "Timer was running" without internet). This page describes the app with both. Without TASK-127, an app opened offline more than 2 minutes after closing, with a
-running timer, would show that question and could not be used until you are online.
+**It is one release with three others:** the privacy release, the full storage (TASK-120) and the check-in without internet (TASK-127). They go live together. Their part is described in docs/RELEASE_TASK_120_STORAGE.md. This page is about opening the app without internet, and about going back.
 
 ## What is new
 - **The app opens without internet**, also a day after your last visit and after restarting the browser. You see your entries and the running timer. If the app was closed for more than 2 minutes while a timer ran, it asks "Timer was running", as it does online; both answers work.
@@ -30,10 +29,20 @@ Open the app once with internet and leave it open for about 10 seconds. From the
 - **The phone app (Android) is not included.** It already has its files on the phone.
 
 ## How to go back
-1. Best: in `sw.js` and `www/sw.js` change `OFFLINE_OPENING = true` to `false` and push. At the next opening online, sometimes the one after it, the copy is deleted and everything works as before.
-2. Or revert the release merge on `main`. The effect is gone too, but about 4 MB of unused files stay in the browser.
+**Never go back to a plain earlier version.** It cannot read a Start or Stop that still waits on a device behind a check-in or an end, and would stop saving time there. There are two safe steps; take the first that is enough. In both, all logged time stays, and what waits is sent.
 
-Either way your data stays as it is.
+**1. Only the opening without internet makes trouble: the off switch.**
+In `sw.js` and `www/sw.js` change `OFFLINE_OPENING = true` to `false`, update the two pins in ci.yml (the new values are in the comment above them), push. At the next opening with internet, sometimes the one after it, the copy is deleted. The app then opens as it does today; everything else in the release stays.
+Our tests for opening without internet fail while it is off. That is expected.
+
+**2. The time tracking makes trouble too: the prepared way-back build.**
+On `main`, merge the branch `way-back-offline-opening` (one merge, nothing to revert), check that the web tree is the one pinned in its ci.yml, push once. Then close all ChronaSense tabs and open the app again with internet. That build is the privacy release plus what is needed to read, show and send what waits. It also deletes the copy.
+- A device without internet still opens this release from its own copy until it is online once. What you press there is kept and sent.
+- With that build, after a Stop without internet, My Day keeps showing the old task until you are online. The live version does this today.
+- To go forward again: revert that merge (`git revert -m 1 <that merge>`) and push. The copy is stored again.
+- If something else went live after this release, stop: the way-back build must get those changes first.
+
+Both steps were tried in a real browser with the copy stored and presses waiting, and step 2 with git as well. Details: docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md on that branch.
 
 ## Not tested
 A real phone, Safari, Firefox, real accounts, and the live website itself.

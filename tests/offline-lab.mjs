@@ -3,6 +3,7 @@
 // Firebase SDK files, a stand-in for Google's token endpoints and the real RTDB emulator with the real rules.
 // The time since the last visit is given by the standard Age header, so the browser's own cache rules decide what is too old.
 import { chromium } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import http from 'node:http';
@@ -16,6 +17,11 @@ export const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 export const sleep = ms => new Promise(done => setTimeout(done, ms));
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
 const SCOPE = '/app/'; // like /Time-audit/ on GitHub Pages: not the root of the site
+
+/** A file of the app: of this checkout, or of another build (a commit), read from git once. */
+const old = new Map();
+const read = (build, file) => { if (!build) return readFileSync(path.join(APP, file)); const key = `${build}:${file}`;
+  if (!old.has(key)) old.set(key, execFileSync('git', ['show', key], { cwd: APP, maxBuffer: 256 * 1024 * 1024 })); return old.get(key); };
 
 /** One switchable connection for everything the device reaches: on | cut (reset) | hang (accepted, never answered). */
 class Gate {
@@ -45,7 +51,8 @@ export const account = (uid, name, count = 12) => ({
 export async function startLab() {
   const gate = new Gate(), emulator = await startEmulator(), rules = readFileSync(path.join(APP, 'firebase.rules.json'), 'utf8'), servers = [], rtdb = await gate.open(emulator.port);
   // `change(file, text)`: another release. `fail(file)`: 'break' ends the answer in the middle, 'slow' answers after 6 s, a number is that HTTP status.
-  const state = { age: 0, log: [], ns: null, change: null, fail: null, fontHangs: false };
+  // `build`: the commit whose files are served; null: the files of this checkout.
+  const state = { build: null, age: 0, log: [], ns: null, change: null, fail: null, fontHangs: false };
   const listen = async (handler, gated = true) => { const server = http.createServer(handler); await new Promise(done => server.listen(0, '127.0.0.1', done)); servers.push(server); return gated ? gate.open(server.address().port) : server.address().port; };
   const answer = (request, response, body, headers) => {
     const etag = `"${createHash('sha1').update(body).digest('hex').slice(0, 16)}"`, same = request.headers['if-none-match'] === etag;
@@ -73,7 +80,7 @@ export async function startLab() {
     const file = pathname.slice(SCOPE.length) || 'index.html', full = path.join(APP, file), fail = state.fail?.(file);
     if (file.includes('..') || !TYPES[path.extname(file)] || !existsSync(full)) { response.writeHead(404).end(); return; }
     if (typeof fail === 'number') { state.log.push([request.url, fail]); response.writeHead(fail, { 'content-type': 'text/html' }).end('<h1>made-up fault</h1>'); return; }
-    let body = readFileSync(full);
+    let body = read(state.build, file);
     if (file === 'index.html') { const boot = `<script>(()=>{const real=firebase.initializeApp.bind(firebase);let app;firebase.initializeApp=(cfg,name)=>{if(name)return real(cfg,name);if(app)return app;
       app=real({apiKey:'demo',projectId:'demo-offline',databaseURL:'http://127.0.0.1:${rtdb}?ns=${state.ns}'});app.auth().useEmulator('${CDN}',{disableWarnings:true});app.database().useEmulator('127.0.0.1',${rtdb});app.database().INTERNAL.forceWebSockets();return app;};})();</script>`;
       body = Buffer.from(body.toString('utf8').replace(/https:\/\/fonts\.googleapis\.com\/css2[^"]*/, `${CDN}/fonts.css`)

@@ -8694,3 +8694,12 @@ files: sw.js, www/sw.js, tests/offline-opening.spec.js, ci.yml (count, pins), re
 release token: unchanged (never shipped). index.html is unchanged.
 files: sw.js, www/sw.js, offline-opening.test.js, tests/offline-opening.spec.js, ci.yml (count, pins), records.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-121 · 2026-12-26 · Release candidate `release-offline-opening` (built by Claude)
+merged: 550cad7 (TASK-121) + 27ab5f1 (TASK-127 with TASK-120 and the privacy release e83c715) + 75bb214 (timer tests) + 2acf798 (review, approved).
+app code: nothing beyond the merge. It is 27ab5f1 plus exactly TASK-121's lines (font link, the sign-in line with two CSS rules, the section "OPENING WITHOUT A NETWORK", sw.js as in 550cad7).
+conflicts: the font link line in index.html (TASK-121's kept, with the common token on style.css) and tokens; ci.yml counts and pins (counted and computed again); package.json (both tests); the token test (both lists); records (both sides, #81 to #84 in order).
+release token: 20261226-offline-opening on every governed file; the tokens of both candidate branches are retired.
+new: one test (the off switch while presses wait), `build` in tests/offline-lab.mjs, the way back (DECISIONS #83, "Going back"; branch `way-back-offline-opening`), the reviewer's note about the 60 seconds in #83.
+corrected: the way back of TASK-120/127 said "revert the release, then merge the way-back branch". That fails when this release is merged straight onto the live 6ae42cb. The new branch needs one merge.
+→ held for the owner (gate `approved`: accounting, timer state). Nothing merged to main or deployed.

@@ -471,7 +471,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   `redrawWaitingSoon`: another tab changed what waits. `focus-mode.js`: `focusEndWaits`, `closeEndedFocus`, `focusWaitsForItself`, `showFocusBreakDone`, `leaveWaitingFocus` (Exit behind Focus' own waiting phases); `restoreFocusProducer` remembers the phases it passed.
   `timer-command.js` `holdClass`: an end of Away that another device overtook is held for review.
 - What follows a press that is not decided yet (round 5, decision 6 in DECISIONS #79): `ordinaryProvisionalState` looks for the press before it also in the queue and the slots and then answers `conflict`; it throws only when that press is nowhere.
-  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to is branch `way-back-task-127` (#79 limit 15, #84).
+  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to is branch `way-back-offline-opening` (it contains `way-back-task-127`; #79 limit 15, #83, #84).
 - The words of the notices: `accountingAllSent()`, `accountingSentText()` ("Everything you logged here is sent" only when that is so).
 - "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
 - Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
@@ -1984,8 +1984,8 @@ It does nothing on a page that came from the set (`<html data-app-files="stored"
 `sw.js` side: `OFFLINE_OPENING` (off switch), `APP_FILES_ON`, `openAppSafely()` → `openApp()` (network first, 4 s), `fileOfSet()` (its last own file ends the hold on the old worker, `HOLD_MS`), `storeAppFiles()` → `writeSet()`, `currentSet()`, `setPatient()`, `dropSets()`.
 Caches: `chrona-app-files-<time>` (one set; complete only with its `__app-files-set` record), `chrona-audio-v1` (sounds).
 There is one service worker, `sw.js`. The inline worker `swCode` that CLAUDE.md still names was removed on July 8, 2026 (bdb479c).
-Tests with a running timer (need TASK-127): `tests/offline-opening-timer.spec.js`, on branch `task-121-timer-tests` until then.
-Tests: `tests/offline-opening.spec.js` with `tests/offline-lab.mjs` (real sw.js, a connection that can be cut or hang, releases), `offline-opening.test.js`.
+Tests with a running timer, and the off switch while presses wait (need TASK-127): `tests/offline-opening-timer.spec.js`. Going back: branch `way-back-offline-opening`, `tests/offline-opening-way-back.spec.js` there.
+Tests: `tests/offline-opening.spec.js` with `tests/offline-lab.mjs` (real sw.js, a connection that can be cut or hang, releases, `build`: the files of another commit), `offline-opening.test.js`.
 
 ## [Service Worker Ping Scheduler]
 Lines: 7547–7587

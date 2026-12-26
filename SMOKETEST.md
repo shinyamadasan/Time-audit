@@ -131,7 +131,7 @@ GitHub Actions runs both commands automatically on pushes and pull requests to `
 
 ## 12.1 Opening without a network (TASK-121)
 
-Only with TASK-127 in the same build.
+TASK-127 is in this release; without it this step fails.
 
 - [ ] Open the app online, start a timer, wait 20 seconds, close it. Airplane mode, wait 5 minutes (not seconds) → open it: the app opens with your entries, and "Timer was running" asks. "No" closes the question and the timer runs on
 - [ ] The same again with "Yes": the question closes and the timer is stopped

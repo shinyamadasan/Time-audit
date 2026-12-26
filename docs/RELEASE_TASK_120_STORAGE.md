@@ -20,12 +20,12 @@ Status: candidate on `task-120-full-storage`, not live. The privacy release goes
 - The Android app does not have any of this until it gets its own new version.
 
 ## How to go back
-**Never go back to the plain earlier version. This release also contains TASK-127 (check-in offline), so go back only to the build on branch `way-back-task-127`, not to `way-back-task-120`.** With the earlier version, a device where an Away, a break, Focus or a log by hand still waits would stop saving time.
-1. On `main`, revert the merge of this release (`git revert -m 1 <that merge>`), but do not push yet.
-2. Merge `way-back-task-127`, check that the web tree is the one pinned in its ci.yml, then push both together.
+**Never go back to the plain earlier version. This release also contains TASK-127 (check-in offline) and the opening without internet (TASK-121), so go back only to the build on branch `way-back-offline-opening`, not to `way-back-task-127` or `way-back-task-120`.** With the earlier version, a device where an Away, a break, Focus or a log by hand still waits would stop saving time.
+1. On `main`, merge `way-back-offline-opening`. Do not revert anything first.
+2. Check that the web tree is the one pinned in its ci.yml, then push once.
 3. Close all ChronaSense tabs and open the app again. No data has to be changed.
 
-These steps were rehearsed with git: they give exactly the tested files of that build. To go forward again, revert both commits, the newer one first, and push once.
+These steps were rehearsed with git: they give exactly the tested files of that build. To go forward again, revert that merge (`git revert -m 1`) and push once. See also docs/RELEASE_OFFLINE_OPENING.md.
 
 That build sends everything that waits and takes new presses. It does not have the extra room, so when storage is really full, keep the page open. Going forward to this version again works.
 If something else went live after this release, stop: the way-back build must get those changes first.

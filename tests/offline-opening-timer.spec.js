@@ -1,6 +1,6 @@
 // TASK-121 with TASK-127: the app is opened again without a network while a timer runs, more than 2 minutes after it was closed, so the
 // question "Timer was running" is on the screen; or a check-in came due offline. The buttons a person sees must do what they say.
-// THESE FAIL WITHOUT TASK-127 (accounting code), on purpose: TASK-121 may go live only after it. Real clicks; no app function is called to act.
+// THESE FAIL WITHOUT TASK-127 (accounting code), on purpose: TASK-121 may go live only with it. Real clicks; no app function is called to act.
 import { test, expect } from '@playwright/test';
 import * as L from './offline-lab.mjs';
 
@@ -43,5 +43,13 @@ test('a check-in comes due offline, and the app is closed and opened again offli
   const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); await L.sleep(2500);
   await expect(question(page)).toBeHidden(); await stop(page); // the page was open until a moment ago: nothing to ask
   await start(page, 'Session B'); await later(7); await stop(page); await L.settle(page, true); await L.sleep(1500); await page.close();
+  const saved = await back(2); expect(saved).toEqual([['Session A', expect.any(Number)], ['Session B', 7]]); expect([31, 32]).toContain(saved[0][1]);
+});
+
+test('the off switch is released while presses wait on the device: the stored files go, everything is sent, and work goes on', async () => {
+  const first = await begin(); await d.net('offline'); await later(31); await noted(first); await L.sleep(1500); await stop(first); await start(first, 'Session B'); await L.settle(first, true); await L.sleep(1500); await first.close();
+  await later(1); await d.net('on'); const { page, first: opened } = await L.newWorker(d, (file, text) => file === 'sw.js' ? text.replace('const OFFLINE_OPENING = true;', 'const OFFLINE_OPENING = false;') : text);
+  expect(opened.error).toBeNull(); await L.usable(page); await expect.poll(() => L.sets(page).then(found => found.names)).toEqual([]);
+  await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page); await later(6); await stop(page); await L.settle(page); await page.close();
   const saved = await back(2); expect(saved).toEqual([['Session A', expect.any(Number)], ['Session B', 7]]); expect([31, 32]).toContain(saved[0][1]);
 });
