@@ -1460,15 +1460,17 @@ export function createPlanAuthority(deps = {}) {
     // Concurrent claims resolve by the existing stable relocation ordering.
     // It counts on from the last move known for this id, deleted copies included: a second
     // claim numbered 1 again would only tie with the first, and lose to it by name (TASK-111).
-    moved = {
-      ...moved,
-      relocationRevision: nextPlanItemRelocation(relocationIndex().get(carryId) || replaces?.item, {
-        fromDayId: sourceTarget.id,
-        toDayId: destination.id,
-        updatedAt: moved.updatedAt,
-        updatedBy: moved.updatedBy,
-      }),
-    };
+    // `replaces` is for a copy with another id (one from before the calendar plans).
+    const last = relocationIndex().get(carryId) || replaces?.item;
+    const relocationRevision = nextPlanItemRelocation(last, {
+      fromDayId: sourceTarget.id,
+      toDayId: destination.id,
+      updatedAt: moved.updatedAt,
+      updatedBy: moved.updatedBy,
+    });
+    // A deleted copy may have been moved on, to a day this device has not received yet: leave room for that move.
+    if (last?.deleted) relocationRevision.sequence++;
+    moved = { ...moved, relocationRevision };
     // The Top 3 holds on the destination too. A stale PRIORITY moved into a day whose
     // Top 3 is already full lands as an Other planned task instead: recovery is never
     // blocked by the cap, and the cap is never exceeded by recovery. A stale task stays
@@ -1717,8 +1719,8 @@ export function createPlanAuthority(deps = {}) {
     if (existing.item.done) throw new Error('That task is already done.');
     const result = placeStaleItem({ sourceTarget, itemId, destination, stamp, nowMs, replaces: existing });
     saveItems(oldTarget, rawItems(oldTarget).map(candidate => (
-      // It keeps the new move's number: a device that does not have the new day yet still counts on from it.
-      candidate.id === existing.itemId ? stamp({ ...candidate, deleted: true, relocationRevision: result.item.relocationRevision }) : candidate
+      // It keeps its own number and day: a copy that names two other days makes the server refuse every plan (plan-read.js).
+      candidate.id === existing.itemId ? stamp({ ...candidate, deleted: true }) : candidate
     )), { allowLegacyRecovery: true });
     return result;
   }

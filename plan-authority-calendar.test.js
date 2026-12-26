@@ -935,6 +935,65 @@ test('TASK-111: the original day is not rewritten, and the task keeps one id, so
   assert.equal(raw(a), before);
 });
 
+/** What the server's own plan reader says about everything this account has stored. */
+async function serverReads(app, day = SUN) {
+  const { createPlanRead } = await import('./functions/src/plan-read.js');
+  await sync(app);
+  const room = { ...structuredClone(app.db.getAt('rooms/uid_A') || {}), settings: { timezone: MANILA }, plans: structuredClone(app.legacy.plans) };
+  const read = await createPlanRead({ roomId: 'uid_A' }, { domain: { readRoomCollection: async (_identity, name) => structuredClone(room[name] ?? null) }, nowMs: app.clock.now });
+  return (await read.read({ store: 'calendar', id: `cal1:${day}` })).items.map(entry => entry.itemId);
+}
+
+test('TASK-111: after every kind of move the server can still read the account\'s plans, and finds the task in the chosen day', async () => {
+  const id = `ocarry1|${SOURCE_DAY}|source`;
+  const flows = {
+    'moved once': [['move', MON]],
+    'day changed': [['move', MON], ['move', SUN]],
+    'day changed many times': [['move', MON], ['move', SUN], ['move', TUE], ['move', MON], ['move', SUN]],
+    'removed, then moved': [['move', MON], ['remove', MON], ['move', SUN]],
+    'day changed, removed, moved to the first day again': [['move', MON], ['move', SUN], ['remove', SUN], ['move', MON]],
+  };
+  for (const [name, steps] of Object.entries(flows)) for (const writer of ['a', 'z']) {
+    const { a } = movers();
+    for (const [step, day] of steps) if (step === 'move') move(a, writer, day); else removeCopy(a, writer, day);
+    for (const day of [SUN, MON, TUE]) assert.deepEqual(await serverReads(a, day), day === steps.at(-1)[1] ? [id] : [], `${name}, ${day}`);
+  }
+  const { a } = movers();
+  leftByTheBug(a);
+  move(a, 'a', TUE);
+  assert.deepEqual(await serverReads(a, TUE), [id], 'a task lost before this change, moved again');
+});
+
+test('TASK-111: a copy from before the calendar plans has another id: the new day still counts as the later choice, also when the old copy could not be deleted', () => {
+  const app = makeApp({ nowMs: at(SUN, '11:00'), boundary: null, legacySeed: { [SOURCE_DAY]: { items: [item('source')], updatedAt: 1 } } });
+  const go = (day, method) => app.authority[method]({ sourceTarget: app.authority.targetById(SOURCE_DAY), itemId: 'source', destination: app.authority.targetById(day), stamp: by('a') });
+  const old = go(SUN, 'moveStaleItem');
+  app.authority.activateCalendar();
+  const saveItems = app.legacy.saveItems;
+  app.legacy.saveItems = () => { throw new Error('storage is full'); };
+  assert.throws(() => go(MON_ID, 'rescheduleStaleItem'), /storage is full/);
+  app.legacy.saveItems = saveItems;
+  app.authority.invalidate();
+  const found = app.authority.staleMoveDestination('source', SOURCE_DAY);
+  assert.equal(found?.dayId, MON_ID);
+  assert.notEqual(found.itemId, old.carryId);
+  assert.deepEqual(app.authority.recoveryConflicts(), []);
+});
+
+test('TASK-111: a day that does not take the task is an error, never "moved", and the task stays where it was', () => {
+  for (const moved of [false, true]) {
+    const { a } = movers();
+    if (moved) move(a, 'a', MON);
+    const write = a.calendar.writePlanItems;
+    a.calendar.writePlanItems = () => {}; // the store says nothing and keeps nothing
+    assert.throws(() => move(a, 'a', SUN), /could not be placed/);
+    a.calendar.writePlanItems = write;
+    a.authority.invalidate();
+    assert.deepEqual(placed(a), moved ? [MON] : []);
+    assert.deepEqual(unfinished(a), moved ? [] : ['source']);
+  }
+});
+
 test('TASK-111: the server\'s copy of the move rules sees the task in the same day', async () => {
   const shared = await import('./functions/shared/plan-item-relocation.js');
   const { a } = movers();
