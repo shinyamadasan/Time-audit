@@ -5978,6 +5978,7 @@ function renderAccountingReview() {
     else if (item.reason === 'held-session-ended') text.textContent = `${item.label}${name} was pressed while this device's clock was behind. The session was stopped later, so this copy was backed up on this device and not used.`;
     else if (item.reason === 'held-clock-ping') text.textContent = `${item.label} was skipped because this device's clock was behind. Nothing was logged; a copy was backed up on this device.`;
     else if (item.reason === 'unclassified-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so this copy was backed up on this device and not logged again.`;
+    else if (item.reason === 'kept-span-covered') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was already logged, so it was not logged again.`;
     else if (item.reason === 'already-logged-by-another-device') text.textContent = `${item.label}${name} · already logged by another device; this copy was archived.`;
     else if (item.reason === 'answered-before') text.textContent = '"Timer was running" was answered twice. Your first answer counts: the session ended when the app was closed.';
     else if (item.reason === 'break-already-ended') text.textContent = 'This Break already ended on another device. No time was added twice.';
@@ -6031,13 +6032,15 @@ async function resolveAccountingHeld(id, disposition) {
 // meanwhile is never written twice, and a concurrent peer write is detected after the ACK (auditAccountingWrite).
 async function logAccountingKept(item) {
   const current = accountingReviewItems().find(other => other.id === item.id) || null;
-  const gaps = current?.gaps || [];
+  // TASK-128: another tab may have logged it a moment ago. This page then has the entry from the server, but its list is not drawn from it yet.
+  const heard = accountingCoverageRaw({ entries: _accountingRawEntries || {} });
+  const parts = (current?.gaps || []).flatMap((gap, index) => accountingGapsNow(gap, heard).map(part => [part, index])), gaps = parts.map(([part]) => part);
   if (!gaps.length) {
     showToast('That time is already covered by tracked work; nothing was logged.');
     if (item.held) await resolveAccountingHeld(item.id, 'logged-by-user');
     return false;
   }
-  const named = index => canonicalizeActivityInput(current.names?.[index] || item.activity || 'Work block');
+  const named = index => canonicalizeActivityInput(current.names?.[parts[index][1]] || item.activity || 'Work block');
   // release-rc2 (073 review SF-2): the last entry of this activity wins (the owner's latest labelling); with none, a
   // scheduled block keeps its own (the template's) energy; `deep` only when neither is known.
   const ownEnergy = typeof item.energy === 'string' && item.energy.trim() ? item.energy : null;

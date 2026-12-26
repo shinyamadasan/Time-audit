@@ -2495,6 +2495,7 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 4. **A Focus command that another device overtook** is kept for review like every other timer command, or settled when the server has all of its time. Nothing waits behind it. This narrows one sentence of #49: Focus keeps its earlier recovery only while nobody else changed its timer, which is where that recovery can finish. A clock conflict of a Focus is still not held (#50, rework 3).
 5. **Devices already stuck** get free by themselves on the first start on line: a dropped session is offered, a blocked Focus is classified, also after "Keep server version" was pressed.
 6. **One line per time.** A Start, Resume or check-in in front of the kept Stop of the same session does not offer the same minutes a second time.
+7. **"Log this time" counts what the page has just heard from the server**, also when its list is not drawn from it yet. A second tab pressed in that moment used to send the same time under the id one millisecond below. The check at the server read refused that, always, so an entry was never doubled; but the person could be told that another device had been first. Now nothing is sent and the message is that the time is already covered. A log that the server check refuses is named in the list for what it is ("was already logged, so it was not logged again").
 
 No stored format, database rule or server change. The kill switch of #49 brings back the earlier behaviour.
 

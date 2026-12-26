@@ -51,6 +51,8 @@ async function peer(browser, d, actions) {
   if (d.how === 'online') await settle(d.page);
 }
 const to = (page, minute) => page.evaluate(at => localStorage.setItem('__now', String(at)), T0 + minute * MIN);
+/** The app is closed while the time passes; an open page would note the running session at the new time. */
+const closedUntil = async (page, minute) => { await page.goto(lab.url + 'style.css'); await to(page, minute); };
 const running = page => page.evaluate(() => { // the way-back build has no shownTimer()
   if (typeof shownTimer === 'function') return shownTimer().running;
   const view = ordinaryProvisionalState() || accountingWaitingBefore(); return view ? !!view.frame.running && !view.conflict : running;
@@ -105,7 +107,7 @@ test('offline: "I closed it" on the question after the reload logs the next sess
   test.setTimeout(120_000);
   const d = await phone(context, 'on_closed', 'offline', { reloads: false }), { page } = d;
   await to(page, 40); await page.evaluate(() => observeOrdinaryProvisional()); await settle(page);
-  await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d); await sent(page);
+  await closedUntil(page, 55); await peer(browser, d, [[17, stopHere]]); await back(d); await sent(page);
   await page.getByRole('button', { name: /Yes, I closed it intentionally/ }).click(); await settle(page); await sent(page);
   expect(await timer(d)).toBeNull(); expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 17], ['Next', 25, 40]]);
   await takesNew(d, 70); none(d);
@@ -173,7 +175,7 @@ test('offline: the app was closed for more than four hours: the time is offered 
   test.setTimeout(120_000);
   const d = await phone(context, 'long', 'offline', { reloads: false }), { page } = d;
   await to(page, 45); await page.evaluate(() => observeOrdinaryProvisional()); await settle(page);
-  await peer(browser, d, [[30, stopHere]]); await to(page, 25 + 5 * 60); await back(d); await sent(page);
+  await closedUntil(page, 25 + 5 * 60); await peer(browser, d, [[30, stopHere]]); await back(d); await sent(page);
   expect(await offered(page)).toEqual([['Next', 30, 45]]); await expect(review(page)).toContainText('last seen');
   await takesNew(d, 340); none(d);
 });

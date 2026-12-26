@@ -8660,3 +8660,19 @@ M3 the way back: a build of its own, branch way-back-task-127. DECISIONS #84 and
 new tests in offline-checkin.spec.js: 13 (the page closed and locked in the wait, the late answer, pressed twice, the long session, no sound in Focus, a break and Away, the lock, and going back to the way-back build). full-storage-support.js: `WAY_BACK` is the new build.
   accounting-wall-observation.test.js: its bench has the two event functions of a page. No expectation changed.
 unchanged: stored format, rules, sync format, Functions, Worker, scripts/ci-known-failures.json.
+
+## TASK-128 · 2026-12-26 · Time started after another device ended the session or the Focus is never lost (built by Claude)
+branch: task-128-overtaken-start, on 27ab5f1e (TASK-127 with TASK-120 and the privacy release). For the independent review; held for the owner. Reasons, rule and limits: DECISIONS #85.
+  timer-command.js: a Start behind a press that another device overtook goes on with its own start when the server is idle and nobody has any of its time; else it is kept with its known start and end. An overtaken Focus is judged like every other timer command.
+    An Away or break that is on elsewhere counts as taken time.
+  accounting-command.js: such a Start is asked for itself instead of being put aside unseen. A Focus on which "Keep server version" could never finish is kept for review, and nothing waits behind it.
+  index.html: the list to review shows such a session with its start, its end and what nobody else has; after more than four hours up to when it was last seen running, in words. Not the same minutes twice (Start, Resume or check-in in front of the kept Stop).
+  release token 20261226-overtaken-start for every file of the common group.
+two unsteady tests of hosted run 51901547427:
+  accounting-stale-command.spec.js:242 (a second "kept:" command): the app, not the test. `logAccountingKept` now also counts the entries just heard from the server (DECISIONS #85, 7). The test stays as strict as it was; a new case forces the order.
+  full-storage-overtaken.spec.js:114 (a refresh between the end of the Focus and the Start): the app is right. That case is gone with fault 2; two new cases force such a refresh and expect the same exact result.
+new tests: tests/overtaken-start.spec.js (43 cases, two devices); 7 in timer-command.test.js, 4 in timer-command-coordinator.test.js; 1 in accounting-stale-command.spec.js; 2 in full-storage-overtaken.spec.js (the refresh).
+changed tests, tests/full-storage-overtaken.spec.js: (1) two cases expected that a Focus taken over and ended elsewhere blocks what follows. That was the fault; Focus now stands in the common list, with the stricter expectations of the others.
+  (2) The unsteady case "resumed after a crash" looked only at lines that end at minute 15 and could see the same time twice. The app now lists it once; the case checks the whole list, and also runs with the page noting the session just before the Stop. The app is now really closed before the time passes there; an open page could note the new time first, and then the question was not asked.
+  personal-day-boundary-web-runtime.test.js: the token.
+unchanged: stored format, rules, sync format, Functions, Worker, storage.js, focus-mode.js, scripts/ci-known-failures.json.

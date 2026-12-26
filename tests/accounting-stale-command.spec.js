@@ -280,6 +280,36 @@ test('an uncovered offline Start is archived and its time is offered once: "Log 
   for (const alias of kept.history.filter(op => op.phase === 'coalesced')) expect(alias.aliasOf).toBe(executed[0].id);
 });
 
+// The order behind a rare second command in the test above (hosted run 51901547427), forced: the other tab has heard of the new entry from the
+// server, but has not drawn its list from it yet, and is pressed then. It used to send the same time under another id. The server check refused
+// that, so no entry was doubled, but the person was told that another device had logged it.
+test('TASK-128: "Log this time" in a tab that has just heard of the entry logs nothing, keeps nothing and says that the time is covered', async ({ page, context }) => {
+  const uid = 'm2_uncovered_late', world = await emulator.fresh(rules);
+  await phoneShape(page, world, uid, { pcStart: T_TAP + MIN });
+  await page.evaluate(() => localStorage.removeItem('ta3-accounting-flag-no-auto-settle')); await page.reload();
+  await page.waitForFunction(() => accountingIdentity() && !accountingCoordinator().snapshot().queue.length && !accountingCoordinator().captures(roomCode).length, null, { timeout: 30000 });
+  const tab = await context.newPage(); await open(tab, world, uid);
+  for (const p of [page, tab]) await p.waitForFunction(() => window._accountingSourcesSeen?.size === 4 && accountingReviewItems().some(item => item.loggable));
+  // The press comes in the same moment in which the tab hears of the entry, before it draws anything from it.
+  await tab.evaluate(id => {
+    window.__said = []; const say = showToast, refresh = requestAccountingRefresh; showToast = (text, ...rest) => { window.__said.push(text); return say(text, ...rest); };
+    window.__pressed = new Promise(resolve => { requestAccountingRefresh = (...args) => {
+      const item = Object.values(_accountingRawEntries).some(entry => entry.id === id) && accountingReviewItems().find(item => item.loggable);
+      if (item) { requestAccountingRefresh = refresh; logAccountingKept(item).then(resolve); }
+      return refresh(...args);
+    }; });
+  }, OBSERVED);
+  expect(await page.evaluate(() => logAccountingKept(accountingReviewItems().find(item => item.loggable)))).toBe(true);
+  expect(await tab.evaluate(() => window.__pressed)).toBe(false);
+  expect(await tab.evaluate(() => window.__said)).toEqual(['That time is already covered by tracked work; nothing was logged.']);
+  // The same a little later: nothing waits any more, and this tab's list is still the old one. This gave the second command of the hosted run.
+  await tab.waitForFunction(() => !accountingHasPending() && !accountingReviewItems().some(item => item.loggable));
+  expect(await tab.evaluate(id => { entries = entries.filter(entry => entry.id !== id); window.__said = []; return logAccountingKept(accountingReviewItems().find(item => item.loggable)); }, OBSERVED)).toBe(false);
+  expect(await tab.evaluate(() => window.__said)).toEqual(['That time is already covered by tracked work; nothing was logged.']);
+  expect((await envelope(page)).history.filter(op => op.eventKey?.startsWith('kept:')).map(op => op.phase)).toEqual(['local-applied']);
+  expect(Object.values(await world.read(`rooms/uid_${uid}/entries`)).filter(row => row.activity === 'Work')).toEqual([expect.objectContaining({ id: OBSERVED, tsStart: T_TAP, ts: OBSERVED })]);
+});
+
 // A Stop the phone pressed offline at 04:35 after the PC had already stopped the same session at 04:20 and logged it.
 // `pingFirst`: the check-in ping due at minute 30 is captured as soon as the Stop is held, before the PC's Stop is shown.
 async function heldStop(page, world, uid, { pcEnd = 20, pingFirst = false } = {}) {

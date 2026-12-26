@@ -7266,3 +7266,16 @@ hosted run 51879368607 (e6b2f4e): one failure outside the list, focus-my-day-con
 the way back: its own report on branch way-back-task-127.
 SMOKETEST.md 12e: not walked by hand. untested: a real phone and a real lock screen (simulated by the page's hidden event and clock), the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/ (r2*.log)
+
+## TASK-128 · 2026-12-26 (tested by Claude, the builder)
+app code last changed in the commit named in the last pin of ci.yml; later commits change pins and records only. Emulator and made-up data only.
+failing first: the first 33 cases of tests/overtaken-start.spec.js on the unfixed code: 33 of 33 red. Some of those were red for a mistake in the test (a build that does not exist; no "Take over" on the PC). Corrected, those and the new ones were run on the unfixed 27ab5f1e again: 11 of 11 red (red2.log).
+"Log this time" in a second tab, forced on 27ab5f1e: the same picture as in the hosted run (local-applied and fenced-reconciled, the second id one millisecond lower), one entry on the server. With the fix one command (m1red.log, m1.log).
+two of the new or changed cases were unsteady in a first full run (the app was not closed while the time passed); corrected in the tests.
+the double line: with the new check switched off, the two cases "noted just before the Stop" fail; with it they pass.
+npm test: 3,270 tests, 3,269 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www identical.
+the way back (build 6345490 of way-back-task-127): 7 of 7, with real presses there, on line and offline, and forward again. No new build needed.
+looked at: the notice at 390 and 1280 px (review-390.png, review-1280.png).
+hosted run and the last full local run of the two files: CI.txt and final.log in the evidence folder.
+SMOKETEST.md 12f: new, not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/

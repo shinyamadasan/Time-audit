@@ -72,11 +72,13 @@ const ENDS = {
 const OTHER = ({ peer: end, then }) => [[0, end], ...(then ? [[0, then]] : []), [2, () => { startOrSwitchTask('PC work'); }], [5, stop]];
 
 /** Up to the moment the phone can send again: 'Next' runs from minute 25 to 35 (`last` 'before' the other device) or 55 ('after'). */
-async function run(context, browser, { name, how, last, build = null }) {
+async function run(context, browser, { name, how, last, build = null, refresh = false }) {
   const state = ENDS[name], d = await device(context, `over_${how}_${Object.keys(ENDS).indexOf(name)}_${last}${build ? '_' + build : ''}`, build), { page } = d;
   await act(page, ...start('Work')); await advance(page, 10); if (state.begin) await act(page, state.begin); await sent(page);
   await advance(page, 5); await cut(d, how); if (how === 'offline') await reload(d);
   await advance(page, 5); for (const press of state.end) await act(page, press); if (how === 'offline') await reload(d);
+  // A refresh of the page itself that waits between the end and the next Start (hosted run 51901547427), forced.
+  if (refresh) { await act(page, () => { hydrateAccounting(); }); expect(await page.evaluate(() => accountingHydratePending(accountingCoordinator(), roomCode))).toBe(true); }
   await advance(page, 5); await act(page, ...start('Next'));
   await advance(page, 10); if (last === 'before') await act(page, stop);
   if (how === 'offline') await reload(d);
@@ -109,6 +111,12 @@ for (const how of ['full', 'offline']) for (const name of Object.keys(ENDS)) for
     await back(d); await free(page); await onceAndGoesOn(d, name, last);
   });
 
+for (const how of ['full', 'offline']) test(`${how}: a refresh of the page that waits between the end of the Focus and the next session changes nothing`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await run(context, browser, { name: 'Focus', how, last: 'after', refresh: true }); await back(d); await free(d.page); await onceAndGoesOn(d, 'Focus', 'after');
+  expect(await d.page.evaluate(() => accountingHydratePending(accountingCoordinator(), roomCode))).toBe(false); // the refresh itself is done too
+});
+
 // TASK-128 (DECISIONS #85): a Focus that another device took over and ended is no exception any more, so it is in the list above. Until then this
 // file expected it to block: the end of the Focus stayed an open conflict and what was pressed after it waited behind it (limit 12 of #79).
 
@@ -130,7 +138,8 @@ for (const how of ['full', 'offline']) for (const noted of [false, true]) test(`
   test.setTimeout(120_000);
   const d = await device(context, `resumed_${how}_${noted}`), { page } = d; await cut(d, how);
   await act(page, ...start('Next'));
-  await page.evaluate(ms => { localStorage.setItem('__now', String(Date.now() + ms)); location.reload(); }, 5 * MIN); await reload(d); await act(page, async () => { await handleRecovery(false); });
+  // Really closed before the time passes: an open page would note the session at the new time, and then nothing is asked.
+  await page.goto(lab.url + 'style.css'); await page.evaluate(ms => localStorage.setItem('__now', String(Date.now() + ms)), 5 * MIN); await reload(d); await act(page, async () => { await handleRecovery(false); });
   expect((await waiting(page)).stored).toEqual(['start-timer', 'recovery']);
   await peer(browser, d, [[1, () => { _startTimer('PC work'); }], [5, stop]]); await advance(page, 10); if (noted) await act(page, () => observeOrdinaryProvisional()); await act(page, stop); await advance(page, 5);
   await checkNow(page); await free(page); await back(d); await free(page); await checkNow(page);
