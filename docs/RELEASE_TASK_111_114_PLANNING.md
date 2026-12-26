@@ -15,7 +15,6 @@ Status: built, waiting for review and your approval. Not live. Your logged time,
 1. Close all ChronaSense tabs and open the app again with internet, on every device.
 2. Look under Unfinished. A task that was lost this way is there. Choose a day for it again.
 3. Look at the planning deadline in Settings. If the time is not the one you want, save it once more.
-
 4. If Claude or your partner's page cannot read your plans now: open a task that you once moved from Unfinished and then to another day, and change it once (move it, rename it or mark it done). That repairs this task. Do the same for other tasks like it.
 
 ## What is not repaired by itself

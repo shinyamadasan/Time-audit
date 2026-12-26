@@ -7114,3 +7114,19 @@ random moves: 600 runs, 200 of them with the old version on the second device: 0
 older version: reads the new records the same in 11,422 of 12,800; the others are the day of the save or the day after.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r2/
+
+## TASK-111/114 round 3 (clock ahead) and TASK-129 · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: 3 deadline cases and 6 TASK-129 cases fail on a59c636 (red-a1.txt, red-129.txt); both new browser cases fail there too (browser-red-before-fix.txt).
+planted faults (mutants.txt): 20 of 20 noticed, among them the two the review found unnoticed.
+npm test chain: 3,257 tests, 3,256 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: the same list as before plus the 2 new cases: 720 of 751 passed. 30 of the 31 failures are on the unchanged known-failures list. The other one, task-completion.spec.js "O1: the durable Completed list never offers Undo ...",
+  stopped on an error inside Playwright ("Object with guid ... was not bound in the connection"), not on a check; repeated, it passed 12 of 12, and the whole file 19 of 19.
+household-my-day (Meal Prep emulators): 21 of 21.
+clocks (random): 21,000 saves on two devices with clocks up to 10 days wrong, 15,563 by a device that had heard the server: 0 finished days changed, 0 choices held back, 0 wrong in Settings, 4 named conflicts that a new save ends.
+right clocks (random): 11,200 saves on one or two updated devices against the plain model: 0 wrong dates, 0 different. 2,400 runs with two updated devices: the last choice was never lost (live 907).
+  4,800 runs with one updated and one old device: the last choice was lost in 446 and 428 of 2,400 (live 907), but in 4 single runs it was lost where live kept it (decision 86, limit 7). The code approved in round 2 gives the same 4.
+TASK-129 (random, 330 runs, the same steps on each pair of versions, the server's real reader): at the end it refused live 163, both updated 9, one updated 73, live and then updated 19. It never refused where live was readable; 0 double, 0 different between the devices, 0 in another day than the app shows.
+  All that remain are two moves on two devices that had not heard of each other. After one more move of that task to another day: 0 refused (live 53).
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r3/
