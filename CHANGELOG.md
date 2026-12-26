@@ -8488,3 +8488,12 @@ timer-command.js had kept the shipped token 20261222-task086r2 although this bra
 a small test in personal-day-boundary-web-runtime.test.js now compares every script and style the page loads with each shipped version (6ae42cb and e83c715; add every new one to `SHIPPED`). A file that differs must have a token that version did not use for it.
   With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (task-120-full-storage) no differing file shares a token either.
 pins recomputed (2acd43a), www/ identical, counts unchanged.
+
+## The way back from TASK-127 too (review M3 of TASK-127) · 2026-12-26 (built by Claude)
+branch: way-back-task-127, from way-back-task-120 (673f1b1). Released only if a release with TASK-127 has to be taken back; steps in docs/RELEASE_WAY_BACK_TASK_127.md. For independent review; held for the owner. Decision 83.
+why: TASK-127 takes a Start or Stop behind a check-in or an answer to "Timer was running" that waits. way-back-task-120 refuses every press with such data, and sends only the first change.
+what: the five points of the review: `WAITING_CHECKS` in `accountingFollowable`, `accountingWaitingBefore` and `prepareOrdinaryAccounting`, `seen` in `ordinaryProvisionalState`, and the three rules in timer-command.js (that file is now the same as in TASK-127).
+  Beyond the review's list, because with it alone a Stop pressed on line while the own check-in is being sent is taken before the answer (TASK-093's clock check, accounting-stale-command:1731): the short wait of TASK-127, also ended when the page is closed or hidden. And the question closes when the answer is kept.
+tests: tests/offline-checkin-way-back.spec.js, new, 23 cases, data written by the real code of 1672872 (TASK-127 with TASK-120). timer-command.test.js, accounting-wall-observation.test.js and notification-reliability.test.js as in TASK-127; no expectation changed.
+token 20261225-checkin-way-back; the tokens of way-back-task-120 and of TASK-127 are retired.
+unchanged: entry, rules and sync format, Functions, Worker, rules, storage.js, scripts/ci-known-failures.json.

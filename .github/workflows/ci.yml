@@ -149,7 +149,8 @@ env:
   # Privacy release with TASK-116: 1502 + 53 + 66 = 1621 (playwright --list).
   # Privacy release, after the third recheck: 1621 -> 1625 (4 more in tests/settings-sync.spec.js; playwright --list).
   # Way back from TASK-120: 1625 -> 1648 (23 cases in the new tests/full-storage-way-back.spec.js; playwright --list).
-  WIDER_COUNT: 1648
+  # Way back from TASK-127: 1648 -> 1671 (23 cases in the new tests/offline-checkin-way-back.spec.js; playwright --list).
+  WIDER_COUNT: 1671
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -309,8 +310,9 @@ env:
   # Fix after the third recheck (be3c787): storage.js, root and www/; token unchanged (never shipped). Was web 6df2e699..., bundle 4cfb0d88... at 4f0118e. Rules unchanged.
   # Way back from TASK-120 (ee2aaae): index.html, timer-command.js, focus-mode.js, household-my-day.js, daily-command-center.js, root and www/; token 20261225-way-back. Was web 9892e460..., bundle 322b0bdb... at e83c715. Rules unchanged.
   # Way back, after the first hosted run (2acd43a): index.html (+ the common token on timer-command.js), focus-mode.js, root and www/. Was web d62a3dc8..., bundle 7cd903c7... at ee2aaae. Rules unchanged.
-  RELEASE_WEB_TREE: bb087306820b13dd88f0f387ec2031ede4e319766c9a56732fdd8affa8ee780f
-  RELEASE_BUNDLE_TREE: b99c0c460372b979de5b86436a038833f75210cf366d952234263c24b472edbc
+  # Way back from TASK-127 (6345490): index.html, timer-command.js, root and www/; token 20261225-checkin-way-back. Was web bb087306..., bundle b99c0c46... at 2acd43a. Rules unchanged.
+  RELEASE_WEB_TREE: 30e7efd0b4c6ec9ff13aca2eaeba02386987fa4f1ed7512a8a9d9a5f151edec1
+  RELEASE_BUNDLE_TREE: 23e9f7a497f7e7d004695a71e057eade816ee900ac7d19406c338f1f04031bf0
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

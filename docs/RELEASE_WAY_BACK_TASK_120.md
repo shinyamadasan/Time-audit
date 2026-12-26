@@ -1,5 +1,7 @@
 # The way back from the storage release (TASK-120)
 
+**If the release also contains TASK-127 (check-in offline), use docs/RELEASE_WAY_BACK_TASK_127.md and that branch instead.**
+
 Status: prepared on `way-back-task-120`, not live. It is used only if the storage release has to be taken back. It is the privacy release (e83c715) with a small addition.
 
 ## Why not simply the release before
