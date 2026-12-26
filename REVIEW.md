@@ -4611,3 +4611,43 @@ A real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages with
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task121-review/
 Gate when fixed: `approved`, held for the owner (it decides which version of the app opens, and M1 is accounting). Nothing was merged, pushed or deployed; the candidate's code was not changed.
+
+## TASK-121, the app opens without a network, round 2 — CHANGES REQUIRED, one must-fix (2026-12-25, head c647f8f1, round 1 4bb67dcf)
+Reviewer: Claude (independent, did not build it). Same setup as round 1: real sw.js and app files, Chromium, database emulator, made-up data. "Slowed" means the processor slowed six times, about a slow phone.
+
+M1 and M2 are done. The new worker rule of the builder is true and safe, but the same event opens one path that the records deny: a page from the stored set can be mixed by a healthy new sw.js. It is rare, one line stops it.
+
+### Must fix
+**M3. A page opened from the set takes the rest of its files from the network when a new, healthy sw.js takes over while it is loading.** sw.js, `openedFromSet` (memory of the old worker only) and `skipWaiting` + `clients.claim`.
+- When: the page answer is slow (over 4 s) or 5xx, sw.js itself gets through, and the release changed sw.js. The off switch and a rollback are such releases.
+- Ran, new sw.js asked for at once (`update()`), slowed: mixed in 9 of the 12 openings with a slow page answer and 4 of 4 with a 503. The old page ran with the new plan-authority.js and life-feed-model.js; up to 66 files came from the network,
+  among them the day, plan and life-ledger sync files. storage.js, accounting-command.js and timer-command.js came from the set each time. Not slowed: 0 of 5.
+- Ran, nothing forced: 1 of 37 rounds (13 files from the network), among them 10 with a second tab or an impatient reload. So it is rare. Round 1 (4 tries, not slowed) did not see it.
+- Time: no loss seen. One real mix, this page with 45 script files of the TASK-127 build: Start, 12 minutes, Stop gave one entry of 12.03 minutes. What a mix does depends on the later release, so this proves nothing for the next one.
+- Why must-fix: the task says "never a mix", and DECISIONS #83 says "A page from the set gets its files only from that set", "A healthy release does not do this" (measured only on pages from the network) and "this needs a forced stop".
+- Smallest fix, tried (round2/trial-hold.patch): in openApp(), before `return found.page`, `event.waitUntil(new Promise(done => setTimeout(done, 20000)));`. The browser keeps the next worker waiting while the old one has work. Result: 0 of 13 mixed under
+  the same forcing. The off switch still took over by itself, 20 s after the page opened, page left open or closed early. offline-opening.spec.js with the line: 16 of 16. It is in the old worker, so it also protects the off switch and a rollback.
+- Also: a spec case (page from the set, slowed, `update()` at once: only files of the set), and correct the sentences above. Owner page: "sometimes the one after it" stays true.
+
+### The six points
+1. **M2: fixed.** My round 1 case (harness t4-lag) now opens offline with the right storage.js. The set was right after the first complete start. The spec case checks every 15 ms that a whole set exists; read and passes. Requests: the same as round 1,
+   125 (11 minutes later, as live) and 2 (within 10 minutes; live 1, accepted in round 1). Start on this exact head, 100 ms per answer, 6 rounds, median: 11 minutes later 921 ms (live 956, round 1 928); within 10 minutes 783 ms (live 616, round 1 800).
+2. **Takeover at the second opening: true.** Seen in 1 of 8 openings after an offline one (rollback): still waiting after 40 s with the page open, taken at the next opening. Meanwhile the page is the newest one, from the network, and works.
+   Nothing stays unusable: hanging worker, then the off switch, 7 devices: open after 30 s, on 2 of them 30 s twice, then normal. Scripts missing after a hanging worker: not seen in these runs; the builder saw it.
+   I removed one script at a time instead: without storage.js or accounting-command.js, Start is refused and nothing false is written; without timer-command.js, plan-authority.js or life-ledger-runtime.js, 12 minutes were saved exactly.
+   A reload repaired it every time. The only mixing path left is M3.
+3. **Changed tests: right, not weakened.** Off switch, rollback and "no room" still ask for the same end state; newWorker() fails after the second opening, which is the documented behaviour. The off switch still demands more than 25 s at the first opening, so the
+   belt is really tested. "No room" now checks the full device apart from the release, which is cleaner. The fourth only waits for late modules and still asks for the exact same files.
+4. **Forced stop as a documented limit: agree.** The browser does not stop a worker that is answering, a reload repairs it, and the protection puts the worker into ordinary online starts. The line of M3 does not bring that back.
+5. **M1 tests: right.** Real clicks on the visible buttons, 5 minutes after closing (and a check-in due after 31), entries read from the server with their minutes. 3 of 3 pass in my own local merge of 3b24ba87 with the newest TASK-127 (1672872f). The builder
+   showed that they fail without it. That merge has conflicts (index.html tokens and font link, package.json, count, pins); I kept the TASK-127 side for the test only. The real merge must keep the font link of TASK-121.
+6. **Records.** Owner page, SMOKETEST 12.1: plain, true, with the TASK-127 dependency first. DECISIONS #83: true except the sentences in M3. www/ identical; pins recomputed, all three equal ci.yml; token 82 times in both index.html files.
+
+### Tests
+npm test: 116 commands, 3,190 tests, 3,189 passed, 0 failed, 1 skipped. A first run failed 23 cases of the vault tests, because this shell's TEMP was a short path (DEVLAB~1); with the long path all pass. offline-opening.spec.js 16 of 16.
+
+### Not verified
+A real phone, Android, Safari, Firefox, real accounts, GitHub Pages with this worker, how often a release day meets a slow line. Hosted CI 51874211640 is checked by the coordinator. TASK-127's code is reviewed elsewhere.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261225-task121-review/round2/
+Gate when fixed: `approved`, held for the owner, and only live after TASK-127. Nothing was pushed or deployed; the candidate's code was not changed.
