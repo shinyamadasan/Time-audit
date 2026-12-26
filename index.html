@@ -5112,6 +5112,10 @@ function renderOrdinaryProvisional() {
   }
   const paused = view.conflict || _ordinaryProvisionalPaused;
   const active = view.frame.running && !paused;
+  // "Timer was running" takes no answer while another change must be settled first, and it covers the buttons that settle it (review R2-3).
+  const question = _ordinaryProvisionalRecovery, overlay = document.getElementById('recovery-overlay');
+  if (question && view.conflict && overlay.style.display === 'flex') { question.waits = true; overlay.style.display = 'none'; }
+  else if (question?.waits && !view.conflict) { question.waits = false; overlay.style.display = 'flex'; }
   const words = _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
     : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
@@ -5196,7 +5200,7 @@ function ordinaryPressTarget() {
     frame.awayActive, frame.breakActive, !!frame.focus] };
 }
 // TASK-103: `answer` is the long-timer prompt's answer for a Stop past the limit ({ end, start, whole }; end null = save nothing).
-async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null) {
+async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null, byItself = false) {
   let pressedAt = null; // TASK-127: set when the wait ended without a reply; the press then keeps its own time
   if (!ordinaryCaptureAllowed()) {
     const now = Date.now();
@@ -5278,6 +5282,7 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
   let capturedId;
   try {
     const result = await coordinator.submit(input, { at, dependsOn: view?.operationId || null,
+      eventKey: byItself ? `auto-start:${source.device}:${at}` : null, // TASK-128: nobody pressed Start (TimerCommand.byItself)
       onCaptured(operation) { capturedId = operation.id;
         if (!TimeAckCore.same(source, accountingIdentity())) return;
         _ordinaryProvisionalPaused = false;
@@ -5944,14 +5949,14 @@ function accountingReviewItems() {
         .concat(operation.input.name === 'automatic-log' ? operation.input.observation.facts.entry : []);
       for (const entry of entries) parts.push(...accountingGapsNow([entry.tsStart, entry.ts], accountingCoverFor(cover, operation, entry.activity)).map(gap => [entry.activity, gap, entry.energy]));
       if (!tail.ended) parts.push(...accountingGapsNow(tail.span, accountingCoverFor(cover, operation, began.activity)).map(gap => [began.activity, gap, began.energy]));
-      items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, ended: tail.ended, lastSeen: !!tail.lastSeen, shut: tail.shut,
+      items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, byItself: TimerCommand.byItself(operation) || operation.input.name === 'focus-end-break', ended: tail.ended, lastSeen: !!tail.lastSeen, shut: tail.shut,
         gaps: parts.map(([, gap]) => gap), names: parts.map(([name]) => name), energies: parts.map(([, , energy]) => energy || null), loggable: parts.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
       continue;
     }
     const span = heldSpan(operation);
     const gaps = inStop(operation, span) ? [] : accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
-      span, gaps, loggable: gaps.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+      span, gaps, loggable: gaps.length > 0, pauseOnly: operation.input.name === 'focus-end-break', why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
   }
   const recent = Date.now() - 7 * 86400000;
   for (const operation of state.history) {
@@ -6033,9 +6038,10 @@ function renderAccountingReview() {
     const text = document.createElement('span');
     const name = item.activity ? ` · ${item.activity}` : '';
     const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps, item.names)}.` : '';
-    if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} is no longer running: ${item.why}. `
+    if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} ${item.byItself ? 'began by itself on this device, not by a press, and is not running now' : 'is no longer running'}: ${item.why}. `
       + (item.lastSeen ? `It was last seen running at ${_accountingReviewClock(item.span[1])}. ` : '')
-      + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
+      + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : item.loggable && item.byItself ? 'Log it only if you did work then. ' : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
+    else if (item.pauseOnly && !item.loggable) text.textContent = 'The end of a Focus pause was not needed: that Focus had already changed on another device. No work time is missing, so you can archive this line.';
     else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
@@ -6491,11 +6497,11 @@ function draftStartedTimer(draft, task, planItemId, intervalMin, at) {
   draft.intervalMin = intervalMin;
 }
 
-async function _startTimer(task, planItemId = null) {
+async function _startTimer(task, planItemId = null, byItself = false) {
   if (window._accountingLegacyLoadError) { timeAckBlocks('Starting'); return false; }
   if (ordinaryProvisionalState() || !running && !awayActive && !breakActive) {
     if (!accountingIdentity()) { showToast('Sign in before starting a timer'); return false; }
-    return captureOrdinaryTimer('start', task, planItemId);
+    return captureOrdinaryTimer('start', task, planItemId, null, null, byItself);
   }
   if (timeAckBlocks('Starting')) return false;
   if (!accountingIdentity()) {
@@ -17590,7 +17596,7 @@ if ((isNative || isMobileBrowser) && !running && !sessionStorage.getItem('ta3-se
       if (!running) {
         if (_continueChip) _continueChip.remove();
         const _task = _heroInput?.value.trim() || 'Work';
-        _startTimer(_task);
+        _startTimer(_task, null, true);
       }
     } finally {
       _autoStartCheckingSync = false;

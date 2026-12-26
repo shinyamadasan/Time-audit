@@ -561,7 +561,9 @@ test('TASK-128: work that goes on after a break which another device ended first
   const at = minute => AT + minute * MIN128;
   for (const automatic of [false, true]) {
     const { basis, ask } = breakEnd({ automatic }), idle = stoppedBy(basis, at(-3));
-    const on = ask({ timer: idle, entries: logged128(at(-5), at(-3)) }); assert.deepEqual([on.outcome, on.reason, on.proof], ['rebase', 'server-idle', 'N1']);
+    const on = ask({ timer: idle, entries: logged128(at(-5), at(-3)) });
+    if (!automatic) assert.deepEqual([on.outcome, on.reason, on.proof], ['rebase', 'server-idle', 'N1']);
+    else assert.deepEqual([on.outcome, on.reason, on.gaps], ['held', 'session-ended-elsewhere', [[AT, at(30)]]], 'over by itself: nobody pressed anything, so nothing goes on (review R2-1)');
     const part = ask({ timer: stoppedBy(basis, at(10)), entries: logged128(at(-5), at(10), 'PC work') });
     assert.deepEqual([part.outcome, part.span, part.gaps], ['held', [AT, at(30)], [[at(10), at(30)]]]);
     const none = ask({ timer: running(idle, { task: 'PC work', start: at(-5) }), entries: {} }); assert.deepEqual([none.outcome, none.span], ['superseded', null], 'the PC has all of it: settled, and nothing waits for it');
@@ -572,6 +574,17 @@ test('TASK-128: a break that two devices see end at the same moment starts nothi
   assert.notEqual(ask(idle)?.outcome, 'rebase'); assert.notEqual(ask(idle, { began: undefined })?.outcome, 'rebase');
   const sent = breakEnd({ attempts: 1, proposal: { patch: { timer: stamp(basis, { running: true }, 'op_break_end_0001') } } });
   assert.notEqual(sent.ask(idle)?.outcome, 'rebase');
+  // It did reach the server, or may have: nothing is put aside or offered a second time (review R2-4).
+  for (const automatic of [false, true]) {
+    const landed = breakEnd({ automatic, attempts: 1, proposal: { patch: { timer: stamp(basis, { running: true }, 'op_break_end_0001') } } });
+    assert.equal(landed.ask({ timer: stamp(basis, { ...running(basis, { device: PHONE, start: AT }), _csWrite: undefined }, 'op_break_end_0001'), entries: {} }), null);
+    assert.equal(landed.ask({ timer: stoppedBy(stoppedBy(basis, AT), AT + 5 * MIN128), entries: {} }), null);
+  }
+});
+test('TASK-128: only what a person pressed goes on; a Start that the app made by itself does not (review R2-1)', () => {
+  const { basis, op, ask } = behindOvertaken(), idle = { timer: stoppedBy(basis, AT - 10 * MIN128), entries: {} }, own = { ...op, eventKey: `auto-start:${PHONE}:${AT}` };
+  assert.equal(ask(idle).outcome, 'rebase'); assert.deepEqual([T.byItself(op), T.byItself(own)], [false, true]); assert.equal(T.startStands(own, idle), false);
+  assert.equal(ask(idle, {}, { eventKey: own.eventKey }).outcome, 'held');
 });
 test('TASK-128: "accidental" kept for review says up to when the work ran on, and nothing is kept when another device has all of it', () => {
   const start = AT - 3600000, closed = AT - 1200000, later = AT + 1500000, basis = running(null, { device: PHONE, start });

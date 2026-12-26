@@ -48,15 +48,68 @@ const named = (how, reloads) => `${how}${reloads ? ', the app closed in between'
 
 // 1. Work that goes on after a break.
 const BREAK = { on: [[0, work], [5, pause(90)]], off: [[20, endBreakHere]] }, ITSELF = { cutAt: 8, on: [[0, work], [5, pause(10)]], off: [[16, itself('break-end')]] };
-for (const [how, reloads] of WAYS) for (const [by, its, from, pc] of [
-  ['ended by hand', BREAK, 20, [[15, endBreakHere], [17, stopHere]]], ['over by itself', ITSELF, 16, [[12, endBreakHere], [13, stopHere]]]]) test(`${named(how, reloads)}: a break ${by} after the PC ended it and stopped: the work goes on with its true start`, async ({ context, browser }) => {
+for (const [how, reloads] of WAYS) test(`${named(how, reloads)}: a break ended by hand after the PC ended it and stopped: the work goes on with its true start`, async ({ context, browser }) => {
   test.setTimeout(120_000);
-  const d = await story(context, browser, `sb_${how}_${reloads}_${from}`, how, { ...its, pc }, reloads), { page } = d, [[ended], [stopped]] = pc;
-  expect(await timer(d)).toEqual(['Work', from, 'proof-device']); expect(await running(page)).toBe(true); expect(await offered(page)).toEqual([]);
+  const d = await story(context, browser, `sb_${how}_${reloads}`, how, { ...BREAK, pc: [[15, endBreakHere], [17, stopHere]] }, reloads), { page } = d;
+  expect(await timer(d)).toEqual(['Work', 20, 'proof-device']); expect(await running(page)).toBe(true); expect(await offered(page)).toEqual([]);
   await reload(d); expect(await running(page)).toBe(true);
   await to(page, 60); await stop(page); await sent(page);
-  expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 5], ['Break', 5, ended], ['Work', ended, stopped], ['Work', from, 60]]);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 5], ['Break', 5, 15], ['Work', 15, 17], ['Work', 20, 60]]);
   await takesNew(d, 70); none(d);
+});
+// What began by itself never goes on by itself (review R2-1): the person may have stopped elsewhere and gone. It is kept, offered, and logged only by a press.
+const STOPPED = [[12, endBreakHere], [13, stopHere]], THERE = [['Work', 0, 5], ['Break', 5, 12], ['Work', 12, 13]];
+/** Nothing runs, on the server or on this screen, also after opening the app again; `gaps` are offered and nothing was logged without a press. */
+async function untouched(d, server, gaps) {
+  const { page } = d;
+  for (const again of [false, true]) {
+    if (again) await reload(d);
+    expect(await timer(d)).toBeNull(); expect(await running(page)).toBe(false); await expect(page.getByRole('button', { name: /^Stop$/ }).filter({ visible: true })).toHaveCount(0);
+    expect(await offered(page)).toEqual(gaps); expect(await serverSince(d.world, d.uid)).toEqual(server);
+  }
+  if (gaps.length) await expect(review(page)).toContainText('began by itself on this device, not by a press, and is not running now'); await expect(review(page)).not.toContainText('time not known');
+}
+for (const [how, reloads] of WAYS) test(`${named(how, reloads)}: a break over by itself after the PC ended it and stopped: nothing goes on, and the time is only offered`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, `si_${how}_${reloads}`, how, { ...ITSELF, pc: STOPPED }, reloads);
+  await untouched(d, THERE, [['Work', 16, 55]]); await expect(review(d.page)).toContainText('It is not logged yet'); await expect(review(d.page)).toContainText('before you log it');
+  await takesNew(d, 70); none(d);
+});
+for (const what of ['closed at 8 and opened at 55 with internet', 'closed at 8 and opened at 40 without', 'asleep, awake at 55, and back 10 seconds later']) test(`nobody touches the laptop, ${what}: its break does not start the work again`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `su_${what.length}`), { page } = d; await act(page, work); await sent(page); await to(page, 5); await pause(10)(page); await sent(page); await to(page, 8); let gaps = [];
+  if (what.startsWith('asleep')) { await cut(d, 'offline'); await peer(browser, d, STOPPED); await to(page, 55); await page.waitForTimeout(2_500); await page.evaluate(at => localStorage.setItem('__now', String(at)), T0 + 55 * 60_000 + 10_000); await back(d, { reloads: false }); }
+  else if (what.endsWith('internet')) { await page.goto(lab.url + 'style.css'); d.how = 'offline'; await peer(browser, d, STOPPED); d.how = 'online'; await to(page, 55); await reload(d); }
+  else { d.how = 'offline'; d.who.offline = true; await closedUntil(page, 40); await reload(d); await itself('break-end')(page); await peer(browser, d, STOPPED); await to(page, 55); await back(d, { reloads: false }); gaps = [['Work', 40, 55]]; }
+  await sent(page); await untouched(d, THERE, gaps); await takesNew(d, 70); none(d);
+});
+for (const how of ['offline', 'full']) test(`${how}: the app is opened again after a Stop and begins "Work" by itself, as it does on a phone: that does not go on either`, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36' });
+  try {
+    const d = await device(context, `sm_${how}`), { page } = d;
+    await to(page, 15); await cut(d, how); await to(page, 20); await start(page, 'Reading'); await to(page, 22); await stop(page);
+    await to(page, 30); await context.addInitScript(() => { sessionStorage.removeItem('ta3-session-started'); }); await reload(d); // the harness says otherwise that it did so already
+    await expect.poll(() => running(page), { timeout: 15_000 }).toBe(true); await settle(page);
+    await peer(browser, d, [[17, () => { startOrSwitchTask('PC work'); }], [24, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page);
+    await untouched(d, [['PC work', 17, 24]], [['Work', 30, 55]]); await takesNew(d, 70); none(d);
+  } finally { await context.close(); }
+});
+for (const how of ['offline', 'silent']) test(`${how}: opened again and "Timer was running" not answered, after the PC stopped it: nothing goes on`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `sq_${how}`), { page } = d; await start(page, 'Work'); await sent(page); await closedUntil(page, 30); if (how === 'offline') { d.how = how; d.who.offline = true; } await reload(d); if (how === 'silent') await cut(d, how);
+  await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page);
+  await untouched(d, [['Work', 0, 17]], []); await takesNew(d, 70); none(d);
+});
+// The other way round: a press here after such a step counts.
+for (const how of ['offline', 'full', 'silent']) for (const [press, off, gaps, on] of [
+  ['Stop', [[30, stopHere]], [['Work', 16, 30]], null],
+  ['Stop and Start', [[30, stopHere], [35, next]], [['Work', 16, 30]], ['Next', 35, 'proof-device']]]) test(`${how}: a break over by itself, then ${press} pressed here: the work until then is offered${on ? ', and what was started goes on' : ''}`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, `sv_${how}_${off.length}`, how, { ...ITSELF, off: [...ITSELF.off, ...off], pc: STOPPED }, false), { page } = d;
+  expect(await offered(page)).toEqual(gaps); expect(await timer(d)).toEqual(on); expect(await running(page)).toBe(!!on); expect(await serverSince(d.world, d.uid)).toEqual(THERE);
+  if (on) { await to(page, 60); await stop(page); await sent(page); }
+  expect(await logAll(d)).toEqual([...THERE, ...gaps, ...(on ? [['Next', 35, 60]] : [])]); await takesNew(d, 70); none(d);
 });
 for (const [how, reloads] of WAYS) test(`${named(how, reloads)}: the resumed work was stopped and the next session begun, before the phone could send: each once, exact`, async ({ context, browser }) => {
   test.setTimeout(120_000);
@@ -182,6 +235,26 @@ test('offline: a line archived a moment ago, pressed on an old copy: nothing is 
   expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 35]]); expect(await offered(page)).toEqual([]); none(d);
 });
 
+test('offline: the open app notes by itself, every 15 seconds, that the work after a break still runs here (review R2-4)', async ({ context }) => {
+  test.setTimeout(90_000);
+  const d = await device(context, 'note_self'), { page } = d; await act(page, work); await sent(page); await to(page, 5); await pause(90)(page); await sent(page); await to(page, 10); await cut(d, 'offline');
+  await to(page, 20); await act(page, endBreakHere); await to(page, 26);
+  await expect.poll(() => page.evaluate(T0 => Object.values(JSON.parse(localStorage.getItem(`ta3-ran-until:${roomCode}`) || '{}')).map(([seen]) => (seen - T0) / 60_000), T0), { timeout: 20_000 }).toEqual([26]); none(d);
+});
+test('offline: the end of a Focus pause that another device overtook says that no time is missing (review R2-5)', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, 'pause_only', 'offline', { on: [[0, focus]], off: [[25, itself('focus-end-work')], [30, itself('focus-end-break')]], pc: [[14, over], [16, () => { confirmExitFocus(); }]], at: 45 }, false), { page } = d;
+  expect(await timer(d)).toBeNull(); expect(await offered(page)).toEqual([['Deep', 16, 25]]);
+  await expect(review(page)).toContainText('The end of a Focus pause was not needed'); await expect(review(page)).toContainText('No work time is missing'); await expect(review(page)).not.toContainText('time not known'); none(d);
+});
+test('offline: two devices end one Focus in the same millisecond: "Timer was running" does not cover the way out (review R2-3)', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, 'same_ms', 'offline', { on: [[0, focus]], off: [[20, () => { confirmExitFocus(); }], [25, next]], pc: [[14, over], [20, () => { confirmExitFocus(); }]] }, false).catch(error => { if (!/toBe/.test(error.message)) throw error; }), page = context.pages()[0]; expect(d).toBeUndefined(); // it stays unconfirmed (#85, limit 7)
+  await page.waitForTimeout(2_000); await expect(page.locator('#recovery-overlay')).toBeHidden();
+  await page.getByRole('button', { name: 'Keep server version' }).filter({ visible: true }).first().click(); await page.getByRole('button', { name: /^Confirm keep/ }).filter({ visible: true }).first().click(); await settle(page);
+  await expect.poll(() => page.evaluate(() => accountingHasPending()), { timeout: 20_000 }).toBe(false); expect(await page.evaluate(() => [shownTimer().running, shownTimer().task])).toEqual([true, 'Next']);
+});
+
 // 7. The rule that says which minutes are offered (review 128-5), on made-up changes.
 test('how long something ran here: a Focus until its round is over, a session until its Stop, its check-in or the next beginning, else until now', async ({ context }) => {
   const { page } = await device(context, 'tail');
@@ -192,8 +265,10 @@ test('how long something ran here: a Focus until its round is over, a session un
     const focus = op('focus', 25, null, { name: 'focus-start', before: idle, after: { ...on(25), running: false, focus: { pomodoroWorkMin: 25 } } });
     const stopped = op('stop', 45, 'begin', { name: 'stop-and-log', ordinary: { v: 1, kind: 'stop', endpoint: min(40) }, before: on(25), after: idle });
     const saved = op('saved', 35, 'begin', { name: 'quick-save', before: on(25), after: on(35) }), switched = op('switched', 30, 'begin', { name: 'switch-task', before: on(25), after: on(30) });
+    // The next Focus round that began by itself is over after its own minutes, however late this is judged.
+    const round = { ...op('round', 30, null, { name: 'focus-end-break', observation: { frame: { currentTask: 'Deep' }, facts: { next: { task: 'Deep', workMin: 25 } } } }) };
     const tail = (first, ...later) => { const { span, ended } = accountingBeganTail(first, [first, ...later], min(90), min(90)); return [...span.map(at => (at - T0) / 60_000), ended]; };
-    return [tail(begin), tail(focus), tail(begin, stopped), tail(begin, saved), tail(saved), tail(begin, switched)];
+    return [tail(begin), tail(focus), tail(begin, stopped), tail(begin, saved), tail(saved), tail(begin, switched), tail(round)];
   }, T0);
-  expect(tails).toEqual([[25, 90, false], [25, 50, false], [25, 40, true], [25, 35, true], [35, 90, false], [25, 30, true]]);
+  expect(tails).toEqual([[25, 90, false], [25, 50, false], [25, 40, true], [25, 35, true], [35, 90, false], [25, 30, true], [30, 55, false]]);
 });

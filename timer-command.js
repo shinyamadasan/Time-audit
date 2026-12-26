@@ -184,9 +184,11 @@
    * TASK-128 (DECISIONS #85): may a Start that follows a press which was not applied go on by itself, with its own start? Only when that
    * takes nothing from anybody: no session, Away, break or Focus on the server, and no logged time after its start (`cover`: what counts).
    * The work that goes on after a break (`break-end`) is begun at that end, so the same holds for it.
+   * And only when a person's own press on that device began it. What began by itself is kept and offered: nobody may have been there.
    */
+  const byItself = op => op?.input?.observation?.facts?.automatic === true || String(op?.eventKey || '').startsWith('auto-start:');
   function startStands(op, raw, cover = raw) {
-    return (kind(op) === 'start' || op?.input?.name === 'break-end') && !!raw?.timer && raw.timer.running !== true && (raw.timer.ownerRoom == null || raw.timer.ownerRoom === op.owner)
+    return !byItself(op) && (kind(op) === 'start' || op?.input?.name === 'break-end') && !!raw?.timer && raw.timer.running !== true && (raw.timer.ownerRoom == null || raw.timer.ownerRoom === op.owner)
       && raw.awayState?.active !== true && raw.breakState?.active !== true
       && !trackedIntervals({ entries: cover?.entries }).some(([, end]) => end > op.at);
   }
@@ -281,9 +283,9 @@
       if (op.input.name === 'break-end' && (STALE_REASONS.has(reason) || reason === 'break-source-changed')) {
         const land = landing(op, raw, same), over = NOT_LANDED.has(land.proof) && breakEndConfirmed(op, raw);
         // TASK-128: another device ended this break first, or went on with something else. The work that went on here is not that device's:
-        // it goes on where nobody has any of its time, else it is kept with its known start. A break that two devices see end by itself at
+        // it goes on where nobody has any of its time (startStands), else it is kept with its known start. A break that two devices see end by itself at
         // the same moment is not that: the work must have run here for a minute.
-        const ran = Array.isArray(ctx.began) && (op.input.observation?.facts?.automatic !== true || ctx.began[1] - ctx.began[0] >= 60000);
+        const ran = Array.isArray(ctx.began) && (!byItself(op) || ctx.began[1] - ctx.began[0] >= 60000);
         const peer = peerOvertook(op, raw, basisOf(op, ctx));
         if (NOT_LANDED.has(land.proof) && ran && (peer || !over)) {
           if (!peer) return held('not-overtaken-by-peer', land.proof, op, { serverTimer: summarize(raw.timer), span: ctx.began });
@@ -493,5 +495,5 @@
   }
 
   root.TimerCommand = { VERSION, STALE_REASONS, EDIT_REASONS, kind, isTimerCommand, isFocus, domain, disjoint, namesOperation, landing,
-    sameSession, auxNeutral, timeNeutral, startStands, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify, classifiable, spanOf, recover };
+    sameSession, auxNeutral, timeNeutral, startStands, byItself, basisOf, uncoveredIntervals, gapsIn, peerOvertook, classify, classifiable, spanOf, recover };
 })(globalThis);
