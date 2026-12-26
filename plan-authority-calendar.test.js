@@ -22,7 +22,7 @@ import { createCalendarPlanRepository } from './calendar-plan-repository.js';
 import { createCalendarPlanSyncBridge } from './calendar-plan-sync.js';
 import { createCalendarPlanLiveWiring } from './calendar-plan-live.js';
 import { fakeDatabase, memoryStorage } from './calendar-plan-test-support.js';
-import { computePlanningNumbers, plannedTimeInDay } from './planning-numbers.js';
+import { computePlanningNumbers } from './planning-numbers.js';
 
 const MANILA = 'Asia/Manila';
 const LA = 'America/Los_Angeles';
@@ -1236,6 +1236,7 @@ test('TASK-129: a copy from "carry to tomorrow" that the version before this cha
 });
 
 test('TASK-129: a copy that went back to its original day in the old version keeps the time it came there when it is corrected', async () => {
+  const { plannedTimeInDay } = await import('./planning-numbers.js');
   const id = `ocarry1|${SUN_ID}|p1`, start = () => {
     const { a } = movers();
     a.authority.addItem({ destination: dayOf(a, SUN), item: by('a')(item('p1')) });

@@ -6047,7 +6047,7 @@ context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantF
   The person sees a deadline they did not choose last. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/probes/oldbug.mjs.
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86. For the reviewer: the save time is carried in the record id, no field is added.
   Review round 1: changes required (must-fix 1 and 2, and a clock that is behind); answered the same day, see CHANGELOG.md.
-  Review round 2: approved at a59c636 (c27e757). Round 3 changed what a wrong clock does (should-fix 1, A.1 of the brief): that part needs a recheck before the merge.
+  Review round 2: approved at a59c636 (c27e757). Round 3 changed what a wrong clock does (should-fix 1, A.1 of the brief): that part was rechecked and approved (5d84b0b).
 acceptance:
   - [x] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
   - [x] Finished days are not judged again.
@@ -6381,10 +6381,11 @@ priority: P1 (ChatGPT can then read no plan of that account)
 depends-on: TASK-111 (same code)
 context: carry a task from Unfinished, then change its day in the plan's own form: functions/src/plan-read.js:98 answers CONFLICT for the whole account. Evidence D:/ChronaSenseQualificationEvidence/20261226-task111-review/.
   Built 2026-12-26 (Claude): cause, fix, what happens to plans already stored wrongly and a proposal for the server are in DECISIONS.md section 86; plain words in docs/RELEASE_TASK_111_114_PLANNING.md.
+  Review round 1 (5d84b0b): changes required (two must-fix); answered the same day, see CHANGELOG.md. For the owner to decide: limit 13 of decision 86.
 acceptance:
   - [x] Failing test first with the real function code. After the change the server reads the plan, and the task is in the chosen day once, on both devices.
   - [x] It is written down what happens to accounts already in this state, and how they get free.
-  - [ ] npm test, pins, CI 16/16. (npm test and pins: TEST_REPORT.md. CI runs on the head that holds this entry; its result is in the evidence folder, r3/CI.txt.)
+  - [ ] npm test, pins, CI 16/16. (npm test and pins: TEST_REPORT.md. CI runs on the head that holds this entry; its result is in the evidence folder, r4/CI.txt.)
 constraints: fix on the app side. If a function change is needed, stop and report: a Functions deploy needs its own owner approval. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->

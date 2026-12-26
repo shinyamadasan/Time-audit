@@ -312,8 +312,9 @@ env:
   # TASK-111 and TASK-114 (e6edb86): plan-authority.js, planning-numbers.js, plan-by-deadline-model.js, plan-by-deadline-repository.js, index.html (tokens), root and www/, token 20261226-planning. Was web 9892e460..., bundle 322b0bdb... at be3c787. Rules unchanged.
   # TASK-111 and TASK-114 review round 2 (74ae01c): plan-authority.js, plan-by-deadline-model.js, -repository.js, -ui.js, root and www/; token unchanged (never shipped). Was web 9450131b..., bundle b51857d8... at e6edb86. Rules unchanged.
   # Review round 3 and TASK-129 (d60d35a): plan-authority.js, plan-by-deadline-model.js, -repository.js, -sync.js, -ui.js, root and www/; token unchanged (never shipped). Was web 2ac5a9ba..., bundle f15e552d... at 74ae01c. Rules unchanged.
-  RELEASE_WEB_TREE: 01b3edf83d0f166e0914d832a3591ee294683716026e685927891db4bfd18f5c
-  RELEASE_BUNDLE_TREE: 6bf0305eb6ef92364602ada3d7f3de90f9a5c30f2d6c26300c8b275c8a01b462
+  # TASK-129 review round 1 (27a2656): plan-authority.js, planning-numbers.js, root and www/; token unchanged (never shipped). Was web 01b3edf8..., bundle 6bf0305e... at d60d35a. Rules unchanged.
+  RELEASE_WEB_TREE: 6f1568b9cc00cda78ea7b6eb0b59c2b515744ba3784de9dda41fee55d4df6442
+  RELEASE_BUNDLE_TREE: a3e7ded1a261e4824c6d2454e10d8096531c3a775fe86acdade0ba471d8cd14d
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

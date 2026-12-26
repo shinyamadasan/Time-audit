@@ -7130,3 +7130,17 @@ TASK-129 (random, 330 runs, the same steps on each pair of versions, the server'
   All that remain are two moves on two devices that had not heard of each other. After one more move of that task to another day: 0 refused (live 53).
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r3/
+
+## TASK-129, review round 1 (finished days) · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: the new test over all histories (with and without calendar plans, before and after noon, every next change) fails on dc4c35b (red-before-fix.txt), and in another case also with the reviewer's one extra condition (red-with-trial-fix.txt).
+random, next to the real live code (finished.mjs, 6 seeds): 504 histories, 354 with and 150 without calendar plans, written by live, new and mixed devices; 2,298 next changes, 851 of them with a correction. The correction changed a finished day 0 times.
+  The same runs show the fault of dc4c35b 100 times and that of the one condition once, so the generator does produce the cases. Wherever live puts the task in the chosen day, every finished day is the same as on live (0 differences; after a removal the original counts in its own day again, as before).
+  Not equal to live: 56 changes (missed or unknown becomes made) and 215 with another count, all where live loses the task and the new version does not. With the correction switched off they are the same, and live does the same in the simplest history (simple-live.txt). Decision 86, limit 13.
+  0 other tasks changed, 0 in another day than chosen (live 1,064), the server never refused where it reads live.
+stored moves (paired129.mjs, 150 runs): refused at the end live 46, both updated 4, one updated 21, live and then updated 9; never where live is readable. After one more move to another day 0 (live 12).
+planted faults (m1.txt to m3.txt, mutants.mjs): 28 of 28 noticed, with those of the reviewer that can change data or a finished day. Two of the reviewer's make no difference (strict smaller start; also for tasks never carried).
+npm test chain: 3,263 tests, 3,262 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: planning, plan, My Day, week, carrying, calendar, partner, today, task completion and review specs: 643 of 652 passed; the 9 failures are on the unchanged known-failures list. daily-use and settings-sync only hosted this time. household-my-day (Meal Prep emulators): 21 of 21.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree; two devices without calendar plans (the test stand-in does not sync those).
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r4/

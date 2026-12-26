@@ -992,7 +992,7 @@ Firebase: `rooms/$roomId/brainDump/$captureId` is owner-only and governed by the
   `visibleDays()` is every known day without the copies that lost to a later move. Deadlines (TASK-114): `deadlineSaveTime()`, `deadlineIdSavedAt()`,
   `pickDeadlineRevisionId()`, `withoutOvertaken()` in `plan-by-deadline-model.js`. `PlanByDeadlineSync.serverTimeNow()` is the server's time heard on this page or null;
   `plan-by-deadline-ui.js` passes it to `proposeDeadline(candidate, nowMs, { sure })`.
-- `plan-authority.js` stored moves (TASK-129, DECISIONS #86): `originDayOf()` gives the day a carried task came from. `saveItems()` = `movesToRepair()` (with `moveIsRefused()`, the server's own conditions) + `writeItems()`.
+- `plan-authority.js` stored moves (TASK-129, DECISIONS #86): `originDayOf()` gives the day a carried task came from. `saveItems()` = `movesToRepair()` (with `moveIsRefused()`, the server's own conditions, and `plannedTimeInDay()` of planning-numbers.js, so that finished days count as before) + `writeItems()`.
 - `plan-item-relocation.js`: pure relocation-revision normalization, deterministic comparison,
   next-sequence construction, and canonical active-location projection across both plan stores.
   Legacy and operational merge functions consult the same comparator, so ordinary stale source

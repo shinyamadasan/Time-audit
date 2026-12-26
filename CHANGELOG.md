@@ -8484,4 +8484,9 @@ round 3, after the approval of a59c636 (review c27e757), commits 30e808a, d60d35
   should-fix 2: the owner page names the same task moved on two devices without a connection. should-fix 3: the two unnoticed faults are caught; the cause in TEST_REPORT.md is corrected.
   TASK-129, plan-authority.js: changing the day of a carried task in the plan form stores a move the server's reader accepts; a task already stored wrongly is stored correctly with the person's next change of it. No function or rule changed.
   tests: new cases in plan-by-deadline-repository, plan-by-deadline-sync and plan-authority-calendar, 1 browser case in planning-numbers, 1 in unfinished-ux. Token unchanged (never shipped). Count: 1,633 wider.
+round 4, after the review 5d84b0b of TASK-129, commits 27a2656 and 5db992b:
+  must-fix 1, plan-authority.js and planning-numbers.js: a corrected copy keeps the time and the odd or even number the planning numbers read from it (`plannedTimeInDay()`), so no finished day changes. The reviewer's one condition was not enough: a made day still became a missed one
+    when the task came from a later day and was chosen for that day again.
+  must-fix 2 and should-fix 4 and 5: the owner page says only "move it to another day" and "open the app again after you correct a clock"; decision 86 has limits 9, 11, 12 and 13.
+  should-fix 3 and 6: tests for the other tasks of a corrected day, a copy from "carry to tomorrow", older personal days, a device that slept and the order of choices that disagree. Tests only in existing files; count unchanged (1,633 wider). Token unchanged (never shipped).
 token: `20261226-planning` for the whole governed group (the repo's rule: one token), `20261225-morning-privacy` retired. index.html has token changes only. Rules, functions, stored fields, entries, timer, sw.js, storage.js and extension unchanged. Count: 905 mandatory, 1,630 wider (1,625 + 5).
