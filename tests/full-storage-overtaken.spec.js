@@ -4,7 +4,7 @@
 // and new sessions work. A device that an earlier build has locked already gets free.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { MIN, PREVIOUS, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { MIN, PREVIOUS, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting, whenFree } from './full-storage-support.js';
 
 let lab;
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
@@ -47,7 +47,7 @@ async function peer(browser, d, actions, minute) {
   await other.addInitScript(at => { if (location.protocol === 'http:' && localStorage.getItem('ta3-device-id') === 'proof-device') { localStorage.setItem('ta3-device-id', 'second-device'); localStorage.setItem('__now', String(at)); } }, at);
   const page = await other.newPage(); page.on('dialog', dialog => dialog.accept().catch(() => {}));
   const build = lab.build; lab.build = null; await lab.open(page, { uid: d.uid }); await settle(page); lab.build = build;
-  for (const [minutes, press] of actions) { await advance(page, minutes); await act(page, press); await sent(page); }
+  for (const [minutes, press] of actions) { await advance(page, minutes); await whenFree(page, press); await sent(page); }
   await other.close(); await settle(d.page);
 }
 const locked = page => page.evaluate(() => window._accountingLegacyLoadError || window.__unread[0] || null);
@@ -147,6 +147,23 @@ for (const how of ['full', 'offline']) for (const noted of [false, true]) test(`
   // The page notes a running session now and then; just before the Stop, its Resume has the same time as the Stop (review of round 5).
   await expect.poll(() => offered(page), { timeout: 20_000 }).toEqual([['Next', 0, 6], ['Next', 11, 15]]);
   await act(page, ...start('Later')); await advance(page, 10); await act(page, stop); expect(await serverSince(d.world, d.uid)).toContainEqual(['Later', 20, 30]);
+});
+
+// The order behind an unsteady case above (hosted run 51901547427, attempt 2), forced. The page notes the running session also while it closes. Noted
+// at the very last moment: the app was not closed for long, so nothing is asked, and "No" has nothing to answer. Noted earlier: it asks, and asks
+// again when the app is closed before an answer. Either way the session goes on with its true start and no time is lost.
+for (const how of ['full', 'offline']) for (const last of [true, false]) test(`${how}: a session that waits, ${last ? 'noted just before the app closed: nothing is asked' : 'and the app was closed for a while: it asks until it is answered'}, and it goes on with its true start`, async ({ context }) => {
+  test.setTimeout(90_000);
+  const d = await device(context, `asked_${how}_${last}`), { page } = d, question = page.locator('#recovery-overlay'); await cut(d, how); await act(page, ...start('Next'));
+  if (last) { await advance(page, 5); await act(page, () => observeOrdinaryProvisional()); await reload(d); await expect(question).toBeHidden(); }
+  else {
+    await page.goto(lab.url + 'style.css'); await advance(page, 5); await reload(d); await expect(question).toBeVisible(); await page.waitForTimeout(2_500);
+    await reload(d); await expect(question).toBeVisible(); await question.getByRole('button', { name: /No, it was accidental/ }).click(); await expect(question).toBeHidden(); await settle(page);
+  }
+  expect((await waiting(page)).stored).toEqual(last ? ['start-timer'] : ['start-timer', 'recovery']);
+  if (last) { await act(page, async () => { await handleRecovery(false); }); expect((await waiting(page)).stored).toEqual(['start-timer']); }
+  expect(await page.evaluate(() => shownTimer().running)).toBe(true); await advance(page, 5); await act(page, stop); await back(d); await sent(page);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Next', 0, 10]]); expect(await offered(page)).toEqual([]); expect(d.errors).toEqual([]);
 });
 
 // Review of round 4, should-fix: "Keep server version" was offered offline on an end or log by hand that was never sent. It could never be

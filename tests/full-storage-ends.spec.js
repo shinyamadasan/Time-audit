@@ -295,7 +295,7 @@ const second = async (browser, d) => {
   return { page, close: () => other.close() };
 };
 
-test('another device ended the same Away while this one was offline: its time is there once, what was pressed here is kept to be logged, and nothing blocks', async ({ context, browser }) => {
+test('another device ended the same Away while this one was offline: its time is there once, the rest of it is offered, the next session arrives by itself, and nothing blocks', async ({ context, browser }) => {
   test.setTimeout(120_000);
   const d = await device(context, 'peer_end'), { page } = d;
   await act(page, () => { startAway('Lunch'); }); await advance(page, 10); await cut(d, 'offline');
@@ -303,11 +303,12 @@ test('another device ended the same Away while this one was offline: its time is
   await advance(page, 10); await act(page, () => { toggleAway(); }); expect(await shown(page)).toBe('nothing');
   await advance(page, 5); await act(page, () => { _startTimer('Next'); }); await advance(page, 10); await act(page, () => { stopAndLog(); });
   d.how = 'online'; d.who.offline = false; await reload(d); await checkNow(page); await settle(page);
-  expect(await serverSince(d.world, d.uid)).toEqual([['Lunch', 0, 15]]);
+  // Since TASK-128 the next session goes on by itself: nobody else has any of its time. Before, it was only offered.
+  await expect.poll(() => serverSince(d.world, d.uid), { timeout: 20_000 }).toEqual([['Lunch', 0, 15], ['Next', 25, 35]]);
   // Each listed with exactly the time that no session on the server covers. The page may hear of the other device's entry a moment after
   // its own changes have settled; until then the list still names the whole time.
   await expect.poll(() => page.evaluate(T0 => accountingReviewItems().filter(item => item.loggable).map(item => [item.activity, item.gaps.map(gap => gap.map(at => (at - T0) / 60_000))]), T0), { timeout: 20_000 })
-    .toEqual([['Lunch', [[15, 20]]], ['Next', [[25, 35]]]]);
+    .toEqual([['Lunch', [[15, 20]]]]);
   expect(await page.evaluate(() => accountingHasPending())).toBe(false);
   await act(page, () => { _startTimer('After'); }); await advance(page, 5); await act(page, () => { stopAndLog(); }); expect(await serverSince(d.world, d.uid)).toContainEqual(['After', 35, 40]);
 });

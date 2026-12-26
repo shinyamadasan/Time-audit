@@ -3780,6 +3780,15 @@ function accountingCoordinator() {
       try { result = operation.proposal.patch.timer && !newerTimer ? cloneUndoValue(live)
         : accountingConfirmedFrame(raw, baseline, operation.owner, !!committed); }
       catch { return null; }
+      // TASK-128: a Start behind an end of Away or a break that is kept for review. The server knows of no Away or break any more (startStands), but
+      // this device still has its own as on: the end that another device gave it comes along, else a session would run beside it.
+      if (operation.input.ordinary?.kind === 'start' && committed && !newerTimer) {
+        const aux = { awayActive: ['awayState', 'awayActive', 'awayStartTime', 'awayLabel', '_awayStateOwner'], breakActive: ['breakState', 'breakActive', 'breakStartTs', 'breakEndsAt', '_breakStateOwner', '_breakStartedBy'] };
+        for (const [on, [path, ...fields]] of Object.entries(aux)) if (result[on] && raw[path]?.active !== true) {
+          let confirmed; try { confirmed = accountingConfirmedFrame(raw, baseline, operation.owner, true); } catch { return null; }
+          for (const field of fields) result[field] = cloneUndoValue(confirmed[field]);
+        }
+      }
       // Apply only this command's local delta; never install an old whole-array frame over a listener.
       for (const field of Object.keys(after)) {
         if (['entries', 'focusRedemptions', 'physicalEntries', 'serverTimer', 'serverAway', 'serverBreak'].includes(field)) continue;
@@ -5968,7 +5977,7 @@ function renderAccountingReview() {
     const text = document.createElement('span');
     const name = item.activity ? ` · ${item.activity}` : '';
     const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps, item.names)}.` : '';
-    if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} is no longer running: another device changed the timer first. `
+    if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} is no longer running: ${item.why}. `
       + (item.lastSeen ? `It was last seen running at ${_accountingReviewClock(item.span[1])}. ` : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
     else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;

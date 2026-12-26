@@ -476,7 +476,7 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
 - "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
 - Another device was first (TASK-128, DECISIONS #85): `timer-command.js` `startStands` (a Start behind an overtaken press goes on), `overtakenFocus`; `trackedIntervals` counts an active Away or break. `accounting-command.js`: `drainLocked` asks for
   such a Start itself (`alone`), `settleCancellation` keeps an overtaken Focus for review. `index.html`, before `accountingReviewItems`: `accountingRecords`, `accountingNotApplied`, `accountingBegan` (the session a press itself began),
-  `accountingBeganTail` (how long it ran here), `accountingBeganSpan`; rows with `began` carry `names` beside `gaps`; `inStop` (one line per time). Tests: `tests/overtaken-start.spec.js`.
+  `accountingBeganTail` (how long it ran here), `accountingBeganSpan`; rows with `began` carry `names` beside `gaps`; `inStop` (a Start, Resume or check-in and its kept Stop: one line per time). Tests: `tests/overtaken-start.spec.js`.
 - Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
 - Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
   `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line), `full-storage-ends.spec.js` (every state that begins and ends),

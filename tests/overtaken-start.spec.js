@@ -4,7 +4,7 @@
 // devices, made-up data, the real database SDK and rules in the emulator.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { MIN, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting, WAY_BACK } from './full-storage-support.js';
+import { MIN, T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting, WAY_BACK, whenFree } from './full-storage-support.js';
 
 const BEFORE = '27ab5f1e'; // TASK-127's approved head: what put devices into the states below
 let lab;
@@ -30,7 +30,8 @@ const reload = async d => { await lab.open(d.page, d.who, { ready: d.how !== 'of
 async function cut(d, how) {
   d.how = how;
   if (how === 'full') return fillTo(d.page, 30_000);
-  if (how === 'silent') { d.who.silent = true; return; }
+  // The app gives up on a request after 60 s, and leaving Focus is shown only after two or three of those. Here that is 3 s each.
+  if (how === 'silent') { d.who.silent = true; return d.page.evaluate(() => { const real = window.setTimeout; window.setTimeout = (run, ms, ...rest) => real(run, ms === 60_000 ? 3_000 : ms, ...rest); }); }
   d.who.offline = true; await d.page.evaluate(() => firebase.database().goOffline());
   await expect.poll(() => d.page.evaluate(() => _timeAckOnline.online)).toBe(false);
 }
@@ -46,7 +47,7 @@ async function peer(browser, d, actions) {
   await other.addInitScript(at => { if (location.protocol === 'http:' && localStorage.getItem('ta3-device-id') === 'proof-device') { localStorage.setItem('ta3-device-id', 'second-device'); localStorage.setItem('__now', String(at)); } }, at);
   const page = await other.newPage(); page.on('dialog', dialog => dialog.accept().catch(() => {}));
   const build = lab.build; lab.build = null; await lab.open(page, { uid: d.uid }); await settle(page); lab.build = build;
-  for (const [minute, press] of actions) { await page.evaluate(at => localStorage.setItem('__now', String(at)), T0 + minute * MIN); await act(page, press); await sent(page); }
+  for (const [minute, press] of actions) { await page.evaluate(at => localStorage.setItem('__now', String(at)), T0 + minute * MIN); await whenFree(page, press); await sent(page); }
   await other.close();
   if (d.how === 'online') await settle(d.page);
 }
@@ -111,6 +112,21 @@ test('offline: "I closed it" on the question after the reload logs the next sess
   await page.getByRole('button', { name: /Yes, I closed it intentionally/ }).click(); await settle(page); await sent(page);
   expect(await timer(d)).toBeNull(); expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 17], ['Next', 25, 40]]);
   await takesNew(d, 70); none(d);
+});
+
+// The first thing was an Away or a break, and the other device ended it: this device still has it as on when the Start goes on.
+for (const how of ['offline', 'full']) for (const kind of ['Away', 'break']) test(`${how}: the PC ended the same ${kind} before the phone did: the next session goes on with its true start, and its Stop arrives`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `on_${kind}_${how}`), { page } = d, away = kind === 'Away';
+  await start(page, 'Work'); await sent(page); await to(page, 5); await act(page, away ? () => { startAway('Lunch'); } : () => { startBreak(90); }); await sent(page); await to(page, 10); await cut(d, how);
+  await to(page, 20); await act(page, away ? () => { toggleAway(); } : () => { endBreak(); }); if (!away) { await to(page, 22); await stop(page); }
+  await to(page, 25); await start(page, 'Next');
+  await peer(browser, d, away ? [[15, () => { toggleAway(); }]] : [[15, () => { endBreak(); }], [17, stopHere]]);
+  await to(page, 55); await back(d); await sent(page); await keepOn(page);
+  expect(await timer(d)).toEqual(['Next', 25, 'proof-device']); expect(await running(page)).toBe(true);
+  expect(await page.evaluate(() => [awayActive, breakActive])).toEqual([false, false]);
+  await to(page, 60); await stop(page); await sent(page); const first = away ? [['Work', 0, 5], ['Lunch', 5, 15]] : [['Work', 0, 5], ['Break', 5, 15], ['Work', 15, 17]];
+  expect(await serverSince(d.world, d.uid)).toEqual([...first, ['Next', 25, 60]]); await takesNew(d, 70); none(d);
 });
 
 // 2. Somebody else has part of it: not running any more, and exactly the rest is offered.

@@ -911,7 +911,7 @@ test('MF3: "Log this time" re-checks coverage at send time: a peer device that l
   } finally { await pcContext.close(); }
 });
 
-test('MF3: an offline Start + Stop give overlapping recovery items; logging one removes the other: exactly one entry', async ({ page }) => {
+test('MF3: an offline Start + Stop offer their time once (TASK-128), and a stale copy of the other line logs nothing: exactly one entry', async ({ page }) => {
   const uid = 'rw_mf3_chain', world = await emulator.fresh(rules);
   await open(page, world, uid); await pinned(page);
   const start = await offlineStart(page, uid);
@@ -921,10 +921,13 @@ test('MF3: an offline Start + Stop give overlapping recovery items; logging one 
   await page.evaluate(at => window.__setNow(at), T_TAP + 21 * MIN);
   await page.unroute(restPattern(uid));
   for (let i = 0; i < 3; i++) await page.evaluate(() => accountingCoordinator().drain());
-  await page.waitForFunction(() => accountingReviewItems().filter(item => item.loggable).length === 2, null, { timeout: 20000 });
-  const items = await page.evaluate(() => accountingReviewItems().filter(item => item.loggable));
-  expect(items.map(item => item.gaps)).toEqual([[[T_TAP, T_TAP + 10 * MIN]], [[T_TAP, T_TAP + 10 * MIN]]]);
-  const [first, second] = items;
+  await page.waitForFunction(() => accountingReviewItems().length === 2, null, { timeout: 20000 });
+  const items = await page.evaluate(() => accountingReviewItems()), first = items.find(item => item.loggable), other = items.find(item => !item.loggable);
+  // The Stop offers the time; the Start stays listed as a notice, without the same minutes a second time.
+  expect(items.map(item => [item.kind, item.gaps]).sort()).toEqual([['held', [[T_TAP, T_TAP + 10 * MIN]]], ['notice', []]]);
+  expect([other.id, other.span]).toEqual([start.id, [T_TAP, T_TAP + 10 * MIN]]);
+  // As a page of the build before still has it on its screen.
+  const second = { ...other, gaps: first.gaps, loggable: true };
   expect(await page.evaluate(item => logAccountingKept(item), first)).toBe(true);
   // A stale copy of the other item, pressed afterwards, logs nothing.
   expect(await page.evaluate(item => logAccountingKept(item), second)).toBe(false);

@@ -1,12 +1,15 @@
-# Storage release (TASK-120)
+# Release: never lose time on a full, an offline or a second device (TASK-120, TASK-127 and TASK-128)
 
-Status: candidate on `task-120-full-storage`, not live. The privacy release goes live before it. Your entries are not changed.
+Status: candidate on `task-128-overtaken-start`, which contains all three, not live. They go live together, as one release. The privacy release goes live before it. Your entries are not changed.
 
 ## What changes
 - **A full device keeps your Start and Stop.** Before, a press could be lost when the browser's storage was full. Now the app keeps room for them, also through a reload, and sends them when there is room.
 - **A new device can load a much longer history.** Before, it showed nothing above about 4,200 short entries.
 - **Away, a break or Focus that ends without internet or on a full device ends at once on the screen.** You can start the next task straight away.
-- **If two devices end the same session, the slower one no longer stops working.** Its next session is kept with its own times. If it cannot be sent by itself, the app offers "Log this time". If that next session is still running when the device can send again, it goes on, or (when the other device has some of the same time) it stops and the app offers the rest (TASK-128).
+- **A check-in without internet no longer blocks Start and Stop.** Offline, it is only a sound. The question "Timer was running" can be answered offline too, with "Yes" or "No".
+- **If another device was first, your next session is not lost.** Example: the phone has no internet, you stop "Work" and start "Next", and the PC stops "Work" too. "Next" now goes on with its true start. If the other device already has some of that time, "Next" stops and the app offers the rest with "Log this time". Nothing is counted twice.
+- **A Focus that another device took over and ended no longer blocks this device.** What nobody else has is listed under "to review".
+- **"Log this time" says what is true** when the time was logged a moment before in another tab. It was never logged twice.
 - The app says in plain words when storage is full, how many changes wait, and when a page must stay open.
 
 ## What to do
@@ -16,19 +19,26 @@ Status: candidate on `task-120-full-storage`, not live. The privacy release goes
 ## Known limits
 - The room holds about 7 to 26 sessions, depending on how full the device already is. After that, keep the page open; the app says so.
 - On a full device a new Away, break, Focus, edit or delete is refused with a message. Start and Stop go on.
-- With TASK-128 in the release, a Focus that another device took over and ended no longer blocks this device: what nobody else has is listed under "to review". Without it, this device takes no new time then, as the live version does.
+- A session that stops because another device has some of its time must be started again by you.
+- If the internet is connected but nothing answers, the Focus screen can stay open for two or three minutes after you leave Focus. The end is saved at once with the right time.
 - The Android app does not have any of this until it gets its own new version.
 
 ## How to go back
-**Never go back to the plain earlier version. This release also contains TASK-127 (check-in offline), so go back only to the build on branch `way-back-task-127`, not to `way-back-task-120`.** With the earlier version, a device where an Away, a break, Focus or a log by hand still waits would stop saving time.
-1. On `main`, revert the merge of this release (`git revert -m 1 <that merge>`), but do not push yet.
-2. Merge `way-back-task-127`, check that the web tree is the one pinned in its ci.yml, then push both together.
+**There is one build to go back to, for all three: branch `way-back-task-128` (the app files of `way-back-task-127`, web tree `30e7efd0`). Never go back to the plain earlier version, and not to `way-back-task-120`.** With those, a device where something still waits would stop saving time.
+If something else went live after this release, stop: the way-back build must get those changes first.
+1. On `main`, make one merge that takes exactly the files of that branch. Nothing is reverted first:
+```
+git merge -s ours --no-commit --no-ff origin/way-back-task-128
+git read-tree -u --reset origin/way-back-task-128
+git commit -m "way back from the storage release"
+```
+2. Check that the web tree is the one pinned in its ci.yml, then push once.
 3. Close all ChronaSense tabs and open the app again. No data has to be changed.
 
-These steps were rehearsed with git: they give exactly the tested files of that build. To go forward again, revert both commits, the newer one first, and push once.
+To go forward again, revert that one merge (`git revert -m 1 <that merge>`) and push once. Both ways were rehearsed with git, with the privacy release live first and without it: they give exactly the tested files.
 
-That build sends everything that waits and takes new presses. It does not have the extra room, so when storage is really full, keep the page open. Going forward to this version again works.
-If something else went live after this release, stop: the way-back build must get those changes first.
+That build was tested with waiting data of all three parts. It sends what waits and takes new presses. A running session that waits behind a press of another device ("Next" above) is not shown there; it is offered again as soon as this version is back. A Focus that another device ended can block new presses there, as in the live version. It does not have the extra room, so when storage is really full, keep the page open. Going forward to this version again works.
+- There, My Day keeps showing the old task after a Stop without internet, until the device is online. The live version does this too.
 
 ## Not tested
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts and the live database.

@@ -6425,6 +6425,8 @@ constraints: stop and report if a stored format, database rules or the server mu
   Away, break or Focus on the server, and no logged time after its start. Only the comparison basis moves, as in the existing rebase.
 - *Rule 2.* Otherwise it is kept for review as before, now with its known start, and as its end the Stop, or the moment it was put aside. Only what
   no other session covers is offered. An Away or break that is on elsewhere counts as covered, so its minutes cannot be logged twice.
+- *Behind an Away or a break (added 2026-12-26).* The same two rules. The end that the other device gave it is taken over with that Start.
+- *Release.* TASK-120, 127 and 128 are one release. The one build to go back to, for the data of all three: `way-back-task-128` (the app files of `way-back-task-127`, web tree 30e7efd0; steps in docs/RELEASE_TASK_120_STORAGE.md).
 - *Rule 3.* A Focus command that another device overtook is kept for review like every other timer command (#49 "Held"), and no longer blocks.
 - *#49 and #50.* Kept, not reversed. Rule 3 narrows one sentence of #49 (Focus keeps its previous recovery): that recovery stays wherever it can finish, that is
   while the timer is unchanged. No stored format, database rule or server change is needed.

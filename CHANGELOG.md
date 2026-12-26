@@ -8667,12 +8667,19 @@ branch: task-128-overtaken-start, on 27ab5f1e (TASK-127 with TASK-120 and the pr
     An Away or break that is on elsewhere counts as taken time.
   accounting-command.js: such a Start is asked for itself instead of being put aside unseen. A Focus on which "Keep server version" could never finish is kept for review, and nothing waits behind it.
   index.html: the list to review shows such a session with its start, its end and what nobody else has; after more than four hours up to when it was last seen running, in words. Not the same minutes twice (Start, Resume or check-in in front of the kept Stop).
+    A Start behind this device's own kept end of an Away or a break takes over the end that the other device gave it; before that fix the new session was on the server, but this device could not read its own state and waited for good (found by hosted run 51907222696, not live).
   release token 20261226-overtaken-start for every file of the common group.
-two unsteady tests of hosted run 51901547427:
+three unsteady tests of hosted run 51901547427:
   accounting-stale-command.spec.js:242 (a second "kept:" command): the app, not the test. `logAccountingKept` now also counts the entries just heard from the server (DECISIONS #85, 7). The test stays as strict as it was; a new case forces the order.
   full-storage-overtaken.spec.js:114 (a refresh between the end of the Focus and the Start): the app is right. That case is gone with fault 2; two new cases force such a refresh and expect the same exact result.
-new tests: tests/overtaken-start.spec.js (43 cases, two devices); 7 in timer-command.test.js, 4 in timer-command-coordinator.test.js; 1 in accounting-stale-command.spec.js; 2 in full-storage-overtaken.spec.js (the refresh).
+  full-storage-overtaken.spec.js:138, line 143 ("No" is not stored): the app is right. A page that is still open when the time jumps notes the session at the new time; then the app was not closed for long, asks nothing, and "No" has nothing to answer. The session goes on, no time is lost.
+    When the app was really closed, it asks, and asks again after a second reload until it is answered. Four new cases force both orders (full and offline). The old case now really closes the app first.
+  The same case, line 148 (the same unlogged time offered twice, 8 of 64 runs on 27ab5f1e): the app. One line per time now (DECISIONS #85, 6); forced by noting the session just before the Stop.
+new tests: tests/overtaken-start.spec.js (47 cases, two devices); 7 in timer-command.test.js, 4 in timer-command-coordinator.test.js; 1 in accounting-stale-command.spec.js; 6 in full-storage-overtaken.spec.js (the refresh, the question).
 changed tests, tests/full-storage-overtaken.spec.js: (1) two cases expected that a Focus taken over and ended elsewhere blocks what follows. That was the fault; Focus now stands in the common list, with the stricter expectations of the others.
   (2) The unsteady case "resumed after a crash" looked only at lines that end at minute 15 and could see the same time twice. The app now lists it once; the case checks the whole list, and also runs with the page noting the session just before the Stop. The app is now really closed before the time passes there; an open page could note the new time first, and then the question was not asked.
+  full-storage-ends.spec.js, "another device ended the same Away": the next session, already stopped, was offered; by the new rule it now arrives by itself, and only the rest of the Away is offered.
+  accounting-stale-command.spec.js, MF3 "an offline Start + Stop": expected the same minutes on two lines. Now one line offers them; pressing a stale copy of the other line still logs nothing.
+  In the two-device files the other device presses only when nothing of its own is on its way (a check-in that came due); the app refuses such a press with a message. A request on a silent network gives up after 3 s there instead of 60 s.
   personal-day-boundary-web-runtime.test.js: the token.
 unchanged: stored format, rules, sync format, Functions, Worker, storage.js, focus-mode.js, scripts/ci-known-failures.json.
