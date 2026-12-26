@@ -25,6 +25,10 @@
   `.partner-settings`, `.partner-share-daily`, `.partner-sees*` in `partner-view.css`. **Whoever adds a field to `/shared` or
   `/public` adds its line there**; `tests/partner-sharing-text.spec.js` fails otherwise (hosted CI, no Meal Prep). Generic `sendNudge()` is short-lived in-app
   encouragement, not dependable task delivery; task-specific nudges remain separately scoped.
+- TASK-124 (DECISIONS #85), sharing OFF sends no day: `sharedPayloadWithoutDay()` (shared-accountability-model.js) and
+  `partnerViewWithoutDay()` (partner-view-model.js) make the OFF record in `publishSharedAccountability()`; `validatePartnerViewProjection()`
+  gives only `{soFar}` without the consent mark. index.html: `sharesDay()` (is any of the day in the record), `removeOldDay()` (the Settings
+  card replaces an old form, once per record), "Not shared" branch in `renderPartnerViewScreen()`; `watchPartnerSees()` asks every minute.
 - Tests: `tests/household-my-day.spec.js` with `tests/household-env.mjs` uses synthetic identities and
   real RTDB/Meal Prep emulators; Node model/config suites remain registered in npm test.
 - TASK-067 partner plan refresh: `partner-plan-update-model.js` (ES module, `globalThis.PartnerPlanUpdateModel`;

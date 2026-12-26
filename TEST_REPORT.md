@@ -7088,3 +7088,17 @@ browser, local: my-day-morning, settings-sync and partner-sharing-text 123 of 12
 not run here, only hosted: My Day and learning, week, tabs-look.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r4/
+
+## TASK-124, sharing OFF also stops activities, times and priorities · 2026-12-26 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+failing first, on e83c715 with the real rules, read as the partner: 8 of the 9 new cases fail (red-on-e83c715.txt). "A new device sends nothing" passed before too, and "ON sends exactly what the version before sent" has to pass on both.
+npm test chain: 117 commands, 0 failed, 1 skipped (as before). `npm run lint` 0 errors, www parity, functions/shared and rules checks pass.
+browser, local: partner-sharing-text 25 of 25; household-my-day 21 of 21 (Meal Prep emulators); partner-view and its phone navigation, settings-sync 73 of 74, the one was an old wording and passes since; pair-accountability 4 of 4;
+  partner plan, planning numbers, saved text, wife-shared, day boundary and account isolation 75 of 94: 19 failures, 18 on the known-failures list, one expected the day with OFF and was changed (planning-numbers, full storage), passes since.
+real old versions beside this one (old-app-e83c7159.txt, old-app-6ae42cb2.txt; the old files served as they were):
+  old partner app with a new OFF record: "No current update", "Your partner hasn't shared a day yet", no page error. New partner app with an old OFF record: nothing of the day.
+  both versions of the sender open side by side, 16 changes: each side writes once per change and stops; the old form was last 12 times. Decision 85, known limit 1.
+  ON pressed in the version before (e83c715) reaches the partner; ON pressed in the live version (6ae42cb) does not hold beside a newer one: Decision 82, limit 2.
+layout: page, My Day card and Settings at 320, 360, 390, 1280 px and 200% text, no sideways scroll. UI quick checks: pass, except that the small grey note on the sign-in page has low contrast, as before.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. Other browser specs only hosted.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task124/ (before/, after/, browser/, probes/)

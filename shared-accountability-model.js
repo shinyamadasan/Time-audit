@@ -105,6 +105,12 @@ export function buildSharedPayload({ displayName, timezone, dateKey, updatedAt, 
   };
 }
 
+/** TASK-124: the same payload while the person does not share their day: no priority. Field by field, so a new field is left out
+ *  until someone decides about it. */
+export function sharedPayloadWithoutDay({ schemaVersion, publisher, today, tomorrow }) {
+  return { schemaVersion, publisher, today: { dateKey: today.dateKey }, tomorrow: { dateKey: tomorrow.dateKey, prepStatus: tomorrow.prepStatus } };
+}
+
 /** Content-only signature for write dedupe — deliberately excludes updatedAt so a
  *  timestamp alone can never force a repeated write; only a real change to what the
  *  partner would actually see triggers one. */
@@ -166,6 +172,6 @@ export function validateSharedPayload(value) {
 
 const api = {
   deriveTodayItemStatus, deriveTomorrowPrepStatus, dateKeyInTimezone, isSharedTodayFresh,
-  formatFreshness, buildSharedPayload, sharedPayloadSignature, validateSharedPayload
+  formatFreshness, buildSharedPayload, sharedPayloadWithoutDay, sharedPayloadSignature, validateSharedPayload
 };
 globalThis.SharedAccountabilityModel = api;

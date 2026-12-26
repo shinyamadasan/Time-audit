@@ -6269,8 +6269,8 @@ test steps:
   - [x] Failing test first on the emulator with real rules: two devices and a partner; npm test; partner, settings, templates and planning-streak specs; pins; hosted CI (result: CI.txt in the evidence folder)
 
 ### TASK-124 - Sharing OFF also stops activities, times and priorities
-status: todo
-owner: allocated at dispatch; independent review by the other Claude account, with rendered UI QA
+status: review
+owner: Claude (built 2026-12-26, branch task-124-off-sends-less); independent review by the other Claude account, with rendered UI QA
 source: BQ-124 (owner 2026-12-25: "yes to all three", to "When task sharing is off, should your partner also stop seeing your activities, times and top priorities?")
 priority: P1 (privacy)
 depends-on: TASK-118 (sharing text) and TASK-123 (settings sync): build on both approved heads combined
@@ -6279,22 +6279,22 @@ files: storage.js (publishSharedAccountability), index.html (buildPartnerViewPro
 decided by the owner: with OFF the partner no longer receives activity names, their times and categories (also automatically recorded items), or the priorities of today and tomorrow.
 not decided, so unchanged: deep and waste minutes as totals, whether tomorrow is planned, name, time zone, time of the last update. Report these to the owner by name before release.
 acceptance:
-  - [ ] Failing test first, real rules, read as the partner: with OFF the whole published record holds no activity name, start or end time, category, priority or task id, in any field.
-  - [ ] ON sends byte for byte the same as before.
-  - [ ] ON to OFF removes the data from the partner's copy at once; offline, it is removed on reconnect, and the screen says it is not done yet (TASK-118, TASK-123).
-  - [ ] First start after the update with OFF already chosen cleans the old record without a tap. A missing choice counts as OFF; a new device that does not know the choice yet sends nothing.
-  - [ ] An older app version on another device of the same person can still send the old form: a new partner app does not show it while the choice is OFF, there is no loop of writes, and
+  - [x] Failing test first, real rules, read as the partner: with OFF the whole published record holds no activity name, start or end time, category, priority or task id, in any field.
+  - [x] ON sends byte for byte the same as before.
+  - [x] ON to OFF removes the data from the partner's copy at once; offline, it is removed on reconnect, and the screen says it is not done yet (TASK-118, TASK-123).
+  - [x] First start after the update with OFF already chosen cleans the old record without a tap. A missing choice counts as OFF; a new device that does not know the choice yet sends nothing.
+  - [x] An older app version on another device of the same person can still send the old form: a new partner app does not show it while the choice is OFF, there is no loop of writes, and
         what remains visible to an old partner app is stated in the report.
-  - [ ] The partner's page and My Day card have a clear, neutral empty state: "not shared", never "nothing done". No false zero, no broken old viewer.
-  - [ ] The lists in Settings are true again for OFF and ON; the field-by-field test of TASK-118 stays green with the new lines.
-  - [ ] The sign-in page says "Your data is private to your Google account. No one else can see it." That is not true with a linked partner: true words, still short.
-  - [ ] While the partner card is visible it asks the server again about once a minute (S1 of the TASK-118 recheck, 778fe95).
-  - [ ] 320, 360, 390, 1280 px and 200% text without sideways scroll in the changed cards.
+  - [x] The partner's page and My Day card have a clear, neutral empty state: "not shared", never "nothing done". No false zero, no broken old viewer.
+  - [x] The lists in Settings are true again for OFF and ON; the field-by-field test of TASK-118 stays green with the new lines.
+  - [x] The sign-in page says "Your data is private to your Google account. No one else can see it." That is not true with a linked partner: true words, still short.
+  - [x] While the partner card is visible it asks the server again about once a minute (S1 of the TASK-118 recheck, 778fe95).
+  - [x] 320, 360, 390, 1280 px and 200% text without sideways scroll in the changed cards.
 constraints:
   - No rules, server or live data change. The own time record, plans and entries are not touched (Hard Rule 9). No new switch.
   - Gate `approved`: held for the owner's merge (privacy).
 test steps:
-  - [ ] Two people on the emulator with real rules: OFF, ON, OFF, reload, offline, old and new versions; npm test; partner-view, partner-sharing-text and household specs; pins; hosted CI 16/16
+  - [x] Two people on the emulator with real rules: OFF, ON, OFF, reload, offline, old and new versions; npm test; partner-view, partner-sharing-text and household specs; pins; hosted CI (run in the evidence folder, CI.txt)
 
 ### TASK-120 - A full device never loses a press, and a new device loads a large history
 status: todo

@@ -232,6 +232,22 @@ export function buildPartnerViewProjection({ dateKey, priorities, soFar, timelin
   return out;
 }
 
+/** Deep and waste minutes, or null when they are not both there: a missing number is not a zero. */
+function buildTotals(value) {
+  if (!value || !Number.isFinite(value.deepMin) || !Number.isFinite(value.wasteMin)) return null;
+  return { deepMin: Math.max(0, Math.trunc(value.deepMin)), wasteMin: Math.max(0, Math.trunc(value.wasteMin)) };
+}
+
+/**
+ * TASK-124: what is sent while the person does not share their day: the totals, and no `today`. An app from before this version
+ * needs `today` to draw the partner's page; without it, it says "No current update". With an empty `today` it would say
+ * "No time recorded yet", which is not true.
+ */
+export function partnerViewWithoutDay(partnerView) {
+  const soFar = buildTotals(partnerView?.today?.soFar);
+  return soFar && { soFar };
+}
+
 /** Content-only signature for write dedupe. There is no `updatedAt` in this
  *  sub-tree (freshness is read from the sibling `publisher` block written by
  *  the same call) except in `planning`, which is left out here and has its own
@@ -248,10 +264,16 @@ export function partnerViewSignature(partnerView) {
  * is ever rendered. Strips anything outside the allowlist. Returns null when
  * missing or malformed — the caller then shows a calm "no current update"
  * state rather than a stale or half-formed view.
+ * TASK-124: without the marker `dailyTasksShared` the day is not shared, and only `{ soFar }` comes back. An older app of the
+ * partner can still send names, times and priorities then; they stop here, so nothing on this device can show them.
  */
 export function validatePartnerViewProjection(value) {
   if (!value || typeof value !== 'object') return null;
   const today = value.today;
+  if (today?.dailyTasksShared !== true) {
+    const totals = buildTotals(value.soFar || today?.soFar);
+    return totals && { soFar: totals };
+  }
   if (!today || typeof today !== 'object' || typeof today.dateKey !== 'string' || !today.dateKey) return null;
 
   const soFarIn = today.soFar && typeof today.soFar === 'object' ? today.soFar : {};
@@ -275,21 +297,18 @@ export function validatePartnerViewProjection(value) {
       priorities: buildPriorities(tomorrow.priorities)
     }
   };
-  // Only an explicit consent marker exposes a list; anything else reads as not shared.
-  if (today.dailyTasksShared === true) {
-    out.today.dailyTasksShared = true;
-    out.today.dailyTasks = buildDailyTasks(today.dailyTasks == null ? [] : today.dailyTasks) || [];
-    const previous = value.previousDay && typeof value.previousDay === 'object'
-      ? buildPreviousDay(value.previousDay.dateKey, value.previousDay.tasks, today.dateKey) : null;
-    if (previous) out.previousDay = previous; // read only by the household partner card (HouseholdMyDayModel.partner)
-    const numbers = buildPartnerPlanning(value.planning, today.dateKey);
-    if (numbers) out.planning = numbers; // read only by HouseholdMyDayModel.partnerNumbers
-  }
+  out.today.dailyTasksShared = true;
+  out.today.dailyTasks = buildDailyTasks(today.dailyTasks == null ? [] : today.dailyTasks) || [];
+  const previous = value.previousDay && typeof value.previousDay === 'object'
+    ? buildPreviousDay(value.previousDay.dateKey, value.previousDay.tasks, today.dateKey) : null;
+  if (previous) out.previousDay = previous; // read only by the household partner card (HouseholdMyDayModel.partner)
+  const numbers = buildPartnerPlanning(value.planning, today.dateKey);
+  if (numbers) out.planning = numbers; // read only by HouseholdMyDayModel.partnerNumbers
   return out;
 }
 
 const api = {
   buildPartnerViewPriority, buildPartnerViewTimelineItem, buildPartnerViewProjection, buildPartnerViewDailyTask, buildPartnerPlanning,
-  partnerViewSignature, partnerPlanningSignature, sharedUpdateKeepingPlanning, validatePartnerViewProjection
+  partnerViewSignature, partnerPlanningSignature, sharedUpdateKeepingPlanning, partnerViewWithoutDay, validatePartnerViewProjection
 };
 globalThis.PartnerViewModel = api;

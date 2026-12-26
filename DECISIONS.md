@@ -2262,12 +2262,12 @@ Number 71 belongs to TASK-102.
 2. If only one side is connected, the text says what the partner can see, although the rules still refuse them.
 3. Internal fields have no line of their own: the task ids (an id made in the app contains the time it was made; an id that starts with `bdp1|` shows that the task came from the Brain Dump) and the format number. The pair record holds the two account ids and the time of the code. A nudge carries the sender's name.
 4. While the card is open, a connection that died without a sign counts as alive until the SDK notices it or a question stays without an answer for 5 seconds.
-   While nothing is asked, this has no upper time.
+   While nothing was asked, this had no upper time. Since TASK-124 it is about a minute.
 5. An activity name no longer stops the choice from being saved (TASK-123). When the server refuses it for another reason, the card says so, the app says "Sync failed" and tries again by itself; the card follows.
 
 **With TASK-123 (privacy release).** The choice of another device can hold over the one pressed here. Then a message says so, and the card shows the list without "Saved": that word is only for the choice that was pressed here (`_partnerSeesChanged: {uid, on}`).
 
-**For TASK-124** (OFF will also stop activities, times and priorities): move those lines in `PARTNER_SEES` from `always` to `list` and change `listInShort` and `notWithoutList`; the test then asks for the matching record.
+**TASK-124 (#85)** made OFF send less and moved the lines. Known limit 4 has an upper time since then: the card asks again every minute.
 
 **Alternatives rejected.**
 - Ask the server every few seconds: traffic without an end, and still late.
@@ -2352,3 +2352,33 @@ The Plan-by deadline is not in these settings: each change is its own record (`p
 - Not sending colours at all: they depend on the order in which names were first seen, so every device would show other ones.
 - Newest wins for sharing too: a reminder changed later on a device with the old choice would turn sharing ON again.
 - A save time per setting: safer for limit 2, but a larger change than this bug needs.
+
+## 85. With sharing OFF the record holds no day at all, and the reader drops one it still gets (TASK-124, December 26, 2026)
+
+(#79 is kept for TASK-120; #83 and #84 are used on the branches of TASK-120/121 and TASK-127.)
+
+**Problem.** OFF still sent the timeline (activity names, times, categories, also what the computer and the browser recorded) and the top 3 priorities of today and tomorrow. The owner decided on December 25, 2026 that OFF stops these.
+
+**Decision.**
+- **Both sides hold the rule.** The sender leaves the day out (`sharedPayloadWithoutDay()`, `partnerViewWithoutDay()`; used in `publishSharedAccountability()`). The reader treats everything without the mark `partnerView.today.dailyTasksShared === true` as not shared
+  (`validatePartnerViewProjection()` gives only the totals, the listener empties the priorities). So the old form, sent by an old version, stops at one place and no screen has to know about it.
+- **What OFF still sends:** name, avatar, time zone, time of the last update, the date of today and tomorrow, whether tomorrow is planned, and deep and waste minutes of today as totals. The owner has not decided on these; they are as before.
+- **The totals moved** from `partnerView.today.soFar` to `partnerView.soFar`. An old partner app that finds a `today` with empty lists says "No time recorded yet" and "No priorities set", which is false. Without `today` it says "No current update" and "Your partner hasn't shared a day yet".
+- **ON is byte for byte the record of before.** `fixtures/partner-record-on-before-task124.json` was written by the old code.
+- **The signature is made from the whole day also with OFF** (with `off|` before it). The record is written as often as before, so "Updated ..." keeps its meaning. The other side of this: the partner can see that something changed, not what.
+- **The old record goes without a tap.** The first publish of every start is always written, and it replaces the whole node. A missing choice is OFF; a device that has not heard the choice yet sends nothing (TASK-123).
+- **The Settings card cleans too.** If it finds a day in the record while the choice is OFF here and on the server, it publishes once for that record (`removeOldDay()`, `_partnerSeesCleaned`). Once per record, so a refusal can not make a loop. The old version does not listen to `/shared`, so two versions do not answer each other.
+- **The card asks the server again every minute** while it is on the screen (S1 of the TASK-118 recheck).
+
+**Known limits.**
+1. **A device of yours on an older version still sends the day with OFF.** A partner on this version does not see it on any screen, but it is in the record their account may read, and a partner on an older version sees it as before: activities, times, categories, priorities.
+   It goes at the next change, the next start, or a look at Settings, Partner on a device with this version. While an old and a new version are open side by side, both write after each change, and chance decides which is last (16 tries: the old one 12 times). Every device has to be updated.
+2. A partner on an older version sees no deep and waste totals with OFF, because they are in a new place.
+3. `/public` still has deep hours and the date, as before.
+4. What a partner's device received earlier is not called back: an app that is offline shows its last copy until it connects.
+5. After going back to the version before, the next publish with OFF sends activities, times and priorities again.
+
+**Alternatives rejected.**
+- Empty lists instead of no lists: a false "nothing done", see above.
+- A rule on the server that refuses the day with OFF: closes limit 1, but rules were not part of this task, and an old version would then fail with every publish, so its totals and its ON would stop too.
+- A permanent listener on the own record, to replace an old form at once: one more connection for everybody, for the short time in which one person has two versions.

@@ -430,7 +430,7 @@
       unavailable:`${name}’s shared day is unavailable. Partner sharing has to be connected on both sides in Settings › Partner.`,
       'not-published':`${name} hasn’t shared a day yet.`,
       stale:`${name} has no current-day shared update. The previous list is not shown as today’s work.`,
-      'not-shared':`${name} isn’t sharing their full daily list. You can still see other parts of their day, like their timeline and top priorities: open “Timeline, tracking, planning and other tools” below and press “View day”. They can share the full list in their own Settings › Partner.`,
+      'not-shared':`Not shared. ${name} isn’t sharing their tasks and activities, so this card can’t say what they planned or did. “View day”, under “Timeline, tracking, planning and other tools” below, shows their deep work and waste time. They can share the rest in their own Settings › Partner.`,
       error:'The shared list could not be read safely. Nothing is shown rather than a partial list.'
     };
     if (view.state === 'ready' || previous) {
@@ -524,7 +524,7 @@
       loading:'Loading…',
       unavailable:'Not available. Partner sharing has to be connected on both sides in Settings › Partner.',
       'not-published':`${they} hasn’t shared a day yet.`,
-      'not-shared':`${they} isn’t sharing planning numbers. They come with the daily task list, in their own Settings › Partner.`,
+      'not-shared':`${they} isn’t sharing planning numbers. They come with their tasks and activities, in their own Settings › Partner.`,
       none:`No numbers from ${view.name || 'your partner'} yet. They appear after ChronaSense is opened and updated on their side.`
     };
     theirs.append(node('h3',name,'household-numbers-name'));

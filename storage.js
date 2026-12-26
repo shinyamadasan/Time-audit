@@ -1378,7 +1378,7 @@ function showSettingsNotice(kept = settingsNotice(), wait = 3000) { // after the
       showSettingsNotice(keepSettingsNotice(change), 300);
     } });
     if (sharing === 'off') {
-      return say('Your partner can see your daily list. Another device turned sharing on.',
+      return say('Your partner can see your tasks and activities. Another device turned sharing on.',
         [answer('Turn off', { sharing: null }, () => setPartnerDailyTaskSharing(false)), answer('Keep on', { sharing: null })]);
     }
     if (sharing === 'on') {
@@ -2455,7 +2455,10 @@ function publishSharedAccountability() {
     : null;
   if (partnerView) payload.partnerView = partnerView;
 
-  const signature = M.sharedPayloadSignature(payload) + '|' + (PV ? PV.partnerViewSignature(partnerView) : '');
+  // TASK-124: the signature is made from the whole day also with OFF. So a record without the day is written as often as before (the
+  // time of the last update keeps its meaning). A record from an older version on another device goes at the next change, start or look at
+  // the Settings card here; while both are open, chance decides which one is written last.
+  const signature = (sharing === true ? '' : 'off|') + M.sharedPayloadSignature(payload) + '|' + (PV ? PV.partnerViewSignature(partnerView) : '');
   // With the date, so that an unchanged set is confirmed once a day and does not look old while the app is in use.
   const planningSignature = !known ? _lastSharedPlanningSignature
     : partnerView?.planning ? `${todayKey}|${PV.partnerPlanningSignature(partnerView.planning)}` : '';
@@ -2463,8 +2466,11 @@ function publishSharedAccountability() {
   const previousSignature = _lastSharedPayloadSignature, previousPlanningSignature = _lastSharedPlanningSignature;
   _lastSharedPayloadSignature = signature;
   _lastSharedPlanningSignature = planningSignature;
+  // TASK-124: only a clear ON sends names, times, categories and priorities. OFF, or never chosen: the totals and the rest.
+  const totals = sharing === true ? null : PV?.partnerViewWithoutDay(partnerView);
+  const record = sharing === true ? payload : { ...M.sharedPayloadWithoutDay(payload), ...(totals ? { partnerView: totals } : {}) };
   const sent = new Promise(resolve => resolve(known // a refusal at once counts as one that comes later
-    ? fbDb.ref(`uid_${currentUser.uid}/shared`).set(payload)
+    ? fbDb.ref(`uid_${currentUser.uid}/shared`).set(record)
     : fbDb.ref(`uid_${currentUser.uid}/shared`).update(PV.sharedUpdateKeepingPlanning(payload))));
   sent.catch(err => {
     _lastSharedPayloadSignature = previousSignature; // allow a retry on the next trigger
@@ -2570,6 +2576,7 @@ function initPartnerSharedListener(partnerUid) {
     // SAME raw node's `partnerView` sub-tree; never trusts it just because the
     // summary half validated (re-checked here, defense in depth).
     partnerViewShared = PV ? PV.validatePartnerViewProjection(raw && raw.partnerView) : null;
+    if (partnerShared && !partnerViewShared?.today) partnerShared.today.priorities = []; // TASK-124: not shared, whatever an older app sent
     // TASK-067 — the Action API's plan-only refresh. Read ONLY by the household My Day partner card
     // (HouseholdMyDayModel.partner), which also checks it is current and newer than the app publish.
     const PU = globalThis.PartnerPlanUpdateModel;

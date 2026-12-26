@@ -8466,3 +8466,14 @@ fix, storage.js: the listener notes the newest list that arrived (`_templatesHea
   Not `>=` in `applyRemoteTemplates()`: it covers the symptom, but with really equal times every device would keep its own list. `>` lets the list the server got last hold on all.
 tests: 4 more cases in tests/settings-sync.spec.js. Nothing weakened.
 files: storage.js, www/storage.js, tests/settings-sync.spec.js, ci.yml (count, pins), DECISIONS.md, CODEMAP.md. Token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,625 wider (1,621 + 4).
+
+## TASK-124, sharing OFF also stops activities, times and priorities · 2026-12-26 (built by Claude)
+base: e83c715 (privacy release, approved, not live yet). Decision 85. Owner's page: docs/RELEASE_TASK_124_SHARING_OFF.md.
+sender: with anything but a clear ON, `publishSharedAccountability()` sends no day: no activity, time, category, priority or task id. Left: totals of deep and waste, if tomorrow is planned, dates, name, time zone, time of the update.
+reader: `validatePartnerViewProjection()` and the `/shared` listener drop a day without the consent mark, so the old form of an older version is not shown.
+screens: "Not shared" on the partner's page and in both My Day cards; the lists, the switch's name and the notes in Settings; the sign-in sentence; the partner card asks the server again every minute and replaces an old record once.
+old records go at the first start. ON is byte for byte as before (fixtures/partner-record-on-before-task124.json, written by the old code).
+changed tests: those that read the day from a record with OFF now turn sharing ON or expect "not shared": partner-view, wife-shared-accountability, planning-numbers (one browser case, one node check), partner-view-model.test.js (3).
+  New wording: settings-sync (4 texts), household-my-day, partner-plan-after-midnight, partner-plan-empty-day (one each), partner-sharing-text. New: 10 cases in partner-sharing-text, 2 node tests, 3 checks. The known-failures list is unchanged.
+token: 20261226-task124 for the governed files and shared-accountability-model.js; 20261225-morning-privacy is retired.
+count: 905 mandatory, 1,635 wider (1,625 + 10). Rules, functions, extension, entries, plans and timer unchanged. Nothing merged to main or deployed.

@@ -33,6 +33,11 @@
 .pv-stale{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);
   padding:16px;text-align:center;color:var(--muted);font-size:13px;line-height:1.6}
 
+/* TASK-124: the partner does not share their day. Same box as .pv-stale, in rem and in the readable text colour. */
+.pv-not-shared{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:16px;overflow-wrap:anywhere}
+.pv-not-shared h2{font:600 1rem/1.35 var(--ui);color:var(--text)}
+.pv-not-shared p{margin-top:6px;font:400 .9375rem/1.5 var(--ui);color:color-mix(in srgb,var(--text) 80%,var(--bg))}
+
 .pv-section{margin-bottom:22px}
 .pv-section-title{font-family:var(--mono);font-size:10px;text-transform:uppercase;
   letter-spacing:0.06em;color:var(--muted2);margin-bottom:8px}

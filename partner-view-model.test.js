@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildPartnerViewPriority, buildPartnerViewTimelineItem, buildPartnerViewProjection,
-  partnerViewSignature, validatePartnerViewProjection
+  partnerViewSignature, partnerViewWithoutDay, validatePartnerViewProjection
 } from './partner-view-model.js';
 
 // ── PRIORITY ROW ─────────────────────────────────────────────────────────────
@@ -122,7 +122,7 @@ test('signature is identical for two builds of the same content', () => {
 
 test('validatePartnerViewProjection strips a hostile/legacy node down to the allowlist', () => {
   const hostile = {
-    today: { dateKey: '2026-09-12', priorities: [{ title: 'X', done: true, secret: 1 }], soFar: { deepMin: 5, wasteMin: 1, streak: 9 }, timeline: [{ kind: 'gap', tsStart: 1, tsEnd: 2, energy: 'waste' }] },
+    today: { dateKey: '2026-09-12', dailyTasksShared: true, priorities: [{ title: 'X', done: true, secret: 1 }], soFar: { deepMin: 5, wasteMin: 1, streak: 9 }, timeline: [{ kind: 'gap', tsStart: 1, tsEnd: 2, energy: 'waste' }] },
     tomorrow: { dateKey: '2026-09-13', priorities: [{ title: 'Y' }] },
     score: 100, review: 'leak'
   };
@@ -142,9 +142,7 @@ test('full daily list is absent unless the publisher passes it (consent off by d
   const p = buildPartnerViewProjection({ dateKey: '2026-11-25', priorities: [{ title: 'A' }] });
   assert.equal(p.today.dailyTasksShared, undefined);
   assert.equal(p.today.dailyTasks, undefined);
-  const v = validatePartnerViewProjection(p);
-  assert.equal(v.today.dailyTasksShared, undefined);
-  assert.equal(v.today.dailyTasks, undefined);
+  assert.deepEqual(validatePartnerViewProjection(p), { soFar: { deepMin: 0, wasteMin: 0 } }); // TASK-124: without the marker nothing of the day is read
 });
 
 test('full daily list keeps more than three tasks, allowlists fields, dedupes ids and bounds length', () => {
@@ -168,10 +166,23 @@ test('shared but empty survives RTDB dropping the empty array', () => {
 
 test('read side: a hostile node without the consent marker never exposes a list; malformed rows are dropped', () => {
   const hostile = { today: { dateKey: '2026-11-25', dailyTasks: [{ id: 'a', title: 'Leak' }] } };
-  assert.equal(validatePartnerViewProjection(hostile).today.dailyTasks, undefined);
+  assert.equal(validatePartnerViewProjection(hostile), null);
   const v = validatePartnerViewProjection({ today: { dateKey: '2026-11-25', dailyTasksShared: true,
     dailyTasks: [{ id: 'a', title: 'Ok', done: 'yes' }, { title: 'no id' }, null, { id: 'b', title: '' }] } });
   assert.deepEqual(v.today.dailyTasks, [{ id: 'a', title: 'Ok', done: false, statusLabel: 'Not started' }]);
+});
+
+// ── TASK-124: a day that is not shared ───────────────────────────────────────
+test('not shared: only the totals are sent, without a `today`, and only the totals are read, also from an older app', () => {
+  const day = buildPartnerViewProjection({ dateKey: '2026-12-24', priorities: [{ title: 'SECRET', plannedTime: '09:00' }], soFar: { deepMin: 75, wasteMin: 0 },
+    timelineItems: [{ kind: 'actual', activity: 'SECRET', energy: 'deep', tsStart: 1, tsEnd: 2 }], tomorrowDateKey: '2026-12-25', tomorrowPriorities: [{ title: 'SECRET' }] });
+  const totals = { soFar: { deepMin: 75, wasteMin: 0 } };
+  assert.deepEqual(partnerViewWithoutDay(day), totals); // no `today`: an older app of the partner then says "No current update", not "No time recorded yet"
+  assert.deepEqual(validatePartnerViewProjection(totals), totals);
+  assert.deepEqual(validatePartnerViewProjection(JSON.parse(JSON.stringify(day))), totals, 'the form an older app sends with OFF');
+  for (const marker of [false, 'true', 1, null]) assert.deepEqual(validatePartnerViewProjection({ ...day, today: { ...day.today, dailyTasksShared: marker } }), totals);
+  for (const soFar of [undefined, {}, { deepMin: 5 }, { deepMin: 'x', wasteMin: 1 }]) assert.equal(validatePartnerViewProjection({ soFar }), null, 'a missing number is not a zero');
+  assert.equal(partnerViewWithoutDay(null), null);
 });
 
 // ── TASK-105: the previous day's list, beside an EMPTY shared day only ──────

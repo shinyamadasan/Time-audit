@@ -149,7 +149,7 @@ for (const [source, build] of [['app publish', published], ['plan update', planU
       const quiet = published({dateKey: THURSDAY, updatedAt: MIDNIGHT + HOUR, tasks: null});
       quiet.today.priorities = []; quiet.partnerView.today.priorities = [];
       await env.rtdb.seed(SHARED, quiet);
-      await expect(card).toContainText('Alyssa isn’t sharing their full daily list');
+      await expect(card).toContainText('Alyssa isn’t sharing their tasks and activities');
       await expectNoTaskText(page);
       // The previous day itself was priorities only.
       await env.rtdb.seed(SHARED, kept); await expectPrevious(view);
