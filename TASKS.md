@@ -6387,7 +6387,7 @@ items:
   6. Day templates: the only block, deleted offline, returns if the app is closed before it is sent; a new block of a device with a slow clock can be lost (live too; table in 20261225-release-privacy-r3).
   7. Moved to TASK-127.
   8. Signing in to another account without a reload, while connected: startSync() logs "Cannot access 'deviceRef' before initialization" and skips the rest of that connection step until the next connection (live too).
-  9. P2, accounting red zone, own task needed: Focus taken over and ended on another device leaves the phone refusing everything new; "Keep server version" does not settle it (live too; touches decisions 49 and 50).
+  9. Moved to TASK-128.
   10. accounting-qualification-closure.spec.js:513 fails now and then, on unchanged e83c7159 too (2 of 160).
 
 ### TASK-127 - Without a network, a check-in or the "Timer was running" question never blocks Start and Stop
@@ -6408,6 +6408,21 @@ acceptance:
   - [ ] Online behaviour unchanged. Devices already stuck from the old version get free without losing anything.
   - [ ] npm test, CI 16/16, DECISIONS entry, pins, token, www/ mirror.
 constraints: Hard Rules 4, 6, 7, 8, 9. Do not merely loosen ordinaryCaptureAllowed (tried: the device stays unconfirmed). Gate `approved`, held for the owner.
+
+### TASK-128 - Time started after another device ended the session or the Focus is never lost
+status: todo
+owner: allocated at dispatch; independent review by the other Claude account
+source: faults found in TASK-120's rounds 4 and 5, the same on live 6ae42cb, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (Hard Rule 9: logged time is lost)
+depends-on: TASK-120 and TASK-127 (same code; build on TASK-127's approved head)
+context: REVIEW.md at 2b28944a (branch review/task-120), 120-15 and point 7; evidence D:/ChronaSenseQualificationEvidence/20261225-task120-recheck5/.
+  1. Phone offline or full: stop "Work", start "Next". The PC stops "Work". When the phone sends again, "Next" still running is dropped: "time not known", only "Archive".
+  2. Focus taken over and ended on another device: the first device refuses every new Start, "Keep server version" does not settle it, and a session started after it is never sent and not offered.
+acceptance:
+  - [ ] Failing tests first with two devices, for 1 and 2. A running session goes on with its true start, or is offered with its known start; nothing is dropped silently.
+  - [ ] The device takes new time in every case; nothing doubled; devices already stuck get free. Decisions 49 and 50 are kept, or a change of them is written down first.
+  - [ ] npm test, CI 16/16, DECISIONS, pins, tokens, www/ mirror, and a way back that knows the new data.
+constraints: stop and report if a stored format, database rules or the server must change. Gate `approved`, held for the owner.
 
 <!-- Paste new tasks above this line. -->
 
