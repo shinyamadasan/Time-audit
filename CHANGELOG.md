@@ -8489,6 +8489,9 @@ a small test in personal-day-boundary-web-runtime.test.js now compares every scr
   With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (task-120-full-storage) no differing file shares a token either.
 pins recomputed (2acd43a), www/ identical, counts unchanged.
 
+## TASK-128 · 2026-12-26 · The way back for TASK-120, 127 and 128 together (built by Claude)
+branch: way-back-task-128, from way-back-task-127 (52428f6d). App files, tests and pins unchanged; only docs/RELEASE_WAY_BACK_TASK_128.md (before: _127) has corrected git steps and names its limits. The tests with data of all three are on task-128-overtaken-start (tests/overtaken-start.spec.js, "the way back").
+
 ## The way back from TASK-127 too (review M3 of TASK-127) · 2026-12-26 (built by Claude)
 branch: way-back-task-127, from way-back-task-120 (673f1b1). Released only if a release with TASK-127 has to be taken back; steps in docs/RELEASE_WAY_BACK_TASK_127.md. For independent review; held for the owner. Decision 83.
 why: TASK-127 takes a Start or Stop behind a check-in or an answer to "Timer was running" that waits. way-back-task-120 refuses every press with such data, and sends only the first change.

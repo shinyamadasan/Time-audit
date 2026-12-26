@@ -512,7 +512,7 @@ only for this bounded amendment; full G1–G9/release remain incomplete. Guardia
 
 ## TASK-039 unified accounting — local O1 checkpoint, blocked Focus acceptance
 
-**This branch is the way back from TASK-120 (docs/RELEASE_WAY_BACK_TASK_120.md) and from TASK-127 (docs/RELEASE_WAY_BACK_TASK_127.md: `WAITING_CHECKS`, `accountingCheckWaits`, `accountingOnline`, `_checkSentAt`).** Beside `ordinaryProvisionalState` it has `accountingFollowable`, `accountingLeftBehind`,
+**This branch is the way back from TASK-120 (docs/RELEASE_WAY_BACK_TASK_120.md) and from TASK-127 (docs/RELEASE_WAY_BACK_TASK_128.md: `WAITING_CHECKS`, `accountingCheckWaits`, `accountingOnline`, `_checkSentAt`).** Beside `ordinaryProvisionalState` it has `accountingFollowable`, `accountingLeftBehind`,
 `accountingWaitingBefore`, `waitedView` (one reading per drawing) and `waitedEndFrame` in index.html: they read an end or a log by hand of that version that still waits, with a Start or Stop behind it.
 October 30: the owner approved O1, resolving the prior ordinary offline acceptance conflict.
 `ordinaryProvisionalState`, `captureOrdinaryTimer`, `prepareOrdinaryAccounting` and their adjacent
