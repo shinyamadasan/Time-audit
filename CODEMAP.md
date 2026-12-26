@@ -1935,7 +1935,7 @@ Depends on: Timer section, Ping section, Capacitor `App` plugin
 Lines: right before the Service Worker section (search "OPENING WITHOUT A NETWORK")
 Purpose: TASK-121, DECISIONS #83. An unnamed function that (1) sets `<html data-no-internet>` for the line `#signin-offline` on the sign-in screen and (2) 3 s after `DOMContentLoaded` posts `store-app-files` ({html, urls, openedAt}) to sw.js.
 It does nothing on a page that came from the set (`<html data-app-files="stored">`, written by sw.js) or in the Android app.
-`sw.js` side: `OFFLINE_OPENING` (off switch), `APP_FILES_ON`, `openAppSafely()` → `openApp()` (network first, 4 s), `fileOfSet()`, `storeAppFiles()` → `writeSet()`, `currentSet()`, `setPatient()`, `dropSets()`.
+`sw.js` side: `OFFLINE_OPENING` (off switch), `APP_FILES_ON`, `openAppSafely()` → `openApp()` (network first, 4 s), `fileOfSet()` (its last own file ends the hold on the old worker, `HOLD_MS`), `storeAppFiles()` → `writeSet()`, `currentSet()`, `setPatient()`, `dropSets()`.
 Caches: `chrona-app-files-<time>` (one set; complete only with its `__app-files-set` record), `chrona-audio-v1` (sounds).
 There is one service worker, `sw.js`. The inline worker `swCode` that CLAUDE.md still names was removed on July 8, 2026 (bdb479c).
 Tests with a running timer (need TASK-127): `tests/offline-opening-timer.spec.js`, on branch `task-121-timer-tests` until then.

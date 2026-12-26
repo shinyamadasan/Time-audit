@@ -8360,3 +8360,10 @@ review: REVIEW.md, TASK-121, head 4bb67dc: two must-fix.
 release token: unchanged (never shipped). index.html is unchanged.
 files: sw.js, www/sw.js, tests/offline-opening.spec.js, ci.yml (count, pins), records.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-121 · 2026-12-26 · Review round 2, M3 (built by Claude)
+  - `sw.js`: a page opened from the stored set keeps the old worker at work until 5 s after its last own file is asked for (at most 60 s, when it is closed early). A new sw.js no longer takes over in the middle, so the page cannot get newer files.
+  - DECISIONS #83: three sentences corrected. TASKS.md: the merge with TASK-127 must keep the font link.
+release token: unchanged (never shipped). index.html is unchanged.
+files: sw.js, www/sw.js, offline-opening.test.js, tests/offline-opening.spec.js, ci.yml (count, pins), records.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.

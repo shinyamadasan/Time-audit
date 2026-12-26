@@ -138,7 +138,8 @@ env:
   # TASK-116 offline words: 1551 -> 1555 (4 more cases in tests/my-day-morning.spec.js; playwright --list).
   # TASK-121: 1555 -> 1570 (15 cases in the new tests/offline-opening.spec.js; playwright --list).
   # TASK-121 review fixes: 1570 -> 1571 (1 more case in tests/offline-opening.spec.js; playwright --list).
-  WIDER_COUNT: 1571
+  # TASK-121 review round 2 (M3): 1571 -> 1574 (3 more cases in tests/offline-opening.spec.js; playwright --list).
+  WIDER_COUNT: 1574
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -287,9 +288,9 @@ env:
   # Was web eac18af9..., bundle fb39772b... at 2ee0f69. Rules unchanged.
   # TASK-116 review fixes (bcbd1dd): planning-continuity-ui.js/.css, household-my-day.js/.css, root and www/; token unchanged (never shipped). Was web c29b683f..., bundle d4e5767c... at 5ad8e40. Rules unchanged.
   # TASK-116 offline words (17bf43c): planning-continuity-ui.js, root and www/; token unchanged (never shipped). Was web 674e8dc0..., bundle 77a0f711... at bcbd1dd. Rules unchanged.
-  # TASK-121 (7653fcb): sw.js and index.html, root and www/, token 20261225-task121; review fixes in sw.js. Was web d7608861..., bundle 5b23c81b... at 17bf43c. Rules unchanged.
-  RELEASE_WEB_TREE: 27965bd0355139c5dab24e40022ad4b567733f287c84058127a169c6069a49e6
-  RELEASE_BUNDLE_TREE: c760d2b17f150ef718419bb71d367c69f74ec061dc6bfec77565701869af8198
+  # TASK-121 (a798fc2): sw.js and index.html, root and www/, token 20261225-task121; review fixes in sw.js. Was web d7608861..., bundle 5b23c81b... at 17bf43c. Rules unchanged.
+  RELEASE_WEB_TREE: 166c3cfd9075b486fc660de2045f180e898573f5fe29dc978b0fae98d9184d5b
+  RELEASE_BUNDLE_TREE: 3b08b4ef07cd4ca9238cfd23a884ad561ab035c369cad9ec48ee9f2e4261f6ca
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
