@@ -7101,3 +7101,8 @@ my-day-morning, settings-sync and all partner specs: 165 of 165. Lint 0 errors, 
 release steps: rehearsed with git objects. Reverting the storage release and merging this branch gives exactly the pinned web and bundle trees; two reverts give the storage release again.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. Focus, planning and learning files: hosted run only.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task120/round6/
+
+## The way back from TASK-120, after the first hosted run · 2026-12-26 (tested by Claude, the builder)
+npm test chain: 117 commands, 3,211 tests, 3,210 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+tests/full-storage-way-back.spec.js: 23 of 23 in one run. accounting-stale-command, TASK-083 cases: 26 of 26. my-day-daily-workflow, TASK-115 cases: 5 of 5. Both had failed in the hosted run.
+hosted: see CI.txt in the evidence folder.

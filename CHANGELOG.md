@@ -8478,3 +8478,13 @@ not in it: the reserve of storage, the refusals in words, the light first downlo
 tests: tests/full-storage-way-back.spec.js (new, 23 cases) and full-storage-support.js. Data written by the real code of 979de77, f4779a4 and live 6ae42cb, taken from git. accounting-idle-read.test.js and accounting-wall-observation.test.js: their harness names the new functions; no expectation changed.
 token: 20261225-way-back; the tokens of e83c715, of TASK-120 and of the merged storage release are on the list of earlier ones. Counts 905 and 1648, pins recomputed, www/ identical.
 unchanged: entry, rules and sync format, Functions, Worker, rules, storage.js, scripts/ci-known-failures.json.
+
+## The way back from TASK-120, after the first hosted run · 2026-12-26 (Claude, builder)
+the first hosted run (51867873938 on 6a9e627) was red. Two faults of this branch in the app and one unsteady preparation, all corrected; no expectation was changed:
+  focus-mode.js: a Focus break that ran out while the app was closed was taken for a Focus that the person had left, and the screen closed. It shows "Break done" with "Start next session" again (`_focusRanOut`). accounting-stale-command "auto-start at +490 minutes, reopen=true", phone and PC.
+  index.html: one redraw of My Day read the record up to four times while something waited. `waitedView()` reads it once per drawing. my-day-daily-workflow "TASK-115: one refresh with ten tasks".
+  tests/full-storage-way-back.spec.js, "full: Focus": the newer version could free enough by itself to send. The device is now full after it has freed all it can.
+timer-command.js had kept the shipped token 20261222-task086r2 although this branch changes it (found by the builder of TASK-127 on the TASK-120 branch). It now has the common token; the old one is retired.
+a small test in personal-day-boundary-web-runtime.test.js now compares every script and style the page loads with each shipped version (6ae42cb and e83c715; add every new one to `SHIPPED`). A file that differs must have a token that version did not use for it.
+  With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (task-120-full-storage) no differing file shares a token either.
+pins recomputed (2acd43a), www/ identical, counts unchanged.

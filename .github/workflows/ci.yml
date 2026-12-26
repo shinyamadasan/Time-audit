@@ -308,8 +308,9 @@ env:
   # Privacy release with TASK-116: recomputed on the merged tree (D:/t/pins.mjs), token 20261225-morning-privacy. Was web d7608861..., bundle 5b23c81b... at 6ae42cb (live). Rules unchanged.
   # Fix after the third recheck (be3c787): storage.js, root and www/; token unchanged (never shipped). Was web 6df2e699..., bundle 4cfb0d88... at 4f0118e. Rules unchanged.
   # Way back from TASK-120 (ee2aaae): index.html, timer-command.js, focus-mode.js, household-my-day.js, daily-command-center.js, root and www/; token 20261225-way-back. Was web 9892e460..., bundle 322b0bdb... at e83c715. Rules unchanged.
-  RELEASE_WEB_TREE: d62a3dc8cbc3e8c064cdbb0769439d5ad53be70baa012fab71bd532f4a81c75a
-  RELEASE_BUNDLE_TREE: 7cd903c7e26c0a9c2a16b7263a8e6bb5d0d2153483498652fa1c6a188905dd92
+  # Way back, after the first hosted run (2acd43a): index.html (+ the common token on timer-command.js), focus-mode.js, root and www/. Was web d62a3dc8..., bundle 7cd903c7... at ee2aaae. Rules unchanged.
+  RELEASE_WEB_TREE: bb087306820b13dd88f0f387ec2031ede4e319766c9a56732fdd8affa8ee780f
+  RELEASE_BUNDLE_TREE: b99c0c460372b979de5b86436a038833f75210cf366d952234263c24b472edbc
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
