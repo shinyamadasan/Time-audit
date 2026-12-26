@@ -1290,6 +1290,27 @@ test('TASK-129: moved twice from Unfinished by the version before this change: o
   }
 });
 
+test('TASK-129: stored wrongly before, changed on two updated devices without a connection: the move wins over a rename, a tick or a removal', async () => {
+  const others = { rename: app => form(app, 'a', heldBy(app)[0], { task: 'other' }), tick: app => form(app, 'a', heldBy(app)[0], { done: true, doneAt: 5 }), remove: app => removeIt(app, 'a') };
+  const moves = { form: (app, name, day) => form(app, name, day), unfinished: (app, name, day) => move(app, name, day) };
+  const lost = [];
+  for (let number = 1; number <= 6; number++) for (const [other, change] of Object.entries(others)) for (const [how, go] of Object.entries(moves))
+    for (const day of number === 3 || number === 5 ? [WED, TUE] : [WED]) for (const first of ['mover', 'other']) { // TUE still holds an old copy
+      const mover = (number > 3) === (first === 'mover') ? 'a' : 'z';
+      const apps = movers(), moving = apps[mover], staying = apps[mover === 'a' ? 'z' : 'a'];
+      move(apps.a, 'a', MON);
+      for (let hop = 1; hop < number; hop++) formAsBefore(apps.a, 'a', hop % 2 ? TUE : MON);
+      await sync(apps.a, apps.z);
+      moving.state.online = staying.state.online = false;
+      change(staying); go(moving, mover, day);
+      if (first === 'mover') await sync(moving, staying); else await sync(staying, moving);
+      const what = `${other}, moved by ${how} to ${day}, highest number ${number}, mover ${mover}, ${first} syncs first`;
+      if (heldBy(moving).join() !== day || heldBy(staying).join() !== day) lost.push(what);
+      else assert.ok((await serverReads(staying, day)).includes(CARRY_ID), what);
+    }
+  assert.deepEqual(lost, []);
+});
+
 test('TASK-129: a repair that cannot be stored does not undo the change it comes with', async () => {
   const { a } = movers();
   move(a, 'a', MON); formAsBefore(a, 'a', TUE);

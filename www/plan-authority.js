@@ -734,7 +734,7 @@ export function createPlanAuthority(deps = {}) {
         return next;
       };
       const own = item.relocationRevision; // where it is right already, its number only rises: even stays even, odd stays odd
-      const fixed = itself ? corrected(item, target.id, number + 2) : { ...item, relocationRevision: { ...own, sequence: number + 2 - (own.sequence % 2 ? 0 : 1) } };
+      const fixed = itself ? corrected(item, target.id, number + 2) : { ...item, relocationRevision: { ...own, sequence: number + 2 + (own.sequence % 2 ? 0 : 1) } };
       const fixedOthers = wrong.map(({ day, copy }) => ({ day, copy: corrected(copy, day.id, number) }));
       if ([fixed, ...fixedOthers.map(({ copy }) => copy)].some(copy => !normalizePlanItemRelocation(copy))) continue; // the original day is not known here
       items = items.map(candidate => (candidate.id === item.id ? fixed : candidate));
