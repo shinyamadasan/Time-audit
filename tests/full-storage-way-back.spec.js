@@ -26,7 +26,10 @@ const open = async (d, build = lab.build) => { lab.build = build; await lab.open
 async function cut(d, how) {
   d.how = how;
   // Full as the newer version means it: it stops sending with 200,000 characters left and keeps those for presses. This build does not.
-  if (how === 'full') { await d.page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000')); return fillTo(d.page, 100_000); } // far over the line: a device frees some room by itself
+  if (how === 'full') { await d.page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000'));
+    // Far over the line, and with nothing left that the app could free by itself; after a Focus that alone was enough room to send.
+    await fillTo(d.page, 100_000); await d.page.evaluate(() => accountingCoordinator().makeRoom(1_000_000)); return fillTo(d.page, 100_000);
+  }
   d.who.offline = true; await d.page.evaluate(() => firebase.database().goOffline());
   await expect.poll(() => d.page.evaluate(() => _timeAckOnline.online)).toBe(false);
 }

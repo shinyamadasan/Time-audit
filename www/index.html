@@ -2086,7 +2086,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
 <script src="accounting-command.js?v=20261225-way-back"></script>
-<script src="timer-command.js?v=20261222-task086r2"></script>
+<script src="timer-command.js?v=20261225-way-back"></script>
 <script src="accounting-capability.js?v=20261225-way-back"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
 <script src="insights.js?v=20261225-way-back"></script>
@@ -4561,6 +4561,7 @@ function stageAccountingChange(name, reduce, options = {}) {
 let _ordinaryProvisionalTicker = null;
 let _ordinaryProvisionalRecovery = null;
 let _ordinaryProvisionalPaused = false;
+let _waitedView = null; // waitedView(), remembered until this task of the page ends
 function detachOrdinaryProvisional() {
   clearInterval(_ordinaryProvisionalTicker); _ordinaryProvisionalTicker = null;
   _ordinaryProvisionalRecovery = null; _ordinaryProvisionalPaused = false;
@@ -4699,9 +4700,15 @@ function ordinaryProvisionalState() {
 }
 /** What is on now for the person when the end of Away, a break, Focus or a session waits here, else null. The confirmed state still names what
  *  that end has closed, so the screens ask this first; without it they would offer "Back to work", which can only be refused. */
-function waitedEndFrame() {
-  try { const view = ordinaryProvisionalState(); return view && !view.conflict && (view.ended || view.behind) ? view.frame : null; }
-  catch { return null; } // an unreadable record is reported by the status line
+function waitedEndFrame(view = waitedView()) {
+  return view && !view.conflict && (view.ended || view.behind) ? view.frame : null;
+}
+/** What waits here, read once for one drawing, which asks many times. An unreadable record (null) is reported by the status line. */
+function waitedView() {
+  if (_waitedView) return _waitedView.view;
+  let view = null; try { view = ordinaryProvisionalState(); } catch {}
+  _waitedView = { view }; queueMicrotask(() => { _waitedView = null; });
+  return view;
 }
 function transferOrdinaryRecovery(frame) {
   const recovery = _ordinaryProvisionalRecovery;
@@ -4794,6 +4801,7 @@ async function observeOrdinaryProvisional() {
   }
 }
 function renderOrdinaryProvisional() {
+  _waitedView = null; // a press was just kept, sent or settled
   let view;
   try { view = ordinaryProvisionalState(); }
   catch (error) {
@@ -8892,8 +8900,7 @@ function timerRunsForPlanItem(itemId) {
 }
 /** The plan item of the running ordinary timer, or null. A list asks once, not once per row (TASK-115). */
 function runningPlanItemId() {
-  let view = null; try { view = ordinaryProvisionalState(); } catch {} // read once; an unreadable record is reported by the status line
-  const over = view && !view.conflict && (view.ended || view.behind); // as waitedEndFrame()
+  const view = waitedView(), over = waitedEndFrame(view);
   if (!over && (focusModeOn || awayActive || breakActive)) return null;
   if (!over && running) return currentTaskPlanItemId || null;
   // Offline, a Start is provisional until it syncs; it still runs and must stop too.

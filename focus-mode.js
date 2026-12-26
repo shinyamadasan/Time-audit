@@ -509,9 +509,10 @@ function renderFocusLearningPanel() {
   try { globalThis.LearningUI?.renderFocusPanel(); } catch (error) { console.warn('[focus] learning panel', error); }
 }
 
+let _focusRanOut = null; // the account whose Focus break ran out on this page, until that is confirmed
 function materializeFocusAccountingFrame(focus, previous, receipt) {
   if (!focus) {
-    focusOverlayHidden = false;
+    focusOverlayHidden = false; _focusRanOut = null;
     if (_focusProducer && !focusSourceLease(_focusProducer.parentId, _focusProducer.frame)) stopFocusProducer();
     if (previous) {
       stopFocusProducer(); clearInterval(pomodoroTimer); pomodoroTimer = null;
@@ -534,7 +535,9 @@ function materializeFocusAccountingFrame(focus, previous, receipt) {
     persistFocusSession(); queueMicrotask(runFocusAccountingEffects); renderFocusLearningPanel(); return false;
   }
   const waited = typeof waitedEndFrame === 'function' && waitedEndFrame();
-  if (waited && !waited.focus) { // Focus was ended here with the version after this one, and that end waits: it is over
+  // Focus was ended here with the version after this one, and that end waits: it is over. Not when its break ran out by itself on this page:
+  // then the screen stays for "Break done", unless a session was started since.
+  if (waited && !waited.focus && (waited.running || _focusRanOut !== roomCode)) {
     stopFocusProducer(); clearInterval(pomodoroTimer); pomodoroTimer = null; _stopHeartbeat(); stopFocusMusic(); focusModeOn = false;
     document.getElementById('focus-overlay')?.classList.remove('open'); renderFocusLearningPanel(); return false;
   }
@@ -992,7 +995,7 @@ function endPomodoroBreak({ producer = _focusProducer, at = Date.now() } = {}) {
           draftFocusStart(after, original.facts.next, operation.at);
           adoptFocusProducer(after, { continuation: true, parentId: operation.id });
         }
-        else stopFocusProducer();
+        else { stopFocusProducer(); _focusRanOut = frame._timerStateOwner; }
       } });
 }
 

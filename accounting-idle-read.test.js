@@ -24,11 +24,11 @@ function browser() {
     const coordinator = AccountingCommand.createCoordinator({ storage, identity: () => identity.uid && { ...identity }, lock: async (_, work) => work(),
       transport: {}, randomId: () => `idle_test_${String(++sequence).padStart(5, '0')}`, same: TimeAckCore.same, prepare: () => ({ status: 'wait' }), project: () => null, reconcile: () => null, apply: () => {} });
     const app = { _accountingCoordinator: coordinator, accountingIdentity: () => identity.uid && { ...identity }, AccountingCommand, cloneUndoValue: structuredClone,
-      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTask: null, currentTaskPlanItemId: null, settings: { intervalMin: 30 }, roomCode: `uid_${uid}` };
+      validateOrdinaryAccounting() {}, focusModeOn: false, awayActive: false, breakActive: false, running: false, currentTask: null, currentTaskPlanItemId: null, settings: { intervalMin: 30 }, roomCode: `uid_${uid}`, _waitedView: null, queueMicrotask: work => work() }; // every question here is a drawing of its own
     // The way back from TASK-120: what a waiting end or log by hand leaves is part of the answer, with its own lists of names.
     const names = html.match(/\nconst WAITING_ENDS = [\s\S]*?\nconst WAITING_FOCUS = .*/)[0];
     const source = names + slice('accountingFollowable') + slice('draftBreakResumed') + slice('accountingLeftBehind') + slice('accountingWaitingBefore')
-      + slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
+      + slice('accountingHeld') + slice('ordinaryProvisionalState') + slice('waitedEndFrame') + slice('waitedView') + slice('timerRunsForPlanItem') + slice('runningPlanItemId');
     const run = src => new Function('app', `with (app) { ${src}; return { view: ordinaryProvisionalState, row: timerRunsForPlanItem, item: typeof runningPlanItemId === 'function' ? runningPlanItemId : null }; }`)(app);
     const now = run(source);
     // The same function, but the record is parsed on every question.

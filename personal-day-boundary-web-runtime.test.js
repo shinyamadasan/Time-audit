@@ -17,6 +17,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { createPersonalDayBoundaryLiveWiring } from './personal-day-boundary-live.js';
@@ -352,7 +353,8 @@ test('no Brain Dump module pins its own ?v= import, and no governed module impor
 });
 // '20260924-cross-store-account-isolation-v1' was never deployed (review candidate only), but it was
 // published on the candidate branch, so it is retired like a shipped token.
-const PREVIOUS_RELEASES = ['20261225-storage-privacy', '20261225-storage-morning', '20261225-morning-privacy', '20261225-privacy', '20261225-task116', '20261225-task115', '20261225-settings-sync', '20261225-task118', '20261224-tabs-streak', '20261224-tabs-weeks', '20261224-task107', '20261224-task113', '20261224-task109', '20261224-task106', '20261223-task102', '20261223-task095', '20261222-task087', '20261222-task084', '20261210-task067', '20261206-task064-m1', '20261206-task063-m1', '20261120-stabilization-nav-focus-v1', '20261111-my-day-command-center-v1', '20261111-my-day-sop-execution-v1', '20261101-task039-shipped-capability-v1', '20261111-my-day-learning-execution-candidate', '20261028-task039-accounting-hazards-v1', '20261030-task039-unified-accounting-v1', '20261027-task039-release-integration-v1', '20261027-task033-visual-refinement-v1', '20261023-task023-qa-unblock-v1', '20261023-task022-nudge-replay-v1', '20261015-task018-completion-v1', '20261015-task017-unfinished-ux-v1', '20261014-task014-normal-tracking-hud-v1', '20261012-task011-plan-action-items-v1', '20261010-task009-boundary-wire-v1', '20261007-intelligence-v1', '20261005-location-bound-fence-v1', '20260921-pdb-web-sync-v1', '20260922-pdb-wire-format-v1', '20260923-pdb-legacy-recovery-v2', '20260924-operational-plan-account-isolation-v1', '20260924-cross-store-account-isolation-v1', '20260924-cross-store-account-isolation-fix1', '20260924-remaining-remote-account-isolation-v1', '20260924-focus-redemption-account-isolation-v1', '20260925-device-local-account-isolation-v1', '20260926-device-local-account-isolation-fix1', '20260927-calendar-day-extended-my-day-v1', '20260927-calendar-day-extended-my-day-fix1', '20260927-calendar-native-plan-identity-v1', '20260927-calendar-native-activation-safety-fix1', '20260928-calendar-native-activation-safety-fix2', '20260928-calendar-native-activation-safety-fix3', '20260930-timer-away-account-isolation-v1', '20261001-daily-plan-ux-v2-time-ranges-extended-my-day1', '20261002-brain-dump-eisenhower-v1-fix1', '20261003-brain-dump-promotion-fence-v1'];
+// The way back changes timer-command.js. Its own token '20261222-task086r2' was shipped with other bytes, so it is retired; the file now has the common token.
+const PREVIOUS_RELEASES = ['20261222-task086r2', '20261225-storage-privacy', '20261225-storage-morning', '20261225-morning-privacy', '20261225-privacy', '20261225-task116', '20261225-task115', '20261225-settings-sync', '20261225-task118', '20261224-tabs-streak', '20261224-tabs-weeks', '20261224-task107', '20261224-task113', '20261224-task109', '20261224-task106', '20261223-task102', '20261223-task095', '20261222-task087', '20261222-task084', '20261210-task067', '20261206-task064-m1', '20261206-task063-m1', '20261120-stabilization-nav-focus-v1', '20261111-my-day-command-center-v1', '20261111-my-day-sop-execution-v1', '20261101-task039-shipped-capability-v1', '20261111-my-day-learning-execution-candidate', '20261028-task039-accounting-hazards-v1', '20261030-task039-unified-accounting-v1', '20261027-task039-release-integration-v1', '20261027-task033-visual-refinement-v1', '20261023-task023-qa-unblock-v1', '20261023-task022-nudge-replay-v1', '20261015-task018-completion-v1', '20261015-task017-unfinished-ux-v1', '20261014-task014-normal-tracking-hud-v1', '20261012-task011-plan-action-items-v1', '20261010-task009-boundary-wire-v1', '20261007-intelligence-v1', '20261005-location-bound-fence-v1', '20260921-pdb-web-sync-v1', '20260922-pdb-wire-format-v1', '20260923-pdb-legacy-recovery-v2', '20260924-operational-plan-account-isolation-v1', '20260924-cross-store-account-isolation-v1', '20260924-cross-store-account-isolation-fix1', '20260924-remaining-remote-account-isolation-v1', '20260924-focus-redemption-account-isolation-v1', '20260925-device-local-account-isolation-v1', '20260926-device-local-account-isolation-fix1', '20260927-calendar-day-extended-my-day-v1', '20260927-calendar-day-extended-my-day-fix1', '20260927-calendar-native-plan-identity-v1', '20260927-calendar-native-activation-safety-fix1', '20260928-calendar-native-activation-safety-fix2', '20260928-calendar-native-activation-safety-fix3', '20260930-timer-away-account-isolation-v1', '20261001-daily-plan-ux-v2-time-ranges-extended-my-day1', '20261002-brain-dump-eisenhower-v1-fix1', '20261003-brain-dump-promotion-fence-v1'];
 
 test('the release is a NEW generation: never a previously shipped token, and no URL is left on an old one', () => {
   assert.equal(release, CURRENT_RELEASE);
@@ -380,6 +382,24 @@ test('the release is a NEW generation: never a previously shipped token, and no 
   const liveTags = [...html.matchAll(/src="personal-day-boundary-live\.js\?v=([^"]+)"/g)];
   assert.equal(liveTags.length, 1);
   assert.equal(`./personal-day-boundary-live.js?v=${liveTags[0][1]}`, importMap['./personal-day-boundary-live.js']);
+});
+
+// A script or style that changed since a version people already run, but keeps the ?v= it had there, can stay the old one in a browser's cache beside
+// the new index.html (TASK-120: timer-command.js). Add every shipped commit here. www/ holds exactly the files the page loads; index.html and sw.js have no token.
+const SHIPPED = ['6ae42cb', 'e83c715'];
+test('every script and style that differs from a shipped version has a token that version never used for it', () => {
+  const git = (...args) => execFileSync('git', args, { cwd: HERE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const tokens = (page, file) => new Set([...page.matchAll(new RegExp(`["/]${file.replace(/[.]/g, '\\.')}(?:\\?v=([^"]*))?"(?!\\s*:)`, 'g'))].map(match => match[1] || 'none'));
+  const stale = [];
+  for (const commit of SHIPPED) {
+    const before = git('show', `${commit}:index.html`);
+    const changed = git('diff', '--name-only', commit, '--', 'www').split('\n').map(name => name.replace('www/', '')).filter(name => /\.(js|css)$/.test(name) && name !== 'sw.js');
+    for (const file of changed.filter(name => existsSync(path.join(HERE, name)))) {
+      const now = tokens(html, file), old = tokens(before, file);
+      if (!now.size || now.has('none') || [...now].some(token => old.has(token))) stale.push(`${file} changed since ${commit}, its token: ${[...now].join() || 'none'}`);
+    }
+  }
+  assert.deepEqual(stale, []);
 });
 
 test('every import of a group module, from any runtime module, is covered by the map — none can resolve to an unversioned URL', () => {
