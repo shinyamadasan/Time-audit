@@ -4924,7 +4924,7 @@ function ordinaryProvisionalState() {
   const seen = before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
   const expected = seen ? state.committed?.value.serverTimer || null : before ? first.input.timerBefore : accountingLeftBehind(first, 'timer', first.input.timerBefore, state.history, state);
   // TASK-128: the press before it was put aside, and this Start goes on by itself (TimerCommand.startStands): then nothing is undecided.
-  const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && accountingNotApplied(first.dependsOn, state) && accountingStands(first, state.committed.value);
+  const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && !!globalThis.TimerCommand && accountingNotApplied(first.dependsOn, state) && accountingStands(first, state.committed.value);
   const conflict = before?.conflict || ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
     || !goesOn && state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
   const frame = cloneUndoValue(last.input.after);
@@ -5058,7 +5058,7 @@ function prepareOrdinaryAccounting(operation, raw, history, maps = {}) {
 /** TASK-127: the time of this device's last check-in, or answer to "Timer was running", that is not confirmed yet; else null. */
 function accountingCheckWaits() {
   const coordinator = accountingCoordinator();
-  return [...coordinator.snapshot().queue, ...coordinator.captures(roomCode).map(item => item.captured)].findLast(item => WAITING_CHECKS.has(item.input.name))?.at ?? null;
+  return [...coordinator.snapshot().queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)].findLast(item => WAITING_CHECKS.has(item.input.name))?.at ?? null; // one kept for review waits for nobody
 }
 function ordinaryCaptureAllowed() {
   if (window._accountingLegacyLoadError || timeAckOpenOperation()) return false;

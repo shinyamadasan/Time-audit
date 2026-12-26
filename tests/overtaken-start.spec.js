@@ -192,14 +192,21 @@ const LEFT = {
   'the next session that is kept for review': { peer: [[35, stopHere]], server: [['Work', 0, 35]], left: [['Next', 35, 55]] },
   'a Focus and the next session that are kept for review': { focus: true, peer: [[14, over], [16, leave], [35, () => { startOrSwitchTask('PC work'); }], [40, stopHere]], server: [['Deep reading', 0, 16], ['PC work', 35, 40]],
     left: [['Deep reading', 16, 20], ['Next', 25, 35], ['Next', 40, 55]] },
+  // Round 2: what the end of a break, and a Focus round that began by itself, leave. Going forward also offers what that build cannot name.
+  'the end of a break that is kept for review': { press: async d => { const { page } = d; await start(page, 'Work'); await sent(page); await to(page, 5); await act(page, () => { startBreak(90); }); await sent(page); await to(page, 10); await cut(d, 'offline'); await to(page, 20); await act(page, () => { endBreak(); }); },
+    peer: [[15, () => { switchToTask('PC work'); }], [30, stopHere]], server: [['Work', 0, 5], ['Break', 5, 15], ['PC work', 15, 30]], left: [['Work', 30, 55]] },
+  'the end of a break with work that goes on': { press: async d => LEFT['the end of a break that is kept for review'].press(d), peer: [[15, () => { endBreak(); }], [17, stopHere]], server: [['Work', 0, 5], ['Break', 5, 15], ['Work', 15, 17]], left: [], runs: ['Work', 20], once: true },
+  'Focus rounds that are kept for review': { press: async d => { const { page } = d; await page.evaluate(() => localStorage.setItem('ta3-pomo-auto', '1')); await reload(d); await act(page, () => { enterFocusMode({ task: 'Deep reading', workMinutes: 25, autoStart: true }); }); await sent(page);
+      await to(page, 10); await cut(d, 'offline'); for (const [minute, left] of [[25, 1], [30, 2]]) { await to(page, minute); await expect.poll(async () => (await waiting(page)).stored.length, { timeout: 15_000 }).toBe(left); await settle(page); } },
+    peer: [[14, over], [16, leave]], at: 45, server: [['Deep reading', 0, 16]], left: [['Deep reading', 16, 25], ['Deep reading', 30, 45]] },
 };
 // A plain Stop pressed offline is kept right by that build, but My Day goes on showing the session until it is sent, as on every version before
 // this one (review 128-6); with a check-in waiting in front of the Stop it does not. Both orders are forced here: `alone` stops before the check-in is due.
-for (const [name, kind] of Object.entries(LEFT)) for (const [how, alone] of [['online'], ['offline'], ...(kind.runs ? [['offline', true]] : [])]) test(`the way back, opened ${how}, with ${name}${alone ? ', and no check-in in front of its Stop' : ''}`, async ({ context, browser }) => {
+for (const [name, kind] of Object.entries(LEFT)) for (const [how, alone] of [['online'], ['offline'], ...(kind.runs && !kind.once ? [['offline', true]] : [])]) test(`the way back, opened ${how}, with ${name}${alone ? ', and no check-in in front of its Stop' : ''}`, async ({ context, browser }) => {
   test.setTimeout(150_000);
   const uid = `way_${Object.keys(LEFT).indexOf(name)}_${how}${alone ? '_alone' : ''}`; let d;
-  if (kind.focus) { d = await device(context, uid); await focusHere(d, 'offline'); await to(d.page, 20); await exit(d.page); await to(d.page, 25); await start(d.page, 'Next'); } else d = await phone(context, uid, 'offline');
-  const { page } = d; await peer(browser, d, kind.peer); await to(page, alone ? 50 : 55); await back(d); await sent(page); expect((await offered(page)).sort()).toEqual([...kind.left].sort());
+  if (kind.press) { d = await device(context, uid); await kind.press(d); } else if (kind.focus) { d = await device(context, uid); await focusHere(d, 'offline'); await to(d.page, 20); await exit(d.page); await to(d.page, 25); await start(d.page, 'Next'); } else d = await phone(context, uid, 'offline');
+  const { page } = d; await peer(browser, d, kind.peer); await to(page, kind.at || (alone ? 50 : 55)); await back(d); await sent(page); expect((await offered(page)).sort()).toEqual([...kind.left].sort());
   lab.build = WAY_BACK; if (how === 'offline') await cut(d, 'offline'); await reload(d); await keepOn(page);
   expect(await page.evaluate(() => { let thrown = null; try { ordinaryProvisionalState(); } catch (error) { thrown = error.message; } return window._accountingLegacyLoadError || thrown; })).toBeNull();
   expect(await running(page)).toBe(!!kind.runs); const more = [];
@@ -214,7 +221,7 @@ for (const [name, kind] of Object.entries(LEFT)) for (const [how, alone] of [['o
   await to(page, 70); await stop(page); more.push(['Later', 65, 70]);
   if (how === 'online') { await sent(page); expect(await serverSince(d.world, d.uid)).toEqual([...kind.server, ...more]); }
   lab.build = null; await back(d); await sent(page); expect((await offered(page)).sort()).toEqual([...kind.left].sort());
-  for (let rows = new Set(kind.left.map(([task]) => task)).size; rows; rows--) await log(page);
+  for (let i = 0; i < 4 && (await offered(page)).length; i++) await log(page);
   expect(await offered(page)).toEqual([]); const all = [...kind.server, ...kind.left, ...more].sort((a, b) => a[1] - b[1]);
   expect((await serverSince(d.world, d.uid)).sort((a, b) => a[1] - b[1])).toEqual(all); await takesNew(d, 80, 'Newer'); none(d);
 });

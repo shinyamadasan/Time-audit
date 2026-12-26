@@ -80,7 +80,7 @@ for (const how of ['offline', 'full', 'silent']) for (const [what, pc, gaps, goi
 });
 
 // 2. Every other press or step that ends one thing and begins another.
-const FULL_REFUSES = ['a switch in the middle of a block', 'an Away begun from work', 'a break begun from work (10 minutes)'];
+const FULL_REFUSES = ['a switch in the middle of a block', 'an Away begun from work', 'an Away begun from a break', 'a break begun from work (10 minutes)'];
 const LATER = { // [what the phone and the PC did, what is offered]
   'a check-in answered "Work"': [{ on: [[0, work]], off: [[20, () => { _doQuickSave('Work', 'deep'); }]], pc: [[17, stopHere]] }, [['Work', 17, 20], ['Work', 20, 55]]],
   'a switch in the middle of a block': [{ on: [[0, work]], off: [[20, () => { switchTaskMidBlock('Next'); }]], pc: [[17, stopHere]] }, [['Work', 17, 20], ['Work', 20, 55]]],
@@ -96,7 +96,7 @@ for (const [how, reloads] of WAYS) for (const [what, [its, gaps]] of Object.entr
   test.setTimeout(120_000);
   const d = await story(context, browser, `sl_${how}_${reloads}_${Object.keys(LATER).indexOf(what)}`, how, its, reloads);
   if (how === 'full' && FULL_REFUSES.includes(what)) { // said at the press, and nothing was begun: the PC's end of the one session stands
-    expect(d.waits).toEqual([]); expect(d.toast).toMatch(/^Storage is full, so .* can't be saved\. Your session is still running\./);
+    expect(d.waits).toEqual([]); expect(d.toast).toMatch(/^Storage is full, so .* can't be saved\. Your (session|break) is still running\./);
     expect(await offered(d.page)).toEqual([]); await takesNew(d, 70); return none(d);
   }
   expect(await timer(d)).toBeNull(); expect(await offered(d.page)).toEqual(gaps);
@@ -113,6 +113,16 @@ test('silent: opened again, "it was accidental" after the PC stopped it: the wor
   await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page);
   expect(await offered(page)).toEqual([['Work', 17, 55]]);
   expect(await logAll(d)).toEqual([['Work', 0, 17], ['Work', 17, 55]]); await takesNew(d, 70); none(d);
+});
+test('silent: a check-in or an answer kept for review holds nobody up: a Stop pressed right after the next check-in is taken at once', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, 'sr_held'), { page } = d;
+  await start(page, 'Work'); await sent(page); await closedUntil(page, 30); await reload(d); await cut(d, 'silent'); await keepOn(page);
+  await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page);
+  expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.map(item => [item.input.name, !!item.hold]))).toContainEqual(['recovery', true]);
+  await to(page, 70); await start(page, 'Later'); await sent(page); await to(page, 80);
+  await page.evaluate(() => { _checkSentAt = performance.now(); return stopAndLog(); }); await sent(page); // as if one had been sent this moment
+  expect((await serverSince(d.world, d.uid)).at(-1)).toEqual(['Later', 70, 80]); expect(await running(page)).toBe(false); none(d);
 });
 
 // 4. Several of them in a row: each minute is offered once. (A check-in is not taken while something waits here; the session then just runs on.)
