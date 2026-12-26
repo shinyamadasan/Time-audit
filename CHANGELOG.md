@@ -8694,7 +8694,10 @@ must-fix 128-1. timer-command.js: the end of a break that another device ended f
 128-3: "Log this time" on a line that was just archived says that it is no longer in the list. 128-4: DECISIONS #85, point 6, corrected; points 9 and 10 new.
 labels: the end of a break was called "Scheduled block" in the list to review; it is "End of break" now.
 found with the reviewer's random histories (seeds 24, 29, 33), also before this round: while a check-in or a "No" was kept for review, a Stop pressed within 4 seconds after the next check-in was refused without a word. `accountingCheckWaits` no longer counts what is kept for review.
-new tests: tests/overtaken-second-half.spec.js (84 cases); 2 in timer-command.test.js. tests/overtaken-support.js: the helpers of overtaken-start.spec.js, moved, not changed.
-changed tests: overtaken-start.spec.js, "the way back, opened offline, with the next session that goes on": the order is forced both ways (a check-in in front of the Stop, or none); one case more (128-6). Six new cases go back and forward with the end of a break and with Focus rounds.
+new tests: tests/overtaken-second-half.spec.js (86 cases); 3 in timer-command.test.js. tests/overtaken-support.js: the helpers of overtaken-start.spec.js, moved, not changed.
+changed tests: overtaken-start.spec.js, "the way back, opened offline, with the next session that goes on": the order is forced both ways (a check-in in front of the Stop, or none); one case more (128-6). There the next session begins with the call behind a planned task's Start, because that build's My Day has no "Start timer" until the phone is online.
+  overtaken-start.spec.js, "the PC ended the same break before the phone did" (offline and full): Work 20 to 22, done after the break, is now expected as well. The old expectation had not noticed that it was lost (128-1).
+  accounting-stale-command.spec.js, TASK-086 "concurrent End: switch": expected that the PC's late end of the break stays unconfirmed for good. Now nothing waits, and the PC says that the break already ended elsewhere. Entries and timer: the same.
+  Six new cases go back and forward with the end of a break and with Focus rounds.
   accounting-stale-command.spec.js, helper `heldStop` with `pingFirst`: the page hears of the other device's Stop only after its own check-in, which is the order the case is about (MF6). What it checks is unchanged.
   timer-command.test.js: a Focus that landed must be `applied`, not only "not superseded" (128-5).

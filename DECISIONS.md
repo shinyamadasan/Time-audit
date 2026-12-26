@@ -2519,3 +2519,5 @@ The stored format, database rules and server are unchanged; the note of point 10
 4. A break or Away begun offline cannot follow a waiting press (#79). On a full device they are refused at the press.
 5. The rest of a break that another device ended first is not offered (its end here is no entry of its own any more); the rest of an Away is. Live does the same.
 6. A session that another device ended, with nothing pressed here after that, just stops here, also when this device could not hear it for a while. That is what a Stop on another device means.
+7. Two devices that end the same Focus by hand in exactly the same millisecond want the same entry. The later one then stays unconfirmed until "Keep server version" is pressed; after that the next session goes on. A round that runs out by itself on both devices does not have this. Found with seed 11 of the random histories, whose two devices share one clock.
+8. On a full device that already heard the other device's Stop, a new Start is saved but not shown as running until there is room. TASK-127's build does the same. It arrives with its true start.

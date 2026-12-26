@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
 import { checkNow, serverSince, settle, T0, waiting } from './full-storage-support.js';
-import { act, back, closedUntil, cut, device, keepOn, lab, none, offered, openLab, peer, reload, review, running, sent, start, stop, stopHere, takesNew, timer, to } from './overtaken-support.js';
+import { act, back, closedUntil, cut, device, keepOn, lab, none, offered, openLab, peer, phone, reload, review, running, sent, start, stop, stopHere, takesNew, timer, to } from './overtaken-support.js';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
 holdEvaluates(test);
@@ -123,6 +123,23 @@ test('silent: opened again, "it was accidental" after the PC stopped it: the wor
   await to(page, 70); await start(page, 'Later'); await sent(page); await to(page, 80);
   await page.evaluate(() => { _checkSentAt = performance.now(); return stopAndLog(); }); await sent(page); // as if one had been sent this moment
   expect((await serverSince(d.world, d.uid)).at(-1)).toEqual(['Later', 70, 80]); expect(await running(page)).toBe(false); none(d);
+});
+
+test('offline: "it was accidental" about a session whose Start is kept for review as well: its time is offered once', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await phone(context, 'sr_twice', 'offline'), { page } = d; await closedUntil(page, 35); await reload(d);
+  await expect(page.getByRole('button', { name: /No, it was accidental/ })).toBeVisible(); await keepOn(page);
+  await peer(browser, d, [[30, stopHere]]); await to(page, 55); await back(d); await sent(page);
+  expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.map(item => [item.input.name, !!item.hold]))).toEqual([['start-timer', true], ['recovery', true]]);
+  expect(await offered(page)).toEqual([['Next', 30, 55]]); expect(await logAll(d)).toEqual([['Work', 0, 30], ['Next', 30, 55]]); await takesNew(d, 70); none(d);
+});
+
+test('offline: an Away that is logged from the list keeps its own kind (Exercise), not that of the work before it', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, 'sr_kind', 'offline', { on: [[0, work]], off: [[20, () => { startAway('Exercise'); }]], pc: [[17, stopHere]] }, false);
+  expect((await logAll(d)).slice(-2)).toEqual([['Work', 17, 20], ['Exercise', 20, 55]]);
+  const logged = Object.values(await d.world.read(`rooms/uid_${d.uid}/entries`)).find(entry => entry.activity === 'Exercise' && !entry.deleted);
+  expect(logged.energy).toBe('exercise'); none(d);
 });
 
 // 4. Several of them in a row: each minute is offered once. (A check-in is not taken while something waits here; the session then just runs on.)

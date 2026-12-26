@@ -573,3 +573,12 @@ test('TASK-128: a break that two devices see end at the same moment starts nothi
   const sent = breakEnd({ attempts: 1, proposal: { patch: { timer: stamp(basis, { running: true }, 'op_break_end_0001') } } });
   assert.notEqual(sent.ask(idle)?.outcome, 'rebase');
 });
+test('TASK-128: "accidental" kept for review says up to when the work ran on, and nothing is kept when another device has all of it', () => {
+  const start = AT - 3600000, closed = AT - 1200000, later = AT + 1500000, basis = running(null, { device: PHONE, start });
+  const no = observed('recovery', { entry: null, intentional: false, session: start }, { timer: basis });
+  const ask = (end, began) => T.classify(no, { timer: stamp(basis, { running: false, stopped: true, ownerRoom: OWNER, updatedBy: PC, updatedAt: end }, 'op_pc_stop_0003'),
+    entries: { [`e_${end}`]: { id: end, ts: end, tsStart: start, activity: 'Work', energy: 'deep' } } }, { reason: no.reason, history: [], began });
+  assert.deepEqual([ask(closed).span, ask(closed).gaps], [[start, AT], [[closed, AT]]]);
+  assert.deepEqual([ask(closed, [start, later]).span, ask(closed, [start, later]).gaps], [[start, later], [[closed, later]]]);
+  assert.equal(ask(AT, [start, AT]).outcome, 'superseded');
+});

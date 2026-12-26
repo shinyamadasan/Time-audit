@@ -50,7 +50,7 @@ for (const how of ['offline', 'full']) for (const kind of ['Away', 'break']) tes
   await to(page, 55); await back(d); await sent(page); await keepOn(page);
   expect(await timer(d)).toEqual(['Next', 25, 'proof-device']); expect(await running(page)).toBe(true);
   expect(await page.evaluate(() => [awayActive, breakActive])).toEqual([false, false]);
-  await to(page, 60); await stop(page); await sent(page); const first = away ? [['Work', 0, 5], ['Lunch', 5, 15]] : [['Work', 0, 5], ['Break', 5, 15], ['Work', 15, 17]];
+  await to(page, 60); await stop(page); await sent(page); const first = away ? [['Work', 0, 5], ['Lunch', 5, 15]] : [['Work', 0, 5], ['Break', 5, 15], ['Work', 15, 17], ['Work', 20, 22]]; // 20 to 22: worked here after the break
   expect(await serverSince(d.world, d.uid)).toEqual([...first, ['Next', 25, 60]]); await takesNew(d, 70); none(d);
 });
 
@@ -216,7 +216,9 @@ for (const [name, kind] of Object.entries(LEFT)) for (const [how, alone] of [['o
     await stop(page); more.push([...kind.runs, until]);
   }
   await to(page, 65);
-  if (alone) { await page.locator('#hero-task-input').fill('Later'); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => running(page), { timeout: 7_000 }).toBe(true); await settle(page); } // the timer's own panel
+  if (alone) { // My Day has no "Start timer" there until the phone is online (as on live); the Start of a planned task calls this
+    await expect(button(page, /^Start timer$/)).toHaveCount(0); expect(await act(page, () => _startTimer('Later'))).toBe(true); expect(await running(page)).toBe(true);
+  }
   else await start(page, 'Later');
   await to(page, 70); await stop(page); more.push(['Later', 65, 70]);
   if (how === 'online') { await sent(page); expect(await serverSince(d.world, d.uid)).toEqual([...kind.server, ...more]); }

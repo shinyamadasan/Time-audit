@@ -1711,7 +1711,8 @@ test.describe('TASK-086 End early', () => {
       expect(await act(pc, () => window.__end)).toBe(false);
       await pinned(pc);
       if (mode === 'switch') {
-        expect(await pending(pc)).toContainEqual(['break-end', 'conflict', 'observation-timer-source-changed']);
+        await expect.poll(() => pending(pc)).toEqual([]); // TASK-128: the PC lost, had no work of its own after the break, and is not left waiting
+        await expect(pc.locator('#accounting-review')).toContainText('This Break already ended on another device. No time was added twice.');
         expect(await world.read(`rooms/uid_${uid}/timer`)).toMatchObject({ lastTask: 'Reading', running: true });
       } else {
         await settled(page, 'phone'); await settled(pc, 'phone');

@@ -25,6 +25,8 @@ Status: candidate on `task-128-overtaken-start`, which contains all three, not l
 - A Focus round never goes on by itself after another device ended that Focus; its time is offered.
 - If you do nothing on this device after another device ended the session, the session just ends here too.
 - If the internet is connected but nothing answers, the Focus screen can stay open for two or three minutes after you leave Focus. The end is saved at once with the right time.
+- If two devices end the same Focus in the very same moment, one of them can ask you to press "Keep server version" once.
+- On a full device, a new session can be saved without being shown as running until there is room again.
 - The Android app does not have any of this until it gets its own new version.
 
 ## How to go back
@@ -42,7 +44,7 @@ git commit -m "way back from the storage release"
 To go forward again, revert that one merge (`git revert -m 1 <that merge>`) and push once. Both ways were rehearsed with git, with the privacy release live first and without it: they give exactly the tested files.
 
 That build was tested with waiting data of all three parts. It sends what waits and takes new presses. A running session that waits behind a press of another device ("Next" above) is not shown there; it is offered again as soon as this version is back. A Focus that another device ended can block new presses there, as in the live version. It does not have the extra room, so when storage is really full, keep the page open. Going forward to this version again works.
-- There, My Day keeps showing the old task after a Stop without internet, until the device is online. The live version does this too.
+- There, My Day keeps showing the old task after a Stop without internet, until the device is online. It has no "Start timer" button in that time; the Start of a planned task works. The live version does this too.
 
 ## Not tested
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts and the live database.
