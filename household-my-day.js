@@ -1,8 +1,8 @@
 /* global PlanAuthority, isViewingToday, toggleTimelinePlanDone, accountLocalKey, isTimelineTargetEditable,
-  showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, running,
+  showView, openPlanTomorrow, getPlanItemStatus, planTrackedMinFor, showToast, stopAndLog, shownTimer, waitingStartWords,
   currentTaskPlanItemId, focusModeOn, activeFocusPlanItemId, currentUser, partnerShared, partnerViewShared, partnerPlanUpdateShared,
   partnerSharedReadState, _partnerSharedListener, settings, getDateInTZ,
-  runningPlanItemId, getActiveTimerOwnerSnapshot, waitedEndFrame, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
+  runningPlanItemId, getActiveTimerOwnerSnapshot, todayGuidedAction, getNextPlanItem, planDisplayOrder, planItemKindOf */
 // Household execution home: one presentation over existing authorities:
 //   • My daily tasks  — ChronaSense PlanAuthority + the existing Start / Stop / Mark done handlers.
 //   • Partner's tasks — the partner's own `/shared` projection (reciprocal-partner rules), full list
@@ -144,20 +144,20 @@
     if (streak) for (const el of document.querySelectorAll('[data-planning-streak]')) if (el.textContent !== streak.text) el.textContent = streak.text;
     const bar = byId('household-timer'), remote = getActiveTimerOwnerSnapshot();
     const shell = byId('up-next')?.dataset.state;
-    const waited = waitedEndFrame(), inFocus = focusModeOn && !waited; // from the version after this one: an end that waits here is over
-    const active = owner() && (remote || running && !waited || inFocus || ['away','break'].includes(shell)
-      || byId('today-action-sub')?.textContent === 'Started offline — waiting to sync');
+    const timer = shownTimer(), waiting = timer.waits && timer.running; // a Start that waits here; after a waiting Stop nothing runs
+    const active = owner() && (remote || timer.running || focusModeOn || ['away','break'].includes(shell));
     bar.hidden = !active || !isViewingToday();
     const idle = byId('household-planning').querySelector('button:last-child'); idle.hidden = !!active;
     if (!active) { bar.replaceChildren(); delete bar.dataset.renderKey; return; }
     const guided = todayGuidedAction();
-    const mode = remote ? 'remote' : inFocus ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
+    const mode = remote ? 'remote' : focusModeOn ? 'focus' : shell === 'away' ? 'away' : shell === 'break' ? 'break' : 'work';
     const title = mode === 'remote' ? remote.task : mode === 'focus' ? guided.sub
       : mode === 'away' ? byId('hero-away-label')?.textContent || 'Away' : mode === 'break' ? 'Break'
-      : byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
-    const state = mode === 'remote' ? 'Running on another device' : mode === 'focus' ? 'Focus session'
+      : waiting && timer.task || byId('today-action-title')?.textContent || byId('hero-task-name')?.textContent || 'Tracking';
+    const state = mode === 'remote' ? 'Running on another device' : mode !== 'work' && timer.endHeld ? `${timer.endHeld} is not saved yet · keep this page open`
+      : mode === 'focus' ? 'Focus session'
       : mode === 'away' ? 'Away' : mode === 'break' ? 'Break'
-      : byId('today-action-sub')?.textContent || 'Tracking now';
+      : timer.stopHeld ? 'Stop not saved yet · keep this page open' : waiting ? waitingStartWords() : byId('today-action-sub')?.textContent || 'Tracking now';
     // TASK-065 T3 (review must-fix 7): a non-Focus session running on another device can be stopped from this card.
     const remoteStop = !!remote && !!guided?.remoteStop;
     if (changed(bar,[owner(),title,state,!!remote,remoteStop])) {
@@ -181,7 +181,7 @@
           bar.append(stop);
         }
       }
-      else if (mode === 'work' && (running || state.includes('waiting to sync'))) bar.append(action('Stop', guard(async () => {
+      else if (mode === 'work') bar.append(action('Stop', guard(async () => {
         const focused = bar.contains(document.activeElement);
         try { await stopAndLog(); } catch (err) { showToast(err.message); }
         refresh();
@@ -303,7 +303,7 @@
     const labels = items.map(item => getPlanItemStatus(item,target,planTrackedMinFor(target,item.task,item.id)).label);
     // Same test the hero and Mark done use, so an offline (provisional) Start also shows Stop.
     const runningId = runningPlanItemId(), timerItem = items.find(item => item.id === runningId)?.id || null;
-    const focusItem = focusModeOn && !waitedEndFrame() ? activeFocusPlanItemId : null;
+    const focusItem = focusModeOn ? activeFocusPlanItemId : null;
     let remote = null;
     try { remote = getActiveTimerOwnerSnapshot(); } catch { remote = null; }
     const elsewhere = !!remote;
@@ -336,7 +336,7 @@
     const stop = item => () => invoke(item, () => stopAndLog()); // the hero's own Stop path
     const toggle = item => () => invoke(item, () => toggleTimelinePlanDone(target.id,item.id));
     const status = (item, index) => item.done ? 'Done'
-      : item.id === timerItem ? (elsewhere ? 'Tracking on another device' : 'Tracking now')
+      : item.id === timerItem ? (elsewhere ? 'Tracking on another device' : shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now')
       : item.id === focusItem ? 'In focus session' : labels[index];
 
     // Up Next hero.
@@ -359,7 +359,7 @@
       } else {
         const tracking = next.id === timerItem;
         hero.classList.toggle('is-tracking', tracking);
-        hero.append(node('p', tracking ? 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
+        hero.append(node('p', tracking ? shownTimer().stopHeld ? 'Stop not saved yet' : 'Tracking now' : next.id === focusItem ? 'In focus session' : 'Do first', 'household-next-label'),
           node('div', next.task, 'household-next-title'),
           node('div', `${next.when || 'Anytime'} · ${status(next, items.indexOf(next))} · ${left} ${left === 1 ? 'task' : 'tasks'} left in full plan`, 'household-next-meta'));
         if (learning(next)) hero.insertAdjacentHTML('beforeend', globalThis.LearningUI.badgeHtml({itemId:next.id,dayId:target.id},false));
@@ -373,7 +373,7 @@
 
     // Full list: compact rows.
     const restOpen = byId('household-rest')?.dataset.day === target.id && byId('household-rest')?.dataset.owner === owner() && byId('household-rest').open;
-    if (!changed(body,[owner(),target.id,items,labels,timerItem,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
+    if (!changed(body,[owner(),target.id,items,labels,timerItem,!!shownTimer().stopHeld,focusItem,elsewhere,next?.id,active,routineAction,items.map(item => learning(item) && [learning(item),globalThis.LearningUI.chipHtml(item)])])) return;
     if (!items.length) { if (active || routineAction || elsewhere) note(body,'Nothing planned for today yet.'); return; }
     const list = node('ul',null,'household-list household-tasks'); body.append(list);
     const rest = node('details',null,'household-rest'); rest.id = 'household-rest';

@@ -6297,7 +6297,7 @@ test steps:
   - [ ] Two people on the emulator with real rules: OFF, ON, OFF, reload, offline, old and new versions; npm test; partner-view, partner-sharing-text and household specs; pins; hosted CI 16/16
 
 ### TASK-120 - A full device never loses a press, and a new device loads a large history
-status: todo
+status: review
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-120 (bug found in TASK-115's measurement, reproduced 2026-12-24 on e5b8378 and on main b9aba54; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (north star 3: never lose logged time)
@@ -6321,15 +6321,27 @@ change:
   3. One lasting message while the device is full: how many changes wait on this device, that they are not sent yet, and not to clear browser data.
      An early notice when less than 600,000 characters are free. Final words with the ui-design skill.
 acceptance:
-  - [ ] Failing test first: an almost full device, three sessions, a reload after each press: every press is in storage after the reload (today a Stop
+  - [x] Failing test first: an almost full device, three sessions, a reload after each press: every press is in storage after the reload (today a Stop
         is lost); with room again all three are on the server once, start and end within 1 s.
-  - [ ] The same with Focus, a break, Away and Undo, with two tabs, offline, and after an account switch (nothing crosses accounts).
-  - [ ] A new device loads 5,800 short entries with nothing else stored and shows all of them; then 80 sessions can be logged at 4,190 entries.
-  - [ ] A device stuck by the current version (fixture: 5,200 entries, one waiting session) shows all entries after the update and sends the session once.
-  - [ ] A device with older local time keeps its full evidence, byte for byte.
-  - [ ] When the 200,000 are used up too, the page-held path of Decision 45 still works, and the message says so.
-  - [ ] The full-device message is there after a reload, on phone width and at 200% text, and disappears when nothing waits.
+  - [x] The same with Focus, a break, Away and Undo, with two tabs, offline, and after an account switch (nothing crosses accounts).
+        Changed in round 2 by Tech Lead decision (120-2, option a): on a full device a new Focus, break, Away, Switch, Undo, edit or delete is refused in words
+        before it is kept, so Start and Stop go on. What ends or records time already spent is kept as before (table in DECISIONS #79).
+  - [x] A new device loads 5,800 short entries with nothing else stored and shows all of them; then 80 sessions can be logged at 4,190 entries.
+  - [x] A device stuck by the current version (fixture: 5,200 entries, one waiting session) shows all entries after the update and sends the session once.
+  - [x] A device with older local time keeps its full evidence, byte for byte.
+  - [x] When the 200,000 are used up too, the page-held path of Decision 45 still works, and the message says so.
+  - [x] The full-device message is there after a reload, on phone width and at 200% text, and disappears when nothing waits.
   - [ ] The previous version still opens a record written by this one. npm test, SMOKETEST.md, a DECISIONS entry, pins, version tokens, www/ mirror, CI 16/16.
+        (open: SMOKETEST.md by hand; the rest is done, CI in the evidence folder)
+  proof: tests/full-storage.spec.js (first two points), full-storage-history.spec.js (next three, and the previous version), full-storage-message.spec.js (page-held and message),
+    TEST_REPORT.md and DECISIONS #79. The owner's look at the pictures is open.
+round 2: review c5d6ed8 (CHANGES REQUIRED, core sound), 120-1 to 120-5 done, also the unsteady test and nits 2 and 5. Nits 1, 3, 4 and 6: nothing changed; 1, 3 and 6 are known limits
+  in DECISIONS #79, 4 (the page-held message at 320 px and 200% text needs scrolling) stays as it is.
+combined with TASK-115 (live, main 50cf576) on 2026-12-25, one token 20261225-speed-storage; its review's two should-fix points are done here too. For the independent recheck of the whole.
+round 4: review 3d75118 (CHANGES REQUIRED), 120-10, 120-11, 120-12 and nits 2 to 5 done, nit 1 written down (DECISIONS #79, decision 5 and limits 11 to 16). For the independent recheck.
+merge: live main 6ae42cb (TASK-116) merged in as 9e1fa4a on 2026-12-25; the last own commit before it is bc58078. New checks: tests/full-storage-morning.spec.js.
+round 5: review e3e5fd3 and e7ff4d5 (CHANGES REQUIRED), 120-13 and "Keep server version" done here (DECISIONS #79, decision 6, limits 12, 15 and 17); 120-14, the way back, is a build of its own on branch way-back-task-120
+  (docs/RELEASE_TASK_120_STORAGE.md, "How to go back"). Then the privacy release e83c715 merged in. For the independent recheck.
 constraints: red zone (accounting record, never lose time). No entry, rules or sync format change. Nothing on the device is deleted without a verified copy.
   This does not raise the limit of a device in use: that is TASK-055 step B2 (one stored copy), needed on main before mid-February 2027. TASK-055's step B1
   adds no entries, because the spare copy is already removed when storage is full. Gate `approved`, held for the owner.
@@ -6366,6 +6378,59 @@ acceptance:
         inside the Android app is checked, or it is off there.
 constraints: vanilla JS, no build step, no library. Only app files are stored, never answers from the database or the sign-in service. Restore order (Hard
   Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
+
+### TASK-127 - Without a network, a check-in or the "Timer was running" question never blocks Start and Stop
+status: review
+owner: allocated at dispatch; independent review by the other Claude account
+source: bug found by TASK-121's builder and confirmed on live 6ae42cb by its reviewer, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (the moment of a Stop is lost and too much time is logged)
+depends-on: TASK-120 (same code; built on its branch); TASK-121 may not go live before this
+files: index.html (doPing, ordinaryCaptureAllowed, handleRecovery), accounting-command.js only if needed, www/, tests, records
+context: REVIEW.md at 3d1ce673 (branch review/task-121), M1 and "Check-in fault"; evidence D:/ChronaSenseQualificationEvidence/20261225-task121-review/.
+  1. A 30-minute check-in that comes due offline is queued; every Start and Stop is then refused until the server answers. A Stop at 31 min was logged as 51.
+  2. Opened offline more than 2 min after closing with a running timer, "Timer was running" cannot be closed by "Yes" or "No". "Yes" then "No" leaves the account blocked online too.
+acceptance:
+  - [ ] Failing tests first, with real clicks, for both faults, in an open tab and after close and reopen.
+  - [ ] Offline, or on a network that never answers: Stop and Start are taken at once with the exact moment, kept over a reload, and arrive once each when online.
+  - [ ] "Yes" and "No" both close the question offline, in either order and pressed twice; nothing stays blocked online; the entry is right.
+  - [ ] The check-in reminder still comes, without repeating every second; doPing's device guard and the exactly-once rules are kept; two devices; a full device (TASK-120).
+  - [ ] Online behaviour unchanged. Devices already stuck from the old version get free without losing anything.
+  - [ ] npm test, CI 16/16, DECISIONS entry, pins, token, www/ mirror.
+constraints: Hard Rules 4, 6, 7, 8, 9. Do not merely loosen ordinaryCaptureAllowed (tried: the device stays unconfirmed). Gate `approved`, held for the owner.
+
+### TASK-128 - Time started after another device ended the session or the Focus is never lost
+status: review
+owner: allocated at dispatch; independent review by the other Claude account
+source: faults found in TASK-120's rounds 4 and 5, the same on live 6ae42cb, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
+priority: P1 (Hard Rule 9: logged time is lost)
+depends-on: TASK-120 and TASK-127 (same code; build on TASK-127's approved head)
+context: REVIEW.md at 2b28944a (branch review/task-120), 120-15 and point 7; evidence D:/ChronaSenseQualificationEvidence/20261225-task120-recheck5/.
+  1. Phone offline or full: stop "Work", start "Next". The PC stops "Work". When the phone sends again, "Next" still running is dropped: "time not known", only "Archive".
+  2. Focus taken over and ended on another device: the first device refuses every new Start, "Keep server version" does not settle it, and a session started after it is never sent and not offered.
+acceptance:
+  - [x] Failing tests first with two devices, for 1 and 2. A running session goes on with its true start, or is offered with its known start; nothing is dropped silently.
+  - [x] The device takes new time in every case; nothing doubled; devices already stuck get free. Decisions 49 and 50 are kept, or a change of them is written down first.
+  - [x] npm test, CI 16/16, DECISIONS, pins, tokens, www/ mirror, and a way back that knows the new data.
+constraints: stop and report if a stored format, database rules or the server must change. Gate `approved`, held for the owner.
+
+**Why the time is dropped, and the rule (written before building, 2026-12-26)**
+- *Fault 1.* A press waits behind the one before it. When that one is overtaken by another device, everything behind it is put aside unseen
+  (accounting-command.js `drainLocked`, "held-predecessor"; timer-command.js, "predecessor-not-applied"). A Stop put aside carries its own entry and is
+  offered. A Start carries no end, so the list says "time not known" and offers nothing.
+- *Fault 2.* `classify()` returns nothing for Focus (#49 leaves Focus as it was before M2). The end of the Focus then stays the first in line for good, and
+  nothing behind it is sent. "Keep server version" compares the timer with the one at the press; another device changed it, so it can never finish.
+- *What #49 and #50 protect.* A press is never sent again on a basis that is gone, confirmed time is never changed or doubled, nothing is given up
+  without a verified copy, and what is not certain is kept and shown. A clock that ran backwards never moves confirmed time.
+- *Rule 1.* A Start behind such a press goes on with its true start only when the server proves that it takes nothing from anybody: never sent, no session,
+  Away, break or Focus on the server, and no logged time after its start. Only the comparison basis moves, as in the existing rebase.
+- *Rule 2.* Otherwise it is kept for review as before, now with its known start, and as its end the Stop, or the moment it was put aside. Only what
+  no other session covers is offered. An Away or break that is on elsewhere counts as covered, so its minutes cannot be logged twice.
+- *Behind an Away or a break (added 2026-12-26).* The same two rules. The end that the other device gave it is taken over with that Start.
+- *Release.* TASK-120, 127 and 128 are one release. The one build to go back to, for the data of all three: `way-back-task-128` (the app files of `way-back-task-127`, web tree 30e7efd0; steps in docs/RELEASE_TASK_120_STORAGE.md).
+- *Rule 3.* A Focus command that another device overtook is kept for review like every other timer command (#49 "Held"), and no longer blocks.
+- *Round 2 (review b65f37be, 128-1 to 128-6).* Work after a break, and every other press or automatic step that ends one thing and begins another, follows rules 1 and 2 as well (DECISIONS #85, 9). Status `review`: a second look by another agent is due.
+- *#49 and #50.* Kept, not reversed. Rule 3 narrows one sentence of #49 (Focus keeps its previous recovery): that recovery stays wherever it can finish, that is
+  while the timer is unchanged. No stored format, database rule or server change is needed.
 
 <!-- Paste new tasks above this line. -->
 

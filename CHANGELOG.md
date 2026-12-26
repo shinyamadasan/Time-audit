@@ -8467,42 +8467,244 @@ fix, storage.js: the listener notes the newest list that arrived (`_templatesHea
 tests: 4 more cases in tests/settings-sync.spec.js. Nothing weakened.
 files: storage.js, www/storage.js, tests/settings-sync.spec.js, ci.yml (count, pins), DECISIONS.md, CODEMAP.md. Token unchanged (never shipped). Rules, functions, extension, entries and timer unchanged. Count: 905 mandatory, 1,625 wider (1,621 + 4).
 
-## The way back from TASK-120 (review 120-14) · 2026-12-25 (built by Claude, the builder)
-branch: way-back-task-120, from the privacy release e83c715. It is released only if the storage release (TASK-120) has to be taken back; the steps are in docs/RELEASE_WAY_BACK_TASK_120.md. For independent review; held for the owner. Decision 83.
-why: TASK-120 takes a Start or Stop behind an end of Away, a break or Focus, or behind a log by hand, that still waits. The release before it sends that end, stops at the press behind it and then takes nothing more.
-what: index.html sends such presses in order and takes new ones on top (`accountingFollowable`, `accountingLeftBehind`, `accountingWaitingBefore`, `prepareOrdinaryAccounting`, `ordinaryProvisionalState`, `ordinaryCaptureAllowed`, `captureOrdinaryTimer`), all as in TASK-120
-  979de77 with the cure for the phone that locks itself. The reviewer's 25 lines were the start; pressed on a real screen they were not enough: My Day still showed "Away" with "Back to work", and the Focus screen covered everything, with no Stop for the running session.
-  `waitedEndFrame()` (index.html, focus-mode.js, household-my-day.js, daily-command-center.js) cures that. timer-command.js: an end of Away that another device overtook is kept for review. "Keep server version" is not offered for an end or a log that can still be sent.
-  The row that shows Stop reads the record once per question, as before.
-not in it: the reserve of storage, the refusals in words, the light first download. On a device that is really full a press may exist only in the open page, as in the release before.
-tests: tests/full-storage-way-back.spec.js (new, 23 cases) and full-storage-support.js. Data written by the real code of 979de77, f4779a4 and live 6ae42cb, taken from git. accounting-idle-read.test.js and accounting-wall-observation.test.js: their harness names the new functions; no expectation changed.
-token: 20261225-way-back; the tokens of e83c715, of TASK-120 and of the merged storage release are on the list of earlier ones. Counts 905 and 1648, pins recomputed, www/ identical.
-unchanged: entry, rules and sync format, Functions, Worker, rules, storage.js, scripts/ci-known-failures.json.
 
-## The way back from TASK-120, after the first hosted run · 2026-12-26 (Claude, builder)
-the first hosted run (51867873938 on 6a9e627) was red. Two faults of this branch in the app and one unsteady preparation, all corrected; no expectation was changed:
-  focus-mode.js: a Focus break that ran out while the app was closed was taken for a Focus that the person had left, and the screen closed. It shows "Break done" with "Start next session" again (`_focusRanOut`). accounting-stale-command "auto-start at +490 minutes, reopen=true", phone and PC.
-  index.html: one redraw of My Day read the record up to four times while something waited. `waitedView()` reads it once per drawing. my-day-daily-workflow "TASK-115: one refresh with ten tasks".
-  tests/full-storage-way-back.spec.js, "full: Focus": the line of 200,000 was set before the storage was filled. While much is free the page drops it, then decides a lower one (60,000) and sends as usual, so nothing waited. Reproduced by removing it at that moment. It is now set after filling, and the preparation checks that the device is full (`fillPastLine`). It failed in the second hosted run too (51873467810 on 882adb2), after a first correction that had missed this cause.
-timer-command.js had kept the shipped token 20261222-task086r2 although this branch changes it (found by the builder of TASK-127 on the TASK-120 branch). It now has the common token; the old one is retired.
+## TASK-120 · 2026-12-25 · A full device never loses a press, and a new device loads a large history (built by Claude)
+branch: task-120-full-storage, on 4e8662b (live main 5288b29 plus task records). Three commits: 0d69834 (part 1), 18e27bb (part 2), 9403b3a (part 3). Parts 2 and 3 can each be
+  reverted alone; part 1 after both, together with the fix below.
+found by the first CI run (51708544737): the count of used characters read every key, so one key of any feature that cannot be read stopped every accounting write. Such a key now
+  counts by its name only. Its unit test failed before the fix, and learning-finish.spec.js:397, which had failed for this reason, passes.
+changed:
+  - accounting-command.js, storage.js, index.html (part 1): the accounting record leaves the last 200,000 characters of storage to presses. A device already past that
+    line keeps half of what it has left. The spare entry cache is removed before anything waits. Check-in pings, live PC time, scheduled blocks and phone usage stand back
+    while the record has no room, because waiting they would make the app refuse a Stop.
+  - accounting-command.js, index.html (part 2): a device with no older local time stores its first download once. A device that an earlier version filled or left stuck gives
+    the second copy back after the complete original was read back from the on-device archive. The switches ref-first-hydrate and strip-first-hydrate stay off (DECISIONS #79 says why).
+  - index.html, style.css (part 3): one lasting message on a full device, with the number of waiting changes, "Check now" and "Show"; one early notice with "OK".
+    "N changes are held in this page only. Keep this page open." replaces the older wording. "Keep server version" is not offered for a change that only waits for room.
+outside the task's file list: storage.js. At the new line the browser itself no longer refuses a write, and that refusal was what removed the spare entry cache.
+adapted tests: entry-validation.test.js and notification-reliability.test.js load two new helpers. accounting-storage-durability.spec.js has the new wording. zz-ref-deref.spec.js: the
+  copy it compared with is gone from new devices, so both forms are held to 5,000 characters. accounting-superseded-start.spec.js waits for the second read after a load
+  (it failed 1 in 5 on the base too). No other assertion changed.
+unchanged: entry, rules and sync format, Functions, Worker, rules. Tokens: 20261225-full-storage (governed group), 20261225-task120 (accounting-command.js, style.css).
+files: accounting-command.js, index.html, storage.js, style.css, www/ copies, package.json, ci.yml (count 1522, pins), tests, records.
+
+## TASK-120 round 2 · 2026-12-25 · What the independent review asked for (built by Claude)
+branch: task-120-full-storage, on 6bfabec with the review (c5d6ed8) and main 7cea182 (tests and records) merged in. TASK-115 is not merged in; it goes first and the combination follows.
+  120-1  accounting-command.js, index.html: a new device whose first download does not fit now says that storage is full, how many changes wait and not to clear browser data, also after a
+    reload and in a browser without IndexedDB. Its record is small, so the last try to send decides (`lastDrainFull`). The app's own background
+    work stands back there too.
+  120-2  index.html, accounting-command.js, focus-mode.js, style.css: on a full device a new action that would block every later press is refused before it is kept, in words, and nothing looks
+    as if it had started. First the app frees what it can (`makeRoom`). What ends or records time already spent is never refused. DECISIONS #79 has every action.
+  120-3  accounting-command.js: the record is read once per look for a first download, not twice for every finished change or refresh. The one-line fix tried in the review was not enough on a
+    device with many refreshes in its history (1,372 ms); this is 237 ms.
+  120-4  accounting-command.js: a line that cannot be read, or is below 60,000, counts as not decided.
+  120-5  DECISIONS #79 has measured numbers instead of "without limit".
+  also  index.html: the on-device archive is waited for at most 5 seconds while the account lock is held (nit 2). "Changing time waits for your retained accounting operation" is replaced on a full
+    device by the plain words (nit 5); on other devices it is unchanged. The sprint's interval goes back when the sprint is refused.
+found while building: `lastDrainFull` read the record again and an unreadable record then hid the "storage full" answer; the older tests caught it, fixed before the commit's push.
+adapted tests: tests/full-storage.spec.js: Focus, break, Away and Undo pressed on a full device were expected to be kept, now to be refused (Tech Lead decision); Focus that already runs is still kept to its end.
+  full-storage-message.spec.js: the blocked message is shown after the end of Away instead of after a break; the server is waited for instead of read once.
+  accounting-storage-durability.spec.js (found by hosted CI on 90a880a, one failure): a page whose last try ended full now shows the full-storage message, which counts the person's changes and not an
+    automatic refresh. Two are held as before and the test now names both; the words say 1 change instead of 2.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json. Tokens unchanged (never shipped).
+files: accounting-command.js, index.html, focus-mode.js, style.css, www/ copies, ci.yml (count 1539, pins), tests, records.
+
+## TASK-120 combined with TASK-115 · 2026-12-25 (Claude, builder)
+branch: task-120-full-storage, main 50cf576 (TASK-115 live; it contains the review 3334728) merged into ddbefc4. For the independent recheck; held for the owner.
+conflicts:
+  index.html (8 places): only the release token on both sides, checked by comparing both sides with the tokens masked. One new token, 20261225-speed-storage, also on accounting-command.js, focus-mode.js and
+    style.css. Retired: 20261225-task115 (shipped), 20261225-full-storage and 20261225-task120 (published on this branch).
+  package.json: both sides' test files, each once.  ci.yml: count 1502 + 42 = 1544, pins computed on the merged tree.  Records: both kept, main's first; DECISIONS #79 is TASK-120, #80 TASK-115.
+  accounting-command.js merged without conflict. Every line that either side added to a runtime file is in the result.
+from the TASK-115 review: accounting-idle-read.test.js has a test for each of the two unprotected conditions (slots before the record; only the validated text is remembered), red when the condition is
+  broken. tests/accounting-staged-effects.spec.js "O1 recovery expiry" holds the one-second tickers from the answer on, and runs one second on purpose while the question is open.
+both tasks together: accounting-room.test.js asks both tabs after every storage write on a full device whether something waits. DECISIONS #79 says why the two do not hide a change from each other.
+unsteady tests (the app is unchanged in all three):
+  staged-effects "pending-span Switch and Break": the test put another owner into the page while an automatic refresh was being settled; the refresh then held, correctly. Owner and press are now one moment.
+  first-start-upgrade "settles and can save time": nothing of the person waits, at once; an automatic refresh settles by itself within 15 seconds, without a push.
+  qualification-closure "renderer termination": the page's process is ended directly. 'Page.crash' goes through the crash reporter of the computer, which on a busy Windows PC did not finish in time.
+the rollback tests take the live 50cf576 as the previous version.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
+
+## TASK-120 round 3 · 2026-12-25 · What the recheck of dc6e98b asked for (built by Claude)
+branch: task-120-full-storage, on the review a7e2478. For another independent recheck; held for the owner.
+  120-6  index.html, daily-command-center.js, household-my-day.js, learning-ui.js: a Stop that waits (full device or offline) is a Stop on every screen. New `shownTimer()` = what a waiting Start or Stop
+    leaves, else the confirmed session. All readers of `running` were looked at, not only the four named: My Day card and rows, Start on another task, chips, the start link, Mark done, the big button, the break
+    and log dialogs, the "Timer running" panel, the glow, the desktop bar, the leave-page question, learning items, the backup check-in of a hidden page. A row whose time still waits says "Saved, not sent yet". The gaps of untracked
+    time stay with the confirmed session, or the waiting time would be offered to be logged a second time. A Stop that only the open page can hold keeps its
+    Stop button, as decided in TASK-115, and the card says "Stop not saved yet · keep this page open" instead of "Tracking now".
+  120-7  index.html: "Timer was running" takes one answer and closes at once. Without room or offline, "accidental" keeps nothing; "I closed it" is kept as an ordinary Stop at the time of closing, so the next
+    Start and Stop follow it. In a session resumed that way offline the check-in ping is not recorded: often due at once, it would wait and refuse the person's Stop. DECISIONS #79 has the corrected rows.
+  120-8  focus-mode.js, index.html: Focus from a running session, Away or a break asks for the room of both commands before the first. If an earlier step was done all the same, the words say which one. The other
+    action of two steps, "update the others too" after an edit, now says that the edit itself is saved. All other actions are one command.
+  120-9  index.html: "almost full, still saved and sent" only while there is room to send. At the line, while nothing waits, other words. OK puts each away by itself.
+  120-10 index.html: phone usage tries to send once before it gives up on a device whose last try ended full.
+  nits   seven unit tests, one for each uncovered fault. "Start and Stop still work" only while both fit. Waiting for room is no longer called "offline".
+  also   household-my-day.css: on a screen up to 640 px high the running card scrolls away while the full-device message is shown. At 320 x 568 and 200% text the two covered "Tracking tools" (an older test found it).
+not changed: the reserve of 200,000 characters. A smaller one is not provably safe; DECISIONS #79 has the numbers.
+adapted tests: accounting-idle-read.test.js: with a waiting command its Start or Stop decides which row shows Stop, before it was the confirmed session (that was the fault). notification-reliability.test.js: one
+  more name in its bench. No other expectation changed.
+for the later merges, keep:
+  with TASK-116 (My Day): the completion message moves so that the lasting message in the status dock stays readable; keep that, and keep `shownTimer()` in the card and rows of household-my-day.js and
+    daily-command-center.js, "Saved, not sent yet", and the last rule of household-my-day.css. tests/full-storage-message.spec.js and full-storage-screens.spec.js must pass on the merged tree.
+  with the privacy release (storage.js): keep `releaseSpareEntryCache` and its two helpers, both name lists in entry-validation.test.js and both sides' test files in package.json. One new release token, new count and pins.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
+files: index.html, focus-mode.js, household-my-day.js, household-my-day.css, daily-command-center.js, learning-ui.js, www/ copies, ci.yml (count 1564, pins), tests, records.
+
+## TASK-120 round 4 · 2026-12-25 · What the recheck of 50b6ae1 asked for (built by Claude)
+branch: task-120-full-storage, on the review 3d75118. For another independent recheck; held for the owner.
+  120-11 index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js (DECISIONS #79, decision 5).
+    Begin: Away, a break and Focus ask for the room of their end too (32,000 characters), Focus out of something that runs for three changes (48,000).
+    End: whatever state the device is in, an end that waits counts at once. The screens show that it is over, the words say that it is saved and when it is sent, a second press keeps nothing and says "has already ended", and
+    the next Start and Stop are kept behind it, also after a reload, full or offline. For Away, a break (also one that runs out by itself), Focus with its own waiting rounds, Switch out of Away or a break, a session of another device
+    stopped here, and the same behind a log by hand that waits. The time that later reaches the server is that of the presses.
+    An end of Away that another device overtook is held for review. Before, also live, it blocked everything for good.
+    An end that only the open page holds stays on, and card and message say so.
+    Found on the way: leaving Focus within a second after a reload did nothing while its rounds waited; and a press that only the page held was let through a second time when an automatic refresh waited beside it.
+    A waiting Start or Stop alone says nothing about Away, a break or Focus: there the confirmed one still counts (the hosted run on dfb62b1 found it, and that a normal end must still ask `timeAckBlocks`).
+    The same run: Focus that ran out by itself while the app was closed offers "Start next session" again, now also while its end waits; and leaving Focus answers "not confirmed" when the reply was lost. A refresh that finds no
+    connection beside a waiting end no longer replaces its words with "Accounting retained".
+  120-12 index.html: "Everything you logged here is sent" and "Your time is still saved and sent" only when nothing waits, is held by the page or is listed for review. Else the notice says that some time is kept here for review, when that
+    time is on no server, or leaves the sentence out.
+  120-10 index.html: the app was at fault, not the order of the test. The extra send added in round 3 can also apply an automatic refresh; the phone usage request then named that refresh as what it follows, not the change before it. What it
+    follows is now noted before that send. The test checks what it did; a second one sets the refresh by hand.
+  nits   1 written down (#79, limit 16). 2 and 3 corrected in #79. 4: a second tab redraws when the first keeps, sends or settles something. 5: with a Stop or an end held only by the page the words name it, not "is still running".
+adapted tests, because they described the fault: full-storage-message.spec.js and full-storage.spec.js (after Away has ended, or behind a log by hand, new sessions are possible, before "not until there is room");
+  full-storage-screens.spec.js (Focus from a session is refused up to 46,000 and begins at 52,000, before 28,000 and 34,000; Focus from a break near the line now changes nothing; the case where the first step was done and the second does not
+  fit is kept, set up by another tab that takes the room in between). accounting-idle-read, accounting-wall-observation and entry-validation: new names in their benches.
+going back: the released version, online, sends an end that waits, then stops at the press after it and takes no new time until this version is back; then all of it arrives (tested). See #79, limit 15.
+for the later merges, keep what round 3 lists, and:
+  with TASK-116 (My Day): `shownTimer()` now also answers for Away, a break and Focus (`away`, `pause`, `focus`, `endHeld`); household-my-day.js and daily-command-center.js must ask it, not `awayActive` or `breakActive`.
+    full-storage-ends.spec.js must pass on the merged tree.
+  with the privacy release: a new kind of end or log by hand goes into `WAITING_ENDS` or `WAITING_LOGS`.
+unchanged: the reserve of 200,000, entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the release token (never shipped).
+files: index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, www/ copies, ci.yml (counts 907 and 1619, pins), tests, records.
+last commit of this round before the merge below: bc58078.
+
+## TASK-120 combined with TASK-116 · 2026-12-25 (Claude, builder)
+branch: task-120-full-storage, live main 6ae42cb (TASK-116, the morning in My Day) merged into bc58078 as 9e1fa4a, a normal merge. For the independent recheck; held for the owner.
+conflicts:
+  household-my-day.js, the one the review named: both lines stay. The redraw key asks `shownTimer().stopHeld`; the empty list says "Nothing planned for today yet."
+  index.html: only the release token on both sides. One new token, 20261225-storage-morning. 20261225-task116 (shipped) is now on the list of earlier ones in personal-day-boundary-web-runtime.test.js.
+  ci.yml: both sides' notes; counts 907 and 1672, then 1683 with the new checks; pins computed on the merged tree. CHANGELOG, REVIEW, TEST_REPORT: both kept, main's first.
+kept from this task: `shownTimer()` in the card and the rows, "Saved, not sent yet", the last rule of household-my-day.css. Kept from TASK-116: the message about a tick in #status-dock. Both rules that send short messages to the top.
+  The new parts of TASK-116 read no timer state of their own, so nothing there needed `shownTimer()`.
+new: tests/full-storage-morning.spec.js, 10 cases: the card "Not ticked on <weekday>" beside a waiting Stop, on a full device and offline: tick, Undo, "Add to today", a reload, the next session, and the three messages together at 320 and
+  390 px, 100% and 200% text. No app code was changed for it.
+found by the checks on the merged tree and fixed here (both faults are of round 4 or older, not of the merge):
+  focus-mode.js: `restoreFocusSession` read the waiting presses before its own protection, so a storage that could not be read for a moment threw an error instead of pausing and trying again (since bc58078; hosted run 51825615742,
+    accounting-focus-authority-v1 "temporary Focus restore readback failure", unchanged).
+  index.html, focus-mode.js: with no room at all even an automatic refresh can only be held by the page. That refresh, which is nobody's press, then refused Start, Stop and every end with "waits for your retained accounting operation", and the
+    message counted it as "1 change". Now it stands in nobody's way, and the message says that storage is full. New test in full-storage-ends.spec.js, red on c006a71.
+adapted tests: full-storage-ends.spec.js "another device ended the same Away" waits until the page has read the other device's entry; until then the list names the whole time (seen in 6 of 6 looks, it corrects itself, and "Log this time" checks
+  the server again before it writes). learning-my-day-focus.spec.js calls the existing `holdEvaluates`: Chromium lost the answer of a waiting call, no page was reloaded (60 looks). No expectation changed.
+seen, not changed, the same in 6ae42cb:
+  offline at 200% text the list of what waits stands between the two lasting messages. Together they are taller than their space: the message about the tick is reached by its button (keyboard, screen reader) or when the list goes. At 100% and
+    on a full device at both sizes all three are readable at once.
+  with almost no character of storage left (20 in the test) "Add to today" adds nothing and shows the browser's own English error instead of plain words. The tick says it plainly.
+for the privacy release: the notes of round 3 and round 4 stay as they are.
+unchanged: entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json.
+
+## TASK-120 round 5 · 2026-12-25 · What the recheck of f4779a4 asked for (built by Claude)
+branch: task-120-full-storage, with the review commits e3e5fd3 and e7ff4d5 brought in. For the independent recheck; held for the owner.
+120-13, a phone locked itself for good when another device had ended the same session first: index.html `ordinaryProvisionalState`. The press before a waiting one is now also looked for in the queue and the slots. If it is there and not decided, what
+  follows it is "not decided" instead of "unreadable"; sending goes on. It still throws when that press is nowhere. The cause was as the review said. The change is wider than its proposal: an undecided press that is not put aside for review counts too.
+  Every path was looked at: Stop, Away (also ended by a new task), a break, a check-in, a log by hand, a session resumed after a crash. All had the fault, all are cured by this one place. Focus never locked. Phones locked by f4779a4 or by live get free.
+120-14, the way back: a build of its own on branch way-back-task-120, from e83c715. Its own log is there. Here: limit 15 of DECISIONS #79, the new owner page docs/RELEASE_TASK_120_STORAGE.md, and the test in full-storage-ends.spec.js that goes back to it,
+  presses there and goes forward again. The old test of going back to the plain earlier version stays as the proof that one must not.
+should-fix, "Keep server version": `accountingKeepServerEligible` says no for an end or a log by hand that was never sent. It was worse than reported: pressed on such a change it blocked the device also with nothing behind it.
+found, not changed:
+  a Focus session that another device took over *and ended*: "Keep server version" cannot close the question, and this device takes nothing new. Live does the same. It follows from #49 and #50; limit 12. It needs its own task.
+  a device on which "Keep server version" was already pressed on a waiting end by an earlier version keeps that change undecided; limit 17.
+not touched: doPing, handleRecovery and ordinaryCaptureAllowed (TASK-127 works on them). On the way-back branch ordinaryCaptureAllowed did have to change.
+unchanged: the reserve of 200,000, entry, rules and sync format, Functions, Worker, rules, scripts/ci-known-failures.json, the token on this branch (never shipped).
+files: index.html, www/index.html, tests/full-storage-overtaken.spec.js (new), full-storage-ends.spec.js, full-storage-support.js, ci.yml (counts 907 and 1722, pins), records.
+
+## TASK-120 combined with the privacy release · 2026-12-25 (Claude, builder)
+branch: task-120-full-storage, the privacy release e83c715 (TASK-118 and TASK-123) merged into 648fd77, a normal merge and the last step of round 5. If the order of the releases changes, 648fd77 is the last own commit before it.
+conflicts: release tokens in index.html (one new token, 20261225-storage-privacy; partner-view.css keeps the common token as in the privacy release), the token test (both sides' lists, both candidate tokens and 20261225-way-back retired), count and pins in ci.yml,
+  package.json (both sides' new test files), the harness of entry-validation.test.js (both lists of names), and this log, REVIEW.md and TEST_REPORT.md: both kept, those of the privacy release first.
+no code of either side was changed. storage.js merged by itself: settings sync of the one side, the spare entry copy of the other. No function was changed by both.
+counts: 907 mandatory, 1,792 wider (1,722 + 70 of the privacy release). Pins recomputed, www/ identical.
+
+## TASK-120, one token for timer-command.js · 2026-12-26 (Claude, builder)
+found by the builder of TASK-127: TASK-120 changes timer-command.js since round 4, but index.html still asked for it with the shipped token 20261222-task086r2, so a browser could keep the old file beside the new page.
+index.html: it now has the common token 20261225-storage-privacy, as accounting-command.js. The old token is retired. www/ identical, pins recomputed, counts unchanged (npm test is not counted there).
 a small test in personal-day-boundary-web-runtime.test.js now compares every script and style the page loads with each shipped version (6ae42cb and e83c715; add every new one to `SHIPPED`). A file that differs must have a token that version did not use for it.
-  With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (task-120-full-storage) no differing file shares a token either.
-pins recomputed (2acd43a), www/ identical, counts unchanged.
+  With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (way-back-task-120) no differing file shares a token either.
+this commit (d6ce5a0) stands on top of the merge with e83c715. If the releases change order, it goes with 648fd77, the last commit before that merge.
+tests/full-storage-ends.spec.js: the full device of the rollback cases is now surely full (`fillPastLine`): the line of 200,000 was set before the storage was filled. While much is free the page drops it, then decides a lower one (60,000) and sends as usual, so nothing waited. Reproduced by removing it at that moment. It is now set after filling, and the preparation checks that the device is full. tests/full-storage-support.js: the way-back build is now 2acd43a.
 
-## The way back from TASK-127 too (review M3 of TASK-127) · 2026-12-26 (built by Claude)
-branch: way-back-task-127, from way-back-task-120 (673f1b1). Released only if a release with TASK-127 has to be taken back; steps in docs/RELEASE_WAY_BACK_TASK_127.md. For independent review; held for the owner. Decision 83.
-why: TASK-127 takes a Start or Stop behind a check-in or an answer to "Timer was running" that waits. way-back-task-120 refuses every press with such data, and sends only the first change.
-what: the five points of the review: `WAITING_CHECKS` in `accountingFollowable`, `accountingWaitingBefore` and `prepareOrdinaryAccounting`, `seen` in `ordinaryProvisionalState`, and the three rules in timer-command.js (that file is now the same as in TASK-127).
-  Beyond the review's list, because with it alone a Stop pressed on line while the own check-in is being sent is taken before the answer (TASK-093's clock check, accounting-stale-command:1731): the short wait of TASK-127, also ended when the page is closed or hidden. And the question closes when the answer is kept.
-tests: tests/offline-checkin-way-back.spec.js, new, 23 cases, data written by the real code of 1672872 (TASK-127 with TASK-120). timer-command.test.js, accounting-wall-observation.test.js and notification-reliability.test.js as in TASK-127; no expectation changed.
-token 20261225-checkin-way-back; the tokens of way-back-task-120 and of TASK-127 are retired.
-unchanged: entry, rules and sync format, Functions, Worker, rules, storage.js, scripts/ci-known-failures.json.
+## TASK-127 · 2026-12-25 · Without a network, a check-in or the "Timer was running" question never blocks Start and Stop (built by Claude)
+branch: task-127-offline-checkin, on f4779a46 (TASK-120 with TASK-116). For the independent review; held for the owner. Reasons and limits: DECISIONS #84.
+  index.html: when the database connection of the account is down, the 30-minute check-in only sounds (once when due, once per interval) and is made when the connection is back. Live PC time stands back too; the next Stop logs all of it.
+    A check-in or an answer that was kept all the same (the connection went in the middle, a network that never answers, an earlier version) no longer refuses Start and Stop: they are kept behind it, with their own times.
+    "Timer was running" closes with either button. Both pressed: the first counts, the second is archived with a notice. After "accidental" the session notes at once again that it is open.
+    A press within 4 seconds after this page sent its own check-in over a live connection still waits for the answer, as before. New: when none comes it is taken, with the time of the press, instead of refused.
+  timer-command.js: an answer to the question is judged like a check-in or an automatic log when another device was first (before, it blocked). A Stop behind an overtaken check-in, which carries no time, is judged by itself.
+  release token 20261225-offline-checkin. It is also on timer-command.js, which still had 20261222-task086r2 although TASK-120 round 4 had changed the file: a browser could have kept the old copy.
+new tests: tests/offline-checkin.spec.js (33 cases); 3 in timer-command.test.js, 1 in notification-reliability.test.js, 1 in accounting-wall-observation.test.js; 4 in accounting-long-timer.spec.js.
+adapted tests: accounting-long-timer.spec.js, four cases "offline with a ping waiting" described the fault (the answer had to wait). They keep every expectation with a change that still blocks, the start of Focus. notification-reliability.test.js: its device
+  was online but its bench said "no connection"; it now says online, and has the page's clock. accounting-wall-observation.test.js: one new name in its bench. personal-day-boundary-web-runtime.test.js: the token. No expectation was loosened.
+unchanged: stored format, rules, sync format, Functions, Worker, accounting-command.js, storage.js, scripts/ci-known-failures.json.
+files: index.html, timer-command.js, www/ copies, ci.yml (counts 911 and 1716, pins), tests, records.
 
-after the first hosted run (51879380450 on 95ab15f), which failed four cases of accounting-long-timer.spec.js: they describe the old fault, that an answer is refused while a check-in waits. The spec is now as in TASK-127, which adapted them there (a change that still blocks takes the
-  place of the check-in, every expectation stays) and added four for the new behaviour. Two lines differ: this build has no `shownTimer()`, and it also keeps a check-in that comes due offline, which can then stand behind the change that blocks (hosted run 51885011712 met that). Count 909. No app change.
+## TASK-127 round 2 · 2026-12-26 · What the review of bb48cda asked for (built by Claude)
+branch: task-127-offline-checkin, with the review (836a511) and TASK-120's head a638005 (its cure of 120-13, the privacy release) merged in. For the recheck; held for the owner.
+M1 the lock: cured by that merge, no new code. Only release tokens conflicted in index.html. One new token, 20261225-checkin-privacy, for every file of the common group; both sides' tokens are retired. New tests: check-in and Stop (and the next session) kept on a silent
+  network, the session already stopped on another device, the screen drawn in every write, then Start, reload, on line. On bb48cda3 4 of 4 end in `ordinary-source-unreadable`; now they pass.
+M2 the press in the wait: index.html, `ordinaryCaptureSettles` looks at once when the page is closed or hidden, and `ordinaryCaptureAllowed` does not wait on a hidden page. The reviewer's patch kept one waiter, so a second press would have taken the place of the first; here each press has its own.
+  Start after "Yes", and the answer to the long-timer question, wait in the same place and are covered. Switch, Away, break and Focus never wait there.
+review list: the time of an overtaken check-in is offered once, on its Stop, with the name of the task (`accountingReviewItems`).
+M3 the way back: a build of its own, branch way-back-task-127. DECISIONS #84 and #79 (limit 15), CODEMAP and the release page name only that one.
+new tests in offline-checkin.spec.js: 13 (the page closed and locked in the wait, the late answer, pressed twice, the long session, no sound in Focus, a break and Away, the lock, and going back to the way-back build). full-storage-support.js: `WAY_BACK` is the new build.
+  accounting-wall-observation.test.js: its bench has the two event functions of a page. No expectation changed.
+unchanged: stored format, rules, sync format, Functions, Worker, scripts/ci-known-failures.json.
 
-## TASK-121 · 2026-12-26 · The way back from the offline opening (built by Claude)
-what: `way-back-task-127` (52428f6) with `sw.js` of `release-offline-opening`, switched off. No other app file differs from way-back-task-127. Token unchanged (sw.js has none).
-the release is a parent of this branch, so going back is one merge. Steps: docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md.
-files: sw.js, www/sw.js, tests/offline-opening-way-back.spec.js, tests/offline-lab.mjs (from the release), personal-day-boundary-web-runtime.test.js (the release's token is retired here), ci.yml (count, pins), docs.
-→ status `review`; held for the owner. Nothing merged or deployed.
+## TASK-128 · 2026-12-26 · Time started after another device ended the session or the Focus is never lost (built by Claude)
+branch: task-128-overtaken-start, on 27ab5f1e (TASK-127 with TASK-120 and the privacy release). For the independent review; held for the owner. Reasons, rule and limits: DECISIONS #85.
+  timer-command.js: a Start behind a press that another device overtook goes on with its own start when the server is idle and nobody has any of its time; else it is kept with its known start and end. An overtaken Focus is judged like every other timer command.
+    An Away or break that is on elsewhere counts as taken time.
+  accounting-command.js: such a Start is asked for itself instead of being put aside unseen. A Focus on which "Keep server version" could never finish is kept for review, and nothing waits behind it.
+  index.html: the list to review shows such a session with its start, its end and what nobody else has; after more than four hours up to when it was last seen running, in words. Not the same minutes twice (Start, Resume or check-in in front of the kept Stop).
+    A Start behind this device's own kept end of an Away or a break takes over the end that the other device gave it; before that fix the new session was on the server, but this device could not read its own state and waited for good (found by hosted run 51907222696, not live).
+  release token 20261226-overtaken-start for every file of the common group.
+three unsteady tests of hosted run 51901547427:
+  accounting-stale-command.spec.js:242 (a second "kept:" command): the app, not the test. `logAccountingKept` now also counts the entries just heard from the server (DECISIONS #85, 7). The test stays as strict as it was; a new case forces the order.
+  full-storage-overtaken.spec.js:114 (a refresh between the end of the Focus and the Start): the app is right. That case is gone with fault 2; two new cases force such a refresh and expect the same exact result.
+  full-storage-overtaken.spec.js:138, line 143 ("No" is not stored): the app is right. A page that is still open when the time jumps notes the session at the new time; then the app was not closed for long, asks nothing, and "No" has nothing to answer. The session goes on, no time is lost.
+    When the app was really closed, it asks, and asks again after a second reload until it is answered. Four new cases force both orders (full and offline). The old case now really closes the app first.
+  The same case, line 148 (the same unlogged time offered twice, 8 of 64 runs on 27ab5f1e): the app. One line per time now (DECISIONS #85, 6); forced by noting the session just before the Stop.
+new tests: tests/overtaken-start.spec.js (47 cases, two devices); 7 in timer-command.test.js, 4 in timer-command-coordinator.test.js; 1 in accounting-stale-command.spec.js; 6 in full-storage-overtaken.spec.js (the refresh, the question).
+changed tests, tests/full-storage-overtaken.spec.js: (1) two cases expected that a Focus taken over and ended elsewhere blocks what follows. That was the fault; Focus now stands in the common list, with the stricter expectations of the others.
+  (2) The unsteady case "resumed after a crash" looked only at lines that end at minute 15 and could see the same time twice. The app now lists it once; the case checks the whole list, and also runs with the page noting the session just before the Stop. The app is now really closed before the time passes there; an open page could note the new time first, and then the question was not asked.
+  full-storage-ends.spec.js, "another device ended the same Away": the next session, already stopped, was offered; by the new rule it now arrives by itself, and only the rest of the Away is offered.
+  accounting-stale-command.spec.js, MF3 "an offline Start + Stop": expected the same minutes on two lines. Now one line offers them; pressing a stale copy of the other line still logs nothing.
+  In the two-device files the other device presses only when nothing of its own is on its way (a check-in that came due); the app refuses such a press with a message. A request on a silent network gives up after 3 s there instead of 60 s.
+  accounting-stale-command.spec.js, helper `heldStop`: the interval is set and the session started in one step. The settings of the account could arrive between the two and put 30 minutes back (the same on 27ab5f1e). What it checks is unchanged.
+  today-simplification.spec.js: reads HEAD:index.html through git; that file is now just over 1 MiB, the default limit of that call, so the limit is raised.
+  personal-day-boundary-web-runtime.test.js: the token.
+unchanged: stored format, rules, sync format, Functions, Worker, storage.js, focus-mode.js, scripts/ci-known-failures.json.
+
+## TASK-128 round 2 · 2026-12-26 · The second half of one press is never lost (built by Claude, after the review at b65f37be)
+must-fix 128-1. timer-command.js: the end of a break that another device ended first now also looks at the work that goes on here: it goes on with its true start, or is kept with it; it no longer blocks when the other device left the break for something else.
+  A kept "No, it was accidental" is offered until now. accounting-command.js: the end of a break is asked for itself, like a Start.
+  index.html: `accountingBegan` knows every press and automatic step that begins something while it ends something else (break end, next Focus round, switch, check-in, Away, break, Focus, "No"); each half is offered once, under its own name and kind.
+128-2: the offer names the time the app was not open here (more than 2 minutes), or says that the device cannot tell. New small key `ta3-ran-until:<account>`; the accounting record keeps its form.
+128-3: "Log this time" on a line that was just archived says that it is no longer in the list. 128-4: DECISIONS #85, point 6, corrected; points 9 and 10 new.
+labels: the end of a break was called "Scheduled block" in the list to review; it is "End of break" now.
+found with the reviewer's random histories (seeds 24, 29, 33), also before this round: while a check-in or a "No" was kept for review, a Stop pressed within 4 seconds after the next check-in was refused without a word. `accountingCheckWaits` no longer counts what is kept for review.
+new tests: tests/overtaken-second-half.spec.js (86 cases); 3 in timer-command.test.js. tests/overtaken-support.js: the helpers of overtaken-start.spec.js, moved, not changed.
+changed tests: overtaken-start.spec.js, "the way back, opened offline, with the next session that goes on": the order is forced both ways (a check-in in front of the Stop, or none); one case more (128-6). There the next session begins with the call behind a planned task's Start, because that build's My Day has no "Start timer" until the phone is online.
+  overtaken-start.spec.js, "the PC ended the same break before the phone did" (offline and full): Work 20 to 22, done after the break, is now expected as well. The old expectation had not noticed that it was lost (128-1).
+  accounting-stale-command.spec.js, TASK-086 "concurrent End: switch": expected that the PC's late end of the break stays unconfirmed for good. Now nothing waits, and the PC says that the break already ended elsewhere. Entries and timer: the same.
+  Six new cases go back and forward with the end of a break and with Focus rounds.
+  accounting-stale-command.spec.js, helper `heldStop` with `pingFirst`: the page hears of the other device's Stop only after its own check-in, which is the order the case is about (MF6). What it checks is unchanged.
+  timer-command.test.js: a Focus that landed must be `applied`, not only "not superseded" (128-5).
+
+## TASK-121 · 2026-12-26 · The way back from the offline opening is now the time release (built by Claude)
+what: the files of 45ae951 (TASK-120, 127, 128), with `sw.js` of the offline opening switched off, root and www/. No other app file differs. Token unchanged (20261226-overtaken-start; sw.js has none).
+before: this branch was way-back-task-127 with that sw.js, from when everything was to go live as one release. That would now take the time release back too.
+the release is a parent of this branch, so going back is one ordinary merge. Steps: docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md.
+files: sw.js, www/sw.js, tests/offline-opening-way-back.spec.js, tests/offline-lab.mjs (from the release), personal-day-boundary-web-runtime.test.js (tokens), ci.yml (count, pins), docs.
+→ held for the owner. Nothing merged or deployed.

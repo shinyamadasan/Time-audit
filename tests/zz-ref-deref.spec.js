@@ -126,7 +126,8 @@ for (const E of [1000, 3000]) {
     // The projection is the same with references as with full copies (uid differs only in owner fields).
     const norm = env => JSON.parse(JSON.stringify(env.committed.value).replaceAll(/deref_(on|off)_/g, 'deref_'));
     expect(norm(on.env)).toEqual(norm(off.env));
-    expect(on.slotMax).toBeLessThan(off.slotMax / 20);
+    // TASK-120: without the switch a new device no longer stores the server's entries in this slot either (it was some 400 characters an entry).
+    expect(on.slotMax).toBeLessThan(5_000); expect(off.slotMax).toBeLessThan(5_000);
   });
 }
 

@@ -1,7 +1,7 @@
 /* global PlanAuthority, isViewingToday, isTimelineTargetEditable, stampPlanItemMutation,
   refreshAuthoritativePlanSurfaces, showToast, getActiveTimerOwnerSnapshot, focusModeOn,
-  running, breakActive, awayActive, waitedEndFrame, enterFocusMode, _startTimer, settings, todayGuidedAction,
-  planDisplayOrder, planItemKindOf, accountLocalKey, showView, currentTaskPlanItemId,
+  shownTimer, enterFocusMode, _startTimer, settings, todayGuidedAction,
+  planDisplayOrder, planItemKindOf, accountLocalKey, showView,
   activeFocusPlanItemId, unworkedPlanItems, workedOnPlanItems, planItemsFor,
   planRawItemsFor, createPlanItem */
 // Presentation over the existing My Day renderers; source records and timer ownership stay authoritative.
@@ -35,8 +35,7 @@
       if (launchPending) throw new Error('A session is starting. Please wait.');
       if (item.done) throw new Error('This task is already complete.');
       if (getActiveTimerOwnerSnapshot()) throw new Error('Another device is active. Use the existing takeover controls first.');
-      const waited = waitedEndFrame();
-      if (waited ? waited.running : focusModeOn || running || breakActive || awayActive) throw new Error('A session is already active. Use its current controls before starting another task.');
+      if (focusModeOn || shownTimer().running || shownTimer().pause || shownTimer().away) throw new Error('A session is already active. Use its current controls before starting another task.');
       launchPending = true;
       try {
         // TASK-095: a learning item starts the same Focus, as long as its session. Null for every other item.
@@ -162,7 +161,7 @@
     const upcoming = authority?.upcoming();
     const prepared = upcoming && authority.preparation(upcoming);
     byId('command-preparation-state').textContent = prepared ? 'Your next-day plan is saved.' : 'Plan once. Start your next day ready.';
-    const activeId = (focusModeOn ? activeFocusPlanItemId : running ? currentTaskPlanItemId : null) || todayGuidedAction().planItemId;
+    const activeId = (focusModeOn ? activeFocusPlanItemId : shownTimer().running ? shownTimer().planItemId : null) || todayGuidedAction().planItemId;
     const candidates = target ? planItemsFor(target).filter(item=>!item.done && item.id !== activeId) : [];
     const next = target && [...planDisplayOrder(unworkedPlanItems(candidates,target)),...planDisplayOrder(workedOnPlanItems(candidates,target))][0];
     byId('command-next').textContent = next ? `Next · ${next.task}${next.when ? ` · ${next.when}` : ' · Anytime'}` : 'Next · Nothing else planned';

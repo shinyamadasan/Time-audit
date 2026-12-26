@@ -80,6 +80,7 @@ function harness() {
   });
   context.window = context;
   context.accountingPendingStop = () => false;
+  context.shownTimer = () => ({ waits: false, pause: context.breakActive, away: context.awayActive, running: context.running }); // nothing waits here
   context.timeAckBlocks = () => false;
   context._startHeartbeat = noop;
   context.cloneUndoValue = clone;
@@ -106,7 +107,7 @@ function harness() {
   assert.ok(begin >= 0 && end > begin);
   vm.runInContext(storage.slice(begin, end), context);
   vm.runInContext(storage.slice(storage.indexOf('const NAMED_SETTINGS ='), storage.indexOf('// Differences in these alone')).replace('const ', 'var '), context); // TASK-123
-  for (const name of ['settingsFromWire', 'accountLocalKey', 'setAccountLocal', 'removeAccountLocal', 'bindAccountLocalState', 'persist', 'resolveEntrySync', 'syncEntries']) {
+  for (const name of ['settingsFromWire', 'accountLocalKey', 'setAccountLocal', 'removeAccountLocal', 'bindAccountLocalState', 'spareEntryCacheFits', 'persist', 'resolveEntrySync', 'syncEntries']) {
     vm.runInContext(fn(storage, name), context);
   }
   // TASK-066 rework: endBreak runs the real shared clock guard against the fixture's frame.

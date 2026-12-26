@@ -12,6 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const rules = readFileSync(path.join(root, 'firebase.rules.json'), 'utf8');
 export const LIMIT = 5 * 1024 * 1024; // characters one site may store in Chromium
 export const PREVIOUS = 'e83c71595db78058d5e63be65498aa5a8c3fc87b'; // the released build this one replaces (20261225c)
+export const WAY_BACK = '6345490090e79323e3d7bcf3dec2f25a09b8a983'; // the app files of branch way-back-task-127: the only build to go back to (DECISIONS #79, limit 15, and #84)
 export const T0 = Date.parse('2026-10-28T16:00:00Z'), MIN = 60_000;
 
 export async function startHarness() {
@@ -123,3 +124,12 @@ export const serverSessions = async (world, uid) => Object.values(await world.re
 /** Entries the server has from T0 on: [activity, start minute, end minute]. */
 export const serverSince = async (world, uid) => Object.values(await world.read(`rooms/uid_${uid}/entries`) || {}).filter(entry => entry.ts > T0 && !entry.deleted)
   .map(entry => [entry.activity, (entry.tsStart - T0) / MIN, (entry.ts - T0) / MIN]).sort((a, b) => a[1] - b[1]);
+
+/**
+ * Presses on a device that is online, once nothing of its own is under way. While a check-in that came due is being sent, the app refuses a
+ * press and says so; that is right, but not what these cases are about. The wait and the press are one step, so nothing comes between.
+ */
+export async function whenFree(page, press) {
+  await page.evaluate(async code => { while (accountingHasPending()) await new Promise(done => setTimeout(done, 20)); (0, eval)(`(${code})()`); }, String(press));
+  await settle(page);
+}

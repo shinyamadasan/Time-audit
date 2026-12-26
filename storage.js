@@ -1439,6 +1439,44 @@ function applyRemoteSettings(remoteSettings) {
   return merge.changed;
 }
 
+/** Proof at the removal boundary (not every persist() caller ran retention first): the stored copy must be fully known to the
+ *  confirmed log, or its exact bytes must now be held by a captured operation. Retention captures unknown bytes; if it cannot
+ *  (storage full, unreadable copy), the answer is false and nothing may be removed. */
+function compatibilityCacheProven(base) {
+  const key = accountLocalKey(base), raw = key ? localStorage.getItem(key) : null;
+  if (raw == null) return true;
+  try {
+    if (typeof retainUnconfirmedCompatibilityCaches !== 'function') return false;
+    const coordinator = accountingCoordinator(), unknown = retainUnconfirmedCompatibilityCaches(coordinator);
+    if (!unknown || typeof unknown !== 'object') return false;
+    if (Object.prototype.hasOwnProperty.call(unknown, base)) {
+      const state = coordinator.snapshot();
+      if (![...state.queue, ...state.history, ...coordinator.captures(roomCode).map(item => item.captured)]
+        .some(operation => operation?.input?.name === 'legacy-accounting-caches' && operation.input.source?.[base] === raw)) return false;
+    }
+  } catch (_) { return false; }
+  return localStorage.getItem(key) === raw;
+}
+
+/** TASK-120: the coordinator's `release`. The accounting record needs room: the spare copy of the entries goes first, with the
+ *  same proof as when storage is really full. True only if a copy was removed. */
+function releaseSpareEntryCache(owner) {
+  if (owner !== roomCode || _accountingRestoring || window._accountingLegacyLoadError) return false;
+  const key = accountLocalKey('ta3-entries');
+  if (!key || localStorage.getItem(key) == null || !accountingCoordinator()?.snapshot()?.committed) return false;
+  if (!compatibilityCacheProven('ta3-entries')) return false;
+  removeAccountLocal('ta3-entries');
+  return true;
+}
+/** Once removed, the spare copy returns only when it leaves plenty of room, so it never competes with the record. */
+function spareEntryCacheFits(value) {
+  const room = globalThis.AccountingCommand?.ROOM, key = accountLocalKey('ta3-entries');
+  if (!room || !key || localStorage.getItem(key) != null || value.length < 10_000) return true;
+  if (room.limit - AccountingCommand.storageUse(localStorage).used - value.length >= room.low) return true;
+  // Without a confirmed log this copy may be the only evidence: written wherever it still fits, as before.
+  try { return !_accountingAppliedGenerations.has(roomCode) && !accountingCoordinator()?.snapshot()?.committed; } catch (_) { return true; }
+}
+
 /** Saves entries, settings, and commitment to localStorage then schedules a render. */
 function persist() {
   // The entry and focus-redemption caches are copies of the confirmed accounting log once one exists. When local
@@ -1453,25 +1491,8 @@ function persist() {
       let committed = false;
       try { committed = !!(typeof accountingCoordinator === 'function' && accountingCoordinator()?.snapshot()?.committed); } catch (_) {}
       if (!quota || !committed) throw error;
-      // Proof at the removal boundary (not every persist() caller ran retention first): the existing copy must be
-      // fully known to the confirmed log, or its exact bytes must now be held by a captured operation. Retention
-      // captures unknown bytes; if it cannot (storage full, unreadable copy), nothing is removed and the error stays.
       const key = accountLocalKey(base), raw = key ? localStorage.getItem(key) : null;
-      if (raw != null) {
-        let preserved = false;
-        try {
-          if (typeof retainUnconfirmedCompatibilityCaches !== 'function') throw error;
-          const coordinator = accountingCoordinator(), unknown = retainUnconfirmedCompatibilityCaches(coordinator);
-          if (!unknown || typeof unknown !== 'object') throw error;
-          if (!Object.prototype.hasOwnProperty.call(unknown, base)) preserved = true;
-          else {
-            const state = coordinator.snapshot();
-            preserved = [...state.queue, ...state.history, ...coordinator.captures(roomCode).map(item => item.captured)]
-              .some(operation => operation?.input?.name === 'legacy-accounting-caches' && operation.input.source?.[base] === raw);
-          }
-        } catch (_) { preserved = false; }
-        if (!preserved || localStorage.getItem(key) !== raw) throw error;
-      }
+      if (!compatibilityCacheProven(base)) throw error;
       removeAccountLocal(base);
       // Notice only when a copy was actually removed (later reloads find nothing to remove and stay quiet).
       if (raw != null && !window._compatibilityCacheQuotaNoticed) {
@@ -1485,7 +1506,10 @@ function persist() {
   // Always store entries in strict chronological order (newest first)
   entries.sort((a, b) => (b.tsStart || b.ts) - (a.tsStart || a.ts));
   // Entries, settings, reviews, plans and focus redemptions go to the owning account's slot only (none when signed out).
-  if (!window._accountingLegacyLoadError) persistCompatibilityCache('ta3-entries', JSON.stringify(entries));
+  if (!window._accountingLegacyLoadError) {
+    const spare = JSON.stringify(entries);
+    if (spareEntryCacheFits(spare)) persistCompatibilityCache('ta3-entries', spare);
+  }
   setAccountLocal('ta3-settings', JSON.stringify(settings));
   setAccountLocal('ta3-reviews', JSON.stringify(reviews));
   setAccountLocal('ta3-weekly-reviews', JSON.stringify(weeklyReviews));

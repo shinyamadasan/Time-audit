@@ -443,6 +443,45 @@ Design: `D:/ChronaSenseResearch/M2_DESIGN_20261207.md` (owner Q1–Q4). Kill swi
   units in `accounting-archive-settled.test.cjs`. Decision 45 records the quota measurements and
   archive policy; Decision 47 the per-kind audit.
 
+## TASK-120 a full device (DECISIONS #79)
+
+- `accounting-command.js`: `ROOM`, `ROOM_SLOT`, `storageUse(storage)` (all exported). In the coordinator: `keptRoom`, `freeNow`,
+  `setKeptRoom`, `guardRoom` (called by `save(state, finish)`), `settleKeptRoom`, `recordRoom()` (room left for the record above the line;
+  negative at the line), `makeRoom(chars)` (asked before a change that would block is kept), `lastDrainFull(owner)` (a first download that does not
+  fit leaves a small record, so only the last drain knows). `importCaptures` skips a press that cannot fit; `importOne` keeps only the newest heartbeat of a waiting Start.
+  `relief` lists what `drainOnce` tries when the record is full, in order: `lightenFirstDownload`, the page's `release`, `relieveHistory`, `settleKeptRoom`.
+  Options from the page: `room`, `release(owner)`, `lightInput(op, others)`.
+- `index.html`: `accountingHasRoom(chars)` (before `accountingTransportRefused`) is asked by `scheduledAutoLogReady`, `accountingPingFits` (`doPing`),
+  `autoLogBlock` and `syncPhoneUsage`. `lightFirstDownload` and `accountingSourcesEmpty` stand before `hydrateAccounting`.
+  The message, after `pageHeldAccountingText`: `accountingFullState`, `accountingFullShown`, `accountingFullText`, `accountingRoomLow`,
+  `roomNoticeWanted` ('low', 'full' or null), `dismissRoomNotice(kind)`, `accountingPressesFit`; drawn by `renderTimeAckStatus` with the class `is-room` (style.css).
+  The refusal of a new action on a full device, just after: `ACCOUNTING_FULL_WORDS`, `ACCOUNTING_ROOM_REFUSED` (which kinds), `accountingRoomRefusable`,
+  `accountingFullRefusalText`, `showAccountingFullRefusal`, `accountingMakesRoom`; asked by `stageAccountingChange`, `enterFocusMode` (focus-mode.js) and `timeAckBlocks`.
+  A new kind of user change goes into that list only if the person can simply do it again later (table in DECISIONS #79).
+- Offline (TASK-127, DECISIONS #84), `index.html`, before `doPing`: `accountingOnline()` (the live connection of this account), `soundPing(dueAt, quiet)` (the only place the check-in sounds: once per interval), `accountingPingFits`.
+  Asked too by `autoLogBlock` and `answerRecovery`. `timer-command.js` `kind()` counts an answer (`recovery`) as an automatic log or a ping.
+- `storage.js`, before `persist`: `compatibilityCacheProven`, `releaseSpareEntryCache`, `spareEntryCacheFits`.
+- What the person did, while it still waits (review round 2, DECISIONS #79): `index.html` `shownTimer()`, after `ordinaryProvisionalState`, = `{ waits, ended, stopHeld, endHeld, away, pause, focus, running, task, planItemId, pending }`. Every screen and
+  every guard for a new Start asks it, never `running`: `runningPlanItemId`, `todayGuidedAction`, `renderTodayActionStrip`, `toggleTimer`, `openLog`, `openBreakModal`, `isPlanTaskActive`, `getPlanItemStatus`,
+  `getIntelligenceAppContext`, `startOrSwitchTask` (`startPlanItem`, `useChip`, the start link), daily-command-center.js, household-my-day.js (card), learning-ui.js `itemBeingTimed`. `computeGaps` and
+  everything that writes stay with `running`. `waitingStartWords` (before `renderTodayActionStrip`) names a Start that waits.
+- An end that waits counts at once (round 4, decision 5 in DECISIONS #79), `index.html`, after `stageAccountingChange`: `WAITING_ENDS`, `WAITING_LOGS`, `WAITING_FOCUS` (a new kind of end or log by hand belongs there), `WAITING_CHECKS` (a check-in or an answer to "Timer was running", TASK-127),
+  `accountingFollowable`, `accountingLeftBehind`, `accountingWaitingBefore(known)` (goes through what waits and gives the state after it), `accountingEndFollows`, `accountingEndBlocks` (= `timeAckBlocks` for an end),
+  `showWaitingEnd` (redraws). `draftBreakResumed` is shared with `prepareAccountingObservation`. `accountingOutcome(submitted, onOutcome, ends)` and `accountingEndedText` say it. `ACCOUNTING_BEGINS`: what needs the room of its end too.
+  `redrawWaitingSoon`: another tab changed what waits. `focus-mode.js`: `focusEndWaits`, `closeEndedFocus`, `focusWaitsForItself`, `showFocusBreakDone`, `leaveWaitingFocus` (Exit behind Focus' own waiting phases); `restoreFocusProducer` remembers the phases it passed.
+  `timer-command.js` `holdClass`: an end of Away that another device overtook is held for review.
+- What follows a press that is not decided yet (round 5, decision 6 in DECISIONS #79): `ordinaryProvisionalState` looks for the press before it also in the queue and the slots and then answers `conflict`; it throws only when that press is nowhere.
+  `accountingKeepServerEligible`: not for an end or a log by hand that was never sent. The only build to go back to: #79 limit 15, #84, #85.
+- The words of the notices: `accountingAllSent()`, `accountingSentText()` ("Everything you logged here is sent" only when that is so).
+- "Timer was running": `handleRecovery` takes one answer, `answerRecovery` does the work and closes the question when the answer is kept.
+- Another device was first (TASK-128, DECISIONS #85): `timer-command.js` `startStands` (a Start behind an overtaken press goes on), `overtakenFocus`; `trackedIntervals` counts an active Away or break. `accounting-command.js`: `drainLocked` asks for
+  such a Start itself (`alone`), `settleCancellation` keeps an overtaken Focus for review. `index.html`, before `accountingReviewItems`: `accountingRecords`, `accountingNotApplied`, `accountingBegan` (what a press or an automatic step itself began: a session, the work after a break, the next Focus round, an Away, a break),
+  `accountingBeganTail` (how long it ran here, and when the app was not open), `accountingBeganBefore`, `accountingRanUntil` and `noteAccountingRan` (key `ta3-ran-until:<account>`, every 15 s), `accountingBeganSpan`; `accountingStands` beside `accountingWaitingBefore`; rows with `began` carry `names` beside `gaps`; `inStop` (a Start, Resume or check-in and its kept Stop: one line per time). Tests: `tests/overtaken-start.spec.js`, `tests/overtaken-second-half.spec.js` (helpers `tests/overtaken-support.js`).
+- Keys: `ta3-accounting-room-v1` (this device's line), `ta3-room-notice` and `ta3-room-notice-full` (when each notice was put away). None is synced.
+- Tests: `accounting-room.test.js`, `accounting-first-download.test.js`; `tests/full-storage.spec.js`, `full-storage-history.spec.js`,
+  `full-storage-message.spec.js`, `full-storage-screens.spec.js` (My Day after a waiting Stop, the recovery question, Focus near the line), `full-storage-ends.spec.js` (every state that begins and ends),
+  `full-storage-overtaken.spec.js` (another device ended the same thing first; asks after every write of the record whether the page can still read it), `full-storage-morning.spec.js` (the card "Not ticked on", three messages at once) with `full-storage-support.js` (serves any earlier build from git beside this one).
+
 ## TASK-041 historical orphan-heartbeat recovery - November 24 local only
 
 `accounting-command.js`: `validateEnvelope` contains the unchanged strict envelope checks;
@@ -512,8 +551,6 @@ only for this bounded amendment; full G1–G9/release remain incomplete. Guardia
 
 ## TASK-039 unified accounting — local O1 checkpoint, blocked Focus acceptance
 
-**This branch is the way back from TASK-120 (docs/RELEASE_WAY_BACK_TASK_120.md) and from TASK-127 (docs/RELEASE_WAY_BACK_TASK_127.md: `WAITING_CHECKS`, `accountingCheckWaits`, `accountingOnline`, `_checkSentAt`).** Beside `ordinaryProvisionalState` it has `accountingFollowable`, `accountingLeftBehind`,
-`accountingWaitingBefore`, `waitedView` (one reading per drawing) and `waitedEndFrame` in index.html: they read an end or a log by hand of that version that still waits, with a Start or Stop behind it.
 October 30: the owner approved O1, resolving the prior ordinary offline acceptance conflict.
 `ordinaryProvisionalState`, `captureOrdinaryTimer`, `prepareOrdinaryAccounting` and their adjacent
 render/recovery helpers in index.html derive a separate ordinary Start/Stop/recovery display from

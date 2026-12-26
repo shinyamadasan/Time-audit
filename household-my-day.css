@@ -82,3 +82,5 @@ body.household-on #timer-current-task,body.household-on #switch-btn{display:none
  .household-timer{top:0}
  .household-timer .btn{font-size:13px}
 }
+/* A short screen with the lasting "storage is full" message below: the running card scrolls away, or the two would cover its buttons (TASK-120). */
+@media (max-height:640px){body:has(#time-ack-status.is-room:not([hidden])) .household-timer{position:static}}

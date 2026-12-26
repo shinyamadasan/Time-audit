@@ -84,8 +84,10 @@ env:
   # refused, nothing is cancelled, and the uncovered time is logged once).
   # TASK-103: 833 -> 891 (58 cases in the new tests/accounting-long-timer.spec.js; WIDER_COUNT unchanged).
   # TASK-106: 891 -> 905 (14 more cases in tests/accounting-long-timer.spec.js; playwright --list).
-  # Way back from TASK-127: 905 -> 909 (accounting-long-timer, as in TASK-127: four cases with a waiting check-in, now taken at once; playwright --list).
-  MANDATORY_COUNT: 909
+  # TASK-120 round 4: 905 -> 907 (accounting-staged-effects: the refresh that gets in first, for both accounts; playwright --list).
+  # TASK-127: 907 -> 911 (accounting-long-timer: the four cases with a waiting ping, now taken at once; the old four use a change that still blocks; playwright --list).
+  # TASK-128: 911 -> 912 (accounting-stale-command: "Log this time" in a tab that has just heard of the entry; playwright --list).
+  MANDATORY_COUNT: 912
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -149,10 +151,21 @@ env:
   # The same, after the recheck: 1561 -> 1568 (7 more in tests/settings-sync.spec.js; playwright --list).
   # Privacy release with TASK-116: 1502 + 53 + 66 = 1621 (playwright --list).
   # Privacy release, after the third recheck: 1621 -> 1625 (4 more in tests/settings-sync.spec.js; playwright --list).
-  # Way back from TASK-120: 1625 -> 1648 (23 cases in the new tests/full-storage-way-back.spec.js; playwright --list).
-  # Way back from TASK-127: 1648 -> 1671 (23 cases in the new tests/offline-checkin-way-back.spec.js; playwright --list).
-  # Way back from the offline opening: 1671 -> 1675 (4 cases in the new tests/offline-opening-way-back.spec.js; playwright --list).
-  WIDER_COUNT: 1675
+  # TASK-120: 1497 -> 1522 (25 cases in the new tests/full-storage.spec.js, full-storage-history.spec.js and full-storage-message.spec.js; playwright --list).
+  # TASK-120 round 2: 1522 -> 1539 (17 more cases in tests/full-storage.spec.js and tests/full-storage-message.spec.js; playwright --list).
+  # TASK-120 with TASK-115 (live, main 50cf576): 1539 + 5 = 1544 (playwright --list).
+  # TASK-120 round 3: 1544 -> 1564 (20 cases in the new tests/full-storage-screens.spec.js; playwright --list).
+  # TASK-120 round 4: 1564 -> 1619 (54 cases in the new tests/full-storage-ends.spec.js, 1 more in tests/full-storage-screens.spec.js; playwright --list).
+  # TASK-120 with TASK-116 (live, main 6ae42cb): 1619 - 1502 + 1555 = 1672 (playwright --list).
+  # TASK-120 with TASK-116, new checks: 1672 -> 1683 (10 cases in the new tests/full-storage-morning.spec.js, 1 more in tests/full-storage-ends.spec.js; playwright --list).
+  # TASK-120 round 5: 1683 -> 1722 (30 cases in the new tests/full-storage-overtaken.spec.js, 9 more in tests/full-storage-ends.spec.js; playwright --list).
+  # TASK-120 with the privacy release (e83c715): 1722 - 1555 + 1625 = 1792 (playwright --list).
+  # TASK-127: 1683 -> 1716 (33 cases in the new tests/offline-checkin.spec.js; playwright --list).
+  # TASK-127 with TASK-120 (a638005) and the privacy release: 1792 + 46 = 1838 (tests/offline-checkin.spec.js; playwright --list).
+  # TASK-128: 1838 -> 1895 (47 cases in the new tests/overtaken-start.spec.js, 10 more in tests/full-storage-overtaken.spec.js; playwright --list).
+  # TASK-128 round 2: 1895 -> 1988 (86 cases in the new tests/overtaken-second-half.spec.js, 7 more in tests/overtaken-start.spec.js; playwright --list).
+  # Way back from the offline opening: 1988 -> 1994 (6 cases in the new tests/offline-opening-way-back.spec.js; playwright --list).
+  WIDER_COUNT: 1994
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -310,12 +323,27 @@ env:
   # Fixes after the recheck (b8a58f9): storage.js, index.html, root and www/; token unchanged (never shipped). Was web 631430d8..., bundle ecb63318... at 2678410. Rules unchanged.
   # Privacy release with TASK-116: recomputed on the merged tree (D:/t/pins.mjs), token 20261225-morning-privacy. Was web d7608861..., bundle 5b23c81b... at 6ae42cb (live). Rules unchanged.
   # Fix after the third recheck (be3c787): storage.js, root and www/; token unchanged (never shipped). Was web 6df2e699..., bundle 4cfb0d88... at 4f0118e. Rules unchanged.
-  # Way back from TASK-120 (ee2aaae): index.html, timer-command.js, focus-mode.js, household-my-day.js, daily-command-center.js, root and www/; token 20261225-way-back. Was web 9892e460..., bundle 322b0bdb... at e83c715. Rules unchanged.
-  # Way back, after the first hosted run (2acd43a): index.html (+ the common token on timer-command.js), focus-mode.js, root and www/. Was web d62a3dc8..., bundle 7cd903c7... at ee2aaae. Rules unchanged.
-  # Way back from TASK-127 (6345490): index.html, timer-command.js, root and www/; token 20261225-checkin-way-back. Was web bb087306..., bundle b99c0c46... at 2acd43a. Rules unchanged.
-  # Way back from the offline opening (a0bd9f9): sw.js (switched off), root and www/; no token (sw.js has none). Was web 30e7efd0..., bundle 23e9f7a4... at 6345490. Rules unchanged.
-  RELEASE_WEB_TREE: 6fd0155e6bcac481f9f0644e685ec07999c74fa218be594eea4d7245002e90ab
-  RELEASE_BUNDLE_TREE: 9cb56f4823796f7a0fa794afbf05b7480ab26d26dec775939d7457bbafa66ef1
+  # TASK-120 (0ccd95e): accounting-command.js, storage.js, index.html, style.css (+ ?v= 20261225-full-storage on the governed group and 20261225-task120), root and
+  # www/. Was web 07ccff49..., bundle 42f4c843... at 5288b29 (D:/t/pins.mjs). Rules unchanged.
+  # TASK-120 round 2 (4a5abca): accounting-command.js, index.html, focus-mode.js, style.css, root and www/; tokens unchanged (never shipped). Was web fd13cae6..., bundle ea534a16... at 0ccd95e. Rules unchanged.
+  # TASK-120 with TASK-115 (live, main 50cf576): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-speed-storage. Was web eac18af9..., bundle fb39772b... at 50cf576. Rules unchanged.
+  # TASK-120 round 3 (fd6d86a): index.html, focus-mode.js, household-my-day.js/.css, daily-command-center.js, learning-ui.js, root and www/; token unchanged (never shipped). Was web c2c3ca51..., bundle 9a19f982... at dc6e98b. Rules unchanged.
+  # TASK-120 round 4 (faf2556): index.html, focus-mode.js, timer-command.js, household-my-day.js, daily-command-center.js, root and www/; token unchanged (never shipped). Was web e8481db9..., bundle ff463d62... at fd6d86a. Rules unchanged.
+  # TASK-120 with TASK-116 (live, main 6ae42cb): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-storage-morning. Was web d7608861..., bundle 5b23c81b... at 6ae42cb. Rules unchanged.
+  # TASK-120 round 5 (979de77): index.html, root and www/. Was web c5033d83..., bundle dbe8e95f... Rules unchanged.
+  # TASK-120 with the privacy release (e83c715): recomputed on the merged tree (D:/t/pins.mjs), token 20261225-storage-privacy. Was web 9892e460..., bundle 322b0bdb... at e83c715. Rules unchanged.
+  # TASK-120, the common token on timer-command.js (d6ce5a0): index.html, root and www/. Was web 897be603..., bundle faca30cd... at 61159f0. Rules unchanged.
+  # TASK-127 (4fdbaa8): index.html, timer-command.js, root and www/, token 20261225-offline-checkin (also on timer-command.js). Was web c5033d83..., bundle dbe8e95f... at f4779a4. Rules unchanged.
+  # TASK-127 round 2 (1672872) with TASK-120 (a638005): index.html, timer-command.js, root and www/, token 20261225-checkin-privacy. Was web 6b4cf222..., bundle f3ee66af... at d6ce5a0. Rules unchanged.
+  # TASK-128 (eee7977): index.html, accounting-command.js, timer-command.js, root and www/, token 20261226-overtaken-start. Was web 5c9c7d8b..., bundle a96b7e3f... at 1672872. Rules unchanged.
+  # TASK-128, Log this time in a second tab (b996db8): index.html, root and www/; token unchanged (never shipped). Was web aa8cd352..., bundle d403e4a8... at eee7977. Rules unchanged.
+  # TASK-128, next session behind an Away or a break, one line per time (a0a0e60): index.html, root and www/; token unchanged. Was web 6bd0386d..., bundle 550b9725... at b996db8. Rules unchanged.
+  # TASK-128, the same only behind a waiting press (437b561): index.html, root and www/; token unchanged. Was web f5b1236e..., bundle fcb5c2b1... at a0a0e60. Rules unchanged.
+  # TASK-128 round 2, the second half of a press (ad65d3f): index.html, accounting-command.js, timer-command.js, root and www/; token unchanged. Was web 7ff52626..., bundle e79494cd... at 437b561. Rules unchanged.
+  # TASK-128 round 2, a check-in kept for review (ec246d6): index.html, root and www/; token unchanged. Was web 7076723a..., bundle 7e2d9f33... at ad65d3f. Rules unchanged.
+  # Way back from the offline opening: the time release (45ae951) with sw.js of the offline opening, switched off, root and www/; no token (sw.js has none). Was web 1ec8e45b..., bundle 86251482... at ec246d6. Rules unchanged.
+  RELEASE_WEB_TREE: 38d4541fbf5741fc898e84909f90e516840b9df63118cef21d01ac4f819d8ee8
+  RELEASE_BUNDLE_TREE: a95443d64512b73e4b1f0a64b3e3bd8a17ee29b90f0dab8dbd76deedb43e96e2
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
