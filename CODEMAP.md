@@ -1938,6 +1938,7 @@ It does nothing on a page that came from the set (`<html data-app-files="stored"
 `sw.js` side: `OFFLINE_OPENING` (off switch), `APP_FILES_ON`, `openAppSafely()` → `openApp()` (network first, 4 s), `fileOfSet()`, `storeAppFiles()` → `writeSet()`, `currentSet()`, `setPatient()`, `dropSets()`.
 Caches: `chrona-app-files-<time>` (one set; complete only with its `__app-files-set` record), `chrona-audio-v1` (sounds).
 There is one service worker, `sw.js`. The inline worker `swCode` that CLAUDE.md still names was removed on July 8, 2026 (bdb479c).
+Tests with a running timer (need TASK-127): `tests/offline-opening-timer.spec.js`, on branch `task-121-timer-tests` until then.
 Tests: `tests/offline-opening.spec.js` with `tests/offline-lab.mjs` (real sw.js, a connection that can be cut or hang, releases), `offline-opening.test.js`.
 
 ## [Service Worker Ping Scheduler]

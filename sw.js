@@ -220,7 +220,9 @@ async function writeSet({ html, urls, openedAt }) {
   const get = (url, cache, signal = stop.signal) => fetch(url, { cache, signal });
   const versioned = url => !url.startsWith(scope) || url.includes('?v=');
   if (current && sameItems(wanted, current.info.wanted) && await current.page.text() === page) {
-    const same = await Promise.all(wanted.filter(url => !versioned(url)).map(async url => {
+    // Every own file, also one with a version: while a release spreads, the server can answer a new address with the old file. The browser's copy
+    // is later replaced, and then the set is stored again. This reads the browser's cache only.
+    const same = await Promise.all(wanted.filter(isOwnFile).map(async url => {
       const [now, kept] = await Promise.all([get(url, 'force-cache'), current.cache.match(url, { ignoreVary: true })]);
       now.body?.cancel();
       return now.headers.get('etag') === kept?.headers.get('etag');

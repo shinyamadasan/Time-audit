@@ -8350,3 +8350,13 @@ for the later merge with the privacy release and TASK-120: both also change the 
   `#status-dock`; the new line is on the sign-in screen, which covers the dock.
 CLAUDE.md is not changed. Proposed wording for its line about sw.js: "`sw.js` — the only service worker (pings, sounds, and opening the app without a network; registered in the Service Worker section)".
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-121 · 2026-12-25 · Review fixes (built by Claude)
+review: REVIEW.md, TASK-121, head 4bb67dc: two must-fix.
+  - M2: `sw.js` compares all own files with the stored set, not only those without a version. A set with one old file is replaced at the next complete online start.
+  - Forced stop of the worker (a note in the review): built, tried and taken out again; stays a known limit (DECISIONS #83 says why).
+  - M1 is accounting code and is repaired in TASK-127. This release goes live only after it. Tests for it: branch `task-121-timer-tests`.
+  - Records corrected: owner page, DECISIONS #83, SMOKETEST.md 12.1, CODEMAP.md, TASKS.md.
+release token: unchanged (never shipped). index.html is unchanged.
+files: sw.js, www/sw.js, tests/offline-opening.spec.js, ci.yml (count, pins), records.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
