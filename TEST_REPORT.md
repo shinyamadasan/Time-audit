@@ -7120,3 +7120,11 @@ release steps rehearsed with git objects, no branch touched: reverting the relea
 hosted: see CI-way-back.txt in the evidence folder.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-task127/ (wb-*.log)
+
+## TASK-121 · 2026-12-26 · The way back from the offline opening (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit. Local npm test and the two older way-back specs: there too.
+tests/offline-opening-way-back.spec.js 4 of 4: the device ran the real release (e4057bc), its files are stored, and a check-in, a Stop and a Start wait. Opened online; opened offline first from the old files; forward again; and with the live sw.js for comparison.
+git: one merge of this branch gives exactly its files, from main at 6ae42cb and at e83c715; the revert of that merge gives the release again.
+Counts: 1,675 wider (playwright --list: 2,609 in all).
+found, not new: after a Stop without a network, My Day keeps showing the old task and no Start until the device is online. Same on 6ae42cb. The older way-back specs did not see it, because they call the app's functions.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-release-offline-opening/

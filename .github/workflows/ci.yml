@@ -313,8 +313,9 @@ env:
   # Way back from TASK-120 (ee2aaae): index.html, timer-command.js, focus-mode.js, household-my-day.js, daily-command-center.js, root and www/; token 20261225-way-back. Was web 9892e460..., bundle 322b0bdb... at e83c715. Rules unchanged.
   # Way back, after the first hosted run (2acd43a): index.html (+ the common token on timer-command.js), focus-mode.js, root and www/. Was web d62a3dc8..., bundle 7cd903c7... at ee2aaae. Rules unchanged.
   # Way back from TASK-127 (6345490): index.html, timer-command.js, root and www/; token 20261225-checkin-way-back. Was web bb087306..., bundle b99c0c46... at 2acd43a. Rules unchanged.
-  RELEASE_WEB_TREE: 30e7efd0b4c6ec9ff13aca2eaeba02386987fa4f1ed7512a8a9d9a5f151edec1
-  RELEASE_BUNDLE_TREE: 23e9f7a497f7e7d004695a71e057eade816ee900ac7d19406c338f1f04031bf0
+  # Way back from the offline opening (a0bd9f9): sw.js (switched off), root and www/; no token (sw.js has none). Was web 30e7efd0..., bundle 23e9f7a4... at 6345490. Rules unchanged.
+  RELEASE_WEB_TREE: 6fd0155e6bcac481f9f0644e685ec07999c74fa218be594eea4d7245002e90ab
+  RELEASE_BUNDLE_TREE: 9cb56f4823796f7a0fa794afbf05b7480ab26d26dec775939d7457bbafa66ef1
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
