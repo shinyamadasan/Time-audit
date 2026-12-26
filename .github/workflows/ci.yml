@@ -341,8 +341,8 @@ env:
   # TASK-128, the same only behind a waiting press (437b561): index.html, root and www/; token unchanged. Was web f5b1236e..., bundle fcb5c2b1... at a0a0e60. Rules unchanged.
   # TASK-128 round 2, the second half of a press (ad65d3f): index.html, accounting-command.js, timer-command.js, root and www/; token unchanged. Was web 7ff52626..., bundle e79494cd... at 437b561. Rules unchanged.
   # TASK-128 round 2, a check-in kept for review (ec246d6): index.html, root and www/; token unchanged. Was web 7076723a..., bundle 7e2d9f33... at ad65d3f. Rules unchanged.
-  RELEASE_WEB_TREE: aed14d3590b237c71855cc65352e3954c693a749a5348bbf948d614af19c9d48
-  RELEASE_BUNDLE_TREE: 8a3b30809d604775db3d1d1db0b43bda41adb07648a3d4a3aa2a34511e9399ea
+  RELEASE_WEB_TREE: 6c47033ae7ccd09a21e7fb4e923e9465fea2b57447a9d7ac297f1ebfa77bf365
+  RELEASE_BUNDLE_TREE: b2f4d08331512d9f530b7a0724bcdba0b5646b110d00da770859878e6e3fea94
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
