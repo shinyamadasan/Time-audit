@@ -1323,22 +1323,26 @@ export function createPlanAuthority(deps = {}) {
     return map;
   }
 
-  /** Unfinished from previous days: unfinished, undeleted, undismissed, not already
-   *  moved, on a day that has ENDED. No lookback cap on discovery. */
-  function rawStaleUnfinished(nowMs = now()) {
-    const days = recoverableDays();
+  /** Every known day without the live copies that lost to a later move: those are in no plan (TASK-111). */
+  function visibleDays() {
     const canonical = relocationIndex();
-    const visibleDays = days.map(entry => ({
+    return recoverableDays().map(entry => ({
       ...entry,
       record: {
         ...(entry.record || {}),
         items: (Array.isArray(entry.record?.items) ? entry.record.items : []).filter(item => item.deleted || planItemIsActiveInDay(item, entry.target.id, canonical)),
       },
     }));
+  }
+
+  /** Unfinished from previous days: unfinished, undeleted, undismissed, not already
+   *  moved, on a day that has ENDED. No lookback cap on discovery. */
+  function rawStaleUnfinished(nowMs = now()) {
+    const days = visibleDays();
     return collectStaleUnfinished({
       nowMs,
-      days: visibleDays,
-      dayRecords: Object.fromEntries(visibleDays.map(entry => [entry.target.id, entry.record])),
+      days,
+      dayRecords: Object.fromEntries(days.map(entry => [entry.target.id, entry.record])),
       itemEndMs: (target, item) => (target.store === 'calendar' ? calendarItemEndMs(target, item) : null),
     });
   }
@@ -1350,9 +1354,10 @@ export function createPlanAuthority(deps = {}) {
   }
 
   /** Where a stale item was moved to, or null — so a surface can render
-   *  "Moved to ..." instead of offering a second move. */
+   *  "Moved to ..." instead of offering a second move. Only a copy that really is in that
+   *  day's plan counts: the same rule as Unfinished, so the two can never disagree. */
   function staleMoveDestination(sourceItemId, sourceDayId) {
-    return findMoveDestination(sourceItemId, sourceDayId, allDayRecords());
+    return findMoveDestination(sourceItemId, sourceDayId, Object.fromEntries(visibleDays().map(entry => [entry.target.id, entry.record])));
   }
 
   /** Divergent equal-authority recovery edits. Pure projection over raw account-owned
@@ -1425,6 +1430,11 @@ export function createPlanAuthority(deps = {}) {
    *  the existing per-item merge collapses them into one. Re-moving to the same day
    *  is therefore idempotent, and moving at all is refused once a destination exists. */
   function moveStaleItem({ sourceTarget, itemId, destination, stamp, nowMs = now() }) {
+    return placeStaleItem({ sourceTarget, itemId, destination, stamp, nowMs });
+  }
+
+  /** The one writer of a recovery copy. `replaces`: the copy that rescheduleStaleItem is moving away from. */
+  function placeStaleItem({ sourceTarget, itemId, destination, stamp, nowMs, replaces = null }) {
     if (typeof stamp !== 'function') throw new Error('An item stamping function is required.');
     if (!sourceTarget || !destination) throw new Error('A source day and a destination day are required.');
     const sourceItem = rawItems(sourceTarget).find(candidate => candidate.id === itemId);
@@ -1440,7 +1450,7 @@ export function createPlanAuthority(deps = {}) {
     const existing = staleMoveDestination(itemId, sourceTarget.id);
     if (existing) {
       if (existing.dayId === destination.id) return { moved: false, alreadyAt: existing };
-      throw new Error('That task has already been moved. Change where it is scheduled instead.');
+      if (existing.dayId !== replaces?.dayId) throw new Error('That task has already been moved. Change where it is scheduled instead.');
     }
     const carryId = carryItemIdFor(sourceTarget, itemId, destination);
     const destinationItems = rawItems(destination);
@@ -1448,9 +1458,11 @@ export function createPlanAuthority(deps = {}) {
     // This relocation revision is the recovery claim. The source-owned id and
     // provenance identify WHAT was recovered; the claim names the chosen day.
     // Concurrent claims resolve by the existing stable relocation ordering.
+    // It counts on from the last move known for this id, deleted copies included: a second
+    // claim numbered 1 again would only tie with the first, and lose to it by name (TASK-111).
     moved = {
       ...moved,
-      relocationRevision: nextPlanItemRelocation(moved, {
+      relocationRevision: nextPlanItemRelocation(relocationIndex().get(carryId) || replaces?.item, {
         fromDayId: sourceTarget.id,
         toDayId: destination.id,
         updatedAt: moved.updatedAt,
@@ -1471,6 +1483,7 @@ export function createPlanAuthority(deps = {}) {
     saveItems(destination, already
       ? destinationItems.map(candidate => (candidate.id === carryId ? moved : candidate))
       : [...destinationItems, moved]);
+    if (!items(destination).some(candidate => candidate.id === carryId)) throw new Error('That task could not be placed on that day. Try again.');
     return { moved: true, destination, item: moved, carryId, demoted };
   }
 
@@ -1641,7 +1654,7 @@ export function createPlanAuthority(deps = {}) {
     const activation = calendarActivation();
     if (!activation) return [];
     const canonical = relocationIndex();
-    const dayRecords = allDayRecords();
+    const dayRecords = Object.fromEntries(visibleDays().map(entry => [entry.target.id, entry.record]));
     const out = [];
     for (const { target, record: stored } of recoverableDays()) {
       if (target.store === 'calendar') continue;
@@ -1690,9 +1703,10 @@ export function createPlanAuthority(deps = {}) {
     return Number.isFinite(startMs) ? { startMs, endMs: Number.isFinite(item?.durationMinutes) ? startMs + item.durationMinutes * 60000 : null } : null;
   }
 
-  /** Re-targets an already-moved task: tombstones the copy on the old destination,
-   *  then writes one on the new. Never leaves two active copies. A hard removal is
-   *  not used because it would be resurrected by the per-item merge. */
+  /** Re-targets an already-moved task: writes the copy on the new day, which outranks the
+   *  old one at once, then tombstones the old. In this order a refused or interrupted change
+   *  never leaves the task in no day. A hard removal is not used because it would be
+   *  resurrected by the per-item merge. */
   function rescheduleStaleItem({ sourceTarget, itemId, destination, stamp, nowMs = now() }) {
     assertDirectSchedulingTarget(destination, nowMs);
     const existing = staleMoveDestination(itemId, sourceTarget.id);
@@ -1700,10 +1714,13 @@ export function createPlanAuthority(deps = {}) {
     if (existing.dayId === destination.id) return { moved: false, alreadyAt: existing };
     const oldTarget = targetById(existing.dayId);
     if (!oldTarget) throw new Error('The day this task was moved to cannot be resolved right now.');
+    if (existing.item.done) throw new Error('That task is already done.');
+    const result = placeStaleItem({ sourceTarget, itemId, destination, stamp, nowMs, replaces: existing });
     saveItems(oldTarget, rawItems(oldTarget).map(candidate => (
-      candidate.id === existing.itemId ? stamp({ ...candidate, deleted: true }) : candidate
+      // It keeps the new move's number: a device that does not have the new day yet still counts on from it.
+      candidate.id === existing.itemId ? stamp({ ...candidate, deleted: true, relocationRevision: result.item.relocationRevision }) : candidate
     )), { allowLegacyRecovery: true });
-    return moveStaleItem({ sourceTarget, itemId, destination, stamp, nowMs });
+    return result;
   }
 
   /** Not doing this. Records abandonment on the ORIGINAL item without claiming

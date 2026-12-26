@@ -793,3 +793,153 @@ test('activity and reference survive ordinary edits and cross-day moves', () => 
   const [saved] = app.calendarRepository.read(MON).items;
   assert.deepEqual([saved.task, saved.kind, saved.activity, saved.sopId], ['edited', 'task', 'sop', 'guide']);
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// TASK-111 — an unfinished task moved more than once ends in the day chosen last, once, on every device
+// ═══════════════════════════════════════════════════════════════════════════
+
+const SOURCE_DAY = '2026-09-26';
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+/** Two devices of one account. `z` sorts after `a`, so both sides of the writer tie are covered. */
+function movers({ online = true, source = {} } = {}) {
+  const db = fakeDatabase();
+  const legacySeed = { [SOURCE_DAY]: { items: [item('source', '', source)], updatedAt: 1 } };
+  const [a, z] = ['a', 'z'].map(deviceId => makeApp({ nowMs: at(SUN, '11:00'), boundary: null, db, deviceId, legacySeed, online }));
+  a.authority.activateCalendar(); z.authority.activateCalendar();
+  return { a, z };
+}
+let moveClock = at(SUN, '11:00');
+const by = name => value => ({ ...value, updatedAt: ++moveClock, updatedBy: name });
+const move = (app, name, day, method = 'rescheduleStaleItem') => app.authority[method]({
+  sourceTarget: app.authority.targetById(SOURCE_DAY), itemId: 'source', destination: app.authority.targetById(`cal1:${day}`), stamp: by(name) });
+/** The user's Remove: the copy stays as a deleted record. */
+function removeCopy(app, name, day) {
+  const target = app.authority.targetById(`cal1:${day}`);
+  app.authority.saveItems(target, app.authority.rawItems(target).map(entry => (entry.carriedFromId === 'source' ? by(name)({ ...entry, deleted: true }) : entry)));
+}
+const placed = app => [SUN, MON, TUE].filter(day => app.authority.items(app.authority.targetById(`cal1:${day}`)).some(entry => entry.carriedFromId === 'source'));
+const unfinished = app => app.authority.staleUnfinished().items.map(row => row.item.id);
+/** Both devices online, each after a reconnect: a device only hears a NEW plan further ahead than tomorrow when it reads all plans again. */
+async function sync(...apps) {
+  for (let round = 0; round < 2; round++) for (const app of apps) {
+    app.calendar.detach();
+    app.state.online = true; app.calendar.attachLive(); app.calendar.pushAllLocal(); await settle(); app.authority.invalidate();
+  }
+}
+
+test('TASK-111: moved to tomorrow and then back to today, the task is in today, once, on both devices', async () => {
+  for (const writer of ['a', 'z']) {
+    const { a, z } = movers();
+    assert.equal(move(a, writer, MON).moved, true);
+    assert.deepEqual(placed(a), [MON]);
+    assert.equal(move(a, writer, SUN).moved, true);
+    assert.deepEqual(placed(a), [SUN]);
+    assert.deepEqual(unfinished(a), []);
+    await sync(a, z);
+    for (const app of [a, z]) { assert.deepEqual(placed(app), [SUN]); assert.deepEqual(unfinished(app), []); }
+  }
+});
+
+test('TASK-111: moved many times, also between two devices, the last chosen day wins every time', async () => {
+  const { a, z } = movers();
+  const path = [[a, 'a', MON], [z, 'z', SUN], [a, 'a', TUE], [a, 'a', SUN], [z, 'z', TUE], [a, 'a', MON], [a, 'a', SUN]];
+  for (const [app, name, day] of path) {
+    assert.equal(move(app, name, day).moved, true);
+    await sync(a, z);
+    for (const device of [a, z]) { assert.deepEqual(placed(device), [day]); assert.deepEqual(unfinished(device), []); }
+  }
+});
+
+test('TASK-111: removed from tomorrow, back in Unfinished, then moved to today or to the same day again: it is there', async () => {
+  for (const again of [SUN, MON]) for (const [first, second] of [['a', 'z'], ['z', 'a']]) {
+    const { a, z } = movers();
+    move(a, first, MON, 'moveStaleItem'); removeCopy(a, first, MON);
+    await sync(a, z);
+    assert.deepEqual(unfinished(z), ['source']);
+    assert.equal(move(z, second, again, 'moveStaleItem').moved, true);
+    await sync(a, z);
+    for (const app of [a, z]) { assert.deepEqual(placed(app), [again]); assert.deepEqual(unfinished(app), []); }
+  }
+});
+
+test('TASK-111: moves made on two devices without a connection converge to one day, in either order of arrival', async () => {
+  for (const reverse of [false, true]) {
+    const { a, z } = movers({ online: false });
+    move(a, 'a', MON); move(a, 'a', SUN); // chosen last on a: today, after two moves
+    move(z, 'z', TUE);
+    await sync(...(reverse ? [z, a] : [a, z]));
+    assert.deepEqual(placed(a), [SUN]);
+    assert.deepEqual(placed(z), [SUN]);
+    // Both devices move on from the same place at once: still one day, the same on both, never none.
+    a.state.online = z.state.online = false;
+    move(a, 'a', TUE); move(z, 'z', MON);
+    await sync(...(reverse ? [z, a] : [a, z]));
+    assert.equal(placed(a).length, 1);
+    assert.deepEqual(placed(z), placed(a));
+    for (const app of [a, z]) assert.deepEqual(unfinished(app), []);
+  }
+});
+
+test('TASK-111: a device that has not heard of the new day yet still wins with a later choice', async () => {
+  const { a, z } = movers();
+  move(z, 'z', SUN); await settle(); a.authority.invalidate();
+  assert.deepEqual(placed(a), [SUN]);
+  move(z, 'z', TUE); await settle(); a.authority.invalidate();
+  assert.deepEqual(placed(a), [], 'a plan further ahead than tomorrow is not heard live (as before)');
+  assert.equal(move(a, 'a', MON).moved, true);
+  await sync(a, z);
+  for (const app of [a, z]) { assert.deepEqual(placed(app), [MON]); assert.deepEqual(unfinished(app), []); }
+});
+
+/** What the version before this fix stored: a deleted copy in tomorrow and a live one in today, with the same move number. */
+function leftByTheBug(app) {
+  const claim = (day, extra) => ({ ...item(`ocarry1|${SOURCE_DAY}|source`, '', { updatedBy: 'a', updatedAt: 10 }), carriedFromId: 'source', carriedFromDayId: SOURCE_DAY, ...extra,
+    relocationRevision: { schemaVersion: 1, sequence: 1, fromDayId: SOURCE_DAY, toDayId: `cal1:${day}`, updatedAt: 10, updatedBy: 'a' } });
+  for (const [day, extra] of [[MON, { deleted: true }], [SUN, {}]]) app.calendar.writePlanItems(day, [claim(day, extra)]);
+  app.authority.invalidate();
+}
+
+test('TASK-111: a task already lost this way is in Unfinished, and every day can be chosen for it again', async () => {
+  for (const day of [SUN, MON, TUE]) for (const method of ['moveStaleItem', 'rescheduleStaleItem']) {
+    const { a, z } = movers();
+    leftByTheBug(a);
+    assert.deepEqual(placed(a), []);
+    assert.deepEqual(unfinished(a), ['source']);
+    assert.equal(a.authority.staleMoveDestination('source', SOURCE_DAY), null, 'a copy that is in no plan is no destination');
+    assert.equal(move(a, 'a', day, method).moved, true);
+    await sync(a, z);
+    for (const app of [a, z]) { assert.deepEqual(placed(app), [day]); assert.deepEqual(unfinished(app), []); }
+  }
+});
+
+test('TASK-111: a refused change of day leaves the task where it was', () => {
+  const { a } = movers();
+  move(a, 'a', MON);
+  const seed = a.legacy.plans[SOURCE_DAY].items;
+  a.legacy.plans[SOURCE_DAY].items = [{ ...seed[0], done: true }];
+  a.authority.invalidate();
+  assert.throws(() => move(a, 'a', SUN), /already done/);
+  assert.deepEqual(placed(a), [MON]);
+  a.legacy.plans[SOURCE_DAY].items = seed;
+  const monday = a.authority.targetById(MON_ID);
+  a.authority.saveItems(monday, a.authority.rawItems(monday).map(entry => ({ ...entry, done: true, doneAt: 5 })));
+  assert.throws(() => move(a, 'a', SUN), /already done/, 'finished where it was moved to: the tick is not thrown away');
+  assert.deepEqual(placed(a), [MON]);
+});
+
+test('TASK-111: the original day is not rewritten, and the task keeps one id, so its logged time stays with it', () => {
+  const { a } = movers();
+  const before = raw(a);
+  const first = move(a, 'a', MON), second = move(a, 'a', SUN);
+  assert.equal(second.carryId, first.carryId);
+  assert.equal(raw(a), before);
+});
+
+test('TASK-111: the server\'s copy of the move rules sees the task in the same day', async () => {
+  const shared = await import('./functions/shared/plan-item-relocation.js');
+  const { a } = movers();
+  move(a, 'a', MON); move(a, 'a', SUN);
+  const records = a.calendarRepository.listAllRaw();
+  const canonical = shared.canonicalPlanItemRelocations(records);
+  assert.deepEqual(Object.entries(records).filter(([id, record]) => record.items.some(entry => shared.planItemIsActiveInDay(entry, id, canonical))).map(([id]) => id), [SUN_ID]);
+});

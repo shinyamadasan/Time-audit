@@ -112,10 +112,11 @@ function daysOfMovedItems(records, canonical) {
 }
 
 /** Did a task that was moved to this day start here? Proven only when it has been in no more than two days, this one and the
- *  day it came back from, and the number of moves is even: away and back. An odd number means that it started on the other day. */
+ *  day it came back from, and the number of moves is even: away and back. An odd number means that it started on the other day.
+ *  A task that was carried here again from Unfinished has an even number too, but no record on the day it comes from (TASK-111). */
 function cameBack(relocation, itemId, dayId, movedDays) {
   const days = movedDays.get(itemId);
-  return relocation.sequence % 2 === 0 && !!days && days.every(id => id === dayId || id === relocation.fromDayId);
+  return relocation.sequence % 2 === 0 && !!days && days.includes(relocation.fromDayId) && days.every(id => id === dayId || id === relocation.fromDayId);
 }
 
 /** When the item came to THIS day, from facts no later edit changes; null when it keeps none. */

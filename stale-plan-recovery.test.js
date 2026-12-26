@@ -346,6 +346,24 @@ test('moving an already-moved task to a DIFFERENT day is refused; reschedule re-
   assert.equal(app.authority.staleMoveDestination('p1', yesterday.id).dayId, later.id);
 });
 
+test('TASK-111: with a personal day from 18:00, moved ahead and back again the task is in the day chosen last, also after midnight', () => {
+  const app = enable(makeApp());
+  app.setNow(manila('2026-09-17', '20:00'));
+  const yesterday = app.authority.current();
+  app.authority.saveItems(yesterday, [item('p1', 'slipped')]);
+  app.setNow(manila(D, '20:00'));
+  const today = app.authority.current(), tomorrow = app.authority.dayAhead(1);
+  const go = destination => app.authority.rescheduleStaleItem({ sourceTarget: yesterday, itemId: 'p1', destination, stamp });
+  const where = () => [today, tomorrow].map(day => app.authority.items(day).filter(entry => entry.carriedFromId === 'p1').length);
+  go(tomorrow); assert.deepEqual(where(), [0, 1]);
+  go(today); assert.deepEqual(where(), [1, 0]);
+  app.setNow(manila('2026-09-19', '02:00')); // past midnight, still the same personal day
+  assert.equal(app.authority.current().id, today.id);
+  go(tomorrow); assert.deepEqual(where(), [0, 1]);
+  go(today); assert.deepEqual(where(), [1, 0]);
+  assert.deepEqual(app.authority.staleUnfinished().items, []);
+});
+
 test('a stale task can be moved to an arbitrary FUTURE personal day', () => {
   const app = enable(makeApp());
   app.setNow(manila('2026-09-10', '20:00'));

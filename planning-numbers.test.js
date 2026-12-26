@@ -514,3 +514,9 @@ test('partner states: hidden when sharing is off, marked when old, never a guess
   assert.equal(state({ summary: null }).state, 'not-published');
   assert.equal(state({ summary: { publisher: { ...summary.publisher, updatedAt: nowMs + 3_600_000 } } }).state, 'error');
 });
+
+test('TASK-111: a carried task put back on the same day in the afternoon is still "added during the day"', () => {
+  const again = { id: 'ocarry1|x|y', task: 'SECRET', done: false, updatedAt: LATER, carriedFromId: 'y', carriedFromDayId: cal('2026-12-13'),
+    relocationRevision: { schemaVersion: 1, sequence: 2, fromDayId: cal('2026-12-13'), toDayId: cal(D), updatedAt: at(D, '15:00'), updatedBy: 'a' } };
+  assert.deepEqual(one(day([hand(at(D, '09:00')), again])), { planned: 1, done: 0, late: 0, added: 1, addedDone: 0, unknownDays: 0 });
+});
