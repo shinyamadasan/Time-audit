@@ -6029,6 +6029,7 @@ depends-on: TASK-107 (same file, plan-authority.js)
 context: rescheduleStaleItem: move an unfinished task to tomorrow, then change it to today. The app reports success, but the task is in neither
   day and returns to Unfinished. Nothing is lost. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107/.
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86; tasks already lost stay in Unfinished and can be moved again.
+  Review round 1: changes required (must-fix 3); answered the same day, see CHANGELOG.md.
 acceptance:
   - [x] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
   - [x] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
@@ -6044,6 +6045,7 @@ context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantF
   can lose to that older choice. Example: save 20:00 at 05:00, then 07:00 at 06:00 on the same day. That day uses 07:00, every later day 20:00.
   The person sees a deadline they did not choose last. Probe: D:/ChronaSenseQualificationEvidence/20261224-review-107-r2/probes/oldbug.mjs.
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86. For the reviewer: the save time is carried in the record id, no field is added.
+  Review round 1: changes required (must-fix 1 and 2, and a clock that is behind); answered the same day, see CHANGELOG.md.
 acceptance:
   - [x] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
   - [x] Finished days are not judged again.

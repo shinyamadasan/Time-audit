@@ -7100,3 +7100,17 @@ deadlines (114-old-reader.mjs): 3 choices in a row over 8 times and 5 groups of 
 household-my-day (Meal Prep emulators): 21 of 21 (spec-household.txt). It is not part of hosted CI.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/
+
+## TASK-111 and TASK-114, review round 2 · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: 7 new or changed cases fail on cd17726 (red-before-fix.txt): the server's real plan reader after a second change of day; the corrected mistake; 05:00, 20:00, 05:00 in one evening, on one and on two devices; a clock that is behind; server time in Settings; the exhaustive case.
+changed expectation: the exhaustive model case described the old behaviour, that a choice replaced before it started still counted on the next day. It now compares with a plain model: one choice in force, at most one waiting, a new save replaces the waiting one.
+planted faults (mutants.mjs): 17 of 17 noticed, among them the three the review found unnoticed.
+npm test chain: 3,243 tests, 3,242 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: the same list as in round 1, 717 of 749 passed. All 32 failures are on the unchanged known-failures list. Two more than in round 1 (plan.spec.js, "today action strip starts the next planned item" and "start next launches ..."); both fail the same way on the round 1 code when run at the same hour.
+household-my-day (Meal Prep emulators): 21 of 21.
+random saves: 9,000 on one device and 9,000 on two connected devices against the plain model: 0 wrong dates, 0 errors, 0 different between the devices. 30,000 more saves on two devices: 0 finished days judged again.
+random moves: 600 runs, 200 of them with the old version on the second device: 0 lost, 0 double, 0 different, 0 in another day than chosen last. The server's real reader refused 20 (6 of the 400 with the new version on both): each time two moves made without a connection had the same number, and the last choice was the day the task was in already.
+older version: reads the new records the same in 11,422 of 12,800; the others are the day of the save or the day after.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r2/

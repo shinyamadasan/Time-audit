@@ -8472,4 +8472,9 @@ TASK-111, plan-authority.js: `placeStaleItem()` numbers a move after the last on
   planning-numbers.js `cameBack()`: a carried task put back on the same day after noon still counts as "added during the day" (its move number is now even).
 TASK-114, plan-by-deadline-model.js and -repository.js: save time in the id, the takeover record, and a choice overtaken before its start is left out when reading. Decision 86.
 tests: new cases in plan-authority-calendar, stale-plan-recovery, planning-numbers, plan-by-deadline-model and -repository, 4 browser cases in unfinished-ux, 1 in planning-numbers. No existing case changed, except the token list in personal-day-boundary-web-runtime.
+round 2, after the review (REVIEW.md, last section), commits 62cbc74 and 74ae01c:
+  plan-authority.js: the deleted copy keeps its own number and day, a claim after a deleted copy skips one number, so the server's plan reader takes the result. No function changed.
+  plan-by-deadline-model.js, -repository.js: a choice that had not started when a later one was saved never counts; an equal start goes 1 ms earlier, not later; new `deadlineSaveTime()`, also used for the start. plan-by-deadline-ui.js: saves in server time when known.
+  tests: 4 new cases for TASK-111, 6 for TASK-114, 1 browser case. Changed expectation: the exhaustive case in plan-by-deadline-model.test.js described the old behaviour (a replaced choice still counted on the next day); it now compares with a plain model of the rule.
+  Setup only: the browser cases that save a deadline on a faked clock let the server's clock agree with it. Token unchanged (never shipped). Count: 1,631 wider.
 token: `20261226-planning` for the whole governed group (the repo's rule: one token), `20261225-morning-privacy` retired. index.html has token changes only. Rules, functions, stored fields, entries, timer, sw.js, storage.js and extension unchanged. Count: 905 mandatory, 1,630 wider (1,625 + 5).
