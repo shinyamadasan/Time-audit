@@ -7088,3 +7088,15 @@ browser, local: my-day-morning, settings-sync and partner-sharing-text 123 of 12
 not run here, only hosted: My Day and learning, week, tabs-look.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261225-release-privacy-r4/
+
+## TASK-111 and TASK-114, planning · 2026-12-26 (tested by Claude, the builder)
+hosted: CI run 51916054219 on 4fd07d0; job results in the evidence folder (CI.txt). Only this section came after it.
+failing first: 8 of the first 9 TASK-111 cases and 10 of the first 11 TASK-114 cases fail on the old code; the two others guard what must stay (111-red-before-fix.txt, 114-red-before-fix.txt; a few were written after that). The 5 new browser cases fail on the old code (browser-red-before-fix.txt).
+npm test chain: 3,233 tests, 3,232 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser, local: planning, plan, My Day, week, tomorrow, calendar, personal day, partner, settings, review and daily-use specs: 718 of 748 passed. All 30 failures are on the known-failures list (compared by title), which is unchanged.
+random moves (111-random.mjs): two devices, on and off line, moves and removals, then one last choice: 600 runs, 200 of them with the old version on the second device. 0 lost, 0 double, 0 different between the devices, 0 in another day than the last choice.
+  The first version of this script did not refresh the cache on a remote change, as the app does, and showed 12 false "moved" answers; with the refresh there are none.
+deadlines (114-old-reader.mjs): 3 choices in a row over 8 times and 5 groups of moments, 5 dates each. The version before this one reads the new records the same in 12,116 of 12,800; the other 684 are all the day after the save.
+household-my-day (Meal Prep emulators): 21 of 21 (spec-household.txt). It is not part of hosted CI.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/
