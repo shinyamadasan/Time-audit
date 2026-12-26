@@ -163,7 +163,8 @@ env:
   # TASK-127: 1683 -> 1716 (33 cases in the new tests/offline-checkin.spec.js; playwright --list).
   # TASK-127 with TASK-120 (a638005) and the privacy release: 1792 + 46 = 1838 (tests/offline-checkin.spec.js; playwright --list).
   # TASK-128: 1838 -> 1895 (47 cases in the new tests/overtaken-start.spec.js, 10 more in tests/full-storage-overtaken.spec.js; playwright --list).
-  WIDER_COUNT: 1895
+  # TASK-128 round 2: 1895 -> 1979 (83 cases in the new tests/overtaken-second-half.spec.js, 1 more in tests/overtaken-start.spec.js; playwright --list).
+  WIDER_COUNT: 1979
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -337,8 +338,9 @@ env:
   # TASK-128, Log this time in a second tab (b996db8): index.html, root and www/; token unchanged (never shipped). Was web aa8cd352..., bundle d403e4a8... at eee7977. Rules unchanged.
   # TASK-128, next session behind an Away or a break, one line per time (a0a0e60): index.html, root and www/; token unchanged. Was web 6bd0386d..., bundle 550b9725... at b996db8. Rules unchanged.
   # TASK-128, the same only behind a waiting press (437b561): index.html, root and www/; token unchanged. Was web f5b1236e..., bundle fcb5c2b1... at a0a0e60. Rules unchanged.
-  RELEASE_WEB_TREE: 7ff52626049a6a3119adaa4944b1be3429f2ef3f9380ef7b8bd4c4caa086f8c0
-  RELEASE_BUNDLE_TREE: e79494cdcd0512a98d28dc6241861b4117bdc516ad3a28ab1470a80b2ee77d88
+  # TASK-128 round 2, the second half of a press (ad65d3f): index.html, accounting-command.js, timer-command.js, root and www/; token unchanged. Was web 7ff52626..., bundle e79494cd... at 437b561. Rules unchanged.
+  RELEASE_WEB_TREE: 7076723af208dffdfce70bceaf40af93f586fc782462cb6fb6e198e5a6c795be
+  RELEASE_BUNDLE_TREE: 7e2d9f3399bf055e7c0bee97591fbaf7badbc674908d139ad907d2f7015aaf1e
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

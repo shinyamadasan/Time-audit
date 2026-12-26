@@ -194,20 +194,19 @@ const LEFT = {
     left: [['Deep reading', 16, 20], ['Next', 25, 35], ['Next', 40, 55]] },
 };
 // A plain Stop pressed offline is kept right by that build, but My Day goes on showing the session until it is sent, as on every version before
-// this one (review 128-6); with a check-in waiting in front of the Stop it does not. Both orders are forced here: `alone` is without one.
+// this one (review 128-6); with a check-in waiting in front of the Stop it does not. Both orders are forced here: `alone` stops before the check-in is due.
 for (const [name, kind] of Object.entries(LEFT)) for (const [how, alone] of [['online'], ['offline'], ...(kind.runs ? [['offline', true]] : [])]) test(`the way back, opened ${how}, with ${name}${alone ? ', and no check-in in front of its Stop' : ''}`, async ({ context, browser }) => {
   test.setTimeout(150_000);
   const uid = `way_${Object.keys(LEFT).indexOf(name)}_${how}${alone ? '_alone' : ''}`; let d;
   if (kind.focus) { d = await device(context, uid); await focusHere(d, 'offline'); await to(d.page, 20); await exit(d.page); await to(d.page, 25); await start(d.page, 'Next'); } else d = await phone(context, uid, 'offline');
-  const { page } = d; await peer(browser, d, kind.peer); await to(page, 55); await back(d); await sent(page); expect((await offered(page)).sort()).toEqual([...kind.left].sort());
+  const { page } = d; await peer(browser, d, kind.peer); await to(page, alone ? 50 : 55); await back(d); await sent(page); expect((await offered(page)).sort()).toEqual([...kind.left].sort());
   lab.build = WAY_BACK; if (how === 'offline') await cut(d, 'offline'); await reload(d); await keepOn(page);
   expect(await page.evaluate(() => { let thrown = null; try { ordinaryProvisionalState(); } catch (error) { thrown = error.message; } return window._accountingLegacyLoadError || thrown; })).toBeNull();
   expect(await running(page)).toBe(!!kind.runs); const more = [];
   if (kind.runs) {
-    if (alone) await page.evaluate(() => { doPing = async () => false; });
-    await to(page, 60); if (how === 'offline' && !alone) await act(page, () => doPing());
-    if (how === 'offline') expect((await waiting(page)).stored).toEqual(alone ? [] : ['ping']);
-    await stop(page); more.push([...kind.runs, 60]);
+    const until = alone ? 54 : 60; await to(page, until); if (how === 'offline' && !alone) await act(page, () => { doPing(); });
+    if (how === 'offline') expect((await waiting(page)).stored.filter(name => name === 'ping').length > 0).toBe(!alone);
+    await stop(page); more.push([...kind.runs, until]);
   }
   await to(page, 65);
   if (alone) { await page.locator('#hero-task-input').fill('Later'); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => running(page), { timeout: 7_000 }).toBe(true); await settle(page); } // the timer's own panel

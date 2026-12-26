@@ -8685,3 +8685,15 @@ changed tests, tests/full-storage-overtaken.spec.js: (1) two cases expected that
   today-simplification.spec.js: reads HEAD:index.html through git; that file is now just over 1 MiB, the default limit of that call, so the limit is raised.
   personal-day-boundary-web-runtime.test.js: the token.
 unchanged: stored format, rules, sync format, Functions, Worker, storage.js, focus-mode.js, scripts/ci-known-failures.json.
+
+## TASK-128 round 2 · 2026-12-26 · The second half of one press is never lost (built by Claude, after the review at b65f37be)
+must-fix 128-1. timer-command.js: the end of a break that another device ended first now also looks at the work that goes on here: it goes on with its true start, or is kept with it; it no longer blocks when the other device left the break for something else.
+  A kept "No, it was accidental" is offered until now. accounting-command.js: the end of a break is asked for itself, like a Start.
+  index.html: `accountingBegan` knows every press and automatic step that begins something while it ends something else (break end, next Focus round, switch, check-in, Away, break, Focus, "No"); each half is offered once, under its own name and kind.
+128-2: the offer names the time the app was not open here (more than 2 minutes), or says that the device cannot tell. New small key `ta3-ran-until:<account>`; the accounting record keeps its form.
+128-3: "Log this time" on a line that was just archived says that it is no longer in the list. 128-4: DECISIONS #85, point 6, corrected; points 9 and 10 new.
+labels: the end of a break was called "Scheduled block" in the list to review; it is "End of break" now.
+new tests: tests/overtaken-second-half.spec.js (83 cases); 2 in timer-command.test.js. tests/overtaken-support.js: the helpers of overtaken-start.spec.js, moved, not changed.
+changed tests: overtaken-start.spec.js, "the way back, opened offline, with the next session that goes on": the order is forced both ways (a check-in in front of the Stop, or none); one case more (128-6).
+  accounting-stale-command.spec.js, helper `heldStop` with `pingFirst`: the page hears of the other device's Stop only after its own check-in, which is the order the case is about (MF6). What it checks is unchanged.
+  timer-command.test.js: a Focus that landed must be `applied`, not only "not superseded" (128-5).
