@@ -3,7 +3,7 @@
 // next task starts, stops and reaches the server with the right times. Real clicks where the screen has a button.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { LIMIT, MIN, PREVIOUS, T0, WAY_BACK, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
+import { LIMIT, MIN, PREVIOUS, T0, WAY_BACK, advance, checkNow, fillPastLine, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 let lab;
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
@@ -386,10 +386,7 @@ for (const how of ['full', 'offline', 'ordinary']) for (const name of Object.key
   const state = STATES[name], d = await device(context, `wayback_${how}_${name}`), { page } = d, online = how === 'ordinary';
   await act(page, () => { _startTimer('Work'); }); await advance(page, 10); await act(page, state.begin); await advance(page, 5);
   await cut(d, how === 'full' ? 'full' : 'offline');
-  if (how === 'full') { await page.evaluate(() => localStorage.setItem('ta3-accounting-room-v1', '200000')); 
-    // Far past the line, with nothing left that the app could free by itself, and with room for presses.
-    await fillTo(page, 100_000); await page.evaluate(() => accountingCoordinator().makeRoom(1_000_000)); await fillTo(page, 100_000);
-  }
+  if (how === 'full') await fillPastLine(page);
   await advance(page, 5); await act(page, state.end); if (state.left === 'running') { await advance(page, 2); await act(page, () => { stopAndLog(); }); await advance(page, 3); } else await advance(page, 5);
   await act(page, () => { _startTimer('Next'); }); expect((await waiting(page)).stored.length).toBeGreaterThan(1);
   if (online) { d.how = 'online'; d.who.offline = false; }

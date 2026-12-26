@@ -7235,7 +7235,8 @@ untested: as above.
 ## TASK-120, one token for timer-command.js · 2026-12-26 (tested by Claude, the builder)
 npm test chain: 117 commands, 3,254 tests, 3,253 passed, 0 failed, 1 skipped (as before). The new test fails with the old token put back (for 6ae42cb and for e83c715) and passes with the new one. Lint 0 errors, www parity.
 going to the way-back build and forward again, with its corrected app files (2acd43a): 9 of 9, full, offline and ordinary, after Away, a break and Focus.
-hosted: the run on 61159f0 was replaced by one on the final commit; see CI.txt in the evidence folder.
+with the corrected preparation of a full device the three "full" cases again: 9 of 9.
+hosted: 61159f0, before the token, 16 of 16; the final commit: see CI.txt in the evidence folder.
 
 ## TASK-127 · 2026-12-25 (tested by Claude, the builder)
 emulator and made-up data only. App code last changed in 4fdbaa8; later commits change counts, pins and records only.

@@ -8633,7 +8633,7 @@ index.html: it now has the common token 20261225-storage-privacy, as accounting-
 a small test in personal-day-boundary-web-runtime.test.js now compares every script and style the page loads with each shipped version (6ae42cb and e83c715; add every new one to `SHIPPED`). A file that differs must have a token that version did not use for it.
   With the old token put back it fails and names timer-command.js. index.html and sw.js have no token by nature. No other changed file kept a shipped token. Between this branch and the other one (way-back-task-120) no differing file shares a token either.
 this commit (d6ce5a0) stands on top of the merge with e83c715. If the releases change order, it goes with 648fd77, the last commit before that merge.
-tests/full-storage-ends.spec.js: the full device of the rollback cases has first freed all it can by itself. tests/full-storage-support.js: the way-back build is now 2acd43a.
+tests/full-storage-ends.spec.js: the full device of the rollback cases is now surely full (`fillPastLine`): the line of 200,000 was set before the storage was filled. While much is free the page drops it, then decides a lower one (60,000) and sends as usual, so nothing waited. Reproduced by removing it at that moment. It is now set after filling, and the preparation checks that the device is full. tests/full-storage-support.js: the way-back build is now 2acd43a.
 
 ## TASK-127 · 2026-12-25 · Without a network, a check-in or the "Timer was running" question never blocks Start and Stop (built by Claude)
 branch: task-127-offline-checkin, on f4779a46 (TASK-120 with TASK-116). For the independent review; held for the owner. Reasons and limits: DECISIONS #84.
