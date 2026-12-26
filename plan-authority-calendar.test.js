@@ -22,7 +22,7 @@ import { createCalendarPlanRepository } from './calendar-plan-repository.js';
 import { createCalendarPlanSyncBridge } from './calendar-plan-sync.js';
 import { createCalendarPlanLiveWiring } from './calendar-plan-live.js';
 import { fakeDatabase, memoryStorage } from './calendar-plan-test-support.js';
-import { computePlanningNumbers } from './planning-numbers.js';
+import { computePlanningNumbers, plannedTimeInDay } from './planning-numbers.js';
 
 const MANILA = 'Asia/Manila';
 const LA = 'America/Los_Angeles';
@@ -1233,6 +1233,44 @@ test('TASK-129: a copy from "carry to tomorrow" that the version before this cha
   form(z, 'z', TUE, { task: 'other' }, id); await sync(a, z);
   assert.deepEqual(await serverHas(a, id), [TUE]);
   for (const app of [a, z]) assert.deepEqual(heldBy(app, id), [TUE]);
+});
+
+test('TASK-129: a copy that went back to its original day in the old version keeps the time it came there when it is corrected', async () => {
+  const id = `ocarry1|${SUN_ID}|p1`, start = () => {
+    const { a } = movers();
+    a.authority.addItem({ destination: dayOf(a, SUN), item: by('a')(item('p1')) });
+    a.authority.addItem({ destination: dayOf(a, MON), item: by('a')({ ...item(id), carriedFromId: 'p1' }) });
+    formAsBefore(a, 'a', SUN, id);
+    return a;
+  };
+  const cameAt = (app, day) => plannedTimeInDay(app.authority.rawItems(dayOf(app, day)).find(entry => entry.id === id), `cal1:${day}`, app.calendarRepository.listAllRaw(), app.clock.now);
+  const a = start(), came = cameAt(a, SUN);
+  assert.ok(came > 0);
+  await assert.rejects(serverReads(a), /incompatible data/);
+  form(a, 'a', SUN, { task: 'other' }, id);
+  assert.deepEqual(await serverHas(a, id), [SUN]);
+  assert.equal(cameAt(a, SUN), came);
+  const b = start(); // now a move, of a copy whose own new move is right: only the copy left behind is corrected
+  form(b, 'a', MON, {}, id);
+  assert.deepEqual(await serverHas(b, id), [MON]);
+  assert.equal(b.authority.items(dayOf(b, MON)).find(entry => entry.id === id).relocationRevision.sequence % 2, 0, 'away and back: an even number, as without the correction');
+});
+
+test('TASK-129: a wrong copy in an older personal day is corrected too, after calendar days were switched on', async () => {
+  const app = makeApp({ nowMs: at(SUN, '11:00'), legacySeed: { [SOURCE_DAY]: { items: [item('source')], updatedAt: 1 } } });
+  const [old, next] = [app.authority.current(), app.authority.upcoming()], stamp = stampFrom(app);
+  assert.equal(old.store, 'operational');
+  const copy = (fromDayId, toDayId, sequence, extra) => stamp({ ...item(CARRY_ID), carriedFromId: 'source', carriedFromDayId: SOURCE_DAY, relocationRevision: { schemaVersion: 1, sequence, fromDayId, toDayId, updatedBy: 'test', updatedAt: app.clock.now }, ...extra });
+  app.live.writePlanItems(old, [copy(old.id, next.id, 2, { deleted: true, movedToDayId: next.id })], app.live.revisions());
+  app.live.writePlanItems(next, [copy(old.id, next.id, 2)], app.live.revisions());
+  app.authority.invalidate(); app.authority.activateCalendar();
+  app.setNow(at(TUE, '19:00')); app.authority.invalidate();
+  app.authority.rescheduleStaleItem({ sourceTarget: app.authority.targetById(SOURCE_DAY), itemId: 'source', destination: app.authority.targetById(`cal1:${WED}`), stamp });
+  const stored = app.planRepository.listAllRaw();
+  for (const day of [old, next]) {
+    const [entry] = stored[day.id].items;
+    assert.deepEqual([entry.movedToDayId, entry.relocationRevision.fromDayId, entry.relocationRevision.toDayId], [undefined, SOURCE_DAY, day.id]);
+  }
 });
 
 test('TASK-129: moved twice from Unfinished by the version before this change: only a move to another day ends it, not a rename or a tick', async () => {
