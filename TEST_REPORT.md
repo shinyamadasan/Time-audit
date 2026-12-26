@@ -7099,6 +7099,6 @@ real old versions beside this one (old-app-e83c7159.txt, old-app-6ae42cb2.txt; t
   old partner app with a new OFF record: "No current update", "Your partner hasn't shared a day yet", no page error. New partner app with an old OFF record: nothing of the day.
   both versions of the sender open side by side, 16 changes: each side writes once per change and stops; the old form was last 12 times. Decision 85, known limit 1.
   ON pressed in the version before (e83c715) reaches the partner; ON pressed in the live version (6ae42cb) does not hold beside a newer one: Decision 82, limit 2.
-layout: page, My Day card and Settings at 320, 360, 390, 1280 px and 200% text, no sideways scroll. UI quick checks: pass, except that the small grey note on the sign-in page has low contrast, as before.
+layout: page, My Day card and Settings at 320, 360, 390, 1280 px and 200% text, no sideways scroll. The My Day card, the sign-in page and the old parts of the partner's page have sizes in px, as before: they do not grow with the text setting. UI quick checks: pass, except that the small grey note on the sign-in page has low contrast, as before.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. Other browser specs only hosted.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task124/ (before/, after/, browser/, probes/)

@@ -852,6 +852,7 @@ test('the partner reads "not shared", never "nothing done": page and My Day card
         await page.evaluate(text => { document.documentElement.style.fontSize = `${text}%`; }, text);
         for (const [place, box] of [['page', screen], ['card', page.locator('#household-partner')]]) {
           if (place === 'card') await page.evaluate(() => closePartnerView());
+          else await expect(box.locator('.pv-not-shared h2')).toHaveCSS('font-size', `${16 * text / 100}px`); // it grows with the text
           const found = await box.evaluate(el => ({out: [...el.querySelectorAll('*')].filter(node => node.getClientRects().length && (node.getBoundingClientRect().right > innerWidth + 1 || node.getBoundingClientRect().left < -1)).map(node => node.className || node.tagName), wide: el.scrollWidth - el.clientWidth}));
           expect(found, `${form}, ${place}, ${width} px, ${text}%`).toEqual({out: [], wide: 0});
           if (form === 'new record') await shot(box, `partner-${place}-off-${width}${text === 200 ? '-text200' : ''}`);
