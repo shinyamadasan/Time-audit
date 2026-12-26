@@ -224,6 +224,44 @@ for (const store of ['legacy', 'operational', 'calendar']) {
   });
 }
 
+// TASK-111: both ways a person can change the day of a task that was already moved to tomorrow.
+for (const store of ['operational', 'calendar']) for (const way of ['taken out of tomorrow, then Move to today', 'Reschedule again']) {
+  test(`${store}: moved to tomorrow and then to today, the task is in today, once (${way})`, async ({ page }) => {
+    await seed(page, store);
+    const places = () => page.evaluate(() => {
+      PlanAuthority.invalidate();
+      return [PlanAuthority.current(), PlanAuthority.upcoming()].map(day => PlanAuthority.items(day).filter(entry => entry.carriedFromId === 'a').length);
+    });
+    const prepare = async day => page.locator(`[data-pc-action="prepare-day"][data-id="${await page.evaluate(which => PlanAuthority[which]().id, day)}"]`).first().click();
+    const reschedule = async () => {
+      await row(page, 'a').getByRole('button', { name: /^More actions:/ }).click();
+      await page.getByRole('menuitem', { name: 'Reschedule…', exact: true }).click();
+    };
+    await reschedule();
+    if (way === 'Reschedule again') {
+      // The other device moved it to tomorrow while the day was being chosen here.
+      await page.evaluate(({ day }) => PlanAuthority.moveStaleItem({ sourceTarget: PlanAuthority.targetById(day), itemId: 'a', destination: PlanAuthority.upcoming(),
+        stamp: value => ({ ...value, updatedAt: Date.now(), updatedBy: 'device-cnpi' }) }), { day: sourceId(store) });
+      expect(await places()).toEqual([0, 1]);
+      await prepare('current');
+    } else {
+      await prepare('upcoming');
+      expect(await places()).toEqual([0, 1]);
+      await expect(row(page, 'a')).toHaveCount(0);
+      await page.evaluate(() => {
+        const day = PlanAuthority.upcoming();
+        PlanAuthority.saveItems(day, PlanAuthority.rawItems(day).map(entry => ({ ...entry, deleted: true, updatedAt: Date.now() + 1, updatedBy: 'device-cnpi' })));
+        refreshAuthoritativePlanSurfaces();
+      });
+      await row(page, 'a').getByRole('button', { name: /^More actions:/ }).click();
+      await page.getByRole('menuitem', { name: 'Move to today', exact: true }).click();
+    }
+    await expect.poll(places).toEqual([1, 0]);
+    await expect(row(page, 'a')).toHaveCount(0);
+    await expect(row(page, 'b')).toBeVisible();
+  });
+}
+
 test('125 tasks use five-item preview and bounded searchable backlog', async ({ page }) => {
   await seed(page, 'calendar', Array.from({ length: 125 }, (_, i) => item('large-' + i)));
   await expect(recovery(page).locator('[data-pc-stale]')).toHaveCount(5);
