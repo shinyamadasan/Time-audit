@@ -7273,9 +7273,15 @@ failing first: the first 33 cases of tests/overtaken-start.spec.js on the unfixe
 "Log this time" in a second tab, forced on 27ab5f1e: the same picture as in the hosted run (local-applied and fenced-reconciled, the second id one millisecond lower), one entry on the server. With the fix one command (m1red.log, m1.log).
 two of the new or changed cases were unsteady in a first full run (the app was not closed while the time passed); corrected in the tests.
 the double line: with the new check switched off, the two cases "noted just before the Stop" fail; with it they pass.
-npm test: 3,270 tests, 3,269 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www identical.
-the way back (build 6345490 of way-back-task-127): 7 of 7, with real presses there, on line and offline, and forward again. No new build needed.
+hosted run 51907222696 (d7310fa3) red: it showed a real fault (a next session behind an Away that another device ended stayed unconfirmed for good; full-storage-ends.spec.js) and a wording that hid the reason. Both fixed.
+hosted run 51914759288 (2e8f7074) red, two cases of today-simplification.spec.js: the fix for the Away also acted on a Start that nothing was waiting before (narrowed), and index.html is now over 1 MiB, the limit of one git call in that test (raised there).
+repeats on the final app code, about 3 workers, other agents' tests beside them: the whole file full-storage-overtaken.spec.js 20 times, 800 of 800; accounting-stale-command.spec.js:242 24 of 24; "SF: the kill switch" and "execution break dominates" 30 times each, 60 of 60; overtaken-start.spec.js once more, 47 of 47.
+the other affected files (full-storage*, offline-checkin, c1-scheduled-autolog, accounting-stale-command, accounting-long-timer, staged-effects), one local run before the last narrowing: 764 of 766. The two: a race in the helper heldStop (corrected), and the case below. All ran again in the hosted run on the final code.
+STILL UNSTEADY, not from this task: accounting-stale-command.spec.js "MF6: Keep server version with a ping held ahead of the Stop", 2 of 60 on the unchanged 27ab5f1e and 1 of 24 here, under load. The PC's Stop is shown before the test's check-in; the app then rightly sends none, and the test waits for it. Not changed, not on the known-failures list.
+npm test on 437b561: 3,270 tests, 3,269 passed, 0 failed, 1 skipped (as before; npm4.log). Lint 0 errors, www identical.
+the git steps of the way back, rehearsed with the privacy release live first (merge, fast-forward) and without it: identical files both ways (git-rehearsal.txt). The earlier steps conflict without it.
+the way back (build 6345490, the app files of way-back-task-127 and way-back-task-128): 7 of 7, with real presses there, on line and offline, and forward again. No new build needed.
 looked at: the notice at 390 and 1280 px (review-390.png, review-1280.png).
-hosted run and the last full local run of the two files: CI.txt and final.log in the evidence folder.
+hosted run on the final app code: 51921377519 (32bc76a7), 16 of 16 jobs green. Later commits change records only.
 SMOKETEST.md 12f: new, not walked by hand. untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/

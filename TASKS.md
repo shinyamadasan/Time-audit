@@ -6399,7 +6399,7 @@ acceptance:
 constraints: Hard Rules 4, 6, 7, 8, 9. Do not merely loosen ordinaryCaptureAllowed (tried: the device stays unconfirmed). Gate `approved`, held for the owner.
 
 ### TASK-128 - Time started after another device ended the session or the Focus is never lost
-status: codex
+status: review
 owner: allocated at dispatch; independent review by the other Claude account
 source: faults found in TASK-120's rounds 4 and 5, the same on live 6ae42cb, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (Hard Rule 9: logged time is lost)
@@ -6408,9 +6408,9 @@ context: REVIEW.md at 2b28944a (branch review/task-120), 120-15 and point 7; evi
   1. Phone offline or full: stop "Work", start "Next". The PC stops "Work". When the phone sends again, "Next" still running is dropped: "time not known", only "Archive".
   2. Focus taken over and ended on another device: the first device refuses every new Start, "Keep server version" does not settle it, and a session started after it is never sent and not offered.
 acceptance:
-  - [ ] Failing tests first with two devices, for 1 and 2. A running session goes on with its true start, or is offered with its known start; nothing is dropped silently.
-  - [ ] The device takes new time in every case; nothing doubled; devices already stuck get free. Decisions 49 and 50 are kept, or a change of them is written down first.
-  - [ ] npm test, CI 16/16, DECISIONS, pins, tokens, www/ mirror, and a way back that knows the new data.
+  - [x] Failing tests first with two devices, for 1 and 2. A running session goes on with its true start, or is offered with its known start; nothing is dropped silently.
+  - [x] The device takes new time in every case; nothing doubled; devices already stuck get free. Decisions 49 and 50 are kept, or a change of them is written down first.
+  - [x] npm test, CI 16/16, DECISIONS, pins, tokens, www/ mirror, and a way back that knows the new data.
 constraints: stop and report if a stored format, database rules or the server must change. Gate `approved`, held for the owner.
 
 **Why the time is dropped, and the rule (written before building, 2026-12-26)**
