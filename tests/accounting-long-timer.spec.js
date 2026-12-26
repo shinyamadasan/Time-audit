@@ -171,7 +171,7 @@ const queued = (page, names) => expect.poll(() => page.evaluate(() => accounting
 // A change that waits offline and that no Start or Stop can follow: a sprint. (Until TASK-127 the page's own ping was one.)
 async function sprintWaits(page) {
   await page.evaluate(() => { window.doPing = window.__ping; startSprint(); });
-  await queued(page, ['start-sprint']);
+  await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.map(op => op.input.name).filter(name => name !== 'ping')), { timeout: 15000 }).toEqual(['start-sprint']); // this build also keeps the check-in that comes due offline
 }
 // TASK-127: a ping waits only when it was sent just before the connection went; the page still thought it was online.
 async function pingWaits(page) {
