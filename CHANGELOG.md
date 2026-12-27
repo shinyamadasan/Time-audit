@@ -8711,7 +8711,7 @@ a waiting check-in ("ping") was a line or an offer of its own beside the change 
 R2-3: "Timer was running" steps aside while another change must be settled first, and comes back after it. R2-5: the end of a Focus pause that was not needed says that no work time is missing. R2-2, R2-6: owner page.
 new tests: 17 more in tests/overtaken-second-half.spec.js (103): every automatic step with nobody there, a later press after it, and R2-3, R2-4, R2-5; 4 in tests/overtaken-start.spec.js (back to the way-back build and forward again with what began by itself); 1 more in timer-command.test.js.
 50 tests more for the waiting check-in in tests/overtaken-second-half.spec.js (153): every place in the order, one and several, over every kind of kept session.
-2026-12-27, test only: the forced cases left the app's own check-in to chance, and one was red in 7 of 40 (hosted run 52156527232). Now it never comes there, and 16 more cases (169) have it come always, by the app's own clock, at the reconnection.
+2026-12-27, test only: the forced cases left the app's own check-in to chance, and one was red in 7 of 40 (hosted run 52156527232). Now it never comes there, and 16 more cases (169) are about the reconnection: in 8 it comes always, by the app's own clock; in the other 8, where the person had ended the work, they check that none comes.
 changed tests: the four cases "over by itself" expected that the work goes on (the review of round 1 asked for that); now they expect that nothing runs and the time is offered. The same in one unit test. tests/accounting-stale-command.spec.js, "MF6 ... with a ping held ahead of the Stop", described the double offer; now only the Stop offers that time, and it is still logged once.
 
 ## TASK-121 · 2026-12-27 · The way back from the offline opening is the time release (built by Claude)
@@ -8721,3 +8721,5 @@ files: sw.js, www/sw.js, tests/offline-opening-way-back.spec.js, tests/offline-l
 → held for the owner. Nothing merged or deployed.
 
 2026-12-27, test only (tests/week-names.spec.js): "an emptied plan field still had its old text on the server" (hosted run 52156711220) was a click that missed. The page was still scrolling smoothly after the field was filled: pressed on Save plan, released beside it, so nothing was saved and no message came. The page of this spec now scrolls at once and each press on Save plan is checked. 7 new cases (69): the forced miss, and six orders in which the old text could have come back.
+
+2026-12-27, TASK-121 way back: merged the last test-only commit of the time release (7559387, reviewed in 20a79f7), the week-names test fix (d3723b5) and the review record of this task (e2b9ed9). No app file changed. Made again on top of the new release head, so after going back `git diff --stat origin/way-back-offline-opening` prints nothing. docs/RELEASE_TASK_120_STORAGE.md has the exception for TASK-121 now, as in the release. WIDER_COUNT 2088.

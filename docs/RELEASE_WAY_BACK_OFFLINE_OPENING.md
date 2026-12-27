@@ -3,7 +3,7 @@
 Status: prepared on `way-back-offline-opening`, not live. Use it only when `release-offline-opening` is live and has to be taken back. If the off switch is enough, use that (docs/RELEASE_OFFLINE_OPENING.md in the release, step 1).
 
 ## What it is
-The time release (TASK-120, 127 and 128, at e6e898c), with one other file: `sw.js` of the opening without internet, switched off (`OFFLINE_OPENING = false`). It deletes the copy of the app (about 4 MB) on each device. The `sw.js` of the time release itself would leave it there.
+The time release (TASK-120, 127 and 128, at 7559387; its app files are those of the approved e6e898c), with one other file: `sw.js` of the opening without internet, switched off (`OFFLINE_OPENING = false`). It deletes the copy of the app (about 4 MB) on each device. The `sw.js` of the time release itself would leave it there.
 
 ## How to release it
 No data has to be changed. Nothing is reverted first.
