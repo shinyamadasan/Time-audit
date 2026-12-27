@@ -96,6 +96,9 @@ async function openApp(page, now, { weekly = {}, local = weekly, hold = false } 
 async function ready(page) {
   await page.waitForFunction(room => window.__fb && globalThis.getChronaSenseRoomCode?.() === room && settings.timezone === 'Asia/Manila', ROOM);
   await page.waitForTimeout(250);
+  // The app scrolls smoothly. On a slow machine a click right after fill() then met a moving page: pressed on "Save plan",
+  // released beside it, so nothing was clicked, and Playwright (it checks only the press) called the click done.
+  await page.addStyleTag({ content: 'html, body { scroll-behavior: auto !important; }' });
   await page.evaluate(() => { showView('reflect'); renderReflectView(); });
 }
 /** The clock moves on while the page stays open; Reflect is opened again. */
@@ -241,7 +244,12 @@ test('a text that arrived while the form was open is shown before a save can rep
 // ── Round 2 (review of eb968d7) ──
 const W = '2026-W53', DEC = (d, t) => at(`2026-12-${d}`, t);
 const saveReview = async (page, text) => { await page.locator('#wr-overall').fill(text); await page.locator('#wr-overall').blur(); };
-const savePlan = page => page.locator('#view-reflect').getByRole('button', { name: 'Save plan' }).click();
+const savePlan = async page => {
+  const button = page.locator('#view-reflect').getByRole('button', { name: 'Save plan' });
+  await button.evaluate(el => { window.__planClicks = 0; el.addEventListener('click', () => { window.__planClicks++; }, { once: true }); });
+  await button.click();
+  expect(await page.evaluate(() => window.__planClicks), 'the click reached "Save plan"').toBe(1);
+};
 const arrive = (page, record, name = W) => page.evaluate(({ path, record }) => __fb.remote(path, record), { path: `rooms/${ROOM}/weeklyReviews/${name}`, record });
 const weeklyWrites = page => page.evaluate(() => __fb.writes.filter(w => w.path.includes('weeklyReviews')));
 
@@ -586,4 +594,43 @@ test('phone width: the "another version" note and card stay inside the page, als
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width} ${text}`).toBeLessThanOrEqual(width);
   }
+});
+
+// ── An emptied plan field ── a hosted run found the old text still on the server: the click had missed the button (see ready()).
+// Every order in which the old text could come back is forced here; `old` is what the server had before.
+test('a page that would still be scrolling does not make the click on Save plan miss', async ({ page }) => {
+  await openApp(page, NOW.plan, { weekly: { [W]: record('plan', 'theirs', NOW.plan - 36e5, 'p1') } });
+  await box(page, 'plan', 'p1').fill('');
+  // What a slow machine did: while the page scrolls smoothly, it moves on between press and release.
+  await page.evaluate(() => addEventListener('mousedown', () => {
+    if ([document.documentElement, document.body].some(el => getComputedStyle(el).scrollBehavior === 'smooth')) window.scrollBy({ top: -90, behavior: 'instant' });
+  }, { once: true }));
+  await savePlan(page);
+  expect((await stored(page)).remote[W].plan.p1).toBe('');
+});
+
+const old = record('plan', 'theirs', NOW.plan - 36e5, 'p1');
+const empty = page => box(page, 'plan', 'p1').fill('');
+for (const [order, run, held] of [
+  ['the old text is heard again before Save', async page => { await empty(page); await arrive(page, old); await savePlan(page); }],
+  ['Trends is opened and drawn again before Save', async page => { await empty(page); await reopen(page, 'plan'); await reopen(page, 'plan'); await savePlan(page); }],
+  ['Save is pressed twice', async page => { await empty(page); await savePlan(page); await savePlan(page); }],
+  ['a review is saved just before', async page => { await empty(page); await saveReview(page, 'Review'); await savePlan(page); }],
+  ['the save never reached the server, the page is loaded again, and another field is saved', async page => {
+    await empty(page); await savePlan(page); await arrive(page, old);
+    await page.reload(); await ready(page);
+    await expect(box(page, 'plan', 'p1')).toHaveValue('');
+    await box(page, 'plan', 'p2').fill('Second'); await savePlan(page);
+  }],
+  ['two saves are unconfirmed until the server answers', async page => {
+    await empty(page); await savePlan(page); await box(page, 'plan', 'p2').fill('Second'); await savePlan(page);
+    await page.evaluate(room => __fb.release(room), ROOM);
+  }, true],
+]) test(`an emptied plan field stays empty: ${order}`, async ({ page }) => {
+  await openApp(page, NOW.plan, { weekly: { [W]: old }, hold: !!held });
+  await expect(box(page, 'plan', 'p1')).toHaveValue('Finish the tax form');
+  await run(page);
+  await expect(box(page, 'plan', 'p1')).toHaveValue('');
+  const { remote, local } = await stored(page);
+  expect([remote[W].plan.p1, local[W].plan.p1]).toEqual(['', '']);
 });

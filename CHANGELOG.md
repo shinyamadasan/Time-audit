@@ -8772,3 +8772,5 @@ release token: 20261227-offline-overtaken; 20261226-offline-overtaken is retired
 then merged: e6e898c, the approved final head (only words since 6b629aa; conflicts: ci.yml comment and REVIEW, both sides kept).
 `way-back-offline-opening` is renewed: e6e898c with this sw.js switched off.
 → held for the owner (gate `approved`). Nothing merged to main or deployed.
+
+2026-12-27, test only (tests/week-names.spec.js): "an emptied plan field still had its old text on the server" (hosted run 52156711220) was a click that missed. The page was still scrolling smoothly after the field was filled: pressed on Save plan, released beside it, so nothing was saved and no message came. The page of this spec now scrolls at once and each press on Save plan is checked. 7 new cases (69): the forced miss, and six orders in which the old text could have come back.
