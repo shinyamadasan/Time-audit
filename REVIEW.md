@@ -5661,3 +5661,46 @@ A real phone, Android, Safari, Firefox, real accounts, GitHub Pages with this wo
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task121-review/round3/
 Gate: `approved`, held for the owner (it decides which version of the app opens). Live only after TASK-127. Nothing was pushed, merged into main or deployed; the candidate's code was not changed.
+
+## TASK-128, test-only commit 7559387 (parent e6e898c): the app's own check-in in the forced cases — APPROVED (2026-12-27)
+
+**APPROVED. No must-fix.** The approval of the app (d61dd6c4, app bytes at 6b629aa4) stands: no app byte changed since. Gate stays `approved`, held for the owner.
+
+### Must fix
+None.
+
+### Should fix (words only; does not block)
+- **T-1. Of the 16 new cases, 8 have the check-in come and 8 check that none comes.** CHANGELOG.md says all 16 "have it come always". The 8 without one are those where the person ended the work here (Stop, Stop and next session, Away or break taken). The test itself is right about this; only the sentence is not.
+
+### Facts
+1. **Scope.** Three files: ci.yml, CHANGELOG.md, tests/overtaken-second-half.spec.js. From 6b629aa4 to 7559387 no app file, no `www/` file and not the known-failures list changed; no release hash pin changed in this commit. Mirror check: `www/` is byte-identical (125 files). `playwright --list` on the wider selection: 2075 tests, so WIDER_COUNT is right; 169 in this file, 16 of them new.
+2. **The cause is right.** The old spec, the red test, 16 repeats with a print of every check-in: 2 red, 14 green. In both red runs, and in no green one, the app had made its own check-in at 55. Offered 17-55 with it, 17-19 without. The server had only Work 0-17 each time.
+3. **It is not a hidden app fault.** The break pressed at 20 was refused, with a message, because a check-in was waiting. So Work ran on, on that screen, until the phone heard of the PC's Stop at 17. Offline the due check-in only sounds and is made as soon as the connection is back (DECISIONS #84, point 1). `accountingPingFits` allows it at the next one-second tick, unless the PC's Stop arrives first. `accountingPingTime` then offers the time from the last press to that check-in, less all confirmed time and all other offers (#85, point 11).
+   - Nothing invented: the session did show as running here until 55, and nothing is logged without a press.
+   - Nothing doubled: the two check-ins give one offer, 17-55, not 17-19 and 17-55.
+   - Nothing logged is lost in either order.
+4. **The tests still catch faults.** One fault at a time in index.html, 16 cases each, undone afterwards:
+
+   | Planted fault | Red |
+   |---|---|
+   | Double offer: a check-in ignores minutes already offered | 8 of 16 |
+   | Lost time: only the oldest check-in is offered | 4 of 16, **all four in the new cases** |
+   | Wrong end: until now, not until the check-in | 6 of 16, 5 of them in the old cases |
+   | Wrong end: the check-in is stamped when it was due (30) | 10 of 16 |
+
+   The commit conceals nothing: the outcome it takes out of the old cases is now demanded in the new ones, and the lost-time fault above is noticed only there. `waited` is also stricter for a refused press (exact, was "at least").
+5. **The new cases do force the check-in.** With the app never making one by itself, 8 of the 16 new cases are red, each because the expected check-in (minute 55, connection up, Work on the screen) did not come: answered "Work" (2), switch (2), nothing but the check-in (2), Away and break refused (1 each). The other 8 demand that none comes, for 2.5 seconds of a one-second clock.
+
+### Notes
+- **What a person can notice (known, not new):** whether 19-55 is offered depends on what reaches the phone first, the check-in or the PC's Stop. Without the check-in only 17-19 is offered, and the app says nothing about the rest. #85 point 11 implies this ("known only through the check-in"), but no numbered limit says it. Worth one sentence there.
+- The new cases hold back requests and the screen refresh so that the order is fixed. They prove the result of that order, not how often it happens.
+- "With a check-in by the app itself at the reconnection" is tested offline only, not for a network that never answers.
+- The spec file now ends in a blank line without a newline. Cosmetic.
+
+### Tests
+The 65 forced check-in cases on 7559387: 65 passed, 0 failed. At most 2 workers, emulator and made-up data only.
+
+### Not verified
+The rest of the wider suite, npm test and the accounting suites were not run here; no app file changed. Hosted run 52171005950 was still going when this was written and is not part of this verdict: the release still needs it green. No real phone, real account or live database.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261227-task128-testfix-review/ (list.txt, run1.log, old-repeat.log, mut-*.log, harness/). Nothing was merged to main or deployed.
