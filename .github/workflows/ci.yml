@@ -164,7 +164,7 @@ env:
   # TASK-127 with TASK-120 (a638005) and the privacy release: 1792 + 46 = 1838 (tests/offline-checkin.spec.js; playwright --list).
   # TASK-128: 1838 -> 1895 (47 cases in the new tests/overtaken-start.spec.js, 10 more in tests/full-storage-overtaken.spec.js; playwright --list).
   # TASK-128 round 2: 1895 -> 1988 (86 cases in the new tests/overtaken-second-half.spec.js, 7 more in tests/overtaken-start.spec.js; playwright --list).
-  # TASK-128 round 3: 1988 -> 2009 (17 more in tests/overtaken-second-half.spec.js, 4 in tests/overtaken-start.spec.js; playwright --list).
+  # TASK-128 round 3: 1988 -> 2009 (17 more in tests/overtaken-second-half.spec.js, 4 in tests/overtaken-start.spec.js) -> 2059 (50 more forced check-in cases in tests/overtaken-second-half.spec.js; playwright --list).
   WIDER_COUNT: 2059
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.

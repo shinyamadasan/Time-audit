@@ -6297,7 +6297,7 @@ test steps:
   - [ ] Two people on the emulator with real rules: OFF, ON, OFF, reload, offline, old and new versions; npm test; partner-view, partner-sharing-text and household specs; pins; hosted CI 16/16
 
 ### TASK-120 - A full device never loses a press, and a new device loads a large history
-status: review
+status: approved
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-120 (bug found in TASK-115's measurement, reproduced 2026-12-24 on e5b8378 and on main b9aba54; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (north star 3: never lose logged time)
@@ -6380,7 +6380,7 @@ constraints: vanilla JS, no build step, no library. Only app files are stored, n
   Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
 
 ### TASK-127 - Without a network, a check-in or the "Timer was running" question never blocks Start and Stop
-status: review
+status: approved
 owner: allocated at dispatch; independent review by the other Claude account
 source: bug found by TASK-121's builder and confirmed on live 6ae42cb by its reviewer, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (the moment of a Stop is lost and too much time is logged)
@@ -6399,7 +6399,7 @@ acceptance:
 constraints: Hard Rules 4, 6, 7, 8, 9. Do not merely loosen ordinaryCaptureAllowed (tried: the device stays unconfirmed). Gate `approved`, held for the owner.
 
 ### TASK-128 - Time started after another device ended the session or the Focus is never lost
-status: review
+status: approved
 owner: allocated at dispatch; independent review by the other Claude account
 source: faults found in TASK-120's rounds 4 and 5, the same on live 6ae42cb, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (Hard Rule 9: logged time is lost)
