@@ -5470,3 +5470,54 @@ A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, 
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261226-task128-recheck/ (logs, shots/, harness/, git-rehearsal.txt).
 Gate when fixed: `approved`, held for the owner (timer state and accounting). The next check can be short: R2-1 in its four cases, the break cases of the way back, pins. Nothing was merged, pushed or deployed; the app code was not changed.
+
+## TASK-128 round 3, and TASK-120 + 127 + 128 as one release with its way back: final verdict — APPROVED (2026-12-27, head 6b629aa, diff 381b01e..6b629aa, live next e83c715)
+
+**TASK-128: APPROVED. No must-fix.**
+**Combined release TASK-120 + 127 + 128, with the way back way-back-task-128 at 08abd2d7: APPROVED. No must-fix.**
+Gate: `approved`, held for the owner (timer state and accounting). Nothing was merged, pushed or deployed; the app code was not changed.
+
+R2-1 is closed: a break that runs out on a device nobody touches starts nothing any more. No run lost, doubled or logged time without a press.
+
+### Must fix
+None.
+
+### Should fix (none blocks the release)
+- **R3-1. "Never runs on" is not true for the "Work" that the app begins by itself when a phone opens it, if the presses before it did go through.** timer-command.js:326-333 asks `startStands` only when the change before it was not applied.
+  - Case (ran, offline): Work from 0; Stop 20, Start "Next" 22, Stop 30, all by hand; the app begins "Work" itself at 35. The PC had stopped the first Work at 17. Back at 55: "Next" 22-30 is logged, and **Work runs since 35** without a press. Same after a break that was ended by hand (offline, closed, full, silent).
+  - Not a must-fix: it is what the app does on every opening. With nothing on the PC, live also has Work running since 35. Opening the app is the last thing the person did on any device.
+    The harm of R2-1 is not there: if the PC worked and stopped after that (38-40), nothing runs and the time is only offered.
+  - e83c715 has no running session in this case, but it neither shows nor offers 35-55. 45ae951 runs it too.
+  - Wanted: say it on the release page and in DECISIONS #85 (both say "never"), or ask `byItself` there too. That is the owner's choice.
+- **R3-2. A useless line "Resume · Next · time not known", with only "Archive".** It appears when the answer "No, it was accidental" is kept behind a session that is kept too (seeds 7188 and 7217, and a direct case). The minutes offered beside it are right. Same kind as R2-5.
+- **R3-3. Release page: git does not refuse `-m 1` the second time** (git 2.51). Both commands give the exact files, so the steps on the page work. The mistake came from my own review (R2-6).
+- **R3-4. Tests.** "The person puts it away" clicks Archive until the list is empty, so it does not notice when `archivePingsWith` does nothing. Three more planted faults were not noticed, see point 7.
+- R3-5. ci.yml:167 explains 2009, the number is 2059. The number is right (the hosted run checks it).
+
+### What was checked
+1. **R2-1: closed.** The four cases of the last review: nothing runs; Work 16-55 or 40-55 is offered, or nothing when there is nothing to offer.
+   Own cases: 11 stories, each offline, closed and reopened, full, and silent, plus 4 with "Timer was running" (48). An automatic end was never taken for a press: not with a check-in, a switch or a late "End break" after it, nor with up to four more changes waiting. A press was never taken for automatic: "End break" pressed one minute late, before the clock saw it, goes on. A Start by hand behind an automatic end goes on, and the time before it is offered.
+   12 of the 48 were first red. In 8 my expectation was wrong: a check-in or a switch is not taken while an end waits, so the work is offered as one piece. The other 4 are R3-1.
+2. **Waiting check-ins: cause and fix are right.** The reported test: 60 of 60 under load (14 of 56 were red before). Time known only through a check-in is offered once, under its name (17-31 in my case); 27ab5f1 and 45ae951 offer it without a name.
+   With nothing on the PC, five orders of check-ins, answer and Stop: nothing stays stuck, all time arrives.
+3. **The seven red cases: it was the tests.** Four counted exactly three check-ins, and the app had made one itself. In the three with a Stop, a forced check-in with a new key restarted the wait, so the Stop was refused; the test read the message too early.
+   *In real life:* no. During the wait the app tries again every second, always with the same key, so there is one check-in and the wait is not restarted. A Stop right after a real check-in, and right after "No" with a check-in overdue, is taken after 3 to 8 seconds.
+   *What a person can see:* if the PC has already stopped the session and requests get no answer, a Stop pressed right after a check-in is refused after 5 seconds ("Changing time waits for your retained accounting operation") and the session stays on the screen. Later 17-31 is offered once. Not logged twice. 27ab5f1 and 45ae951 do the same. The same case on live could not be compared (my script does not fit that build).
+   Changing the interval by force in that moment does block the device, here and on live; the app has no way to do that while a session runs.
+   *plan-linkage-up-next:194* is on the known-failures list (line 159) and did not make that run red. All seven blocking failures are the silent cases; those and the one beside them pass here (8 of 8).
+4. **Random histories: 120 fresh seeds (7100-7219)** with my own oracle; in 54 the person leaves at a known minute. 85 check-ins were forced in 42 histories, and in 24 some were kept for review. **0 lost, 0 doubled, 0 invented, no minute offered twice.**
+   Three were reported: 7133 is my script (a Focus round that begins by itself may be offered); 7188 and 7217 are the line in R3-2, the time is right.
+   *The builder's three seeds:* the explanation holds. 3026 and 3087 fail with a check-in forced in Focus and pass without it; I checked separately that the app makes none in Focus. 3041 passes when repeated.
+   My check-in "right after the change was put aside" rarely hit its moment; that order rests on the builder's forced tests.
+5. **R2-2 to R2-6.** R2-2, R2-3 and R2-5 closed. R2-4 closed (the tests are there). R2-6 is on the page, see R3-3. The new sentences are plain, and true except for R3-1 and R3-3.
+6. **Way back: approved.** 14 cases, unsent and kept, there and forward again, with three new ones for a break that ran out by itself: nothing blocks, new time is taken, nothing doubles. The two limits for breaks are exactly as the page says. Git: exact files at every step, with e83c715 and with 6ae42cb live first, twice back and forward. Hosted 51941082054 on 08abd2d7 is green.
+7. **Mechanics.** `www/` equal. Web pins worked out again and equal (6c47033a, way back 30e7efd0). Every changed script and style file has the token 20261226-overtaken-start, which is in no live version. Rules, Functions, service worker and known-failures list unchanged. Hard Rules: the merge, gap, view-date and heartbeat code is not in this diff; the device guard of the check-in stands; no build step.
+   Planted faults: unit 5 of 6 noticed, browser 5 of 9. Not noticed: the one-minute rule for automatic ends, `archivePingsWith` (R3-4), settling an empty check-in, the name from the check-in alone, and leaving out minutes of a change that still waits.
+
+### Tests
+npm test: 3,274 tests, 3,273 passed, 0 failed, 1 skipped. Hosted 51989452971 on 6b629aa: 16 of 16, first attempt, commit checked. The PC was fully loaded during the browser runs.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, SMOKETEST.md by hand, the pin of the Android bundle (the hosted run builds it). The full suites of TASK-120 and 127 were not run again here; they are in the hosted run.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261227-task128-recheck2/ (logs, harness/, git-rehearsal.txt, mechanics.txt).
