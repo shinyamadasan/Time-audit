@@ -4,7 +4,7 @@
 // Two devices, made-up data, the real database SDK and rules in the emulator.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { checkNow, serverSince, settle, T0, waiting } from './full-storage-support.js';
+import { checkNow, MIN, serverSince, settle, T0, waiting } from './full-storage-support.js';
 import { act, back, closedUntil, cut, device, keepOn, lab, none, offered, openLab, peer, phone, reload, review, running, sent, start, stop, stopHere, takesNew, timer, to } from './overtaken-support.js';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
@@ -301,6 +301,24 @@ const checkInAfterTheHold = page => page.evaluate(() => {
     setTimeout(() => { const fits = accountingPingFits; window.accountingPingFits = () => true; window.__pinged = [running, awayActive || breakActive]; try { doPing(); } finally { window.accountingPingFits = fits; hydrateAccounting = refresh; } hydrateAccounting(); }, 0);
   };
 });
+/** The app's own clock makes no check-in in these cases, only the test does. Else one that is due may or may not come in the moment of the reconnection. */
+const noOwnCheckIn = page => page.evaluate(() => { window.__fits = accountingPingFits; window.accountingPingFits = () => false; });
+/** The other way round: the check-in that is due is made by the app's own clock, once, when the connection is back and nothing that waits here was
+ *  answered yet. (The order after that is "made right after the change was put aside".) `comes`: whether the app makes one at all. */
+async function backWithOwnCheckIn(d, comes) {
+  const { page } = d;
+  d.who.offline = false; d.who.silent = true; // the connection stands, and no request is answered until the check-in was made
+  await page.evaluate(() => {
+    const stage = stageAccountingObservation; window.__own = []; window.__refresh = hydrateAccounting; hydrateAccounting = () => Promise.resolve(false); // the screen does not follow yet
+    window.stageAccountingObservation = (name, ...rest) => { if (name === 'ping') { window.__own.push([Date.now(), accountingOnline(), currentTask]); window.accountingPingFits = () => false; } return stage(name, ...rest); };
+    window.accountingPingFits = window.__fits; firebase.database().goOnline();
+  });
+  await expect.poll(() => page.evaluate(() => accountingOnline()), { timeout: 10_000 }).toBe(true);
+  if (comes) await expect.poll(() => page.evaluate(() => window.__own), { timeout: 10_000 }).toEqual([[T0 + 55 * MIN, true, 'Work']]);
+  else { await page.waitForTimeout(2_500); expect(await page.evaluate(() => window.__own)).toEqual([]); } // its clock ticks every second
+  await page.evaluate(() => { window.accountingPingFits = () => false; hydrateAccounting = window.__refresh; });
+  await back(d, { reloads: false });
+}
 // With a check-in waiting the app takes no such press and says so; the session just runs on here (as before TASK-128).
 const REFUSED = /waits for your retained accounting operation/;
 const PING = { // what the phone did, what the PC did, what is offered; [what is running then]
@@ -313,19 +331,23 @@ const PING = { // what the phone did, what the PC did, what is offered; [what is
   'a Stop and the next session, while the PC worked on': [[[20, stopHere], [25, next]], [[17, () => { switchToTask('PC work'); }], [30, stopHere]], [['Next', 30, 55]]],
   'nothing but the check-in': [[], [[17, stopHere]], []],
 };
-const ORDERS = { 'before the press': [19], 'after it': [21], 'when the phone is back': [55], 'before, after and when the phone is back': [19, 21, 55], 'made right after the change was put aside': [] };
+const ORDERS = { 'before the press': [19], 'after it': [21], 'when the phone is back': [55], 'before, after and when the phone is back': [19, 21, 55], 'made right after the change was put aside': [],
+  'before the press, and the next one made by the app itself when it is back': [19], 'after it, and the next one made by the app itself when it is back': [21] };
 for (const how of ['offline', 'silent']) for (const [what, [off, pc, gaps, on = null]] of Object.entries(PING)) for (const [order, ats] of Object.entries(ORDERS)) {
   if (how === 'silent' && !order.startsWith('before,') || !off.length && !ats.length) continue;
   test(`${how}: ${what}, with the app's own check-in waiting ${order}: no minute is offered twice`, async ({ context, browser }) => {
     test.setTimeout(120_000);
     const d = await device(context, `pi_${how}_${Object.keys(PING).indexOf(what)}_${Object.keys(ORDERS).indexOf(order)}`), { page } = d;
-    await act(page, work); await sent(page); await to(page, 10); await cut(d, how); let refused = false, last = 0;
+    await act(page, work); await sent(page); await to(page, 10); await noOwnCheckIn(page); await cut(d, how); let refused = false, last = 0; const own = order.includes('by the app itself');
     for (const [minute, press] of [...off, ...ats.map(at => [at, null])].sort((a, b) => a[0] - b[0])) {
       await to(page, minute); if (press) { await act(page, press); if (press === stopHere) await expect.poll(() => running(page), { timeout: 10_000 }).toBe(false); /* it waits 3 s for the answer to a check-in */ refused ||= REFUSED.test(await page.evaluate(() => document.getElementById('toast')?.innerText || '')); } else { const had = await pings(page); await checkIn(page); if (await pings(page) > had) last = minute; }
     }
     // Behind a Stop, an Away or a break nothing runs that could come due: then the app makes no check-in.
-    const waited = await pings(page); if (ats.includes(19) || !off.length || /check-in|switch/.test(what) && ats.length) expect(waited).toBeGreaterThan(0); if (refused) expect(waited).toBeGreaterThanOrEqual(ats.length); // silent: the app thinks it is on line and may make one more itself
-    await peer(browser, d, pc); await to(page, 55); if (!ats.length) await checkInAfterTheHold(page); await back(d, { reloads: false }); await sent(page);
+    const waited = await pings(page); if (ats.includes(19) || !off.length || /check-in|switch/.test(what) && ats.length) expect(waited).toBeGreaterThan(0); if (refused) expect(waited).toBe(ats.length);
+    await peer(browser, d, pc); await to(page, 55); if (!ats.length) await checkInAfterTheHold(page);
+    // The screen shows Work running until it hears of the other Stop, unless the person ended it here; so the time until then is known, and offered.
+    if (own) { const comes = refused || !off.length || /check-in|switch/.test(what); await backWithOwnCheckIn(d, comes); if (comes) last = 55; } else await back(d, { reloads: false });
+    await sent(page);
     if (!ats.length && /check-in|switch/.test(what)) expect(await page.evaluate(() => window.__pinged)).toEqual([true, false]);
     const want = refused || !off.length ? [['Work', 17, last]] : gaps;
     await once(d); expect((await offered(page)).sort((a, b) => a[1] - b[1])).toEqual(want); expect(await timer(d)).toEqual(on);
@@ -336,7 +358,7 @@ for (const how of ['offline', 'silent']) for (const [what, [off, pc, gaps, on = 
 }
 for (const what of ['a check-in answered "Work"', 'nothing but the check-in']) test(`offline: ${what}, and the person puts it away: the app's own check-in does not offer that time again`, async ({ context, browser }) => {
   test.setTimeout(120_000);
-  const d = await device(context, `pa_${what.length}`), { page } = d; await act(page, work); await sent(page); await to(page, 10); await cut(d, 'offline');
+  const d = await device(context, `pa_${what.length}`), { page } = d; await act(page, work); await sent(page); await to(page, 10); await noOwnCheckIn(page); await cut(d, 'offline');
   for (const [minute, press] of PING[what][0]) { await to(page, minute); await act(page, press); } await to(page, 40); await checkIn(page); expect(await pings(page)).toBe(1);
   await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page); expect((await offered(page)).length).toBeGreaterThan(0);
   for (let i = 0; i < 4 && await review(page).isVisible(); i++) { await review(page).getByRole('button', { name: 'Archive' }).first().click(); await review(page).getByRole('button', { name: 'Confirm archive' }).click(); await settle(page); }
@@ -360,3 +382,4 @@ test('what a kept check-in can tell: from the last press here before it; nothing
   expect(told).toEqual({ alone: ['Work', 0, 60], afterASave: ['Work', 20, 60], behindALog: ['Work', 0, 60], behindAStop: null, heldStop: null, behindAnAway: null, behindTheNext: ['Next', 45, 60], stopLater: ['Work', 0, 30],
     otherDevice: ['Work', 0, 60], clock: ['Work', 0, 60], keptServer: ['Work', 0, 60], newSession: ['Work', 50, 60] });
 });
+
