@@ -2511,7 +2511,7 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
 
 **Going back.** This release goes live after the time release (TASK-120, 127 and 128), as its own release. Never to a version older than the time release: those cannot read the presses that wait (#79 limit 15, #84, #85).
 1. The off switch (`false` in `sw.js` and `www/sw.js`) is enough for anything wrong with the opening itself.
-2. All of this release: merge the branch `way-back-offline-opening`. Its app files are those of the time release (45ae951), and only `sw.js` differs: it is this one, switched off, so the stored files are deleted too. The plain `sw.js` of the time release would leave them on the device.
+2. All of this release: merge the branch `way-back-offline-opening`. Its app files are those of the time release (6b629aa), and only `sw.js` differs: it is this one, switched off, so the stored files are deleted too. The plain `sw.js` of the time release would leave them on the device.
    The branch has this release as its parent, so one ordinary merge gives exactly its files. A device without a network still opens this release from its own files until it is online once, also a day later; what it takes meanwhile is sent.
 3. The time release has to go back as well: step 2 first, then the steps for `way-back-task-128` (#85). A device that skipped step 2 loses nothing; only the stored files stay on it, unused.
 Until December 26 the way-back branch was the older `way-back-task-127` with the switched-off `sw.js`. That was right while everything was one release. Now it would take the time release away too.

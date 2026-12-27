@@ -8763,3 +8763,10 @@ conflicts: index.html, root and www/ (7 blocks each: 6 only tokens, 1 with the f
 release token: 20261226-offline-overtaken. 20261226-offline-opening and 20261226-overtaken-start are retired; the time release 45ae951 is in SHIPPED.
 the way back changed: `way-back-offline-opening` is now the time release with this sw.js switched off. Before it was way-back-task-127 with it, which would have taken the time release back too (DECISIONS #83).
 → held for the owner (gate `approved`). Nothing merged to main or deployed.
+
+## TASK-121 · 2026-12-27 · Release candidate on the time release's new head (built by Claude)
+merged: 6b629aa (TASK-128 round 3) into a6c9970, as 4275c78. App code: 6b629aa plus exactly TASK-121's lines, as before.
+conflicts: ci.yml (count and pins, counted and computed again), CHANGELOG and REVIEW (both sides kept). index.html merged without a conflict; its token was set by hand.
+release token: 20261227-offline-overtaken; 20261226-offline-overtaken is retired. 6b629aa takes the place of 45ae951 in SHIPPED.
+`way-back-offline-opening` is renewed: 6b629aa with this sw.js switched off.
+→ held for the owner (gate `approved`). Nothing merged to main or deployed.
