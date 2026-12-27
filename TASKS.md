@@ -6457,6 +6457,26 @@ acceptance:
 
 constraints: do not merge 39d4263f without the fix. New version token, pins, count. Gate `approved`, held for the owner. Independent review.
 
+### TASK-131 - A press on "Save plan" or "Save review" is never missed because the page moved
+status: todo
+owner: claude
+source: found 2026-12-27 by the independent review of TASK-121 (REVIEW.md on review/task-121, e2b9ed96, should-fix 3); live main 6ae42cb2 has it too
+priority: P2
+depends-on: same release as TASK-130 (same form in index.html)
+files: index.html and www/index.html (weekly review and plan form; CODEMAP: weekly review), tests/week-names.spec.js
+
+context:
+  With no saved week yet and the page scrolled to its end: type a plan, type in a review box, press "Save plan" straight away. Leaving the box makes the page shorter, the button moves 43 px away under the press, and no click arrives. Nothing is saved, no message shows, and a reload loses the text. It happened every time, on live and on the release. An older "Saved" label can still be on screen then.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261227-task121-integration-review/ (week-names-person.spec.js and its logs).
+
+acceptance:
+  - [ ] the repro above saves the plan, on phone and PC widths and with 200% text; the same for "Save review"
+  - [ ] a press while the page still scrolls smoothly is not missed without the person seeing it
+  - [ ] an older "Saved" label never stands beside text that is not saved
+  - [ ] a text newer on the server is still held with the message (DECISIONS #78)
+
+constraints: smallest change; no redesign. Gate `approved`, held for the owner. Independent review.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
