@@ -6437,6 +6437,26 @@ acceptance:
   - [ ] npm test, pins, CI 16/16.
 constraints: fix on the app side. If a function change is needed, stop and report: a Functions deploy needs its own owner approval. Gate `approved`, held for the owner.
 
+### TASK-130 - A weekly text saved after a device with a fast clock is never replaced by the older text
+status: todo
+owner: claude
+source: found 2026-12-27 by the TASK-121 builder while tracing hosted run 52156711220 (storage durability scope); live main 6ae42cb2 has it too
+priority: P2
+depends-on: the offline opening release (TASK-121) live or its head final; same functions in index.html as nothing else in the queue
+files: index.html and www/index.html (saveWeeklyReview, saveWeeklyPlan; CODEMAP: weekly review), tests/week-names.spec.js
+
+context:
+  Device B's clock is ahead and it saves a weekly text. Device A then empties or changes it; A's save carries A's own, earlier time. B ignores it and writes its old text back with its next save of that week. The review and the plan are both affected.
+  Failing test, 4 cases, app unchanged: branch task-113-save-behind-fast-clock 39d4263f. Trial of the smallest fix: D:/ChronaSenseQualificationEvidence/20261227-week-names/trial-fix.diff (a save time later than the record it replaces, as settings do); 66 of 66 with it.
+
+acceptance:
+  - [ ] the 4 cases of 39d4263f pass; the whole week-names spec passes
+  - [ ] a clock far ahead (a day, a year) does not make later saves on any device fail or be ignored; the server rules accept the time
+  - [ ] a text newer on the server than the one on the screen is still held with the message (DECISIONS #78)
+  - [ ] a device on the older version still takes the new text
+
+constraints: do not merge 39d4263f without the fix. New version token, pins, count. Gate `approved`, held for the owner. Independent review.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
