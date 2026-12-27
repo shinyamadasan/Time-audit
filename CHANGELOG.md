@@ -8719,3 +8719,5 @@ what: the files of e6e898c (TASK-120, 127, 128), with `sw.js` of the offline ope
 the release is a parent of this branch, so going back is one ordinary merge. Steps: docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md.
 files: sw.js, www/sw.js, tests/offline-opening-way-back.spec.js, tests/offline-lab.mjs (from the release), personal-day-boundary-web-runtime.test.js (tokens), ci.yml (count, pins), docs.
 → held for the owner. Nothing merged or deployed.
+
+2026-12-27, test only (tests/week-names.spec.js): "an emptied plan field still had its old text on the server" (hosted run 52156711220) was a click that missed. The page was still scrolling smoothly after the field was filled: pressed on Save plan, released beside it, so nothing was saved and no message came. The page of this spec now scrolls at once and each press on Save plan is checked. 7 new cases (69): the forced miss, and six orders in which the old text could have come back.
