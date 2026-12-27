@@ -8702,6 +8702,17 @@ changed tests: overtaken-start.spec.js, "the way back, opened offline, with the 
   accounting-stale-command.spec.js, helper `heldStop` with `pingFirst`: the page hears of the other device's Stop only after its own check-in, which is the order the case is about (MF6). What it checks is unchanged.
   timer-command.test.js: a Focus that landed must be `applied`, not only "not superseded" (128-5).
 
+## TASK-128 round 3 · 2026-12-26 · What began by itself never goes on by itself (built by Claude, after the review at 381b01ee)
+must-fix R2-1. timer-command.js: `byItself`, asked in `startStands` only. A break that ran out on a device nobody touched no longer starts "Work" again after the person stopped on another device; the time is offered. After a press on "End break" the work goes on, as before.
+  The same condition also covers a second automatic start, found here: on a phone the app begins "Work" 5 seconds after it is opened. index.html: `_startTimer` and `captureOrdinaryTimer` pass that on; the command gets an `eventKey` "auto-start:..." (an existing field). Behind an overtaken press it went on by itself since round 1.
+  The list says: "Work · ... began by itself on this device, not by a press, and is not running now", and "Log it only if you did work then" when the app was open all the time.
+found with the random histories: a check-in that was kept for review was offered without a name and would have been logged as "Work block"; it now has the name of the work (also so in TASK-127).
+a waiting check-in ("ping") was a line or an offer of its own beside the change that had its minutes (found by TASK-121's builder; the double offer is as old as #49). index.html: `accountingPingTime`, `accountingGapWithout`, `archivePingsWith`, `accountingReviewItems`, `classifyAccountingCommand`. What only a check-in knows is still offered, once, under the name of the work (DECISIONS #85, point 11).
+R2-3: "Timer was running" steps aside while another change must be settled first, and comes back after it. R2-5: the end of a Focus pause that was not needed says that no work time is missing. R2-2, R2-6: owner page.
+new tests: 17 more in tests/overtaken-second-half.spec.js (103): every automatic step with nobody there, a later press after it, and R2-3, R2-4, R2-5; 4 in tests/overtaken-start.spec.js (back to the way-back build and forward again with what began by itself); 1 more in timer-command.test.js.
+50 tests more for the waiting check-in in tests/overtaken-second-half.spec.js (153): every place in the order, one and several, over every kind of kept session.
+changed tests: the four cases "over by itself" expected that the work goes on (the review of round 1 asked for that); now they expect that nothing runs and the time is offered. The same in one unit test. tests/accounting-stale-command.spec.js, "MF6 ... with a ping held ahead of the Stop", described the double offer; now only the Stop offers that time, and it is still logged once.
+
 ## TASK-121 · 2026-12-25 · The app opens without a network, also long after the last visit (built by Claude)
 base: 6ae42cb (live). Reasons: DECISIONS.md #83.
   - `sw.js` 1.2.0: network first; if the page does not come (error, 5xx, or no answer in 4 s) the last complete set of app files opens. One cache per version, complete only with its info record. Off switch:

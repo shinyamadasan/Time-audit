@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261226-offline-overtaken">
+<meta name="pdb-release" content="20261227-offline-overtaken">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=20261226-offline-overtaken">
+<link rel="stylesheet" href="style.css?v=20261227-offline-overtaken">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261226-offline-overtaken">
-<link rel="stylesheet" href="partner-view.css?v=20261226-offline-overtaken">
+<link rel="stylesheet" href="capability-career.css?v=20261227-offline-overtaken">
+<link rel="stylesheet" href="partner-view.css?v=20261227-offline-overtaken">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261226-offline-overtaken">
+<link rel="stylesheet" href="planning-continuity.css?v=20261227-offline-overtaken">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261226-offline-overtaken">
-<link rel="stylesheet" href="household-my-day.css?v=20261226-offline-overtaken">
-<link rel="stylesheet" href="tabs.css?v=20261226-offline-overtaken">
+<link rel="stylesheet" href="learning-ui.css?v=20261227-offline-overtaken">
+<link rel="stylesheet" href="household-my-day.css?v=20261227-offline-overtaken">
+<link rel="stylesheet" href="tabs.css?v=20261227-offline-overtaken">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2014,7 +2014,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261226-offline-overtaken
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261227-offline-overtaken
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2033,50 +2033,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261226-offline-overtaken",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261226-offline-overtaken",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261226-offline-overtaken",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261226-offline-overtaken",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261226-offline-overtaken",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261226-offline-overtaken",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261226-offline-overtaken",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261226-offline-overtaken",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261226-offline-overtaken",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261226-offline-overtaken",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261226-offline-overtaken",
-    "./plan-authority.js": "./plan-authority.js?v=20261226-offline-overtaken",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261226-offline-overtaken",
-    "./commitments-model.js": "./commitments-model.js?v=20261226-offline-overtaken",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261226-offline-overtaken",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261226-offline-overtaken",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261226-offline-overtaken",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261226-offline-overtaken",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261226-offline-overtaken",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261226-offline-overtaken",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261226-offline-overtaken",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261226-offline-overtaken",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261226-offline-overtaken",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261226-offline-overtaken",
-    "./learning-sync.js": "./learning-sync.js?v=20261226-offline-overtaken",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261226-offline-overtaken",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261226-offline-overtaken",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261226-offline-overtaken",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261226-offline-overtaken",
-    "./sop-model.js": "./sop-model.js?v=20261226-offline-overtaken",
-    "./sop-repository.js": "./sop-repository.js?v=20261226-offline-overtaken",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261226-offline-overtaken",
-    "./planning-numbers.js": "./planning-numbers.js?v=20261226-offline-overtaken",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261226-offline-overtaken",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261226-offline-overtaken",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261226-offline-overtaken",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261226-offline-overtaken",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261226-offline-overtaken",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261226-offline-overtaken",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261226-offline-overtaken",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261226-offline-overtaken",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261226-offline-overtaken",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261226-offline-overtaken",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261226-offline-overtaken",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261227-offline-overtaken",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261227-offline-overtaken",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261227-offline-overtaken",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261227-offline-overtaken",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261227-offline-overtaken",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261227-offline-overtaken",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261227-offline-overtaken",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261227-offline-overtaken",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261227-offline-overtaken",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261227-offline-overtaken",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261227-offline-overtaken",
+    "./plan-authority.js": "./plan-authority.js?v=20261227-offline-overtaken",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261227-offline-overtaken",
+    "./commitments-model.js": "./commitments-model.js?v=20261227-offline-overtaken",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261227-offline-overtaken",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261227-offline-overtaken",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261227-offline-overtaken",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261227-offline-overtaken",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261227-offline-overtaken",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261227-offline-overtaken",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261227-offline-overtaken",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261227-offline-overtaken",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261227-offline-overtaken",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261227-offline-overtaken",
+    "./learning-sync.js": "./learning-sync.js?v=20261227-offline-overtaken",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261227-offline-overtaken",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261227-offline-overtaken",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261227-offline-overtaken",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261227-offline-overtaken",
+    "./sop-model.js": "./sop-model.js?v=20261227-offline-overtaken",
+    "./sop-repository.js": "./sop-repository.js?v=20261227-offline-overtaken",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261227-offline-overtaken",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261227-offline-overtaken",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261227-offline-overtaken",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261227-offline-overtaken",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261227-offline-overtaken",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261227-offline-overtaken",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261227-offline-overtaken",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261227-offline-overtaken",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261227-offline-overtaken",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261227-offline-overtaken",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261227-offline-overtaken",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261227-offline-overtaken",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261227-offline-overtaken",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2085,47 +2085,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261226-offline-overtaken"></script>
+<script src="storage.js?v=20261227-offline-overtaken"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261226-offline-overtaken"></script>
-<script src="timer-command.js?v=20261226-offline-overtaken"></script>
-<script src="accounting-capability.js?v=20261226-offline-overtaken"></script>
+<script src="accounting-command.js?v=20261227-offline-overtaken"></script>
+<script src="timer-command.js?v=20261227-offline-overtaken"></script>
+<script src="accounting-capability.js?v=20261227-offline-overtaken"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20261226-offline-overtaken"></script>
-<script src="focus-wallet.js?v=20261226-offline-overtaken"></script>
+<script src="insights.js?v=20261227-offline-overtaken"></script>
+<script src="focus-wallet.js?v=20261227-offline-overtaken"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="sop-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261226-offline-overtaken"></script>
+<script type="module" src="daily-routines-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="sop-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261227-offline-overtaken"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="learning-sync.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="capability-career-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="life-feed-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261226-offline-overtaken"></script>
+<script type="module" src="learning-plan-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="learning-sync.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="capability-career-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="life-feed-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261227-offline-overtaken"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261226-offline-overtaken"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261227-offline-overtaken"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="partner-view-model.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261226-offline-overtaken"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="partner-view-model.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261227-offline-overtaken"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261226-offline-overtaken'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261227-offline-overtaken'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="commitments-sync.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261226-offline-overtaken"></script>
-<script type="module" src="learning-ui.js?v=20261226-offline-overtaken"></script>
+<script type="module" src="operational-plan-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="commitments-sync.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261227-offline-overtaken"></script>
+<script type="module" src="learning-ui.js?v=20261227-offline-overtaken"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -3343,6 +3343,13 @@ function projectSettledAccounting(raw, operation, committed, pending) {
 }
 // The coordinator's `classify`: TimerCommand's pure classifier with this page's clock tolerance.
 function classifyAccountingCommand(operation, raw, ctx) {
+  // TASK-128: a kept check-in with no minute left that is not confirmed (or behind a Stop: none at all) is settled; it needs no answer.
+  if (operation.hold && operation.hold.reason !== 'clock-behind' && operation.input.name === 'ping' && !operation.proposal) {
+    const { activity, span } = accountingPingTime(operation, accountingRecords(operation.owner)), landed = TimerCommand.landing(operation, raw, TimeAckCore.same);
+    if (landed.proof === 'N1' && !accountingGapsNow(span, accountingCoverFor(accountingCoverageRaw(raw), operation, activity)).length) {
+      return { v: 1, outcome: 'superseded', reason: 'session-ended-elsewhere', proof: 'N1', span, gaps: [], uncovered: null, serverTimer: null };
+    }
+  }
   const began = accountingBegan(operation) && !operation.hold ? accountingBeganSpan(operation, accountingRecords(operation.owner), Date.now(), ctx.observedAt) : null;
   return TimerCommand.classify(operation, raw, { ...ctx, ...(began ? { began } : {}), same: TimeAckCore.same, cover: accountingCoverageRaw(raw) });
 }
@@ -5115,6 +5122,10 @@ function renderOrdinaryProvisional() {
   }
   const paused = view.conflict || _ordinaryProvisionalPaused;
   const active = view.frame.running && !paused;
+  // "Timer was running" takes no answer while another change must be settled first, and it covers the buttons that settle it (review R2-3).
+  const question = _ordinaryProvisionalRecovery, overlay = document.getElementById('recovery-overlay');
+  if (question && view.conflict && overlay.style.display === 'flex') { question.waits = true; overlay.style.display = 'none'; }
+  else if (question?.waits && !view.conflict) { question.waits = false; overlay.style.display = 'flex'; }
   const words = _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
     : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
@@ -5199,7 +5210,7 @@ function ordinaryPressTarget() {
     frame.awayActive, frame.breakActive, !!frame.focus] };
 }
 // TASK-103: `answer` is the long-timer prompt's answer for a Stop past the limit ({ end, start, whole }; end null = save nothing).
-async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null) {
+async function captureOrdinaryTimer(kind, task = null, planItemId = null, recovery = null, answer = null, byItself = false) {
   let pressedAt = null; // TASK-127: set when the wait ended without a reply; the press then keeps its own time
   if (!ordinaryCaptureAllowed()) {
     const now = Date.now();
@@ -5281,6 +5292,7 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
   let capturedId;
   try {
     const result = await coordinator.submit(input, { at, dependsOn: view?.operationId || null,
+      eventKey: byItself ? `auto-start:${source.device}:${at}` : null, // TASK-128: nobody pressed Start (TimerCommand.byItself)
       onCaptured(operation) { capturedId = operation.id;
         if (!TimeAckCore.same(source, accountingIdentity())) return;
         _ordinaryProvisionalPaused = false;
@@ -5762,6 +5774,7 @@ function accountingCommandActivity(operation) {
   const input = operation?.input || {};
   if (input.observation?.facts?.entry?.activity) return input.observation.facts.entry.activity;
   if (input.ordinary?.kind === 'start' || ['takeover-timer', 'focus-start', 'focus-skip-break'].includes(input.name)) return input.after?.currentTask || null;
+  if (input.name === 'ping') return input.observation?.frame?.currentTask || null; // TASK-128: its time is offered under the name of the work, not as "Work block"
   return accountingCommandEntry(operation)?.activity || input.before?.currentTask || input.after?.currentTask || null;
 }
 // The entry a command creates or changes, for display (records first; else the frames' difference).
@@ -5899,6 +5912,32 @@ function accountingBeganBefore(operation, state) {
   }
   return false;
 }
+/** What a check-in that is kept for review can tell: { activity, span }. It logs nothing and began nothing; the session ran here when it came due, since
+ *  the last press (or automatic step) of this device before it. That one may still have waited then, or been put aside a moment before, while the page
+ *  went on showing the session before it. So what the check-in says itself of its session is not enough. `span` is null behind a Stop, an Away or a break;
+ *  not when that end never counted (a clock that was behind, "Keep server version") or the session of the check-in began after it. */
+function accountingPingTime(operation, records) {
+  const { facts, frame } = operation.input.observation, me = operation.device;
+  let from = Math.max(frame?.taskStartTime || 0, facts.session || 0) || operation.at, activity = accountingCommandActivity(operation), last = null;
+  for (const item of records) {
+    const { input, at } = item;
+    if (item.device !== me || at > operation.at || last && at < last.at || item.phase === 'coalesced' || item.resolution === 'keep-server'
+      || ['clock-behind', 'recorded-elsewhere'].includes(item.hold?.reason) || ['ping', 'hydrate-accounting', 'undo'].includes(input.name)) continue;
+    const kind = globalThis.TimerCommand?.kind(item), began = accountingBegan(item);
+    if (input.compacted || began || ['stop', 'resume', 'takeover'].includes(kind) || WAITING_ENDS.has(input.name) || input.name === 'recovery' && input.observation?.facts.intentional) {
+      last = { at, began, over: !began && !input.compacted && !['resume', 'takeover'].includes(kind) };
+    }
+  }
+  if (last && (frame?.taskStartTime || 0) > last.at) last = null;
+  if (last?.over || last?.began?.rest) return { activity, span: null };
+  if (last?.began) { from = Math.max(from, last.began.from); activity = last.began.activity; }
+  return { activity, span: operation.at > from ? [from, operation.at] : null };
+}
+/** The parts of `gap` that nothing in `taken` has. Less than a minute right beside something taken is that same session, noted a moment later. */
+function accountingGapWithout(gap, taken) {
+  return (TimerCommand.gapsIn(gap, { entries: taken.map(([tsStart, ts]) => ({ tsStart, ts: Math.min(ts, Number.MAX_SAFE_INTEGER) })) }) || [])
+    .filter(part => part[1] - part[0] >= 60000 || part[0] === gap[0] && part[1] === gap[1]);
+}
 const accountingBeganSpan = (operation, records, until, observedAt) => accountingBeganTail(operation, records, until, observedAt).span;
 // The same coverage plus confirmed entries of the command's own activity (also passive PC-time evidence): time an entry
 // of that activity already holds is never offered again as "Log this time" (no duplicate of the same work).
@@ -5916,7 +5955,8 @@ function accountingGapsNow(span, cover = accountingLocalCoverage()) {
 // shown now, so a stale action is never offered for time already covered. Any item with loggable time stays until the
 // owner acts (Log this time / Archive / Don't log): no date filter, and it survives reload and history compaction
 // (held commands stay in the queue; superseded records carry a resolution and are never compacted).
-function accountingReviewItems() {
+// `without`: as if that item were not there.
+function accountingReviewItems(without = null) {
   const me = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!me || !coordinator) return [];
   const state = coordinator.snapshot(), dismissed = new Set(accountingDismissed(me.owner)), items = [];
@@ -5934,10 +5974,12 @@ function accountingReviewItems() {
     }
     return false;
   };
+  const pings = [];
   let records = null;
   for (const operation of state.queue) {
     // This browser's own envelope for this account: still shown after a device-id change (never for another account).
-    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner) continue;
+    if (!accountingHeld(operation) || operation.uid !== me.uid || operation.owner !== me.owner || operation.id === without) continue;
+    if (operation.input.name === 'ping') { pings.push(operation); continue; }
     // TASK-128: a session begun here behind a press that another device overtook. Its own time is offered, beside the entry of the change, if any.
     const began = accountingBegan(operation);
     if (began?.same && accountingBeganBefore(operation, state)) continue;
@@ -5947,18 +5989,18 @@ function accountingReviewItems() {
         .concat(operation.input.name === 'automatic-log' ? operation.input.observation.facts.entry : []);
       for (const entry of entries) parts.push(...accountingGapsNow([entry.tsStart, entry.ts], accountingCoverFor(cover, operation, entry.activity)).map(gap => [entry.activity, gap, entry.energy]));
       if (!tail.ended) parts.push(...accountingGapsNow(tail.span, accountingCoverFor(cover, operation, began.activity)).map(gap => [began.activity, gap, began.energy]));
-      items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, ended: tail.ended, lastSeen: !!tail.lastSeen, shut: tail.shut,
+      items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, byItself: TimerCommand.byItself(operation) || operation.input.name === 'focus-end-break', ended: tail.ended, lastSeen: !!tail.lastSeen, shut: tail.shut,
         gaps: parts.map(([, gap]) => gap), names: parts.map(([name]) => name), energies: parts.map(([, , energy]) => energy || null), loggable: parts.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
       continue;
     }
     const span = heldSpan(operation);
     const gaps = inStop(operation, span) ? [] : accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
-      span, gaps, loggable: gaps.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+      span, gaps, loggable: gaps.length > 0, pauseOnly: operation.input.name === 'focus-end-break', why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
   }
   const recent = Date.now() - 7 * 86400000;
   for (const operation of state.history) {
-    if (operation.uid !== me.uid || dismissed.has(operation.id)) continue;
+    if (operation.uid !== me.uid || dismissed.has(operation.id) || operation.id === without) continue;
     if (operation.audit?.kind === 'concurrent-coverage') {
       items.push({ id: operation.id, kind: 'audit', held: false, label: accountingCommandLabel(operation), activity: operation.audit.overlaps[0]?.activity || null,
         overlaps: operation.audit.overlaps, span: [operation.audit.overlaps[0]?.tsStart, operation.audit.overlaps[0]?.ts], gaps: [], loggable: false });
@@ -5990,12 +6032,35 @@ function accountingReviewItems() {
     // Only a timer press observed time; a scheduled block's slot or an observation is a plan, not time to log.
     const observedTime = ['start', 'stop', 'resume', 'takeover'].includes(globalThis.TimerCommand?.kind(operation)) || accountingFocusCommand(operation);
     const gaps = observedTime && !inStop(operation, span) ? accountingGapsNow(span, accountingCoverFor(cover, operation)) : [];
+    if (operation.input.name === 'ping' && classification.reason !== 'held-clock-ping') continue; // it had no time of its own: nothing to tell
     if (!gaps.length && !(operation.at >= recent)) continue; // an informational notice ages out; loggable time never does
     items.push({ id: operation.id, kind: 'notice', held: false, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
       at: operation.at, observedMs: Number.isFinite(evidence.provisionalObservedAt) ? evidence.provisionalObservedAt - operation.at : null,
       reason: classification.reason, span, gaps, loggable: gaps.length > 0, serverTimer: classification.serverTimer || null });
   }
+  if (!pings.length) return items;
+  // TASK-128: a check-in is a line of its own only for minutes that no other change of this device has: none that is listed, and none that still waits.
+  records = accountingRecords(me.owner);
+  const taken = items.flatMap(item => item.gaps);
+  for (const item of records) if (!accountingHeld(item) && !['local-applied', 'fenced-reconciled', 'coalesced'].includes(item.phase)) {
+    const began = accountingBegan(item), entry = item.input.observation?.facts?.entry;
+    if (began) taken.push([began.from, began.limit || Infinity]);
+    for (const row of [...(item.input.records || []).filter(record => record.store === 'entries').map(record => record.after), entry]) if (row && !row.deleted) taken.push([row.tsStart, row.ts]);
+  }
+  for (const operation of pings.sort((a, b) => b.at - a.at)) {
+    const { activity, span } = accountingPingTime(operation, records);
+    const gaps = accountingGapsNow(span, accountingCoverFor(cover, operation, activity)).flatMap(gap => accountingGapWithout(gap, taken));
+    if (!gaps.length) continue;
+    taken.push(...gaps);
+    items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity, span, gaps, loggable: true, checkIn: true,
+      why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+  }
   return items;
+}
+/** Before the item `id` is put away: the check-ins that are not listed only because it has their minutes go with it, or they would offer them again. */
+async function archivePingsWith(id) {
+  const shown = new Set(accountingReviewItems().map(item => item.id));
+  for (const item of accountingReviewItems(id)) if (item.checkIn && !shown.has(item.id)) await accountingCoordinator()?.resolveHeld(item.id, 'archived-by-user');
 }
 // TASK-073: the block of a scheduled-log command settled by "Keep server version" after its permanent fence, when the
 // server this device last heard holds no record of that occurrence (not even a deleted one): its write never arrived and
@@ -6036,9 +6101,11 @@ function renderAccountingReview() {
     const text = document.createElement('span');
     const name = item.activity ? ` · ${item.activity}` : '';
     const open = item.loggable ? ` Not covered by any session: ${accountingGapsText(item.gaps, item.names)}.` : '';
-    if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} is no longer running: ${item.why}. `
+    if (item.began && !item.ended) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} ${item.byItself ? 'began by itself on this device, not by a press, and is not running now' : 'is no longer running'}: ${item.why}. `
       + (item.lastSeen ? `It was last seen running at ${_accountingReviewClock(item.span[1])}. ` : '')
-      + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
+      + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : item.loggable && item.byItself ? 'Log it only if you did work then. ' : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
+    else if (item.pauseOnly && !item.loggable) text.textContent = 'The end of a Focus pause was not needed: that Focus had already changed on another device. No work time is missing, so you can archive this line.';
+    else if (item.checkIn) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} was still running here at its check-in: ${item.why}. It is not logged yet.${open}`;
     else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
@@ -6058,8 +6125,8 @@ function renderAccountingReview() {
     }
     row.append(text);
     if (item.loggable) row.append(accountingReviewButton('Log this time', 'Confirm log', () => logAccountingKept(item), `log:${item.id}`));
-    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', () => resolveAccountingHeld(item.id, 'archived-by-user'), `archive:${item.id}`));
-    else if (item.loggable) row.append(accountingReviewButton("Don't log", "Confirm don't log", () => dismissAccountingNotice(item.id), `skip:${item.id}`));
+    if (item.held) row.append(accountingReviewButton('Archive', 'Confirm archive', async () => { await archivePingsWith(item.id); return resolveAccountingHeld(item.id, 'archived-by-user'); }, `archive:${item.id}`));
+    else if (item.loggable) row.append(accountingReviewButton("Don't log", "Confirm don't log", async () => { await archivePingsWith(item.id); dismissAccountingNotice(item.id); }, `skip:${item.id}`));
     else row.append(accountingReviewButton('Dismiss', null, () => dismissAccountingNotice(item.id), `dismiss:${item.id}`));
     el.append(row);
   }
@@ -6494,11 +6561,11 @@ function draftStartedTimer(draft, task, planItemId, intervalMin, at) {
   draft.intervalMin = intervalMin;
 }
 
-async function _startTimer(task, planItemId = null) {
+async function _startTimer(task, planItemId = null, byItself = false) {
   if (window._accountingLegacyLoadError) { timeAckBlocks('Starting'); return false; }
   if (ordinaryProvisionalState() || !running && !awayActive && !breakActive) {
     if (!accountingIdentity()) { showToast('Sign in before starting a timer'); return false; }
-    return captureOrdinaryTimer('start', task, planItemId);
+    return captureOrdinaryTimer('start', task, planItemId, null, null, byItself);
   }
   if (timeAckBlocks('Starting')) return false;
   if (!accountingIdentity()) {
@@ -17593,7 +17660,7 @@ if ((isNative || isMobileBrowser) && !running && !sessionStorage.getItem('ta3-se
       if (!running) {
         if (_continueChip) _continueChip.remove();
         const _task = _heroInput?.value.trim() || 'Work';
-        _startTimer(_task);
+        _startTimer(_task, null, true);
       }
     } finally {
       _autoStartCheckingSync = false;
@@ -17841,7 +17908,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261226-offline-overtaken"></script>
+<script src="focus-mode.js?v=20261227-offline-overtaken"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18172,11 +18239,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261226-offline-overtaken"></script>
+<script defer src="daily-command-center.js?v=20261227-offline-overtaken"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261226-offline-overtaken"></script>
+<script defer src="household-my-day-model.js?v=20261227-offline-overtaken"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261226-offline-overtaken"></script>
+<script defer src="household-my-day.js?v=20261227-offline-overtaken"></script>
 </body>
 </html>
