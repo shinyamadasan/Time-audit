@@ -6297,7 +6297,7 @@ test steps:
   - [ ] Two people on the emulator with real rules: OFF, ON, OFF, reload, offline, old and new versions; npm test; partner-view, partner-sharing-text and household specs; pins; hosted CI 16/16
 
 ### TASK-120 - A full device never loses a press, and a new device loads a large history
-status: review
+status: approved
 owner: allocated at dispatch; independent review by the other Claude account
 source: BQ-120 (bug found in TASK-115's measurement, reproduced 2026-12-24 on e5b8378 and on main b9aba54; bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (north star 3: never lose logged time)
@@ -6353,7 +6353,7 @@ source: BQ-121 (bug found in TASK-115's measurement, reproduced 2026-12-24; bug 
 priority: P2
 depends-on: TASK-107, TASK-109; goes live only after the time release TASK-120/127/128 (review M1)
 files: sw.js, index.html (worker messages, font sheet link), www/, tests, records
-release candidate: branch release-offline-opening = 550cad7 + 75bb214 (timer tests) + 2acf798 (review) + the time release 6b629aa (TASK-120, 127, 128 and the privacy release). Live after the time release. Held for the owner. Way back: branch way-back-offline-opening = the time release with this sw.js switched off.
+release candidate: branch release-offline-opening = 550cad7 + 75bb214 (timer tests) + 2acf798 (review) + the time release e6e898c (TASK-120, 127, 128 and the privacy release). Live after the time release. Held for the owner. Way back: branch way-back-offline-opening = the time release with this sw.js switched off.
   The font link of TASK-121 in index.html (`media="print" onload="this.media='all'"`), root and www/, was kept in that merge. offline-opening.test.js fails without it.
 context: report, runs and trial worker: D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md. Line numbers are those of e5b8378.
   sw.js answers only sound files (sw.js:111). Everything else depends on the browser cache, which GitHub Pages limits to 10 minutes. With no network the
@@ -6382,7 +6382,7 @@ constraints: vanilla JS, no build step, no library. Only app files are stored, n
   Rule 8) and the heartbeat are not touched. Correct CLAUDE.md's outdated note about `swCode`. Gate `approved`, held for the owner.
 
 ### TASK-127 - Without a network, a check-in or the "Timer was running" question never blocks Start and Stop
-status: review
+status: approved
 owner: allocated at dispatch; independent review by the other Claude account
 source: bug found by TASK-121's builder and confirmed on live 6ae42cb by its reviewer, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (the moment of a Stop is lost and too much time is logged)
@@ -6401,7 +6401,7 @@ acceptance:
 constraints: Hard Rules 4, 6, 7, 8, 9. Do not merely loosen ordinaryCaptureAllowed (tried: the device stays unconfirmed). Gate `approved`, held for the owner.
 
 ### TASK-128 - Time started after another device ended the session or the Focus is never lost
-status: review
+status: approved
 owner: allocated at dispatch; independent review by the other Claude account
 source: faults found in TASK-120's rounds 4 and 5, the same on live 6ae42cb, 2026-12-25 (bug fixes are allowed in the freeze; held for merge approval)
 priority: P1 (Hard Rule 9: logged time is lost)

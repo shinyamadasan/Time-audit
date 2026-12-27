@@ -2511,7 +2511,7 @@ opened without a network only while the browser's own copy was fresh: GitHub Pag
 
 **Going back.** This release goes live after the time release (TASK-120, 127 and 128), as its own release. Never to a version older than the time release: those cannot read the presses that wait (#79 limit 15, #84, #85).
 1. The off switch (`false` in `sw.js` and `www/sw.js`) is enough for anything wrong with the opening itself.
-2. All of this release: merge the branch `way-back-offline-opening`. Its app files are those of the time release (6b629aa), and only `sw.js` differs: it is this one, switched off, so the stored files are deleted too. The plain `sw.js` of the time release would leave them on the device.
+2. All of this release: merge the branch `way-back-offline-opening`. Its app files are those of the time release (e6e898c), and only `sw.js` differs: it is this one, switched off, so the stored files are deleted too. The plain `sw.js` of the time release would leave them on the device.
    The branch has this release as its parent, so one ordinary merge gives exactly its files. A device without a network still opens this release from its own files until it is online once, also a day later; what it takes meanwhile is sent.
 3. The time release has to go back as well: step 2 first, then the steps for `way-back-task-128` (#85). A device that skipped step 2 loses nothing; only the stored files stay on it, unused.
 Until December 26 the way-back branch was the older `way-back-task-127` with the switched-off `sw.js`. That was right while everything was one release. Now it would take the time release away too.
@@ -2551,7 +2551,7 @@ updating behind it (an old version while online); trusting `navigator.onLine` (i
 
 **What #49 and #50 protect, and still do.** A press is never sent again on a basis that is gone. Confirmed time is never changed or doubled. Nothing is given up without a verified copy. What is not certain is kept and shown. A clock that ran backwards never moves confirmed time.
 
-**The rule in one sentence (owner side, after review R2-1).** After a press that another device overtook, a session goes on only when a person's own press on this device began it; what began by itself never goes on by itself, it is kept with its known start and only its free time is offered.
+**The rule in one sentence (owner side, after review R2-1).** After a press that another device overtook, a session goes on only when a person's own press on this device began it; what began by itself never goes on by itself, it is kept with its known start and only its free time is offered. (The rule is asked only when the change right before was not taken. If a person's own later presses here did go through, the "Work" that a phone begins 5 seconds after opening is an ordinary Start and runs, as before; review R3-1.)
    One condition in one place: `byItself` in `startStands`. By itself means: a break that ran out (`facts.automatic`), and the "Work" that the app begins 5 seconds after it is opened on a phone (its `eventKey` begins with `auto-start:`, an existing field of the record, so the format is the same and an earlier version reads it). A Focus round that follows by itself, a check-in, a timer brought back after reopening and an answer kept for review never went through `startStands` and never go on. A later press here counts for itself: "Next" goes on, a Stop offers the time until then.
 
 **Decision.**

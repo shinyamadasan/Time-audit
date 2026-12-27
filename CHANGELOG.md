@@ -8768,5 +8768,6 @@ the way back changed: `way-back-offline-opening` is now the time release with th
 merged: 6b629aa (TASK-128 round 3) into a6c9970, as 4275c78. App code: 6b629aa plus exactly TASK-121's lines, as before.
 conflicts: ci.yml (count and pins, counted and computed again), CHANGELOG and REVIEW (both sides kept). index.html merged without a conflict; its token was set by hand.
 release token: 20261227-offline-overtaken; 20261226-offline-overtaken is retired. 6b629aa takes the place of 45ae951 in SHIPPED.
-`way-back-offline-opening` is renewed: 6b629aa with this sw.js switched off.
+then merged: e6e898c, the approved final head (only words since 6b629aa; conflicts: ci.yml comment and REVIEW, both sides kept).
+`way-back-offline-opening` is renewed: e6e898c with this sw.js switched off.
 → held for the owner (gate `approved`). Nothing merged to main or deployed.

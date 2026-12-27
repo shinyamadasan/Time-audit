@@ -7399,3 +7399,12 @@ going back, in a real browser with the real workers of both builds (tests/offlin
 not proven: the hosted failure of full-storage-overtaken.spec.js on 06e9be3 (run 51904928142, first attempt) was not reproduced; the test and the code around it changed in TASK-128.
 untested: a real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages itself.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-release-offline-opening/round2/
+
+## TASK-121 · 2026-12-27 · Release candidate on the approved time release (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (round3/CI.txt), because the run is on this commit. The local runs of check-in, long timer, full storage and overtaken, the repeats of overtaken-second-half.spec.js:95 and full-storage-ends.spec.js:109 alone are there too; they were not finished when this was written.
+local, app code 4275c78 (e6e898c changes no app or test file): npm test 117 commands, 3,279 tests, 3,278 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. offline-opening.spec.js with the timer cases 23 of 23.
+  Counts: 912 mandatory, 2,082 wider (playwright --list: 3,019 in all). The known-failures list is unchanged.
+on 45ae951, the head before: overtaken-second-half.spec.js:95 (a check-in answered "Work", offline) failed 14 of 56 under load, with the time release's own files too: an extra line, once the same minutes twice. Fixed in TASK-128 round 3.
+going back, in a real browser (tests/offline-opening-way-back.spec.js on branch way-back-offline-opening): 6 of 6, the same cases as in the report before, against 4275c78.
+untested: a real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages itself.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-release-offline-opening/round3/

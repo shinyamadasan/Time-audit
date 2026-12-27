@@ -5,7 +5,7 @@ Status: release candidate on branch `release-offline-opening`, not live yet. Wha
 ## The order
 1. First the privacy release.
 2. Then the time release (branch `task-128-overtaken-start`: full storage, check-in without internet, second device; docs/RELEASE_TASK_120_STORAGE.md). Without it, this release would show a question that cannot be answered offline.
-3. Then this one: on `main`, merge `release-offline-opening`, check that the web tree is the one pinned in ci.yml, push once. It adds only the opening without internet. If the time release changed after 6b629aa, stop: this branch must get the change first.
+3. Then this one: on `main`, merge `release-offline-opening`, check that the web tree is the one pinned in ci.yml, push once. It adds only the opening without internet. If the time release changed after e6e898c, stop: this branch must get the change first.
 
 ## What is new
 - **The app opens without internet**, also a day after your last visit and after restarting the browser. You see your entries and the running timer. If the app was closed for more than 2 minutes while a timer ran, it asks "Timer was running", as it does online; both answers work.
