@@ -48,15 +48,74 @@ const named = (how, reloads) => `${how}${reloads ? ', the app closed in between'
 
 // 1. Work that goes on after a break.
 const BREAK = { on: [[0, work], [5, pause(90)]], off: [[20, endBreakHere]] }, ITSELF = { cutAt: 8, on: [[0, work], [5, pause(10)]], off: [[16, itself('break-end')]] };
-for (const [how, reloads] of WAYS) for (const [by, its, from, pc] of [
-  ['ended by hand', BREAK, 20, [[15, endBreakHere], [17, stopHere]]], ['over by itself', ITSELF, 16, [[12, endBreakHere], [13, stopHere]]]]) test(`${named(how, reloads)}: a break ${by} after the PC ended it and stopped: the work goes on with its true start`, async ({ context, browser }) => {
+for (const [how, reloads] of WAYS) test(`${named(how, reloads)}: a break ended by hand after the PC ended it and stopped: the work goes on with its true start`, async ({ context, browser }) => {
   test.setTimeout(120_000);
-  const d = await story(context, browser, `sb_${how}_${reloads}_${from}`, how, { ...its, pc }, reloads), { page } = d, [[ended], [stopped]] = pc;
-  expect(await timer(d)).toEqual(['Work', from, 'proof-device']); expect(await running(page)).toBe(true); expect(await offered(page)).toEqual([]);
+  const d = await story(context, browser, `sb_${how}_${reloads}`, how, { ...BREAK, pc: [[15, endBreakHere], [17, stopHere]] }, reloads), { page } = d;
+  expect(await timer(d)).toEqual(['Work', 20, 'proof-device']); expect(await running(page)).toBe(true); expect(await offered(page)).toEqual([]);
   await reload(d); expect(await running(page)).toBe(true);
   await to(page, 60); await stop(page); await sent(page);
-  expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 5], ['Break', 5, ended], ['Work', ended, stopped], ['Work', from, 60]]);
+  expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 5], ['Break', 5, 15], ['Work', 15, 17], ['Work', 20, 60]]);
   await takesNew(d, 70); none(d);
+});
+// What began by itself never goes on by itself (review R2-1): the person may have stopped elsewhere and gone. It is kept, offered, and logged only by a press.
+const STOPPED = [[12, endBreakHere], [13, stopHere]], THERE = [['Work', 0, 5], ['Break', 5, 12], ['Work', 12, 13]];
+/** Nothing runs, on the server or on this screen, also after opening the app again; `gaps` are offered and nothing was logged without a press. */
+async function untouched(d, server, gaps) {
+  const { page } = d;
+  for (const again of [false, true]) {
+    if (again) await reload(d);
+    expect(await timer(d)).toBeNull(); expect(await running(page)).toBe(false); await expect(page.getByRole('button', { name: /^Stop$/ }).filter({ visible: true })).toHaveCount(0);
+    expect(await offered(page)).toEqual(gaps); expect(await serverSince(d.world, d.uid)).toEqual(server);
+  }
+  if (gaps.length) await expect(review(page)).toContainText('began by itself on this device, not by a press, and is not running now'); await expect(review(page)).not.toContainText('time not known');
+}
+for (const [how, reloads] of WAYS) test(`${named(how, reloads)}: a break over by itself after the PC ended it and stopped: nothing goes on, and the time is only offered`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, `si_${how}_${reloads}`, how, { ...ITSELF, pc: STOPPED }, reloads);
+  await untouched(d, THERE, [['Work', 16, 55]]); await expect(review(d.page)).toContainText('It is not logged yet'); await expect(review(d.page)).toContainText('before you log it');
+  await takesNew(d, 70); none(d);
+});
+for (const what of ['closed at 8 and opened at 55 with internet', 'closed at 8 and opened at 40 without', 'asleep, awake at 55, and back 10 seconds later']) test(`nobody touches the laptop, ${what}: its break does not start the work again`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `su_${what.length}`), { page } = d; await act(page, work); await sent(page); await to(page, 5); await pause(10)(page); await sent(page); await to(page, 8); let gaps = [];
+  if (what.startsWith('asleep')) { await cut(d, 'offline'); await peer(browser, d, STOPPED); await to(page, 55); await page.waitForTimeout(2_500); await page.evaluate(at => localStorage.setItem('__now', String(at)), T0 + 55 * 60_000 + 10_000); await back(d, { reloads: false }); }
+  else if (what.endsWith('internet')) { await page.goto(lab.url + 'style.css'); d.how = 'offline'; await peer(browser, d, STOPPED); d.how = 'online'; await to(page, 55); await reload(d); }
+  else { d.how = 'offline'; d.who.offline = true; await closedUntil(page, 40); await reload(d); await itself('break-end')(page); await peer(browser, d, STOPPED); await to(page, 55); await back(d, { reloads: false }); gaps = [['Work', 40, 55]]; }
+  await sent(page); await untouched(d, THERE, gaps); await takesNew(d, 70); none(d);
+});
+for (const how of ['offline', 'full']) test(`${how}: the app is opened again after a Stop and begins "Work" by itself, as it does on a phone: that does not go on either`, async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36' });
+  try {
+    const d = await device(context, `sm_${how}`), { page } = d;
+    await to(page, 15); await cut(d, how); await to(page, 20); await start(page, 'Reading'); await to(page, 22); await stop(page);
+    await to(page, 30); await context.addInitScript(() => { sessionStorage.removeItem('ta3-session-started'); }); await reload(d); // the harness says otherwise that it did so already
+    await expect.poll(() => running(page), { timeout: 15_000 }).toBe(true); await settle(page);
+    await peer(browser, d, [[17, () => { startOrSwitchTask('PC work'); }], [24, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page);
+    await untouched(d, [['PC work', 17, 24]], [['Work', 30, 55]]); await takesNew(d, 70); none(d);
+  } finally { await context.close(); }
+});
+for (const how of ['offline', 'silent']) test(`${how}: opened again and "Timer was running" not answered, after the PC stopped it: nothing goes on`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `sq_${how}`), { page } = d; await start(page, 'Work'); await sent(page); await closedUntil(page, 30); if (how === 'offline') { d.how = how; d.who.offline = true; } await reload(d); if (how === 'silent') await cut(d, how);
+  await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page);
+  await untouched(d, [['Work', 0, 17]], []); await takesNew(d, 70); none(d);
+});
+test('silent: a check-in that came due by itself is offered under the name of the work, and nothing goes on', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, 'su_checkin', 'silent', { on: [[0, () => { startOrSwitchTask('Reading'); }]], off: [[31, itself('ping')]], pc: [[18, stopHere]] }, false), { page } = d;
+  expect(await timer(d)).toBeNull(); expect(await running(page)).toBe(false); expect(await serverSince(d.world, d.uid)).toEqual([['Reading', 0, 18]]);
+  expect(await offered(page)).toEqual([['Reading', 18, 31]]); await expect(review(page)).toContainText('Reading'); expect(await logAll(d)).toEqual([['Reading', 0, 18], ['Reading', 18, 31]]); none(d);
+});
+// The other way round: a press here after such a step counts.
+for (const how of ['offline', 'full', 'silent']) for (const [press, off, gaps, on] of [
+  ['Stop', [[30, stopHere]], [['Work', 16, 30]], null],
+  ['Stop and Start', [[30, stopHere], [35, next]], [['Work', 16, 30]], ['Next', 35, 'proof-device']]]) test(`${how}: a break over by itself, then ${press} pressed here: the work until then is offered${on ? ', and what was started goes on' : ''}`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, `sv_${how}_${off.length}`, how, { ...ITSELF, off: [...ITSELF.off, ...off], pc: STOPPED }, false), { page } = d;
+  expect(await offered(page)).toEqual(gaps); expect(await timer(d)).toEqual(on); expect(await running(page)).toBe(!!on); expect(await serverSince(d.world, d.uid)).toEqual(THERE);
+  if (on) { await to(page, 60); await stop(page); await sent(page); }
+  expect(await logAll(d)).toEqual([...THERE, ...gaps, ...(on ? [['Next', 35, 60]] : [])]); await takesNew(d, 70); none(d);
 });
 for (const [how, reloads] of WAYS) test(`${named(how, reloads)}: the resumed work was stopped and the next session begun, before the phone could send: each once, exact`, async ({ context, browser }) => {
   test.setTimeout(120_000);
@@ -182,6 +241,26 @@ test('offline: a line archived a moment ago, pressed on an old copy: nothing is 
   expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 35]]); expect(await offered(page)).toEqual([]); none(d);
 });
 
+test('offline: the open app notes by itself, every 15 seconds, that the work after a break still runs here (review R2-4)', async ({ context }) => {
+  test.setTimeout(90_000);
+  const d = await device(context, 'note_self'), { page } = d; await act(page, work); await sent(page); await to(page, 5); await pause(90)(page); await sent(page); await to(page, 10); await cut(d, 'offline');
+  await to(page, 20); await act(page, endBreakHere); await to(page, 26);
+  await expect.poll(() => page.evaluate(T0 => Object.values(JSON.parse(localStorage.getItem(`ta3-ran-until:${roomCode}`) || '{}')).map(([seen]) => (seen - T0) / 60_000), T0), { timeout: 20_000 }).toEqual([26]); none(d);
+});
+test('offline: the end of a Focus pause that another device overtook says that no time is missing (review R2-5)', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, 'pause_only', 'offline', { on: [[0, focus]], off: [[25, itself('focus-end-work')], [30, itself('focus-end-break')]], pc: [[14, over], [16, () => { confirmExitFocus(); }]], at: 45 }, false), { page } = d;
+  expect(await timer(d)).toBeNull(); expect(await offered(page)).toEqual([['Deep', 16, 25]]);
+  await expect(review(page)).toContainText('The end of a Focus pause was not needed'); await expect(review(page)).toContainText('No work time is missing'); await expect(review(page)).not.toContainText('time not known'); none(d);
+});
+test('offline: two devices end one Focus in the same millisecond: "Timer was running" does not cover the way out (review R2-3)', async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await story(context, browser, 'same_ms', 'offline', { on: [[0, focus]], off: [[20, () => { confirmExitFocus(); }], [25, next]], pc: [[14, over], [20, () => { confirmExitFocus(); }]] }, false).catch(error => { if (!/toBe/.test(error.message)) throw error; }), page = context.pages()[0]; expect(d).toBeUndefined(); // it stays unconfirmed (#85, limit 7)
+  await page.waitForTimeout(2_000); await expect(page.locator('#recovery-overlay')).toBeHidden();
+  await page.getByRole('button', { name: 'Keep server version' }).filter({ visible: true }).first().click(); await page.getByRole('button', { name: /^Confirm keep/ }).filter({ visible: true }).first().click(); await settle(page);
+  await expect.poll(() => page.evaluate(() => accountingHasPending()), { timeout: 20_000 }).toBe(false); expect(await page.evaluate(() => [shownTimer().running, shownTimer().task])).toEqual([true, 'Next']);
+});
+
 // 7. The rule that says which minutes are offered (review 128-5), on made-up changes.
 test('how long something ran here: a Focus until its round is over, a session until its Stop, its check-in or the next beginning, else until now', async ({ context }) => {
   const { page } = await device(context, 'tail');
@@ -192,8 +271,92 @@ test('how long something ran here: a Focus until its round is over, a session un
     const focus = op('focus', 25, null, { name: 'focus-start', before: idle, after: { ...on(25), running: false, focus: { pomodoroWorkMin: 25 } } });
     const stopped = op('stop', 45, 'begin', { name: 'stop-and-log', ordinary: { v: 1, kind: 'stop', endpoint: min(40) }, before: on(25), after: idle });
     const saved = op('saved', 35, 'begin', { name: 'quick-save', before: on(25), after: on(35) }), switched = op('switched', 30, 'begin', { name: 'switch-task', before: on(25), after: on(30) });
+    // The next Focus round that began by itself is over after its own minutes, however late this is judged.
+    const round = { ...op('round', 30, null, { name: 'focus-end-break', observation: { frame: { currentTask: 'Deep' }, facts: { next: { task: 'Deep', workMin: 25 } } } }) };
     const tail = (first, ...later) => { const { span, ended } = accountingBeganTail(first, [first, ...later], min(90), min(90)); return [...span.map(at => (at - T0) / 60_000), ended]; };
-    return [tail(begin), tail(focus), tail(begin, stopped), tail(begin, saved), tail(saved), tail(begin, switched)];
+    return [tail(begin), tail(focus), tail(begin, stopped), tail(begin, saved), tail(saved), tail(begin, switched), tail(round)];
   }, T0);
-  expect(tails).toEqual([[25, 90, false], [25, 50, false], [25, 40, true], [25, 35, true], [35, 90, false], [25, 30, true]]);
+  expect(tails).toEqual([[25, 90, false], [25, 50, false], [25, 40, true], [25, 35, true], [35, 90, false], [25, 30, true], [30, 55, false]]);
+});
+
+// 5. A check-in that came due by itself and waits here too, at every place in the order. It logs nothing, so it is no line and no offer of its own while
+// its minutes belong to another change that is kept, that waits, or that runs; what only a check-in knows is offered under the name of the work.
+/** The app's own check-in, now: as when it came due the moment before the connection went, or the moment it was back. Each has its own key, so several can wait. */
+const checkIn = async page => { await page.evaluate(async () => { const fits = accountingPingFits, stage = stageAccountingObservation;
+  window.accountingPingFits = () => true; window.stageAccountingObservation = (name, facts, options) => stage(name, facts, { ...options, eventKey: `${options.eventKey}:${Date.now()}` });
+  try { doPing(); } finally { window.accountingPingFits = fits; window.stageAccountingObservation = stage; } }); await settle(page); };
+const pings = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue, ...c.captures(roomCode).map(item => item.captured)].filter(item => item.input.name === 'ping').length; });
+/** No minute twice, neither on the server and offered nor in two offers, and no line about a check-in. */
+async function once(d) {
+  const all = [...await serverSince(d.world, d.uid), ...await offered(d.page)].sort((a, b) => a[1] - b[1] || a[2] - b[2]);
+  for (let i = 1; i < all.length; i++) expect(all[i][1], JSON.stringify(all)).toBeGreaterThanOrEqual(all[i - 1][2]);
+  expect(all.every(entry => entry[0]), JSON.stringify(all)).toBe(true);
+  if (await review(d.page).isVisible()) { const text = await review(d.page).innerText(); expect(text).not.toContain('Ping'); expect(text).not.toContain('time not known'); }
+}
+/** The check-in comes due right after a change was put aside here and before the screen shows the other device's version: then it waits behind nothing. */
+const checkInAfterTheHold = page => page.evaluate(() => {
+  const refresh = hydrateAccounting, setItem = Storage.prototype.setItem, key = AccountingCommand.BASE + ':' + roomCode; hydrateAccounting = () => Promise.resolve(false);
+  Storage.prototype.setItem = function (name, value) {
+    setItem.call(this, name, value); if (name !== key || !JSON.parse(value).queue.some(item => item.hold)) return; Storage.prototype.setItem = setItem;
+    setTimeout(() => { const fits = accountingPingFits; window.accountingPingFits = () => true; window.__pinged = [running, awayActive || breakActive]; try { doPing(); } finally { window.accountingPingFits = fits; hydrateAccounting = refresh; } hydrateAccounting(); }, 0);
+  };
+});
+// With a check-in waiting the app takes no such press and says so; the session just runs on here (as before TASK-128).
+const REFUSED = /waits for your retained accounting operation/;
+const PING = { // what the phone did, what the PC did, what is offered; [what is running then]
+  'a check-in answered "Work"': [[[20, () => { _doQuickSave('Work', 'deep'); }]], [[17, stopHere]], [['Work', 17, 20], ['Work', 20, 55]]],
+  'a switch in the middle of a block': [[[20, () => { switchTaskMidBlock('Next'); }]], [[17, stopHere]], [['Work', 17, 20], ['Work', 20, 55]]],
+  'an Away begun from work': [[[20, () => { startAway('Lunch'); }]], [[17, stopHere]], [['Work', 17, 20], ['Lunch', 20, 55]]],
+  'a break begun from work (10 minutes)': [[[20, () => { startBreak(10); }]], [[17, stopHere]], [['Work', 17, 20], ['Break', 20, 30]]],
+  'a Stop': [[[20, stopHere]], [[17, stopHere]], [['Work', 17, 20]]],
+  'a Stop and the next session': [[[20, stopHere], [25, next]], [[17, stopHere]], [['Work', 17, 20]], ['Next', 25, 'proof-device']],
+  'a Stop and the next session, while the PC worked on': [[[20, stopHere], [25, next]], [[17, () => { switchToTask('PC work'); }], [30, stopHere]], [['Next', 30, 55]]],
+  'nothing but the check-in': [[], [[17, stopHere]], []],
+};
+const ORDERS = { 'before the press': [19], 'after it': [21], 'when the phone is back': [55], 'before, after and when the phone is back': [19, 21, 55], 'made right after the change was put aside': [] };
+for (const how of ['offline', 'silent']) for (const [what, [off, pc, gaps, on = null]] of Object.entries(PING)) for (const [order, ats] of Object.entries(ORDERS)) {
+  if (how === 'silent' && !order.startsWith('before,') || !off.length && !ats.length) continue;
+  test(`${how}: ${what}, with the app's own check-in waiting ${order}: no minute is offered twice`, async ({ context, browser }) => {
+    test.setTimeout(120_000);
+    const d = await device(context, `pi_${how}_${Object.keys(PING).indexOf(what)}_${Object.keys(ORDERS).indexOf(order)}`), { page } = d;
+    await act(page, work); await sent(page); await to(page, 10); await cut(d, how); let refused = false, last = 0;
+    for (const [minute, press] of [...off, ...ats.map(at => [at, null])].sort((a, b) => a[0] - b[0])) {
+      await to(page, minute); if (press) { await act(page, press); if (press === stopHere) await expect.poll(() => running(page), { timeout: 10_000 }).toBe(false); /* it waits 3 s for the answer to a check-in */ refused ||= REFUSED.test(await page.evaluate(() => document.getElementById('toast')?.innerText || '')); } else { const had = await pings(page); await checkIn(page); if (await pings(page) > had) last = minute; }
+    }
+    // Behind a Stop, an Away or a break nothing runs that could come due: then the app makes no check-in.
+    const waited = await pings(page); if (ats.includes(19) || !off.length || /check-in|switch/.test(what) && ats.length) expect(waited).toBeGreaterThan(0); if (refused) expect(waited).toBeGreaterThanOrEqual(ats.length); // silent: the app thinks it is on line and may make one more itself
+    await peer(browser, d, pc); await to(page, 55); if (!ats.length) await checkInAfterTheHold(page); await back(d, { reloads: false }); await sent(page);
+    if (!ats.length && /check-in|switch/.test(what)) expect(await page.evaluate(() => window.__pinged)).toEqual([true, false]);
+    const want = refused || !off.length ? [['Work', 17, last]] : gaps;
+    await once(d); expect((await offered(page)).sort((a, b) => a[1] - b[1])).toEqual(want); expect(await timer(d)).toEqual(on);
+    await reload(d); await once(d); if (on) { await to(page, 60); await stop(page); await sent(page); }
+    const all = await logAll(d); for (const gap of want) expect(all.filter(entry => String(entry) === String(gap))).toEqual([gap]);
+    await once(d); await expect(review(page)).not.toContainText('at its check-in'); await takesNew(d, 70); none(d);
+  });
+}
+for (const what of ['a check-in answered "Work"', 'nothing but the check-in']) test(`offline: ${what}, and the person puts it away: the app's own check-in does not offer that time again`, async ({ context, browser }) => {
+  test.setTimeout(120_000);
+  const d = await device(context, `pa_${what.length}`), { page } = d; await act(page, work); await sent(page); await to(page, 10); await cut(d, 'offline');
+  for (const [minute, press] of PING[what][0]) { await to(page, minute); await act(page, press); } await to(page, 40); await checkIn(page); expect(await pings(page)).toBe(1);
+  await peer(browser, d, [[17, stopHere]]); await to(page, 55); await back(d, { reloads: false }); await sent(page); expect((await offered(page)).length).toBeGreaterThan(0);
+  for (let i = 0; i < 4 && await review(page).isVisible(); i++) { await review(page).getByRole('button', { name: 'Archive' }).first().click(); await review(page).getByRole('button', { name: 'Confirm archive' }).click(); await settle(page); }
+  for (const again of [false, true]) { if (again) await reload(d); expect(await offered(page)).toEqual([]); await expect(review(page)).toBeHidden(); expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.length)).toBe(0); }
+  expect(await serverSince(d.world, d.uid)).toEqual([['Work', 0, 17]]); await takesNew(d, 70); none(d);
+});
+test('what a kept check-in can tell: from the last press here before it; nothing behind an end, unless that end never counted', async ({ context }) => {
+  const { page } = await device(context, 'pingtime');
+  const told = await page.evaluate(T0 => {
+    const min = n => T0 + n * 60_000, device = syncedDeviceId, idle = { running: false, focus: null }, on = from => ({ running: true, focus: null, currentTask: 'Next', taskStartTime: min(from), timerOwnerDeviceId: device });
+    const op = (id, at, input, more = {}) => ({ id, at: min(at), device, owner: roomCode, uid: 'x', phase: 'captured', input: { timer: {}, records: [], ...input }, ...more });
+    const ping = (from, at, session = from) => op('ping', at, { name: 'ping', timer: undefined, observation: { frame: { currentTask: 'Work', taskStartTime: min(from) }, facts: { session: min(session) } } });
+    const stop = more => op('stop', 40, { name: 'stop-and-log', ordinary: { v: 1, kind: 'stop', endpoint: min(40) }, before: on(0), after: idle }, more), begin = op('begin', 45, { name: 'start-timer', ordinary: { v: 1, kind: 'start' }, before: idle, after: on(45) });
+    const away = op('away', 40, { name: 'start-away', before: on(0), after: { ...idle, awayActive: true, awayLabel: 'Lunch', awayStartTime: min(40) } });
+    const log = op('log', 50, { name: 'retro-log', timer: null, before: on(0), after: on(0) });
+    const tell = (check, ...records) => { const { activity, span } = accountingPingTime(check, [...records, check]); return span && [activity, ...span.map(at => (at - T0) / 60_000)]; };
+    return { alone: tell(ping(0, 60)), afterASave: tell(ping(20, 60, 0)), behindALog: tell(ping(0, 60), log), behindAStop: tell(ping(0, 60), stop()), heldStop: tell(ping(0, 60), stop({ hold: { reason: 'session-ended-elsewhere' } })), behindAnAway: tell(ping(0, 60), away),
+      behindTheNext: tell(ping(0, 60), stop(), begin), stopLater: tell(ping(0, 30), stop()), otherDevice: tell(ping(0, 60), stop({ device: 'other' })), clock: tell(ping(0, 60), stop({ hold: { reason: 'clock-behind' } })),
+      keptServer: tell(ping(0, 60), stop({ phase: 'fenced-reconciled', resolution: 'keep-server' })), newSession: tell(ping(50, 60), stop()) };
+  }, T0);
+  expect(told).toEqual({ alone: ['Work', 0, 60], afterASave: ['Work', 20, 60], behindALog: ['Work', 0, 60], behindAStop: null, heldStop: null, behindAnAway: null, behindTheNext: ['Next', 45, 60], stopLater: ['Work', 0, 30],
+    otherDevice: ['Work', 0, 60], clock: ['Work', 0, 60], keptServer: ['Work', 0, 60], newSession: ['Work', 50, 60] });
 });

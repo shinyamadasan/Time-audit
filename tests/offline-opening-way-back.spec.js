@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import * as L from './offline-lab.mjs';
 
-const RELEASE = '3029d9c72b025667359fef0402183a4569948d41'; // the app files of branch release-offline-opening
+const RELEASE = '4275c78bcfdbae867ef3174723d3cda84a79a015'; // the app files of branch release-offline-opening
 const TIME_BACK = '08abd2d7fa40cee25be5922132dc961c92084b9b'; // branch way-back-task-128: the way back from the time release itself
 const MIN = 60000;
 let lab, d, world, pressed;
@@ -25,7 +25,7 @@ const later = async minutes => { const page = await d.context.newPage(); await p
   await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); await page.close(); };
 const noted = page => page.waitForFunction(() => Object.keys(localStorage).some(key => key.includes('ta3-heartbeat-ts') && Date.now() - Number(localStorage.getItem(key)) < 20000), null, { timeout: 25000 });
 const waits = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue.map(item => item.action || item.command?.action || item.kind), ...c.captures(roomCode).map(item => item.action)]; });
-const isRelease = page => page.evaluate(() => /20261226-offline-overtaken/.test(document.querySelector('meta[name="pdb-release"]').content));
+const isRelease = page => page.evaluate(() => /20261227-offline-overtaken/.test(document.querySelector('meta[name="pdb-release"]').content));
 const names = page => page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('chrona-app-files-')));
 
 /** The page and all its own files are those of the time release: its token everywhere, nothing from a stored set. */

@@ -164,8 +164,9 @@ env:
   # TASK-127 with TASK-120 (a638005) and the privacy release: 1792 + 46 = 1838 (tests/offline-checkin.spec.js; playwright --list).
   # TASK-128: 1838 -> 1895 (47 cases in the new tests/overtaken-start.spec.js, 10 more in tests/full-storage-overtaken.spec.js; playwright --list).
   # TASK-128 round 2: 1895 -> 1988 (86 cases in the new tests/overtaken-second-half.spec.js, 7 more in tests/overtaken-start.spec.js; playwright --list).
-  # Way back from the offline opening: 1988 -> 1994 (6 cases in the new tests/offline-opening-way-back.spec.js; playwright --list).
-  WIDER_COUNT: 1994
+  # TASK-128 round 3: 1988 -> 2009 (17 more in tests/overtaken-second-half.spec.js, 4 in tests/overtaken-start.spec.js) -> 2059 (50 more forced check-in cases in tests/overtaken-second-half.spec.js; playwright --list).
+  # Way back from the offline opening: 2059 -> 2065 (6 cases in the new tests/offline-opening-way-back.spec.js; playwright --list).
+  WIDER_COUNT: 2065
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -341,9 +342,9 @@ env:
   # TASK-128, the same only behind a waiting press (437b561): index.html, root and www/; token unchanged. Was web f5b1236e..., bundle fcb5c2b1... at a0a0e60. Rules unchanged.
   # TASK-128 round 2, the second half of a press (ad65d3f): index.html, accounting-command.js, timer-command.js, root and www/; token unchanged. Was web 7ff52626..., bundle e79494cd... at 437b561. Rules unchanged.
   # TASK-128 round 2, a check-in kept for review (ec246d6): index.html, root and www/; token unchanged. Was web 7076723a..., bundle 7e2d9f33... at ad65d3f. Rules unchanged.
-  # Way back from the offline opening: the time release (45ae951) with sw.js of the offline opening, switched off, root and www/; no token (sw.js has none). Was web 1ec8e45b..., bundle 86251482... at ec246d6. Rules unchanged.
-  RELEASE_WEB_TREE: 38d4541fbf5741fc898e84909f90e516840b9df63118cef21d01ac4f819d8ee8
-  RELEASE_BUNDLE_TREE: a95443d64512b73e4b1f0a64b3e3bd8a17ee29b90f0dab8dbd76deedb43e96e2
+  # Way back from the offline opening: the time release (6b629aa) with sw.js of the offline opening, switched off, root and www/; no token (sw.js has none). Was web 6c47033a..., bundle b2f4d083... at 6b629aa. Rules unchanged.
+  RELEASE_WEB_TREE: 1add63f6fffff8b1e7f290e7d484575124f0978b239a50ea2dbf3e068133a7e1
+  RELEASE_BUNDLE_TREE: e44af9ec2fbd35eaa0aed31e66f4928104c5880c6d8dd4fdf3ea95866d924981
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

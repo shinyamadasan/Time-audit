@@ -196,6 +196,12 @@ const LEFT = {
   'the end of a break that is kept for review': { press: async d => { const { page } = d; await start(page, 'Work'); await sent(page); await to(page, 5); await act(page, () => { startBreak(90); }); await sent(page); await to(page, 10); await cut(d, 'offline'); await to(page, 20); await act(page, () => { endBreak(); }); },
     peer: [[15, () => { switchToTask('PC work'); }], [30, stopHere]], server: [['Work', 0, 5], ['Break', 5, 15], ['PC work', 15, 30]], left: [['Work', 30, 55]] },
   'the end of a break with work that goes on': { press: async d => LEFT['the end of a break that is kept for review'].press(d), peer: [[15, () => { endBreak(); }], [17, stopHere]], server: [['Work', 0, 5], ['Break', 5, 15], ['Work', 15, 17]], left: [], runs: ['Work', 20], once: true },
+  // Round 3: what began by itself.
+  'work after a break that ran out by itself, kept for review': { press: async d => { const { page } = d; await start(page, 'Work'); await sent(page); await to(page, 5); await act(page, () => { startBreak(10); }); await sent(page); await to(page, 8); await cut(d, 'offline');
+      await to(page, 16); await expect.poll(async () => (await waiting(page)).stored, { timeout: 15_000 }).toEqual(['break-end']); await settle(page); },
+    peer: [[12, () => { endBreak(); }], [13, stopHere]], server: [['Work', 0, 5], ['Break', 5, 12], ['Work', 12, 13]], left: [['Work', 16, 55]] },
+  'a session that the app began by itself, kept for review': { press: async d => { const { page } = d; await start(page, 'Work'); await sent(page); await to(page, 15); await cut(d, 'offline'); await to(page, 20); await stop(page); await to(page, 25); expect(await act(page, () => _startTimer('Next', null, true))).toBe(true); },
+    peer: [[17, stopHere]], server: [['Work', 0, 17]], left: [['Work', 17, 20], ['Next', 25, 55]] },
   'Focus rounds that are kept for review': { press: async d => { const { page } = d; await page.evaluate(() => localStorage.setItem('ta3-pomo-auto', '1')); await reload(d); await act(page, () => { enterFocusMode({ task: 'Deep reading', workMinutes: 25, autoStart: true }); }); await sent(page);
       await to(page, 10); await cut(d, 'offline'); for (const [minute, left] of [[25, 1], [30, 2]]) { await to(page, minute); await expect.poll(async () => (await waiting(page)).stored.length, { timeout: 15_000 }).toBe(left); await settle(page); } },
     peer: [[14, over], [16, leave]], at: 45, server: [['Deep reading', 0, 16]], left: [['Deep reading', 16, 25], ['Deep reading', 30, 45]] },
