@@ -4681,3 +4681,63 @@ A real phone, Android, Safari, Firefox, real accounts, GitHub Pages with this wo
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261225-task121-review/round3/
 Gate: `approved`, held for the owner (it decides which version of the app opens). Live only after TASK-127. Nothing was pushed, merged into main or deployed; the candidate's code was not changed.
+
+## TASK-121 on the time release, and its way back: INTEGRATION REVIEW — both APPROVED, no must-fix (2026-12-27)
+Reviewer: Claude (independent, did not build it). "Ran" = real sw.js and app files, Chromium, database emulator, made-up data. "Read" = code or git only.
+
+- **release-offline-opening 3fbe739c: APPROVED.**
+- **way-back-offline-opening 035ac30b: APPROVED**, for this release exactly. If the release gets one more commit, S1 must be done first.
+
+### Must fix
+None.
+
+### Should fix
+**S1. Every later merge must go into BOTH branches, with the way back made again on top of the new release.** The planned test-only commits 75593875 and d3723b59 are such merges.
+- Repro (git, throwaway clone): 75593875 into the release only, then merge 035ac30b: `git diff --stat origin/way-back-offline-opening` prints CHANGELOG.md and tests/overtaken-second-half.spec.js. The owner page says it "prints nothing", so the owner would stop in an emergency.
+- Both commits conflict in ci.yml on both heads, the second also in CHANGELOG.md. No app file changes. Expected WIDER_COUNT (arithmetic, confirm with playwright --list): release 2,105, way back 2,088. Pins stay.
+- Owner page, order, step 3 says "If the time release changed after e6e898c, stop". It has changed. Name the new commit there.
+
+**S2. The way-back build has the old sentence in docs/RELEASE_TASK_120_STORAGE.md.** After step 2 that file on main says "If something else went live after this release, stop", without the exception for TASK-121. Step 3 sends the owner to that page. Use the release's wording in the way back too.
+
+**S3. Older fault, own task, does not hold this release: one press on "Save plan" can be missed without any message** (found while judging d3723b59). The same on live 6ae42cb2.
+- Repro: Trends, no saved week yet, page scrolled to its end. Type a plan, type in a review box, then press "Save plan" straight away. Failed 4 of 4 on live and 6 of 6 on 3fbe739c, at 1280 and 390 px wide.
+- Leaving the review box saves the review. "Nothing saved yet" (102 px) becomes a list of 58 px, the page gets shorter, and the button moves 43 px away under the press. No click, no message, plan not on the server. The text stays in the field and a second press saves it; after a reload it is gone.
+- With one saved week already there: 0 px, saved. So it is a first-use case.
+
+### The five questions
+1. **Merge: clean.**
+   - index.html is that of e6e898c3 plus only the reviewed lines (font link, sign-in line with two style rules, the new section) and the token. sw.js is byte for byte that of 2acf798e.
+   - e83c7159 and e6e898c3 are ancestors of both heads. Way back: only sw.js and www/sw.js differ from e6e898c3, and only in the off switch from the release's.
+   - www/ parity passes. Token 20261227-offline-overtaken is new; the test against shipped versions passes. The known-failures list and package-lock.json are unchanged.
+   - Pins recomputed for both builds and for the off switch: all equal ci.yml. Counts: 3,019 - 912 - 18 - 7 = 2,082 and 3,002 - 937 = 2,065. Right.
+2. **Together: nothing lost, doubled or invented** (ran, probe.mjs; every opening without a network came from the stored copy). Work runs, the phone loses the network, Stop and the next Start each after a new opening, the PC ends Work at minute 17.
+   - Ordinary device, full device (30,000 characters free), and a silent network with a check-in waiting. Each time: PC's Work 0 to 17 once, the next session with its own times, the rest of Work offered once.
+   - The same three with the way back in between and then forward again: the same result.
+   - On the full device nothing was sent for 40 s online, until there was room. That is the time release's own code.
+   - Mixed versions: after 9 changes of build no page had a file with another build's token.
+3. **Way back: works** (ran).
+   - One device through live, time release, release, way back, release, way back, release, with a session running across every change: 7 sessions, all exact. The new page came at the first opening each time. The copy and old worker were gone after 1 or 2 openings, as the page says.
+   - A page of live left open with a waiting Stop, then release, and then way back: sent, exact, new build after reload.
+   - A device offline for two days while the site changed three times: it opened each time from its copy; online, all 4 sessions exact and the copy gone.
+   - Git, repeated: exact trees at each step, also back a second time, forward again, and the time release back too. Old main is an ancestor, so no force push. `git revert -m 1` is right.
+4. **Owner page: true, plain and complete,** apart from S1. Both off-switch pins it points to are right.
+5. **First attempts of the hosted runs: not from this integration.** Each had exactly one failure outside the known list.
+   - week-names:451 failed on 035ac30b. Its index.html and all scripts are those of the time release; only the switched-off sw.js differs. This integration does not touch that path.
+   - my-day-morning:194 failed on 3fbe739c with an error inside Playwright. Its code is unchanged here; 12 of 12 passed. The cause itself was not found.
+   - overtaken-second-half:320 failed in the builder's local run, not in these hosted runs. That spec blocks service workers, and the builder's log shows it failing 3 of 40 on the time release alone.
+
+### d3723b59 (test only): claim sound, change right
+- **Seen in the hosted trace:** "element is not stable" twice, the page at 877, 790 and 812 around that click, and no "Plan saved" afterwards; the click before it did show it. **Inferred:** that the release landed beside the button. The distance fits (22 px off the centre of a 44 px button). No other cause fits as well.
+- "Nothing was lost" is true for the test. For a person the typed text stays in the field, but is not saved.
+- **Does it hide a real fault? No.** The new check fails when a press is missed. Ran: 8 of 8 with it; without the scroll line the forced case fails, as it should.
+- **Can a person miss it without noticing? Yes, in two ways.** S3 is one; this commit does not cover it, because its case leaves the review box before the press. The other is a page still scrolling under the press (forced here): no message, and "✓ Saved" from the earlier save stays beside the heading. Ordinary presses held 20, 120 and 400 ms and a phone tap were saved.
+
+### Tests
+- npm test: release 3,279, 3,278 passed; way back 3,274, 3,273 passed. 0 failed, 1 skipped each. ESLint 0 errors on sw.js and the offline specs.
+- offline-opening 20 and timer 3: 23 of 23. Way back: 6 of 6. Own probes: 9 of 9. Earlier probe runs failed through faults of my script; they are kept in probe-fault/.
+
+### Not verified
+A real phone, Android, Safari, Firefox, real accounts, GitHub Pages itself, the heads after the coming merges. The full browser suite was not repeated; the second attempts (16 of 16) were read from GitHub. The time release's accounting code was not reviewed again.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261227-task121-integration-review/
+Gate: `approved`, held for the owner (it decides which version opens, and sits on accounting code). Nothing was merged or deployed.
