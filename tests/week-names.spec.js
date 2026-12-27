@@ -465,6 +465,27 @@ for (const part of ['review', 'plan']) for (const [state, before, name] of [['no
   }
 }
 
+// FAILS until fixed (also on 6ae42cb2): a save gets this device's own time, also when the text it replaces has a later one. The
+// device with the fast clock then keeps its old text, shows it, and sends it back over the newer save with its next save.
+for (const part of ['review', 'plan']) for (const [how, mine] of [['emptied', ''], ['changed', 'Call Ana first']]) {
+  test(`${part}: a text from a device whose clock is an hour ahead, then ${how} here: the old text does not come back`, async ({ page, context }) => {
+    const [first, second] = Object.keys(FIELDS[part]), there = record(part, 'theirs', NOW[part] + 36e5, first);
+    const text = record => (part === 'plan' ? record.plan : record)[first];
+    await openApp(page, NOW[part], { weekly: { [W]: there } });
+    await box(page, part, first).fill(mine);
+    await save(page, part, first);
+    const server = (await stored(page)).remote[W];
+    expect(text(server)).toBe(mine);
+    // The other device still remembers its own text and hears this save.
+    const other = await context.newPage();
+    await openApp(other, NOW[part] + 36e5 + 6e4, { weekly: { [W]: server }, local: { [W]: there } });
+    await expect.soft(box(other, part, first)).toHaveValue(mine);
+    await box(other, part, second).fill('Something else');
+    await save(other, part, second);
+    expect(text((await stored(other)).remote[W])).toBe(mine);
+  });
+}
+
 for (const part of ['review', 'plan']) {
   test(`${part}: a field emptied here before the message is held, and the user is not stuck`, async ({ page }) => {
     const field = Object.keys(FIELDS[part])[0], server = async () => { const r = (await stored(page)).remote[W]; return (part === 'plan' ? r.plan : r)[field]; };
