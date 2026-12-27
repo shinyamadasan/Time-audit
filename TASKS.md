@@ -6353,7 +6353,7 @@ source: BQ-121 (bug found in TASK-115's measurement, reproduced 2026-12-24; bug 
 priority: P2
 depends-on: TASK-107, TASK-109; goes live only after the time release TASK-120/127/128 (review M1)
 files: sw.js, index.html (worker messages, font sheet link), www/, tests, records
-release candidate: branch release-offline-opening = 550cad7 + 75bb214 (timer tests) + 2acf798 (review) + the time release e6e898c (TASK-120, 127, 128 and the privacy release). Live after the time release. Held for the owner. Way back: branch way-back-offline-opening = the time release with this sw.js switched off.
+release candidate: branch release-offline-opening = 550cad7 + 75bb214 (timer tests) + 2acf798 (review) + the time release 7559387 (TASK-120, 127, 128 and the privacy release; app files as in e6e898c). Live after the time release. Held for the owner. Way back: branch way-back-offline-opening = the time release with this sw.js switched off.
   The font link of TASK-121 in index.html (`media="print" onload="this.media='all'"`), root and www/, was kept in that merge. offline-opening.test.js fails without it.
 context: report, runs and trial worker: D:/ChronaSenseQualificationEvidence/20261224-reliability/DIAGNOSIS.md. Line numbers are those of e5b8378.
   sw.js answers only sound files (sw.js:111). Everything else depends on the browser cache, which GitHub Pages limits to 10 minutes. With no network the

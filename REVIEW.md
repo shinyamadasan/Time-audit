@@ -5666,12 +5666,6 @@ Gate: `approved`, held for the owner (it decides which version of the app opens)
 
 **APPROVED. No must-fix.** The approval of the app (d61dd6c4, app bytes at 6b629aa4) stands: no app byte changed since. Gate stays `approved`, held for the owner.
 
-## TASK-121 on the time release, and its way back: INTEGRATION REVIEW — both APPROVED, no must-fix (2026-12-27)
-Reviewer: Claude (independent, did not build it). "Ran" = real sw.js and app files, Chromium, database emulator, made-up data. "Read" = code or git only.
-
-- **release-offline-opening 3fbe739c: APPROVED.**
-- **way-back-offline-opening 035ac30b: APPROVED**, for this release exactly. If the release gets one more commit, S1 must be done first.
-
 ### Must fix
 None.
 
@@ -5710,6 +5704,15 @@ The 65 forced check-in cases on 7559387: 65 passed, 0 failed. At most 2 workers,
 The rest of the wider suite, npm test and the accounting suites were not run here; no app file changed. Hosted run 52171005950 was still going when this was written and is not part of this verdict: the release still needs it green. No real phone, real account or live database.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261227-task128-testfix-review/ (list.txt, run1.log, old-repeat.log, mut-*.log, harness/). Nothing was merged to main or deployed.
+
+## TASK-121 on the time release, and its way back: INTEGRATION REVIEW — both APPROVED, no must-fix (2026-12-27)
+Reviewer: Claude (independent, did not build it). "Ran" = real sw.js and app files, Chromium, database emulator, made-up data. "Read" = code or git only.
+
+- **release-offline-opening 3fbe739c: APPROVED.**
+- **way-back-offline-opening 035ac30b: APPROVED**, for this release exactly. If the release gets one more commit, S1 must be done first.
+
+### Must fix
+None.
 
 ### Should fix
 **S1. Every later merge must go into BOTH branches, with the way back made again on top of the new release.** The planned test-only commits 75593875 and d3723b59 are such merges.
