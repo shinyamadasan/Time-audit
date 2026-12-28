@@ -2560,11 +2560,17 @@ The stored format, database rules and server are unchanged; the note of point 10
 4. The one-press Stop of another device's session is kept too. When it is sent it is checked against the server's session, as always.
 5. The app says "Saved on this device, waiting for your choice about older time", not "awaiting sync".
 
+6. **Round 2: that device goes on, and its check-ins change its session here while the press waits.** An accepted Stop, or a "Take over", of another device's session is applied here also when the session on the screen is no longer the one noted at the press, as long as the screen shows only what is confirmed (`project()`, the rule of TASK-128). It is applied only when the server's timer is exactly what the press wrote: a newer session there is shown, never ended or hidden. Without this the device refused every further press until another device began something new. That fault is older than this task and needs no old entries: a press while the news of a check-in is still being read is enough (also on live 6ae42cb2).
+7. The kept Stop also stays on the screen after such a check-in: asked is what will be asked when it is sent (`prepareRemoteStop`), not whether the timer is unchanged.
+
+**Considered, not done: offering what the other device counted after the Stop.** The Stop is the person's own word that the session ended then. The other device checks in by itself every 30 minutes, so its later check-ins do not say that somebody worked. The offer would follow every Stop that is sent late, also plain offline ones, and mostly for time that nobody worked. It would also need a new kind of offer: the list holds changes that were not applied, and this Stop was. The owner page says it instead.
+
 **Not changed.** The old entries stay byte for byte. Unreadable stored time, an open Undo, or any other conflict still refuses a press.
 
 **Known limits.**
 1. What is pressed stays on this device until the person decides. Until then the other devices show the session as still running, and the room of #79 is used up slowly.
 2. Switching tasks, starting Away, a break or Focus from here, logging by hand, editing and taking over are still refused with a message. The running session goes on. Stop and Start work instead of a switch.
-3. Sending presses past the old entries at once would remove both limits. It changes the order of the queue for every kind of change, so it is a separate decision.
+3. Old entries that come out of the very first download on a device (`dependsOn`) still refuse every press.
+4. Sending presses past the old entries at once would remove the first two limits. It changes the order of the queue for every kind of change, so it is a separate decision.
 
-**The way back.** A kept Stop is the ordinary form: the way-back build and live 6ae42cb2 send it after the decision with the same time (tested, and forward again).
+**The way back.** A kept Stop is the ordinary form: the way-back build and live 6ae42cb2 send it after the decision with the same time (tested, and forward again). If the other device checked in before, those versions hang as described in 6; this version frees the phone when it opens, also one that hangs since live 6ae42cb2 (tested).

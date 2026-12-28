@@ -8728,3 +8728,9 @@ base f6333bdf (TASK-133, approved). Token 20261228-stop-waits.
 index.html: `accountingOldEntries`, `accountingOldEntriesPass`, `accountingRemoteStopWaits`; the three places that ask whether a press may be kept; the waiting text. No other app file.
 new: tests/stop-while-old-entries-wait.spec.js (21, in the mandatory hosted list: 922 -> 943).
 docs/RELEASE_TASK_133_PHONE_SHOWS_PC.md: the two sentences that the second review found untrue, and the missing advice to decide soon.
+
+## TASK-135 round 2 - 2026-12-28 - the phone no longer hangs when the PC checks in while its Stop waits (built by Claude)
+After review 12ae4dbc. Token 20261228-stop-checkin.
+index.html: `project()` (`wentOn` also for a Stop or "Take over" of another device's session), `accountingWaitingBefore` (`stands`), `ordinaryProvisionalState`, `shownTimer` (`choice`), `waitingStartWords`. No other app file.
+tests/stop-while-old-entries-wait.spec.js: 21 -> 43 cases (mandatory hosted list 943 -> 965).
+docs/RELEASE_TASK_135_STOP_WHILE_OLD_ENTRIES_WAIT.md: what happens to the PC's session, and the first-download limit.

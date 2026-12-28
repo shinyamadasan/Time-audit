@@ -7372,3 +7372,22 @@ UI quick checks: pass (one text in an existing line).
 **Whole suites on the final app files.** npm test: all pass (1 skipped, as before); lint 0 errors. Browser: 861 of 863 in the three accounting, full-storage and overtaken parts; the 2 red ones are the first and the last test named above, both green after the change. The other specs that involve old entries: 241 of 241.
 
 **Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
+
+## TASK-135 round 2 - 2026-12-28 - the PC checks in while the phone's Stop waits
+Base 631be240, after review 12ae4dbc. Emulator and made-up data only. Evidence: 20261228-task135-r2 in the qualification evidence folder (`six-builds/README.md` tells how to repeat the table).
+
+**Is the hang older?** Yes. Without old entries it happens when Stop or "Take over" is pressed while the news of a check-in is still being read: forced for Stop on live 6ae42cb2, privacy e83c7159, time 75593875, offline 80434079, sharing off 68c02915 and 631be240. Pressed offline or without an answer, with the check-in after it: right on all six.
+
+**Red on 631be240, green now.** 11 of the first 13 new cases were red: 4 because the kept Stop left the screen after the check-in, 7 because the press was never applied here. The other 2 guard the opposite direction and were green before: the PC's new session, and a take over by the PC, go on. 43 of 43 green now.
+- Press at 10, 12 and 50; one and two check-ins; reload; "Check now"; old entries that settle from what another device saved; a new PC session in the moment the Stop is accepted.
+- The decision made in the way-back build and in live, then this version: right.
+- A phone that already hangs since live, or since the time release with a later session behind it, is free when this version opens. The PC's time is there once, and so is the later session.
+- Other presses in that window: switch, Away, break, Focus and quick save are never kept. Reset ends nothing on the PC; "Keep server version" frees it, as before. These were not red.
+
+**Random histories with check-ins of the PC in the waiting time.** Base: 0 of 6 exact, all six stuck, time lost. Fix: 12 of 12 exact.
+
+**Whole suites.** npm test all pass, lint 0 errors. Browser: accounting, legacy and My Day 947 of 954. 6 of the 7 red ones are the 6 known failures. The seventh was a fault of this round (the new first line read the accounting record once more per refresh, TASK-115); cured, and that spec, the screens and the phone spec are 42 of 42. Overtaken and full-storage 335 of 335, run before that last change; the hosted run repeats them on the final head.
+
+UI quick checks: pass (one text in an existing line, seen at 390 px).
+
+**Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
