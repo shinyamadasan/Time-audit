@@ -1084,7 +1084,9 @@
         settledWrites: Object.fromEntries(paths.map(path => [path, clone(pathValue(raw, path))])) });
       return { status: 'fenced-reconciled', id: operation.id, generation, retained: !!state.queue.length };
     }
-    async function settleOne(state, operation, context) {
+    // `asConfirmed`: a refresh taken while a blocked command stands before it is planned as a confirmed read, whatever it was
+    // captured as. Its own record keeps the input as it was captured (TASK-133).
+    async function settleOne(state, operation, context, { asConfirmed = false } = {}) {
       if (!attached(context)) return { status: 'detached', id: operation.id, retained: true };
       if (operation.uid !== context.uid || operation.device !== context.device) {
         return retained(update(state, operation, { phase: 'conflict', reason: 'captured-owner-device' }));
@@ -1126,7 +1128,8 @@
         if (['conflict', 'unknown'].includes(operation.phase)) return { ...retained(operation), reason: attached(context) ? 'inspection-unconfirmed' : 'account-detached' };
         return retained(update(state, operation, { reason: attached(context) ? 'inspection-unconfirmed' : 'account-detached' }));
       }
-      const plan = replan => prepare(replan ? { ...clone(operation), replan: clone(replan) } : clone(operation), clone(raw), clone(state.committed),
+      const plan = replan => prepare(replan ? { ...clone(operation), replan: clone(replan) }
+        : asConfirmed ? { ...clone(operation), input: { ...clone(operation.input), confirmedOnly: true } } : clone(operation), clone(raw), clone(state.committed),
         clone(state.history), clone(state.queue), clone({ droppedIds: state.droppedIds || {}, droppedEventKeys: state.droppedEventKeys || {},
           held: state.queue.filter(item => item.hold).map(item => item.id) }));
       // A sealed proposal that was NEVER sent (attempts 0) whose basis moved only by pings or a time-neutral re-stamp is
@@ -1491,9 +1494,13 @@
           if (result.status !== 'applied') {
             // A confirmed server read may update the view while an immutable command remains held.
             // It cannot send a mutation, pass a causal dependency or retire that held command.
+            // TASK-133: also a refresh captured before anything waited (confirmedOnly false, no frame: this account already has a
+            // confirmed record). It can come to stand behind a command captured after it: a reload before it was taken in, and
+            // an equal or set-back clock. Left there it is never read, and it stops every newer refresh as well.
             const refresh = state.queue.find(item => item.id !== state.queue[0]?.id && item.phase === 'captured'
-              && item.input.name === 'hydrate-accounting' && item.input.confirmedOnly === true && !item.dependsOn);
-            if (refresh && attached(context)) await settleOne(state, refresh, context);
+              && item.input.name === 'hydrate-accounting' && !item.dependsOn && (item.input.confirmedOnly === true
+                || item.input.confirmedOnly === false && !!state.committed && item.input.frame === null && item.input.sourceCaches === null));
+            if (refresh && attached(context)) await settleOne(state, refresh, context, { asConfirmed: true });
             return result;
           }
           importCaptures(state);
