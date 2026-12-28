@@ -1707,7 +1707,9 @@ for (const uid of ['alice', 'bob']) {
     expect(await page.evaluate(() => enterFocusMode({ task: 'Restore AutoStart', workMinutes: 1, autoStart: true }))).toBe(true);
     await page.evaluate(() => { _pomodoroAutoStart = true; localStorage.setItem('ta3-pomo-auto', '1'); });
     expect(await retainedAccountingResult(page, 'focus-end-work', T0 + MIN)).toBe(true);
-    await page.evaluate(at => window.__setNow(at), T0 + 6 * MIN);
+    // Only the page opened next sees that the break is over. The one-second ticker of the page before would otherwise end it, if it came before the
+    // reload, and start the next round with the length that is still in that page's field: 1 minute, which is over at T0 + 7.
+    await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 6 * MIN);
     await page.addInitScript(() => {
       const interval = window.setInterval;
       window.setInterval = (fn, ...args) => fn?.name === 'tickPomodoro' ? 0 : interval(fn, ...args);
