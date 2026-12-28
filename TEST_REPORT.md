@@ -7422,3 +7422,14 @@ real old versions beside this one (old-app-e83c7159.txt, old-app-6ae42cb2.txt; t
 layout: page, My Day card and Settings at 320, 360, 390, 1280 px and 200% text, no sideways scroll. The My Day card, the sign-in page and the old parts of the partner's page have sizes in px, as before: they do not grow with the text setting. UI quick checks: pass, except that the small grey note on the sign-in page has low contrast, as before.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. Other browser specs only hosted.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task124/ (before/, after/, browser/, probes/)
+
+## Release sharing OFF: TASK-124 on the offline opening · 2026-12-28 (tested by Claude, who merged and built TASK-124)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+app code: every changed line of every app file, root and www/, is a reviewed line of TASK-124 (e83c715..273bb11), tokens aside. sw.js, rules, functions, extension, workers and scripts are those of 8043407.
+npm test chain: 117 commands, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+browser, local, 201 of 201: partner specs 52, sharing text and planning numbers 46, settings-sync 55, household-my-day 21 (Meal Prep emulators), offline opening with the 4 new cases 27.
+sharing OFF without a network (tests/sharing-off-offline.spec.js, real sw.js, real rules): pressed in the app opened from its stored files, closed, opened again: the day goes from the record with the first connection, also when the app stays open. Until then the card does not say that it is done.
+no mix: a device with the stored files of the real 8043407 opens those offline, also when this release is out; the first opening online is this release, the record is cleaned, and every stored script and style is byte for byte this release's. OFF pressed offline in the version before works too.
+going back: each step of the owner's page rehearsed with git from a made-up main (6ae42cb, then the four releases): the result is each time exactly the tree it names, forward again too.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages. The off switch together with TASK-124 was not opened in a browser, only its pins were computed.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/
