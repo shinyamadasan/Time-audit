@@ -112,8 +112,17 @@ test.beforeAll(async () => {
   appUrl = `http://127.0.0.1:${appServer.address().port}/index.html`;
 });
 
-// A status check can still be on its way when the last assertion is done.
-test.afterEach(async ({ context }) => { for (const tab of context.pages()) await tab.unrouteAll({ behavior: 'ignoreErrors' }); });
+// A status check can still be on its way when the last assertion is done, and the completion server below reads the page to
+// answer it. Closed in the middle of such a read, Playwright failed a test that had passed, or the next one ("handle … was not
+// bound in the connection"; only after a spec that uses holdEvaluates, which stays for the whole worker). So a page is closed
+// only when every answer has been given; a check that starts after the end is refused without a read.
+const servers = new Map();
+async function endServer(tab) {
+  const server = servers.get(tab);
+  if (server) { server.over = true; await Promise.allSettled(server.answers); servers.delete(tab); }
+  await tab.unrouteAll({ behavior: 'ignoreErrors' });
+}
+test.afterEach(async ({ context }) => { for (const tab of context.pages()) await endServer(tab); });
 
 test.afterAll(async () => {
   if (appServer) await new Promise(resolve => appServer.close(resolve));
@@ -159,6 +168,8 @@ async function openApp(page, { time = '08:00', today = [], yesterday = YESTERDAY
 
 async function backend(page) {
   let mode = 'normal';
+  const server = { over: false, answers: new Set() };
+  servers.set(page, server);
   const domain = {
     read: async uid => { const value = completionWireValue(await page.evaluate(uid => __fbTest.get('rooms/uid_' + uid), uid)); return { value, etag: hash(value) }; },
     readResolution: (uid, key) => page.evaluate(({ uid, key }) => __fbTest.get('rooms/uid_' + uid + '/taskCompletionResolutions/' + key), { uid, key }),
@@ -168,13 +179,18 @@ async function backend(page) {
       return 'written';
     },
   };
-  await page.route('https://asia-southeast1-offline-task018.cloudfunctions.net/chronasenseCompletionApi', async route => {
-    if (mode === 'offline') { await route.abort('failed'); return; }
+  await page.route('https://asia-southeast1-offline-task018.cloudfunctions.net/chronasenseCompletionApi', route => {
+    const answer = respond(route);
+    server.answers.add(answer);
+    return answer;
+  });
+  async function respond(route) {
+    if (mode === 'offline' || server.over) { await route.abort('failed'); return; }
     const now = await page.evaluate(() => Date.now());
     const handler = createCompletionHandler({ verifyIdToken: async uid => ({ uid }), domain, now: () => now });
     const response = await handler({ method: 'POST', authorization: route.request().headers().authorization, rawBody: Buffer.from(route.request().postData() || '') });
     await route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) });
-  });
+  }
   return { mode: value => { mode = value; } };
 }
 
@@ -396,6 +412,7 @@ test('yesterday: one task reads "1 task", none leaves no card, and there is no "
   await expect(card(page).locator('.pc-yesterday-count')).toHaveText('1 task left');
   await expect(card(page).getByRole('button', { name: '1 older unfinished task' })).toBeVisible();
   expect(await page.locator('#view-today').innerText()).not.toMatch(/\b1 tasks\b/);
+  await endServer(page);
   await page.close();
   const none = await page.context().newPage();
   await openApp(none, { yesterday: [task('y2', 'Pay the bill', { done: true, doneAt: at(YESTERDAY, '19:00') })] });
