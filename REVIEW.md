@@ -5202,3 +5202,43 @@ New spec 9 of 9. Sharing text, partner-view, wife-shared 47; settings-sync, plan
 
 ### Not checked
 A hosted run of 63cfd488 (none exists); the live database and its installed rules; a real phone that sleeps, the Android app, Safari, Firefox, real accounts, GitHub Pages; the merge into `release-sharing-off` and `way-back-with-sharing-off`.
+
+## Release "sharing OFF" and its way back, with the fix for a write without an answer · 2026-12-28 · independent review of the merges (Claude, not the builder)
+
+**Verdict: `release-sharing-off` 68c029155de36e81255f362fc36718cf28d02047: APPROVED. `way-back-with-sharing-off` d4fdbf91c99f565932fe08ea507a843e92e9fdc7: APPROVED.** No must-fix, no should-fix. Gate: `approved`, held for the owner (privacy).
+Condition, per head: its hosted run ends green on exactly this commit, 52302709101 for the release and 52302735313 for the way back. Both were still running when this was written (7 jobs green each, none red).
+Record only: this entry is not to be merged into these heads. Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-resend-merges-review/.
+
+### 1. Only the approved fix
+- storage.js is byte for byte that of 63cfd488 in both heads. index.html differs from 63cfd488 (release) and from dd05070d (way back) only by the token, 86 places. No other app file, rule, function, script or sw.js changed. www/ equals the root.
+- Tokens `20261228-sharing-resend` and `20261228-resend-way-back`: not on `main`, and in no commit before the merges that made them. The old ones are retired in the test list.
+- The release head is a parent of the way back's head. The way back differs from it in app files only by index.html and the switched-off sw.js, as before.
+
+### 2. S1 and S2 are done
+- p13 and p14 are in both heads and pass. Without its line each goes red, and only that one, on both heads.
+- Lists: 3,076 = 2,139 + 912 + 25 and 3,055 = 2,118 + 912 + 25.
+- DECISIONS #87 has the limit, true and complete. Both owner pages say it in plain words, and say first that every device with an older version, also the live one and the Android app, can show the day again; what to do (update every device, or Remove partner); and to do that **before** going back. I found no promise that is too big.
+
+### 3. Pins
+Built again from the commits, all equal to ci.yml: release 24b56ffc / b10722ad, way back ac093e7b / a7f77918, release with only the off switch changed 7dc7766b / b15b03c0, rules 14031b8f. "Unchanged" after the last commits is right: since the pins were set, only tests and texts changed.
+
+### 4. Going back
+In a throwaway clone, from live 6ae42cb2 with the releases merged in order: A, B and C, forward, and each a second time and (A, B) forward again, both without the off switch and with it pushed and then reverted. 26 of 26 steps give exactly the named tree. With the switch pushed and not reverted, A and B stop with a conflict in ci.yml only, as the pages say.
+
+### 5. Tests run here
+| | Release | Way back |
+|---|---|---|
+| reconnect | 11 | 11 |
+| sharing text, partner-view, wife-shared, start (release also offline) | 59 | 54 |
+| planning numbers, previous-day list, after midnight | 44 | 44 |
+| way back spec | - | 7 |
+
+All passed; the two node files on the writer and the tokens too.
+My own round trip, with sharing ON and with OFF: the release writes, the way back opens over it, then the release again. Entries, plans, settings and partner are the same after each opening, a new session is saved in each build, and the partner's record keeps to the choice. 2 of 2.
+
+### Notes, no action
+- DECISIONS says "with OFF nobody does" about following the own record. A device that had ON in this session goes on following until it is reloaded or signs out. It only reads its own record.
+- The live rules: the coordinator's records show 14031b8f deployed and read back on December 23, 2026, and it is the file in both heads. I did not check the live database myself. The coordinator checks it again, read only, before the release.
+
+### Not checked
+The end of the two hosted runs; the whole npm test chain, household-my-day, pairing and settings-sync on these heads (builder and hosted only; settings-sync and npm test passed here on 63cfd488, same storage.js); a real phone, the Android app, Safari, Firefox, real accounts, the live database, GitHub Pages.
