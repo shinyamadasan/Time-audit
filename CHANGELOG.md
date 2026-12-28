@@ -8857,3 +8857,11 @@ conflicts: index.html and www/index.html (7 each, only tokens), the token test, 
 review 64eb4cc3, both shoulds: the owner page says what your partner can still see with sharing OFF, and not to change the day of a moved task in the form after going back. Tried first: a new task and the old one removed works only instead of that change, not after it. DECISIONS #86, "Going back".
 going back: now to 68c02915, on the owner page and in tests/planning-way-back.spec.js.
 token: 20261228-resend-planning; 20261228-planning, 20261228-sharing-resend and 20261228-resend-way-back are retired. Count: 912 mandatory (unchanged), 2,152 wider (2,141 + 11). Known-failures list, rules, functions, extension and sw.js unchanged. Nothing merged to main or deployed.
+
+## TASK-141 No total for the partner before her entries are here · 2026-12-28 (built by Claude)
+base: 352e1ba6 (release-planning 7c0f5225 and the partner-sharing-text fix). Commits 6b226284 (app, tests, decisions) and 5d8f744d (count, pins).
+storage.js: `partnerEntriesKnown()` is asked before every total, timeline and task state (`publishPublicStats()`, `publishSharedAccountability()`, `sendSharedDay()`); `partnerEntriesLoaded(link)` and `publishWhatWaited()` send what waited. A reconnect asks again. OFF does not wait: until then an update() that only removes the day.
+index.html: `hydrateAccounting()` and `markAccountingConfirmedSync()` tell when a server read was applied, and for which connection.
+tests: new tests/partner-totals-wait.spec.js (15). Changed setup: partner-view and wife-shared-accountability (their stand-in has no accounting server), sharing-off-reconnect "still ON" (2 cases: time is really logged instead of put into the page's memory). Changed check: sharing-off-offline waits for the total, which now comes after the day is gone; the expected record is the same. partner-view-freshness: the new writer may only remove.
+token: 20261228-totals-wait; 20261228-resend-planning is retired. Count: 912 mandatory (unchanged), 2,167 wider (2,152 + 15). Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent review by another account. Limits: DECISIONS #87.

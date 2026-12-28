@@ -7550,3 +7550,13 @@ browser, local, on the final app files: sharing, partner, today and offline open
 going back to 68c02915, forward, back a second time, and with the off switch pushed: rehearsed with git in a clone, each time exactly the named files. The way out on the older version (new task, old one removed): 0 of 298 refused by the real server function; after a change of day in the form 267 of 267 stay refused; after going forward one move repairs it, 593 of 593.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its rules, the deployed functions, GitHub Pages. household-my-day only hosted this time.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-planning-resend/
+
+## TASK-141 No total for the partner before her entries are here · 2026-12-28 (tested by Claude, the builder)
+forced, old app code: 12 of 15 red, sharing ON and OFF. New device 75 -> 0 -> 75, closed early it stays 0; older copy 115 -> 75 -> 115, also after a reconnect; a full device leaves 75. New code: 15 of 15 green. The 3 that are green on both: empty day and deleted entry (ON, OFF), OFF pressed offline goes first.
+npm test chain: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors.
+browser, local, final app files: 655 cases, 633 passed, 22 red. 19 are on the known-failures list. The other 3, none from this change:
+- wife-shared-accountability "writes only the V1 allowlist": depends on the clock. Red from 00:00 to 12:00 in Manila (16:00 to 04:00 UTC), green in the other 12 hours (all 24 hours tried); red on 7c0f5225 too. Not fixed here.
+- accounting-staged-effects "Focus timing freezes overdue restore AutoStart": now and then red; 3 of 12 on 7c0f5225, 0 of 12 on this branch when repeated. Cause not traced.
+- offline-checkin "its answer is lost": once in 27. The test's settle() goes on after 0.7 s without a change although the Start is still being sent. With the Start held 2.5 s: 2 of 2 red here and 2 of 2 on 7c0f5225.
+untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task141/
