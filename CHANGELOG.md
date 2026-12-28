@@ -8872,3 +8872,12 @@ base: be669285. No app file, token or pin changed; nothing on the known-failures
 - 4307a29f offline-checkin "the connection drops after the check-in was sent" (both cases): waits until nothing waits on the device before the connection is lost. settle() goes on after 0.7 s without a change, also while a slow Start is still being sent.
 - 22d09a90 accounting-staged-effects "Focus timing freezes overdue restore AutoStart": the clock moves to the end of the break only for the reopened page. The page before could end the break first, in its one-second ticker, and start a 1-minute round from its own field; that round was then over at the time the test looks.
 found in the app, not changed: after a reload the automatic next Focus round has the 25 minutes of the empty form, not the length the person had chosen (focus-mode.js, endPomodoroBreak()).
+
+## TASK-141 round 2: a pressed OFF always removes the day · 2026-12-28 (built by Claude)
+base: be669285; answers the review eb48c1f8. Commits 26b79a17 (app, tests, decisions), then two test commits and one for count and pins.
+M1: the removal was left out when this device had sent the same with OFF before. A press on the tick (index.html `setPartnerDailyTaskSharing()`) and ON as the choice (storage.js `publishSharedAccountability()`) both clear what was sent last. The press also covers a device that never heard ON.
+S1: storage.js, the listener of the entries: a change makes the entries "not known" until a read that starts after it is applied. An open device does not lower a right total any more.
+S2: is in test-clock-and-races 83707cd0. S3: DECISIONS #87, how long the wait lasts and when OFF does not go at once.
+tests: 12 new cases in tests/partner-totals-wait.spec.js. entry-validation: the listener is run with the sync state it now uses, one more check. sharing-off-offline: waits until the page has loaded, same checks.
+token: 20261228-off-always; 20261228-totals-wait is retired. Count: 912 mandatory (unchanged), 2,179 wider (2,167 + 12). Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent recheck by another account.
