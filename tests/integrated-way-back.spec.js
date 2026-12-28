@@ -27,10 +27,10 @@ const names = page => page.evaluate(async () => (await caches.keys()).filter(nam
 const button = (page, name) => page.getByRole('button', { name }).filter({ visible: true }).first();
 const runs = page => page.evaluate(() => shownTimer().running);
 const now = page => page.evaluate(() => Date.now());
-const start = async (page, name) => { await page.evaluate(() => showView('today')); await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(name); const at = await now(page); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => runs(page)).toBe(true); pressed.push([name, at]); };
+const start = async (page, name) => { await page.evaluate(() => showView('today')); await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(name); const at = await L.pressTime(page, 'keydown', () => page.locator('#hero-task-input').press('Enter')); await expect.poll(() => runs(page)).toBe(true); pressed.push([name, at]); };
 /** Closed for more than two minutes, also because the PC is slow: the app asks first whether the timer went on. */
 const wentOn = async page => { const no = page.getByRole('button', { name: /No, it was accidental/ }); if (await no.isVisible()) await no.click({ timeout: 8000 }); };
-const stop = async page => { await wentOn(page); const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
+const stop = async page => { await wentOn(page); const at = await L.pressTime(page, 'click', () => button(page, /^Stop$/).click({ timeout: 8000 })); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
 const later = async minutes => { const page = await d.context.newPage(); await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: 'x' }));
   await page.goto(new URL('/blank', lab.url).href); await page.evaluate(more => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + more)), minutes * MIN); const off = await page.evaluate(() => localStorage.getItem('__off')); await page.close(); await L.clockHeard(d, off); };
 const kept = page => L.settle(page, true).then(() => L.sleep(1500));
@@ -44,7 +44,7 @@ async function arrived(page) {
   const ended = pressed.filter(item => item.length === 3); await expect.poll(async () => (await sessions()).length, { timeout: 25000 }).toBe(ended.length);
   await L.settle(page); expect(await page.evaluate(() => [accountingHasPending(), accountingReviewItems().length])).toEqual([false, 0]);
   const saved = await sessions(); expect(saved.map(entry => entry.activity)).toEqual(ended.map(item => item[0]));
-  saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(2000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(2000); });
+  saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(1000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(1000); });
 }
 const noDay = async () => { const shared = await world.read('uid_anna/shared'); expect(shared?.publisher).toBeTruthy(); expect(!!(shared.partnerView?.today || shared.today?.priorities)).toBe(false); expect(JSON.stringify(shared)).not.toMatch(/Late secret|Of today|Session|Anna work/); };
 /** What the person sees of plans and weekly texts: the late task, today's tasks, what is unfinished, the deadline from the day after tomorrow on, the numbers of finished days, the weekly plan. */

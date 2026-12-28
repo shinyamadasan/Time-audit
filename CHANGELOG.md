@@ -8785,3 +8785,10 @@ docs/RELEASE_TASK_135_STOP_WHILE_OLD_ENTRIES_WAIT.md: what happens to the PC's s
 ## The way back from the integrated release · 2026-12-28 (made by Claude; branch way-back-integrated-rest)
 base: d4fdbf91 (way-back-with-sharing-off). Merged: f76735f4 (TASK-133, TASK-135). App code: exactly the lines of f76735f4 on top of d4fdbf91, and the new token 20261228-integrated-way-back.
 new: tests/integrated-way-back.spec.js (2 cases), docs/RELEASE_WAY_BACK_INTEGRATED_REST.md. tests/offline-opening-way-back.spec.js now goes back from the integrated release.
+
+## Tests of the integrated release that depended on speed · 2026-12-28 (Claude; tests only, the same on the release and its way back)
+- accounting-staged-effects "pending-span break-end": the break is ended at minute 14, not exactly at its deadline, where the app's own ticker ends it too and only the first caller gets true. New beside it: the ticker comes first and the press second (alice, bob). MANDATORY_COUNT 965 -> 967.
+- accounting-staged-effects "O1 heartbeat readback": only the page opened next gets the later clock. The same change in 7 more places: 6 in accounting-staged-effects, 1 in accounting-start-stamp (wish of the reviewer, who had them 20 of 20 red with a pause there and 20 of 20 green with the change).
+- offline-lab.mjs: `pressTime()` takes the time of a press from the page itself. The specs of the release and of the way back use it, and allow 1 s instead of 2 s.
+- records: DECISIONS (19 files without a version; the late "Timer was running"), TASK-143.
+App files, tokens, pins and the known-failures list unchanged.

@@ -7473,3 +7473,12 @@ why not a revert: f76735f4 itself, opened after the release with sharing OFF, se
 hosted: run and result in the evidence folder, because the run is on this commit. The repeats after the last test changes are there, too.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages itself.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/
+
+## Going back and forward, with the corrected tests · 2026-12-28 (tested by Claude, the builder)
+tests/integrated-way-back.spec.js and tests/offline-opening-way-back.spec.js, three times each on a calm PC: 27 of 27. On the release: tests/integrated-release.spec.js three times: 6 of 6. The time of each press is taken in the page itself, limit 1 s.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/ (way-back-3x.txt, release-cases-3x.txt)
+
+## Last change to the tests and records · 2026-12-28 (tested by Claude, the builder)
+changed cases (O1, recovery after reload, end of a break) on the PC, one worker: 54 of 54. playwright --list: 3,113 (2,121 wider, 967 accounting, 25 acceptance). ESLint 0 errors, www/ parity, npm-test-wiring 6 of 6, ci-test-report 19 of 19. No app file changed, so npm test, the accounting suite and the household tests were not repeated.
+hosted: run and result in the evidence folder.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/ (changed-cases-release.txt, changed-cases-way-back.txt)

@@ -117,7 +117,8 @@ for (const uid of ['alice', 'bob']) {
       const pattern = `http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`; await page.route(pattern, route => route.abort('failed'));
       expect(await page.evaluate(() => _startTimer('Frozen recovery decision'))).toBe(true);
       await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, T0 + 5 * MIN);
-      await page.evaluate(at => window.__setNow(at), T0 + 10 * MIN);
+      // Only the page opened next sees the later time: the ticker of the page before could note that the timer still ran, and then nothing is asked.
+      await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 10 * MIN);
       await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
       await expect(page.locator('#recovery-overlay')).toBeVisible();
       await page.evaluate(at => window.__setNow(at), T0 + 45 * MIN);
@@ -170,7 +171,8 @@ for (const uid of ['alice', 'bob']) {
       const pattern = `http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`; await page.route(pattern, route => route.abort('failed'));
       expect(await page.evaluate(() => _startTimer('Original recovery phase'))).toBe(true);
       await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, T0 + 5 * MIN);
-      await page.evaluate(at => window.__setNow(at), T0 + elapsed * MIN);
+      // Only the page opened next sees the later time: the ticker of the page before could note that the timer still ran, and then nothing is asked.
+      await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + elapsed * MIN);
       await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
       await expect(page.locator('#recovery-overlay')).toBeVisible(); expect(await page.evaluate(() => handleRecovery(false))).toBe(true);
       const fact = await page.evaluate(() => accountingCoordinator().snapshot().queue.find(op => op.input.ordinary?.kind === 'resume'));
@@ -292,7 +294,8 @@ for (const uid of ['alice', 'bob']) {
     await page.route(pattern, route => route.abort('failed'));
     expect(await page.evaluate(() => _startTimer('Native recovery transfer'))).toBe(true);
     await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, T0 + 5 * MIN);
-    await page.evaluate(at => window.__setNow(at), T0 + 45 * MIN);
+    // Only the page opened next sees the later time: the ticker of the page before could note that the timer still ran, and then nothing is asked.
+    await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 45 * MIN);
     await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
     await expect(page.locator('#recovery-overlay')).toBeVisible();
     await page.evaluate(() => { window.__o1NativeSchedules = []; LocalNotifications = {
@@ -361,7 +364,9 @@ for (const uid of ['alice', 'bob']) {
     await expect.poll(() => inspectHeld).toBe(true);
     await page.evaluate(at => { window.__setNow(at); window.__heldObservation = observeOrdinaryProvisional(); }, T0 + 5 * MIN);
     expect(await page.evaluate(() => ordinaryProvisionalState().observedAt)).toBe(T0 + 5 * MIN);
-    await page.evaluate(at => window.__setNow(at), T0 + 45 * MIN);
+    // Only the page opened next sees the later time. The one-second ticker of the page before would otherwise note at minute 45
+    // that the timer still ran, if it came before the reload, and then there is rightly no recovery question.
+    await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 45 * MIN);
     await page.unroute(pattern); await page.route(pattern, route => route.abort('failed'));
     await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
     await expect(page.locator('#recovery-overlay')).toBeVisible();
@@ -375,7 +380,8 @@ for (const uid of ['alice', 'bob']) {
     await page.route(pattern, route => route.abort('failed'));
     expect(await page.evaluate(() => _startTimer('Recovery ACK race'))).toBe(true);
     await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, T0 + 5 * MIN);
-    await page.evaluate(at => window.__setNow(at), T0 + 45 * MIN);
+    // Only the page opened next sees the later time: the ticker of the page before could note that the timer still ran, and then nothing is asked.
+    await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 45 * MIN);
     await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
     await expect(page.locator('#recovery-overlay')).toBeVisible();
     await page.unroute(pattern); await page.evaluate(() => accountingCoordinator().drain());
@@ -466,7 +472,8 @@ for (const uid of ['alice', 'bob']) {
     expect(original.frame).toMatchObject({ running: true, taskStartTime: T0, currentTask: 'O1 original work' });
     expect(await page.evaluate(() => ({ running, entries, lastUndoAction }))).toEqual({ running: false, entries: [], lastUndoAction: null });
     await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, T0 + 5 * MIN);
-    await page.evaluate(at => window.__setNow(at), T0 + 45 * MIN);
+    // Only the page opened next sees the later time: the ticker of the page before could note that the timer still ran, and then nothing is asked.
+    await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 45 * MIN);
     await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
     await expect(page.locator('#recovery-overlay')).toBeVisible();
     expect(await page.evaluate(() => handleRecovery(false))).toBe(true);
@@ -482,7 +489,8 @@ for (const uid of ['alice', 'bob']) {
     await page.route(pattern, route => route.abort('failed'));
     expect(await page.evaluate(() => _startTimer('O1 intentional close'))).toBe(true);
     await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, T0 + 5 * MIN);
-    await page.evaluate(at => window.__setNow(at), T0 + 45 * MIN);
+    // Only the page opened next sees the later time: the ticker of the page before could note that the timer still ran, and then nothing is asked.
+    await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, T0 + 45 * MIN);
     await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page, world);
     await expect(page.locator('#recovery-overlay')).toBeVisible();
     expect(await page.evaluate(() => handleRecovery(true))).toBe(true);
@@ -2316,6 +2324,30 @@ for (const uid of ['alice', 'bob']) {
     expect(await remote(world, uid)).toEqual(before);
     expect(await page.evaluate(() => accountingCoordinator().snapshot().queue)).toHaveLength(0);
   });
+  test(`${uid}: at its deadline the app ends the break itself, and a press on End that comes second changes nothing`, async ({ page }) => {
+    const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
+    expect(await page.evaluate(() => _startTimer('Writing'))).toBe(true);
+    await page.evaluate(ts => window.__setNow(ts), T0 + 10 * MIN);
+    expect(await page.evaluate(() => startBreak(5))).toBe(true);
+    let release, writes = 0; const held = new Promise(resolve => { release = resolve; });
+    await page.route(`http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`, async route => {
+      if (route.request().method() !== 'PATCH') return route.continue();
+      const response = await route.fetch(); writes++; await held; await route.fulfill({ response });
+    });
+    await page.evaluate(ts => window.__setNow(ts), T0 + 15 * MIN);
+    try {
+      await expect.poll(() => writes, { timeout: 15_000 }).toBe(1); // nobody pressed: the one-second ticker did it
+      expect(await page.evaluate(() => endBreak())).toBe(false);
+    } finally { release(); }
+    await expect.poll(() => page.evaluate(() => breakActive || accountingHasPending()), { timeout: 15_000 }).toBe(false);
+    await page.evaluate(() => accountingCoordinator().drain());
+    const after = await remote(world, uid);
+    expect(after.entries.map(({ activity, tsStart, ts }) => [activity, tsStart, ts]).sort((a, b) => a[1] - b[1]))
+      .toEqual([['Writing', T0, T0 + 10 * MIN], ['Break', T0 + 10 * MIN, T0 + 15 * MIN]]);
+    expect(after.timer).toMatchObject({ running: true, taskStartTime: T0 + 15 * MIN });
+    expect(await page.evaluate(() => [running, breakActive, taskStartTime, accountingHasPending()])).toEqual([true, false, T0 + 15 * MIN, false]);
+    expect(writes).toBe(1);
+  });
   for (const kind of ['switch', 'break-start', 'break-end']) {
     test(`${uid}: pending-span ${kind} keeps entries, cursor and Undo unchanged during pending ACK`, async ({ page }) => {
       const world = await emulator.fresh(rules); await open(page, world, uid); await pinned(page, world);
@@ -2327,9 +2359,11 @@ for (const uid of ['alice', 'bob']) {
         await page.evaluate(ts => window.__setNow(ts), T0 + 10 * MIN);
         expect(await page.evaluate(() => startBreak(5))).toBe(true);
       }
-      await page.evaluate(ts => window.__setNow(ts), T0 + (kind === 'switch' ? 35 : kind === 'break-start' ? 10 : 15) * MIN);
+      // The break is ended a minute early: from its deadline (minute 15) on, the app's own ticker ends it as well, and whoever comes second gets false.
+      const pressedAt = T0 + ({ switch: 35, 'break-start': 10, 'break-end': 14 })[kind] * MIN;
+      await page.evaluate(ts => window.__setNow(ts), pressedAt);
       const local = () => page.evaluate(() => ({ entries, taskStartTime, blockStartTime, currentTask, running, breakActive, lastUndoAction }));
-      const before = await local();
+      const before = await local(); expect(before.breakActive).toBe(kind === 'break-end');
       let release, submitted = false; const held = new Promise(resolve => { release = resolve; });
       const pattern = `http://127.0.0.1:${emulator.port}/rooms/uid_${uid}.json*`;
       await page.route(pattern, async route => {
@@ -2344,7 +2378,7 @@ for (const uid of ['alice', 'bob']) {
         expect(await local()).toEqual(before);
         release(); expect(await action).toBe(true);
         const after = await remote(world, uid);
-        const record = after.entries.find(entry => entry.id === T0 + (kind === 'switch' ? 35 : kind === 'break-start' ? 10 : 15) * MIN);
+        const record = after.entries.find(entry => entry.id === pressedAt);
         expect(record._csWrite.operationId).toBe(after.timer._csWrite.operationId);
         expect(await page.evaluate(() => taskStartTime)).toBe(record.ts);
       } finally { release(); await action.catch(() => {}); }

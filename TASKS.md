@@ -6466,6 +6466,22 @@ acceptance:
 constraints: Hard Rule 9. The old entries stay untouched until the owner decides. No wider redesign. Gate `approved`, held for the owner. Independent review.
 result: DECISIONS #90; TEST_REPORT.md. Live and every waiting release have the same fault.
 
+### TASK-143 - "Timer was running" is not asked when Stop was pressed before it opened
+status: todo
+owner: not assigned; independent review by another account
+source: found 2026-12-28 by the review of the integrated release (fd9e2e28 on review/integrated-rest). f76735f4 has it too
+priority: P2
+depends-on: none
+files: index.html (the recovery question: `setTimeout(() => showRecoveryModal(recovery), 600)` and `showRecoveryModal`), www/index.html, tests
+context: the app decides while loading that the question is needed, and opens it 0.6 s later without looking again. If Stop was pressed in between, the question is about a session that has ended. "No, it was accidental" says "Timer resumed", but the Stop counts. Offline, "Yes, I closed it" does nothing and the question stays. No time is lost: 8 of 8 tries saved the session once, with the right time.
+acceptance:
+  - [ ] forced (Stop within 0.6 s after loading), online and offline: red before, green after
+  - [ ] after such a Stop the question does not open, and the session is saved once with the time of the press
+  - [ ] without a Stop the question comes as before, and both answers work as before
+  - [ ] no message says that the timer goes on when it does not
+constraints: Hard Rules 4, 6, 8 and 9: the crash check stays where it is and runs once. Gate `approved`, held for the owner.
+test steps: open the app with a running session that was closed more than 2 minutes ago, press Stop at once, with and without internet; then the accounting suite and npm test.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

@@ -19,10 +19,10 @@ test.afterEach(async () => { await d?.close(); d = null; });
 const button = (page, name) => page.getByRole('button', { name }).filter({ visible: true }).first();
 const runs = page => page.evaluate(() => { const view = (typeof ordinaryProvisionalState === 'function' && ordinaryProvisionalState()) || accountingWaitingBefore(); return view ? view.frame.running : running; });
 const now = page => page.evaluate(() => Date.now());
-const start = async (page, task) => { await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(task); const at = await now(page); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => runs(page)).toBe(true); pressed.push([task, at]); };
+const start = async (page, task) => { await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(task); const at = await L.pressTime(page, 'keydown', () => page.locator('#hero-task-input').press('Enter')); await expect.poll(() => runs(page)).toBe(true); pressed.push([task, at]); };
 /** Closed for more than two minutes, also because the PC is slow: the app asks first whether the timer went on. */
 const wentOn = async page => { const no = page.getByRole('button', { name: /No, it was accidental/ }); if (await no.isVisible()) await no.click({ timeout: 8000 }); };
-const stop = async page => { await wentOn(page); const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
+const stop = async page => { await wentOn(page); const at = await L.pressTime(page, 'click', () => button(page, /^Stop$/).click({ timeout: 8000 })); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
 const later = async minutes => { const page = await d.context.newPage(); await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: 'x' })); // moves the clock of every page of this device
   await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); const off = await page.evaluate(() => localStorage.getItem('__off')); await page.close(); await L.clockHeard(d, off); };
 const noted = page => page.waitForFunction(() => Object.keys(localStorage).some(key => key.includes('ta3-heartbeat-ts') && Date.now() - Number(localStorage.getItem(key)) < 20000), null, { timeout: 25000 });
@@ -46,7 +46,7 @@ async function arrived(page) {
   await L.settle(page); expect(await page.evaluate(() => [accountingHasPending(), accountingReviewItems().length])).toEqual([false, 0]);
   const saved = Object.values(await world.read(`rooms/${L.room('anna')}/entries`)).filter(entry => /^Session/.test(entry.activity)).sort((a, b) => a.tsStart - b.tsStart), ended = pressed.filter(item => item.length === 3);
   expect(saved.map(entry => entry.activity)).toEqual(ended.map(item => item[0]));
-  saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(2000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(2000); });
+  saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(1000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(1000); });
 }
 /** The site has this build now, and the device opens it until its sw.js has taken over. */
 async function goBack(had = false) { lab.state.build = null; await d.net('on'); const { page, first } = await L.newWorker(d, null, had); expect(first.error).toBeNull(); await L.usable(page); await isTimeRelease(page); return page; }
