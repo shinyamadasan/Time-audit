@@ -7515,3 +7515,14 @@ evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r5/
 ## TASK-128, 20 rounds on 75593875 · 2026-12-28 (run by Claude, recorded here with the planning release)
 20 of 20 local rounds green: 5,340 runs, 0 failed. Each round is the whole of overtaken-second-half (169), overtaken-start (58) and full-storage-overtaken (40), 267 cases, 3 workers, 30 to 38 minutes. Hosted run 52171005950 on the same head: 16 of 16 jobs green.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/rounds-summary.txt
+
+## Planning release on the release with sharing OFF · 2026-12-28 (tested by Claude, the builder)
+hosted: one CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+npm test chain: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors, www parity, functions copies and rules file equal.
+browser, local, on the final app files: planning, plan, unfinished, tomorrow, calendar, week and personal-day specs 420 of 436; partner, sharing OFF, settings sync, today, My Day, task completion, offline opening, offline check-in and review specs 590 of 594; the seven accounting specs that sharing OFF's line changed 660 of 660.
+  All 20 failures are on the unchanged known-failures list. household-my-day (Meal Prep emulators): 21 of 21. The full-storage (except morning) and overtaken specs only hosted this time.
+new, sharing OFF with a moved task (tests/partner-sharing-text.spec.js, 4 cases), red without the protection, by changing one line of storage.js each time:
+  OFF sends a record that holds the moved task: the partner's account reads it in 33 of 329 and 30 of 321 reads; both OFF cases fail. An old ON is not checked with the server: the case with the device without a connection fails. With the app as it is: 0 reads, 4 of 4 green.
+going back to 99c24578 and forward again: DECISIONS #86, "Going back"; tests/planning-way-back.spec.js with the real files of both builds; the steps of the owner page rehearsed with git in a clone, also after the off switch: exactly the files named.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, GitHub Pages itself.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-planning/
