@@ -8721,4 +8721,4 @@ index.html `accountingOnlyReads`, storage.js `forceSyncNow` (N4): a refresh that
 M1: the test looked once, too early; now it waits until nothing is left, and checks the server's entries and timer again at the end.
 tests/legacy-second-device-sync.spec.js: the "existing envelope" cases now always meet the order in which the phone stood still, and the timeline may be drawn up to 170 ms after the entries (the same on the old version).
 new: accounting-stuck-refresh.test.js (5), tests/legacy-phone-stuck-read.spec.js (10, in the mandatory hosted list: 912 -> 922).
-tests/accounting-stale-command.spec.js, "mixed builds: a phone shape settled by M2": red in 1 of 8 here, because it looked while an ordinary refresh of the old build 7e86d4a was on its way. Now it waits for the empty queue.
+tests/accounting-stale-command.spec.js, "mixed builds: a phone shape settled by M2": red in 1 of 8 here, because a refresh of the old build 7e86d4a began between the wait and the look. Now both are one moment.
