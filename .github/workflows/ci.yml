@@ -379,10 +379,10 @@ env:
   # TASK-129 review round 1 (27a2656): plan-authority.js, planning-numbers.js, root and www/; token unchanged (never shipped). Was web 01b3edf8..., bundle 6bf0305e... at d60d35a. Rules unchanged.
   # TASK-129 after its approval (f9aaf2b): plan-authority.js, root and www/; token unchanged (never shipped). Was web 6f1568b9..., bundle a3e7ded1... at 27a2656. Rules unchanged.
   # Planning release, TASK-111, 114 and 129 on sharing OFF (7f31cd3c): recomputed on the merged tree (D:/t/pins.mjs), token 20261228-planning. Was web 5ab7e65a..., bundle 17677668... at 99c24578. Rules unchanged.
-  # Planning release with the fix for a write without an answer (0e6b8878): storage.js as in 68c02915, token 20261228-planning-resend, root and www/ (D:/t/pins.mjs). Was web 9f33b48d..., bundle 25754a4c... at 7f31cd3c. Rules unchanged.
-  # Planning release with only the off switch changed (false in sw.js and www/sw.js): web e530a75344a7fe30a64a297806b6db5430f792be8aee3688b49f404e473acd85, bundle 189690342cbf0e485de07e130bf0f48d82c67a4c6f9f75b08895ffd8e867e153. Use these, not the ones above.
-  RELEASE_WEB_TREE: 56a56717946ef2f30fadc29cfec7904cbf144c3b14a84145c71908a1255cfc49
-  RELEASE_BUNDLE_TREE: 9a79860d90d496e201b284210d56582060763b020956f933d6a98d358c7c6f82
+  # Planning release with the fix for a write without an answer (e3b5fa9a): storage.js as in 68c02915, token 20261228-resend-planning, root and www/ (D:/t/pins.mjs). Was web 9f33b48d..., bundle 25754a4c... at 7f31cd3c. Rules unchanged.
+  # Planning release with only the off switch changed (false in sw.js and www/sw.js): web 3371484b7e5cf3868a6d9176ab83d7df9737b6fae5ee71b0722aedda12a6d78f, bundle e876bf79227909e365d3add7f3480dc0bdaf2852e233943915ef458ccc4c000f. Use these, not the ones above.
+  RELEASE_WEB_TREE: abb83b6d5438be6a61a7c6ad5f0ff7d61cd21ccb0051c65641b92337eaa1a9ef
+  RELEASE_BUNDLE_TREE: 400e7a049009921af2f8fe3b2b23a3340c03659388d3f4c22340f2065c3f36bc
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
