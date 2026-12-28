@@ -8,7 +8,7 @@ The time release (TASK-120, 127 and 128, at 7559387; its app files are those of 
 ## Before you go back
 **A device that was not updated can show your day again.** This is true for every device of yours with a version older than the sharing release, also the one that was live before it and the Android app.
 If that device was offline while you turned sharing off on another one, your partner can see your day again for a moment when it is back online. If its connection drops again right then, your partner can see it for longer: until that device is online again.
-This build itself does not do that. So update or open **every** device with internet. If your day must not be seen and you cannot do that, open Settings › Partner and press Remove partner before you go back.
+This build itself does not send your day again in this way (one rare case remains, see "What people notice"). So update or open **every** device with internet. If your day must not be seen and you cannot do that, open Settings › Partner and press Remove partner before you go back.
 
 ## How to release it
 No data has to be changed. **If the off switch was pushed before, first `git revert <the off switch commit>` and do not push yet**; without this, git stops with a conflict in ci.yml. Nothing else is reverted.
@@ -22,6 +22,7 @@ If the time release must go back too: that build (`way-back-task-128`) was made 
 
 ## What people notice
 - Sharing OFF keeps sending only the totals.
+- If sharing is turned off without internet, and another device of the same person sends something new in the same moment in which this goes through, the partner can see the day once more for a moment. If that device loses its connection right then, it is longer: until it is online again.
 - If sharing is turned off on one device without internet and then on again on another one, the partner can miss the day for a moment when the first device is back online. It comes back by itself.
 - The app opens only with internet again, or within about 10 minutes of the last visit.
 - A page that is open goes on, and is on this build after its next reload.

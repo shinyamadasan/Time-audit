@@ -8758,3 +8758,5 @@ tests: new tests/sharing-off-reconnect.spec.js (9 cases, forced on the wire; 5 r
 token: 20261228-leak-after-reconnect; 20261228-sharing-heard is retired. WIDER_COUNT 2137. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
 on `release-sharing-off`: one merge of 63cfd48. Token 20261228-sharing-resend; 20261228-leak-after-reconnect is retired. The owner page says what a device with an older version can still show, also before going back. DECISIONS #87 limit 6 says what is known and what remains.
 on `way-back-with-sharing-off`: one merge of the release (de4b4a02). Token 20261228-resend-way-back; 20261228-heard-way-back is retired. WIDER_COUNT 2116. storage.js is byte for byte the release's. tests/offline-opening-way-back.spec.js goes back from the release's new files (34e80c3a).
+after its review (8e426a98, approved): two more cases in tests/sharing-off-reconnect.spec.js (S1: the second of two quick changes; a failed send), one more limit in DECISIONS #87 and on the owner page (S2). WIDER_COUNT 2139. No app code changed.
+on `way-back-with-sharing-off`: the same by one merge of the release. WIDER_COUNT 2118.

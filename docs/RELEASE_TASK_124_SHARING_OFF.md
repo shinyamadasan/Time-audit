@@ -39,6 +39,7 @@ So update or open **every** device with internet. If your day must not be seen a
 - If you turn sharing off on one device without internet and then on again on another one, your partner can miss your day for a moment when the first device is back online. It comes back by itself.
 - A partner on an older version reads "No current update" and "Your partner hasn't shared a day yet", and no totals.
 - Turned off without internet: your partner keeps seeing the day until you open the app with internet. The app says so. This also works when the app was opened from its stored copy.
+- If you turn sharing off without internet, and another device of yours sends something new in the same moment in which this goes through, your partner can see your day once more for a moment. If that device loses its connection right then, it is longer: until it is online again.
 - A device without internet still opens the version before from its own copy until it is online once.
 - What your partner already saw, or has open on a phone without internet, can not be called back.
 

@@ -5729,3 +5729,98 @@ Release: sharing-off-offline, partner-sharing-text, offline-opening 48 of 48; my
 
 ### Not checked
 The whole npm test chain and the other browser specs (hosted only), settings-sync and household-my-day locally, a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages. A really full browser storage: failing saves stood in. How often M1 happens on real devices is not known.
+
+## Release "sharing OFF" and its way back, recheck after d914296a · 2026-12-28 · independent review (Claude, not the builder)
+
+**Verdict: `release-sharing-off` 99c24578: APPROVED. `way-back-with-sharing-off` dd05070d: APPROVED.** No must-fix, no should-fix. Gate: `approved`, held for the owner (privacy).
+Condition: hosted runs 52250714555 and 52250719555 were not finished when this was written (13 of 14 started jobs green each, wider shard 2/4 still running). They must end green on exactly these heads.
+Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off-review/round2/.
+
+### 1. M1 is closed
+- **My old probe** (old ON, OFF on the server, saving fails, plain copy missing), same set-up: the day was sent in 0 of 8 on each head. Before: 3 of 8 and 6 of 8. OFF on a full device and reloaded at once: clean on both. Account change and midnight: clean on both.
+- **Order forced** (tests/sharing-off-start.spec.js, `startSync()` held back): start, reload, full device, account change, partner change, stored copy offline and then online. 8 of 8 on the release, 7 of 7 on the way back, which has no stored copy.
+- **Other paths:** there is one writer of the day, `publishSharedAccountability()`, and the check now stands in it, before both of its writes. The `/public` record holds no more than before. The server's plan update follows the choice saved on the server; not changed.
+- **The new place that is read after a connect** (`rooms/<room>/answered`): the owner may read it, the rules let nobody write it, no listener covers the whole room. So its answer comes from the server. The old place could be answered by the device itself; planted again, the test goes red.
+- **ON goes on** (`zz-on.spec.js`, release): offline twice, a line that drops six times in a few seconds, a line that never answers, opened offline from the stored copy, another account and back. Each new activity reached the partner, 5 to 1,100 ms after the line was back or after it was added. Not one read without the day, so no flicker.
+- **Known limit 6** (a change under way when a connection dies without a sign is sent again) is stated honestly. I did not try it either.
+
+### 2. Changed tests: right
+partner-view.spec.js and wife-shared-accountability.spec.js now call the real `startSync()` on their stand-in database and wait until the saved choice and the check have answered. The real app does the same: the sign-in handler calls it in the same step. The stand-in got `transaction` and `.info/connected`, which the real database has. No check is gone.
+The word "streak" is now allowed at one place only, the planning numbers that ON has shared since TASK-107, and their fields are compared exactly. The ON and OFF states without a sync are covered by the new spec, so nothing is hidden by this.
+
+### 3. TASK-132: right
+When the connection goes, a question under way is dropped, and it is asked again when the connection is back. The test forces the late answer; with the line taken out it goes red.
+
+### 4. Ways back: M2, S1, S2 are fixed
+- In a clone, from live 6ae42cb2 with the four releases, both without the off switch and with it pushed and then reverted first: A, B, C, forward, and A and B a second time each give exactly the named tree. Without that revert git stops at ci.yml, as the pages say.
+- In a browser: partner removed before A or C: refused all the time, and clean after going forward and connecting again. Removed after: the day could be read. The pages now say "before", in all four places that lead there, and that the old build sends the day at its first opening.
+
+### 5. The red case of run 52237077924: a timing slip, nothing hidden
+It failed on 59837d0e in sharing-off-offline.spec.js:35. The device sends the smaller record first and the choice just after. The test waited for the record and then read the choice once. I measured 16 ms between them, with the choice saved and no day in between. The test now waits at most 10 s for the same value, so a choice that is never saved still fails.
+
+### 6. Scope and records
+- App code against 40a7442f and 59d71daa: `sharingChoiceHeard()`, its two uses and the place that is read (storage.js), one line in index.html, tokens. storage.js is the same in both heads. sw.js, rules, functions, extension, workers, scripts and the known-failures list are unchanged. After the last app commit only tests and records changed.
+- One new token each, `20261228-sharing-heard` and `20261228-heard-way-back`, never used before; the old ones are retired. www/ equal.
+- Pins recomputed and equal to ci.yml: release 5ab7e65a / 17677668, way back d15a2fd4 / b6f0a6d6, off switch d84bec67 / 48678a38, rules 14031b8f.
+- Counts: the lists hold 3,065 and 3,044 cases = 2,128 and 2,107 + 912 + 25. Decisions 83, 84, 85, 87 (86 kept for planning; 83 only in the release).
+- Faults planted: 4 of 4 caught (no sync counts as heard; the old place; the late answer; ON never sent). All undone, in a throwaway clone.
+
+### Note
+- After A, the right branch for the offline opening is `way-back-offline-opening`; the page on `main` says so then. The TASK-124 page, gone from `main` by then, says never to use it. Only confusing for someone who reads the old page; no action.
+
+### Tests run here
+Release 158 of 158: start and offline 12, sharing text, partner-view and wife-shared 47, settings-sync, planning numbers and the two partner-plan specs 99. Way back 61 of 61: start, sharing text, partner-view and wife-shared 54, way back 7. My probes: 21 of 21 on the release, 12 of 12 on the way back. Node: 136 on each, 0 failed.
+
+### Not checked
+The whole npm test chain, household-my-day, pairing and the other browser specs (builder and hosted only); a connection that dies without a sign; a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its installed rules, GitHub Pages; a really full browser storage (failing saves stood in).
+
+## TASK-124, a write of the day that was never answered · 2026-12-28 · independent review of `task-124-leak-after-reconnect` (Claude, not the builder)
+
+**Verdict: 63cfd488 (base 99c24578): APPROVED.** No must-fix, two should-fix (one test file, one paragraph; no app code). Gate: `approved`, held for the owner (privacy).
+My approval of 99c24578 had listed "a connection that dies without a sign" as not checked. That was this leak, and I should have forced it then. The hosted runs that approval waited for, 52250714555 and 52250719555, ended green on exactly those heads.
+Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-leak-after-reconnect-review/.
+
+### Should
+- **S1. Two lines of the fix have no test.** With `if (sending.again) publishSharedAccountability()` taken out, all 9 new cases stay green, but with ON and online the second of two quick changes never reaches the partner until something else changes. With the reset of the signature after a failed send taken out, also 9 green, but the same day is not sent again after a failure. The code is right in both; my cases p13 and p14 (rvp-f.spec.js) pass on it and each goes red without its line. Add them; WIDER_COUNT then goes up by 2.
+- **S2. One more limit for DECISIONS #87, "Not cured".** The compare looks at the record, not at the choice. If the smaller record is stored a moment before OFF itself, and a day arrives between the two, the server refuses it, but this device has not heard OFF yet and sends the day again. Forced with 0.26 s between the two: readable for 0.11 s, then this device cleans it. If its line ends exactly then, the day stays until it is back (forced, 4 s, clean afterwards). Pressed online, the choice goes out first (8 of 8 presses), so this needs an OFF that was pressed without internet, or a choice that had to be sent twice. Not new: the version before does the same. The text "is refused, and the choice is looked at again" sounds safer than it is.
+
+### 1. Cause and fix
+- **SDK:** read in 10.12.2, and the same lines are in the minified file the app loads. At a disconnect it drops only writes that have a compare value **and** were sent. Everything else is sent again before `.info/connected` is reported.
+- **So a transaction made while there is no connection is kept and sent at the reconnect.** Forced directly on the SDK: with a changed record the server refuses it; with the same record it is accepted. The compare alone is not enough. What closes this is that the app starts none in that state: "live" is removed in the same step in which the SDK drops its writes, and only one send runs at a time, so none waits behind another.
+- **Forced in the app, no day readable in any:** a change in the same step as goOffline; changes while the socket is gone; a line dead without a sign, then closed; the same line alive again with its messages arriving after OFF. 99c24578 sends the day again in the last two.
+- **First call:** the own copy, or null when it is not there yet. Null is refused by the server if a record exists, and the function is asked again with the real one. A repeat sends the record as it was built at the first try, so it can be older by the time of one answer; the newest goes right after.
+- **Choice first, record later:** a day that was on its way can be readable until this device's own clean record arrives (0.6 s with a line of 0.6 s). DECISIONS says so. Same as before.
+- With the look at the choice inside the transaction taken out, all 9 cases stay green too: when OFF is heard, the smaller record is sent in the same step and ends the transaction. It is a second lock, not the one that holds. Keep it.
+
+### 2. Permission
+Yes, a transaction needs to read the place. The rules file lets the owner read and write the own `shared`, with or without a partner, so linking and unlinking do not matter. The file is the same as on `main` (14031b8f). **Which rules are installed on the live database was not checked.** If the owner could not read there, the partner would get no new day with ON; nothing would leak. Look at it before the release.
+Another account while a send waits: the next account's record is sent, nothing of the first in it, and back again works.
+
+### 3. ON
+- Two devices changing in turn, 12 changes on a slow line: 12 messages, none in the 8 s after, 600 reads and none without the day.
+- Conflicts without end: 25 tries, then "maxretry", then quiet; the next change goes. Refused: 2 tries for 2 changes, no loop.
+- One message per change, also with 15 kB and with an emoji cut in half. The first send after a start needs two, so closing the app at once can lose that one until the next start.
+- While the answer never comes: another save took 3 ms, and OFF goes at once. Only a newer day waits. Entries, plans, timer: no line changed.
+- Partner: one change on the server per send, as before, so no flicker. My old probe for ON (offline, dropping line, stored copy, other account) passes.
+
+### 4. OFF and "never chosen"
+As before. OFF pressed while a day is on its way, and ON/OFF four times quickly: clean each time. "OFF, then ON elsewhere: the day is missing until this device hears ON": **accept.** It shows less, for a moment, and corrects itself.
+
+### 5. Other writes that can be repeated
+`public` (deep work today, name, avatar), `partnerUid`, `pairCode`, `pairs`, nudges: none holds anything that OFF hides. A repeated OFF record is the smaller one. The room itself is readable by the owner only. The server's plan update compares too and reads the choice after the record. No other writer of the day.
+
+### 6. Tests
+- On 99c24578 **5 of the 9 are red, not 9**, each because the day was readable or sent again. The other 4 say that ON and the ordinary case stay as they were, and are green on both; CHANGELOG says it right.
+- The changed older tests check no less: they now also count or compare transactions, and the writer check also names the only caller.
+- remaining-remote-account-isolation: the same 18 of 27 fail on 63cfd488 and 99c24578, and all 18 are on the known list.
+- Faults planted: 3 of 6 caught (`set()` again; several at a time; own record not followed). The other 3: S1 and the last point of 1. All undone, in a throwaway clone.
+
+### 7. Texts and records
+Owner page: now true ("Until it knows, it sends nothing of the day"), no change needed. DECISIONS: true except S2. The off-switch pins in ci.yml are marked as not recomputed; do that at the integration.
+Pins recomputed and equal: web 741fa062, bundle 84190daa, rules 14031b8f. List 3,074 = 2,137 + 912 + 25. www/ equal. One new token, the old one retired.
+
+### Tests run here
+New spec 9 of 9. Sharing text, partner-view, wife-shared 47; settings-sync, planning numbers, previous-day list 87; start and offline 12: all passed. My older probes 21 of 21. New probes: all orders above. `npm test`: exit 0, 3,280 passed, 1 skipped, 0 failed.
+
+### Not checked
+A hosted run of 63cfd488 (none exists); the live database and its installed rules; a real phone that sleeps, the Android app, Safari, Firefox, real accounts, GitHub Pages; the merge into `release-sharing-off` and `way-back-with-sharing-off`.
