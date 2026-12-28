@@ -8892,3 +8892,9 @@ S1: a release beside "Save plan" counts only when the button itself moved and th
 S3: a save that this device cannot keep changes nothing, says "Not saved" and is never called saved (`keepWeekly()`). S4: the press cases count the writes.
 release token: 20261228-weekly-saved; 20261228-weekly-text is retired.
 → status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-139, after Tab the notice never covers the Capture field · 2026-12-28 (built by Claude; branch task-139-notice-covers-field, not integrated)
+cause: hosted run 52302709101. After Tab the app moves the field clear of the notice. The browser's own smooth scroll to the field, which brings only the line of the caret in view, can end later and undo that: 13 px stayed covered until something moved. The same code is live (6ae42cb).
+index.html, status dock script: it looks once more when the page has stopped (`scrollend`). Not after a tap, a wheel or a scroll key, and not after Enter, Space or Escape, because what they press may move the page on purpose.
+tests/focus-my-day-controls.spec.js: 6 new cases. The late scroll is forced (PC and phone, with and without reduced motion); a page moved by Enter or Space, and a tapped field, are left alone. No existing case changed.
+token: 20261228-notice-field; 20261228-sharing-resend is retired. WIDER_COUNT 2145. Rules, functions, extension, entries, timer, storage.js and sw.js unchanged.

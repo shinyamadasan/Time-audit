@@ -1966,13 +1966,15 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   const dock = document.getElementById('status-dock');
   if (!dock || typeof ResizeObserver !== 'function') return;
   const focusScreen = document.getElementById('focus-overlay');
-  let lastTop = Infinity, by = '';
+  let lastTop = Infinity, by = '', arriving = false;
   // How the user last moved (TASK-101). A text field is :focus-visible after a tap too, so :focus-visible alone does not tell.
   document.addEventListener('pointerdown', () => { by = 'pointer'; }, true);
   document.addEventListener('wheel', () => { if (by === 'tab') by = 'scroll'; }, { capture: true, passive: true });
   document.addEventListener('keydown', event => {
     if (event.key === 'Tab') by = 'tab';
     else if (by === 'tab' && /^(Page|Home|End|Arrow)/.test(event.key)) by = 'scroll';
+    if (event.key === 'Tab') arriving = true;
+    else if (/^(Enter|Escape| )$/.test(event.key)) arriving = false; // what they press may move the page on purpose
   }, true);
   // A control the keyboard is on that the notice has just covered moves clear of it (WCAG 2.4.11, TASK-098): in Focus, and on the
   // page behind it (My Day). One the user scrolled away from, or under the notice, stays there. On the page a control reached with
@@ -1988,6 +1990,8 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
     if (at.bottom > box.top + 1 && at.right > box.left && at.left < box.right && (justCovered || (!inFocus && by === 'tab'))) el.scrollIntoView({ block: 'nearest' });
   };
   document.addEventListener('focusin', () => { if (by === 'tab') requestAnimationFrame(keepClear); });
+  // The browser's own scroll to that control can end after the move above and undo it: look once more where the page stopped (TASK-139).
+  document.addEventListener('scrollend', () => { if (by === 'tab' && arriving) keepClear(); });
   const apply = () => {
     const box = dock.getBoundingClientRect(), top = dock.offsetHeight ? box.top : Infinity;
     const covered = dock.offsetHeight ? Math.max(0, Math.ceil(window.innerHeight - box.top)) + 8 : 0;

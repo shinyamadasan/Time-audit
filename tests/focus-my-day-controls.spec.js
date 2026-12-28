@@ -365,8 +365,78 @@ test('My Day, real Tab presses with smooth scrolling: the Capture field stops cl
   await expect.poll(under, { message: 'clear of the taller notice' }).toBeLessThanOrEqual(1);
 });
 
+// The browser moves the page to a field reached with Tab by itself, and that move can end after the app's own. Seen on the test machines: only the
+// line of the caret in view, the field 13 px under the notice, for good (TASK-139). Here that late move is made on purpose, every time.
+const lateMove = page => page.evaluate(() => {
+  const field = document.getElementById('command-capture-text'), under = () => Math.round(field.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top);
+  const frames = async n => { while (n--) await new Promise(resolve => requestAnimationFrame(resolve)); };
+  field.addEventListener('focus', async () => {
+    await frames(3); // the app moves in the first frame
+    window.addEventListener('scrollend', () => { globalThis.__lateMoveEnded = under(); }, { capture: true, once: true });
+    scrollBy(0, under() - 13);
+  }, { once: true });
+});
+const tabTo = async (page, control) => { for (let i = 0; i < 60 && !(await control.evaluate(el => el === document.activeElement)); i++) await page.keyboard.press('Tab'); await expect(control).toBeFocused(); };
+for (const device of [PC, PHONE]) for (const motion of ['no-preference', 'reduce']) test(`${device.name}, motion ${motion}: the browser's own scroll ends after the app's, and the Capture field still ends up clear of the notice`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: motion });
+  await openApp(page, { size: device.size });
+  await begin(page, await addItem(page, 'Laundry'), 'Start Focus');
+  await button(page, 'Hide · keep running').click();
+  await expect(screen(page)).not.toHaveClass(/open/);
+  await drain(page);
+  const field = page.locator('#command-capture-text');
+  await field.evaluate(el => el.closest('details')?.setAttribute('open', ''));
+  await lateMove(page);
+  await tabTo(page, field);
+  await expect.poll(() => page.evaluate(() => globalThis.__lateMoveEnded), { message: 'the late move left the field under the notice' }).toBe(13);
+  const under = () => at(page).then(place => place.under);
+  await expect.poll(under, { message: 'clear of the notice again' }).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(500);
+  expect(await under(), 'and it stays so').toBeLessThanOrEqual(1);
+  await shot(page, `late-move-${device.name}-${motion}`);
+  // Someone who then scrolls on, until the notice covers half of the field, is left there.
+  const before = await at(page);
+  await page.mouse.move(100, 300);
+  await page.mouse.wheel(0, before.under - 20);
+  await expect.poll(under).toBeGreaterThan(10);
+  await page.waitForTimeout(700);
+  expect((await at(page)).page, 'not pulled back').toBe(before.page + before.under - 20);
+});
+
+test('My Day: a page that a control moves by itself, pressed with Enter or Space, is not pulled back to that control', async ({ page }) => {
+  await myDay(page, PHONE.size);
+  await page.evaluate(() => {
+    const go = Object.assign(document.createElement('button'), { id: 'test-go', textContent: 'Go' });
+    go.onclick = () => scrollBy(0, go.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top - 13);
+    document.getElementById('timeline-anytime').prepend(go);
+  });
+  for (const key of ['Enter', 'Space']) {
+    await page.locator('#test-go').evaluate(el => el.focus({ preventScroll: true }));
+    await page.keyboard.press('Tab'); await page.keyboard.press('Shift+Tab');
+    await expect(page.locator('#test-go')).toBeFocused();
+    await settled(page);
+    await page.evaluate(() => { scrollBy(0, 60); }); await page.waitForTimeout(200);
+    await page.keyboard.press(key);
+    await expect.poll(() => at(page).then(place => place.under), { message: key }).toBe(13);
+    await page.waitForTimeout(500);
+    expect((await at(page)).under, key).toBe(13);
+  }
+});
+
 test.describe('touch', () => {
   test.use({ hasTouch: true });
+  test('phone, My Day: a scroll that ends with the tapped Capture field under the notice does not move the page', async ({ page }) => {
+    await myDay(page, PHONE.size);
+    const field = page.locator('#command-capture-text');
+    await field.evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 250));
+    await field.tap();
+    await expect(field).toBeFocused();
+    await page.evaluate(() => scrollBy(0, document.activeElement.getBoundingClientRect().bottom - document.getElementById('status-dock').getBoundingClientRect().top - 13));
+    const before = await at(page);
+    expect(before).toMatchObject({ under: 13, keyboard: true });
+    await page.waitForTimeout(500);
+    expect((await at(page)).page).toBe(before.page);
+  });
   for (const target of ['summary', 'text field']) test(`phone, My Day: a tapped ${target} does not move the page when a background save makes the notice taller`, async ({ page }) => {
     await myDay(page, PHONE.size);
     let control = page.locator('.command-card > summary', { hasText: 'Dishes' }).first();

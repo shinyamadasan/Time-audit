@@ -6533,6 +6533,23 @@ acceptance:
 
 constraints: smallest change; no redesign. Gate `approved`, held for the owner. Independent review.
 
+### TASK-139 - After Tab the notice at the bottom never covers the Capture field
+status: review
+owner: claude
+source: TASK-126 item 1; hosted red again 2026-12-28 (run 52302709101, focus-my-day-controls.spec.js:350, 13 px)
+priority: P3
+depends-on: none; the same on live 6ae42cb2
+files: index.html (the move that keeps the focused control clear of the notice), tests/focus-my-day-controls.spec.js
+
+context:
+  The browser's smooth scroll undoes the app's own move, so the notice covers the field by 13 px until something moves.
+
+acceptance:
+  - [x] forced order red before, green after, phone and desktop width, also with reduced motion
+  - [x] someone who scrolled on is not pulled back; a tap does not move the page
+
+constraints: no softer test, nothing on the known-failures list. Gate `approved`, held for the owner. Independent review.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

@@ -6644,3 +6644,43 @@ A real phone, Android, Safari, Firefox, a screen reader, real accounts, the real
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131-review/round2/
 Gate: `approved`, held for the owner (saved text and sync). Nothing was merged or deployed.
+
+## TASK-139, after Tab the notice never covers the Capture field · 2026-12-28 · independent review of `task-139-notice-covers-field` (Claude, not the builder)
+
+**Verdict: 25283e14111d8022f087239f51a5376a7184abc3 (base 68c02915): APPROVED.** No must-fix, no should-fix. Gate: `approved`, held for the owner, as the task says. A hosted run has not been made; it must end green before this goes further.
+Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-notice-covers-field-review/.
+
+### 1. Cause and fix
+- Forced order: red 4 of 4 on 68c02915 and on live 6ae42cb2 (13 px stay covered), green 4 of 4 on 25283e14. PC and phone, with and without reduced motion.
+- That the browser's own scroll came last in the hosted run is a good reading of its positions, not a proof. The builder says so. The fix does not depend on it: it looks at where the page stopped, whoever moved it.
+
+### 2. Nobody is pulled back
+After Tab to the field, then moving the page, on the fix and on the base side by side. The page ended at the same place on both:
+- wheel, also right after Tab while the page still moved; a finger on the touch screen; dragging the scrollbar and a click in its track (both count as a pointer press); PageUp, PageDown, arrows, Home, End, Ctrl+Home; a tapped field (builder's case).
+- Focus gone from the field, notice hidden, dialog open: no move.
+- Loop: 60 Tabs back and forth, then 2.5 s of quiet: no further correction, no further scroll end. In 270 forced late moves never more than one correction each. One listener, added once at the start.
+
+### 3. Other controls
+Every control on My Day reached with Tab and then with Shift+Tab, with a late move forced on each; PC and phone, text normal and twice as large (270 stops). Base: 184 stay covered. Fix: 4, all the same thing, the date field behind the calendar button, 4 px high and not visible; the same before.
+
+### 4. Limits: true, and no worse than before
+Without `scrollend`: 13 px as before. Space or Escape before the page stops: the same place as on the base. Enter: the field even came clear here.
+
+### 5. Tests and records
+- No line of an existing test was removed. The 4 late-move cases go red without the new line. The Enter/Space case goes red without its guard.
+- The tap case stays green with the check in the new line taken out, because `keepClear()` itself looks for a tap and a scroll too. It goes red only with both out, as the builder did. That is enough.
+- Token `20261228-notice-field` is in no commit before this one; www/ equals the root. App change: 4 lines and the token. storage.js, sw.js, rules, scripts and the known-failures list are unchanged.
+- Pins built again and equal: web 96116f85, bundle 0c7d03d1, only the off switch changed a1d5501e / 461eb446, rules 14031b8f. List 3,082 = 2,145 + 912 + 25.
+
+### 6. The four local reds
+On the known list, all four by name, and red on the base 68c02915 too, with the same messages.
+
+### Note, no action
+The check stays armed until the next tap, wheel, scroll key, Enter, Space or Escape. So if the app itself scrolled the page with none of these, someone on a control would be brought back to it (forced: yes, on the base no). I looked at every place that scrolls the page and found none that does it on its own. Whoever adds one has to think of this.
+
+### Tests run here
+- focus-my-day-controls 95 of 96, the 8 neighbour specs 241 of 246 (4 known). The two others were not failed checks: the test browser ended by itself while several suites ran at once ("Test ended", "browser has been closed"). Repeated alone: 2 of 2 and 5 of 5 green on the fix.
+- `npm test`: exit 0, 3,280 passed, 1 skipped, 0 failed.
+
+### Not checked
+Hosted CI; a real phone, the Android app, Safari, Firefox, a screen reader; the browser's own search in the page (Ctrl+F) while a control has the keyboard; the late scroll happening by itself, without being forced.
