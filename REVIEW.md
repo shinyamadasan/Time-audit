@@ -6385,3 +6385,50 @@ My own round trip, with sharing ON and with OFF: the release writes, the way bac
 
 ### Not checked
 The end of the two hosted runs; the whole npm test chain, household-my-day, pairing and settings-sync on these heads (builder and hosted only; settings-sync and npm test passed here on 63cfd488, same storage.js); a real phone, the Android app, Safari, Firefox, real accounts, the live database, GitHub Pages.
+
+## Three tests that depended on the clock or on speed · be669285..83707cd0 · 2026-12-28 · independent review of `test-clock-and-races` (Claude, not the builder)
+
+**Verdict: 83707cd0: APPROVED.** No must-fix, one should-fix (one word in DECISIONS, not from this change). Gate: `done` by content, tests only. It sits on be669285, which is **not approved** (review/task-141, M1), so it lands with or after that fix, or alone on release-planning.
+Nothing merged or deployed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-clock-races-review/.
+
+### Should
+- **S1. DECISIONS, "New shared field `partnerView.planning`"** lists `streak: {current, best, unknownBefore?}`. The app also sends and accepts `bestAtLeast?`, and this test now fixes it. Add it there.
+
+### 1. What changed
+Three spec files, WIDER_COUNT and two records. No app file, token or known-failures entry. Pins recomputed: web 517f09c9, bundle 74903449, rules 14031b8f, as in ci.yml. Count from `--list`: 3,105 = 912 + 2,168 + 25.
+
+### 2. The causes
+- **Forced, 3 repeats of each case:** the Start's answer held 2.5 s, and 2.5 s between the clock change and the reload. Before 12 of 12 red, after 12 of 12 green.
+- **Focus:** the old red shows a break from T0 + 7. The page before had started a 1-minute round at T0 + 6, and that round was over. Right in the app, wrong order in the test.
+- **Allowlist:** red at 17:13 UTC before, on 7c0f5225 too. After: green in the same hours, 10 of 10, and with the PC set to UTC.
+
+### 3. As strict as before
+Each fault planted in the app, old and new test on the same files:
+
+| Fault | Old | New |
+|---|---|---|
+| extra field in the record | red | 2 of 2 red |
+| extra field in the planning numbers | red | 2 of 2 red |
+| today judged before the deadline | **green** | morning case red |
+| unknown day not said | red | afternoon case red |
+| Start answered, but never written | 2 of 2 red | 2 of 2 red |
+| Start never sent | 2 of 2 red | 2 of 2 red |
+| AutoStart a minute late | 2 of 2 red | 2 of 2 red |
+| AutoStart gone | 2 of 2 red | 2 of 2 red |
+| AutoStart not frozen (clock read when the write is prepared) | 2 of 10 red | 10 of 10 green |
+
+The old allowlist case was red at this hour without any fault too, so its reds in the first two rows prove little. The new check is stricter by content: the exact streak instead of its field names, and the dates.
+The last row is not a loss. The two old reds are the old race, with the same T0 + 7. Neither version can see that fault, because the write is prepared before the test moves the clock. Six other Focus cases in the file go red with it ("Focus capture failure ... AutoStart instant" and "retains absolute phase facts").
+
+### 4. `unknownBefore` and `bestAtLeast`
+Right by the contract. A day counts as pending until its deadline, and is unknown after it when nothing says when the plan was made. Both fields are optional in `buildPartnerPlanning()`, which runs when the record is sent and when it is read. Fed with both forms, the reader says "0-day planning streak" in the morning and "Planning streak unknown" in the afternoon; a date after today is refused whole.
+"Only from noon" holds for this test's data. An unknown earlier day is said in the morning too, and the deadline is the person's own.
+
+### 5. The waits
+The new wait asks for an empty queue, at most 30 s. A Start that is never sent makes it red, and one that is dropped is caught by the last check of the server's entries. A Start that takes up to 30 s passes; settle() already allowed 40 s, and the case is about the check-in.
+
+### Tests run here
+offline-checkin 46 of 46, wife-shared-accountability 7 of 7 (PC in UTC), npm-test-wiring 6 of 6. The Focus case 10 of 10 without a fault.
+
+### Not checked
+The whole of accounting-staged-effects on this head (builder: 262 of 262); the whole npm chain (no file of it changed); a hosted run; the 24 hours one by one (builder); the statement which older builds have the clock fault.
