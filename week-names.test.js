@@ -120,6 +120,39 @@ test('sync keeps the newest review and the newest plan of a week, each on its ow
   assert.equal(merge(review('mine', 5), { plan: { p1: 'no save time' } }).plan.p1, 'no save time', 'a plan without a save time still arrives where there is none');
 });
 
+// TASK-130 must change nothing while every clock is right. The two rules as they were before it (c1e86d9b):
+function mergeBefore({ weeklyPartTime }, local, remote) {
+  if (!local || !remote) return local || remote;
+  const [newReview, newPlan] = ['review', 'plan'].map(part => weeklyPartTime(remote, part) > weeklyPartTime(local, part));
+  if (!newReview && !newPlan) return local;
+  const merged = { ...(newReview ? remote : local), _savedAt: Math.max(local._savedAt || 0, remote._savedAt || 0) };
+  delete merged.plan;
+  const plan = newPlan ? remote.plan : local.plan;
+  return plan ? { ...merged, plan } : merged;
+}
+test('right clocks: save times and merges are exactly those of before; only equal real times differ, and there the server wins', () => {
+  const NOW = Date.parse('2026-12-24T12:00:00Z'), box = loadStorage('UTC', NOW), { mergeWeeklyRecord } = box;
+  vm.runInContext(source('./index.html').match(/^function weeklySaveTime\([\s\S]*?^}/m)[0], box);
+  const record = (text, r, p) => ({ ...(r != null && { overall: text, savedAt: r, _savedAt: Math.max(r, p ?? 0) }), ...(p != null && { plan: { p1: text, ...(p && { savedAt: p }) } }) });
+  const times = [null, 0, 1000, NOW - 5000, NOW - 1];
+  let ties = 0;
+  for (const lr of times) for (const lp of times) for (const rr of times) for (const rp of times) {
+    const local = record('here', lr, lp), remote = record('server', rr, rp);
+    const got = plain(mergeWeeklyRecord(plain(local), plain(remote))), before = plain(mergeBefore(box, plain(local), plain(remote)));
+    const [tieReview, tiePlan] = ['review', 'plan'].map(part => { const t = box.weeklyPartTime(local, part); return t > 1 && t === box.weeklyPartTime(remote, part); });
+    if (tieReview || tiePlan) {
+      ties++;
+      if (tieReview) assert.equal(got.overall, 'server');
+      if (tiePlan) assert.equal(got.plan.p1, 'server');
+    } else assert.deepEqual(got, before);
+    vm.runInContext(`weeklyReviews = ${JSON.stringify({ w: local })}; weeklyOnServer = ${JSON.stringify({ w: remote })};`, box);
+    for (const part of ['review', 'plan']) assert.equal(box.weeklySaveTime('w', part), NOW, 'this device\'s own time');
+  }
+  assert.ok(ties > 0);
+  const same = record('same', 1000, 1000);
+  assert.equal(mergeWeeklyRecord(same, plain(same)), same, 'the same text at the same time: nothing to take');
+});
+
 test('focus wallet: a redemption stored under an old name counts once, in its own week, and is not rewritten', () => {
   const g = {}; vm.createContext(g); g.globalThis = g; vm.runInContext(source('./focus-wallet.js'), g);
   for (const [d, iso] of isoDays(2019, 2041)) assert.equal(g.getFocusWalletWeekKey(d), iso, d.toISOString());

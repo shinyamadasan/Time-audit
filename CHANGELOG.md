@@ -8878,3 +8878,17 @@ After review 12ae4dbc. Token 20261228-stop-checkin.
 index.html: `project()` (`wentOn` also for a Stop or "Take over" of another device's session), `accountingWaitingBefore` (`stands`), `ordinaryProvisionalState`, `shownTimer` (`choice`), `waitingStartWords`. No other app file.
 tests/stop-while-old-entries-wait.spec.js: 21 -> 43 cases (mandatory hosted list 943 -> 965).
 docs/RELEASE_TASK_135_STOP_WHILE_OLD_ENTRIES_WAIT.md: what happens to the PC's session, and the first-download limit.
+
+## TASK-130 and TASK-131 · 2026-12-28 · A weekly text stays saved, and "Save plan" is never missed (built by Claude)
+TASK-130: `weeklySaveTime()` gives a weekly save a time later than every known time of what it replaces (this device's copy and the server's last known one).
+TASK-131: what a save on leaving a review box draws waits until the press is over (`afterPress()`); a press on "Save plan" counts when the page moved and the pointer did not; "Saved" is hidden beside unsaved text and the plan says "Not saved yet" beside its button.
+release token: 20261228-weekly-text; 20261227-offline-overtaken is retired and 8043407 is added to SHIPPED.
+files: index.html, www/index.html, tests/week-names.spec.js, firebase-rules.test.js, personal-day-boundary-web-runtime.test.js, ci.yml (count, pins), records, docs/RELEASE_TASK_130_131_WEEKLY_TEXT.md. No rules or functions change.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.
+
+## TASK-130 and TASK-131 · 2026-12-28 · After the review fa2ddf7 (built by Claude)
+M1: with the same save time and another text, the server's copy wins on every device (`mergeWeeklyRecord`, storage.js). The many-saves case is a named limit (DECISIONS #78, owner page).
+S1: a release beside "Save plan" counts only when the button itself moved and the pointer did not. S2: a press also ends at the window's blur, pointercancel and pagehide.
+S3: a save that this device cannot keep changes nothing, says "Not saved" and is never called saved (`keepWeekly()`). S4: the press cases count the writes.
+release token: 20261228-weekly-saved; 20261228-weekly-text is retired.
+→ status `review`; gate `approved` (held for the owner). Nothing merged or deployed.

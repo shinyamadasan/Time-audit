@@ -7612,3 +7612,21 @@ Base 631be240, after review 12ae4dbc. Emulator and made-up data only. Evidence: 
 UI quick checks: pass (one text in an existing line, seen at 390 px).
 
 **Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
+
+## TASK-130 and TASK-131 · 2026-12-28 (tested by Claude, the builder)
+red first: the first 28 new cases of tests/week-names.spec.js all failed on c1e86d9b. The cases of the page scrolling under the press and of sliding off the button were written later, beside the fix, and were not run without it.
+green: week-names, start-saved-text, my-day-saved-text, tabs-look, device-local-account-isolation, offline-opening: 173 of 173. npm test 117 commands, 3,280 tests, 3,279 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Count: 2,139 wider (playwright --list). Known-failures list unchanged.
+clock an hour, a day and a year ahead, review and plan, emptied and changed: the old text does not come back, and the next saves of both devices arrive. The rules accept such times (firebase-rules.test.js, simulated rules).
+older versions as the other device (one-off, www/ of 6ae42cb and 9b61183, an hour and a day ahead): 6ae42cb 4 of 4; 9b61183 3 of 4. The fourth is the plan on Dec 25, when that version looks for the week under its old name (known, DECISIONS #78).
+press: 1280 and 390 px at 100% and 200% text, 320 px at 200%, mouse; an emulated finger at 390 px. Screenshots of "Not saved yet" at 1280, 390 and 320 px were looked at.
+hosted: run and result in the evidence folder (CI.txt), because the run is on this commit.
+untested: a real phone, the Android app, Safari, Firefox, real accounts, the real server.
+evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131/
+
+## TASK-130 and TASK-131 · 2026-12-28 · After the review fa2ddf7 (tested by Claude, the builder)
+red first on fa2ddf7: M1 6 of 6, S1 (8 px off the edge) 1, S2 3 of 3, S3 4 of 4, and the unit test of right clocks. Two S1 cases passed before too (they guard what must stay). S4: with a double save put in, the counted press cases go red (2 of 2); without the "button moved" check 1 S1 case, and with every box's blur ending the press the TASK-131 blur case.
+right clocks: week-names.test.js compares save times and merges with the rule of c1e86d9b for 625 pairs of records. Identical, except for the same real time with another text, where the server now wins.
+green: week-names, start-saved-text, my-day-saved-text, tabs-look, device-local-account-isolation, offline-opening, full-storage, full-storage-message, settings-sync: 278 of 278. npm test 117 commands, 3,281 tests, 3,280 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Count: 2,155 wider (playwright --list).
+hosted: run and result in the evidence folder (round2/CI.txt), because the run is on this commit.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the real server, a real lost mouse release and a really full disk (both simulated).
+evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131/round2/

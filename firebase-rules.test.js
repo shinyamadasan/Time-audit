@@ -352,6 +352,16 @@ test('brainDump — E. a capture\'s schemaVersion can never be lowered (old clie
   assert.equal(canWrite(mixed, A, '/rooms/uid_alice_uid/brainDump/cap2', bd('cap2', { status: 'archived', disposedAt: 2 })), true);
 });
 
+test('a weekly review and plan may carry the time of a clock that is a day or a year ahead, over an earlier or a later one (TASK-130)', () => {
+  for (const ahead of [864e5, 365 * 864e5]) for (const before of [-1, 1]) {
+    const T = Date.now() + ahead, saved = time => ({ overall: 'x', savedAt: time, _savedAt: time, plan: { p1: 'y', savedAt: time, _savedAt: time } });
+    const root = { rooms: { uid_alice_uid: { weeklyReviews: { '2026-W53': saved(T + before) } } } };
+    for (const [leaf, value] of [['savedAt', T], ['_savedAt', T], ['plan', saved(T).plan]]) {
+      assert.equal(canWrite(root, A, `/rooms/uid_alice_uid/weeklyReviews/2026-W53/${leaf}`, value), true, leaf);
+    }
+  }
+});
+
 test('calendar barrier preserves every audited ordinary owner-write room path', () => {
   const ordinary = [
     'timer', 'intention', 'devices', 'settings', 'templates', 'templatesSavedAt',

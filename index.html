@@ -786,7 +786,7 @@ html[data-signin-state="slow"] .signin-restoring-slow{display:inline}
       <div class="tb-field"><label for="wp-p3">Third priority</label><input type="text" id="wp-p3"></div>
       <div class="tb-field"><label for="wp-deepgoal">Deep work goal, in hours</label><input type="number" id="wp-deepgoal" min="1" max="60" placeholder="For example 20"></div>
       <div class="tb-field"><label for="wp-avoid">What to avoid</label><input type="text" id="wp-avoid" placeholder="A distraction to cut"></div>
-      <div class="tb-actions tb-form-end"><button type="button" class="btn primary" onclick="saveWeeklyPlan()">Save plan</button></div>
+      <div class="tb-actions tb-form-end"><span class="tb-note" id="weekly-plan-unsaved" role="status" hidden>Not saved yet</span><button type="button" class="btn primary" id="weekly-plan-save" onclick="saveWeeklyPlan()">Save plan</button></div>
     </div>
   </section>
 
@@ -14049,6 +14049,32 @@ const WEEKLY_FORM = {
   plan: { p1: 'wp-p1', p2: 'wp-p2', p3: 'wp-p3', deepgoal: 'wp-deepgoal', avoid: 'wp-avoid' }
 };
 const _weeklyFormShown = {}; // per part: the owner and week, and per field the saved text last seen, the untyped form value, and a clash with another device
+// Leaving a review box saves in the middle of the next press. What that save draws waits until the press is over: a page
+// that gets shorter or longer in between moves the button away, and the browser then makes no click (TASK-131).
+let _pressing = null;
+const _afterPress = [];
+function afterPress(draw) { if (_pressing) _afterPress.push(draw); else draw(); }
+window.addEventListener('mousedown', event => {
+  const save = event.button === 0 && event.target.closest?.('#weekly-plan-save');
+  _pressing = { x: event.clientX, y: event.clientY, save, place: save && save.getBoundingClientRect() };
+}, true);
+// blur, pointercancel and pagehide: the release may never be heard here.
+['mouseup', 'dragend', 'contextmenu', 'blur', 'pointercancel', 'pagehide'].forEach(end => window.addEventListener(end, event => {
+  if (end === 'blur' && event.target !== window) return; // a box was left, the window was not
+  const { x, y, save, place } = _pressing || {};
+  _pressing = null;
+  // The page still scrolled and took "Save plan" away from a pointer that stayed: that is a press. Sliding off it is not.
+  if (end === 'mouseup' && save && !save.contains(event.target)) {
+    const now = save.getBoundingClientRect(), moved = Math.hypot(now.left - place.left, now.top - place.top) >= 1;
+    const onItsPlace = event.clientX >= place.left && event.clientX <= place.right && event.clientY >= place.top && event.clientY <= place.bottom;
+    if (moved && onItsPlace && Math.hypot(event.clientX - x, event.clientY - y) < 10) save.click();
+  }
+  setTimeout(() => _afterPress.splice(0).forEach(draw => draw())); // after the click, which follows mouseup at once
+}, true));
+document.addEventListener('input', event => {
+  const part = Object.keys(WEEKLY_FORM).find(name => Object.values(WEEKLY_FORM[name]).includes(event.target.id));
+  if (part && _weeklyFormShown[part]) showWeeklyUnsaved(part);
+});
 let _reviewUnloggedOk = false;    // true when missing time was seen and intentionally left blank
 let _reviewFocusRating = null;    // Phase 11.8 optional subjective rating: 'focused' | 'mixed' | 'distracted'
 let _reviewReconciliation = null; // Phase 6I/J whole-day reconciliation acknowledgment: null | 'reviewed_ok' | 'left_unknown' — separate from unloggedOk (§18/19: distinct concept, not gap-size-gated)
@@ -15158,6 +15184,16 @@ function showWeeklySaved(part, weekKey) {
   _weeklyFormShown[part].note = note;
   badge.textContent = saved?.savedAt ? '✓ Saved ' + formatSavedAt(saved.savedAt) + note : '';
   badge.style.display = saved?.savedAt ? 'inline' : 'none';
+  showWeeklyUnsaved(part);
+}
+
+/** While the form holds text that is not saved, "Saved" is not shown (it keeps its room, so nothing moves), and the plan,
+ *  which is saved only by its button, says so beside that button. "not all saved" stays: it is true. */
+function showWeeklyUnsaved(part) {
+  const { saved } = _weeklyFormShown[part];
+  const unsaved = Object.entries(readWeeklyForm(part)).some(([field, text]) => text !== saved[field]);
+  document.getElementById(`weekly-${part}-saved`).style.visibility = unsaved && !heldWeeklyFields(part).length ? 'hidden' : '';
+  if (part === 'plan') document.getElementById('weekly-plan-unsaved').hidden = !unsaved;
 }
 
 /** The form's fields to save, a held field with its saved text; null when another device's text came in or is in the
@@ -15168,20 +15204,31 @@ function weeklyFormToSave(part, weekKey) {
   const typed = Object.keys(form).some(field => !held.includes(field) && form[field] !== shown.form[field]);
   held.forEach(field => { form[field] = shown.saved[field]; shown.clash[field] = 'told'; });
   if (held.length) {
-    openSavedWeek(weekKey);
+    afterPress(() => openSavedWeek(weekKey));
     showToast('Not saved: another device changed this too. Its text is below, in Saved reviews and plans. Change yours to replace it.');
   }
   if (typed || !(tookIn || held.length)) return form;
-  showWeeklySaved(part, weekKey);
-  renderReflectHistory();
+  drawWeeklySaved(part, weekKey);
   return null;
 }
 
+/** Keeps the weekly texts on this device; false when there is no room. Another part of persist() can fail alone. */
+function keepWeekly() {
+  try { persist(); return true; } catch (error) { console.warn('Saving on this device failed', error); }
+  try { return setAccountLocal('ta3-weekly-reviews', JSON.stringify(weeklyReviews)); } catch (_) { return false; }
+}
+
 /** Writes only the given fields, so the other half of the week's record (the plan or the review) is never
- *  replaced by an older copy this device remembers. */
+ *  replaced by an older copy this device remembers. Returns false, and changes nothing, when it cannot be kept. */
 function storeWeekly(part, weekKey, fields) {
-  weeklyReviews[weekKey] = { ...weeklyReviews[weekKey], ...fields };
-  persist();
+  const before = weeklyReviews[weekKey];
+  weeklyReviews[weekKey] = { ...before, ...fields };
+  if (!keepWeekly()) {
+    if (before) weeklyReviews[weekKey] = before; else delete weeklyReviews[weekKey];
+    showToast("Not saved: this device's storage is full. Your text is still in the box. Copy it before you close the app.");
+    drawWeeklySaved(part, weekKey);
+    return false;
+  }
   const room = ownedRoomRef();
   room?.update(Object.fromEntries(Object.entries(fields).map(([field, value]) => [`weeklyReviews/${weekKey}/${field}`, value])))
     .then(() => { if (room === ownedRoomRef()) sendUnsentWeekly(weekKey); });
@@ -15190,8 +15237,20 @@ function storeWeekly(part, weekKey, fields) {
     shown.saved[field] = String(record?.[field] ?? '').trim();
     if (!held.includes(field)) { shown.form[field] = text; delete shown.clash[field]; }
   });
-  showWeeklySaved(part, weekKey);
-  renderReflectHistory();
+  drawWeeklySaved(part, weekKey);
+  return true;
+}
+
+function drawWeeklySaved(part, weekKey) {
+  afterPress(() => { showWeeklySaved(part, weekKey); renderReflectHistory(); });
+}
+
+/** Later than every time known for what it replaces, also when that came from a device whose clock is ahead: other devices
+ *  take only a later text, and an older version of the app only a record whose own _savedAt is later. That one can be later on
+ *  the server than here (sendUnsentWeekly). */
+function weeklySaveTime(weekKey, part) {
+  const known = [weeklyReviews[weekKey], weeklyOnServer?.[weekKey]].flatMap(record => [weeklyPartTime(record, part), record?._savedAt]);
+  return Math.max(Date.now(), ...known.filter(Number.isFinite).map(time => time + 1));
 }
 
 function saveWeeklyReview() {
@@ -15199,7 +15258,7 @@ function saveWeeklyReview() {
   const weekKey = weekKeyOffsetFromToday(0);
   const form = weeklyFormToSave('review', weekKey);
   if (!form) return;
-  const now = Date.now();
+  const now = weeklySaveTime(weekKey, 'review');
   const fields = { ...form, savedAt: now, _savedAt: now };
   // Snapshot the week's key stats alongside the reflection
   const ins = computeInsights(weekKey);
@@ -15212,11 +15271,11 @@ function saveWeeklyPlan() {
   const nextWeekKey = weekKeyOffsetFromToday(1);
   const form = weeklyFormToSave('plan', nextWeekKey);
   if (!form) return;
-  const now = Date.now();
+  const now = weeklySaveTime(nextWeekKey, 'plan');
   // The record's own _savedAt moves too: a device on an older version takes an edited plan only then, and would
   // otherwise write its old copy back with its next review.
-  storeWeekly('plan', nextWeekKey, { plan: { ...form, savedAt: now, _savedAt: now }, _savedAt: now });
-  if (!heldWeeklyFields('plan').length) showToast('Plan saved ✓');
+  const stored = storeWeekly('plan', nextWeekKey, { plan: { ...form, savedAt: now, _savedAt: now }, _savedAt: now });
+  if (stored && !heldWeeklyFields('plan').length) showToast('Plan saved ✓');
 }
 
 function renderReflectHistory() {
@@ -15252,8 +15311,7 @@ function renderReflectHistory() {
     histEl.innerHTML = `<div class="tb-empty"><p>Nothing saved yet. Your reviews and plans are kept here, week by week.</p></div>`;
     return;
   }
-  // Leaving a review box saves and comes here in the middle of the next press. Only weeks whose
-  // text changed are replaced, so a press on another week is not lost.
+  // Only weeks whose text changed are replaced, so a press on another week is not lost.
   let list = histEl.querySelector('.tb-rows');
   if (!list || list.children.length !== cards.length) {
     histEl.innerHTML = `<div class="tb-card tb-rows">${cards.join('')}</div>`;
