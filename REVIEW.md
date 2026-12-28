@@ -6244,3 +6244,53 @@ Release 158 of 158: start and offline 12, sharing text, partner-view and wife-sh
 
 ### Not checked
 The whole npm test chain, household-my-day, pairing and the other browser specs (builder and hosted only); a connection that dies without a sign; a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its installed rules, GitHub Pages; a really full browser storage (failing saves stood in).
+
+## Planning release on "sharing OFF" (TASK-111, TASK-114, TASK-129), the integration - APPROVED ON CONDITION, held for the owner (2026-12-28, head 27143b97)
+Reviewer: Claude, independent of the builder. Range 99c24578..27143b97. Evidence: D:/ChronaSenseQualificationEvidence/20261228-release-planning-review/. "Ran" and "read" are kept apart.
+
+**Condition.** The red case partner-sharing-text.spec.js:772 (hosted run 52274743794: the day could be read in 43 of 4,113 reads after a reconnect, with sharing OFF chosen elsewhere) must be fixed and merged here, with a new token, pins and a hosted run without a failure outside the known list. Until then this head must not go live. That difference needs its own recheck. I did not look for its cause.
+
+**Must fix in this integration: none.**
+
+### Should fix (text only; can go with the merge of that fix)
+1. **Owner page: "With sharing OFF nothing of a moved or missed task goes to your partner" is too absolute.** Three things are missing: the case above, until it is fixed; a device or Android app that still has an older version sends the day also with OFF (known limit of the TASK-124 page); and a choice for OFF made without internet counts only once that device is online.
+   For example: "With sharing OFF, an updated device sends nothing of a moved or missed task. A device or Android app with an older version still can."
+2. **Owner page and decision 86, going back: a change of day in the plan's edit form stops Claude and the partner's page nearly always, not "can".** The builder's own runs say 272 of 315 such changes on data of this version (way-back-plans-1 and -2, `form`, `serverNewlyRefuses`); the records do not give the number. It cannot be repaired on the older version.
+   Say so, and give the way out: do not change the day there; write a new task and remove the old one.
+
+### 1. Integration: complete
+- **App code, ran** (`integration.py`): the six planning scripts are byte for byte those of 3f8807ac apart from tokens, with the same 309 changed lines. index.html: 86 lines out, 86 in, only the token. storage.js equals 99c24578. No change to sw.js, rules, functions, extension, scripts or the known-failures list. www/ equals the root.
+- **Merges, ran:** every line that 5415e1e8, bb035792, c1e86d9b and 99c24578 added was looked up in this head. The missing ones are all replaced on purpose: pins, counts, retired tokens, older sentences of the two owner pages, one CODEMAP line, four lines that TASK-126 changed. No record and no test is lost.
+- **Token:** 20261228-planning first appears in e517aa0a and is not on origin/main (6ae42cb2).
+- **Pins, computed again:** web 9f33b48d, bundle 25754a4c, rules 14031b8f; off switch ad6a128a and 0cc62f6a. All equal to ci.yml.
+- **Counts:** the list holds 3,078 cases = 912 mandatory + 2,141 wider + 25 in the two specs with their own jobs.
+
+### 2. Sharing OFF with moved, missed and renamed tasks
+- **The four new cases, ran:** green. Five faults planted in storage.js, each noticed: the timeline and lists sent with OFF; only the priorities sent; "never chosen" taken as ON; the old ON not checked with the server; only a moved task's name sent (seen in the reads of all three OFF cases).
+  With traces on, case :772 can also stop on a damaged trace file. That happened to the builder (red-1) and to me, so that red proves nothing. The reds of red-2 and mine without traces are for the right reason.
+- **Own probes, ran, 5 of 5 clean:** partner accepted after the moves; ten more moves with two reloads; another account on the same browser with ON and back; ON to OFF with moves straight after; moves without a connection. Read all the time as the partner: 0 of 2,349 reads held anything of the day. The other account's record held nothing of the first person's.
+
+### 3. Going back: right, and no separate build is needed
+- **Git, ran in a clone from the live commit:** back, forward, and back a second time give exactly the named trees. So do off switch first, `way-back-with-sharing-off` after the three steps, and reverting sharing OFF after this. The two warnings are true: both wrong orders stop with conflicts.
+- **Data, ran:** two devices, each changing new, old, new at a random moment with its own stored copy, also unsent changes (`switch.mjs`): 169 histories, 676 changes of version, 1,051 moves. No task gone, none twice, no other task changed, both devices agree, and at the end the new version placed the task every time.
+- **Browser, ran with both builds:** four missed tasks moved, one of them and a Start without a connection, then back, moves on the old version, a Stop there, and forward. All plans and the 12 entries stayed equal. A 20-minute session started offline on this version was logged whole on the older one, the same as without going back. (A session under a minute is not logged, on either version.)
+- **Deadlines, ran:** saves over several days, not only on one: the older version differs on the day of a save and the day after and on no other (11,684 of 243,960 day checks). Going forward changes nothing stored, and the next save counted every time. A save made on the older version can lose there exactly as often as on its own data (7,399 of 16,264 both).
+- **Decision:** the older version reads everything this one stores, and what comes back are faults that are live today. A separate build would carry its own risk for no data saved. Right, with should-fix 2.
+
+### 4. Records
+Decision 86, limits 13 and 14 now name the two rare cases of 5415e1e8. TASKS, CHANGELOG, CODEMAP, SMOKETEST and the note on the TASK-124 page are right. TASK-128: 20 rounds of 267 = 5,340, none red, and hosted run 52171005950 is on 75593875 with 16 of 16, as the report says.
+
+### 5. The reds
+- The builder's 20 local reds: all on the unchanged known list, compared by title.
+- Hosted run 52274743794: one failure outside the list, the case above, in shard 3; the other three shards have none.
+- **Here, one red outside the list:** learning-plan-ui.spec.js:1619 (Start Focus after leaving a session; the menu button is not visible). On this PC it fails 11 of 12 on this head and 12 of 12 on 99c24578, and it is green in the hosted run. So it does not come from this release. The cause is not traced; it deserves its own look, because it could be a real fault in leaving a focus session.
+
+### Notes
+- The script behind way-back-deadlines.txt is not in the builder's evidence folder. My own run gives the same answer.
+- Decision 86 gives the deadline numbers for three saves on one day; the statement also holds over several days.
+
+### Tests run here
+npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors. Browser: sharing text, start with sharing OFF, planning numbers, unfinished and way back 85 of 85; the plan, partner, tomorrow, calendar, completion, today and review specs 517 of 563, 45 of the 46 reds on the known list and the one above. household-my-day with the Meal Prep emulators 21 of 21.
+
+### Not checked
+The cause and the fix of the red case; the accounting, full-storage, overtaken, offline-opening and settings-sync specs (builder and hosted only); a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its installed rules, the deployed functions, GitHub Pages. No app code was changed, nothing merged or deployed.
