@@ -6459,6 +6459,40 @@ acceptance:
   - [ ] npm test, pins, CI 16/16. (npm test and pins: TEST_REPORT.md. CI runs on the head that holds this entry; its result is in the evidence folder, r5/CI.txt.)
 constraints: fix on the app side. If a function change is needed, stop and report: a Functions deploy needs its own owner approval. Gate `approved`, held for the owner.
 
+### TASK-133 - A phone with old unresolved entries always shows what the PC saved
+status: review
+owner: claude (builder); independent review by the other Claude account
+source: hosted run red once in tests/legacy-second-device-sync.spec.js:283, 2026-12-27; live main 6ae42cb2 has the fault too
+priority: P1 (the phone shows old data and records no scheduled block until the person decides)
+depends-on: the storage release (TASK-120, 127, 128): built on its head 75593875
+files: accounting-command.js, storage.js, index.html, www/ copies; accounting-stuck-refresh.test.js, tests/legacy-phone-stuck-read.spec.js, tests/legacy-second-device-sync.spec.js
+context: DECISIONS #89; REVIEW.md "TASK-133"; evidence D:/ChronaSenseQualificationEvidence/20261228-task133/ (round2/ for the second round).
+acceptance:
+  - [x] The order is forced; red on the old versions, green now; the original case does not depend on chance.
+  - [x] Review M1, S1, S2 and N4, each red first.
+  - [x] Nothing lost, doubled or invented in random histories; a refresh with time of this device, or that depends on a change, still waits; stuck phones get free at the first opening.
+  - [ ] Second review; hosted run green (see TEST_REPORT.md).
+constraints: no stored format, rules or server change. Gate `approved`, held for the owner.
+
+### TASK-135 - Stop, Start and logging work, or lose no minute, while old entries wait for a decision
+status: review
+owner: claude
+source: found 2026-12-28 by the second review of TASK-133 (f6333bdf, histories 23307 and 23301, and an own case online without a second device)
+priority: P1
+depends-on: none (trace first); builds on TASK-133 (928737fc)
+files: index.html and www/index.html; tests/stop-while-old-entries-wait.spec.js
+
+context:
+  While old unresolved entries wait for the owner's decision, Stop is refused ("Changing time waits for your retained accounting operation"). Online with one device: Stop at 10 refused, after the decision Stop at 20 logs 0-20, 10 minutes too many. With another device (23307): minutes 24-26 are neither logged nor offered. The same on 75593875; not yet compared with live.
+
+acceptance:
+  - [x] cause and extent known, compared with live 6ae42cb2 and every waiting release
+  - [x] a refused or waiting Stop never loses, doubles or invents minutes: the moment of the press is kept or offered after the decision, also after a reload
+  - [x] forced cases red on 928737fc and green after; the TASK-133 and accounting suites stay green
+
+constraints: Hard Rule 9. The old entries stay untouched until the owner decides. No wider redesign. Gate `approved`, held for the owner. Independent review.
+result: DECISIONS #90; TEST_REPORT.md. Live and every waiting release have the same fault.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

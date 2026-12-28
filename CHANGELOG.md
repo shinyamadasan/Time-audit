@@ -8857,3 +8857,24 @@ conflicts: index.html and www/index.html (7 each, only tokens), the token test, 
 review 64eb4cc3, both shoulds: the owner page says what your partner can still see with sharing OFF, and not to change the day of a moved task in the form after going back. Tried first: a new task and the old one removed works only instead of that change, not after it. DECISIONS #86, "Going back".
 going back: now to 68c02915, on the owner page and in tests/planning-way-back.spec.js.
 token: 20261228-resend-planning; 20261228-planning, 20261228-sharing-resend and 20261228-resend-way-back are retired. Count: 912 mandatory (unchanged), 2,152 wider (2,141 + 11). Known-failures list, rules, functions, extension and sw.js unchanged. Nothing merged to main or deployed.
+
+## TASK-133 - 2026-12-27 - Old entries that wait never keep the PC's entries away (built by Claude; round 2 after the review at 8a618e79)
+base 75593875 (TASK-128's branch). Token 20261228-stuck-refresh.
+accounting-command.js: `readableNow` and `plannedAgain`, one condition for both places in `drainLocked`. First round: a refresh cut off by a reload. S1: a refresh whose last read met an unclear server state. S2: a full device with a press that only the page holds.
+index.html `accountingOnlyReads`, storage.js `forceSyncNow` (N4): a refresh that began by itself is not a waiting change. It was a fault in the app, not in the test: the label "accounting pending" stayed with nothing waiting.
+M1: the test looked once, too early; now it waits until nothing is left, and checks the server's entries and timer again at the end.
+tests/legacy-second-device-sync.spec.js: the "existing envelope" cases now always meet the order in which the phone stood still, and the timeline may be drawn up to 170 ms after the entries (the same on the old version).
+new: accounting-stuck-refresh.test.js (5), tests/legacy-phone-stuck-read.spec.js (10, in the mandatory hosted list: 912 -> 922).
+tests/accounting-stale-command.spec.js, "mixed builds: a phone shape settled by M2": red in 1 of 8 here, because a refresh of the old build 7e86d4a began between the wait and the look. Now both are one moment.
+
+## TASK-135 - 2026-12-28 - A Stop while old entries wait keeps its time (built by Claude)
+base f6333bdf (TASK-133, approved). Token 20261228-stop-waits.
+index.html: `accountingOldEntries`, `accountingOldEntriesPass`, `accountingRemoteStopWaits`; the three places that ask whether a press may be kept; the waiting text. No other app file.
+new: tests/stop-while-old-entries-wait.spec.js (21, in the mandatory hosted list: 922 -> 943).
+docs/RELEASE_TASK_133_PHONE_SHOWS_PC.md: the two sentences that the second review found untrue, and the missing advice to decide soon.
+
+## TASK-135 round 2 - 2026-12-28 - the phone no longer hangs when the PC checks in while its Stop waits (built by Claude)
+After review 12ae4dbc. Token 20261228-stop-checkin.
+index.html: `project()` (`wentOn` also for a Stop or "Take over" of another device's session), `accountingWaitingBefore` (`stands`), `ordinaryProvisionalState`, `shownTimer` (`choice`), `waitingStartWords`. No other app file.
+tests/stop-while-old-entries-wait.spec.js: 21 -> 43 cases (mandatory hosted list 943 -> 965).
+docs/RELEASE_TASK_135_STOP_WHILE_OLD_ENTRIES_WAIT.md: what happens to the PC's session, and the first-download limit.

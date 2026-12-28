@@ -2716,3 +2716,49 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 - Empty lists instead of no lists: a false "nothing done", see above.
 - A rule on the server that refuses the day with OFF: closes limit 1, but rules were not part of this task, and an old version would then fail with every publish, so its totals and its ON would stop too.
 - A permanent listener on the own record, to replace an old form at once: one more connection for everybody, for the short time in which one person has two versions. (Since the fix of December 28 a device with ON follows its own record, but only to send in one message; with OFF nobody does.)
+
+## 89. A refresh never has to wait for a change that cannot settle; and a refresh is not a waiting change (TASK-133, December 27, 2026)
+
+(#86 to #88 are used, or kept free, for branches that are not merged yet.)
+
+**Problem.** A phone with old entries that need a decision could stop showing what the PC saved, live and after every reload, until the person decided. A refresh that was made while nothing waited (`confirmedOnly: false`) and cut off by a reload can be ordered behind those old entries, when the clock gives both the same time or was set back. Only refreshes marked as confirmed reads could pass, and while one refresh waits no new one is made. Meanwhile no scheduled block was recorded either.
+
+**Decision.**
+1. One condition, `readableNow`, says which refresh may be read although something before it cannot settle: it waits for no other change, and it is a confirmed read, or it holds no time of this device and the account has a confirmed record. It is then read as a confirmed read, so an own change that is not settled is not shown as confirmed. Its record keeps what was captured.
+2. This also holds for a refresh whose last read met an unclear server state (a conflict that is looked at again anyway when it is first in line). A final conflict and one of another device are not read, and do not stand in front of one that can be.
+3. The same condition is used when a press finds no room and only the open page holds it. The press stays held, and nothing is sent.
+4. "Sync now" does not count a refresh that began by itself in the meantime as waiting work (`accountingOnlyReads`). Before, it could say "accounting pending" with nothing of this person waiting, and the label stayed. Any change, held press, unread old entries or paused Focus still counts.
+
+**Not changed.** A refresh that holds time of this device, or depends on another change, still waits. The old entries stay byte for byte until the person decides. No stored format, rule or server change; a phone that is already stuck gets free at the first opening.
+
+**Rejected.** *Ordering refreshes first:* the order is what keeps changes after the ones they depend on. *Marking every refresh as a confirmed read when it is made:* the first download needs the other kind, and refreshes already stored would stay stuck.
+
+**Known limits.** Each pass reads one waiting refresh; the app makes at most one per tab. After several closed days scheduled blocks are recorded for yesterday and today only: older, a separate fault (`autoLogDueTemplates`), not touched here.
+
+## 90. A Start, a Stop or an end is kept behind old entries that wait for a decision (TASK-135, December 28, 2026)
+
+**Problem.** While old entries of an earlier version waited for the person, every press was refused with "Changing time waits for your retained accounting operation". A Stop at 10 was not kept, not even after a reload; the Stop after the decision then logged 0 to 20. With another device, minutes nobody had were not offered. The same on live 6ae42cb2 and on every waiting release.
+
+**Why the refusal was there.** A press is only kept when the app can tell what the changes before it leave behind; for a change that ended in a conflict it cannot. Old entries are such a conflict, but an empty one: they are evidence, are never sent and change no session. The one choice is "Keep server version"; "Check now" settles them only when the server already has all of them. Neither changes the time of a new press.
+
+**Decision.**
+1. Start, Stop, and the end of Away, a break or Focus are kept behind old entries, with their own time, as they are kept offline (#79, #84). After the decision they are sent; where another device was first, the free minutes are offered (#85). No new machinery and no new stored form.
+2. Only when the session on the screen is the confirmed one. Old local time that is still on the screen has no proven start, so there the press is refused as before.
+3. A press does not wait for the answer to a check-in there: none can come before the decision.
+4. The one-press Stop of another device's session is kept too. When it is sent it is checked against the server's session, as always.
+5. The app says "Saved on this device, waiting for your choice about older time", not "awaiting sync".
+
+6. **Round 2: that device goes on, and its check-ins change its session here while the press waits.** An accepted Stop, or a "Take over", of another device's session is applied here also when the session on the screen is no longer the one noted at the press, as long as the screen shows only what is confirmed (`project()`, the rule of TASK-128). It is applied only when the server's timer is exactly what the press wrote: a newer session there is shown, never ended or hidden. Without this the device refused every further press until another device began something new. That fault is older than this task and needs no old entries: a press while the news of a check-in is still being read, or on a line that gives no answer, is enough (also on live 6ae42cb2).
+7. The kept Stop also stays on the screen after such a check-in: asked is what will be asked when it is sent (`prepareRemoteStop`), not whether the timer is unchanged.
+
+**Considered, not done: offering what the other device counted after the Stop.** The Stop is the person's own word that the session ended then. The other device checks in by itself every 30 minutes, so its later check-ins do not say that somebody worked. The offer would follow every Stop that is sent late, also plain offline ones, and mostly for time that nobody worked. It would also need a new kind of offer: the list holds changes that were not applied, and this Stop was. The owner page says it instead.
+
+**Not changed.** The old entries stay byte for byte. Unreadable stored time, an open Undo, or any other conflict still refuses a press.
+
+**Known limits.**
+1. What is pressed stays on this device until the person decides. Until then the other devices show the session as still running, and the room of #79 is used up slowly.
+2. Switching tasks, starting Away, a break or Focus from here, logging by hand, editing and taking over are still refused with a message. The running session goes on. Stop and Start work instead of a switch.
+3. Old entries that come out of the very first download on a device (`dependsOn`) still refuse every press.
+4. Sending presses past the old entries at once would remove the first two limits. It changes the order of the queue for every kind of change, so it is a separate decision.
+
+**The way back.** A kept Stop is the ordinary form: the way-back build and live 6ae42cb2 send it after the decision with the same time (tested, and forward again). If the other device checked in before, those versions hang as described in 6; this version frees the phone when it opens, also one that hangs since live 6ae42cb2 (tested).
