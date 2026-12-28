@@ -2,7 +2,7 @@
 // own moment and counts after the decision, as one pressed offline. Emulator and made-up data only.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { checkNow, fillTo, serverSince, settle } from './full-storage-support.js';
+import { WAY_BACK, checkNow, fillTo, serverSince, settle } from './full-storage-support.js';
 import { act, back, cut, device, lab, log, none, offered, openLab, peer, reload, running, sent, start, stop, takesNew, to } from './overtaken-support.js';
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
 holdEvaluates(test); test.setTimeout(120_000);
@@ -100,6 +100,12 @@ for (const [what, begin, end, want] of [
   await to(page, 5); await act(page, begin); await sent(page); await to(page, 8); await keep(page);
   await to(page, 15); await act(page, end); await to(page, 30); await reload(d); await decide(page);
   expect((await server(d)).slice(0, 2)).toEqual(want); none(d);
+});
+for (const [what, build] of [['the way-back build', WAY_BACK], ['the live version', '6ae42cb27828310fd5518beb29e2c21bcdcd2e4a']]) test(`a kept Stop in ${what}: the same time after the decision there`, async ({ context }) => {
+  const d = await phone(context, `so_back_${build.slice(0, 4)}`), { page } = d; await to(page, 10); await stop(page);
+  lab.build = build; await to(page, 30); await reload(d); expect(await server(d)).toEqual([]);
+  await decide(page); expect(await server(d)).toEqual([['Work', 0, 10]]); await takesNew(d, 50);
+  lab.build = null; await reload(d); expect(await server(d)).toHaveLength(2); await takesNew(d, 70, 'Forward'); none(d);
 });
 test('the server has the old entries after all: "Check now" settles them, and the Stop counts', async ({ context }) => {
   const d = await phone(context, 'so_check'), { page } = d; await to(page, 10); await stop(page);
