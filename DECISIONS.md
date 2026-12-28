@@ -2611,11 +2611,14 @@ The stored format, database rules and server are unchanged; the note of point 10
 
 **Known limits.**
 1. **A device of yours on an older version still sends the day with OFF.** A partner on this version does not see it on any screen, but it is in the record their account may read, and a partner on an older version sees it as before: activities, times, categories, priorities.
-   It goes at the next change, the next start, or a look at Settings, Partner on a device with this version. While an old and a new version are open side by side, both write after each change, and chance decides which is last (16 tries: the old one 12 times). Every device has to be updated.
+   It goes at the next change, the next start, or a look at Settings, Partner on a device with this version. While an old and a new version are open side by side, both write after each change, and chance decides which is last (16 tries: the old one 12 times, so it often comes back). Every device has to be updated.
 2. A partner on an older version sees no deep and waste totals with OFF, because they are in a new place.
 3. `/public` still has deep hours and the date, as before.
 4. What a partner's device received earlier is not called back: an app that is offline shows its last copy until it connects.
-5. After going back to the version before, the next publish with OFF sends activities, times and priorities again.
+5. After going back to the version before, the next publish with OFF sends activities, times and priorities again. This also holds for the way-back builds made without TASK-124: `way-back-offline-opening` and `way-back-task-128`.
+
+**Going back, after the offline opening (#83).** Only TASK-124: revert its merge. Only the offline opening: the branch `way-back-with-sharing-off`, which is `way-back-offline-opening` with TASK-124. It has the release as its parent, so one ordinary merge gives exactly its files.
+The time release: `way-back-task-128`, without TASK-124; a build with it does not exist yet.
 
 **Alternatives rejected.**
 - Empty lists instead of no lists: a false "nothing done", see above.

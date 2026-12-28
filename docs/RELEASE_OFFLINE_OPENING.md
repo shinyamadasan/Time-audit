@@ -38,6 +38,7 @@ Never go back to a version older than the time release: it cannot read a Start o
 Our tests for opening without internet fail while it is off. That is expected.
 
 **2. Take this release back.** You are then on the time release again.
+**Is the release "sharing OFF" (TASK-124) live too? Then use the branch `way-back-with-sharing-off` in place of `way-back-offline-opening`** (docs/RELEASE_TASK_124_SHARING_OFF.md, B). The older branch would send your day to your partner again.
 1. On `main`: `git merge --no-ff origin/way-back-offline-opening`. Nothing is reverted first. If git reports a conflict, or something else went live after this release, stop and ask.
 2. Check: `git diff --stat origin/way-back-offline-opening` prints nothing. Then push once.
 3. After about two minutes open the app again with internet, twice.
