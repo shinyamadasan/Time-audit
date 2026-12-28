@@ -5565,3 +5565,53 @@ npm test: 3,276 tests, 3,275 passed, 0 failed, 1 skipped. Lint and mirror check 
 A real phone, the Android app, other browsers, real accounts, a hosted run, SMOKETEST.md by hand, the whole accounting browser suite (the builder's log says 484 passed; not repeated). Two tabs and a change of account were checked in the browser only with two tabs; the account change ran at the coordinator only. No check-in was forced directly beside old entries, only in the random histories.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261228-task133-review/ (logs, harness, suggested.patch).
+
+## TASK-133 round 2, a phone with old unresolved entries shows the PC's entries - APPROVED (2026-12-28, head 928737f, app code 9e4f7c0, base 7559387)
+
+**No must-fix. The app code is right and safe: no time was lost, doubled or invented.**
+Gate: `approved`, held for the owner (accounting). Nothing was merged or deployed; no app code was changed by this review.
+**R2-1 below is to be done before the owner reads the page.** It is words only and needs no new review.
+
+### Should fix
+- **R2-1. Two sentences on the owner page are not true, and one thing is missing** (docs/RELEASE_TASK_133_PHONE_SHOWS_PC.md).
+  - "This also works when the phone's storage is full": no. On a full phone the PC's entry did not appear (own case; the app itself says "Time from your other devices may be missing"). That is limit 4 of DECISIONS #79. What was cured is narrower: a press that found no room no longer keeps the PC's entries away.
+  - "Scheduled blocks are recorded again while old entries wait": they are kept on the phone and drawn in its timeline, but sent only after the decision about the old entries. Until then the PC does not have them (own case: 2 kept, 0 on the server; after "Keep server version" 2).
+  - Missing: while old entries wait, the phone takes no Start, Stop or log (see 23307). "You can still decide later" sounds as if waiting costs nothing. Say: decide soon.
+- **R2-2. When this is put on the sharing-off release:** a trial merge with 0eaeccb conflicts in index.html (also www/), package.json, personal-day-boundary-web-runtime.test.js and TEST_REPORT.md. The merged files need a new token (20261228-stuck-refresh is already published with other bytes), new pins and new counts. The branch base-20261225 already holds a TASK-133 entry with status `todo` in TASKS.md; keep one.
+
+### Findings of round 1
+- **M1 closed.** It waits for the empty queue and then checks entries and timer again, so it asks for more than before.
+- **S1, S2 closed.** Forced cases red on 5b6e8f9 for the right reason (the PC's entry is missing), green now. My own repros P1 and P2 too.
+- **S3 closed** for this branch: token, records, count 922, new spec in the mandatory list. Both pins worked out again and equal.
+- **N4 closed**; it was a fault in the app. Red on 7559387 and 5b6e8f9.
+- N1, N2, N3 stay as they are: theory, written down or older.
+
+### Answers
+1. **No test is weakened.** The forced second-device case: "uncertain" is red on 7559387 because the PC's entries are missing, "stale" because of "Sync now" (N4). On 5b6e8f9 the new spec has 3 red (S1, S2, Sync now). On the new code all 24 runs are green. "Mixed builds" asks the same, in one moment (4 of 4).
+2. **`readableNow` never let anything pass that holds local time or a dependency.** 2,000 own histories at the coordinator: 12,711 presses, 7,703 refreshes, 1,280 times the app died in the middle of a storage write, 1,371 presses during the read of a refresh, two tabs, reloads, a device full by real size, unclear server moments, presses that follow each other. 0 lost, 0 doubled, 0 invented, no refresh left that could be read. 1,524 of the refreshes carried local time or a dependency; none that must wait passed anything. The base left a readable one in 160 of 300 histories, 5b6e8f9 in 51 of 300.
+   Not counted as lost: presses that only the open page held when that page closed (1,113). That is the known limit of a full device.
+3. **"Sync now" does not say "synced" while a real change waits.** A late Start, a kept log, a phone-usage request, old entries, and a Start only the page holds, each beside a refresh in the last moment: "accounting pending" each time. Only a refresh: "synced". A change put aside for review does not count, as before.
+4. **The four histories end exactly the same on the base and here** (entries, open session, offers, queue).
+   - **13311: known limit, no task.** The PC had stopped the session at 23; the last check-in here was at 32. 23-25 is offered; what the phone showed after that is not known time (#85, limit 6).
+   - **23301: a refused Stop. Real, medium; same task as 23307.** Old entries and a check-in wait, Stop at 40 is refused. Offered up to 39; the session went on showing until 56.
+   - **23303: time offered after the person had left. Real, small; own small task.** The break ran out by itself, and Work 20-26 and 28-43 is offered although nobody was there. Nothing is logged without a press, but one press would log time that was not worked.
+   - **23307: a refused Stop. Real, the most serious of the four; own task, P1.** Old entries wait, Stop at 29 and 38 is refused with "Changing time waits for your retained accounting operation". Nothing is kept: 24-26 is neither logged nor offered.
+     It also happens **online with no other device** (own case, same on the base): Stop at 10 is refused, after the decision Stop at 20 logs 0-20, 10 minutes too many. Until it is cured the owner should decide about old entries soon.
+5. **No tracked file is missing.** Against the base: 17 changed, 3 new, none deleted or renamed; the six tests/zz-* files are equal to the base. Those 20 are the intended ones. www/ identical. index.html differs only by the token and `accountingOnlyReads`. Known-failures list, rules, Functions and service worker unchanged.
+6. **Owner page:** plain, but see R2-1. The rest is true, also the way back (tried again from all three versions, there and forward).
+
+### Hosted run 52243759399
+Read from the logs, commit checked. Exactly two failures outside the known list: guided-measurement-loop "planned routine activity" (Chromium: "Received signal 11 SEGV_MAPERR") and partner-sharing-text "this device cannot save the change" (the note says "Saved. This list is up to date." while offline). The second is TASK-132; its cure is in 0eaeccb. The mandatory jobs are green.
+**I agree: no second hosted run here,** as long as the integrated release gets a full green one. That run decides, not this one.
+
+### Older faults found on the way (not from this change, not to be fixed here)
+- Focus ended offline here and on another device in exactly the same instant: the end stays a conflict (`physical-source-changed`), and everything pressed after it waits. The same on the base with nothing planted (41000). One second apart it does not happen, so in real life almost never. Worth a line in the list of known faults.
+- The scheduled look-back of two days, as in round 1.
+
+### Tests
+npm test: 3,279 tests, 3,278 passed, 0 failed, 1 skipped. Lint 0 errors, 210 warnings. My 12 probes of round 1 pass. 7 new random histories in the browser: 5 pass; 41000 and 41006 are red on the base in the same way, also with nothing planted (41006 only by the words "Work block", "Ping" or "time not known" in a review line, R3-2 of TASK-128).
+
+### Not verified
+A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand, the merged release. The whole accounting browser suite was not repeated here (the hosted mandatory jobs ran it). Refused Stop online was compared with the base only, not with live.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261228-task133-review/r2/.
