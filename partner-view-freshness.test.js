@@ -86,9 +86,18 @@ test('root cause: the open app\'s publishSharedAccountability() is the only writ
       const fn = [...before.matchAll(/\nfunction (\w+)\(/g)].pop()?.[1];
       writers.push(`${path.relative(HERE, file)}:${fn}:${match[1]}`);
     }
+    // The same with the place kept under a name first: `x = fbDb.ref(`uid_…/shared`)`, then `x.transaction(` in that function.
+    for (const match of text.matchAll(/([\w.]+) = (?:\w+\.)?ref\(`uid_\$\{[^}]+\}\/shared`\)(?!\.)/g)) {
+      const fn = [...text.slice(0, match.index).matchAll(/\nfunction (\w+)\(/g)].pop()?.[1], rest = text.slice(match.index).split('\nfunction ')[0];
+      for (const use of rest.matchAll(/([\w.]+)\.(set|update|transaction|push|remove)\(/g)) if (use[1] === match[1]) writers.push(`${path.relative(HERE, file)}:${fn}:${use[2]}`);
+    }
   }
-  // Two calls in that one function: everything, or (TASK-107) everything except planning numbers that are not known yet.
-  assert.deepEqual(writers, ['storage.js:publishSharedAccountability:set', 'storage.js:publishSharedAccountability:update']);
+  // Without the day: a set() in that function. With the day (TASK-124): a transaction in sendSharedDay(), which only that function calls;
+  // everything, or (TASK-107) everything except planning numbers that are not known yet.
+  assert.deepEqual(writers, ['storage.js:publishSharedAccountability:set', 'storage.js:sendSharedDay:transaction']);
+  const callers = clientSources.flatMap(file => { const text = lf(file);
+    return [...text.matchAll(/(?<!function )\bsendSharedDay\(/g)].map(match => [...text.slice(0, match.index).matchAll(/\nfunction (\w+)\(/g)].pop()?.[1]); });
+  assert.deepEqual(callers, ['publishSharedAccountability']);
   // …and that writer runs only with a signed-in user and a linked partner on THIS device.
   const storage = lf(path.join(HERE, 'storage.js'));
   const body = storage.slice(storage.indexOf('function publishSharedAccountability()'));

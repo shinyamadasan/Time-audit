@@ -7446,6 +7446,21 @@ going back: A, B, C, forward and a second time give exactly the named trees. A a
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages, a really full browser storage (saves that need more room were refused by the test). A connection that dies without a sign while a change is sent (DECISIONS #87, limit 6) was only read in the SDK.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/m1/
 
+## TASK-124, a write of the day that was never answered · 2026-12-28 (branch task-124-leak-after-reconnect, local only)
+cause forced: 3 of 3 red on 27143b9, 99c2457, dd05070 and, for the task list only, on e83c715 and 6ae42cb. The hosted test itself on 27143b9: 5 of 5 red with the answers lost, 5 of 5 green with all answers there; with the fix 10 of 10 green.
+fixed: tests/sharing-off-reconnect.spec.js 27 of 27 (9 cases, 3 times). Sharing, partner, settings and offline opening 133 of 133; planning numbers and the previous-day list 32 of 32.
+remaining-remote-account-isolation: the same 18 cases fail on the untouched 99c2457 (known list). npm test: 117 of 117 commands (3280 pass, 1 skipped as before); partner-view-freshness now also finds the new writer. Lint 0 errors.
+untested: hosted CI, a real phone, real accounts, the live database, Safari and Firefox.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-leak-after-reconnect/
+
+## Release sharing OFF with the fix for a write without an answer · 2026-12-28 (tested by Claude, who built it; local only)
+npm test 117 of 117 commands (3280 pass, 1 skipped as before), lint 0 errors, www parity, pins recomputed, also with only the off switch changed.
+browser: 196 of 196 (sharing, partner, planning numbers, settings, offline opening; the 9 forced cases are in it), household-my-day and pairing 25 of 25.
+OFF without an answer, then ON elsewhere: tried twice each way, as in DECISIONS #87 limit 6.
+going back: A, B, C, forward and a second time give exactly the named trees; A and B after the off switch only with its revert first.
+untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-with-resend-fix/ and 20261228-leak-after-reconnect/
+
 ## TASK-111 and TASK-114, planning · 2026-12-26 (tested by Claude, the builder)
 hosted: CI run 51916054219 on 4fd07d0; job results in the evidence folder (CI.txt). Only this section came after it.
 failing first: 8 of the first 9 TASK-111 cases and 10 of the first 11 TASK-114 cases fail on the old code; the two others guard what must stay (111-red-before-fix.txt, 114-red-before-fix.txt; a few were written after that). The 5 new browser cases fail on the old code (browser-red-before-fix.txt).

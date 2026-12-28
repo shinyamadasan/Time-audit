@@ -1,6 +1,6 @@
 # Sharing OFF really stops your day, December 27, 2026 (TASK-124)
 
-Status: release candidate on branch `release-sharing-off`, not live yet. TASK-124 itself is approved (273bb11, review 5f1dbc7); the review of this release found one gap (d914296, M1), which is closed here. Your logged time, timer and plans are not touched; this changes only what your partner gets.
+Status: release candidate on branch `release-sharing-off`, not live yet. TASK-124 itself is approved (273bb11, review 5f1dbc7); the review of this release found one gap (d914296, M1) and a test run found another (63cfd48); both are closed here. Your logged time, timer and plans are not touched; this changes only what your partner gets.
 
 ## The order
 1. The privacy release (e83c715).
@@ -11,7 +11,7 @@ Status: release candidate on branch `release-sharing-off`, not live yet. TASK-12
 
 ## What changes
 - **With sharing OFF your partner no longer gets** the names of your activities, their times and categories (also what the computer and browser recorded), or your priorities for today and tomorrow.
-- **An old ON on one of your devices does not send your day any more.** If you turned sharing OFF on another device, this one first asks the server. Until it knows, it sends nothing of the day. The versions before could send it for a moment at the start.
+- **An old ON on one of your devices does not send your day any more.** If you turned sharing OFF on another device, this one first asks the server. Until it knows, it sends nothing of the day. The versions before could send it for a moment at the start, or when the device was back online.
 - **It works by itself.** If sharing is already OFF, or you never chose, the old data is removed from your partner's copy the first time you open the new version with internet.
 - **Your partner reads "Not shared"** on your page and on their My Day card, not "nothing done".
 - **With sharing ON nothing changes.**
@@ -25,6 +25,10 @@ You have not decided on these yet, so they are as before:
 - your name, avatar and time zone, and when your app last updated
 
 ## What to do
+**First: a device that was not updated can show your day again.** This is true for every device of yours with an older version, also the one that is live today and the Android app.
+If that device was offline while you turned sharing off on another one, your partner can see your day again for a moment when it is back online. If its connection drops again right then, your partner can see it for longer: until that device is online again.
+So update or open **every** device with internet. If your day must not be seen and you cannot do that, open Settings › Partner and press Remove partner.
+
 1. Close all ChronaSense tabs and open the app again with internet, on **every** device, both of you.
 2. Leave it open for about 10 seconds, so that this version also opens without internet.
 3. Open Settings › Partner and check the list.
@@ -32,13 +36,17 @@ You have not decided on these yet, so they are as before:
 ## Known limits
 - **A device of yours that still has an older version, also the Android app, sends the old data even with OFF.** Your partner's new version does not show it, but an older version on their side does.
   It is removed at your next change, start, or look at Settings › Partner on an updated device. With both open side by side it often comes back.
+- If you turn sharing off on one device without internet and then on again on another one, your partner can miss your day for a moment when the first device is back online. It comes back by itself.
 - A partner on an older version reads "No current update" and "Your partner hasn't shared a day yet", and no totals.
 - Turned off without internet: your partner keeps seeing the day until you open the app with internet. The app says so. This also works when the app was opened from its stored copy.
+- If you turn sharing off without internet, and another device of yours sends something new in the same moment in which this goes through, your partner can see your day once more for a moment. If that device loses its connection right then, it is longer: until it is online again.
 - A device without internet still opens the version before from its own copy until it is online once.
 - What your partner already saw, or has open on a phone without internet, can not be called back.
 
 ## How to go back
 Never revert the older releases one by one, and never go back to a version older than the time release: it cannot read a Start or Stop that still waits on a device. In all cases logged time stays. If something else went live after this release, stop and ask first. Take the case that fits.
+
+**Before you go back, in every case: the same warning as under "What to do".** A device with an older version can show your day again after it was offline, for a moment, or for longer if its connection drops again, although you turned sharing off on another device. After A or C all your devices have an older version again. If your day must not be seen, remove the partner first.
 
 **Before A or C.** **First, if your day must not be seen: open Settings › Partner on the version that is live now and press Remove partner.** The build that you go back to sends your day again with sharing OFF, at its first opening, before you can reach Settings. Connect again after going forward.
 

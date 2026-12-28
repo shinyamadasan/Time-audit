@@ -8808,6 +8808,14 @@ tests: new tests/sharing-off-start.spec.js (8 cases, the order is forced) and 1 
 token: 20261228-sharing-heard; 20261227-sharing-off is retired. WIDER_COUNT 2128. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
 test only, after hosted run 52237077924: a case of tests/sharing-off-offline.spec.js read the saved choice once, right after the record was clean. The choice arrives 10 to 76 ms later (8 tries, 4 of them with a forced delay of 1.5 s: always saved). It now waits for it, at most 10 s.
 
+## TASK-124, a write of the day that was never answered · 2026-12-28 (built by Claude; branch task-124-leak-after-reconnect, not integrated)
+cause: hosted run 52274743794. The Firebase SDK sends a set() or update() without an answer again after a reconnect, before the app hears anything. With OFF chosen elsewhere the old day was readable again.
+storage.js: `sendSharedDay()`; with ON the record goes as a transaction, one at a time, and the own record is followed. OFF unchanged. DECISIONS #87, limit 6 is cured for the day.
+tests: new tests/sharing-off-reconnect.spec.js (9 cases, forced on the wire; 5 red on 99c2457, the other 4 say that ON and the ordinary case stay as they were). The spies in partner-sharing-text, planning-numbers and partner-plan-empty-day also see a transaction; no check left out.
+token: 20261228-leak-after-reconnect; 20261228-sharing-heard is retired. WIDER_COUNT 2137. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
+on `release-sharing-off`: one merge of 63cfd48. Token 20261228-sharing-resend; 20261228-leak-after-reconnect is retired. The owner page says what a device with an older version can still show, also before going back. DECISIONS #87 limit 6 says what is known and what remains.
+after its review (8e426a98, approved): two more cases in tests/sharing-off-reconnect.spec.js (S1: the second of two quick changes; a failed send), one more limit in DECISIONS #87 and on the owner page (S2). WIDER_COUNT 2139. No app code changed.
+
 ## TASK-111 and TASK-114, planning · 2026-12-26 (Claude, branch task-111-114-planning from e83c715)
 TASK-111, plan-authority.js: `placeStaleItem()` numbers a move after the last one known for the task; `rescheduleStaleItem()` stores the new copy before it deletes the old one; `staleMoveDestination()` and "older plans" name only a copy that is in a plan.
   planning-numbers.js `cameBack()`: a carried task put back on the same day after noon still counts as "added during the day" (its move number is now even).
