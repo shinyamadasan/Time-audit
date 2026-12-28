@@ -144,7 +144,8 @@ for (const [name, at, reloads, answer] of [['once', [31], false, 'decide'], ['tw
   });
 test("Stop at 10, Start at 12, the PC checks in at 31, decision at 40, Stop at 50: each with its own time", async ({ context, browser }) => {
   const d = await pcSession(context, browser, 'so_in_next'), { page } = d; await stop(page); await to(page, 12); await start(page, 'Phone next');
-  await checksIn(browser, d, 31); await to(page, 40); await decide(page); expect(await running(page)).toBe(true); await sent(page); expect(await timer(d)).toEqual(['Phone next', 12, 'proof-device']);
+  await checksIn(browser, d, 31); expect(await page.evaluate(() => shownTimer().task), 'the kept Start is shown, not the session that was stopped').toBe('Phone next');
+  await to(page, 40); await decide(page); expect(await running(page)).toBe(true); await sent(page); expect(await timer(d)).toEqual(['Phone next', 12, 'proof-device']);
   await to(page, 50); await stop(page); await right(d, [['PC work', 0, 10], ['Phone next', 12, 50]]);
 });
 test('the old entries settle from what another device saved, after the PC checked in', async ({ context, browser }) => {
