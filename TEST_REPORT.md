@@ -7460,3 +7460,13 @@ OFF without an answer, then ON elsewhere: tried twice each way, as in DECISIONS 
 going back: A, B, C, forward and a second time give exactly the named trees; A and B after the off switch only with its revert first.
 untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-with-resend-fix/ and 20261228-leak-after-reconnect/
+
+## TASK-139, after Tab the notice never covers the Capture field · 2026-12-28 (branch task-139-notice-covers-field, local only)
+seen: hosted run 52302709101, attempt 1, shard 1/4: 5 px, then 13 px covered for the whole 5 s. The page had stopped 22 px short of where the app moves it, just where the caret line is in view. That the browser's own scroll did this is read from these positions; it did not happen by itself in 12 local tries (3 processor speeds).
+forced: the late scroll is made by the test. Red 4 of 4 without the fix (PC and phone, with and without reduced motion), also on live 6ae42cb; with the fix green, and 35 of 35 in five repeats of the new cases and the old one.
+the guards are needed: without the Enter/Space rule the page is pulled back (red); without the rule for taps and scrolling both other cases are red.
+tests/focus-my-day-controls.spec.js 96 of 96. Neighbours that use Tab or the notice (8 specs): 242 of 246; the 4 failures are on the known list, which is unchanged.
+npm test 117 of 117 commands (3280 pass, 1 skipped as before), lint 0 errors, www parity, pins recomputed, also with only the off switch changed. UI quick checks: pass (screens looked at, PC 1280x900 and phone 360x740).
+limits: a browser without `scrollend` (older Safari) behaves as before. Pressing Enter, Space or Escape before the page has stopped also leaves it as before.
+untested: hosted CI, a real phone, the Android app, Safari, Firefox, a screen reader.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-notice-covers-field/
