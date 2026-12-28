@@ -4741,3 +4741,27 @@ A real phone, Android, Safari, Firefox, real accounts, GitHub Pages itself, the 
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261227-task121-integration-review/
 Gate: `approved`, held for the owner (it decides which version opens, and sits on accounting code). Nothing was merged or deployed.
+
+## TASK-121, delta recheck after the one merge — both APPROVED, no must-fix, no should-fix left (2026-12-27)
+Reviewer: Claude (independent, did not build it). Delta only: git, the lists and the pins. No browser suite was run.
+
+- **release-offline-opening 80434079 (was 3fbe739c): APPROVED.** Hosted 52177008491: 16 of 16, first attempt, commit checked.
+- **way-back-offline-opening 475997f9 (was 035ac30b): APPROVED.** Hosted 52177012495: 16 of 16 on the second attempt, commit checked.
+
+### Facts
+1. **S1 and S2 are done.** The way back contains the release head. The owner page names 7559387 and its review record 20a79f7. The storage page of the way back now has the exception for TASK-121 and points to the page that is on main after that step.
+   The owner's check, run word for word after the owner's merge, prints nothing.
+2. **App files:** index.html, storage.js, sw.js and the www/ copies of the first and last are the same blobs as before on both branches; the full file lists show only ci.yml, records, docs and two specs. www/ parity passes.
+3. **Pins, counts, list.** Web, bundle and rules recomputed on both commits: equal ci.yml. playwright --list: 3,042 - 937 = 2,105 and 3,025 - 937 = 2,088. ci-known-failures.json is the one of live.
+4. **Git, in a throwaway clone:** live, 75593875, 80434079, way back, forward, back a second time, and the time release back too: the exact tree at every step, with the privacy release first and without it. Old main is an ancestor, so no force push.
+5. **Wording: true.** CHANGELOG: 7 of 40 is in the builder's log and the named hosted run failed on that case; 153 + 16 = 169; the test expects the check-in in 8 cases and none in 8. DECISIONS #85, point 11: 19 to 55 and 17 to 19 are what the forced cases demand, and the code agrees (accountingPingTime).
+   (Read; the new check-in cases were run by the reviewer of TASK-128, not here.)
+
+### Notes
+- **my-day-morning:194 has now failed twice in hosted runs with the same error inside Playwright** ("Object with guid handle@... was not bound in the connection"), on 3fbe739c and on 475997f9. Each time it was the only failure outside the list. App and test code of that path are unchanged by this task. That it happens while the page closes was not checked here. It deserves its own small test task, because it can turn the run on main red too.
+- #85 point 11 does not say that a check-in from minute 19 already waits and that the phone is back at 55. The numbers are right; a reader has to know the test. No change needed.
+- This record is newer than both heads. Do not merge it into the release alone: then the way back would have to be made again (S1). Leave it on this branch until after the release.
+- S3 of the review above ("Save plan" can be missed without a message, also on live) stays open as its own task.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261227-task121-integration-review/ (git-rehearsal-2.txt, delta-release.txt, delta-wayback.txt).
+Gate: `approved`, held for the owner. Nothing was merged or deployed.
