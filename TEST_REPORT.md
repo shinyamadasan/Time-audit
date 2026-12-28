@@ -7351,3 +7351,13 @@ real old versions beside this one (old-app-e83c7159.txt, old-app-6ae42cb2.txt; t
 layout: page, My Day card and Settings at 320, 360, 390, 1280 px and 200% text, no sideways scroll. The My Day card, the sign-in page and the old parts of the partner's page have sizes in px, as before: they do not grow with the text setting. UI quick checks: pass, except that the small grey note on the sign-in page has low contrast, as before.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. Other browser specs only hosted.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task124/ (before/, after/, browser/, probes/)
+
+## The way back with sharing OFF · 2026-12-28 (tested by Claude, who made it)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+app code: 475997f plus the reviewed lines of TASK-124, tokens aside. Against the release only sw.js (switched off) and the lines of TASK-121 in index.html differ.
+npm test chain: 117 commands, 0 failed, 1 skipped (as before). Lint 0 errors, www parity.
+browser, local: tests/offline-opening-way-back.spec.js 7 of 7, from the real release (ff3900f): stored files go, presses that wait are sent with their own times, forward again works, and sharing OFF pressed without a network is saved and sends no day, also after the next change.
+  Sharing text, partner view and planning numbers 61 of 61. The other browser specs only hosted.
+going back and forward again with git: rehearsed, each time exactly the tree of the branch named.
+untested: as in the release.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/

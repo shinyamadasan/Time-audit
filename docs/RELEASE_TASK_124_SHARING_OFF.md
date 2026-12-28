@@ -39,7 +39,7 @@ You have not decided on these yet, so they are as before:
 ## How to go back
 Never revert the older releases one by one, and never go back to a version older than the time release: it cannot read a Start or Stop that still waits on a device. In all cases logged time stays. If something else went live after this release, stop and ask first. Take the case that fits.
 
-**A. Only this release (sharing).** `git revert -m 1 <the merge of this release>` on `main`, check that `git diff --stat origin/release-offline-opening` names no app file, push once. Opening without internet stays.
+**A. Only this release (sharing).** `git revert -m 1 <the merge of this release>` on `main`, check that `git diff --stat origin/release-offline-opening` prints nothing, push once. Opening without internet stays.
 **Your partner gets activities, times and priorities again with OFF**, from the next time you open the app. To go forward again, revert that revert.
 
 **B. The opening without internet.** Sharing OFF keeps sending less.
@@ -52,6 +52,8 @@ Never revert the older releases one by one, and never go back to a version older
 A version of it that keeps sharing OFF does not exist yet. Ask for it first if you can wait.
 
 After A or C you can also remove the partner in Settings › Partner until you go forward again: then nothing is shared.
+
+All steps of A, B and C were rehearsed with git; each gives exactly the files named.
 
 ## Not tested
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts and the live database.
