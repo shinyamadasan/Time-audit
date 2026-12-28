@@ -6244,3 +6244,30 @@ Release 158 of 158: start and offline 12, sharing text, partner-view and wife-sh
 
 ### Not checked
 The whole npm test chain, household-my-day, pairing and the other browser specs (builder and hosted only); a connection that dies without a sign; a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its installed rules, GitHub Pages; a really full browser storage (failing saves stood in).
+
+## TASK-137, the menu after leaving Focus - APPROVED, a test fault; one description to correct (2026-12-28, head 50eea264)
+Reviewer: Claude, independent of the builder. Range 27143b97..50eea264, test fix 4c4d53bd. Evidence: D:/ChronaSenseQualificationEvidence/20261228-task137-review/. No app file changed (tests/learning-plan-ui.spec.js and records only).
+
+**Must fix: none. The test fix can be merged.**
+
+### Should fix (text only, no recheck needed)
+1. **TASKS.md, "Seen, not changed": the weakness is not described correctly.** It says that Exit leaves the Focus screen open "with no message until it answers", "the same on live 6ae42cb2". What I saw with a server that does not answer, at 1280 and 390 px:
+   - **There is a message**, within 0.3 s, at the bottom of the Focus screen (silent-1280-1700.png, silent-390-1700.png): "Saving… Saved on this device — awaiting sync … Focus ended · 2:09 PM … 7 min pending". The builder read only the text of the Focus screen; this message is in the status dock, outside it.
+   - **A second Exit closes the screen** at once, and the menu is back. So does the first request that fails: tried with requests that fail after 3 s; the app's own limit for a request is 60 s (index.html:3609, read).
+   - **Live is different, not the same:** there the dock says "Saving… Confirmed Focus — restored from authoritative accounting." and a second Exit is refused with "Focus can't end until your time is confirmed. Use Hide …".
+   What remains true: after one Exit the big clock keeps counting and the screen stays, next to a message that says Focus has ended. Hide works, and the time is logged once.
+2. **"Each session is logged once" needs "of at least a minute".** A session that rounds to 0 minutes is not logged (`focusEntry()`, `dur < 1`; ran with 20 s: menu back, no entry). That is meant, and case :1619 itself expects no entry.
+
+### Checked
+- **`--trace off`: yes.** My wide run and the 12 repeats for 64eb4cc3 all had `--trace=off`. The builder's guess was right.
+- **Cause, by force, ran.** Old helper: `--trace off` 5 of 6 red, with the project's traces 4 of 4 green, Exit awaited and `--trace off` 4 of 4 green. New helper: `--trace off` 12 of 12 green, Exit started 1.5 s late 4 of 4 green. Only the moment of looking decides.
+- **The helper checks no less.** It adds one condition and keeps every line after it. A Focus screen held open for ever: 3 of 3 red, in the new line, after 5 s and not 30. The one thing it now lets pass is a menu that comes back within 5 s, which the traces let pass before too.
+  Whole file with `--trace off`: 53 of 78; the 25 reds are exactly this file's 25 entries on the unchanged known list. No other spec has this look-once pattern for these two menus.
+- **Ways out, ran, not in the builder's list:** Escape; Exit called three times with a slow server; Exit, then reload with a silent server; Exit, then Hide; Exit, Exit; requests that fail; 65 s of silence. Menu back and 7 minutes logged once every time, no heartbeat ticker left. The builder's own list I read, not ran.
+  After 65 s of silence with one Exit the screen was still open; it closed when the server was back.
+
+### Note
+- For a later task, if wanted: after Exit show the ended state on the Focus screen itself, or close it as the second Exit does. No reason to hold anything.
+
+### Not checked
+Focus taken over by another device and a change of account during Focus (read in the code only: both close the screen); npm test (no app file changed; builder only); hosted; a real phone, Android, Safari, Firefox, the real server.
