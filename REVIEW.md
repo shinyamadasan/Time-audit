@@ -6711,3 +6711,45 @@ Reviewer: Claude, independent of the builder. Range 27143b97..50eea264, test fix
 
 ### Not checked
 Focus taken over by another device and a change of account during Focus (read in the code only: both close the screen); npm test (no app file changed; builder only); hosted; a real phone, Android, Safari, Firefox, the real server.
+
+## TASK-135 round 2, and f76735f as the second release (TASK-120 + 127 + 128 + 133 + 135) - APPROVED (2026-12-28, head f76735f, base 631be24, live next e83c715)
+
+**No must-fix. M1, S1 and S2 of round 1 are closed, and f76735f can take the place of 7559387 as the second release.**
+Gate: `approved`, held for the owner (accounting). Nothing was merged or deployed; no app code was changed by this review.
+The condition "hosted run green" is met: run 52335824744, second attempt, 16 of 16 on this commit. The first attempt had one blocking red (N3).
+**S1 to S3 are words and records only.** They are to be done before the owner reads the pages and need no new app review.
+
+### Should fix
+- **S1. The three owner pages do not describe one release.** Page 120 says "candidate on `task-128-overtaken-start`", page 133 says it "goes live after" the storage release, page 135 names its own branch. For this role they must say: one release, all five tasks, from this branch, after the privacy release. The review record of 7559387 (20a79f7) is not on this branch either; bring it along.
+- **S2. The way back is right, but the page leaves out one thing.** If the PC checked in while a Stop or "Take over" waited, the phone takes no new presses in the way-back build until another device starts something new or this version is back. Nothing is lost and the time is right. Say it on page 135 and in the way-back steps of page 120.
+- **S3. Page 135 should name what is still open for "Take over"** (N1), because it says that this kind of hang is cured. For a check-in it is; not when the PC did something else in that moment.
+
+### Notes: older faults, the same in live, each for its own task
+- **N1. "Take over" while the news of a Stop, a switch or a quick save of the PC is still being read locks the phone** (`timer-source-changed`). 6 of 6 cases here; the Stop and switch cases are the same on live and 7559387. "Check now" and a reload do not free it, "Keep server version" is not offered, new presses are refused with a message. A new session on the PC frees it. No time already logged is lost or wrong. It can be done together with TASK-140.
+- **N2. Stop while the news of a switch on the PC is still being read stops the new task and logs it under the old name.** PC work 0-31, PC two from 31, Stop on the phone at 45: 31-45 is logged as "PC work". The same on live and 7559387; there the phone hangs as well, here it does not. The minutes are right, the name is not.
+- **N3. The red of the first hosted attempt is a flaky test, not this change:** focus-my-day-controls "real Tab presses with smooth scrolling", 13 px instead of 1. The same number came once in 15 runs on f6333bd, and in 0 of 15 here. No focus or layout code changed.
+
+### Answers
+1. **M1, S1, S2 closed.** Stop and "Take over" with a check-in: slow line, dropped line, silent line, reload, with old entries: no hang. Switch, Away, break, Focus and quick save are not kept; Reset frees with "Keep server version" (read in the builder's cases, which ran green in the hosted run; not repeated by me). The first line of My Day says "waiting for your choice". Page 135 says what happens to the PC's session.
+2. **Cases A, A+, B, same waits and same number of tries: 0 hangs in 34** (A 12, A+ 12, B 6, dead line 4). Live had 3, 6, 6 and 0. In A+ the running session on the phone was logged in 6 of 6 (12-72), the finished one in 6 of 6 (12-20). None was put aside.
+3. **The `stands` rule holds: 33 forced cases,** each with nothing, a running session, or a finished session behind the Stop at 10. The PC stopped, switched, reset, stopped and began the same or another task, logged and went on, went Away, took a break, began Focus, checked in, checked in and stopped; and twice a third device took over.
+   No minute was logged twice and no worked minute vanished without being logged by another device or offered. When the server refuses the Stop, the phone already shows the PC's session, or nothing running, before the decision.
+   One thing stays as in TASK-128: if the PC stopped at 15, a session begun here at 12 is shown as running until the decision. Then it ends and 15-60 is offered.
+4. **A phone that hangs is freed:** live, privacy, 7559387 and the way-back build, each with Stop and "Take over", and with nothing, a Start, or a Start and a Stop pressed after it: 24 of 24. Times right, nothing twice. Only 7559387 and the way-back build accepted those later presses, and only after a Stop (4 cases): that session was logged right. In the other 12 cases with a later press the old build had refused it with a message, so there was nothing to keep.
+5. **As a release over e83c715:**
+   - It contains 7559387 exactly, the approved TASK-128 round 3 (the app files are the same as 6b629aa) and f6333bd. Rules, Functions and the known-failures list are unchanged.
+   - **The way back stays way-back-task-128 (08abd2d); no build of its own is needed.** 9 of 9 there and forward again, and 9 of 9 through live: kept Stop, with a session after it, with and without a check-in, offline, and "Take over". One more there and forward again without deciding there. For the hang there see S2.
+   - "Take over" offline and then a check-in of the PC: the take over does not count, on live, here and in the way-back build alike. The list to review says "Take over ... kept as unconfirmed; another device was tracking PC work". There is no message of its own.
+   - Token, both pins (worked out again), count 965 (listed) and `www/` are right.
+   - The offline, sharing-off and planning releases are built on 7559387. Each needs a merge of this one, with its own token, pins, counts and hosted run, before it can follow. Their way-back builds must be looked at again then.
+
+**Two tabs, check-in in one and Stop in the other, online:** not worse than live. Hangs: live 4 of 8, 7559387 3 of 8, here 4 of 8, only up to 40 ms apart. A Start accepted afterwards and put aside without an offer happens in live too (2 cases; here 1, 7559387 1). The sample shows no difference, but is too small to exclude a small one.
+
+### Tests
+`npm test` in full on f76735f: 117 commands, 3,279 tests, 3,278 passed, 1 skipped, 0 failed. An earlier run had two failures, both from my own doing: a fault I had planted in the same folder (runtime mirror), and a speed limit on the loaded PC (life-ledger feed, 2,052 ms). Both passed alone and in the clean run.
+Lint 0 errors, 210 warnings. Planted faults: 3 of 3 noticed (the rule for Stop, for "Take over", `stands`).
+
+### Not verified
+A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand. The PC's Focus taken over here while it changes was not forced. The merged later releases do not exist yet.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261228-task135-r2-review/ (logs, harness; builds/ has the comparison of the builds).
