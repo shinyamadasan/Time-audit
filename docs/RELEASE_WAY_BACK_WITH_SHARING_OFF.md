@@ -1,5 +1,7 @@
 # The way back from the opening without internet (TASK-121), when sharing OFF (TASK-124) is live
 
+**Replaced by [RELEASE_WAY_BACK_INTEGRATED_REST.md](RELEASE_WAY_BACK_INTEGRATED_REST.md) once the one release with everything is live.**
+
 Status: prepared on `way-back-with-sharing-off`, not live. Use it only when `release-sharing-off` is live and the opening without internet has to be taken back. Before that release is live, use `way-back-offline-opening`. If the off switch is enough, use that (docs/RELEASE_OFFLINE_OPENING.md in the release, step 1, with the pins that are named for TASK-124).
 
 ## What it is

@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import * as L from './offline-lab.mjs';
 
-const RELEASE = '34e80c3a1cff431730baa322cfa3f792fd539748'; // the app files of branch release-sharing-off
+const RELEASE = '0a06090124b0046744a189c5e74e8c8612eb3032'; // the app files of branch release-integrated-rest
 const TIME_BACK = '08abd2d7fa40cee25be5922132dc961c92084b9b'; // branch way-back-task-128: the way back from the time release itself; made without TASK-124
 const MIN = 60000;
 let lab, d, world, pressed;
@@ -25,13 +25,13 @@ const later = async minutes => { const page = await d.context.newPage(); await p
   await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); await page.close(); };
 const noted = page => page.waitForFunction(() => Object.keys(localStorage).some(key => key.includes('ta3-heartbeat-ts') && Date.now() - Number(localStorage.getItem(key)) < 20000), null, { timeout: 25000 });
 const waits = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue.map(item => item.action || item.command?.action || item.kind), ...c.captures(roomCode).map(item => item.action)]; });
-const isRelease = page => page.evaluate(() => /20261228-sharing-resend/.test(document.querySelector('meta[name="pdb-release"]').content));
+const isRelease = page => page.evaluate(() => /20261228-integrated-rest/.test(document.querySelector('meta[name="pdb-release"]').content));
 const names = page => page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('chrona-app-files-')));
 
 /** The page and all its own files are those of this build (the time release with TASK-124): its token everywhere, nothing from a stored set. */
 const isTimeRelease = async page => { const seen = await page.evaluate(() => ({ page: document.querySelector('meta[name="pdb-release"]').content, set: document.documentElement.dataset.appFiles || null,
   files: performance.getEntriesByType('resource').filter(file => file.name.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(file.name)).map(file => [file.name.split('/').pop(), file.deliveryType]) }));
-  expect(seen.page).toBe('20261228-resend-way-back'); expect(seen.set).toBeNull(); expect(seen.files.length).toBeGreaterThan(60); expect(seen.files.filter(([name, from]) => name.includes('sharing-resend') || from === 'cache-storage')).toEqual([]); };
+  expect(seen.page).toBe('20261228-integrated-way-back'); expect(seen.set).toBeNull(); expect(seen.files.length).toBeGreaterThan(60); expect(seen.files.filter(([name, from]) => name.includes('integrated-rest') || from === 'cache-storage')).toEqual([]); };
 
 /** The device ran the release: files stored; offline a check-in came due, then Stop and the next Start. Session B runs and the app is closed. */
 async function ranTheRelease() {
@@ -47,7 +47,7 @@ async function arrived(page) {
   saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(2000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(2000); });
 }
 /** The site has this build now, and the device opens it until its sw.js has taken over. */
-async function goBack() { lab.state.build = null; await d.net('on'); const { page, first } = await L.newWorker(d, null); expect(first.error).toBeNull(); await L.usable(page); await isTimeRelease(page); return page; }
+async function goBack(had = false) { lab.state.build = null; await d.net('on'); const { page, first } = await L.newWorker(d, null, had); expect(first.error).toBeNull(); await L.usable(page); await isTimeRelease(page); return page; }
 
 for (const opened of ['online', 'offline first, from the old files']) test(`presses wait, and the device is opened ${opened}: the stored files go, everything is sent with its own time, and work goes on`, async () => {
   await ranTheRelease();
@@ -71,7 +71,7 @@ test('a page of the release stays open while the site changes: it goes on, and i
   const { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); expect(await L.stored(page)).toBe(true); await start(page, 'Session A'); await L.settle(page);
   lab.state.build = null; await later(5); await stop(page); await L.settle(page); expect(await isRelease(page)).toBe(true); await later(2); await start(page, 'Session B'); await L.settle(page);
   await page.reload(); await L.usable(page); await isTimeRelease(page); await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await later(3); await stop(page); await arrived(page); await page.close();
-  const next = await goBack(); await expect.poll(() => names(next)).toEqual([]); expect(d.errors).toEqual([]);
+  const next = await goBack(true); await expect.poll(() => names(next), { timeout: 20000 }).toEqual([]); expect(d.errors).toEqual([]);
 });
 
 test('a whole day without a network after the site changed: the app opens from the old files and takes presses, and the first opening online is this build', async () => {

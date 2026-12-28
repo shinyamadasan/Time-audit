@@ -132,13 +132,14 @@ export const stored = async (page, text = 'ChronaSense', timeout = 20000) => { c
   return false; };
 /** Releases another sw.js and opens the app until it has taken over: during this opening, or at the next one, after a restart of the browser (DECISIONS #83). Later is a fault.
  *  Returns the opening in which it took over, and the `first` one. */
-export async function newWorker(d, change) {
+/** `had`: an earlier page may have fetched this sw.js already; then the browser only asks and hears 304. The caller must check something that only the new sw.js does. */
+export async function newWorker(d, change, had = false) {
   const { state } = d.lab; state.change = change; state.log.length = 0; let first = null;
   const ready = page => page.evaluate(() => navigator.serviceWorker.ready.then(reg => !reg.installing && !reg.waiting && reg.active.state === 'activated')).catch(() => false);
   for (let i = 0; i < 2; i++) { const opened = await d.open({ timeout: 60000 }); first ||= { error: opened.error, commit: opened.commit };
-    for (const from = Date.now(); Date.now() - from < 12000; await sleep(200)) if (state.log.some(([url, status]) => url.endsWith('/sw.js') && status === 200)) { await sleep(700); if (await ready(opened.page)) return { ...opened, first }; }
+    for (const from = Date.now(); Date.now() - from < 12000; await sleep(200)) if (state.log.some(([url, status]) => url.endsWith('/sw.js') && (status === 200 || had && status === 304))) { await sleep(700); if (await ready(opened.page)) return { ...opened, first }; }
     if (!i) { await opened.page.close(); await d.context.close(); await d.start(); } } // Playwright's debugger can keep the browser waiting for ever; closing the browser ends that
-  throw Error('the new sw.js did not take over by the second opening');
+  throw Error(`the new sw.js did not take over by the second opening; asked for: ${JSON.stringify(state.log.filter(([url]) => url.endsWith('/sw.js')))}`);
 }
 /** Another release: a new token on every governed file, and a mark in the page, in a versioned file and in one without a version. */
 export const release = name => (file, text) => { const mark = `\n/* release ${name} */\n;(globalThis.__release ||= {})[${JSON.stringify(file)}] = ${JSON.stringify(name)};\n`;

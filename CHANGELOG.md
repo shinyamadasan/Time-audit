@@ -8781,3 +8781,7 @@ After review 12ae4dbc. Token 20261228-stop-checkin.
 index.html: `project()` (`wentOn` also for a Stop or "Take over" of another device's session), `accountingWaitingBefore` (`stands`), `ordinaryProvisionalState`, `shownTimer` (`choice`), `waitingStartWords`. No other app file.
 tests/stop-while-old-entries-wait.spec.js: 21 -> 43 cases (mandatory hosted list 943 -> 965).
 docs/RELEASE_TASK_135_STOP_WHILE_OLD_ENTRIES_WAIT.md: what happens to the PC's session, and the first-download limit.
+
+## The way back from the integrated release · 2026-12-28 (made by Claude; branch way-back-integrated-rest)
+base: d4fdbf91 (way-back-with-sharing-off). Merged: f76735f4 (TASK-133, TASK-135). App code: exactly the lines of f76735f4 on top of d4fdbf91, and the new token 20261228-integrated-way-back.
+new: tests/integrated-way-back.spec.js (2 cases), docs/RELEASE_WAY_BACK_INTEGRATED_REST.md. tests/offline-opening-way-back.spec.js now goes back from the integrated release.
