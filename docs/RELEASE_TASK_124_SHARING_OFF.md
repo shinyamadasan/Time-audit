@@ -43,7 +43,7 @@ Never revert the older releases one by one, and never go back to a version older
 **Your partner gets activities, times and priorities again with OFF**, from the next time you open the app. To go forward again, revert that revert.
 
 **B. The opening without internet.** Sharing OFF keeps sending less.
-- First try the off switch (docs/RELEASE_OFFLINE_OPENING.md, step 1). Use the two pins in the comment in ci.yml that names TASK-124.
+- First try the off switch (docs/RELEASE_OFFLINE_OPENING.md, step 1). Use the two pins in the comment in ci.yml that begins with "TASK-124 with only the off switch changed".
 - If that is not enough: `git merge --no-ff origin/way-back-with-sharing-off` on `main`. Nothing is reverted first. Check that `git diff --stat origin/way-back-with-sharing-off` prints nothing, push once, and open the app with internet twice.
   To go forward again: `git revert -m 1 <that merge>`.
 - **Do not use `way-back-offline-opening` any more once this is live.** It was made without this release: sharing OFF would send your day again.
