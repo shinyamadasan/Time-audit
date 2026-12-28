@@ -6031,7 +6031,8 @@ context: rescheduleStaleItem: move an unfinished task to tomorrow, then change i
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86; tasks already lost stay in Unfinished and can be moved again.
   Review round 1: changes required (must-fix 3); answered the same day, see CHANGELOG.md.
   Review round 2: approved at a59c636 (c27e757). Round 3 changed the deadline part (TASK-114) and the plan form (TASK-129), not this one.
-  Integrated 2026-12-28 on the release with sharing OFF (68c02915), branch release-planning; that merge needs its own review. Order and way back: docs/RELEASE_TASK_111_114_PLANNING.md.
+  Integrated 2026-12-28 on the release with sharing OFF (68c02915), branch release-planning, reviewed (9a77c9f1); then on branch release-integrated-rest (docs/RELEASE_INTEGRATED_REST.md), which needs its own review.
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [x] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
   - [x] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
@@ -6049,7 +6050,8 @@ context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantF
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86. For the reviewer: the save time is carried in the record id, no field is added.
   Review round 1: changes required (must-fix 1 and 2, and a clock that is behind); answered the same day, see CHANGELOG.md.
   Review round 2: approved at a59c636 (c27e757). Round 3 changed what a wrong clock does (should-fix 1, A.1 of the brief): that part was rechecked and approved (5d84b0b).
-  Integrated 2026-12-28 on the release with sharing OFF (68c02915), branch release-planning; that merge needs its own review. Order and way back: docs/RELEASE_TASK_111_114_PLANNING.md.
+  Integrated 2026-12-28 on the release with sharing OFF (68c02915), branch release-planning, reviewed (9a77c9f1); then on branch release-integrated-rest (docs/RELEASE_INTEGRATED_REST.md), which needs its own review.
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [x] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
   - [x] Finished days are not judged again.
@@ -6286,6 +6288,7 @@ files: storage.js (publishSharedAccountability), index.html (buildPartnerViewPro
   household-my-day.js (partner card), www/, tests, CODEMAP.md, DECISIONS.md, records. Read only: functions/src/partner-plan-update.js (it already sends nothing with OFF).
 decided by the owner: with OFF the partner no longer receives activity names, their times and categories (also automatically recorded items), or the priorities of today and tomorrow.
 not decided, so unchanged: deep and waste minutes as totals, whether tomorrow is planned, name, time zone, time of the last update. Report these to the owner by name before release.
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [x] Failing test first, real rules, read as the partner: with OFF the whole published record holds no activity name, start or end time, category, priority or task id, in any field.
   - [x] ON sends byte for byte the same as before.
@@ -6376,6 +6379,7 @@ change:
      makes it current only when every file is there. One set per version, never mixed. A page that came from the network is not touched by the worker.
   3. The font sheet no longer blocks the page.
   4. An off switch: a released sw.js with one constant changed deletes all sets and returns to today's behaviour.
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [ ] Failing test first, real sw.js and header max-age=600: a repeat visit after 11 minutes, 1 hour and 1 day, and after a browser restart, opens in at
         most 3 s with no network and at most 36 s on a network that never answers, with all stored entries and the running timer.
@@ -6452,7 +6456,7 @@ context: carry a task from Unfinished, then change its day in the plan's own for
   Built 2026-12-26 (Claude): cause, fix, what happens to plans already stored wrongly and a proposal for the server are in DECISIONS.md section 86; plain words in docs/RELEASE_TASK_111_114_PLANNING.md.
   Review round 1 (5d84b0b): changes required (two must-fix); answered the same day, see CHANGELOG.md.
   Review round 2 (7e99936b): approved at 7d81a52; limit 13 of decision 86 ships as it is. Its four should-fixes are closed after that, see CHANGELOG.md round 5: plan-authority.js, one line, needs a short recheck with race.mjs.
-  Integrated 2026-12-28 on the release with sharing OFF (68c02915), branch release-planning; that merge needs its own review. Order and way back: docs/RELEASE_TASK_111_114_PLANNING.md.
+  Integrated 2026-12-28 on the release with sharing OFF (68c02915), branch release-planning, reviewed (9a77c9f1); then on branch release-integrated-rest (docs/RELEASE_INTEGRATED_REST.md), which needs its own review.
 acceptance:
   - [x] Failing test first with the real function code. After the change the server reads the plan, and the task is in the chosen day once, on both devices.
   - [x] It is written down what happens to accounts already in this state, and how they get free.
@@ -6467,6 +6471,7 @@ priority: P1 (the phone shows old data and records no scheduled block until the 
 depends-on: the storage release (TASK-120, 127, 128): built on its head 75593875
 files: accounting-command.js, storage.js, index.html, www/ copies; accounting-stuck-refresh.test.js, tests/legacy-phone-stuck-read.spec.js, tests/legacy-second-device-sync.spec.js
 context: DECISIONS #89; REVIEW.md "TASK-133"; evidence D:/ChronaSenseQualificationEvidence/20261228-task133/ (round2/ for the second round).
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [x] The order is forced; red on the old versions, green now; the original case does not depend on chance.
   - [x] Review M1, S1, S2 and N4, each red first.
@@ -6485,6 +6490,7 @@ files: index.html and www/index.html; tests/stop-while-old-entries-wait.spec.js
 context:
   While old unresolved entries wait for the owner's decision, Stop is refused ("Changing time waits for your retained accounting operation"). Online with one device: Stop at 10 refused, after the decision Stop at 20 logs 0-20, 10 minutes too many. With another device (23307): minutes 24-26 are neither logged nor offered. The same on 75593875; not yet compared with live.
 
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [x] cause and extent known, compared with live 6ae42cb2 and every waiting release
   - [x] a refused or waiting Stop never loses, doubles or invents minutes: the moment of the press is kept or offered after the decision, also after a reload
@@ -6505,6 +6511,7 @@ context:
   Device B's clock is ahead and it saves a weekly text. Device A then empties or changes it; A's save carries A's own, earlier time. B ignores it and writes its old text back with its next save of that week. The review and the plan are both affected.
   Failing test, 4 cases, app unchanged: branch task-113-save-behind-fast-clock 39d4263f. Trial of the smallest fix: D:/ChronaSenseQualificationEvidence/20261227-week-names/trial-fix.diff (a save time later than the record it replaces, as settings do); 66 of 66 with it.
 
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [ ] the 4 cases of 39d4263f pass; the whole week-names spec passes
   - [ ] a clock far ahead (a day, a year) does not make later saves on any device fail or be ignored; the server rules accept the time
@@ -6525,6 +6532,7 @@ context:
   With no saved week yet and the page scrolled to its end: type a plan, type in a review box, press "Save plan" straight away. Leaving the box makes the page shorter, the button moves 43 px away under the press, and no click arrives. Nothing is saved, no message shows, and a reload loses the text. It happened every time, on live and on the release. An older "Saved" label can still be on screen then.
   Evidence: D:/ChronaSenseQualificationEvidence/20261227-task121-integration-review/ (week-names-person.spec.js and its logs).
 
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [ ] the repro above saves the plan, on phone and PC widths and with 200% text; the same for "Save review"
   - [ ] a press while the page still scrolls smoothly is not missed without the person seeing it
@@ -6544,6 +6552,7 @@ files: index.html (the move that keeps the focused control clear of the notice),
 context:
   The browser's smooth scroll undoes the app's own move, so the notice covers the field by 13 px until something moves.
 
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [x] forced order red before, green after, phone and desktop width, also with reduced motion
   - [x] someone who scrolled on is not pulled back; a tap does not move the page
@@ -6558,7 +6567,9 @@ priority: P2
 depends-on: none
 files: tests/learning-plan-ui.spec.js (the helper openLearningPlans); no app file
 context: test fault, not an app fault. Exit closes the Focus screen when the server has confirmed it (22 to 89 ms with the test server). The helper looked once, inside that time, saw no menu, and then waited for "More", which does not exist at desktop width. Recording traces slows each step enough to hide it.
-  Seen, not changed, the same on live 6ae42cb2: when the server does not answer, Exit leaves the Focus screen open and the clock running with no message until it answers. Hide works; the time is kept and logged once.
+  Seen, not changed (corrected after the review, cd30dfbe): when the server does not answer, one Exit leaves the Focus screen open and its clock counting. A message at the bottom says at once "Saving… Saved on this device — awaiting sync … Focus ended". A second Exit, or a request that fails, closes the screen; Hide works.
+  Live 6ae42cb2 is different: there the message says "Saving… Confirmed Focus — restored from authoritative accounting." and a second Exit is refused. A session of at least a minute is logged once; a shorter one is not logged, which is meant.
+  Integrated 2026-12-28 on branch release-integrated-rest, one release with TASK-111, 114, 121, 124, 129, 130, 131, 133, 135, 137 and 139 (docs/RELEASE_INTEGRATED_REST.md); that merge needs its own review.
 acceptance:
   - [x] cause proven by forcing it, compared with live 6ae42cb2
   - [ ] the same result here and hosted (no hosted run of this branch yet)

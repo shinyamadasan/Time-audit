@@ -1,5 +1,7 @@
 # Three planning fixes, December 28, 2026 (TASK-111, TASK-114, TASK-129)
 
+**This part is now in one release with the others: read [RELEASE_INTEGRATED_REST.md](RELEASE_INTEGRATED_REST.md) first. "The order" and "How to go back" there replace the ones on this page.**
+
 Status: release candidate on branch `release-planning`, waiting for review and your approval. Not live. Your logged time and timer are not touched. No stored day is rewritten by the update itself.
 
 ## The order

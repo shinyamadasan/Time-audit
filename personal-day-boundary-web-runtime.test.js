@@ -327,6 +327,7 @@ test('every entry tag for the group, and storage.js, carries the SAME release to
 // TASK-130/131 (index.html) on top of the offline opening release, whose token '20261227-offline-overtaken' is retired.
 // After its review storage.js changed too. '20261228-weekly-text' was published on the candidate branch with other bytes, so it is retired.
 // TASK-139 (index.html, the notice at the bottom and the Tab key) on top of that. '20261228-sharing-resend' was published on the release candidate with other bytes and is retired.
+// One release of all of these on the time release with TASK-133/135 (f76735f). '20261228-resend-planning', '20261228-stop-checkin', '20261228-weekly-saved' and '20261228-notice-field' were published on their branches with other bytes. All four are retired.
 const CURRENT_RELEASE = '20261228-integrated-rest';
 const BRAIN_DUMP_RELEASE = '20261224-task108-brain-dump-v1';
 // Brain Dump entry tokens that were published (on main or a candidate branch) and must never be reused.
@@ -404,7 +405,7 @@ test('the release is a NEW generation: never a previously shipped token, and no 
 
 // A script or style that changed since a version people already run, but keeps the ?v= it had there, can stay the old one in a browser's cache beside
 // the new index.html (TASK-120: timer-command.js). Add every shipped commit here. www/ holds exactly the files the page loads; index.html and sw.js have no token.
-const SHIPPED = ['6ae42cb', 'e83c715', '6b629aa', '4275c78', '99c2457', '8043407']; // the last three: the time release (TASK-120/127/128), the offline opening (TASK-121) and sharing OFF (TASK-124), live before this one
+const SHIPPED = ['6ae42cb', 'e83c715', 'f76735f', '6b629aa', '4275c78', '99c2457', '8043407']; // live before this one: the first three (f76735f: the time release with TASK-133/135). The others are earlier candidates; they stay as a stricter check
 test('every script and style that differs from a shipped version has a token that version never used for it', () => {
   const git = (...args) => execFileSync('git', args, { cwd: HERE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const tokens = (page, file) => new Set([...page.matchAll(new RegExp(`["/]${file.replace(/[.]/g, '\\.')}(?:\\?v=([^"]*))?"(?!\\s*:)`, 'g'))].map(match => match[1] || 'none'));

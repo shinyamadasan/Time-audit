@@ -2146,7 +2146,7 @@ Number 71 belongs to TASK-102.
 - **Full storage (review, round 3).** Settings and plans that arrive but cannot be saved on this device still count: they are in memory, and the server sends them again at the next start (`keepRemoteCopy()`). So a full device keeps sharing the day. Calendar plans, personal-day plans, deadlines, off-days and day boundaries are read back from storage. If one of those cannot be saved, the numbers would be wrong, so they are not sent (`historyLoaded()`, `historyKept()`) while everything else is.
 - **Tasks finished after their day** go through the TASK-018 completion record and never change the item. The numbers read the last confirmed receipt. Without this, everything finished between midnight and noon would count as not done.
 - **Pure module `planning-numbers.js`**, clock and timezone passed in. `PlanAuthority.planningNumbers()` collects the days once a minute at most, and at once after a plan, deadline, off-day, completion or account change. `planningStreak()` and `PlanAuthority.streak()` stay as functions, but no screen shows them.
-- **New shared field `partnerView.planning`:** `{streak: {current, best, unknownBefore?}, days7, days30, through}`; each window has `planned, done, late, added, addedDone, days, unknownDays`. Whole numbers and dates, no text. `updatedAt` says when the numbers were known to be right. The partner's card reads its age from that and not from the rest of the node. It is not part of the comparison that decides a write, so time alone writes nothing; unchanged numbers are confirmed with the next write or once a day. Sent only beside a shared daily list. The same check runs when it is sent and when it is read, and an impossible set is refused whole. Same schema version: an old app drops the field.
+- **New shared field `partnerView.planning`:** `{streak: {current, best, unknownBefore?, bestAtLeast?}, days7, days30, through}`; each window has `planned, done, late, added, addedDone, days, unknownDays`. Whole numbers and dates, no text. `updatedAt` says when the numbers were known to be right. The partner's card reads its age from that and not from the rest of the node. It is not part of the comparison that decides a write, so time alone writes nothing; unchanged numbers are confirmed with the next write or once a day. Sent only beside a shared daily list. The same check runs when it is sent and when it is read, and an impossible set is refused whole. Same schema version: an old app drops the field.
 - **A deadline conflict pauses everything,** streak and counts, on every screen.
 
 **Known limits.**
@@ -2775,3 +2775,20 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 4. Sending presses past the old entries at once would remove the first two limits. It changes the order of the queue for every kind of change, so it is a separate decision.
 
 **The way back.** A kept Stop is the ordinary form: the way-back build and live 6ae42cb2 send it after the decision with the same time (tested, and forward again). If the other device checked in before, those versions hang as described in 6; this version frees the phone when it opens, also one that hangs since live 6ae42cb2 (tested).
+
+## 91. One release for all that waited, and one way back that is not a revert (December 28, 2026)
+
+**Problem.** The releases waited as a chain: time, opening offline, sharing OFF, planning, then weekly text and the notice. All links above the time release were made without TASK-133/135. On a phone that is stuck by the known fault they can accept a Start and later put it aside without offering its minutes; live 6ae42cb2 refuses it with a message.
+
+**Decision.** The time release goes live with TASK-133/135 (f76735f4). Everything else goes live once, as `release-integrated-rest`, made of ordinary merges. No app line was written for the merge: only the version token, tests, counts, pins and records are new.
+
+**Where TASK-135 meets the others.**
+1. *Sharing OFF (#87).* A press kept behind old entries is not sent and is not in `entries`, so it is in no record for the partner, with ON or OFF. When it is applied, publishing goes through the same guard as always (`sharingChoiceHeard`, `sendSharedDay`).
+2. *Session overtaken elsewhere (#85).* `project()` keeps both rules: a Start that went on (TASK-128), and a Stop or "Take over" of another device's session (TASK-135). Both only replace what is confirmed. The code is the one of f76735f4, unchanged.
+3. *Opening offline (#83).* A page from the stored copy knows only what was confirmed last. Start and Stop are kept there behind old entries by the rule of #90, point 2.
+
+**The way back is a build, not a revert: `way-back-integrated-rest`.** It is `way-back-with-sharing-off` (d4fdbf91) with f76735f4 merged in. A revert would give f76735f4 itself, and that is not safe after this release: it sends the day again with sharing OFF, and its `sw.js` leaves the stored copy of the app on each device.
+
+**Why the planning fixes are not in the way back.** It should undo as much as it safely can, also a fault in the planning part. What the release stored for plans and deadlines is read there as it was, the server reads it too, and it is unchanged after going forward (tested on one device). The two weaknesses that come back (changing the day of a moved task in the form, moving a task twice) are those of f76735f4 and of live; the owner page says what to do.
+
+**Rejected.** *Going back one part after the other:* each step is a build nobody has tested with the others. *The planning fixes in the way back:* then it differs from the release only by the opening offline, and the off switch does that already.

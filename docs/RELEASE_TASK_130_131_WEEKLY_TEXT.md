@@ -1,5 +1,7 @@
 # Release: weekly review and plan are saved when you save them (TASK-130 and TASK-131)
 
+**This part is now in one release with the others: read [RELEASE_INTEGRATED_REST.md](RELEASE_INTEGRATED_REST.md) first. "The order" and "How to go back" there replace the ones on this page.**
+
 Status: candidate on `task-130-131-weekly-text`, not live. It is built on the offline opening release and goes live after it and after the planning release. It needs your OK.
 
 ## What changes
@@ -18,7 +20,7 @@ The weekly review has no save button. It saves when you leave a box, as before.
 - If a text came from a device whose clock was a day ahead, "Saved ..." can show that later date for your next save too, until the real date catches up.
 - A device that still runs the old version can still save with an earlier time. Reload the app on every device once.
 - If you save without internet and this device has not yet heard about the other text, the text with the later time still wins.
-- After a text from a device whose clock was ahead, and only until the real time has caught up: if two devices save without having heard each other, the text that reaches the server last stays. If one of them had saved several times, its text can win although the other one is newer. The app does not tell you then. Look at the text once when both are online.
+- After a text from a device whose clock was ahead, and only until the real time has caught up: if two devices save without having heard each other, the text that reaches the server last stays. If one of them had saved several times, its text can win although the other one is newer. Leaving a review box counts as a save, even when you typed nothing. The app does not tell you then. Look at the text once when both are online.
 - If your finger or mouse button is let go where the app cannot notice it, the labels can be old until your next click.
 - If you close the app while it says "Not saved yet", that plan text is lost, as before.
 - The Android app gets this only with its own new version.

@@ -1,5 +1,7 @@
 # Opening without internet, December 27, 2026 (TASK-121)
 
+**This part is now in one release with the others: read [RELEASE_INTEGRATED_REST.md](RELEASE_INTEGRATED_REST.md) first. "The order" and "How to go back" there replace the ones on this page.**
+
 Status: release candidate on branch `release-offline-opening`, not live yet. What is already logged is not changed.
 
 ## The order

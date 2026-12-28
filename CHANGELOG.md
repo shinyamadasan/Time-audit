@@ -8902,3 +8902,10 @@ token: 20261228-notice-field; 20261228-sharing-resend is retired. WIDER_COUNT 21
 ## TASK-137: the menu after leaving Focus, a test fault · 2026-12-28 (Claude)
 tests/learning-plan-ui.spec.js, helper openLearningPlans: it waits until one of the two menus is visible before it chooses. Before, it looked once, while the Focus screen was still waiting for the server's confirmation.
 App, token, www, pins, counts and the known-failures list unchanged. Not merged, not deployed.
+
+## Integrated release: everything after the time release in one · 2026-12-28 (merged by Claude; branch release-integrated-rest)
+base: 7c0f5225 (planning on sharing OFF on the offline opening). Merged, in this order: f76735f4 (TASK-133, TASK-135), 9a77c9f1 (review of the planning release), 49049dcb (TASK-130, TASK-131 with their review), e09f8911 (TASK-139 with its review), cd30dfbe (TASK-137 with its review). f6333bdf (review of TASK-133) is inside f76735f4.
+app code: exactly the reviewed lines of these branches; only the token 20261228-integrated-rest is new (never used before). No conflict in app code other than the token lines.
+by hand: ci.yml (comments of both sides, counts and pins new), the token test, package.json (accounting-stuck-refresh.test.js added to the list), the records (both sides, one entry per task). TASKS.md: the weakness in TASK-137 described as its review says. docs/RELEASE_TASK_130_131_WEEKLY_TEXT.md: leaving a review box is a save (R1).
+new: tests/integrated-release.spec.js (2 cases), docs/RELEASE_INTEGRATED_REST.md (one owner page for all), DECISIONS #91.
+way back: branch way-back-integrated-rest. Rules, functions, extension unchanged. Nothing merged to main or deployed.

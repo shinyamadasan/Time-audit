@@ -1,5 +1,7 @@
 # Sharing OFF really stops your day, December 27, 2026 (TASK-124)
 
+**This part is now in one release with the others: read [RELEASE_INTEGRATED_REST.md](RELEASE_INTEGRATED_REST.md) first. "The order" and "How to go back" there replace the ones on this page.**
+
 Status: release candidate on branch `release-sharing-off`, not live yet. TASK-124 itself is approved (273bb11, review 5f1dbc7); the review of this release found one gap (d914296, M1) and a test run found another (63cfd48); both are closed here. Your logged time, timer and plans are not touched; this changes only what your partner gets.
 
 ## The order
