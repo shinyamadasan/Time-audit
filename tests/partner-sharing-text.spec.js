@@ -644,7 +644,7 @@ for (const [what, sharing] of [['a task with logged time, OFF (nothing of it is 
     const has = words => received().then(record => JSON.stringify(record).includes(words));
     try {
       await settings(page);
-      await until(view => view.today || view.soFar);
+      await until(view => (view.today?.soFar ?? view.soFar).deepMin === 75); // her entries are there too
       await expect(her.lines.filter({hasText: ALL_TASKS})).toHaveCount(sharing ? 1 : 0);
       expect(await has(PRIVATE.task)).toBe(sharing);
       expect(await has(PRIVATE.dump)).toBe(false);
@@ -907,6 +907,7 @@ test('the server refuses to replace an old record: it is tried once, and the car
   closed.rules.$userNode.shared['.write'] = false;
   try {
     await hasNoDay('start');
+    await until(view => view.soFar.deepMin === 75); // her entries are there: nothing new is sent by itself after this
     await page.waitForTimeout(1500);
     expect((await rules(JSON.stringify(closed))).status).toBe(200);
     await env.rtdb.seed(`uid_${HER}/shared`, oldForm());
