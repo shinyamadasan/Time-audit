@@ -8911,3 +8911,10 @@ tests only, from other branches (review 42b75ca3; TASK-141 itself is NOT in this
 DECISIONS, entry of `partnerView.planning`: `bestAtLeast?` added beside `unknownBefore?` (the code sent it already).
 new: tests/integrated-release.spec.js (2 cases), docs/RELEASE_INTEGRATED_REST.md (one owner page for all), DECISIONS #91.
 way back: branch way-back-integrated-rest. Rules, functions, extension unchanged. Nothing merged to main or deployed.
+
+## Tests of the integrated release that depended on speed · 2026-12-28 (Claude; tests only, the same on the release and its way back)
+- accounting-staged-effects "pending-span break-end": the break is ended at minute 14, not exactly at its deadline, where the app's own ticker ends it too and only the first caller gets true. New beside it: the ticker comes first and the press second (alice, bob). MANDATORY_COUNT 965 -> 967.
+- accounting-staged-effects "O1 heartbeat readback": only the page opened next gets the later clock. The same change in 7 more places: 6 in accounting-staged-effects, 1 in accounting-start-stamp (wish of the reviewer, who had them 20 of 20 red with a pause there and 20 of 20 green with the change).
+- offline-lab.mjs: `pressTime()` takes the time of a press from the page itself. The specs of the release and of the way back use it, and allow 1 s instead of 2 s.
+- records: DECISIONS (19 files without a version; the late "Timer was running"), TASK-143 and two known limits on the owner page.
+App files, tokens, pins and the known-failures list unchanged.

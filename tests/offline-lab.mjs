@@ -130,6 +130,11 @@ export const stored = async (page, text = 'ChronaSense', timeout = 20000) => { c
   const base = location.href.split('#')[0].split('?')[0], info = await caches.match(`${base}__app-files-set`, { cacheName: names[0] }), html = info && await caches.match(base, { cacheName: names[0] }); return !!html && (await html.text()).includes(wanted); }, text).catch(() => false);
   for (const from = Date.now(); Date.now() - from < timeout; await sleep(250)) if (await look()) return true;
   return false; };
+/** The time a press reached the page, by the page's own clock. The time before the press can be seconds older on a busy PC. */
+export async function pressTime(page, type, press) {
+  await page.evaluate(name => { window.__pressed = null; addEventListener(name, event => { if (event.isTrusted) window.__pressed = Date.now(); }, { capture: true, once: true }); }, type);
+  await press(); const at = await page.evaluate(() => window.__pressed); if (!at) throw Error(`no ${type} reached the page`); return at;
+}
 /** A clock jump is written in another tab, and a busy app page hears of it up to a second later: go on only when every open page has it. */
 export async function clockHeard(d, off) { const pages = d.context.pages().filter(page => page.url().startsWith(d.lab.url));
   for (const from = Date.now(); Date.now() - from < 20000; await sleep(50)) if ((await Promise.all(pages.map(page => page.evaluate(() => localStorage.getItem('__off')).catch(() => off)))).every(seen => seen === off)) return;

@@ -164,7 +164,8 @@ for (const uid of ['alice', 'bob']) {
       expect(await tap(page, 'Recovered writing')).toBe(TAP);
       expect(await page.evaluate(() => window.__start)).toBe(true);
       await page.evaluate(async at => { window.__setNow(at); await observeOrdinaryProvisional(); }, TAP + 5 * MIN);
-      await page.evaluate(ts => window.__setNow(ts), LATE);
+      // Only the page opened next sees the later time: the ticker of the page before could note that the timer still ran, and then nothing is asked.
+      await page.addInitScript(at => { if (location.protocol === 'http:') window.__setNow(at); }, LATE);
       await page.reload(); await page.waitForFunction(() => accountingIdentity()); await pinned(page);
       await expect(page.locator('#recovery-overlay')).toBeVisible();
       expect(await page.evaluate(i => handleRecovery(i), intentional)).toBe(true);

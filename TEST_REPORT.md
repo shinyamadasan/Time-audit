@@ -7653,9 +7653,21 @@ evidence: D:/ChronaSenseQualificationEvidence/20261228-task137/
 ## Integrated release · 2026-12-28 (tested by Claude, who made the merge; branch release-integrated-rest)
 local, on a PC at 100 % load from other work:
 - npm test 117 of 117 commands, 3,341 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Count: 2,211 wider, 965 accounting (playwright --list: 3,201 with the 25 acceptance cases).
-- accounting suite: 962 of 965. Red: accounting-staged-effects "pending-span break-end" (alice) and "O1 heartbeat readback" (bob), accounting-undo-refusal-retry "Undo refused while a Ping is in flight" (alice). Six repeats each: release 0, 2 and 4 red; f76735f4 alone 1, 1 and 2 red. So they are not from this merge. O1: with 2.5 s put between the clock change and the reload, red on both builds (the app notes "still running" every second). Undo: 5 of 5 green on both with a limit of 120 s. The cause of the first is not traced yet. None is on the known-failures list, and none was added.
+- accounting suite: 962 of 965, on a PC overloaded by other runs and by this one. Red: accounting-staged-effects "pending-span break-end" (alice) and "O1 heartbeat readback" (bob), accounting-undo-refusal-retry "Undo refused while a Ping is in flight" (alice). Six repeats each: release 0, 2 and 4 red; f76735f4 alone 1, 1 and 2 red. For the break-end case that comparison proves nothing: on f76735f4 it ran out of time, here the end of the break returned false. Traced afterwards, see the next entry. O1: with 2.5 s put between the clock change and the reload, red on both builds (the app notes "still running" every second). Undo: 5 of 5 green on both with a limit of 120 s. None is on the known-failures list, and none was added.
 - tests/integrated-release.spec.js: 2 of 2. "Keep server version" needs two presses; news that arrives between them redraws the card and the first is forgotten (as in f76735f4 and live). The test presses again.
 hosted: the wider suite, not run to the end locally. Run and result in the evidence folder, because the run is on this commit.
 test helper: tests/offline-lab.mjs waits until open pages have heard a clock jump (on a busy page 29 of 40 came up to 0.85 s late, on an idle one 0 of 60), and counts the time for a new sw.js from the end of loading.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/
+
+## The three red accounting cases of the integrated release, traced · 2026-12-28 (tested by Claude, the builder)
+break-end: from the deadline of a break on, the app's one-second ticker ends it, and a press that comes second gets false. Forced on live e83c7159, f76735f4 and ca5a3e09, both accounts: the same stored result, one write, Writing 0-10, Break 10-15, the timer on from 15, nothing pending. No time is lost.
+fixed tests, bad moment forced: break-end and O1, old 4 of 4 red, new 4 of 4 green; pause just before the press, old 2 of 2 red with the same error as in the suite, new 2 of 2 green. Not forced: the break cases with the new one 12 of 12.
+accounting-undo-refusal-retry:159: 7 to 8 s of 30 s on a calm PC, 6 of 6 green; about 6 s are the two app starts of the test, the app's own steps take 0.1 to 0.3 s. Red only under the overload; test and limit unchanged.
+household tests (Meal Prep emulators): 21 of 21 with 120 s per case; two tries before that stopped in the first case on the overloaded PC.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/ (break-ended-by-app.txt, forced-red-green.txt, break-3x-and-undo-steps.txt, household-21-passed.txt)
+
+## Last change to the tests and records · 2026-12-28 (tested by Claude, the builder)
+changed cases (O1, recovery after reload, end of a break) on the PC, one worker: 54 of 54. playwright --list: 3,203 (2,211 wider, 967 accounting, 25 acceptance). ESLint 0 errors, www/ parity, npm-test-wiring 6 of 6, ci-test-report 19 of 19. No app file changed, so npm test, the accounting suite and the household tests were not repeated.
+hosted: run and result in the evidence folder.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/ (changed-cases-release.txt, changed-cases-way-back.txt)

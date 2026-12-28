@@ -33,6 +33,8 @@ This page is enough. The older pages of the single parts give more detail, but *
 - Changing an old entry and ticking a planned task need internet. Signing in does too.
 - If Claude or your partner's page cannot read your plans: find a task that you moved from Unfinished and moved again, and move it to another day once. The same after moving one task on two offline devices. Renaming it or marking it done does not help. A task like that in a day that is over cannot be repaired this way.
 - Weekly texts, only after a device with a clock that was ahead: if two devices save without having heard each other, the text that reaches the server last stays, and several saves can win over a later single one. Leaving a review box counts as a save, even when you typed nothing. Look at the text once when both are online.
+- A weekly text that you save without internet stays on that device if you close the app before it is online. Save it once more when you are online.
+- If you press Stop right after opening the app, "Timer was running" can still appear. Press "No, it was accidental". Your Stop counts, although the app then says "Timer resumed".
 - After you correct a clock, close the app and open it again before you save a deadline.
 - **The Android app gets none of this** until it has its own new version.
 

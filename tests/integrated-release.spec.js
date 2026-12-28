@@ -19,8 +19,8 @@ test.afterEach(async () => { await d?.close(); d = null; });
 const button = (page, name) => page.getByRole('button', { name }).filter({ visible: true }).first();
 const runs = page => page.evaluate(() => shownTimer().running);
 const now = page => page.evaluate(() => Date.now());
-const start = async (page, task) => { await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(task); const at = await now(page); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => runs(page)).toBe(true); pressed.push([task, at]); };
-const stop = async page => { const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
+const start = async (page, task) => { await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(task); const at = await L.pressTime(page, 'keydown', () => page.locator('#hero-task-input').press('Enter')); await expect.poll(() => runs(page)).toBe(true); pressed.push([task, at]); };
+const stop = async page => { const at = await L.pressTime(page, 'click', () => button(page, /^Stop$/).click({ timeout: 8000 })); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
 const later = async minutes => { const page = await d.context.newPage(); await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: 'x' })); // moves the clock of every page of this device
   await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); const off = await page.evaluate(() => localStorage.getItem('__off')); await page.close(); await L.clockHeard(d, off); };
 const kept = page => L.settle(page, true).then(() => L.sleep(1500)); // what was pressed is on this device
@@ -35,7 +35,7 @@ async function arrived(page) {
   await expect.poll(async () => (await sessions()).length, { timeout: 25000 }).toBe(pressed.filter(item => item.length === 3).length);
   await L.settle(page); expect(await page.evaluate(() => [accountingHasPending(), accountingReviewItems().length])).toEqual([false, 0]);
   const saved = await sessions(), ended = pressed.filter(item => item.length === 3); expect(saved.map(entry => entry.activity)).toEqual(ended.map(item => item[0]));
-  saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(2000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(2000); });
+  saved.forEach((entry, i) => { expect(Math.abs(entry.tsStart - ended[i][1])).toBeLessThan(1000); expect(Math.abs(entry.ts - ended[i][2])).toBeLessThan(1000); });
 }
 /** Anna shares nothing: Ben's copy never holds a day. */
 const noDay = async () => { const shared = await world.read('uid_anna/shared'); expect(!!(shared?.partnerView?.today || shared?.today?.priorities)).toBe(false); expect(JSON.stringify(shared || {})).not.toMatch(/Session|Anna work/); };
@@ -65,7 +65,7 @@ test('another device goes on and checks in while a Stop of its session is kept b
   const pc = await L.device(lab, 'anna'); try {
     const other = (await pc.open({ count: 12 })).page; await start(other, 'Session A'); await L.settle(other); pressed.at(-1).pc = true;
     await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await oldEntries(page); await L.settle(page, true);
-    const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 });
+    const at = await L.pressTime(page, 'click', () => button(page, /^Stop$/).click({ timeout: 8000 }));
     await expect.poll(() => page.evaluate(() => [...accountingCoordinator().snapshot().queue, ...accountingCoordinator().captures(roomCode).map(item => item.captured)].some(op => op.input.remoteStop))).toBe(true);
     await kept(page); await other.evaluate(() => { doPing(); }); await L.settle(other); await L.sleep(2000); await page.close();
     ({ page, error } = await d.open()); expect(error).toBeNull(); await L.usable(page); expect(await waiting(page)).toEqual([OLD]);

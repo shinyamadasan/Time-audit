@@ -92,7 +92,8 @@ env:
   # TASK-133: 912 -> 922 (10 cases in the new tests/legacy-phone-stuck-read.spec.js; WIDER_COUNT unchanged; playwright --list).
   # TASK-135: 922 -> 943 (21 cases in the new tests/stop-while-old-entries-wait.spec.js; WIDER_COUNT unchanged; playwright --list).
   # TASK-135 round 2: 943 -> 965 (22 more cases in tests/stop-while-old-entries-wait.spec.js; WIDER_COUNT unchanged; playwright --list).
-  MANDATORY_COUNT: 965
+  # 965 -> 967: tests/accounting-staged-effects.spec.js, at its deadline the app ends the break itself and the press comes second (alice, bob; playwright --list).
+  MANDATORY_COUNT: 967
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
