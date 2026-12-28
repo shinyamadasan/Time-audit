@@ -6753,3 +6753,61 @@ Lint 0 errors, 210 warnings. Planted faults: 3 of 3 noticed (the rule for Stop, 
 A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand. The PC's Focus taken over here while it changes was not forced. The merged later releases do not exist yet.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261228-task135-r2-review/ (logs, harness; builds/ has the comparison of the builds).
+
+## Release "everything after the time release" and its way back · 2026-12-28 · independent review of the combination (Claude, not the builder)
+
+**Verdict: the app in `release-integrated-rest` ca5a3e09ccc48d499001c5aedea9ded5bae5047c: APPROVED. The app in `way-back-integrated-rest` a179a23f28b20c1f7fb1db025ebce915c5486b82: APPROVED.** No must-fix in the app. Gate: `approved`, held for the owner (time and privacy).
+Conditions:
+1. The hosted runs 52373292675 and 52373389895 end green. When this was written only wider shard 2/4 was still running in each; all other jobs were green.
+2. The last push has only the changes under "For the last push": tests, texts, the count. No app file, the same pins. I look at that push again, and its two heads need their own green hosted runs. The owner gets those heads, not these.
+Record only: this entry is not to be merged into the heads. Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release-review/.
+
+### 1. Merges
+- All parents are contained. Every merge of index.html that brought app changes, done again with the tokens made equal: 4 of 4 without a conflict and equal to the commit. The other app files came from git's own merge. Resolved by hand were only records, ci.yml, package.json, one list of old tokens, and the tokens in index.html.
+- No test file of a parent is missing in `npm test`. The list of known failures was not extended. www/ equals the root, 125 files each.
+- Pins built again, all equal to ci.yml: release 48951495 / 7d9a493d, way back 8ead36df / 3d822032, off switch only 74ab9b7f / 68b24cad, rules 14031b8f.
+- Lists: 3,201 = 2,211 + 965 + 25 and 3,111 = 2,121 + 965 + 25. Both tokens are first used in the merges that made them.
+
+### 2. Where the parts meet
+Real files, sw.js, rules and emulator; all from the stored copy without internet, with and without old entries waiting:
+- a task moved three times, the deadline, a weekly text, sharing OFF, Stop and Start; closed, opened again, still all there. Online: the partner's copy of the day gone after 0.2 to 0.6 s, plan and deadline right, both sessions once with their times, no error.
+- TASK-139 with the tall offline notice: about 60 Tab stops, 390 and 1280 px wide, nothing covered.
+- A weekly text saved offline is sent by itself only if the app stays open. Closed before that, it waits for the next save. This is how it was built; see S1.
+
+### 3. Time and sharing
+- Cases A, A+ and B, both heads: 20 of 20, nothing stuck, lost, put aside or logged twice.
+- sharing-off-reconnect and integrated-release 13 of 13; partner-sharing-text:772 5 of 5.
+
+### 4. Going back
+- In a throwaway clone from f76735f4: release, way back, forward, back, forward, and the off switch reverted first and then the way back: each exactly the named tree. With the off switch not reverted git stops, conflict in ci.yml only.
+- A plain revert to f76735f4 is not safe: with OFF the day is sent again, and the stored copy stays. Seen here.
+- integrated-way-back 2 of 2.
+
+### 5. The open reds
+- "pending-span break-end": the builder is right. Forced here on ca5a3e09 and on live, both accounts, slow and cut line, app first and press first: one write, Writing 0-10, Break 10-15, timer on from 15. The person loses nothing. In this release the button goes and the notice says that the break has ended; live goes on showing "End break".
+- The builder's test change is as strict as before. The same race is in seven more places, see T2.
+- accounting-extension-mv3:249 (both accounts), full-storage-history:107, overtaken-second-half:86 (both), my-day-timeline:336, full-storage-screens:139: 3 of 3 each, alone. They were red from load.
+- offline-opening :20, :65, :174: 12 of 12 on ca5a3e09, 9 of 9 on 80434079, alone. ":65" expects that a file without a version was fetched again during a download that is cut; on a slow PC it may not have been.
+
+### 6. An old module in a new page
+It can happen. 19 files are loaded without a version. In the first 10 minutes after a visit the first opening of a new release takes them from the browser's own copy. If the app stays open for a few seconds the next opening is right; closed earlier, it can last up to 10 minutes. Nothing in the app checks this. **In this release it does no harm:** all 19 are the same in live, f76735f4, this release and the way back. None of them saves logged time.
+
+### 7. Household with the Meal Prep emulators
+21 of 21, 120 s per case, on ca5a3e09.
+
+### For the last push
+Tests:
+- T1. The builder's change as it is.
+- T2. The same change as for "O1 heartbeat readback" in accounting-staged-effects lines 120, 173, 295, 378, 469, 485 and accounting-start-stamp line 167. With a pause before the reload 20 of 20 red, with the change 20 of 20 green.
+- T3. MANDATORY_COUNT 967 in both; lists 3,203 and 3,113.
+
+Texts (should-fix):
+- S1. Owner page, limits: a weekly text saved without internet stays on that device if the app is closed before it is online; save it once more when online.
+- S2. Owner page, limits: "Timer was running" can still appear after an early Stop; then press "No, it was accidental". The Stop counts, although the app says "Timer resumed".
+- S3. DECISIONS: point 6 above, and that a later release that changes one of the 19 files must give it a version.
+- S4. DECISIONS: the fault under S2, for a later task. The question comes 0.6 s after loading, also when Stop was pressed before. Offline "Yes, I closed it" then does nothing and the question stays. f76735f4 does the same. 8 of 8 tries saved the session once with the right time.
+
+Otherwise the owner page is true, plain and complete, and its steps work as written.
+
+### Not checked
+The end of the two hosted runs; accounting-release-artifacts:192 with a forced pause (needs an Android build); the full suites here (hosted only); a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its rules, GitHub Pages.
