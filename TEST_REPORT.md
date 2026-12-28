@@ -7418,3 +7418,11 @@ press: 1280 and 390 px at 100% and 200% text, 320 px at 200%, mouse; an emulated
 hosted: run and result in the evidence folder (CI.txt), because the run is on this commit.
 untested: a real phone, the Android app, Safari, Firefox, real accounts, the real server.
 evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131/
+
+## TASK-130 and TASK-131 · 2026-12-28 · After the review fa2ddf7 (tested by Claude, the builder)
+red first on fa2ddf7: M1 6 of 6, S1 (8 px off the edge) 1, S2 3 of 3, S3 4 of 4, and the unit test of right clocks. Two S1 cases passed before too (they guard what must stay). S4: with a double save put in, the counted press cases go red (2 of 2); without the "button moved" check 1 S1 case, and with every box's blur ending the press the TASK-131 blur case.
+right clocks: week-names.test.js compares save times and merges with the rule of c1e86d9b for 625 pairs of records. Identical, except for the same real time with another text, where the server now wins.
+green: week-names, start-saved-text, my-day-saved-text, tabs-look, device-local-account-isolation, offline-opening, full-storage, full-storage-message, settings-sync: 278 of 278. npm test 117 commands, 3,281 tests, 3,280 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Count: 2,155 wider (playwright --list).
+hosted: run and result in the evidence folder (round2/CI.txt), because the run is on this commit.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the real server, a real lost mouse release and a really full disk (both simulated).
+evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131/round2/

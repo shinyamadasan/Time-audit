@@ -360,8 +360,9 @@ env:
   # Offline opening on the time release's new head 6b629aa (4275c78): recomputed on the merged tree (D:/t/pins.mjs), token 20261227-offline-overtaken. Was web 6c47033a..., bundle b2f4d083... at 6b629aa. Rules unchanged.
   # The same with only the off switch changed (false in sw.js and www/sw.js): web 9fdc080164df07324b20e720fdb3dce977543b40682669dd01e28ee1771989fe, bundle a507d121361d153f328842753a723122edd55bbdbbc8e7bdff21ba5f1f64bbf7.
   # TASK-130/131 (822ec39e): index.html, root and www/, token 20261228-weekly-text. Was web a482bbe5..., bundle 9b570977... at 80434079. Rules unchanged.
-  RELEASE_WEB_TREE: fda492c317ba13e75054290e62722e7cc9e8c20697b5c4de2c0f18ce7d280d4f
-  RELEASE_BUNDLE_TREE: dec30d0f3e609627f5404c85bffd4121c151e215334a239af6adcaf9dd765c83
+  # The same after its review (1f670e90): index.html, storage.js, root and www/, token 20261228-weekly-saved. Was web fda492c3..., bundle dec30d0f... at 822ec39e. Rules unchanged.
+  RELEASE_WEB_TREE: 7e03ccd7349647e748c467178a328e649c86ddaf23b5926f59af95e8cc2674b2
+  RELEASE_BUNDLE_TREE: 44d30af1867f03189bc6b092903a017069e8710eefc89f252b821368b0b7d1d3
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
