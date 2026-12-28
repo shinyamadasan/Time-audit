@@ -1825,6 +1825,7 @@ function startSync() {
     if (!isCurrentSync()) return;
     if (typeof _accountingRawEntries !== 'undefined') _accountingRawEntries = cloneUndoValue(snap.val() || {});
     window._accountingSourcesSeen.add('entries');
+    if (_planningSync) { _planningSync.heard.delete('entries'); _planningSync.link = {}; } // TASK-141: something new, so what is here is old until a read that starts now
     requestAccountingRefresh();
   });
 
@@ -2407,7 +2408,7 @@ function sharingChoiceHeard(sources) {
 
 /**
  * TASK-141: are the entries on this device those of the account on the server? Until then they can be none (a new device) or an older copy,
- * and the partner would get a total that is too low. Yes when a read of the server was applied on this connection (partnerEntriesLoaded()).
+ * and the partner would get a total that is too low. Yes when a read of the server was applied on this connection and after the last change of the entries (partnerEntriesLoaded()).
  * A device that cannot keep such a read (its storage is full) may still show exactly what the server's listener sent it: also yes.
  */
 function partnerEntriesKnown() {
@@ -2417,7 +2418,7 @@ function partnerEntriesKnown() {
   return same(entries) === same(Object.values(_accountingRawEntries || {}));
 }
 
-/** Called when a server read of the entries was applied (index.html). `link`: the connection on which that read was started; a reconnect needs a new one. */
+/** Called when a server read of the entries was applied (index.html). `link`: what was known when that read was started; a reconnect or a change of the entries needs a new one. */
 function partnerEntriesLoaded(link) {
   const sync = _planningSync;
   if (!link || sync?.link !== link || sync.heard.has('entries')) return;
@@ -2473,6 +2474,8 @@ function publishSharedAccountability() {
   // A new device does not know yet whether the daily list is shared. Sending now would say "not shared" and remove the list and
   // the numbers. The settings listener publishes as soon as it has answered.
   if (sharing === undefined && !sharingChoiceHeard(['settings'])) return;
+  // While ON is the choice, any device may send the day. So what this one sent with OFF before says nothing any more, also when it sends nothing itself now.
+  if (sharing === true && _lastSharedPayloadSignature?.startsWith('off|')) _lastSharedPayloadSignature = null;
   // ON can be an old copy: it may have been turned off on another device while this one was closed or offline. So the list is sent
   // only after the server's choice has arrived; 'live' publishes then (TASK-123). Also before startSync(): restoring the time record publishes.
   if (sharing === true && !sharingChoiceHeard(['settings', 'live'])) return;
