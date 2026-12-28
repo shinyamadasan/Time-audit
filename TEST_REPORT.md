@@ -7408,3 +7408,13 @@ on 45ae951, the head before: overtaken-second-half.spec.js:95 (a check-in answer
 going back, in a real browser (tests/offline-opening-way-back.spec.js on branch way-back-offline-opening): 6 of 6, the same cases as in the report before, against 4275c78.
 untested: a real phone, the Android app, Safari, Firefox, real accounts, GitHub Pages itself.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-release-offline-opening/round3/
+
+## TASK-130 and TASK-131 · 2026-12-28 (tested by Claude, the builder)
+red first: the first 28 new cases of tests/week-names.spec.js all failed on c1e86d9b. The cases of the page scrolling under the press and of sliding off the button were written later, beside the fix, and were not run without it.
+green: week-names, start-saved-text, my-day-saved-text, tabs-look, device-local-account-isolation, offline-opening: 173 of 173. npm test 117 commands, 3,280 tests, 3,279 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Count: 2,139 wider (playwright --list). Known-failures list unchanged.
+clock an hour, a day and a year ahead, review and plan, emptied and changed: the old text does not come back, and the next saves of both devices arrive. The rules accept such times (firebase-rules.test.js, simulated rules).
+older versions as the other device (one-off, www/ of 6ae42cb and 9b61183, an hour and a day ahead): 6ae42cb 4 of 4; 9b61183 3 of 4. The fourth is the plan on Dec 25, when that version looks for the week under its old name (known, DECISIONS #78).
+press: 1280 and 390 px at 100% and 200% text, 320 px at 200%, mouse; an emulated finger at 390 px. Screenshots of "Not saved yet" at 1280, 390 and 320 px were looked at.
+hosted: run and result in the evidence folder (CI.txt), because the run is on this commit.
+untested: a real phone, the Android app, Safari, Firefox, real accounts, the real server.
+evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131/
