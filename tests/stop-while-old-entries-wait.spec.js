@@ -2,8 +2,8 @@
 // own moment and counts after the decision, as one pressed offline. Emulator and made-up data only.
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
-import { WAY_BACK, checkNow, fillTo, serverSince, settle } from './full-storage-support.js';
-import { act, back, cut, device, lab, log, none, offered, openLab, peer, reload, running, sent, start, stop, takesNew, to } from './overtaken-support.js';
+import { MIN, T0, WAY_BACK, checkNow, fillTo, serverSince, settle } from './full-storage-support.js';
+import { act, back, cut, device, keepOn, lab, log, none, offered, openLab, peer, reload, running, sent, start, stop, takesNew, timer, to } from './overtaken-support.js';
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, timezoneId: 'America/Phoenix' });
 holdEvaluates(test); test.setTimeout(120_000);
 test.beforeAll(openLab); test.afterAll(() => lab?.stop()); test.afterEach(() => { lab.build = null; });
@@ -17,6 +17,8 @@ const decide = async page => {
   const card = page.locator('#time-ack-status'); await card.getByRole('button', { name: 'Keep server version' }).click();
   await card.getByRole('button', { name: 'Confirm keep server' }).click(); await sent(page); await settle(page);
 };
+/** The same, but the app may go on waiting afterwards: an earlier version hangs there. */
+const decideThere = async page => { await page.evaluate(() => timeAckUserAction('keep-server', accountingCoordinator().snapshot().queue[0].id)); await page.waitForTimeout(4_000); await settle(page); };
 /** Work since 0; old entries wait since 8. */
 async function phone(context, uid, source) {
   const d = await device(context, uid); await start(d.page, 'Work'); await sent(d.page); await to(d.page, 8); await keep(d.page, source); return d;
@@ -118,4 +120,101 @@ test('what the screen shows was never confirmed: a Stop is refused as before, wi
   await to(page, 10); const kept = await page.evaluate(async () => { taskStartTime -= 3_600_000; const done = await stopAndLog();
     return [done, accountingCoordinator().captures(roomCode).length + accountingCoordinator().snapshot().queue.filter(op => op.input.ordinary).length, document.getElementById('toast').innerText]; });
   expect(kept).toEqual([false, 0, 'Changing time waits for your retained accounting operation']);
+});
+
+// Round 2 (review M1): the PC checks in by itself every 30 minutes, so its session changes on this phone while a press waits.
+const WAYS = [['the way-back build', WAY_BACK], ['the live version', '6ae42cb27828310fd5518beb29e2c21bcdcd2e4a']];
+const checksIn = (browser, d, ...at) => peer(browser, d, at.map(minute => [minute, () => { doPing(); }]));
+/** The PC's session since 0 on the phone, where old entries wait since 8. */
+async function pcSession(context, browser, uid) {
+  const d = await device(context, uid); await peer(browser, d, [[0, () => { startOrSwitchTask('PC work'); }]]);
+  await expect.poll(() => running(d.page)).toBe(true); await to(d.page, 8); await keep(d.page); await to(d.page, 10); return d;
+}
+/** Nothing waits, the phone shows what the server has, and it takes new time. */
+async function right(d, want, minute = 80, now = null) {
+  await sent(d.page); expect(await server(d)).toEqual(want); expect(await offered(d.page)).toEqual([]); expect(await timer(d)).toEqual(now);
+  expect(await running(d.page)).toBe(!!now); await reload(d); expect(await running(d.page)).toBe(!!now);
+  if (!now) await takesNew(d, minute); none(d);
+}
+for (const [name, at, reloads, answer] of [['once', [31], false, 'decide'], ['twice', [31, 61], false, 'decide'], ['once, and the app is opened again', [31], true, 'decide'], ['once; "Check now" first', [31], false, 'check']])
+  test(`Stop at 10 of the PC's session, the PC checks in ${name}: it ends at 10 and the phone goes on`, async ({ context, browser }) => {
+    const d = await pcSession(context, browser, `so_in_${at.length}${reloads}${answer}`), { page } = d;
+    await stop(page); await checksIn(browser, d, ...at); expect(await running(page)).toBe(false); if (reloads) await reload(d);
+    await to(page, 70); if (answer === 'check') { await checkNow(page); expect(await server(d)).toEqual([]); } await decide(page); await right(d, [['PC work', 0, 10]]);
+  });
+test("Stop at 10, Start at 12, the PC checks in at 31, decision at 40, Stop at 50: each with its own time", async ({ context, browser }) => {
+  const d = await pcSession(context, browser, 'so_in_next'), { page } = d; await stop(page); await to(page, 12); await start(page, 'Phone next');
+  await checksIn(browser, d, 31); await to(page, 40); await decide(page); expect(await running(page)).toBe(true); await sent(page); expect(await timer(d)).toEqual(['Phone next', 12, 'proof-device']);
+  await to(page, 50); await stop(page); await right(d, [['PC work', 0, 10], ['Phone next', 12, 50]]);
+});
+test('the old entries settle from what another device saved, after the PC checked in', async ({ context, browser }) => {
+  const d = await pcSession(context, browser, 'so_in_saved'), { page } = d; await stop(page); await checksIn(browser, d, 31);
+  await d.world.seed(`rooms/uid_${d.uid}/entries/e_987`, JSON.parse(OLD)[0]); await to(page, 40); await checkNow(page); await sent(page); expect(await oldOnes(page)).toEqual([]); await right(d, [['PC work', 0, 10]]);
+});
+// The other direction: what the PC really did after the press is neither ended nor hidden by the old Stop.
+test('the PC ended the session at 15 and began a new one at 20, with a check-in: the new one goes on', async ({ context, browser }) => {
+  const d = await pcSession(context, browser, 'so_in_new'), { page } = d; await stop(page);
+  await peer(browser, d, [[15, () => { stopAndLog(); }], [20, () => { startOrSwitchTask('PC new'); }], [51, () => { doPing(); }]]);
+  await to(page, 60); await decide(page); await checkNow(page); await right(d, [['PC work', 0, 15]], 0, ['PC new', 20, 'second-device']);
+});
+test('the PC checks in and starts a new session in the moment the Stop is accepted: the phone shows the new one', async ({ context, browser }) => {
+  const d = await pcSession(context, browser, 'so_in_race'), { page } = d; await stop(page); await checksIn(browser, d, 31); await to(page, 40);
+  // After the PATCH of the Stop is answered, before the phone reads back.
+  const at = T0 + 39 * MIN, path = `rooms/uid_${d.uid}/timer`;
+  await page.exposeFunction('pcStarts', async () => { const t = await d.world.read(path);
+    await d.world.seed(path, { ...t, running: true, stopped: false, lastTask: 'PC new', startedAt: at, taskStartTime: at, trackingStartedAt: at, blockStartTime: at, ownerDeviceId: 'second-device', updatedBy: 'second-device', updatedAt: at,
+      _csWrite: { ...t._csWrite, baseRevision: t._csWrite.revision, revision: t._csWrite.revision + 1, operationId: 'op_' + 'c'.repeat(32) } }); return t.running === false; });
+  await page.evaluate(() => { const real = window.fetch; let done = false; window.fetch = async (...args) => { const answer = await real(...args);
+    if (!done && args[1]?.method === 'PATCH' && answer.ok) { done = true; window.__raced = await window.pcStarts(); } return answer; }; });
+  await decide(page); expect(await page.evaluate(() => window.__raced)).toBe(true); await right(d, [['PC work', 0, 10]], 0, ['PC new', 39, 'second-device']);
+});
+test("the phone's own Stop waits, the PC took the session over and checked in: it goes on there", async ({ context, browser }) => {
+  const d = await phone(context, 'so_in_taken'), { page } = d; await to(page, 10); await stop(page);
+  await peer(browser, d, [[20, () => { takeOverActiveTimer(); }], [31, () => { doPing(); }]]); await to(page, 40); await decide(page); await checkNow(page); await sent(page);
+  expect(await timer(d)).toEqual(['Work', 0, 'second-device']); expect(await running(page)).toBe(true); expect(await server(d)).toEqual([]); none(d);
+});
+for (const [what, build] of WAYS) test(`the PC checked in, and the decision is made in ${what}: this build frees the phone again`, async ({ context, browser }) => {
+  const d = await pcSession(context, browser, `so_in_${build.slice(0, 4)}`), { page } = d; await stop(page); await checksIn(browser, d, 31);
+  lab.build = build; await to(page, 40); await reload(d); await decideThere(page); expect(await server(d)).toEqual([['PC work', 0, 10]]);
+  lab.build = null; await reload(d); await checkNow(page); await right(d, [['PC work', 0, 10]]);
+});
+// Without old entries (also in the live version): the news of the check-in is here and still being read when the person presses.
+async function whileRead(context, browser, uid, press, build = null) {
+  const d = await device(context, uid, build), { page } = d; await peer(browser, d, [[0, () => { startOrSwitchTask('PC work'); }]]); await page.waitForFunction(() => running); await sent(page);
+  const port = new URL(lab.emulator.base).port, held = []; let slow = true; await page.route(url => url.port === port, route => (slow ? void held.push(route) : route.fallback()));
+  await to(page, 32); d.how = 'slow'; await checksIn(browser, d, 31); d.how = 'online';
+  await expect.poll(() => page.evaluate(() => accountingHasPending())).toBe(true); expect(await page.evaluate(() => blockStartTime)).toBe(T0);
+  await page.evaluate(press); await page.waitForTimeout(500); slow = false; for (const route of held.splice(0)) await route.fallback(); await checkNow(page); return d;
+}
+test('no old entries, a slow line: Stop while the check-in is being read', async ({ context, browser }) => {
+  const d = await whileRead(context, browser, 'so_slow_stop', () => { stopAndLog(); }); await right(d, [['PC work', 0, 32]]);
+});
+test('no old entries, a slow line: Take over while the check-in is being read', async ({ context, browser }) => {
+  const d = await whileRead(context, browser, 'so_slow_take', () => { takeOverActiveTimer(); }), { page } = d; await right(d, [], 0, ['PC work', 0, 'proof-device']);
+  expect(await page.evaluate(() => blockStartTime), 'the last check-in as the server has it').toBe((await d.world.read(`rooms/uid_${d.uid}/timer`)).blockStartTime);
+  await to(page, 50); await keepOn(page); await stop(page); await right(d, [['PC work', 0, 50]]);
+});
+test('no old entries, a slow line: Reset while the check-in is being read ends nothing on the PC, and "Keep server version" frees the phone', async ({ context, browser }) => {
+  const d = await whileRead(context, browser, 'so_slow_reset', () => { resetTimer(); }), { page } = d;
+  await page.evaluate(async () => { const head = accountingCoordinator().snapshot().queue[0]; if (head) await timeAckUserAction('keep-server', head.id); });
+  await sent(page); expect(await server(d)).toEqual([]); expect(await timer(d)).toEqual(['PC work', 0, 'second-device']); expect(await running(page)).toBe(true); none(d);
+});
+for (const [what, press] of [['a switch', () => { startOrSwitchTask('Other'); }], ['Away', () => { startAway('Lunch'); }], ['a break', () => { startBreak(10); }],
+  ['Focus', () => { enterFocusMode({ task: 'Deep', workMinutes: 25, autoStart: true }); }], ['quick save', () => { quickLogBusy = false; return _doQuickSave('PC work', 'deep'); }]])
+  test(`no old entries, a slow line: ${what} on the PC's session is never kept, so it cannot hang`, async ({ context, browser }) => {
+    const d = await whileRead(context, browser, `so_slow_${what.length}`, press); await right(d, [], 0, ['PC work', 0, 'second-device']);
+  });
+test('a phone that hangs since the live version is free once this version opens', async ({ context, browser }) => {
+  const d = await whileRead(context, browser, 'so_stuck_live', () => { stopAndLog(); }, WAYS[1][1]), { page } = d; await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => accountingCoordinator().snapshot().queue.map(op => op.reason))).toEqual(['local-projection-unconfirmed']);
+  lab.build = null; await to(page, 60); await reload(d); await right(d, [['PC work', 0, 32]]);
+});
+test('a phone that hangs since the time release, with a later session behind it: that counts too', async ({ context, browser }) => {
+  const d = await whileRead(context, browser, 'so_stuck_time', () => { stopAndLog(); }, '75593875176d0826aba466f28efea5c787df58c0'), { page } = d; await page.waitForTimeout(1500);
+  await to(page, 40); await start(page, 'Phone next'); await to(page, 55); await stop(page); expect(await server(d)).toEqual([['PC work', 0, 32]]);
+  lab.build = null; await to(page, 60); await reload(d); await right(d, [['PC work', 0, 32], ['Phone next', 40, 55]]);
+});
+test('the first line of My Day says what a kept Start waits for', async ({ context }) => {
+  const d = await device(context, 'so_line'), { page } = d; await keep(page); await to(page, 10); await start(page, 'New');
+  await expect(page.locator('#today-action-sub')).toHaveText('Running · saved here, waiting for your choice'); await page.screenshot({ path: 'test-results/s1.png' }); await decide(page);
 });

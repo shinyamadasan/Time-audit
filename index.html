@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261228-stop-waits">
+<meta name="pdb-release" content="20261228-stop-checkin">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261228-stop-waits">
+<link rel="stylesheet" href="style.css?v=20261228-stop-checkin">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261228-stop-waits">
-<link rel="stylesheet" href="partner-view.css?v=20261228-stop-waits">
+<link rel="stylesheet" href="capability-career.css?v=20261228-stop-checkin">
+<link rel="stylesheet" href="partner-view.css?v=20261228-stop-checkin">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261228-stop-waits">
+<link rel="stylesheet" href="planning-continuity.css?v=20261228-stop-checkin">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261228-stop-waits">
-<link rel="stylesheet" href="household-my-day.css?v=20261228-stop-waits">
-<link rel="stylesheet" href="tabs.css?v=20261228-stop-waits">
+<link rel="stylesheet" href="learning-ui.css?v=20261228-stop-checkin">
+<link rel="stylesheet" href="household-my-day.css?v=20261228-stop-checkin">
+<link rel="stylesheet" href="tabs.css?v=20261228-stop-checkin">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2011,7 +2011,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261228-stop-waits
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261228-stop-checkin
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2030,50 +2030,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261228-stop-waits",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261228-stop-waits",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261228-stop-waits",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261228-stop-waits",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261228-stop-waits",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261228-stop-waits",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261228-stop-waits",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261228-stop-waits",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261228-stop-waits",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261228-stop-waits",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261228-stop-waits",
-    "./plan-authority.js": "./plan-authority.js?v=20261228-stop-waits",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261228-stop-waits",
-    "./commitments-model.js": "./commitments-model.js?v=20261228-stop-waits",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261228-stop-waits",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261228-stop-waits",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261228-stop-waits",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261228-stop-waits",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261228-stop-waits",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261228-stop-waits",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261228-stop-waits",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261228-stop-waits",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261228-stop-waits",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261228-stop-waits",
-    "./learning-sync.js": "./learning-sync.js?v=20261228-stop-waits",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261228-stop-waits",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261228-stop-waits",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261228-stop-waits",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261228-stop-waits",
-    "./sop-model.js": "./sop-model.js?v=20261228-stop-waits",
-    "./sop-repository.js": "./sop-repository.js?v=20261228-stop-waits",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261228-stop-waits",
-    "./planning-numbers.js": "./planning-numbers.js?v=20261228-stop-waits",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261228-stop-waits",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261228-stop-waits",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261228-stop-waits",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261228-stop-waits",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261228-stop-waits",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261228-stop-waits",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261228-stop-waits",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261228-stop-waits",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261228-stop-waits",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261228-stop-waits",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261228-stop-waits",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261228-stop-checkin",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261228-stop-checkin",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261228-stop-checkin",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261228-stop-checkin",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261228-stop-checkin",
+    "./plan-authority.js": "./plan-authority.js?v=20261228-stop-checkin",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261228-stop-checkin",
+    "./commitments-model.js": "./commitments-model.js?v=20261228-stop-checkin",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261228-stop-checkin",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261228-stop-checkin",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261228-stop-checkin",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261228-stop-checkin",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261228-stop-checkin",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261228-stop-checkin",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261228-stop-checkin",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261228-stop-checkin",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261228-stop-checkin",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261228-stop-checkin",
+    "./learning-sync.js": "./learning-sync.js?v=20261228-stop-checkin",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261228-stop-checkin",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261228-stop-checkin",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261228-stop-checkin",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261228-stop-checkin",
+    "./sop-model.js": "./sop-model.js?v=20261228-stop-checkin",
+    "./sop-repository.js": "./sop-repository.js?v=20261228-stop-checkin",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261228-stop-checkin",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261228-stop-checkin",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261228-stop-checkin",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261228-stop-checkin",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261228-stop-checkin",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261228-stop-checkin",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261228-stop-checkin",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261228-stop-checkin",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261228-stop-checkin",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261228-stop-checkin",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261228-stop-checkin",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261228-stop-checkin",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261228-stop-checkin",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2082,47 +2082,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261228-stop-waits"></script>
+<script src="storage.js?v=20261228-stop-checkin"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261228-stop-waits"></script>
-<script src="timer-command.js?v=20261228-stop-waits"></script>
-<script src="accounting-capability.js?v=20261228-stop-waits"></script>
+<script src="accounting-command.js?v=20261228-stop-checkin"></script>
+<script src="timer-command.js?v=20261228-stop-checkin"></script>
+<script src="accounting-capability.js?v=20261228-stop-checkin"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20261228-stop-waits"></script>
-<script src="focus-wallet.js?v=20261228-stop-waits"></script>
+<script src="insights.js?v=20261228-stop-checkin"></script>
+<script src="focus-wallet.js?v=20261228-stop-checkin"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="sop-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261228-stop-waits"></script>
+<script type="module" src="daily-routines-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="sop-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261228-stop-checkin"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="learning-sync.js?v=20261228-stop-waits"></script>
-<script type="module" src="capability-career-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="life-feed-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261228-stop-waits"></script>
+<script type="module" src="learning-plan-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="learning-sync.js?v=20261228-stop-checkin"></script>
+<script type="module" src="capability-career-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="life-feed-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261228-stop-checkin"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261228-stop-waits"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261228-stop-checkin"></script>
 <script type="module" src="shared-accountability-model.js?v=20260911-wife-shared-v1"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261228-stop-waits"></script>
-<script type="module" src="partner-view-model.js?v=20261228-stop-waits"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261228-stop-waits"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261228-stop-waits"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261228-stop-checkin"></script>
+<script type="module" src="partner-view-model.js?v=20261228-stop-checkin"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261228-stop-checkin"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261228-stop-checkin"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261228-stop-waits'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261228-stop-checkin'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="commitments-sync.js?v=20261228-stop-waits"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261228-stop-waits"></script>
-<script type="module" src="learning-ui.js?v=20261228-stop-waits"></script>
+<script type="module" src="operational-plan-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="commitments-sync.js?v=20261228-stop-checkin"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261228-stop-checkin"></script>
+<script type="module" src="learning-ui.js?v=20261228-stop-checkin"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -3776,7 +3776,9 @@ function accountingCoordinator() {
       const resumed = operation.input.name === 'break-end' ? operation.input.observation.source.timer : operation.input.ordinary?.kind === 'start' ? operation.input.timerBefore : undefined;
       // TASK-128: a Start (or work after a break) that went on although the session before it ended elsewhere: what the device shows now is confirmed, not what it was
       // when Start was pressed. Only what is confirmed may be replaced.
-      const wentOn = resumed !== undefined && !!committed && !same(resumed || null, operation.proposal.before.timer || null);
+      // TASK-135: the same for a Stop or a "Take over" of another device's session: that device checked in while the press waited here.
+      const ofOther = !!operation.input.remoteStop || operation.input.name === 'takeover-timer';
+      const wentOn = !!committed && (ofOther || resumed !== undefined && !same(resumed || null, operation.proposal.before.timer || null));
       const baseline = accountingWithPreferences(committed?.value || live, live);
       const expectedTimer = operation.proposal.patch.timer || baseline.serverTimer || null;
       const newerTimer = !same(raw.timer || null, expectedTimer);
@@ -4811,6 +4813,8 @@ const WAITING_CHECKS = new Set(['ping', 'recovery']);
 /** TASK-135: old entries of an earlier version that wait for the person's decision. They are never sent and change no session, whatever is
  *  decided, so a Start, a Stop or an end may be kept behind them. It counts after the decision, with its own time. */
 const accountingOldEntries = operation => operation.input.name === 'legacy-accounting-caches' && !operation.dependsOn;
+/** Old entries wait at the front: nothing is sent until the person decides. */
+const accountingChoiceWaits = () => { try { return !!_accountingCoordinator?.waitingSnapshot(roomCode)?.queue.some(accountingOldEntries); } catch { return false; } };
 /** May a press be kept behind what waits here, as far as old entries go? Only when the session on the screen is the confirmed one: old local
  *  time that is still on the screen has no proven start. */
 function accountingOldEntriesPass(operations, state) {
@@ -4893,10 +4897,12 @@ function accountingWaitingBefore(known = null) {
   }
   const plain = !frame.awayActive && !frame.breakActive && !frame.focus, head = chain[0], source = head.input.observation?.source;
   const basis = source ? [source.timer, source.awayState, source.breakState] : [head.input.timerBefore, head.input.auxBefore?.awayState, head.input.auxBefore?.breakState];
-  const conflict = !(head.input.name === 'break-end' && accountingStands(head, state.committed.value)) && ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
+  // A Stop of another device's session still counts after a check-in there: asked is what will be asked when it is sent, not whether the timer is unchanged.
+  const stands = !!head.input.remoteStop && !!globalThis.TimerCommand && !prepareRemoteStop(head, { timer: serverTimer, awayState: serverAway, breakState: serverBreak, entries: state.committed.value.physicalEntries }).status;
+  const conflict = !stands && !(head.input.name === 'break-end' && accountingStands(head, state.committed.value)) && ['timer', 'awayState', 'breakState'].some((path, index) => !AccountingCommand.ancestorSame(
     accountingLeftBehind(head, path, basis[index] || null, state.history, state) || null, [serverTimer, serverAway, serverBreak][index] || null));
   const last = chain.findLast(item => !without.has(item)) || chain.at(-1);
-  return { operationId: last.id, ids: new Set(chain.map(item => item.id)), frame, plain, ended: plain ? ended : null, conflict, last,
+  return { operationId: last.id, ids: new Set(chain.map(item => item.id)), stands, frame, plain, ended: plain ? ended : null, conflict, last,
     entries: chain.filter(item => !without.has(item)).flatMap(item => [...(item.input.records || []).filter(record => record.store === 'entries').map(record => record.after), item.input.observation?.facts.entry])
       .filter(entry => entry && !entry.deleted).map(entry => cloneUndoValue(entry)) };
 }
@@ -4954,7 +4960,7 @@ function ordinaryProvisionalState() {
   }
   const first = ordered[0], last = ordered.at(-1);
   // Pressed after the server's copy already showed what waits in front of it (written, but the answer was lost): `before` compared that.
-  const seen = before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
+  const seen = before?.stands || before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
   const expected = seen ? state.committed?.value.serverTimer || null : before ? first.input.timerBefore : accountingLeftBehind(first, 'timer', first.input.timerBefore, state.history, state);
   // TASK-128: the press before it was put aside, and this Start goes on by itself (TimerCommand.startStands): then nothing is undecided.
   const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && !!globalThis.TimerCommand && accountingNotApplied(first.dependsOn, state) && accountingStands(first, state.committed.value);
@@ -5150,7 +5156,7 @@ function renderOrdinaryProvisional() {
   const question = _ordinaryProvisionalRecovery, overlay = document.getElementById('recovery-overlay');
   if (question && view.conflict && overlay.style.display === 'flex') { question.waits = true; overlay.style.display = 'none'; }
   else if (question?.waits && !view.conflict) { question.waits = false; overlay.style.display = 'flex'; }
-  const choice = _accountingCoordinator.waitingSnapshot(roomCode)?.queue.some(accountingOldEntries); // TASK-135: only the person can end this wait
+  const choice = accountingChoiceWaits();
   const words = choice ? `${active ? 'Running, saved' : 'Saved'} on this device — waiting for your choice about older time` : _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
     : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
@@ -10165,7 +10171,8 @@ function focusTodayAction() {
 
 /** Under a session whose Start is kept on this device and not sent yet. */
 function waitingStartWords() {
-  return _ordinaryWaitsForRoom ? 'Running · saved here, waiting for room'
+  return accountingChoiceWaits() ? 'Running · saved here, waiting for your choice' // online or not: only the person can end this wait
+    : _ordinaryWaitsForRoom ? 'Running · saved here, waiting for room'
     : shownTimer().ended ? 'Running · saved here, waiting to sync' : 'Started offline — waiting to sync';
 }
 
@@ -17904,7 +17911,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261228-stop-waits"></script>
+<script src="focus-mode.js?v=20261228-stop-checkin"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18235,11 +18242,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261228-stop-waits"></script>
+<script defer src="daily-command-center.js?v=20261228-stop-checkin"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261228-stop-waits"></script>
+<script defer src="household-my-day-model.js?v=20261228-stop-checkin"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261228-stop-waits"></script>
+<script defer src="household-my-day.js?v=20261228-stop-checkin"></script>
 </body>
 </html>
