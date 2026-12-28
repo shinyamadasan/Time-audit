@@ -6423,3 +6423,36 @@ npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors. Browser
 
 ### Not checked
 A hosted run of this head; the accounting, full-storage, offline and settings-sync browser files; the two builder findings "Focus timing freezes" and "its answer is lost" (not repeated); the page that stayed on "Sign in to plan" (not seen); a direct change of account with the second person's own token (the test keeps the first one's); a real phone, the Android app, Safari, Firefox, real accounts, the live database and its installed rules.
+
+## TASK-141 round 2 · be669285..22e5677b · 2026-12-28 · recheck of `task-141-no-early-totals` (Claude, not the builder)
+
+**Verdict: 22e5677b APPROVED.** No must-fix. M1, S1 and S3 of round 1 are closed; S2 is fixed on `test-clock-and-races` (83707cd0), not on this head. Gate: `approved`, held for the owner (what the partner can see, sync).
+Nothing merged or deployed, no app code changed on this branch. Evidence: D:/ChronaSenseQualificationEvidence/20261228-task141-r2-review/ (runs on the quiet PC: `quiet-*`; runs cut short: PAUSED.md).
+
+### Round 1, again
+- **M1 closed.** 12 forced cases of my own: 12 of 12 green here, 6 red on be669285. The day is gone after OFF: Settings open on a slow line 511 ms (before 1,336), another screen at once 75 ms, closed after 0.7 s 58 ms, offline then back 15 ms (the last three stayed before).
+- **S1 closed.** No lower total goes out between "the server has a new entry" and the read of it. After a failed read the total comes by itself at the 2 minute check. 60 quick entries: right total in 2.5 s. Own log with reads 300 ms slower: 1.5 s. The first day is sent in the moment the app is usable, so opening got no slower to see.
+- **S3 closed.** DECISIONS #87 says what the code does.
+
+### Your other questions
+- **ON never heard, line that only looks alive:** OFF removes the day in 49 ms, and it stays right when the line comes back.
+- **OFF heard, not pressed; OFF twice; ON/OFF/ON; OFF/ON/OFF:** the record follows the stored choice each time.
+- **Two devices choosing opposite things:** 40 of 40 rounds end with record and stored choice equal (20 ON, 20 OFF).
+- **Always sending:** an OFF pressed offline does not beat a newer ON of another device; ON here with a newer OFF elsewhere never showed the day in any read.
+- **Leak fix:** `sendSharedDay()` is unchanged. With the old `set` planted, 6 of 11 reconnect cases go red.
+- **Changed test** (sharing-off-offline): only waits for the page to load first; same checks.
+- **Release data:** token 20261228-off-always is new and never on `main`; web 30761e17, bundle 1c363d21, rules 14031b8f, off switch b16cb981 and d6ded99a recomputed and equal; www identical; 912 + 2,179 + 25; known list, rules, functions, extension and sw.js unchanged.
+
+### Tests run here
+npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped; lint 0 errors. household-my-day 21 of 21.
+Browser: 10 files on sharing, partner, numbers and settings-sync (191 cases), all seven full-storage files, 8 offline and sign-in files (106), 10 accounting files (137).
+Many cases were red while the PC was at 100% with over 90 test browsers. Every one not on the known list was repeated alone with the normal limits and is green, except S2. Equal tries here and on 7c0f5225 for the three that stayed red longest: startup-truthful-signin:115 8 and 8, offline-opening:65 4 and 4, full-storage-overtaken:114 4 and 4, all green.
+Red and expected: S2 (by the hour), and six time-ack-undo cases, all on the known list; two of them were run on 7c0f5225 too and fail the same way.
+
+### Notes, not from this change
+- **full-storage-ends, "Away" cases (lines 71 and 365), can go red on a slow runner.** The test goes on while the Start is still being sent. With the Start held 2.5 s they are red here and on 7c0f5225. Waiting until nothing waits after `_startTimer('Work')` made the four cases of line 71 green under full load. Worth adding; do not extend the known list.
+- **sharing-off-reconnect** asks for more than 50 reads of its watcher and got 13 to 43 on the loaded PC. No day was sent in any of them.
+- **storage.js, `.info/connected` listener:** when the connection is already up at sign-in, it uses `deviceRef` before that line has run, throws, and skips the rest of that first round (settings, publish, retries). The same order is in the live version. Seen once, in household-my-day; no visible harm found, not examined further. Worth a small task.
+
+### Not checked
+A hosted run of this head; accounting files outside my ten (stale-command, long-timer, qualification-closure; the builder ran staged-effects and storage-durability); a real phone, the Android app, Safari, Firefox, real accounts, the live database and its installed rules. The integrated third release is a new head and needs its own check.
