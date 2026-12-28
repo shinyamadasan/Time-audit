@@ -7560,3 +7560,10 @@ browser, local, final app files: 655 cases, 633 passed, 22 red. 19 are on the kn
 - offline-checkin "its answer is lost": once in 27. The test's settle() goes on after 0.7 s without a change although the Start is still being sent. With the Start held 2.5 s: 2 of 2 red here and 2 of 2 on 7c0f5225.
 untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-task141/
+
+## Three tests that depended on the clock or on speed · 2026-12-28 (tested by Claude, the builder)
+clock: 24 start hours tried, red 00:00-11:59 and green 12:00-23:59 in Manila. With Node and the page in UTC at 16:54 UTC: 68c02915 red; 6ae42cb2, e83c7159, 75593875 and 80434079 green (they do not have the check). No hosted run has executed this check in the red hours yet.
+forced: the Start's answer held 2.5 s, and 2.5 s between the clock change and the reload. Before: 4 of 4 red. After: 4 of 4 green.
+whole files: accounting-staged-effects 262 of 262; offline-checkin and wife-shared-accountability 53 of 53. Repeated: 10 of 10, 24 of 24 (Focus), 12 of 12 (check-in). Run between 17:00 and 17:20 UTC, inside the hours that were red.
+npm: only npm-test-wiring and ci-test-report run again (25 passed); no other file of the npm chain changed. No hosted run.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-clock-races/
