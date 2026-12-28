@@ -321,7 +321,7 @@ test('every entry tag for the group, and storage.js, carries the SAME release to
 // The planning release (TASK-111, TASK-114, TASK-129: plan-authority.js, planning-numbers.js and the four plan-by-deadline files) on top of that. '20261228-sharing-heard' was the release before this one; '20261226-planning' was published on
 // the planning branch with other bytes, '20261228-heard-way-back' on the way back with sharing OFF. All three are retired.
 // The same fix in the planning release: '20261228-planning' and '20261228-sharing-resend' were published on the candidate branches, '20261228-resend-way-back' on the way back with sharing OFF. All three are retired.
-const CURRENT_RELEASE = '20261228-planning-resend';
+const CURRENT_RELEASE = '20261228-resend-planning';
 const BRAIN_DUMP_RELEASE = '20261224-task108-brain-dump-v1';
 // Brain Dump entry tokens that were published (on main or a candidate branch) and must never be reused.
 // (Its round-1 entries also used '20261002-brain-dump-eisenhower-v1-fix1', which is still the governed
