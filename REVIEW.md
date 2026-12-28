@@ -6200,3 +6200,47 @@ Reviewer: Claude, independent of the builder. Range 7e99936b..3f8807ac. Evidence
 
 ### Not run again
 The whole npm test and the browser files (hosted on this head). The rest of "Not verified" in 7e99936b still holds. Nothing was pushed or deployed, and no app code was changed.
+
+## Release "sharing OFF" and its way back, recheck after d914296a · 2026-12-28 · independent review (Claude, not the builder)
+
+**Verdict: `release-sharing-off` 99c24578: APPROVED. `way-back-with-sharing-off` dd05070d: APPROVED.** No must-fix, no should-fix. Gate: `approved`, held for the owner (privacy).
+Condition: hosted runs 52250714555 and 52250719555 were not finished when this was written (13 of 14 started jobs green each, wider shard 2/4 still running). They must end green on exactly these heads.
+Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off-review/round2/.
+
+### 1. M1 is closed
+- **My old probe** (old ON, OFF on the server, saving fails, plain copy missing), same set-up: the day was sent in 0 of 8 on each head. Before: 3 of 8 and 6 of 8. OFF on a full device and reloaded at once: clean on both. Account change and midnight: clean on both.
+- **Order forced** (tests/sharing-off-start.spec.js, `startSync()` held back): start, reload, full device, account change, partner change, stored copy offline and then online. 8 of 8 on the release, 7 of 7 on the way back, which has no stored copy.
+- **Other paths:** there is one writer of the day, `publishSharedAccountability()`, and the check now stands in it, before both of its writes. The `/public` record holds no more than before. The server's plan update follows the choice saved on the server; not changed.
+- **The new place that is read after a connect** (`rooms/<room>/answered`): the owner may read it, the rules let nobody write it, no listener covers the whole room. So its answer comes from the server. The old place could be answered by the device itself; planted again, the test goes red.
+- **ON goes on** (`zz-on.spec.js`, release): offline twice, a line that drops six times in a few seconds, a line that never answers, opened offline from the stored copy, another account and back. Each new activity reached the partner, 5 to 1,100 ms after the line was back or after it was added. Not one read without the day, so no flicker.
+- **Known limit 6** (a change under way when a connection dies without a sign is sent again) is stated honestly. I did not try it either.
+
+### 2. Changed tests: right
+partner-view.spec.js and wife-shared-accountability.spec.js now call the real `startSync()` on their stand-in database and wait until the saved choice and the check have answered. The real app does the same: the sign-in handler calls it in the same step. The stand-in got `transaction` and `.info/connected`, which the real database has. No check is gone.
+The word "streak" is now allowed at one place only, the planning numbers that ON has shared since TASK-107, and their fields are compared exactly. The ON and OFF states without a sync are covered by the new spec, so nothing is hidden by this.
+
+### 3. TASK-132: right
+When the connection goes, a question under way is dropped, and it is asked again when the connection is back. The test forces the late answer; with the line taken out it goes red.
+
+### 4. Ways back: M2, S1, S2 are fixed
+- In a clone, from live 6ae42cb2 with the four releases, both without the off switch and with it pushed and then reverted first: A, B, C, forward, and A and B a second time each give exactly the named tree. Without that revert git stops at ci.yml, as the pages say.
+- In a browser: partner removed before A or C: refused all the time, and clean after going forward and connecting again. Removed after: the day could be read. The pages now say "before", in all four places that lead there, and that the old build sends the day at its first opening.
+
+### 5. The red case of run 52237077924: a timing slip, nothing hidden
+It failed on 59837d0e in sharing-off-offline.spec.js:35. The device sends the smaller record first and the choice just after. The test waited for the record and then read the choice once. I measured 16 ms between them, with the choice saved and no day in between. The test now waits at most 10 s for the same value, so a choice that is never saved still fails.
+
+### 6. Scope and records
+- App code against 40a7442f and 59d71daa: `sharingChoiceHeard()`, its two uses and the place that is read (storage.js), one line in index.html, tokens. storage.js is the same in both heads. sw.js, rules, functions, extension, workers, scripts and the known-failures list are unchanged. After the last app commit only tests and records changed.
+- One new token each, `20261228-sharing-heard` and `20261228-heard-way-back`, never used before; the old ones are retired. www/ equal.
+- Pins recomputed and equal to ci.yml: release 5ab7e65a / 17677668, way back d15a2fd4 / b6f0a6d6, off switch d84bec67 / 48678a38, rules 14031b8f.
+- Counts: the lists hold 3,065 and 3,044 cases = 2,128 and 2,107 + 912 + 25. Decisions 83, 84, 85, 87 (86 kept for planning; 83 only in the release).
+- Faults planted: 4 of 4 caught (no sync counts as heard; the old place; the late answer; ON never sent). All undone, in a throwaway clone.
+
+### Note
+- After A, the right branch for the offline opening is `way-back-offline-opening`; the page on `main` says so then. The TASK-124 page, gone from `main` by then, says never to use it. Only confusing for someone who reads the old page; no action.
+
+### Tests run here
+Release 158 of 158: start and offline 12, sharing text, partner-view and wife-shared 47, settings-sync, planning numbers and the two partner-plan specs 99. Way back 61 of 61: start, sharing text, partner-view and wife-shared 54, way back 7. My probes: 21 of 21 on the release, 12 of 12 on the way back. Node: 136 on each, 0 failed.
+
+### Not checked
+The whole npm test chain, household-my-day, pairing and the other browser specs (builder and hosted only); a connection that dies without a sign; a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its installed rules, GitHub Pages; a really full browser storage (failing saves stood in).
