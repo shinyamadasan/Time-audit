@@ -1217,6 +1217,7 @@ Three small display-only pieces; none touches the timer or accounting:
   the screen's bottom border; Skip break and the Hide/Exit row are `sticky` above it, with offsets in `em` so they follow the text size. The closed
   Focus screen is `visibility: hidden` too. What is hidden has no transitions, because `transition: all` would keep it reachable for a moment;
 - the status dock script (index.html): `keepClear()` moves a control reached with the keyboard clear of the notice, never after a tap or click.
+  It looks once more when the page stops scrolling (`scrollend`, TASK-139), until the person scrolls, taps or presses Enter, Space or Escape.
   Measure the notice only in its ResizeObserver;
 - "KEYBOARD POSITION" at the end of `focus-mode.js`: follows the `open` class, `enter()` moves the focus in and `leave()` moves it back, to the
   first control that really takes it. While something is above Focus (`above()`) it waits, and `closing` tries again when that goes.

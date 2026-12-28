@@ -8813,3 +8813,9 @@ tests: new tests/sharing-off-reconnect.spec.js (9 cases, forced on the wire; 5 r
 token: 20261228-leak-after-reconnect; 20261228-sharing-heard is retired. WIDER_COUNT 2137. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
 on `release-sharing-off`: one merge of 63cfd48. Token 20261228-sharing-resend; 20261228-leak-after-reconnect is retired. The owner page says what a device with an older version can still show, also before going back. DECISIONS #87 limit 6 says what is known and what remains.
 after its review (8e426a98, approved): two more cases in tests/sharing-off-reconnect.spec.js (S1: the second of two quick changes; a failed send), one more limit in DECISIONS #87 and on the owner page (S2). WIDER_COUNT 2139. No app code changed.
+
+## TASK-139, after Tab the notice never covers the Capture field · 2026-12-28 (built by Claude; branch task-139-notice-covers-field, not integrated)
+cause: hosted run 52302709101. After Tab the app moves the field clear of the notice. The browser's own smooth scroll to the field, which brings only the line of the caret in view, can end later and undo that: 13 px stayed covered until something moved. The same code is live (6ae42cb).
+index.html, status dock script: it looks once more when the page has stopped (`scrollend`). Not after a tap, a wheel or a scroll key, and not after Enter, Space or Escape, because what they press may move the page on purpose.
+tests/focus-my-day-controls.spec.js: 6 new cases. The late scroll is forced (PC and phone, with and without reduced motion); a page moved by Enter or Space, and a tapped field, are left alone. No existing case changed.
+token: 20261228-notice-field; 20261228-sharing-resend is retired. WIDER_COUNT 2145. Rules, functions, extension, entries, timer, storage.js and sw.js unchanged.
