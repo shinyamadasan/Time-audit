@@ -478,13 +478,14 @@ async function openAgainWithFullStorage(browser, {sharing, ready, elsewhere}) {
 }
 const longPlan = (date, count) => calendarDay(date, Array.from({length: count}, () => byAi(date, {task: `PRIVATE ${'long text '.repeat(20)}`})));
 
-test('storage is full and the daily list was never chosen: the day is still shared', async ({browser}) => {
+test('storage is full and sharing was never chosen: the update is still sent, with the totals and nothing else of the day (TASK-124)', async ({browser}) => {
   await setup({hers: {[`cal1:${back(0)}`]: calendarDay(back(0), [byAi(back(0))])}, sharing: null});
   const her = await openAgainWithFullStorage(browser, {ready: now => !!now.today, elsewhere: () => env.rtdb.seed(SHARED, null)});
   try {
     await expect.poll(async () => (await shared())?.publisher?.dateKey, {timeout: 20000}).toBe(back(0));
-    const {partnerView} = await shared();
-    expect([partnerView.today.dailyTasksShared ?? false, partnerView.today.dailyTasks, partnerView.planning]).toEqual([false, undefined, undefined]);
+    const {partnerView, today, tomorrow} = await shared();
+    expect(partnerView).toEqual({soFar: {deepMin: 0, wasteMin: 0}});
+    expect([Object.keys(today), Object.keys(tomorrow).sort()]).toEqual([['dateKey'], ['dateKey', 'prepStatus']]);
     expect(await notSaved(her.page)).toContain('ta3-settings'); // it did fail
     expect(await her.page.evaluate(() => settings.presets.length)).toBe(80);
   } finally { await her.context.close(); }

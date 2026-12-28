@@ -169,6 +169,7 @@ env:
   # Way back from the offline opening: 2059 -> 2065 (6 cases in the new tests/offline-opening-way-back.spec.js; playwright --list).
   # Way back with the time release's last test commit (7559387): 2075 + 6 = 2081 (playwright --list).
   # The same with the week-names test fix (d3723b5): 2081 + 7 = 2088 (playwright --list).
+  # TASK-124: 1625 -> 1635 (10 more in tests/partner-sharing-text.spec.js; playwright --list).
   WIDER_COUNT: 2088
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
@@ -346,6 +347,7 @@ env:
   # TASK-128 round 2, the second half of a press (ad65d3f): index.html, accounting-command.js, timer-command.js, root and www/; token unchanged. Was web 7ff52626..., bundle e79494cd... at 437b561. Rules unchanged.
   # TASK-128 round 2, a check-in kept for review (ec246d6): index.html, root and www/; token unchanged. Was web 7076723a..., bundle 7e2d9f33... at ad65d3f. Rules unchanged.
   # Way back from the offline opening: the time release (6b629aa) with sw.js of the offline opening, switched off, root and www/; no token (sw.js has none). Was web 6c47033a..., bundle b2f4d083... at 6b629aa. Rules unchanged.
+  # TASK-124 (abe177d9): the governed group, root and www/, token 20261226-task124. Was web 9892e460..., bundle 322b0bdb... Rules unchanged.
   RELEASE_WEB_TREE: 1add63f6fffff8b1e7f290e7d484575124f0978b239a50ea2dbf3e068133a7e1
   RELEASE_BUNDLE_TREE: e44af9ec2fbd35eaa0aed31e66f4928104c5880c6d8dd4fdf3ea95866d924981
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8

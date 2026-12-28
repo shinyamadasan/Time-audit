@@ -1,12 +1,12 @@
-// The way back from TASK-121 (docs/RELEASE_WAY_BACK_OFFLINE_OPENING.md): the time release (TASK-120/127/128) with the switched-off sw.js. The device has run the
+// The way back from TASK-121 when TASK-124 is live (docs/RELEASE_WAY_BACK_WITH_SHARING_OFF.md): the time release (TASK-120/127/128) and TASK-124 with the switched-off sw.js. The device has run the
 // release with the offline opening for real: its files are stored and presses made without a network wait on it. This build must delete the stored files, open with
 // its own files, send every press with its own time, take new ones, and let the release come back.
 // A real browser with the real sw.js of both builds; real clicks; no app function is called to act.
 import { test, expect } from '@playwright/test';
 import * as L from './offline-lab.mjs';
 
-const RELEASE = '4275c78bcfdbae867ef3174723d3cda84a79a015'; // the app files of branch release-offline-opening
-const TIME_BACK = '08abd2d7fa40cee25be5922132dc961c92084b9b'; // branch way-back-task-128: the way back from the time release itself
+const RELEASE = 'ff3900f7fbf67c1023378e586cf3796e4f3ac081'; // the app files of branch release-sharing-off
+const TIME_BACK = '08abd2d7fa40cee25be5922132dc961c92084b9b'; // branch way-back-task-128: the way back from the time release itself; made without TASK-124
 const MIN = 60000;
 let lab, d, world, pressed;
 test.use({ serviceWorkers: 'allow' });
@@ -25,13 +25,13 @@ const later = async minutes => { const page = await d.context.newPage(); await p
   await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); await page.close(); };
 const noted = page => page.waitForFunction(() => Object.keys(localStorage).some(key => key.includes('ta3-heartbeat-ts') && Date.now() - Number(localStorage.getItem(key)) < 20000), null, { timeout: 25000 });
 const waits = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue.map(item => item.action || item.command?.action || item.kind), ...c.captures(roomCode).map(item => item.action)]; });
-const isRelease = page => page.evaluate(() => /20261227-offline-overtaken/.test(document.querySelector('meta[name="pdb-release"]').content));
+const isRelease = page => page.evaluate(() => /20261227-sharing-off/.test(document.querySelector('meta[name="pdb-release"]').content));
 const names = page => page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('chrona-app-files-')));
 
-/** The page and all its own files are those of the time release: its token everywhere, nothing from a stored set. */
+/** The page and all its own files are those of this build (the time release with TASK-124): its token everywhere, nothing from a stored set. */
 const isTimeRelease = async page => { const seen = await page.evaluate(() => ({ page: document.querySelector('meta[name="pdb-release"]').content, set: document.documentElement.dataset.appFiles || null,
   files: performance.getEntriesByType('resource').filter(file => file.name.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(file.name)).map(file => [file.name.split('/').pop(), file.deliveryType]) }));
-  expect(seen.page).toBe('20261226-overtaken-start'); expect(seen.set).toBeNull(); expect(seen.files.length).toBeGreaterThan(60); expect(seen.files.filter(([name, from]) => name.includes('offline-overtaken') || from === 'cache-storage')).toEqual([]); };
+  expect(seen.page).toBe('20261227-sharing-way-back'); expect(seen.set).toBeNull(); expect(seen.files.length).toBeGreaterThan(60); expect(seen.files.filter(([name, from]) => name.includes('sharing-off') || from === 'cache-storage')).toEqual([]); };
 
 /** The device ran the release: files stored; offline a check-in came due, then Stop and the next Start. Session B runs and the app is closed. */
 async function ranTheRelease() {
@@ -83,4 +83,15 @@ test('a whole day without a network after the site changed: the app opens from t
 test('the time release is taken back as well, and a device skipped the step between: nothing is lost, only the stored files stay on it', async () => {
   await ranTheRelease(); await later(1); lab.state.build = TIME_BACK; await d.net('on'); const { page, first } = await L.newWorker(d, null); expect(first.error).toBeNull(); await L.usable(page); expect(await isRelease(page)).toBe(false);
   await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page); await later(3); await stop(page); await arrived(page); expect((await names(page)).length).toBeGreaterThan(0); expect(d.errors).toEqual([]);
+});
+
+test('sharing OFF, pressed without a network in the release: this build saves it and sends no day, also after the next change', async () => { // TASK-124
+  await world.seed('uid_anna/partnerUid', 'ben'); await world.seed('uid_ben/partnerUid', 'anna'); await world.seed(`rooms/${L.room('anna')}/settings/partnerShareDailyTasks`, true);
+  const record = () => world.read('uid_anna/shared'), day = shared => !!(shared?.partnerView?.today || shared?.today?.priorities || shared?.planUpdate || /Session/.test(JSON.stringify(shared || {})));
+  let { page, error } = await d.open({ count: 12 }); expect(error).toBeNull(); expect(await L.stored(page)).toBe(true); await expect.poll(async () => day(await record()), { timeout: 20000 }).toBe(true);
+  await d.net('offline'); await page.evaluate(() => showView('settings')); await page.locator('#partner-share-daily-tasks').uncheck(); await L.sleep(1500); await page.close(); expect(day(await record())).toBe(true);
+  page = await goBack(); await expect.poll(async () => day(await record()), { timeout: 20000 }).toBe(false);
+  await start(page, 'Session A'); await L.settle(page); await later(3); await stop(page); await arrived(page); await L.sleep(2000);
+  const shared = await record(); expect(day(shared)).toBe(false); expect(Object.keys(shared.partnerView)).toEqual(['soFar']);
+  expect(await world.read(`rooms/${L.room('anna')}/settings/partnerShareDailyTasks`)).toBe(false); expect(d.errors).toEqual([]);
 });

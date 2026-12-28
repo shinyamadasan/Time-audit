@@ -201,6 +201,8 @@ async function linkAliceAndBob(shared, alice, bob) {
  *  publishSharedAccountability() -> buildPartnerViewProjectionForPublish() path. */
 async function setAliceStateAndPublish(alice, { timezone, todayKey, items = [], entries: entryList = [], templates = null, tomorrowKey = null, tomorrowItems = null }) {
   return alice.evaluate(({ timezone, todayKey, items, entryList, templates, tomorrowKey, tomorrowItems }) => {
+    // TASK-124: a day is shared only with sharing ON. There is no server for the planning numbers here, so they count as known.
+    settings.partnerShareDailyTasks = true; planningMayBeSent = () => true;
     settings.timezone = timezone;
     if (templates) settings.templates = templates;
     entries.push(...entryList);
@@ -469,7 +471,7 @@ test.describe('Partner View V1', () => {
       });
       stale.partnerView = PV.buildPartnerViewProjection({
         dateKey: '2020-01-01', priorities: [{ title: 'Old stale priority', done: false }],
-        soFar: { deepMin: 999, wasteMin: 0 }, timelineItems: [], tomorrowDateKey: '2020-01-02', tomorrowPriorities: []
+        soFar: { deepMin: 999, wasteMin: 0 }, timelineItems: [], tomorrowDateKey: '2020-01-02', tomorrowPriorities: [], dailyTasks: []
       });
       fbDb.ref('uid_alice/shared').set(stale);
     });
@@ -526,7 +528,7 @@ test.describe('Partner View V1', () => {
       });
       base.partnerView = {
         today: {
-          dateKey: todayKey,
+          dateKey: todayKey, dailyTasksShared: true,
           priorities: [{ title: 'X', done: true, walletBalance: 42, secretId: 'p1' }],
           soFar: { deepMin: 5, wasteMin: 1, streak: 99 },
           timeline: [{ kind: 'actual', activity: 'Y', energy: 'deep', tsStart: 1, tsEnd: 2, url: 'https://evil.example' }]

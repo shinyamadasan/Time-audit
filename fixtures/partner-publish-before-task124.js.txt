@@ -1,0 +1,95 @@
+// publishSharedAccountability() as it was before TASK-124 (e83c7159): with OFF it still sends names, times, categories and priorities.
+// tests/partner-sharing-text.spec.js puts it on another device of the same person. Never shipped.
+function publishSharedAccountability() {
+  if (!fbDb || !currentUser) return;
+  if (!localStorage.getItem('ta3-partner-uid')) return; // no linked partner — nothing to publish
+  const M = globalThis.SharedAccountabilityModel;
+  if (!M) return; // model module not loaded yet; the next trigger will retry
+  const sharing = settings.partnerShareDailyTasks;
+  // A new device does not know yet whether the daily list is shared. Sending now would say "not shared" and remove the list and
+  // the numbers. The settings listener publishes as soon as it has answered.
+  if (sharing === undefined && _planningSync && !_planningSync.heard.has('settings')) return;
+  // ON can be an old copy: it may have been turned off on another device while this one was closed or offline. So the list is sent
+  // only after the server's choice has arrived; 'live' publishes then (TASK-123).
+  if (sharing === true && _planningSync && !['settings', 'live'].every(source => _planningSync.heard.has(source))) return;
+  const PT = globalThis.PlanTomorrowModel;
+  const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const todayKey = getDateInTZ(Date.now(), tz);
+
+  // Partner View's "today" and "tomorrow" are the CURRENT and UPCOMING
+  // authoritative personal days — never a calendar-date plan lookup. For an
+  // account that never enabled a boundary these resolve to today's and
+  // tomorrow's calendar plans, exactly as before.
+  const currentTarget = typeof currentPlanReadTarget === 'function'
+    ? currentPlanReadTarget()
+    : (typeof currentPlanTarget === 'function' ? currentPlanTarget() : null);
+  const upcomingTarget = typeof upcomingPlanReadTarget === 'function'
+    ? upcomingPlanReadTarget()
+    : (typeof upcomingPlanTarget === 'function' ? upcomingPlanTarget() : null);
+  // Planning Continuity V1: PRIORITIES only. SharedAccountabilityModel applies a
+  // blind .slice(0, MAX_SHARED_PRIORITIES) privacy belt, so a mixed list would
+  // publish an arbitrary three. Secondary planned tasks and scheduled commitments
+  // are never shared in V1.
+  const rawItems = currentTarget && typeof planPriorityItemsFor === 'function'
+    ? planPriorityItemsFor(currentTarget)
+    : (currentTarget ? planItemsFor(currentTarget) : []);
+  const todayItems = rawItems.map(item => {
+    const minutes = planTrackedMinFor(currentTarget, item.task, item.id);
+    return { title: item.task, status: M.deriveTodayItemStatus(item, minutes) };
+  });
+
+  let prepStatus = 'not-prepared';
+  if (upcomingTarget && globalThis.PlanAuthority) {
+    prepStatus = M.deriveTomorrowPrepStatus(globalThis.PlanAuthority.preparation(upcomingTarget));
+  } else if (upcomingTarget && PT) {
+    const tomorrowPlan = plans[upcomingTarget.dateKey];
+    prepStatus = M.deriveTomorrowPrepStatus(PT.normalizePreparation(tomorrowPlan && tomorrowPlan.preparation, upcomingTarget.dateKey));
+  }
+
+  const payload = M.buildSharedPayload({
+    displayName: currentUser.displayName || currentUser.email?.split('@')[0] || null,
+    timezone: tz,
+    dateKey: todayKey,
+    updatedAt: Date.now(),
+    todayItems,
+    // A partner-facing LABEL, not plan identity: the calendar date the upcoming
+    // authoritative day starts on (identical to "tomorrow" for a legacy account).
+    tomorrowDateKey: upcomingTarget
+      ? (upcomingTarget.store !== 'operational' ? upcomingTarget.dateKey : getDateInTZ(upcomingTarget.startMs, tz))
+      : todayKey,
+    tomorrowPrepStatus: prepStatus
+  });
+
+  // Partner View V1 — the deeper reciprocal Today projection, published as a
+  // sibling key on the SAME payload object in the SAME .set() below, so a
+  // summary-only or partnerView-only change can never wipe the other half of
+  // /shared. Built from the owner's canonical Today calculations (index.html);
+  // omitted entirely if that build isn't available yet (next trigger retries).
+  const PV = globalThis.PartnerViewModel;
+  if (!PV && sharing === true) return; // same module graph, a moment later; without it the shared list and numbers would be removed
+  // TASK-107: while the planning numbers are not known, everything else is sent and the last good numbers stay as they are,
+  // with their own time. They are never replaced by numbers counted from half of the plans.
+  const known = sharing !== true || planningMayBeSent();
+  if (_planningSync && !known) _planningSync.ready = false;
+  const partnerView = (PV && typeof buildPartnerViewProjectionForPublish === 'function')
+    ? buildPartnerViewProjectionForPublish({ planning: known })
+    : null;
+  if (partnerView) payload.partnerView = partnerView;
+
+  const signature = M.sharedPayloadSignature(payload) + '|' + (PV ? PV.partnerViewSignature(partnerView) : '');
+  // With the date, so that an unchanged set is confirmed once a day and does not look old while the app is in use.
+  const planningSignature = !known ? _lastSharedPlanningSignature
+    : partnerView?.planning ? `${todayKey}|${PV.partnerPlanningSignature(partnerView.planning)}` : '';
+  if (signature === _lastSharedPayloadSignature && planningSignature === _lastSharedPlanningSignature) return; // no meaningful change — skip the write
+  const previousSignature = _lastSharedPayloadSignature, previousPlanningSignature = _lastSharedPlanningSignature;
+  _lastSharedPayloadSignature = signature;
+  _lastSharedPlanningSignature = planningSignature;
+  const sent = new Promise(resolve => resolve(known // a refusal at once counts as one that comes later
+    ? fbDb.ref(`uid_${currentUser.uid}/shared`).set(payload)
+    : fbDb.ref(`uid_${currentUser.uid}/shared`).update(PV.sharedUpdateKeepingPlanning(payload))));
+  sent.catch(err => {
+    _lastSharedPayloadSignature = previousSignature; // allow a retry on the next trigger
+    _lastSharedPlanningSignature = previousPlanningSignature;
+    console.warn('Shared accountability publish failed', err);
+  });
+}

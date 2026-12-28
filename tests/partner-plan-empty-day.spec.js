@@ -252,7 +252,7 @@ test('sharing turned off or unlinked removes it at once; with sharing off it is 
     await published(her.page, () => her.page.evaluate(() => setPartnerDailyTaskSharing(false)));
     const off = JSON.stringify(await shared());
     for (const title of TITLES) expect(off).not.toContain(title);
-    await expect(viewer.card).toContainText('isn’t sharing their full daily list');
+    await expect(viewer.card).toContainText('isn’t sharing their tasks and activities');
     await expectNoTaskText(viewer.page);
     await published(her.page, () => her.page.evaluate(() => setPartnerDailyTaskSharing(true)));
     await expectKept(viewer);

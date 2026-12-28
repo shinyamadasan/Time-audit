@@ -51,6 +51,9 @@ test('partner: not linked, loading, refused, unpublished, yesterday, not opted i
   assert.equal(stale.state, 'stale'); assert.equal(stale.items, undefined);
   const off = partner({...shared({dailyTasks: undefined})});
   assert.equal(off.state, 'not-shared'); assert.equal(off.items, undefined);
+  assert.equal(partner({view: null}).state, 'not-shared'); // TASK-124: no totals either
+  assert.equal(partner({...shared({dailyTasks: undefined, dateKey: '2026-11-24'})}).state, 'stale'); // and the previous day is not kept
+  assert.equal(M.partnerNumbers({linked: true, readState: 'received', nowMs, ...shared({dailyTasks: undefined})}).state, 'not-shared');
   assert.equal(partner({...shared({updatedAt: nowMs + 3600000})}).state, 'error');
   const bad = shared(); bad.view.today.dailyTasks = [{id: 'a', title: 'x', done: false}, {id: 'a', title: 'dup', done: false}];
   assert.equal(partner(bad).state, 'error');

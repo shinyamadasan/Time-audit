@@ -468,7 +468,7 @@ test('partner field: numbers and dates only, only beside a shared list, same sig
   assert.equal(partnerPlanningSignature(project(stamped()).planning), partnerPlanningSignature(sent.planning));
   assert.notEqual(partnerPlanningSignature(shareable()), partnerPlanningSignature(sent.planning));
   assert.equal(project(stamped(), null).planning, undefined);
-  assert.equal(validatePartnerViewProjection({ today: { dateKey: '2026-12-16' }, planning: sent.planning }).planning, undefined, 'without the consent marker nothing is read');
+  assert.equal(validatePartnerViewProjection({ today: { dateKey: '2026-12-16' }, planning: sent.planning }), null, 'without the consent marker nothing is read');
   assert.equal(project({ status: 'paused' }).planning, undefined);
   assert.deepEqual(project(shareable({ note: 'SECRET', days7: window({ title: 'SECRET' }) })).planning, shareable());
 });
