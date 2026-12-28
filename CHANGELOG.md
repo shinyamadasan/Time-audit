@@ -8777,6 +8777,8 @@ then merged: e6e898c, the approved final head (only words since 6b629aa; conflic
 
 2026-12-27, TASK-121 release: merged the last test-only commit of the time release (7559387, reviewed in 20a79f7), the week-names test fix (d3723b5) and the review record of this task (e2b9ed9). No app file changed. The way back is made again on top of this head. WIDER_COUNT 2105.
 
+2026-12-28, test only (tests/my-day-morning.spec.js): "add: two taps plus typing" was red twice in hosted runs (52156710483, 52177012495) with "handle … was not bound in the connection", after all its checks had passed. The page was closed while the completion server of the test still read from it. Now every closing waits until the open answers are given. Forced: the old file fails with the same error, the new one passes. The checks, the number of cases and the time limits are the same.
+
 ## TASK-124, sharing OFF also stops activities, times and priorities · 2026-12-26 (built by Claude)
 base: e83c715 (privacy release, approved, not live yet). Decision 87 (85 on its own branch). Owner's page: docs/RELEASE_TASK_124_SHARING_OFF.md.
 sender: with anything but a clear ON, `publishSharedAccountability()` sends no day: no activity, time, category, priority or task id. Left: totals of deep and waste, if tomorrow is planned, dates, name, time zone, time of the update.
@@ -8787,3 +8789,10 @@ changed tests: those that read the day from a record with OFF now turn sharing O
   New wording: settings-sync (4 texts), household-my-day, partner-plan-after-midnight, partner-plan-empty-day (one each), partner-sharing-text. New: 10 cases in partner-sharing-text, 2 node tests, 3 checks. The known-failures list is unchanged.
 token: 20261226-task124 for the governed files and shared-accountability-model.js; 20261225-morning-privacy is retired.
 count: 905 mandatory, 1,635 wider (1,625 + 10). Rules, functions, extension, entries, plans and timer unchanged. Nothing merged to main or deployed.
+
+## Release sharing OFF: TASK-124 on the offline opening · 2026-12-27 (merged by Claude, the builder of TASK-124)
+base: 8043407 (offline opening with the time release and the privacy release). Merged: 273bb11 and its review record 5f1dbc7 (approved); f7185a5 (TASK-126, tests/my-day-morning.spec.js only). Owner's page: docs/RELEASE_TASK_124_SHARING_OFF.md.
+app code: 8043407 plus the reviewed lines of TASK-124, nothing else but tokens. Compared line by line, file by file, against e83c715..273bb11.
+conflicts: index.html (tokens, and the sign-in page, which keeps the "No internet" line of TASK-121 and the new sentence of TASK-124), the token test, ci.yml and the records: both sides.
+token: 20261227-sharing-off for all governed files, also shared-accountability-model.js. 20261227-offline-overtaken and 20261226-task124 are retired. sw.js is unchanged: it stores the files the page names.
+new: tests/sharing-off-offline.spec.js (4 cases). TASK-124's decision is #87 now (#85 is TASK-128, #86 the planning release). Rules, functions, extension, entries, plans and timer unchanged.
