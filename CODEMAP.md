@@ -1034,7 +1034,7 @@ Firebase: `rooms/$roomId/brainDump/$captureId` is owner-only and governed by the
 - `plan-authority.js` recovery (TASK-111, DECISIONS #86): `placeStaleItem()` is the one writer behind `moveStaleItem()` and `rescheduleStaleItem()`;
   `visibleDays()` is every known day without the copies that lost to a later move. Deadlines (TASK-114): `deadlineSaveTime()`, `deadlineIdSavedAt()`,
   `pickDeadlineRevisionId()`, `withoutOvertaken()` in `plan-by-deadline-model.js`. `PlanByDeadlineSync.serverTimeNow()` is the server's time heard on this page or null;
-  `plan-by-deadline-ui.js` passes it to `proposeDeadline(candidate, nowMs, { sure })`.
+  `plan-by-deadline-ui.js` passes it to `proposeDeadline(candidate, nowMs, { sure })`. Going back to the release before: `tests/planning-way-back.spec.js`.
 - `plan-authority.js` stored moves (TASK-129, DECISIONS #86): `originDayOf()` gives the day a carried task came from. `saveItems()` = `movesToRepair()` (with `moveIsRefused()`, the server's own conditions, and `plannedTimeInDay()` of planning-numbers.js, so that finished days count as before) + `writeItems()`.
 - `plan-item-relocation.js`: pure relocation-revision normalization, deterministic comparison,
   next-sequence construction, and canonical active-location projection across both plan stores.

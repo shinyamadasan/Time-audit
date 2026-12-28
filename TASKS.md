@@ -6031,6 +6031,7 @@ context: rescheduleStaleItem: move an unfinished task to tomorrow, then change i
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86; tasks already lost stay in Unfinished and can be moved again.
   Review round 1: changes required (must-fix 3); answered the same day, see CHANGELOG.md.
   Review round 2: approved at a59c636 (c27e757). Round 3 changed the deadline part (TASK-114) and the plan form (TASK-129), not this one.
+  Integrated 2026-12-28 on the release with sharing OFF (99c24578), branch release-planning; that merge needs its own review. Order and way back: docs/RELEASE_TASK_111_114_PLANNING.md.
 acceptance:
   - [x] The task ends in the day chosen last, once, on this device and on a second one; success is shown only when that is true.
   - [x] Failing test first; concurrent moves on two devices still converge; no stored history is rewritten; npm test, pins, CI 16/16.
@@ -6048,6 +6049,7 @@ context: plan-by-deadline-model.js, proposeDeadlineRevision and deadlineInstantF
   Built 2026-12-26 (Claude): cause and fix in CHANGELOG.md and DECISIONS.md section 86. For the reviewer: the save time is carried in the record id, no field is added.
   Review round 1: changes required (must-fix 1 and 2, and a clock that is behind); answered the same day, see CHANGELOG.md.
   Review round 2: approved at a59c636 (c27e757). Round 3 changed what a wrong clock does (should-fix 1, A.1 of the brief): that part was rechecked and approved (5d84b0b).
+  Integrated 2026-12-28 on the release with sharing OFF (99c24578), branch release-planning; that merge needs its own review. Order and way back: docs/RELEASE_TASK_111_114_PLANNING.md.
 acceptance:
   - [x] The choice saved last wins from its start day on, on both devices, in Settings, in the streak and in the percentage.
   - [x] Finished days are not judged again.
@@ -6450,6 +6452,7 @@ context: carry a task from Unfinished, then change its day in the plan's own for
   Built 2026-12-26 (Claude): cause, fix, what happens to plans already stored wrongly and a proposal for the server are in DECISIONS.md section 86; plain words in docs/RELEASE_TASK_111_114_PLANNING.md.
   Review round 1 (5d84b0b): changes required (two must-fix); answered the same day, see CHANGELOG.md.
   Review round 2 (7e99936b): approved at 7d81a52; limit 13 of decision 86 ships as it is. Its four should-fixes are closed after that, see CHANGELOG.md round 5: plan-authority.js, one line, needs a short recheck with race.mjs.
+  Integrated 2026-12-28 on the release with sharing OFF (99c24578), branch release-planning; that merge needs its own review. Order and way back: docs/RELEASE_TASK_111_114_PLANNING.md.
 acceptance:
   - [x] Failing test first with the real function code. After the change the server reads the plan, and the task is in the chosen day once, on both devices.
   - [x] It is written down what happens to accounts already in this state, and how they get free.

@@ -7,7 +7,7 @@ Status: release candidate on branch `release-sharing-off`, not live yet. TASK-12
 2. The time release (7559387; docs/RELEASE_TASK_120_STORAGE.md).
 3. The opening without internet (8043407; docs/RELEASE_OFFLINE_OPENING.md).
 4. Then this one: on `main`, merge `release-sharing-off`, check that the web tree is the one pinned in ci.yml, push once. It contains the three before it, exactly as at these commits, and adds only TASK-124. If one of them changed after that, stop: this branch must get the change first.
-5. The planning release comes after this one.
+5. The planning release comes after this one (docs/RELEASE_TASK_111_114_PLANNING.md). **Once it is live, take it back first** (its page, "How to go back") before any step of "How to go back" below, except the off switch.
 
 ## What changes
 - **With sharing OFF your partner no longer gets** the names of your activities, their times and categories (also what the computer and browser recorded), or your priorities for today and tomorrow.

@@ -7511,3 +7511,7 @@ npm test chain: 3,264 tests, 3,263 passed, 0 failed, 1 skipped. Lint 0 errors, w
 browser, local: plan, planning, unfinished, tomorrow, calendar and personal-day specs: 318 of 326 passed; the 8 failures are on the unchanged known-failures list. All others only hosted this time.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r5/
+
+## TASK-128, 20 rounds on 75593875 · 2026-12-28 (run by Claude, recorded here with the planning release)
+20 of 20 local rounds green: 5,340 runs, 0 failed. Each round is the whole of overtaken-second-half (169), overtaken-start (58) and full-storage-overtaken (40), 267 cases, 3 workers, 30 to 38 minutes. Hosted run 52171005950 on the same head: 16 of 16 jobs green.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/rounds-summary.txt
