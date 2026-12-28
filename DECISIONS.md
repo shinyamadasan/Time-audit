@@ -2212,6 +2212,14 @@ Number 71 belongs to TASK-102.
 6. The part the server lacks is sent only after the server has confirmed the save. If the app is closed between the two sends, that part stays on this device until its next save for that week (as in limit 2). Nothing is lost from the device.
 7. "A save changes only fields typed in" holds for what this device knows. Every save writes the whole review or the whole plan, so a save made without signal carries the other fields as this device last saw them. A field filled on another device in the meantime is replaced by that older text, or emptied, when this device reconnects. Main does the same.
 
+**Added 2026-12-28 (TASK-130, TASK-131).**
+- **A save gets a time later than every time known for what it replaces** (`weeklySaveTime`): this device's clock, or 1 ms after the latest time of that review or plan and of the record's `_savedAt`, here and in the server's last known copy. Before, a text saved after one from a device with a fast clock had an earlier time, so that device ignored it and later sent its old text back. The server's `_savedAt` counts too, because `sendUnsentWeekly` can move it past the one kept here, and the first versions compare only that. The holding rule above does not look at this: a newer text that arrived is still held.
+- The date in "Saved ..." is this time. After a text from a clock that was a day ahead it shows that later date, until the real date has passed it. Correcting the time instead would make the other device ignore the save.
+- Limits: a save made before this device has heard of the text with the later time still loses against it; so does a save made on a device on an older version.
+- **What the save on leaving a review box draws waits until the press that left the box is over** (`afterPress`). The list below got shorter, or the "Saved" line above needed a new line, and "Save plan" moved away under the press. The save itself does not wait.
+- **A press on "Save plan" counts when the page moved and the pointer did not** (less than 10 px). Sliding off the button cancels, as everywhere.
+- **"Saved" is hidden while the form holds unsaved text**, and the plan says "Not saved yet" beside its button. "not all saved" stays visible.
+
 **Alternatives rejected.**
 - Copying old records to the right name: a second device on the old version would write the old one again, and red-zone data would be rewritten.
 - Looking under both names only around New Year: more special cases, and last year's records would stay split.
