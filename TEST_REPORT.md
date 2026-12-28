@@ -7361,3 +7361,23 @@ browser, local: tests/offline-opening-way-back.spec.js 7 of 7, from the real rel
 going back and forward again with git: rehearsed, each time exactly the tree of the branch named.
 untested: as in the release.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/
+
+## Release sharing OFF, after its review (M1, M2, S1, S2) with TASK-132 · 2026-12-28 (tested by Claude, the builder)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+M1 before the fix (40a7442f), order forced: the old ON sent the day after a reload, on a full device, after an account change, at a partner change, and from the stored copy opened offline and then online. A changed day template that still waited made this device count its own answer as the server's: ON was sent too. After the fix all 8 cases of tests/sharing-off-start.spec.js pass; the eighth shows that ON stays shared through a start.
+older versions, forced and read as the full task list only, because their OFF sends names and times anyway: 6ae42cb and e83c715 have the gap too. In an ordinary start 6ae42cb sent the list in 2 of 4, e83c715 in 0 of 4.
+TASK-132, order forced: "Saved" stayed while offline without the fix, not with it.
+app code: against 40a7442f only `sharingChoiceHeard()`, its two uses and the place that is read after a connect (storage.js), one line in index.html, tokens. sw.js, rules, functions, extension unchanged.
+npm test chain: 117 commands, 1 skipped (as before). Six Life Ledger commands failed in the full run, because the temp folder had a short Windows path (DEVLAB~1); with an ordinary temp folder they pass, 148 of 148. Lint 0 errors, www parity.
+browser, local, 210 of 210: partner, sharing text and planning numbers 95, settings-sync, offline opening and sharing OFF 90, household-my-day 21, pairing 4.
+going back: A, B, C, forward and a second time give exactly the named trees. A and B after the off switch: only with its revert first; without it git stops with a conflict in ci.yml.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages, a really full browser storage (saves that need more room were refused by the test). A connection that dies without a sign while a change is sent (DECISIONS #87, limit 6) was only read in the SDK.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/m1/
+
+## The way back with sharing OFF, after the review of the release · 2026-12-28 (tested by Claude, who made it)
+hosted: CI run and result in the evidence folder (CI.txt), because the run is on this commit.
+app code: storage.js is byte for byte that of the release; against the release only sw.js (switched off), the lines of TASK-121 in index.html and the token differ.
+npm test chain: as the release: 117 commands, the six Life Ledger commands pass with an ordinary temp folder. Lint 0 errors, www parity.
+browser, local, 189 of 189: way back, start of sharing, partner specs and planning numbers 109, settings-sync 55, household-my-day 21, pairing 4.
+untested: as in the release.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/m1/
