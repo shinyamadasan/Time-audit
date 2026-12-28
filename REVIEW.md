@@ -6385,3 +6385,41 @@ My own round trip, with sharing ON and with OFF: the release writes, the way bac
 
 ### Not checked
 The end of the two hosted runs; the whole npm test chain, household-my-day, pairing and settings-sync on these heads (builder and hosted only; settings-sync and npm test passed here on 63cfd488, same storage.js); a real phone, the Android app, Safari, Firefox, real accounts, the live database, GitHub Pages.
+
+## TASK-141 and the test fix for partner-sharing-text:376 · 7c0f5225..be669285 · 2026-12-28 · independent review of `task-141-no-early-totals` (Claude, not the builder)
+
+**Verdict: be669285: NOT APPROVED, one must-fix (privacy).** Three should-fix. The two test commits up to 352e1ba6 are right and can go on their own. Gate after the fix: `approved`, held for the owner.
+Nothing merged or deployed, no app code changed on this branch. Evidence, my cases and a tried fix (`suggested-fix.diff`): D:/ChronaSenseQualificationEvidence/20261228-task141-review/.
+
+### Must
+- **M1. OFF can leave the day readable.** `publishSharedAccountability()` skips the removal when the last signature starts with `off|`. ON is heard but not sent while the entries are unknown, so that signature stays from before. Order: this device has sharing OFF and has sent; it reconnects while the server has an entry it has not read; another device turns ON, sends the day and closes; OFF is pressed here. The choice is stored as OFF, the day stays in the record.
+
+  | OFF pressed here, entries not read | 7c0f5225 | be669285 | with the line below |
+  |---|---|---|---|
+  | then another screen at once | gone in 41 ms | still there after 8 s | 37 ms |
+  | app closed 0.7 s later, line of 0.5 s | gone | still there, choice OFF on the server | gone |
+  | pressed offline, then back online | 31 ms | still there after 8 s | 13 ms |
+  | Settings left open, line of 0.5 s | 0.56 s | 1.5 s | 0.52 s |
+
+  With Settings open the card's own check (`removeOldDay()`) repairs it; that hid it in my first try. Otherwise it stays until the entries are read here or a device opens. Tried: `if (sharing === true) { _lastSharedPayloadSignature = null; return; }` in that branch. All four pass, and totals-wait, reconnect, offline and partner-sharing-text stay green (60 of 60). Add these orders as tests; the raw entries must differ from the device's own, or the device counts as loaded and the test proves nothing.
+
+### Should
+- **S1. An open device still lowers a right total.** After the first read, "known" stays true on that connection. Another device logs time; this one hears it, has not read it yet, and any plan change makes it send the older total. With an ordinary delay of 300 ms: 75, 115, **75**, 115. With http stuck it stays 75. The same on 7c0f5225, so not a regression, but the header of the new spec says a right total is never lowered. Tried: forget `entries` and renew `link` in the listener of `entries`: 115 stays in both cases, and six quick entries and a deletion still arrive. Fix it here or write it as a limit.
+- **S2. wife-shared-accountability "writes only the V1 allowlist" depends on the hour.** Red here and on 7c0f5225 at 17:13 UTC; the builder found 16:00 to 04:00 UTC. It is not on the known list, so a hosted run in those hours goes red. Give it a fixed clock; do not extend the list.
+- **S3. DECISIONS #87.** "OFF never waits" is true only after M1. Add how long the wait is: after a failed read the next try is a new change from the server or the 2 minute check, with the app open; a read without an answer ends after 60 s. A device closed before that leaves the partner with the old list until a device opens.
+
+### Your questions
+1. **Forced cases:** the 15 new cases on the app code of 7c0f5225: 12 red, 3 green (empty day and deletion with ON and OFF, OFF pressed offline). Here 15 of 15 green.
+2. **OFF and the leak:** M1. Otherwise OFF took 28 to 50 ms, also on a new device whose entries never come. The transaction is unchanged; with `set` planted in its place 6 of 11 reconnect cases go red.
+3. **Total gone after OFF:** acceptable. Closed at once, the partner's page says "Not shared" and shows no total, where 7c0f5225 showed a wrong 0m. The next opening of any device puts 75 back. The same happens for a moment when a device with an old stored OFF opens while ON is the choice.
+4. **Waiting plans:** with http cut, a new task was on the server at once, so own plans and Claude's connector do not wait; the connector reads the room, not this record. The partner got it by itself at the 2 minute check. 7c0f5225 sent the task at once, but with a total of 0. That trade is right.
+   A Switch waiting for review does not block it: later changes went out.
+5. **Empty day** 0, **deletion** lowers, **day change** while waiting keeps the old day with its date and then sends the new one with 0. **Change of account** while the read is held: nothing of one in the other; 7c0f5225 wrote 0 hours there.
+6. **Changed tests:** none weakened. partner-view-freshness fixes the new writer to six places, each null; one more field makes it red. The two stand-ins have no accounting server. "Still ON" now logs time really, which is stricter. Without the reset at a reconnect, the two reconnect cases of the new spec go red.
+7. **Release data:** token 20261228-totals-wait is new and never on `main`; www identical; web 517f09c9, bundle 74903449, rules 14031b8f, off switch d972b39a and a9eeb0c7 recomputed and equal; 912 + 2,167 + 25; known list, rules, functions, extension and sw.js unchanged.
+
+### Tests run here
+npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors. Browser, 11 files on partner, sharing and numbers: 136 of 137, the red one is S2. household-my-day with the Meal Prep emulators 21 of 21.
+
+### Not checked
+A hosted run of this head; the accounting, full-storage, offline and settings-sync browser files; the two builder findings "Focus timing freezes" and "its answer is lost" (not repeated); the page that stayed on "Sign in to plan" (not seen); a direct change of account with the second person's own token (the test keeps the first one's); a real phone, the Android app, Safari, Firefox, real accounts, the live database and its installed rules.
