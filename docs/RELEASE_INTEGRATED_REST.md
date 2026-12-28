@@ -5,8 +5,8 @@ Status: release candidate on branch `release-integrated-rest`, waiting for revie
 This page is enough. The older pages of the single parts give more detail, but **their steps for "The order" and "How to go back" no longer count.**
 
 ## The order
-1. The privacy release (e83c7159).
-2. The time release with its two fixes (f76735f4).
+1. The privacy release (e83c7159): live since December 28.
+2. The time release with its two fixes (f76735f4): approved. Its page is docs/RELEASE_20261228_TIME_AND_STUCK_PHONE.md. Its way back counts only until this release is live.
 3. This one, once: on `main`, `git merge --no-ff origin/release-integrated-rest`, check that the web tree is the one pinned in ci.yml, push once. If step 2 changed after f76735f4, stop: this branch must get the change first.
 
 ## What changes

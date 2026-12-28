@@ -2001,6 +2001,7 @@ It does nothing on a page that came from the set (`<html data-app-files="stored"
 Caches: `chrona-app-files-<time>` (one set; complete only with its `__app-files-set` record), `chrona-audio-v1` (sounds).
 There is one service worker, `sw.js`. The inline worker `swCode` that CLAUDE.md still names was removed on July 8, 2026 (bdb479c).
 Tests with a running timer, and the off switch while presses wait (need TASK-127): `tests/offline-opening-timer.spec.js`. Going back: branch `way-back-offline-opening` (the time release with this `sw.js` switched off), `tests/offline-opening-way-back.spec.js` there.
+The whole integrated release at once (opening offline, sharing OFF, presses behind old entries; DECISIONS #91): `tests/integrated-release.spec.js`. Its way back: branch `way-back-integrated-rest`, `tests/integrated-way-back.spec.js` there; it replaces the way back above.
 Tests: `tests/offline-opening.spec.js` with `tests/offline-lab.mjs` (real sw.js, a connection that can be cut or hang, releases, `build`: the files of another commit), `offline-opening.test.js`.
 
 ## [Service Worker Ping Scheduler]

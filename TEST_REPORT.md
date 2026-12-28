@@ -7649,3 +7649,13 @@ ways out of Focus, this build and live, 1280 and 390 px, server at once and 1.5 
 server silent for 15 s after Exit, or no connection (1280 px, both builds): logged once, 7 minutes, when it is back.
 untested: hosted, a real phone, Android, the real server.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-task137/
+
+## Integrated release · 2026-12-28 (tested by Claude, who made the merge; branch release-integrated-rest)
+local, on a PC at 100 % load from other work:
+- npm test 117 of 117 commands, 3,341 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Count: 2,211 wider, 965 accounting (playwright --list: 3,201 with the 25 acceptance cases).
+- accounting suite: 962 of 965. Red: accounting-staged-effects "pending-span break-end" (alice) and "O1 heartbeat readback" (bob), accounting-undo-refusal-retry "Undo refused while a Ping is in flight" (alice). Six repeats each: release 0, 2 and 4 red; f76735f4 alone 1, 1 and 2 red. So they are not from this merge. O1: with 2.5 s put between the clock change and the reload, red on both builds (the app notes "still running" every second). Undo: 5 of 5 green on both with a limit of 120 s. The cause of the first is not traced yet. None is on the known-failures list, and none was added.
+- tests/integrated-release.spec.js: 2 of 2. "Keep server version" needs two presses; news that arrives between them redraws the card and the first is forgotten (as in f76735f4 and live). The test presses again.
+hosted: the wider suite, not run to the end locally. Run and result in the evidence folder, because the run is on this commit.
+test helper: tests/offline-lab.mjs waits until open pages have heard a clock jump (on a busy page 29 of 40 came up to 0.85 s late, on an idle one 0 of 60), and counts the time for a new sw.js from the end of loading.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/
