@@ -5046,3 +5046,64 @@ With TASK-124's side taken there, partner-sharing-text passes 25 of 25 and 137 m
 
 ### Not verified
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the real server function beside the app, a really full device (only the repo's own cases with failing saves), sign-out as a history of its own (only the repo's cases).
+
+## Release "sharing OFF" (TASK-124 on the offline opening) and its way back · 2026-12-28 · independent review of the integration (Claude, not the builder)
+
+**Verdict: `release-sharing-off` 40a7442f: CHANGES NEEDED. `way-back-with-sharing-off` 59d71daa: CHANGES NEEDED.** The merge itself is right. M1 is a gap in the code that is older than TASK-124 and is in both builds; M2 is text. f7185a57 (test only): APPROVED.
+Gate after the fixes: `approved`, held for the owner (privacy). Nothing merged or deployed, no app code changed.
+Evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off-review/ (`zz-*.spec.js` run from `tests/`).
+
+### Must fix
+- **M1. A device with an old ON can send the whole day although OFF is saved on the server** (both builds; storage.js:2417 and 2414, index.html:2749).
+  - Path: the sign-in handler runs `rebindAccountLocalState()` → `restoreUnifiedAccounting()` → `applyAccountingFrame()` → `publishPublicStats()` → `publishSharedAccountability()`, before `startSync()` has made `_planningSync`.
+    The check is `sharing === true && _planningSync && ...`, so without `_planningSync` it is skipped and the old local ON is sent.
+  - When: the plain copy of the entries differs from the saved time record at the start. I saw it only with a full device (saving fails), or with that copy missing as well. Ordinary device, OFF chosen on another one: 0 of 29.
+  - Repro: device with ON; let `localStorage.setItem` fail for 0.3 s, remove `ta3-entries*`, close; turn OFF elsewhere; open again. `zz-leave.spec.js`: sent in 3 of 8 (release) and 6 of 8 (way back). It depends on whether the sharing modules are loaded before the sign-in is answered.
+    Also without removing anything: full device, OFF pressed there, reloaded at once: the partner could read the day in 2 of 7 (`zz-fast.spec.js`, `zz-rv.spec.js`).
+  - Effect: activities, times, priorities and tasks can be read for about 0.1 s here, longer on a slow network. If the app is closed in that moment they **stay** in the record: 1 of 3 on the release, 1 of 6 on the way back.
+    That record has the ON mark, so the partner's new version shows it too. It goes at the next start.
+  - Also in 273bb11c, and by its code in e83c7159 (the guard is from TASK-123). My review of the feature did not find it.
+  - Fix: no list and no day before the server's choice was heard, also when there is no `_planningSync` yet. Tried: `!_planningSync?.heard.has(...)` in both lines: 0 of 3.
+    But 11 cases of partner-view.spec.js then fail, because they publish without a running sync. So either those cases get a running sync, or the publish during the restore is left out (`startSync()` publishes afterwards; not proven by me). Add a test that forces the order.
+- **M2. The undo steps protect the person too late** (docs/RELEASE_TASK_124_SHARING_OFF.md, "After A or C you can also remove the partner").
+  The old build sends the day at its first opening, before anybody can reach Settings. Tried for A and for C: removed after, the partner's account could read the day; removed **before** the undo, it was refused all the time, the old build sent nothing, and after going forward and connecting again every state was clean.
+  Text: "Before A or C: if your day must not be seen, first open Settings › Partner on this version and press Remove partner. Connect again after going forward." Put it above A and C, and for C in the way-back page too.
+
+### Should fix (text)
+- **S1. The page with the commands for C does not warn.** docs/RELEASE_TASK_120_STORAGE.md, "How to go back", and docs/RELEASE_OFFLINE_OPENING.md, step 3, lead to `way-back-task-128` without saying that OFF then sends the day again. The pages of TASK-124 and of the way back do say it, plainly and in the right words. One sentence with a link in both; also in 59d71daa.
+- **S2. B does not work as written after its own first step.** Off switch pushed, then `git merge --no-ff origin/way-back-with-sharing-off`: conflict in ci.yml (the pins). The same for A after the off switch. So "all steps were rehearsed" is not true for this order. Nothing is lost, git stops.
+  Rehearsed and right: first `git revert <the off switch commit>` (do not push), then the merge: exactly the tree of the branch. The older pair (offline opening, `way-back-offline-opening`) has the same gap.
+
+### Notes
+- After A, B cannot be merged (7 conflicts). Then `way-back-offline-opening` is the right branch and gives exactly its tree; the page that is back on `main` after A says so.
+- Using the old way back on the live release by mistake gives conflicts, not a silent leak. Good.
+- Planted fault 3 (the signature does not know OFF) was not caught: ON always has the list mark, so the two differ anyway. It is a second belt, no gap that I found.
+- The page says that an old version still open sends the day. Seen: clean, day again after a change in the old tab, clean when Settings › Partner was opened here.
+
+### 1. What is in the builds
+- Every changed line of the seven app files, tokens aside, is a reviewed line of e83c7159..273bb11c, for both builds (compared by script). One new token each: `20261227-sharing-off`, `20261227-sharing-way-back`; the older ones are retired in the token test. sw.js, rules, functions, extension, workers and scripts unchanged; sw.js of the way back is byte for byte that of 475997f9.
+- www/ equal (parity check, 125 files). Pins recomputed: release web 14a2fb48, bundle 9d35dcaf; way back f55e3a09, bb5af738; off switch 538ca4b9, b022091f; rules 14031b8f. All equal to ci.yml.
+- WIDER_COUNT 2119 and 2099: the lists hold 3,056 and 3,036 cases, each 912 + 25 more than the count, and 2119 = 2105 + 10 + 4, 2099 = 2088 + 10 + 1. Known-failures list unchanged. Decisions: 84, 85, 87, with 86 kept for planning; 83 is in the release only.
+- Tests changed as in the reviewed feature, only the token test differs. Hosted, read from GitHub: 52205786811 16 of 16, first attempt; 52206471447 16 of 16, second attempt.
+- **f7185a57:** a page is closed only when the test's completion server has given its answers. No check, count or time limit is weaker; 18 cases before and after. Green here. I did not force the old failure myself.
+
+### 2. Privacy, read as the partner through the real rules every 0.1 s
+- Clean in every state: midnight with the app open; another account on the same device; the off switch; a choice made on a second device (also with a real second device); OFF pressed offline, and the app opened from its stored copy (the 4 new cases). A full device: M1.
+- ON: the same record as before except for moments in time (the repo's own comparison with the old code).
+- Faults planted: 7 of 8 caught (a missing choice counts as ON; priorities kept; the card does not clean; a new device sends too early; OFF record with the day; one file with the old address; the reader ignores the mark). The eighth is in the notes. All undone; only a throwaway clone was touched.
+
+### 3. Update, old copy to new version
+Never a mix: offline the old version opens as a whole, the first opening online is this release, all stored scripts and styles are byte for byte its own, and the record is cleaned. A file left on the old address turns the test red.
+
+### 4. Ways back, rehearsed in a clone
+From live 6ae42cb2 with the four releases: A, B and C, forward again, and back a second time give exactly the named trees. Exceptions: S2 and the first note. The off switch with TASK-124 was opened in a browser: the stored files go, OFF stays clean.
+
+### 5. TASK-132 and TASK-133
+- **132:** not caused by TASK-124; the lines are in e83c7159. The question that TASK-124 asks each minute is one more moment in which the connection can drop, so slightly more chances, with the same effect. Offline it asks nothing, so it does not correct the note either. Only the note is wrong, not what is sent.
+- **133:** TASK-124 does not touch the time record, its download or its commands. Its 13 changed lines in storage.js are about the shared record and one message. Not traced.
+
+### Tests run here
+Release: sharing-off-offline, partner-sharing-text, offline-opening 48 of 48; my-day-morning, partner-view, wife-shared, partner-plan (2 specs) 97 of 97. Way back: offline-opening-way-back, partner-sharing-text, partner-view 47 of 47. Node: the token, partner, shared and planning tests 117 and 112, 0 failed.
+
+### Not checked
+The whole npm test chain and the other browser specs (hosted only), settings-sync and household-my-day locally, a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages. A really full browser storage: failing saves stood in. How often M1 happens on real devices is not known.
