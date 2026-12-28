@@ -28,13 +28,17 @@ const button = (page, name) => page.getByRole('button', { name }).filter({ visib
 const runs = page => page.evaluate(() => shownTimer().running);
 const now = page => page.evaluate(() => Date.now());
 const start = async (page, name) => { await page.evaluate(() => showView('today')); await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(name); const at = await now(page); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => runs(page)).toBe(true); pressed.push([name, at]); };
-const stop = async page => { const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
+/** Closed for more than two minutes, also because the PC is slow: the app asks first whether the timer went on. */
+const wentOn = async page => { const no = page.getByRole('button', { name: /No, it was accidental/ }); if (await no.isVisible()) await no.click({ timeout: 8000 }); };
+const stop = async page => { await wentOn(page); const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
 const later = async minutes => { const page = await d.context.newPage(); await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: 'x' }));
-  await page.goto(new URL('/blank', lab.url).href); await page.evaluate(more => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + more)), minutes * MIN); await page.close(); };
+  await page.goto(new URL('/blank', lab.url).href); await page.evaluate(more => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + more)), minutes * MIN); const off = await page.evaluate(() => localStorage.getItem('__off')); await page.close(); await L.clockHeard(d, off); };
 const kept = page => L.settle(page, true).then(() => L.sleep(1500));
 const oldEntries = page => page.evaluate(async source => { const c = accountingCoordinator(); c.capture({ name: 'legacy-accounting-caches', attribution: 'unproven', source: { 'ta3-entries': source } }); await c.drain(); }, OLD);
 const waiting = page => page.evaluate(() => accountingCoordinator().snapshot().queue.filter(op => op.input.name === 'legacy-accounting-caches').map(op => op.input.source['ta3-entries']));
-const decide = async page => { const card = page.locator('#time-ack-status'); await card.getByRole('button', { name: 'Keep server version' }).click(); await card.getByRole('button', { name: 'Confirm keep server' }).click(); };
+// The card is drawn again when news arrives, and the first of the two presses is then forgotten (as in every release so far): a person presses again.
+const decide = async page => { const card = page.locator('#time-ack-status'), first = card.getByRole('button', { name: 'Keep server version' }), second = card.getByRole('button', { name: 'Confirm keep server' });
+  for (let round = 1; ; round++) { await first.click({ timeout: 15000 }); try { await second.click({ timeout: 3000 }); return; } catch (error) { if (round === 4) throw error; } } };
 const sessions = async () => Object.values(await world.read(`rooms/${ROOM}/entries`)).filter(entry => /^Session/.test(entry.activity)).sort((a, b) => a.tsStart - b.tsStart);
 async function arrived(page) {
   const ended = pressed.filter(item => item.length === 3); await expect.poll(async () => (await sessions()).length, { timeout: 25000 }).toBe(ended.length);
@@ -44,11 +48,11 @@ async function arrived(page) {
 }
 const noDay = async () => { const shared = await world.read('uid_anna/shared'); expect(shared?.publisher).toBeTruthy(); expect(!!(shared.partnerView?.today || shared.today?.priorities)).toBe(false); expect(JSON.stringify(shared)).not.toMatch(/Late secret|Of today|Session|Anna work/); };
 /** What the person sees of plans and weekly texts: the late task, today's tasks, what is unfinished, the deadline from the day after tomorrow on, the numbers of finished days, the weekly plan. */
-const seen = page => page.evaluate(async ([dates, name]) => { PlanAuthority.invalidate();
+const seen = page => page.waitForFunction(() => typeof PlanAuthority !== 'undefined' && typeof PlanByDeadlineSync !== 'undefined' && typeof weeklyReviews !== 'undefined').then(() => page.evaluate(async ([dates, name]) => { PlanAuthority.invalidate();
   const day = key => PlanAuthority.items(PlanAuthority.targetById(`cal1:${key}`)).map(item => item.task), { deadlineInstantForCalendarDate: cutoff } = await import('./plan-by-deadline-model.js'), all = PlanByDeadlineSync.repository.readDeadlines();
   return { late: [0, 1, 2, 3].filter(days => day(dates[days]).includes(name)), today: day(dates[0]), unfinished: PlanAuthority.staleUnfinished().items.map(entry => entry.item.task),
     from: dates.slice(2).map(key => cutoff(key, all)), numbers: JSON.stringify([PlanAuthority.planningNumbers().streak, PlanAuthority.planningNumbers().days7]),
-    weekly: Object.values(weeklyReviews).map(week => week.plan?.p1).filter(Boolean) }; }, [[0, 1, 2, 3].map(date), LATE]);
+    weekly: Object.values(weeklyReviews).map(week => week.plan?.p1).filter(Boolean) }; }, [[0, 1, 2, 3].map(date), LATE]));
 const server = async () => { const rooms = await world.read(`rooms/${ROOM}`), read = await createPlanRead({ roomId: ROOM }, { domain: { readRoomCollection: async (_who, name) => rooms[name] ?? null }, nowMs: Date.now() });
   return (await read.read({ store: 'calendar', id: `cal1:${date(0)}` })).items.map(item => item.task); };
 const move = (page, to) => page.evaluate(([from, to, name]) => { const on = PlanAuthority.targetById(`cal1:${from}`), item = PlanAuthority.rawItems(on).find(entry => entry.task === name);

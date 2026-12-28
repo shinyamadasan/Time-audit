@@ -20,9 +20,11 @@ const button = (page, name) => page.getByRole('button', { name }).filter({ visib
 const runs = page => page.evaluate(() => { const view = (typeof ordinaryProvisionalState === 'function' && ordinaryProvisionalState()) || accountingWaitingBefore(); return view ? view.frame.running : running; });
 const now = page => page.evaluate(() => Date.now());
 const start = async (page, task) => { await button(page, /^Start timer$/).click({ timeout: 8000 }); await page.locator('#hero-task-input').fill(task); const at = await now(page); await page.locator('#hero-task-input').press('Enter'); await expect.poll(() => runs(page)).toBe(true); pressed.push([task, at]); };
-const stop = async page => { const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
+/** Closed for more than two minutes, also because the PC is slow: the app asks first whether the timer went on. */
+const wentOn = async page => { const no = page.getByRole('button', { name: /No, it was accidental/ }); if (await no.isVisible()) await no.click({ timeout: 8000 }); };
+const stop = async page => { await wentOn(page); const at = await now(page); await button(page, /^Stop$/).click({ timeout: 8000 }); await expect.poll(() => runs(page)).toBe(false); pressed.at(-1).push(at); };
 const later = async minutes => { const page = await d.context.newPage(); await page.route('**/blank', route => route.fulfill({ contentType: 'text/html', body: 'x' })); // moves the clock of every page of this device
-  await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); await page.close(); };
+  await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); const off = await page.evaluate(() => localStorage.getItem('__off')); await page.close(); await L.clockHeard(d, off); };
 const noted = page => page.waitForFunction(() => Object.keys(localStorage).some(key => key.includes('ta3-heartbeat-ts') && Date.now() - Number(localStorage.getItem(key)) < 20000), null, { timeout: 25000 });
 const waits = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue.map(item => item.action || item.command?.action || item.kind), ...c.captures(roomCode).map(item => item.action)]; });
 const isRelease = page => page.evaluate(() => /20261228-integrated-rest/.test(document.querySelector('meta[name="pdb-release"]').content));
@@ -62,7 +64,8 @@ test('presses made with this build wait, and the release comes back: everything 
   await ranTheRelease(); await later(1); let page = await goBack(); await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page);
   await d.net('offline'); await later(3); await stop(page); await later(2); await start(page, 'Session C'); await L.settle(page, true); await L.sleep(1500); await page.close();
   const closed = await d.open({ timeout: 15000 }); expect(closed.error).not.toBeNull(); await closed.page.close(); // as before TASK-121: no network, no app
-  lab.state.build = RELEASE; await d.net('on'); await later(1); ({ page } = await L.newWorker(d, null)); await L.usable(page); expect(await isRelease(page)).toBe(true); await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page); await later(4); await stop(page); await arrived(page);
+  lab.state.build = RELEASE; await d.net('on'); await later(1); ({ page } = await L.newWorker(d, null, true)); // that it took over is checked below: stored again, and it opens offline
+  await L.usable(page); expect(await isRelease(page)).toBe(true); await expect.poll(() => runs(page), { timeout: 20000 }).toBe(true); await L.settle(page); await later(4); await stop(page); await arrived(page);
   await page.close(); ({ page } = await d.open()); await L.usable(page); expect(await L.stored(page)).toBe(true); await page.close();
   await d.net('offline'); const again = await d.open(); expect(again.error).toBeNull(); await L.usable(again.page); expect(await isRelease(again.page)).toBe(true); expect(d.errors).toEqual([]);
 });

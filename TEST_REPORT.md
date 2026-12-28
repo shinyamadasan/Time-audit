@@ -7464,3 +7464,12 @@ Base 631be240, after review 12ae4dbc. Emulator and made-up data only. Evidence: 
 UI quick checks: pass (one text in an existing line, seen at 390 px).
 
 **Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
+
+## The way back from the integrated release · 2026-12-28 (tested by Claude, who made it; branch way-back-integrated-rest)
+why not a revert: f76735f4 itself, opened after the release with sharing OFF, sent the day again and left one stored copy of the app.
+- npm test 117 of 117 commands, 3,280 passed, 0 failed, 1 skipped. ESLint 0 errors. www/ parity passes. Count: 2,121 wider, 965 accounting (playwright --list: 3,111 with the 25 acceptance cases).
+- sharing, old entries, check-ins and going back, 159 cases: 155 green. The 4 red ones were in the two way-back specs, all faults of the tests: plans read before the scripts had loaded (2), a new download of sw.js expected that the browser already had, and sw.js not asked for within 12 s of the first byte.
+- one red after that showed an end time 4 minutes off. The test had noted the time before its own clock jump reached the busy page (measured: 29 of 40 jumps up to 0.85 s late). Not seen in the red run itself; 9 of 9 finished repeats with the clock recorded had the right times. The helper now waits for the jump.
+hosted: run and result in the evidence folder, because the run is on this commit. The repeats after the last test changes are there, too.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages itself.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/
