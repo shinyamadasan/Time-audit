@@ -351,8 +351,9 @@ env:
   # Way back from the offline opening: the time release (6b629aa) with sw.js of the offline opening, switched off, root and www/; no token (sw.js has none). Was web 6c47033a..., bundle b2f4d083... at 6b629aa. Rules unchanged.
   # TASK-124 (abe177d9): the governed group, root and www/, token 20261226-task124. Was web 9892e460..., bundle 322b0bdb... Rules unchanged.
   # Way back with sharing OFF (c342e369): the above with TASK-124, token 20261227-sharing-way-back, root and www/ (D:/t/pins.mjs). Was web 1add63f6..., bundle e44af9ec... at 475997f. Rules unchanged.
-  RELEASE_WEB_TREE: f55e3a0987202cc279b11f47782602168e108c3446eea1fdfacf45d8ced1dc5c
-  RELEASE_BUNDLE_TREE: bb5af738d3edd34ae4408aac04f58dc0f53ef96cbec019ae0c1e5da1f06b6018
+  # The same after the review of the release (91b745a9): storage.js and index.html, token 20261228-heard-way-back, root and www/ (D:/t/pins.mjs). Was web f55e3a09..., bundle bb5af738... at c342e369. Rules unchanged.
+  RELEASE_WEB_TREE: d15a2fd4d225aa6709ff56289e2845e27b9bc703429fe9531c01fcbeb187362c
+  RELEASE_BUNDLE_TREE: b6f0a6d6dae2a72bfd4d5f982e249bf740890fda339d6b56ebdc061ee0a3836e
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
