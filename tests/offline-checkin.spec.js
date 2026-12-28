@@ -88,7 +88,9 @@ for (const how of ['offline', 'silent']) for (const reloads of [false, true]) te
 for (const lost of [false, true]) test(`the connection drops after the check-in was sent${lost ? ' and written, but its answer is lost' : ''}: Stop is taken at its moment and arrives once`, async ({ context }) => {
   test.setTimeout(120_000);
   const d = await device(context, `dropped_${lost}`), { page } = d;
-  await start(page, 'Session A'); d.who[lost ? 'lost' : 'silent'] = true; await advance(page, 31); await ticks(page);
+  await start(page, 'Session A');
+  await expect.poll(() => waiting(page), { timeout: 30_000 }).toEqual({ stored: [], page: [] }); // the Start is on the server; settle() alone goes on while a slow one is still being sent
+  d.who[lost ? 'lost' : 'silent'] = true; await advance(page, 31); await ticks(page);
   expect((await waiting(page)).stored).toEqual(['ping']);
   await cut(d); await advance(page, 4); await stop(page); await reload(d); expect(await running(page)).toBe(false);
   await advance(page, 5); await start(page, 'Session B'); await advance(page, 10); await stop(page);
