@@ -207,6 +207,8 @@ async function linkAliceAndBob(shared, alice, bob) {
  *  are the same functions the real UI calls. */
 async function setAlicePlanAndPublish(alice, { timezone, todayKey, items, entries: entryList = [] }) {
   return alice.evaluate(({ timezone, todayKey, items, entryList }) => {
+    // TASK-124: a day is shared only with sharing ON. There is no server for the planning numbers here, so they count as known.
+    settings.partnerShareDailyTasks = true; planningMayBeSent = () => true;
     settings.timezone = timezone;
     entries.push(...entryList);
     writeDatePlanLocal(todayKey, { items, updatedAt: Date.now(), updatedBy: 'device-a' });

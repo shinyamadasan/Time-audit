@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   deriveTodayItemStatus, deriveTomorrowPrepStatus, dateKeyInTimezone, isSharedTodayFresh,
-  formatFreshness, buildSharedPayload, sharedPayloadSignature, validateSharedPayload
+  formatFreshness, buildSharedPayload, sharedPayloadWithoutDay, sharedPayloadSignature, validateSharedPayload
 } from './shared-accountability-model.js';
 
 // ── STATUS TESTS (mandatory) ────────────────────────────────────────────────
@@ -160,6 +160,13 @@ test('the real payload builder never emits anything outside the V1 allowlist, ev
   assert.equal(payload.today.priorities[0].title, 'Finish proposal');
   assert.equal(payload.today.priorities[0].status, 'worked-on');
   assert.equal(payload.today.priorities[1].status, 'done');
+});
+
+test('TASK-124: a day that is not shared keeps the publisher, the dates and if tomorrow is planned; no priority, no new field', () => {
+  const payload = buildSharedPayload({ displayName: 'Alyssa', timezone: 'Asia/Manila', dateKey: '2026-12-24', updatedAt: 5, todayItems: [{ title: 'SECRET', status: 'done' }], tomorrowDateKey: '2026-12-25', tomorrowPrepStatus: 'prepared' });
+  const sent = sharedPayloadWithoutDay({ ...payload, extra: 'SECRET', today: { ...payload.today, extra: 'SECRET' }, tomorrow: { ...payload.tomorrow, extra: 'SECRET' } });
+  assert.deepEqual(sent, { schemaVersion: 1, publisher: payload.publisher, today: { dateKey: '2026-12-24' }, tomorrow: { dateKey: '2026-12-25', prepStatus: 'prepared' } });
+  assert.deepEqual(validateSharedPayload(sent), { ...sent, today: { dateKey: '2026-12-24', priorities: [] } });
 });
 
 test('buildSharedPayload never spreads its input — unknown keys cannot ride along even without a forbidden-word match', () => {

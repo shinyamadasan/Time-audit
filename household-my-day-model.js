@@ -39,27 +39,26 @@
     const planned = fromPlanUpdate(update, summary, nowMs);
     if (planned && planned.dateKey === planned.today) {
       // An app publish beside it that does not share the list keeps nothing (fails closed, as for TASK-104).
-      const quiet = object(view) && object(view.today) && view.today.dailyTasksShared !== true;
+      const quiet = object(view) && view.today?.dailyTasksShared !== true;
       const kept = planned.items.length || quiet ? null : previousDayOf(planned, planned.previousDay, nowMs);
       if (kept) return kept;
       return {state:'ready', source:planned.source, name:planned.name, updatedAt:planned.updatedAt, items:planRows(planned.items)};
     }
-    if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) {
-      return planned ? notCurrent(planned, nowMs) : fail('not-published');
-    }
+    if (!object(summary) || !object(summary.publisher) || !object(summary.today)) return planned ? notCurrent(planned, nowMs) : fail('not-published');
+    // TASK-124: a day that is not shared comes without `today` in the view (PartnerViewModel); its date is in the summary.
+    const shares = object(view) && object(view.today) && view.today.dailyTasksShared === true;
     const tz = summary.publisher.timezone;
     let today;
     try { today = dateIn(nowMs, tz); } catch { return fail('error'); }
     if (!Number.isFinite(summary.publisher.updatedAt) || summary.publisher.updatedAt > nowMs + 5 * 60000) return fail('error');
     const name = text(summary.publisher.displayName, 80) ? summary.publisher.displayName : null;
+    // An app publish that does not share the day keeps nothing, not even a plan update beside it (fails closed).
+    if (!shares) return summary.today.dateKey === today ? {state:'not-shared', name} : {state:'stale', name, updatedAt:summary.publisher.updatedAt};
     if (view.today.dateKey !== today) {
-      // An app publish that does not share the list keeps nothing, not even a plan update beside it (fails closed).
-      if (view.today.dailyTasksShared !== true) return {state:'stale', name, updatedAt:summary.publisher.updatedAt};
       // `planned` was computed after this app publish, so it is the newer of the two unless it names an earlier day.
       return notCurrent(planned && planned.dateKey >= view.today.dateKey ? planned
         : {dateKey:view.today.dateKey, today, timezone:tz, name, updatedAt:summary.publisher.updatedAt, items:view.today.dailyTasks}, nowMs);
     }
-    if (view.today.dailyTasksShared !== true) return {state:'not-shared', name};
     const items = Array.isArray(view.today.dailyTasks) ? view.today.dailyTasks : [];
     if (!validItems(items)) return fail('error');
     const kept = items.length ? null
@@ -78,13 +77,13 @@
     if (!linked) return fail('not-linked');
     if (!readState || readState === 'loading') return fail('loading');
     if (readState === 'denied') return fail('unavailable');
-    if (!object(summary) || !object(summary.publisher) || !object(view) || !object(view.today)) return fail('not-published');
+    if (!object(summary) || !object(summary.publisher)) return fail('not-published');
     const {timezone, displayName} = summary.publisher, sane = ms => Number.isFinite(ms) && ms <= nowMs + 5 * 60000;
     let today;
     try { today = dateIn(nowMs, timezone); } catch { return fail('error'); }
     if (!sane(summary.publisher.updatedAt)) return fail('error');
     const name = text(displayName, 80) ? displayName : null;
-    if (view.today.dailyTasksShared !== true) return {state:'not-shared', name};
+    if (!object(view) || view.today?.dailyTasksShared !== true) return {state:'not-shared', name};
     if (!object(view.planning)) return {state:'none', name};
     const {updatedAt} = view.planning;
     if (!sane(updatedAt)) return fail('error');

@@ -242,7 +242,7 @@ test('an OFF pressed offline that a clearly later ON ends is never dropped witho
     await b.page.evaluate(() => { window.__skew = 0; }); await b.online();
     await expect.poll(() => on(b)).toBe(true);
     const toast = b.page.locator('#toast');
-    await expect(toast).toContainText('Your partner can see your daily list. Another device turned sharing on.');
+    await expect(toast).toContainText('Your partner can see your tasks and activities. Another device turned sharing on.');
     await b.page.evaluate(() => showToast('Synced ✓'));
     await b.page.reload(); await b.ready();
     await b.page.getByRole('button', {name: 'Turn off'}).click();
@@ -551,7 +551,7 @@ for (const [what, pressed] of [['ON', true], ['OFF', false]]) {
       await expect.poll(async () => (await server()).partnerShareDailyTasks).toBe(!pressed);
       await b.online();
       await expect.poll(() => on(b)).toBe(!pressed);
-      await expect(toast).toContainText(pressed ? 'Sharing with your partner stays off.' : 'Your partner can see your daily list.');
+      await expect(toast).toContainText(pressed ? 'Sharing with your partner stays off.' : 'Your partner can see your tasks and activities.');
       await expect(b.page.locator('#partner-share-daily-tasks')).toBeChecked({checked: !pressed});
       await expect(b.page.locator('#partner-sees li').filter({hasText: 'All your tasks today'})).toHaveCount(pressed ? 0 : 1);
       await expect(note).toHaveText(''); // the list is true, but the choice made here was not saved
@@ -574,7 +574,7 @@ test('settings refused: the message and the card say the same, and the card says
     await rules(r => { r.rooms.$roomId.settings['.write'] = false; });
     await share(a, false);
     await expect(a.page.locator('#toast')).toContainText('Sync failed');
-    await expect(note).toHaveText('Your choice is not saved online yet. Your full list may be shared again.');
+    await expect(note).toHaveText('Your choice is not saved online yet. Your day may be shared again.');
     await expect(list).toHaveCount(0);
     await rules();
     await a.page.clock.fastForward(31_000);
@@ -618,7 +618,7 @@ test('old and new version side by side: both keep working, the names survive, an
 });
 
 // ── A message about sharing goes as soon as it is not true any more, and never comes back ──
-const OFF_LOST = 'Your partner can see your daily list. Another device turned sharing on.', ON_LOST = 'Sharing with your partner stays off. Another device turned it off.';
+const OFF_LOST = 'Your partner can see your tasks and activities. Another device turned sharing on.', ON_LOST = 'Sharing with your partner stays off. Another device turned it off.';
 const shown = device => device.page.evaluate(() => { const toast = document.getElementById('toast'); return toast.classList.contains('show') ? toast.textContent : ''; });
 const noticeOf = device => device.page.evaluate(key => JSON.parse(localStorage.getItem(key)), `ta3-settings-notice:uid_${HER}`);
 /** A choice pressed on b without a connection that does not hold: OFF against a clearly later ON, or ON against an OFF it did not know. */

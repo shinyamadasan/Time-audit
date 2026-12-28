@@ -142,7 +142,7 @@ test('Alyssa’s changes reach my dashboard live; her Settings › Partner conse
   const share = her.page.locator('#partner-share-daily-tasks');
   await expect(share).toBeChecked();
   await share.uncheck();
-  await expect(partnerCard(me.page)).toContainText('isn’t sharing their full daily list', {timeout: 15000});
+  await expect(partnerCard(me.page)).toContainText('isn’t sharing their tasks and activities', {timeout: 15000});
   await expect(partnerCard(me.page).locator('li')).toHaveCount(0);
   await expect(partnerCard(me.page).locator('button,input,select,textarea,a[href],[tabindex]')).toHaveCount(0);
   await share.check();

@@ -8776,3 +8776,14 @@ then merged: e6e898c, the approved final head (only words since 6b629aa; conflic
 2026-12-27, test only (tests/week-names.spec.js): "an emptied plan field still had its old text on the server" (hosted run 52156711220) was a click that missed. The page was still scrolling smoothly after the field was filled: pressed on Save plan, released beside it, so nothing was saved and no message came. The page of this spec now scrolls at once and each press on Save plan is checked. 7 new cases (69): the forced miss, and six orders in which the old text could have come back.
 
 2026-12-27, TASK-121 release: merged the last test-only commit of the time release (7559387, reviewed in 20a79f7), the week-names test fix (d3723b5) and the review record of this task (e2b9ed9). No app file changed. The way back is made again on top of this head. WIDER_COUNT 2105.
+
+## TASK-124, sharing OFF also stops activities, times and priorities · 2026-12-26 (built by Claude)
+base: e83c715 (privacy release, approved, not live yet). Decision 87 (85 on its own branch). Owner's page: docs/RELEASE_TASK_124_SHARING_OFF.md.
+sender: with anything but a clear ON, `publishSharedAccountability()` sends no day: no activity, time, category, priority or task id. Left: totals of deep and waste, if tomorrow is planned, dates, name, time zone, time of the update.
+reader: `validatePartnerViewProjection()` and the `/shared` listener drop a day without the consent mark, so the old form of an older version is not shown.
+screens: "Not shared" on the partner's page and in both My Day cards; the lists, the switch's name and the notes in Settings; the sign-in sentence; the partner card asks the server again every minute and replaces an old record once.
+old records go at the first start. ON is byte for byte as before (fixtures/partner-record-on-before-task124.json, written by the old code).
+changed tests: those that read the day from a record with OFF now turn sharing ON or expect "not shared": partner-view, wife-shared-accountability, planning-numbers (one browser case, one node check), partner-view-model.test.js (3).
+  New wording: settings-sync (4 texts), household-my-day, partner-plan-after-midnight, partner-plan-empty-day (one each), partner-sharing-text. New: 10 cases in partner-sharing-text, 2 node tests, 3 checks. The known-failures list is unchanged.
+token: 20261226-task124 for the governed files and shared-accountability-model.js; 20261225-morning-privacy is retired.
+count: 905 mandatory, 1,635 wider (1,625 + 10). Rules, functions, extension, entries, plans and timer unchanged. Nothing merged to main or deployed.
