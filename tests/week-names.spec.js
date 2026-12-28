@@ -534,6 +534,7 @@ for (const [width, text] of [[1280, 100], [1280, 200], [390, 100], [390, 200], [
     await planButton(page).scrollIntoViewIfNeeded();
     await settle(page);
     const place = await middle(planButton(page));
+    await page.evaluate(() => { __fb.writes.length = 0; });
     await page.mouse.move(...place);
     await page.mouse.down();
     await page.waitForTimeout(150);
@@ -543,6 +544,7 @@ for (const [width, text] of [[1280, 100], [1280, 200], [390, 100], [390, 200], [
     const { remote } = await stored(page);
     expect(remote[W].plan.p1).toBe('New text');
     expect(remote['2026-W52'].nextweek).toBe('A review text');
+    expect((await weeklyWrites(page)).filter(w => w.path.endsWith('/plan')), 'one press saves once').toHaveLength(1);
     await expect(page.locator('#weekly-review-saved')).toBeVisible();
     await expect(page.locator('#weekly-plan-saved')).toBeVisible();
     await expect(unsaved(page)).toBeHidden();
@@ -601,6 +603,110 @@ test('sliding off "Save plan" is no press: nothing is saved and the page says so
   await savePlan(page);
   await expect(unsaved(page)).toBeHidden();
   await expect(page.locator('#weekly-plan-saved')).toBeVisible();
+});
+
+// ── Review of e1fd89a0 ──
+// M1: two devices that both know a text from a fast clock, and have not heard each other, save with the same time.
+for (const part of ['review', 'plan']) for (const how of ['left alone', 'loaded again', 'typed on']) {
+  test(`${part}: two devices save after the same fast text without hearing each other: the later text stays (the first device is ${how})`, async ({ page, browser }) => {
+    const [first, second] = Object.keys(FIELDS[part]), fast = record(part, 'theirs', NOW[part] + 864e5, first);
+    const text = (record, field = first) => (part === 'plan' ? record.plan : record)[field], time = record => (part === 'plan' ? record.plan : record).savedAt;
+    await openApp(page, NOW[part], { weekly: { [W]: fast } });
+    await box(page, part, first).fill('A old');
+    await save(page, part, first);
+    const context = await browser.newContext({ timezoneId: 'America/Phoenix' }), other = await context.newPage(); // its own storage
+    await openApp(other, NOW[part] + 36e5, { weekly: { [W]: fast } });
+    await box(other, part, first).fill('C newer');
+    await save(other, part, first);
+    const newer = (await stored(other)).remote[W];
+    expect(time(newer), 'the case: the same time').toBe(time((await stored(page)).remote[W]));
+    if (how === 'typed on') await box(page, part, first).fill('A typed on');
+    await arrive(page, newer);
+    if (how === 'loaded again') { await page.reload(); await ready(page); }
+    if (how === 'typed on') { // held, as any text that another device changed (DECISIONS #78)
+      expect(await save(page, part, first)).toContain(HELD);
+      await expect(box(page, part, first)).toHaveValue('A typed on');
+      await readable(page, 'C newer');
+    } else {
+      await reopen(page, part);
+      await expect(box(page, part, first)).toHaveValue('C newer');
+    }
+    await box(page, part, second).fill('More');
+    await save(page, part, second);
+    const last = (await stored(page)).remote[W];
+    expect([text(last), text(last, second)]).toEqual(['C newer', 'More']);
+    await arrive(other, last);
+    await reopen(other, part);
+    await expect(box(other, part, first)).toHaveValue('C newer');
+    await expect(box(other, part, second)).toHaveValue('More');
+    await context.close();
+  });
+}
+
+// S1: only a page that moved makes a release beside the button a press.
+for (const [name, by, slide, saves] of [['the page stands still, 8 px off the edge', 0, 8, 0], ['the page moves and the pointer slides away', -90, 40, 0], ['the page moves and the pointer stays', -90, 0, 1]]) {
+  test(`release beside "Save plan": ${name}`, async ({ page }) => {
+    await openApp(page, DEC(24), { weekly: { [W]: plan('Old text', DEC(20)) } });
+    await box(page, 'plan', 'p1').fill('New text');
+    await planButton(page).evaluate(el => el.scrollIntoView({ block: 'center' }));
+    const b = await planButton(page).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height - 3;
+    await page.evaluate(() => { __fb.writes.length = 0; });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    if (by) await page.evaluate(by => scrollBy({ top: by }), by);
+    if (slide) await page.mouse.move(x, y + slide);
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    expect((await weeklyWrites(page)).filter(w => w.path.endsWith('/plan'))).toHaveLength(saves);
+    if (!saves) await expect(unsaved(page)).toBeVisible();
+  });
+}
+
+// S2: the release goes to another window, or the browser takes the press away. Nothing may wait for it.
+for (const end of ['blur', 'pointercancel', 'pagehide']) test(`a press that ends without a release (${end}): the page is drawn at once, and the labels are right`, async ({ page }) => {
+  await openApp(page, DEC(24));
+  await box(page, 'review', 'nextweek').fill('A review text');
+  await planButton(page).scrollIntoViewIfNeeded();
+  await page.mouse.move(...await middle(planButton(page)));
+  await page.mouse.down();
+  await expect(page.locator('#reflect-history .tb-fold')).toHaveCount(0);
+  await page.evaluate(end => window.dispatchEvent(new Event(end)), end);
+  await expect(page.locator('#reflect-history .tb-fold')).toHaveCount(1);
+  await box(page, 'plan', 'p1').evaluate(el => { el.focus(); });
+  await page.keyboard.type('New text');
+  await planButton(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#weekly-plan-saved')).toBeVisible();
+  await expect(unsaved(page)).toBeHidden();
+  await page.mouse.up();
+  expect((await stored(page)).remote[W].plan.p1).toBe('New text');
+});
+
+// S3: the storage of this device is full, so the save is kept nowhere.
+for (const part of ['review', 'plan']) for (const state of ['nothing saved yet', 'an earlier text']) test(`${part}: a save that cannot be stored says so and is never called saved (${state})`, async ({ page }) => {
+  const field = Object.keys(FIELDS[part])[0], badge = page.locator(`#weekly-${part}-saved`), weekly = state === 'an earlier text' ? { [W]: record(part, 'start', NOW[part] - 36e5) } : {};
+  await openApp(page, NOW[part], { weekly });
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    window.__makeRoom = () => { Storage.prototype.setItem = write; };
+    Storage.prototype.setItem = function (key, value) { if (String(key).startsWith('ta3-weekly-reviews')) throw new DOMException('full', 'QuotaExceededError'); return write.call(this, key, value); };
+  });
+  await box(page, part, field).fill('New text');
+  expect(await save(page, part, field)).toContain("Not saved: this device's storage is full");
+  for (let i = 0; i < 2; i++) {
+    await expect(badge).toBeHidden();
+    if (part === 'plan') await expect(unsaved(page)).toBeVisible();
+    await expect(box(page, part, field)).toHaveValue('New text');
+    expect((await cards(page)).join()).not.toContain('New text');
+    await reopen(page, part);
+  }
+  const { remote, local } = await stored(page);
+  expect([remote || {}, local]).toEqual([weekly, weekly]);
+  await page.evaluate(() => __makeRoom());
+  await save(page, part, field);
+  await expect(badge).toBeVisible();
+  const after = (await stored(page)).remote[W];
+  expect((part === 'plan' ? after.plan : after)[field]).toBe('New text');
 });
 
 for (const part of ['review', 'plan']) test(`${part}: "Saved" is never shown beside text that is not saved`, async ({ page }) => {

@@ -3,9 +3,10 @@
 Status: candidate on `task-130-131-weekly-text`, not live. It is built on the offline opening release and goes live after it and after the planning release. It needs your OK.
 
 ## What changes
-- **Your newest text wins, also when another device has a wrong clock.** Before: a PC whose clock was an hour ahead saved a plan. You changed that plan on your phone. The PC ignored the change and later put its old text back. The same happened with the weekly review.
-- **"Save plan" always hears you.** Before: if you typed in a review box and went straight to "Save plan", the button could slide away under your press. Nothing was saved, and the app did not say so. Now the page stays still until your press is over. If the page is still scrolling, the press counts too. Sliding off the button still cancels it.
-- **"Saved" is only shown when it is true.** While you type, "Saved" goes away. Beside the button you see "Not saved yet" until the plan is saved.
+- **Your new text is no longer pushed out by an old one from a device with a wrong clock.** Before: a PC whose clock was an hour ahead saved a plan. You changed that plan on your phone. The PC ignored the change and later put its old text back. The same happened with the weekly review. When all your clocks are right, the newest text wins, as before.
+- **"Save plan" hears you when the page moves.** Before: if you typed in a review box and went straight to "Save plan", the button could slide away under your press. Nothing was saved, and the app did not say so. Now the page stays still until your press is over. If the page still scrolls and takes the button away, the press counts too. If you slide off the button yourself, nothing is saved.
+- **"Saved" goes away while you type.** Beside the button you see "Not saved yet" until the plan is saved.
+- **A full device says so.** If this device has no room to keep the text, the app says "Not saved" and your text stays in the box. "Saved" means it is kept on this device. Without internet it goes to your other devices later.
 
 The weekly review has no save button. It saves when you leave a box, as before.
 
@@ -17,6 +18,8 @@ The weekly review has no save button. It saves when you leave a box, as before.
 - If a text came from a device whose clock was a day ahead, "Saved ..." can show that later date for your next save too, until the real date catches up.
 - A device that still runs the old version can still save with an earlier time. Reload the app on every device once.
 - If you save without internet and this device has not yet heard about the other text, the text with the later time still wins.
+- After a text from a device whose clock was ahead, and only until the real time has caught up: if two devices save without having heard each other, the text that reaches the server last stays. If one of them had saved several times, its text can win although the other one is newer. The app does not tell you then. Look at the text once when both are online.
+- If your finger or mouse button is let go where the app cannot notice it, the labels can be old until your next click.
 - If you close the app while it says "Not saved yet", that plan text is lost, as before.
 - The Android app gets this only with its own new version.
 

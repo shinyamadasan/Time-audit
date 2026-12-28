@@ -765,10 +765,15 @@ function weeklyPartTime(record, part) {
 }
 
 /** The newest review and the newest plan, each by its own save time: a device that saves one of them may carry an
- *  older copy of the other. Returns `local` itself when `remote` has nothing newer. */
+ *  older copy of the other. With the same time and another text the server's copy (`remote`) wins on every device, so all
+ *  end with one text: after a text from a fast clock two devices can save with the same time (TASK-130). Returns `local`
+ *  itself when `remote` has nothing to take. */
 function mergeWeeklyRecord(local, remote) {
   if (!local || !remote) return local || remote;
-  const [newReview, newPlan] = ['review', 'plan'].map(part => weeklyPartTime(remote, part) > weeklyPartTime(local, part));
+  const [newReview, newPlan] = ['review', 'plan'].map(part => {
+    const here = weeklyPartTime(local, part), there = weeklyPartTime(remote, part), text = record => weeklyText(part === 'plan' ? record.plan : record, part);
+    return there > here || (there === here && there > 1 && text(remote) !== text(local)); // 0 and 1 are no times
+  });
   if (!newReview && !newPlan) return local;
   const merged = { ...(newReview ? remote : local), _savedAt: Math.max(local._savedAt || 0, remote._savedAt || 0) };
   delete merged.plan;
