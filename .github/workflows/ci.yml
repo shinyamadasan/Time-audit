@@ -379,9 +379,10 @@ env:
   # TASK-129 review round 1 (27a2656): plan-authority.js, planning-numbers.js, root and www/; token unchanged (never shipped). Was web 01b3edf8..., bundle 6bf0305e... at d60d35a. Rules unchanged.
   # TASK-129 after its approval (f9aaf2b): plan-authority.js, root and www/; token unchanged (never shipped). Was web 6f1568b9..., bundle a3e7ded1... at 27a2656. Rules unchanged.
   # Planning release, TASK-111, 114 and 129 on sharing OFF (7f31cd3c): recomputed on the merged tree (D:/t/pins.mjs), token 20261228-planning. Was web 5ab7e65a..., bundle 17677668... at 99c24578. Rules unchanged.
-  # Planning release with only the off switch changed (false in sw.js and www/sw.js): web ad6a128a566d605e1019a6bd4e45ab619b577154ca1890859f5c7c1fa3e15305, bundle 0cc62f6a7c044b467245b0d41e7078b9f47ca1ccb10ec3d0bf7cbcb713ca715a. Use these, not the ones above.
-  RELEASE_WEB_TREE: 9f33b48d95f29299fcab8ecfb2d92e6d5a0dcc25a48436a39efed128d5e171b3
-  RELEASE_BUNDLE_TREE: 25754a4c880bfdf19e7bef322bec8c0a21c7c2d8d091962750408b875300e4ec
+  # Planning release with the fix for a write without an answer (0e6b8878): storage.js as in 68c02915, token 20261228-planning-resend, root and www/ (D:/t/pins.mjs). Was web 9f33b48d..., bundle 25754a4c... at 7f31cd3c. Rules unchanged.
+  # Planning release with only the off switch changed (false in sw.js and www/sw.js): web e530a75344a7fe30a64a297806b6db5430f792be8aee3688b49f404e473acd85, bundle 189690342cbf0e485de07e130bf0f48d82c67a4c6f9f75b08895ffd8e867e153. Use these, not the ones above.
+  RELEASE_WEB_TREE: 56a56717946ef2f30fadc29cfec7904cbf144c3b14a84145c71908a1255cfc49
+  RELEASE_BUNDLE_TREE: 9a79860d90d496e201b284210d56582060763b020956f933d6a98d358c7c6f82
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
