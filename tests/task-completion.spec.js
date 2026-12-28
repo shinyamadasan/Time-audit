@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
 import { completionWireValue } from '../task-completion-model.js';
 import { createCompletionHandler, hash } from '../functions/src/completion-api.js';
+import { finishAnswers, giveAnswer } from './closing-answers.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const APP_ROOT = path.resolve(ROOT, '..');
@@ -193,8 +194,13 @@ async function raw(page, store = 'operational') {
   return page.evaluate(id => PlanAuthority.rawItems(PlanAuthority.targetById(id)), sourceId(store));
 }
 
+let endHold = null;
+// An answer still held by a test that failed must not keep the closing waiting.
+test.afterEach(async ({ context }) => { endHold?.(); endHold = null; await finishAnswers(context); });
+
 async function backend(page) {
   let persisted = null, mode = 'normal', held = null;
+  endHold = () => { mode = 'normal'; held?.(); };
   const domain = {
     read: async uid => {
       const value = await page.evaluate(uid => __fbTest.get('rooms/uid_' + uid), uid);
@@ -209,7 +215,7 @@ async function backend(page) {
     },
   };
   const handler = createCompletionHandler({ verifyIdToken: async uid => ({ uid }), domain, now: () => at(SUN, '11:00') });
-  await page.route('https://asia-southeast1-offline-task018.cloudfunctions.net/chronasenseCompletionApi', async route => {
+  await page.route('https://asia-southeast1-offline-task018.cloudfunctions.net/chronasenseCompletionApi', route => giveAnswer(page.context(), async () => {
     const input = route.request().postDataJSON();
     if (mode === 'before' && input.kind === 'mutate') { await route.abort('failed'); return; }
     const response = await handler({ method: 'POST', authorization: route.request().headers().authorization, rawBody: Buffer.from(route.request().postData() || '') });
@@ -223,7 +229,7 @@ async function backend(page) {
     if (mode === 'hold' && input.kind === 'mutate') await new Promise(resolve => { held = resolve; });
     if (mode === 'after' && input.kind === 'mutate') { await route.abort('failed'); return; }
     await route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) });
-  });
+  }, () => route.abort('failed')));
   return { mode: value => { mode = value; }, holding: () => !!held, release: () => { const release = held; held = null; release?.(); }, persisted: () => persisted, domain,
     async reload() {
       const tree = { rooms: { [ROOM]: persisted } };

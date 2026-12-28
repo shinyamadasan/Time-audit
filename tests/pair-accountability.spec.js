@@ -13,6 +13,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { closeWhenAnswered, giveAnswer } from './closing-answers.js';
 
 // Served over a throwaway local static server (same pattern as
 // tests/wife-shared-accountability.spec.js), not `file://`: the reload test below relies on
@@ -123,11 +124,11 @@ function makeSharedDb() {
   };
   async function attach(page) {
     await page.exposeFunction('__dbOnce', async (p) => { const v = getAt(p); return v === undefined ? null : v; });
-    await page.exposeFunction('__dbSet', async (p, v, by) => {
+    await page.exposeFunction('__dbSet', (p, v, by) => giveAnswer(page.context(), async () => {
       setAt(p, v);
       writes.push({ path: p, value: v === undefined ? null : JSON.parse(JSON.stringify(v)), by: by || null });
       await deliver(p);
-    });
+    }));
     pages.push(page);
     await page.evaluate(PROXY_DB);
     await page.evaluate(() => window.__installProxyDb());
@@ -238,7 +239,7 @@ test.describe('pairing handshake (Shared Access Hardening V1)', () => {
     expect(await alice.evaluate(() => document.getElementById('partner-no-pair').style.display)).toBe('block');
     expect(await bob.evaluate(() => document.getElementById('partner-connected').style.display)).toBe('none');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('F2 — explicit Accept converges the reciprocal link, each side writing only its own partnerUid', async ({ browser }) => {
@@ -279,7 +280,7 @@ test.describe('pairing handshake (Shared Access Hardening V1)', () => {
     expect(shared.get('uid_bob/partnerUid')).toBeUndefined();
     expect(await bob.evaluate(() => document.getElementById('partner-connected').style.display)).toBe('none');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('F2 — pending claim survives a creator reload and still needs an explicit Accept', async ({ browser }) => {
@@ -321,6 +322,6 @@ test.describe('pairing handshake (Shared Access Hardening V1)', () => {
     expect(shared.get('uid_alice/partnerUid')).toBe('bob');
     expect(shared.get('uid_bob/partnerUid')).toBe('alice');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 });

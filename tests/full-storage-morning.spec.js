@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { holdEvaluates } from './accounting-retained-action.js';
 import { createCompletionHandler, hash } from '../functions/src/completion-api.js';
+import { closeWhenAnswered, giveAnswer } from './closing-answers.js';
 import { T0, advance, checkNow, fillTo, serverSince, settle, shortEntries, startHarness, waiting } from './full-storage-support.js';
 
 let lab;
@@ -34,12 +35,12 @@ async function device(browser, uid, { width = 390, height = 844, text = 100 } = 
     readResolution: (_, key) => world.read(`${room}/taskCompletionResolutions/${key}`),
     cas: async (_, etag, next) => { if ((await domain.read()).etag !== etag) return 'changed'; await world.seed(`${room}/taskCompletionResolutions`, next.taskCompletionResolutions); return 'written'; }
   };
-  await context.route('**/chronasenseCompletionApi', async route => {
+  await context.route('**/chronasenseCompletionApi', route => giveAnswer(context, async () => {
     if (who.offline) return route.abort('failed');
     const now = await page.evaluate(() => Date.now()), handler = createCompletionHandler({ verifyIdToken: async () => ({ uid }), domain, now: () => now });
     const response = await handler({ method: 'POST', authorization: route.request().headers().authorization, rawBody: Buffer.from(route.request().postData() || '') });
     await route.fulfill({ status: response.status, contentType: 'application/json', body: JSON.stringify(response.body) });
-  });
+  }, () => route.abort('failed')));
   await lab.open(page, who); await settle(page);
   await expect(card(page).getByRole('heading', { name: 'Not ticked on Tuesday' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => PlanAuthority.rawStaleUnfinished().items.every(entry => TaskCompletions.view(entry)?.fresh))).toBe(true);
@@ -120,7 +121,7 @@ for (const how of ['full', 'offline']) for (const [width, height, text] of [[320
     await expect.poll(async () => Object.values((await d.world.read(`${d.room}/calendarPlans/cal1:${TODAY}`))?.items || {}).map(item => item.task)).toEqual([TASKS[0].task]);
     if (how === 'full') expect(await ticked(d)).toEqual(['y2 completed']);
     expect(d.errors).toEqual([]);
-    await d.context.close();
+    await closeWhenAnswered(d.context);
   });
 }
 
@@ -141,7 +142,7 @@ test('full: Undo of a tick works beside a waiting Stop, also after a reload the 
   await page.evaluate(() => localStorage.removeItem('zz-filler')); await checkNow(page); await settle(page);
   expect(await serverSince(d.world, d.uid)).toEqual([['Morning work', 0, 20], ['Second', 25, 35]]);
   expect(await todays(page)).toEqual([TASKS[0].task]); expect(d.errors).toEqual([]);
-  await d.context.close();
+  await closeWhenAnswered(d.context);
 });
 
 test('with no room at all a tick and "Add to today" are refused in words, nothing looks done, and both work when there is room', async ({ browser }) => {
@@ -161,5 +162,5 @@ test('with no room at all a tick and "Add to today" are refused in words, nothin
   await tick(page, 'Call the bank').tap(); await expect(notice(page)).toContainText('Completion saved');
   await add(page).tap(); await expect.poll(() => todays(page)).toEqual([TASKS[0].task]);
   expect(await ticked(d)).toEqual(['y2 completed']); expect(d.errors).toEqual([]);
-  await d.context.close();
+  await closeWhenAnswered(d.context);
 });
