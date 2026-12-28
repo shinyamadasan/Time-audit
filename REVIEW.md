@@ -5810,3 +5810,40 @@ A real phone, Android, Safari, Firefox, a screen reader, real accounts, the real
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131-review/
 Gate after the fixes: `approved`, held for the owner (saved text and sync). Nothing was merged or deployed.
+
+## TASK-130 and TASK-131, weekly text and "Save plan", round 2 — APPROVED, no must-fix (2026-12-28, head 213f21ac, round 1 e1fd89a0)
+
+Recheck by Claude, who did not build this. Emulated browser, local database emulator, made-up data only.
+
+### Round 1 findings
+- **M1 solved** for review and plan. My repro now ends with "C newer" on A, on C and on the server, also after a reload. Text typed on A but not saved is held with the message.
+- **S1 solved.** Sliding 8 px, 5 px outside, saves nothing. A page that moved away still counts as a press, once.
+- **S2 solved** (simulated). After the window's blur the saved plan, its label and the saved weeks are right without another click.
+- **S3 solved.** With full storage: "Not saved: this device's storage is full ...", no "Saved" after a redraw, the text stays in the box, and it saves when there is room. A box held for another device's text stays held through this. When only another part of the storage fails, the weekly text is saved and rightly called saved.
+- **S4 solved.** The fault that saves twice now fails 6 of 7 chosen cases.
+
+### The new rule: same time, different text, the server's copy wins
+- **Right clocks: never worse than the base in what I ran.** Real Firebase SDK and emulator, two offline devices, A writes at 10:00 and C at 11:00, both orders of coming back, review and plan: base and new give the same texts on both devices and on the server, before and after the next save. The base already has the same weakness: when A's older text arrives last, it ends everywhere after A's next save. 200,000 random merges: no difference without an equal time. An equal real time needs two saves in the same millisecond.
+- **After a fast text it can be worse than the base in one step.** When the older text of A arrives last, C's newer text goes from C at once, without a message. On the base C still shows it, until A's next save removes it there too. DECISIONS #78 (limit 3) and the owner page name this. Acceptable.
+- Live version 6ae42cb as the other device, plan: with right clocks the same results as the base. After a fast text the new device can keep its older text over the live version's newer one. This is the named limit for old versions.
+
+### The limit "several saves count more than a later one"
+Acceptable as a named limit. It needs a fast text for that week, two devices that did not hear each other, and lasts only until the real time has caught up. The base fails in the more common case, where the fast text itself pushes out the newer one. The owner page says it plainly, with what to do.
+
+### Should-fix, not blocking
+**R1. The owner page should say that leaving a review box is a save, also when nothing was typed.** Repro: after a fast text A saves once and then only steps through the three review boxes. Its time is +4 ms, C's later single save +1 ms, and A's older text stays. So "saved several times" happens more easily than it reads. One added sentence is enough. Not saving an untouched box would make the limit smaller, but that is a separate change.
+
+### Notes
+- Faults: 20 of 21 go red. Removing only the "button moved" check stays green, because the "still on its old place" check catches the same cases. It matters only if something covers the button under the press.
+- My first run of week-names gave 118 of 119. The one failure was "browser has been closed" after 6 ms, before the page opened. That case then passed 5 of 5.
+- An impossible date still shows "Invalid Date", as in round 1.
+
+### Scope
+Only the weekly form, `mergeWeeklyRecord`, tests, pins and records changed. www/ is identical (parity check). The token 20261228-weekly-saved is on no other pushed branch and the earlier one is retired. Web and bundle pins recomputed: both match. Known-failures list, rules, functions, scripts and sw.js unchanged. week-names 103 -> 119 = +16, as 2139 -> 2155; the full list is 3,092 = 3,076 + 16. Hosted run 52233837905 is on this head, 16 of 16.
+Unit tests of the week names, rules, runtime and settings sync: 87 of 87. Project lint: 0 errors.
+
+### Not verified
+A real phone, Android, Safari, Firefox, a screen reader, real accounts, the real server, a real lost mouse release, a really full disk. The SDK check used the real storage.js functions with the page's listener and save copied into a script, not the whole page. Versions older than 6ae42cb, the way back, npm test and the full browser suite were not run here.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131-review/round2/
+Gate: `approved`, held for the owner (saved text and sync). Nothing was merged or deployed.
