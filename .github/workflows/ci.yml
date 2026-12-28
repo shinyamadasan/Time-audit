@@ -69,6 +69,8 @@ env:
     tests/accounting-timeout-diagnostics.spec.js
     tests/accounting-first-start-upgrade.spec.js
     tests/legacy-second-device-sync.spec.js
+    tests/legacy-phone-stuck-read.spec.js
+    tests/stop-while-old-entries-wait.spec.js
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
     tests/c1-scheduled-autolog-coverage.spec.js
@@ -87,7 +89,10 @@ env:
   # TASK-120 round 4: 905 -> 907 (accounting-staged-effects: the refresh that gets in first, for both accounts; playwright --list).
   # TASK-127: 907 -> 911 (accounting-long-timer: the four cases with a waiting ping, now taken at once; the old four use a change that still blocks; playwright --list).
   # TASK-128: 911 -> 912 (accounting-stale-command: "Log this time" in a tab that has just heard of the entry; playwright --list).
-  MANDATORY_COUNT: 912
+  # TASK-133: 912 -> 922 (10 cases in the new tests/legacy-phone-stuck-read.spec.js; WIDER_COUNT unchanged; playwright --list).
+  # TASK-135: 922 -> 943 (21 cases in the new tests/stop-while-old-entries-wait.spec.js; WIDER_COUNT unchanged; playwright --list).
+  # TASK-135 round 2: 943 -> 965 (22 more cases in tests/stop-while-old-entries-wait.spec.js; WIDER_COUNT unchanged; playwright --list).
+  MANDATORY_COUNT: 965
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -355,6 +360,9 @@ env:
   # Way back with sharing OFF (c342e369): the above with TASK-124, token 20261227-sharing-way-back, root and www/ (D:/t/pins.mjs). Was web 1add63f6..., bundle e44af9ec... at 475997f. Rules unchanged.
   # The same after the review of the release (91b745a9): storage.js and index.html, token 20261228-heard-way-back, root and www/ (D:/t/pins.mjs). Was web f55e3a09..., bundle bb5af738... at c342e369. Rules unchanged.
   # The same with the fix for a write without an answer (9e0c8788): storage.js and index.html, token 20261228-resend-way-back, root and www/ (D:/t/pins.mjs). Was web d15a2fd4..., bundle b6f0a6d6... at 91b745a9. Rules unchanged.
+  # TASK-133 (9e4f7c0): index.html, storage.js, accounting-command.js, root and www/, token 20261228-stuck-refresh. Was web 6c47033a..., bundle b2f4d083... Rules unchanged.
+  # TASK-135 (bc98530): index.html, root and www/, token 20261228-stop-waits. Was web d7ab31cd..., bundle cf008b2b... Rules unchanged.
+  # TASK-135 round 2 (e60803c2): index.html, root and www/, token 20261228-stop-checkin. Was web 20b7a264..., bundle 72543429... Rules unchanged.
   RELEASE_WEB_TREE: ac093e7b64c75678b835c19dff71e9cf9c0531a21a8e17471ae7c1ea64310fe2
   RELEASE_BUNDLE_TREE: a7f779183e7ec8ed03dfe62cf5876bed73d35bfed58bc12f0297bcf1cac02bda
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8

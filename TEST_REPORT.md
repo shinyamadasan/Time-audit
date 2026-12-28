@@ -7402,3 +7402,65 @@ npm test 117 of 117 commands (3275 pass, 1 skipped as before), lint 0 errors, ww
 browser: 175 of 175 (sharing, partner, planning numbers, settings, way back; the 9 forced cases are in it), household-my-day and pairing 25 of 25. The 7 way-back cases were red first, because the spec still named the old tokens; with the new ones 7 of 7.
 going back and untested: as in the release.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-with-resend-fix/
+
+## TASK-133 - 2026-12-27/28 (tested by Claude, the builder)
+app code last changed in 9e4f7c00. Emulator and made-up data only. Logs: D:/ChronaSenseQualificationEvidence/20261228-task133/round2/.
+failing first, on the reviewed trial 5b6e8f91: S1 and S2 (unit and browser) and "Sync now" beside an automatic refresh, red; the control with a real waiting change was right already. Now all green.
+the original case: with the order forced, "uncertain" is red on 75593875 and on live 6ae42cb2; now all four cases 24 of 24 (6 rounds). M1 and "Sync now": 24 of 24 (8 rounds).
+random histories at the coordinator: 2,000 as in the review (16,166 stuck refreshes): the same result as the base with ordinary confirmed reads, 0 lost, doubled or invented. 2,500 more with unclear server states and a full device: 0 problems, no refresh left; the trial left one in 660 of them.
+random histories in the browser: 20 of 24 pass, 12 of them with old entries planted. The other four (13311, 23301, 23303, 23307) end the same on 75593875 with ordinary confirmed reads, and 13311 also with nothing planted. They are older: a session ended by another device, with no press accepted here after that, is offered only as far as is known (DECISIONS #85, limit 6); and 23303 offers time after the person had left. In 23307 old entries refused the person's Stop with a message.
+the reviewer's probes: 12 of 12, among them phones stuck on 6ae42cb2, e83c7159 and 75593875, freed at the first opening, and there and back with the way-back build. A refresh that holds time of this device, or depends on a change, still waits (unit).
+planted faults in the new condition: 10 of 12 noticed; the other two change nothing for a refresh.
+npm test: 3,278 passed, 0 failed, 1 skipped. Lint 0 errors, 210 warnings (one more: a function defined in index.html). www/ identical. Accounting browser suites: 514 of 515; the red one is the early look described in CHANGELOG, then 30 of 30.
+not verified: a real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand.
+
+## TASK-135 - 2026-12-28 - a Stop while old entries wait keeps its time
+Base f6333bdf. Emulator and made-up data only. Evidence: 20261228-task135 in the qualification evidence folder.
+
+**Step 1, the same histories on six versions** (live 6ae42cb2, privacy e83c7159, time 75593875, offline 80434079, sharing off 99c24578, f6333bdf). All six give the same, wrong result:
+
+| Case (old entries wait since 8) | Result on all six | Right |
+|---|---|---|
+| A online, one device: Stop at 10, decision, Stop at 20 | Stop refused; Work 0-20 | Work 0-10 |
+| B as A, app opened again after the press | the press is gone; Work 0-20 | Work 0-10 |
+| C offline, another device ends it at 24, begins PC work at 26 | Work 0-24, PC 26-32; 24-26 not offered | 24-26 offered |
+| D Start with nothing running | refused, not kept | kept with its time |
+
+**Red on f6333bdf, green now.** 13 of the first 15 cases were red (12 at the refused press, 1 at the end of Away); the end of a break and "unproven screen" were right before. The 2 cases that stop another device's session were red on a copy of the base. 21 of 21 green now, with the way-back build and the live version, there and forward.
+
+**Random histories with old entries.** One device online: 22 of 22 exact; on the base 7 of 8 differ. Two devices (the reviewer's script of TASK-133, old entries on): 8 of 8 (23301, 23303, 23307, 41001-41005).
+
+**Planted faults.** 3 of 3 noticed: the check of the confirmed session, the check-in wait, the chain.
+
+**Existing tests that changed, with the reason.**
+- `tests/legacy-phone-stuck-read.spec.js`, "in that state nothing pressed on the phone changes the server": it expected a Start to be refused. That is what this task changes. Now: before the decision the server is unchanged and only the Start waits; after it the Start is on the server with the moment of the press, and no entry changed.
+- `accounting-idle-read.test.js`: builds one function of index.html from named pieces; the new piece was added. No expectation changed.
+- `personal-day-boundary-web-runtime.test.js`: the release token.
+- New case "the server has the old entries after all": failed once by timing. The app settled them by itself 0.26 s after the server had them, before the test's click. The test now uses the action of the button.
+
+UI quick checks: pass (one text in an existing line).
+
+**Whole suites on the final app files.** npm test: all pass (1 skipped, as before); lint 0 errors. Browser: 861 of 863 in the three accounting, full-storage and overtaken parts; the 2 red ones are the first and the last test named above, both green after the change. The other specs that involve old entries: 241 of 241.
+
+**Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
+
+## TASK-135 round 2 - 2026-12-28 - the PC checks in while the phone's Stop waits
+Base 631be240, after review 12ae4dbc. Emulator and made-up data only. Evidence: 20261228-task135-r2 in the qualification evidence folder (`six-builds/README.md` tells how to repeat the table).
+
+**Is the hang older?** Yes. Without old entries it happens when Stop or "Take over" is pressed while the news of a check-in is still being read: forced for Stop on live 6ae42cb2, privacy e83c7159, time 75593875, offline 80434079, sharing off 68c02915 and 631be240. On a line that is up but gives no answer it hangs by chance, also with the check-in after the press: live 3 of 5 tries, 631be240 3 of 5, the fix 0 of 5. Pressed offline: right (5 of 5 on each of these three; one try on the other four).
+
+**Red on 631be240, green now.** 11 of the first 13 new cases were red: 4 because the kept Stop left the screen after the check-in, 7 because the press was never applied here. The other 2 guard the opposite direction and were green before: the PC's new session, and a take over by the PC, go on. 43 of 43 green now.
+- Press at 10, 12 and 50; one and two check-ins; reload; "Check now"; old entries that settle from what another device saved; a new PC session in the moment the Stop is accepted.
+- The decision made in the way-back build and in live, then this version: right.
+- A phone that already hangs since live, or since the time release with a later session behind it, is free when this version opens. The PC's time is there once, and so is the later session.
+- Other presses in that window: switch, Away, break, Focus and quick save are never kept. Reset ends nothing on the PC; "Keep server version" frees it, as before. These were not red.
+
+**Random histories with check-ins of the PC in the waiting time.** Base: 0 of 6 exact, all six stuck, time lost. Fix: 20 of 20 exact (8 of them on the final app files).
+
+**Planted faults.** 5 of 5 noticed: the rule for a Stop, for "Take over", the kept Stop on the screen, the kept Start on the screen, a newer session there. The fourth was missed at first; the case Stop, Start, check-in now also asks what the screen names.
+
+**Whole suites.** npm test all pass, lint 0 errors. Browser: accounting, legacy and My Day 947 of 954. 6 of the 7 red ones are the 6 known failures. The seventh was a fault of this round (the new first line read the accounting record once more per refresh, TASK-115); cured, and that spec, the screens and the phone spec are 42 of 42. Overtaken and full-storage 335 of 335, run before that last change; the hosted run repeats them on the final head.
+
+UI quick checks: pass (one text in an existing line, seen at 390 px).
+
+**Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
