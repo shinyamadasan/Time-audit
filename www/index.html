@@ -4813,8 +4813,6 @@ const WAITING_CHECKS = new Set(['ping', 'recovery']);
 /** TASK-135: old entries of an earlier version that wait for the person's decision. They are never sent and change no session, whatever is
  *  decided, so a Start, a Stop or an end may be kept behind them. It counts after the decision, with its own time. */
 const accountingOldEntries = operation => operation.input.name === 'legacy-accounting-caches' && !operation.dependsOn;
-/** Old entries wait at the front: nothing is sent until the person decides. */
-const accountingChoiceWaits = () => { try { return !!_accountingCoordinator?.waitingSnapshot(roomCode)?.queue.some(accountingOldEntries); } catch { return false; } };
 /** May a press be kept behind what waits here, as far as old entries go? Only when the session on the screen is the confirmed one: old local
  *  time that is still on the screen has no proven start. */
 function accountingOldEntriesPass(operations, state) {
@@ -4939,11 +4937,11 @@ function ordinaryProvisionalState() {
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id));
   const operations = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
     .filter((item, index, all) => item.input.ordinary && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
-  const before = accountingWaitingBefore(state);
+  const before = accountingWaitingBefore(state), choice = state.queue.some(accountingOldEntries); // old entries: nothing is sent until the person decides
   if (!operations.length) {
     if (!before?.ended || before.conflict) return null;
     const { frame, last, ended } = before;
-    return { operationId: before.operationId, frame, observedAt: last.at, conflict: false, ended,
+    return { operationId: before.operationId, frame, observedAt: last.at, conflict: false, ended, choice,
       command: { kind: 'end', task: ended, endpoint: last.at }, pendingEntries: before.entries };
   }
   const ordered = [], remaining = [...operations];
@@ -4993,7 +4991,7 @@ function ordinaryProvisionalState() {
     ...lineage.filter(item => item.input.ordinary?.kind === 'resume').map(item => item.at)) : last.at;
   return { operationId: last.id, startId: start?.id, frame, observedAt, conflict: !!conflict || undecided || frame.running && !start,
     command: { kind: last.input.ordinary.kind, task: last.input.before.currentTask || last.input.after.currentTask,
-      endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before,
+      endpoint: last.input.ordinary.endpoint ?? last.at }, behind: !!before, choice,
     pendingEntries: [...before?.entries || [], ...ordered.flatMap(item => item.input.records.filter(record => record.store === 'entries'
       && record.after && !record.after.deleted).map(record => cloneUndoValue(record.after)))] };
 }
@@ -5016,7 +5014,7 @@ function shownTimer() {
   const confirmed = { awayActive, breakActive, focus: inFocus };
   // A Start or Stop alone says nothing about Away, a break or Focus; an end in front of it does.
   const frame = view ? { ...view.frame, ...(view.ended || view.behind ? {} : confirmed) } : { running, currentTask, currentTaskPlanItemId, ...confirmed };
-  const now = _shownTimer = { waits: !!view, ended: view?.ended || null, stopHeld,
+  const now = _shownTimer = { waits: !!view, choice: !!view?.choice, ended: view?.ended || null, stopHeld,
     endHeld: stopHeld ? 'Your Stop' : !held || held.input.ordinary ? null : awayActive ? 'The end of Away' : breakActive ? 'The end of your break' : inFocus ? 'The end of Focus' : 'Your change',
     away: !!frame.awayActive, pause: !!frame.breakActive, focus: !!frame.focus, running: !!frame.running, task: frame.currentTask || null, planItemId: frame.currentTaskPlanItemId || null,
     pending: view ? view.pendingEntries : [], from };
@@ -5156,7 +5154,7 @@ function renderOrdinaryProvisional() {
   const question = _ordinaryProvisionalRecovery, overlay = document.getElementById('recovery-overlay');
   if (question && view.conflict && overlay.style.display === 'flex') { question.waits = true; overlay.style.display = 'none'; }
   else if (question?.waits && !view.conflict) { question.waits = false; overlay.style.display = 'flex'; }
-  const choice = accountingChoiceWaits();
+  const choice = view.choice; // TASK-135: only the person can end this wait
   const words = choice ? `${active ? 'Running, saved' : 'Saved'} on this device — waiting for your choice about older time` : _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
     : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
@@ -10171,7 +10169,7 @@ function focusTodayAction() {
 
 /** Under a session whose Start is kept on this device and not sent yet. */
 function waitingStartWords() {
-  return accountingChoiceWaits() ? 'Running · saved here, waiting for your choice' // online or not: only the person can end this wait
+  return shownTimer().choice ? 'Running · saved here, waiting for your choice' // online or not: only the person can end this wait
     : _ordinaryWaitsForRoom ? 'Running · saved here, waiting for room'
     : shownTimer().ended ? 'Running · saved here, waiting to sync' : 'Started offline — waiting to sync';
 }
