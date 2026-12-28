@@ -9,6 +9,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import path from 'node:path';
 
 import {startHouseholdEnv, PEOPLE} from './household-env.mjs';
+import {openMyDayTools} from './my-day-tools.mjs';
 import {token} from '../rtdb-emulator-support.js';
 import {buildPartnerPlanUpdate} from '../partner-plan-update-model.js';
 import {buildSharedPayload} from '../shared-accountability-model.js';
@@ -713,6 +714,83 @@ for (const [what, sharing] of [['OFF', false], ['never chosen', undefined]]) {
     } finally { await her.context.close(); }
   });
 }
+
+// The planning release (TASK-111, 114, 129) on this one: every way in which it stores a task again also calls the sender of the day.
+const LATE = 'Older task 1'; // of yesterday, not done
+const places = page => page.evaluate(name => { PlanAuthority.invalidate(); return [PlanAuthority.current(), PlanAuthority.upcoming()].map(day => PlanAuthority.items(day).filter(task => task.task === name).length); }, LATE);
+/** Yesterday's missed task goes to tomorrow in "Move & edit", then back to today; then it gets another name, and a new deadline is saved. */
+async function moveAbout(page, editName) {
+  const rowOf = page.locator('#unfinished-recovery-section');
+  await page.evaluate(() => showView('today')); await openMyDayTools(page);
+  await rowOf.getByRole('button', {name: /^Unfinished/}).first().click();
+  await rowOf.locator('[data-pc-stale]', {hasText: LATE}).first().getByRole('button', {name: /^More actions:/}).click();
+  await page.getByRole('menuitem', {name: 'Move & edit', exact: true}).click();
+  const form = page.locator('#pc-task-form');
+  await expect(form.locator('[name="title"]')).toHaveValue(LATE);
+  await form.locator('[name="date"]').fill(TOMORROW); await form.locator('button[type="submit"]').click();
+  await expect.poll(() => places(page)).toEqual([0, 1]);
+  const change = (from, to, patch) => page.evaluate(([name, from, to, patch]) => { // what the same form does when its date is changed again
+    const day = PlanAuthority[from](), task = PlanAuthority.items(day).find(item => item.task.startsWith(name));
+    PlanAuthority.updateItem({sourceTarget: day, itemId: task.id, destination: PlanAuthority[to](), changes: patch, stamp: stampPlanItemMutation}); persist(); refreshAuthoritativePlanSurfaces(); publishSharedAccountability(); }, [LATE, from, to, patch]);
+  await change('upcoming', 'upcoming', {kind: 'priority'}); await page.waitForTimeout(500); // now it is one of the three of tomorrow, which versions before TASK-124 sent also with OFF
+  await change('upcoming', 'current', {kind: 'task'});
+  await expect.poll(() => places(page)).toEqual([1, 0]);
+  await change('current', 'current', {task: editName});
+  await page.evaluate(() => { PlanByDeadlineSync.serverTimeNow = () => Date.now(); showView('settings'); });
+  await page.locator('#plan-by-deadline-time').fill('11:00');
+  await page.locator('#plan-by-deadline-settings').getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(page.locator('#plan-by-deadline-settings')).toContainText('Saved.');
+}
+/** Reads what the partner can read, all the time. `days`: how often something of the day was in it. */
+function watch() { const seen = {reads: 0, days: 0}; let on = true;
+  const done = (async () => { while (on) { const {shared} = await received(); seen.reads++; if (shared && (holdsDay(shared) || JSON.stringify(shared).includes(LATE))) seen.days++; } })().catch(error => { seen.error = error; });
+  return async () => { on = false; await done; if (seen.error) throw seen.error; return seen; }; }
+
+for (const [what, sharing] of [['OFF', false], ['never chosen', undefined], ['ON', true]]) {
+  test(`sharing ${what}: a missed task moved twice, renamed, and a new deadline: ${sharing ? 'the partner sees the task once, in the day chosen last' : 'nothing of it leaves this device'}`, async ({browser}) => {
+    await setup({sharing: sharing ?? null});
+    const her = await open(browser, 'alyssa', {sharing}), {page} = her;
+    try {
+      if (!sharing) await hasNoDay('at the start');
+      const stop = sharing ? null : watch(); // the writes of the start are over
+      await moveAbout(page, `${LATE} with a new name`);
+      await page.evaluate(() => publishPublicStats());
+      if (sharing) {
+        const {shared} = await until(view => fullList(view) && view.today.dailyTasks.some(task => task.title === `${LATE} with a new name`));
+        expect(shared.partnerView.today.dailyTasks.filter(task => task.title.startsWith(LATE))).toHaveLength(1);
+        expect(shared.partnerView.planning.through).toBe(YESTERDAY); expect(JSON.stringify(shared.partnerView.tomorrow)).not.toContain(LATE);
+        return;
+      }
+      await page.waitForTimeout(2500);
+      const seen = await stop(); expect(seen.days, `of ${seen.reads} reads`).toBe(0); expect(seen.reads).toBeGreaterThan(20);
+      const record = await received(); expectNoDay(record, 'after the moves'); expect(JSON.stringify(record)).not.toContain('Older task');
+      expect(record.shared.partnerView).toEqual({soFar: {deepMin: 75, wasteMin: 0}});
+    } finally { await her.context.close(); }
+  });
+}
+
+test('sharing turned OFF on another device while this one, still ON, has no connection: a missed task moved here is not sent when it is back', async ({browser}) => {
+  await setup({sharing: true});
+  const her = await open(browser, 'alyssa', {sharing: true, before: countWrites}), {page} = her;
+  try {
+    await page.evaluate(() => publishPublicStats()); await until(fullList);
+    await offline(page); await page.waitForFunction(() => !_planningSync.heard.has('live'));
+    const at = NOW + HOUR, choice = `rooms/uid_${HER}/settings`; // the other device: OFF is on the server, and the record holds no day
+    await env.rtdb.seed(choice, {...(await env.rtdb.read(choice)), partnerShareDailyTasks: false, _partnerShareChoice: {at, on: false}, _savedAt: at, _savedId: 'other'});
+    const {schemaVersion, publisher, today, tomorrow} = (await received()).shared;
+    await env.rtdb.seed(`uid_${HER}/shared`, {schemaVersion, publisher, today: {dateKey: today.dateKey}, tomorrow: {dateKey: tomorrow.dateKey, prepStatus: tomorrow.prepStatus}});
+    const stop = watch(), writes = await page.evaluate(() => window.__writes);
+    await moveAbout(page, `${LATE} with a new name`);
+    expect(await page.evaluate(() => [settings.partnerShareDailyTasks, window.__writes])).toEqual([true, writes]); // still the old ON, and nothing waits to be sent
+    await offline(page, false);
+    await expect.poll(() => page.evaluate(() => settings.partnerShareDailyTasks), {timeout: 30000}).toBe(false);
+    await page.waitForTimeout(2500);
+    const seen = await stop(); expect(seen.days, `of ${seen.reads} reads`).toBe(0); expect(seen.reads).toBeGreaterThan(20);
+    expectNoDay(await received(), 'after the connection came back');
+    expect(await env.rtdb.read(`${choice}/partnerShareDailyTasks`)).toBe(false); // this device did not bring the old ON back
+    expect((await env.rtdb.read(`rooms/uid_${HER}/calendarPlans/cal1:${TODAY}`)).items.filter(task => !task.deleted && task.task === `${LATE} with a new name`)).toHaveLength(1); // and the move itself did arrive
+  } finally { await her.context.close(); }
+});
 
 test('a new device that does not know the choice yet sends nothing', async ({browser}) => {
   await setup({sharing: true});
