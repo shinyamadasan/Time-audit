@@ -1754,6 +1754,13 @@ This works offline without a server offset and orders successive edits to the sa
 device can leave logical times ahead of wall time until clocks catch up. Concurrent devices editing the same
 version still use the existing conflict rules. Creation, validation of old records, Action API attribution,
 claim arbitration, plan destinations, Firebase rules and logged time are unchanged.
+
+**The lengths after a reload (TASK-142; December 28, 2026).** The next round and its break are read from the form, and a reload puts that back at 25 and 5; so after a reload in Focus or in the break they were 25 and 5 again, also on live 6ae42cb2. The running Focus already stores both lengths, so nothing new is stored: `restoreFocusLengths()` puts them back into the form, and a length changed there later wins.
+- Only the device that runs this Focus does it. The state other devices get has the length of the current phase only, so a device that mirrors or takes over uses its own form for the next round, as before. Curing that needs a new field in the shared timer.
+- A learning run only borrows the Work length (#69), so that length does not go into the form. Whether the task is one is asked when the length is needed or can be seen (`settleRestoredWork()`), because the plan may still be loading at the restore. If it is still not loaded then, it counts as an ordinary task.
+- After a reload during a learning run the owner's own Work length is not known, so the next round has 25 minutes, as before. A length typed without starting Focus is not stored either.
+- There is one break length; the app has no long break.
+
 ## 62. Learning Plans and SOPs sync per account as mergeable field registers at `uid_<uid>/learning/{plans,sops}`; local storage stays the app's source (December 21, 2026, TASK-084)
 
 (#61 is reserved for TASK-083 and #63 for TASK-085, on their own branches.)

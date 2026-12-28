@@ -6485,6 +6485,26 @@ also open, no cause known: in 2 runs of about 100 the page stayed on "Sign in to
 
 constraints: Hard Rule 9; the leak fix sendSharedDay() keeps its guarantees. Gate `approved`, held. Independent review.
 
+### TASK-142 - After a reload the next automatic Focus round keeps the chosen length
+status: review
+owner: claude (builder); review by another account
+source: found while tracing accounting-staged-effects on test-clock-and-races 83707cd0, 2026-12-28 (16 of 16 traced runs)
+priority: P3 (logged time was right in all runs)
+depends-on: test-clock-and-races 83707cd0
+files: focus-mode.js, learning-ui.js, www mirrors, tests
+
+context:
+  After a reload during a break, the automatic next round lasts 25 minutes instead of the chosen length: the length is
+  read from the form field, which is back at its default. Live 6ae42cb2 reads the same field; run there: 8 of 9 forced cases red.
+
+acceptance:
+  - [ ] shown on live 6ae42cb2 or shown not to happen there
+  - [ ] after a reload in Focus or in a break, next round, short break and long break keep the chosen lengths
+  - [ ] a length the person changes afterwards wins; without a stored length the default stays
+  - [ ] forced tests red before, green after; logged time unchanged
+
+constraints: Hard Rules 4, 6, 8 and 9. No redesign. Gate `approved`, held for the owner. Independent review.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

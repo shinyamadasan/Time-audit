@@ -431,6 +431,7 @@ export function createLearningUi({
   function startFocus(itemOrId) {
     const item = typeof itemOrId === 'string' ? find(itemOrId)?.item : itemOrId;
     if (!isLearn(item)) return null;
+    globalThis.settleRestoredWork?.(); // the owner's own value, if a reload took it out of the field
     const { view } = viewOf(item), field = document.getElementById('pomo-work-min');
     if (field) lent = { field, own: lent?.own ?? field.value, given: view.minutesLeft };
     return Promise.resolve(globalThis.enterFocusMode({ task: item.task, planItemId: item.id, autoStart: true, workMinutes: view.minutesLeft || undefined }))
@@ -523,6 +524,7 @@ export function createLearningUi({
 
   return {
     finish, formHtml, takeActivity, chipHtml, badgeHtml, startLabel, startFocus, renderFocusPanel, clearSop,
+    isLearning(itemId) { return isLearn(find(itemId)?.item); }, // also false while the plan is still loading
     /** Another device or tab changed a session or a plan. The task form is left alone, so nothing being typed is lost. */
     refreshFromSync() { if (shown) refreshMyDay(); renderFocusPanel(); },
     attach(doc = document) {

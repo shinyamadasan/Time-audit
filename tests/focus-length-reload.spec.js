@@ -27,9 +27,9 @@ const becomes = (d, expected) => expect.poll(() => timer(d), { timeout: 20_000 }
 const logged = async d => Object.values(await d.world.read(`rooms/uid_${d.uid}/entries`) || {}).filter(entry => !entry.deleted).map(entry => [entry.activity, (entry.tsStart - T0) / MIN, (entry.ts - T0) / MIN]).sort((a, b) => a[1] - b[1]);
 /** Chooses the lengths on the Focus screen and presses Start there. */
 async function start(d, { work = WORK, rest = BREAK, auto = true } = {}) {
-  const { page } = d; await page.evaluate(() => enterFocusMode());
+  const { page } = d; await page.evaluate(() => enterFocusMode()); await expect(page.locator('#focus-task-input')).toBeFocused(); // the screen takes the cursor there after 0.3 s, also away from a field that is being filled
   if (work) await page.locator('#pomo-work-min').fill(String(work)); if (rest) await page.locator('#pomo-break-min').fill(String(rest));
-  if (auto !== await page.evaluate(() => _pomodoroAutoStart)) await page.locator('#pomo-autostart-btn').click();
+  if (auto !== await page.evaluate(() => _pomodoroAutoStart)) await page.evaluate(() => togglePomodoroAutoStart()); // its button can be under the open list of the task field
   await page.locator('#focus-task-input').fill('Deep reading'); await page.locator('#focus-start-btn').click();
   await becomes(d, ['work', 0, work || 25]); await settle(page);
 }
@@ -54,7 +54,7 @@ test('the break ended while the app was closed: the next round that starts by it
 
 test('the reload comes while the start still waits on this device: the lengths are those of that start', async ({ context }) => {
   const d = await device(context), { page } = d; await page.evaluate(() => { if (!_pomodoroAutoStart) togglePomodoroAutoStart(); });
-  d.who.offline = true; await page.evaluate(() => { firebase.database().goOffline(); enterFocusMode(); });
+  d.who.offline = true; await page.evaluate(() => { firebase.database().goOffline(); enterFocusMode(); }); await expect(page.locator('#focus-task-input')).toBeFocused();
   await page.locator('#pomo-work-min').fill(String(WORK)); await page.locator('#pomo-break-min').fill(String(BREAK));
   await page.locator('#focus-task-input').fill('Deep reading'); await page.locator('#focus-start-btn').click();
   await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.some(op => op.input.name === 'focus-start') || accountingCoordinator().captures(roomCode).some(item => item.captured.input.name === 'focus-start'))).toBe(true);
@@ -74,7 +74,7 @@ test('Skip break after a reload starts a round with the chosen lengths', async (
 test('without an automatic round: "Start next session" after a reload has the chosen lengths, and a length changed there wins, also after another reload', async ({ context }) => {
   const d = await device(context), { page } = d; await start(d, { auto: false }); await advance(page, 50); await becomes(d, ['break', 50, BREAK]); await settle(page);
   await reload(d); await advance(page, BREAK); await becomes(d, null); await settle(page);
-  const next = page.getByRole('button', { name: 'Start next session' }); await expect(next).toBeVisible(); expect(await fields(page)).toEqual([WORK, BREAK]);
+  const next = page.getByRole('button', { name: 'Start next session', exact: true }); await expect(next).toBeVisible(); expect(await fields(page)).toEqual([WORK, BREAK]);
   await page.locator('#pomo-work-min').fill('40'); await page.locator('#pomo-break-min').fill('8'); await next.click(); await becomes(d, ['work', 60, 40]); await settle(page);
   await page.locator('#pomo-autostart-btn').evaluate(button => button.click()); await reload(d);
   await advance(page, 40); await becomes(d, ['break', 100, 8]); await advance(page, 8); await becomes(d, ['work', 108, 40]);
