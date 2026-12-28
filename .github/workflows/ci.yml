@@ -397,8 +397,10 @@ env:
   # The same after its review (1f670e90): index.html, storage.js, root and www/, token 20261228-weekly-saved. Was web fda492c3..., bundle dec30d0f... at 822ec39e. Rules unchanged.
   # The notice and the Capture field, TASK-139 (e8760795): index.html, root and www/, token 20261228-notice-field (D:/t/pins.mjs). Was web 24b56ffc..., bundle b10722ad... at 34e80c3a. Rules unchanged.
   # The same with only the off switch changed (false in sw.js and www/sw.js): web a1d5501ebac89a3ad560a78e6ff822cd941b667340e70f097f58a47a1c3e4e6f, bundle 461eb44656c836cdd9bba547f81b9beae20c8ff1a75451d804a546d0e63d136b.
-  RELEASE_WEB_TREE: abb83b6d5438be6a61a7c6ad5f0ff7d61cd21ccb0051c65641b92337eaa1a9ef
-  RELEASE_BUNDLE_TREE: 400e7a049009921af2f8fe3b2b23a3340c03659388d3f4c22340f2065c3f36bc
+  # Integrated release (0a060901): time with TASK-133 and 135, offline opening, sharing OFF, planning, weekly text, the notice; recomputed on the merged tree (D:/t/pins.mjs), token 20261228-integrated-rest, root and www/. Was web abb83b6d..., bundle 400e7a04... at 7c0f5225. Rules unchanged.
+  # Integrated release with only the off switch changed (false in sw.js and www/sw.js): web 74ab9b7f02928a68c87d6e82bc136fab0c194b2f2680263d877edf9d083d58e8, bundle 68b24cad9e641445df4755f6616b423f3df7e6450ca0d10fba99099b8f32026e. Use these, not the ones above.
+  RELEASE_WEB_TREE: 48951495ed72fa4031926120971b152de48a3e65763f1e65ed46aedcd10d1042
+  RELEASE_BUNDLE_TREE: 7d9a493dfabd04b646a433e26d4e01cb8f156cf1e825d0101e91de8ef1c500d0
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
