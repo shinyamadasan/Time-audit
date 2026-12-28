@@ -376,7 +376,7 @@ test('an account without a name shares the start of the email address, and the t
 test('My Day tells the partner the truth when the day is not shared, and View day shows the totals', async ({browser}) => {
   await setup({sharing: false});
   const her = await open(browser, 'alyssa', {sharing: false});
-  await until((view, shared) => view.soFar && !holdsDay(shared));
+  await until((view, shared) => view.soFar?.deepMin === 75 && !holdsDay(shared)); // the first record can still say 0: her entries come a moment later
   await her.context.close();
   const {context, page} = await open(browser, 'me', {sharing: false});
   try {
