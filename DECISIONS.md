@@ -2617,13 +2617,22 @@ The stored format, database rules and server are unchanged; the note of point 10
 4. What a partner's device received earlier is not called back: an app that is offline shows its last copy until it connects.
 5. After going back to the version before, the next publish with OFF sends activities, times and priorities again. This also holds for the way-back builds made without TASK-124: `way-back-offline-opening` and `way-back-task-128`.
 
-6. A change that was sent in the moment a connection died without a sign is sent again by the Firebase SDK when it is back (`restoreState_`, read in its code, not tried). If OFF was chosen elsewhere in that time, the day can be in the record until this device has heard it, a moment later.
+6. *(Cured for the day, see "A write that was never answered".)* Was: a change that was sent in the moment a connection died is sent again by the Firebase SDK when it is back.
 
 **Nothing that OFF hides goes out before the choice was heard (review of the release, M1; December 28, 2026).** Restoring the time record at a sign-in publishes when the plain copy of the entries differs from it, and that is before `startSync()`. The check of TASK-123 was skipped without a sync, so an old ON sent the whole day.
 - `sharingChoiceHeard()` is now asked: a sync must run, for the signed-in account, its room and the state in memory, and the settings and the check after the last connect must have answered. Without that, ON sends nothing and "never chosen" sends nothing. OFF sends the smaller record at once, as before.
 - ON does not get lost: `startSync()` always follows in the same step of the sign-in, and publishes when both have answered.
 - The check after a connect read `templatesSavedAt`. With a changed day template still waiting to be sent, Firebase answers that from this device's own copy, before the server says anything. It now reads `rooms/<room>/answered`, where nothing is ever written. **Never write there.**
 - Rejected: leaving out the publish in the restore. Every other caller before the sync (a partner is accepted, a plan changes) would keep the gap.
+
+**A write that was never answered (hosted run 52274743794; December 28, 2026).** The SDK keeps every `set()` and `update()` until the server has answered. After a reconnect it sends them again by itself (`restoreState_`), about 5 ms after the connection is there and before the app hears anything, so no check in the app can stop it. With OFF chosen elsewhere in the meantime, the old day was in the record again: until this device had heard the choice and answered it, and if the connection ended again first, until its next connection.
+- With ON the record is now sent with a **transaction** (`sendSharedDay()`). The SDK never repeats one that was sent; it fails at the disconnect. The day is sent again only when `sharingChoiceHeard()` says so, as ON always did after a reconnect. **Never send the day with `set()` or `update()`.**
+- The server takes a transaction only if the record is still the one it was made for. So a day that was still on its way when another device stored the record without it is refused, and the choice is looked at again.
+- One send at a time; the newest day goes when the one before is answered. So none can wait in the SDK behind another one, where it would be sent after the reconnect.
+- The own record is followed while the day is shared. With it known, a send is one message, as before. The first one after a start needs two.
+- OFF still uses `set()`: it holds nothing of the day, it goes at once, and it ends a send of the day that waits. Repeated after ON was chosen elsewhere, it takes the day out until this device hears ON; as before.
+- Rejected: dropping the SDK's waiting writes (no public way), and a check at the reconnect (too late).
+- Not cured: an app version before this one that is still open on another device; and the way from the moment OFF is stored until the other device's clean record is there.
 
 **Going back, after the offline opening (#83).** Only TASK-124: revert its merge. Only the offline opening: the branch `way-back-with-sharing-off`, which is `way-back-offline-opening` with TASK-124. It has the release as its parent, so one ordinary merge gives exactly its files.
 The time release: `way-back-task-128`, without TASK-124; a build with it does not exist yet.

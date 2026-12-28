@@ -8805,3 +8805,9 @@ tests: new tests/sharing-off-start.spec.js (8 cases, the order is forced) and 1 
   partner-view (12 cases) and wife-shared-accountability (4) published without a sync. The app starts it in the same step in which it answers a sign-in, so their pages now run the real `startSync()` on the stand-in database (which got `transaction` and `.info/connected`). Every check stays, one is more exact: with a sync the record also holds the planning numbers of TASK-107, so the word "streak" is allowed there and nowhere else.
 token: 20261228-sharing-heard; 20261227-sharing-off is retired. WIDER_COUNT 2128. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
 test only, after hosted run 52237077924: a case of tests/sharing-off-offline.spec.js read the saved choice once, right after the record was clean. The choice arrives 10 to 76 ms later (8 tries, 4 of them with a forced delay of 1.5 s: always saved). It now waits for it, at most 10 s.
+
+## TASK-124, a write of the day that was never answered · 2026-12-28 (built by Claude; branch task-124-leak-after-reconnect, not integrated)
+cause: hosted run 52274743794. The Firebase SDK sends a set() or update() without an answer again after a reconnect, before the app hears anything. With OFF chosen elsewhere the old day was readable again.
+storage.js: `sendSharedDay()`; with ON the record goes as a transaction, one at a time, and the own record is followed. OFF unchanged. DECISIONS #87, limit 6 is cured for the day.
+tests: new tests/sharing-off-reconnect.spec.js (9 cases, forced on the wire; 5 red on 99c2457, the other 4 say that ON and the ordinary case stay as they were). The spies in partner-sharing-text, planning-numbers and partner-plan-empty-day also see a transaction; no check left out.
+token: 20261228-leak-after-reconnect; 20261228-sharing-heard is retired. WIDER_COUNT 2137. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
