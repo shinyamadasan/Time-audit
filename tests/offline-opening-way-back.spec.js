@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import * as L from './offline-lab.mjs';
 
-const RELEASE = 'e78b8e381b1c3608c93670d914c3c6b9bdf2f1c0'; // the app files of branch release-sharing-off
+const RELEASE = '34e80c3a1cff431730baa322cfa3f792fd539748'; // the app files of branch release-sharing-off
 const TIME_BACK = '08abd2d7fa40cee25be5922132dc961c92084b9b'; // branch way-back-task-128: the way back from the time release itself; made without TASK-124
 const MIN = 60000;
 let lab, d, world, pressed;

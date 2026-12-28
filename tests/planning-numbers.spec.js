@@ -82,6 +82,13 @@ const watchDatabase = ({hold = false, offline = false} = {}) => page => page.add
         return real.call(this, value, ...rest);
       };
     }
+    const {transaction} = proto; // the day goes with this one. Numbers that it only keeps from the stored record were not sent.
+    proto.transaction = function (make, ...rest) {
+      if (!/\/shared$/.test(String(this))) return transaction.call(this, make, ...rest);
+      const write = {to: String(this).split('/').at(-2), method: 'transaction', planning: null}; window.__writes.push(write);
+      return transaction.call(this, stored => { const value = make(stored), numbers = value?.partnerView?.planning || null;
+        write.planning = numbers && numbers.updatedAt !== stored?.partnerView?.planning?.updatedAt ? numbers : null; return value; }, ...rest);
+    };
     const {on, off, once} = query;
     const later = (ref, callback) => (...answer) => waiting && plans(ref) ? waiting.push(() => { if (!callback.stopped) callback(...answer); }) : callback(...answer);
     query.on = function (event, callback, ...rest) {
