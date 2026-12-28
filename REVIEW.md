@@ -5869,3 +5869,312 @@ Release: sharing-off-offline, partner-sharing-text, offline-opening 48 of 48; my
 
 ### Not checked
 The whole npm test chain and the other browser specs (hosted only), settings-sync and household-my-day locally, a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages. A really full browser storage: failing saves stood in. How often M1 happens on real devices is not known.
+
+## TASK-111 and TASK-114, planning - CHANGES REQUIRED for both (2026-12-26, head cd17726e)
+Reviewer: Claude, independent of the builder. Range e83c7159..cd17726e. Evidence: D:/ChronaSenseQualificationEvidence/20261226-task111-review/. "Ran" and "read" are kept apart below.
+
+**TASK-114: changes required (must-fix 1 and 2). TASK-111: changes required (must-fix 3, small).** The main examples of both tasks are fixed and no task was lost or doubled in any run.
+
+### Must fix
+**1. TASK-114: a time saved, changed and saved again leaves the next day without the person's deadline. New: live does not do this.**
+`plan-by-deadline-model.js:221` (`while (starts.includes(start)) start++`).
+- Deadline 08:00 for days. In the evening: 05:00 (18:30), 20:00 (18:31), 05:00 again (18:32). "Saved." The new record starts 1 ms AFTER 05:00, so 05:00 of the next day is not covered by it, and the first 05:00 is left out as overtaken.
+- Result for the next day: no deadline at all, so noon counts. Settings, next morning: "Today still counts until 12:00. 05:00 applies from the next day." Live refuses the third save with an error, and the next day has 05:00.
+- Ran: `repro.mjs` case B, and in the real page with the emulator and the real rules (`settings-browser.txt`).
+
+**2. TASK-114: a mistake corrected before it started still decides the next day.**
+`plan-by-deadline-model.js:101-105` (`withoutOvertaken` drops a waiting choice only when the later one starts first).
+- Deadline 08:00. In the evening 05:00 is saved by mistake (21:00), then 08:00 again (21:01). The next day uses 05:00. That evening Settings shows 08:00 without any hint; the next morning at 06:30 it says "Today still counts until 05:00" and "not planned in time". The streak is lost.
+- This is the acceptance point "the choice saved last wins from its start day on": the start day of the last 08:00 is that next day. Live has the same fault, so it is not new, but it is this task's fault. Decision 86 and the model test at `plan-by-deadline-model.test.js:338`
+  (`before < start ? before : ...`) write it down as intended by pointing to section 76, limit 6. That limit is about a cutoff that is already in force, and it says "Settings says so"; here nothing in force is touched and Settings says nothing.
+- Ran: `repro.mjs` case A and the real page. Against a plain model (one choice in force, at most one waiting, a new save replaces the waiting one; `oracle.mjs`, one device, 9,000 saves): today or tomorrow was wrong after 3,653 saves here and after 0 with the trial fix. Later dates were never wrong here; on live they were after 2,303 of 7,570 saves. (The moments are chosen to be hard, so this is no estimate of how often a person meets it.)
+
+Trial fix for 1 and 2, in a scratch copy, 2 lines: leave out a waiting choice also when a later one was SAVED before it started (`|| saved[j] < r.effectiveFromInstant`), and on an equal start go 1 ms earlier, not later (`start--`). Then 0 wrong (`trial-fix.diff`); the repository, sync and streak tests pass; only the expectation of the model test at line 338 must change.
+Both lines are needed together. No date that already had its cutoff changed in the 3,000 random histories. Older versions still see the wrong time for that one day.
+
+**3. TASK-111: after "Reschedule again" the server refuses to read any plan of the account.**
+`plan-authority.js:1721`: the deleted copy in the old day gets the new move's `relocationRevision`, so it names a day that is neither its own nor the original one. `functions/src/plan-read.js:98-103` (`validateRelocations`) calls that incompatible data and answers CONFLICT.
+- `createPlanRead()` stands before every plan read and change by the connector, the late completions, the learning and review functions and the partner's refresh. The deleted copy stays, so it stays broken until the task is moved to that old day again.
+- Ran: `server-read.mjs`, the real `createPlanRead` on what the app stored. "Moved, removed, moved to today": live CONFLICT, here readable (a real gain). "Rescheduled while the copy is still there": CONFLICT on live and here.
+- How often: seldom. A person reaches it when another device moved the task while the day was being chosen here (the builder's browser case "Reschedule again"). But the task's constraint is that the server's move rules stay compatible, and decision 86 says that the server decides the same way. The builder's server test imports only the shared rules, not the reader.
+- Trial fix: leave the deleted copy's own number and day as they are, and let a new claim count one further when the last known copy is a deleted one. Then readable, all 47 cases of plan-authority-calendar.test.js pass, also "a device that has not heard of the new day yet". Random moves, 150 runs that end with such a reschedule: refused in 144 here, in 6 with the trial fix (real ties made offline).
+  Please add a test with the real `createPlanRead`.
+
+### Should fix
+- `plan-by-deadline-repository.js:237`: the id treats a known choice as earlier, but the START still comes from the device's clock. With a clock 10 days behind, one save judged finished days again (16 and 17 December: 10:00 became 09:00); live changes only the days up to the next choice. Taking the later of the clock and the last known save as "now" cures it (tried, `clock-proto.txt`).
+  Also, no test notices when "a known choice is always earlier" is taken out (`mutants.txt`).
+- Owner page: see point 6.
+
+### Point 1: the save time in the id
+**Sound, and I would ship it.** With must-fix 1 and 2 done; the faults above are in the rules around it, not in the id.
+- Who reads the id (read, whole repo): only the model, the repository and the sync of the deadlines. No server function, connector, extension, export or import names these records. The app checks 1 to 200 characters without ":"; the longest id was 48. Rules (ran, emulator): the owner's write is allowed for the id, the takeover id and also for a `savedAt` field; the rules have no check on this node.
+- Old ids: a UUID has only 0-9 and a-f, so "-s" cannot appear by chance. Old app versions take the ids as they are (ran).
+- Two devices that save different times without knowing of each other, less than 1.6 s apart: a named conflict that a new save ends (6 of 21 cases, all at 0 to 500 ms). Same result on both devices in 21 of 21.
+- A `savedAt` field would also work: the rules allow it, and live takes such a record and keeps the field when it sends all again (ran). It is easier to read, but gives the person nothing more. So "the rules or old versions forbid it" would be no reason; the builder does not claim that.
+- **Is it a change of the stored format? Yes, a small one that only adds.** The four fields and the schema version stay and no stored record is rewritten. But from now on the end of an id has a meaning that every later version must keep, and one save can store two records. It needs no migration. The owner should be told in one sentence and approve it with the release.
+
+### Point 2: the second record
+- At most 2 records for a save; 200 saves in one morning gave 399 records, 57 KB. No concern.
+- Finished days, streak and percentage: 0 changes in 30,000 random saves on two connected devices with right clocks. The old version reads the new records right from the day after the save (ran by me for the pairs above; the 12,116 of 12,800 is the builder's number).
+- The offline exception is fair and named: live does the same, because the start was always the moment of saving. The owner page says it.
+- **Not said to the owner:** a time saved on a device with the old version, so also the Android app, has no save time. 20:00 saved on the website and then 07:00 on the phone still gives 07:00 once and 20:00 afterwards (ran).
+
+### Point 3: moves
+- Ran: random moves on two devices, 4 days, removals, offline, new names, a page closed between the two writes: 750 runs new with new (300 of them also with a change of day in the plan's own form) and 300 with live on the second device. 0 lost, 0 doubled, 0 different, 0 not in the day chosen last. New with new, also 0 false "moved" and 0 ticked tasks revived. Live with live, 150 runs: 124 wrong at the end.
+  With live on the second device, that device still says "moved" wrongly and can bring a ticked task back, as today.
+- Sources (ran): ordinary, learning, guide and connector tasks move and stay in the day chosen last; done and removed ones are refused. The original item keeps its content. Read: the copy keeps one id, so logged time stays linked, and the diff touches no entry or timer code.
+- Personal day from 18:00 and past midnight: the builder's test, which I ran. The server's own move refuses carried copies, so the higher numbers do not reach it (read).
+- A dismissed task is not offered; the function itself would move it, as on live.
+
+### Point 4
+The same on live (read, `buildMovedItem` is unchanged): the copy is always built from the original. A note, limit 4 of decision 86. That a ticked copy is no longer moved is better than live.
+
+### Point 5
+- index.html: 83 lines, all of them only the token (ran). www/ equal, pins recomputed and equal to ci.yml (web 9450131b, bundle b51857d8, rules 14031b8f), known-failures list unchanged. No existing case weakened; the token list is the only old test that changed.
+- npm test: 3,233 tests, 3,232 passed, 1 skipped, 0 failed. In my first runs 70 Obsidian and sync tests failed only because my shell had a short temp path (`DEVLAB~1`); with a normal one they pass. Lint 0 errors.
+- Browser: planning, plan, My Day, Focus with learning, week, tomorrow, calendar, partner plan, completion and unfinished specs 513 of 513, among them the 5 new cases. household-my-day 21 of 21 (Meal Prep emulators).
+- Faults planted by me: 10 of 13 caught. Not caught: the known-earlier rule (above), the fallback `|| replaces?.item`, and the last look before success. The last two are belts for cases I could not reach either.
+
+### Point 6: owner page
+Plain and short. To change:
+- "The planning deadline you saved last counts" is not true yet (must-fix 1 and 2).
+- "A deadline that has already passed today still counts for today": also one that has NOT passed yet. 07:00 in force and 20:00 saved at 06:30: today stays 07:00. Better: "If the old time comes first today, it still counts today."
+- Add: a deadline saved in the Android app or on a device that is not updated can still lose, as today. Save it on the website.
+- Rollback: right for this release alone. Live reads the moved tasks in the same day (ran). Together with TASK-120 and 127 the way back is another one, so this paragraph must then be replaced.
+
+### Point 7: merge with 27ab5f1e
+Tried with `git merge-tree`, nothing committed. Conflicts in 7 files: ci.yml (counts and pins), CHANGELOG.md, DECISIONS.md (86 beside 84), TEST_REPORT.md, index.html and www/index.html (7 places, tokens only), personal-day-boundary-web-runtime.test.js (token and retired list). No conflict in app code. Needs one new token, new pins and a new count. I did not run the merged tree.
+
+### Found on the way, not from this change
+- **On live now: a task carried from Unfinished whose day is then changed in the plan's own form also makes the server refuse all plan reads** (`server-read-edit.txt`; `plan-read.js:101`). An ordinary use. It needs its own task, best in the function.
+- A task lost by the TASK-111 fault does the same on live until it is moved again (ran: readable after any new move). If its original was ticked meanwhile, it cannot be moved and stays refused. If the connector answers "incompatible data", these are the first two things to look for.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree. CI run 51916054219 was checked by the coordinator, not by me.
+
+Gate after the fixes: `approved` = held for the owner (planning records, sync). TASKS.md is not changed here. Nothing was merged, pushed or deployed, and no app code was changed.
+
+## TASK-111 and TASK-114, planning, recheck round 2 - APPROVED for both, held for the owner (2026-12-26, head a59c636e)
+Reviewer: Claude, independent of the builder. Range 914555c8..a59c636e. Evidence: D:/ChronaSenseQualificationEvidence/20261226-task111-review-r2/. "Ran" and "read" are kept apart below.
+
+**The three must-fix points of round 1 are fixed. No must-fix is left.** Should-fix 1 is a new, rare fault that live does not have. I do not hold the release for it, for the reasons given there. Should-fix 2 (words) belongs in this release.
+
+### Must fix
+None.
+
+### Should fix
+**1. TASK-114: after one save on a device whose clock was days ahead, no later deadline counts until that date, on any updated device. New in round 2; live does not do this.**
+`plan-by-deadline-repository.js:238-240`: the start is counted from `savedAt`, which is never earlier than the latest save time known, also when that time lies in the future.
+- Case, ran in the real page with the emulator: device one has heard the server's time and is open; its clock is set 10 days ahead, 10:00 is saved, the clock is put right. Device two, right clock, server time known, saves 07:00. Settings: "Saved. 07:00 applies from the next day."
+  In fact noon counts for the next ten days, then 07:00. Saving again does not help. On the version before this task 07:00 counts from the next day (`zz-cand.txt`, `zz-live.txt`, `clocks.txt`).
+- Limit 8 of decision 86 says "a device that never heard the server's time". That is too narrow: the kept offset is only renewed on a new connection (`storage.js:1284-1293`, `:1725`), so a clock that is moved after that is not noticed. The other way round, a clock put right after the offset was heard
+  gives a wrong server time until the next connection (read).
+- Why not must-fix: a deadline must be saved in just that window; 5 hours ahead showed no harm in my case; nothing logged or planned is touched; and once this is repaired, the next save cures the account. The rule came from my own round 1 advice.
+- Trial fix, 2 lines (`trial-fix.diff`): when the server's time is known, count the start from it and keep the later number only in the id. 07:00 then counts from the same morning (`clocks-proto.txt`), and the four deadline test files pass. A small follow-up task, or part of this release if it is opened again. Correct limit 8 with it.
+
+**2. Owner page, line 10-11: one more way the reading can stop is missing.** "It can still happen after you move such a task ... in the plan's own edit form" is not the only case left. Add: "or when the same task was moved on two devices without internet. Move it to another day once, then it works again."
+This is true today and is limit 9 of decision 86; only the owner's page leaves it out.
+
+**3. Small:** the test report says the two plan.spec.js cases fail "when run at the same hour". They fail now and then at any hour (see claim 6). Two of my planted faults are not noticed (claim 5).
+
+### The builder's claims
+**1. 05:00, 20:00, 05:00 in one evening: true** (ran, tests and oracle).
+
+**2. A replaced choice that never started does not count: the changed test is a correct reading, not a weakened one.** The acceptance says "the choice saved last wins from its start day on". The start day of the corrected 08:00 is the next day, so 05:00 has no claim to it. The old expectation (`before < start ? before`) described what the code did, not
+that sentence. The new test is stricter: it covers three times and moments against a separate model, and what WAS in force still keeps its date.
+My own oracle (`oracle2.mjs`, by date, not by record): 8,400 saves on one device and 8,400 on two connected ones: 0 wrong dates, 0 finished days changed, 0 differences, Settings always shows the last time. The same oracle finds thousands of wrong dates on the version before.
+
+**3. The server can read again after "Reschedule again": true.** The same random steps on both versions, real `createPlanRead`, 500 pairs with much offline work (`paired1.txt`, `paired2.txt`):
+
+| | before this task on both | new on both | new + old |
+|---|---|---|---|
+| refused after the last sync | 370 | 49 | 145 |
+| refused here, but readable before this task | - | 0 | 0 |
+| still refused after one more move to another day | 471 | 0 | 0 |
+
+- So it is no worse than live in any of the 500, and there is now a way out, which live mostly does not have.
+- **Live stores the same thing, proof:** two devices offline, one moves the task to Monday, the other to Tuesday. Both versions store exactly the same two copies, both number 1, and the reader refuses both (last lines of `paired1.txt`).
+- **Ship it and follow up.** The app shows the task in one day. The right cure is in the reader: on equal numbers use the shared rule that the app uses, instead of refusing (`functions/src/plan-read.js:111-115`). That is a Functions change with its own approval.
+
+**4. Clocks.** Ran, before and after, 10 days ahead, 10 days behind, 5 hours ahead, in all four pairs of old and new:
+- Right clocks, 2,500 random runs, offline and connected: last choice lost 930 times old with old, 0 new with new, 422 and 442 mixed. Never worse than old with old; 0 finished days changed on connected devices.
+- Clock behind: finished days are safe back to the last save made with a NEW version. Older records have no save time, so on a device that never heard the server, days since the wrong date are judged again, as on live. With server time known this does not happen.
+- Clock ahead: should-fix 1. With an old version as the first device it does not happen, because its records have no save time.
+- Never heard: this device's clock, as on live (ran, unit test and planted fault). Offset changing by moments between saves: the later save stays the later one (read).
+- Server time in Settings is a good addition. It is in the spirit of the task and I would keep it.
+
+**5. Planted faults:** the three of round 1 are caught (ran by me). 13 of my 15 are caught. Not noticed: a known choice counted as equal instead of earlier (`plan-by-deadline-model.js:91`; the takeover hides it), and save times of conflicting records left out (`plan-by-deadline-repository.js:238`, `stored`).
+
+**6. The two known failures** (plan.spec.js "today action strip ..." and "start next launches ..."): not this change. They fail now and then on this head, on round 1 and on the code before this task, in three time zones (`tz2.txt`): the summary "Other actions" lies over the Start button while the page settles. Both are on the known list, which has not grown.
+
+**7. Owner page:** plain and short; the save time and the devices that are not updated, Android included, are named. Rollback text is right. Only should-fix 2 is missing.
+
+### Also checked
+- npm test: 3,243 tests, 3,242 passed, 1 skipped, 0 failed (ran). Browser, 6 planning files: 106 of 106 (ran). CI 51925623749 was checked by the coordinator.
+- Pins recomputed: web 2ac5a9ba, bundle f15e552d, rules 14031b8f, equal to ci.yml. www/ equal for the changed files. Token 20261226-planning is only on this branch, never shipped. No change to functions, rules or the known-failures list in this branch.
+- Both sides: move and move back, removed and moved, first and later save, change and change back, first and second device: in the runs above.
+
+### TASK-129
+An app-side fix is right for new moves: `updateItem` (`plan-authority.js:1582-1597`) should let a carried copy keep naming its original day, and let the old copy keep its own number and day. A throwaway version of that made all six flows readable (`t129.mjs`).
+It does not by itself free plans already stored that way: both stored copies are wrong, and one more move leaves one of them. In the test they became readable only after a move through Unfinished back to the first day and then to the second.
+So the task needs either a careful one-time repair of those two copies by the app, or a reader that accepts them. The second is a Functions change and needs the owner.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree. household-my-day (Meal Prep emulators) and the rest of the browser suite: not run again by me.
+
+Gate: `approved` = held for the owner (planning records, sync). TASKS.md is not changed here. Nothing was merged, pushed or deployed, and no app code was changed.
+
+## TASK-129, follow-ups of TASK-114, and the planning release as one - CHANGES REQUIRED, two small points (2026-12-26, head dc4c35b2)
+Reviewer: Claude, independent of the builder. Range a59c636e..dc4c35b2. Evidence: D:/ChronaSenseQualificationEvidence/20261226-task129-review/. "Ran" and "read" are kept apart.
+
+| Part | Verdict |
+|---|---|
+| A. TASK-111/114 follow-ups (deadline, clocks) | **APPROVED** |
+| B. TASK-129 (day of a carried task changed in the form) | **CHANGES REQUIRED** (must-fix 1 and 2) |
+| The planning release as one | **CHANGES REQUIRED**, only for those two |
+
+New moves are right in every path I tried. Both must-fix points are about plans that were already stored wrongly by the live version. One is one condition in the code, the other is words.
+
+### Must fix
+**1. TASK-129: the correction of a stored copy can change a finished day in the streak. Live does not do this.**
+`plan-authority.js:730-731` removes the time of every deleted copy, because "a deleted copy never had a time of its own in that day". That is not true for a copy that was moved TO that day and removed there later. That time says when the task came into that day.
+- Case, ran (`finished-day-3hops.mjs`), all on the live version: a task from Saturday goes to Wednesday, in the form to Tuesday, and on Monday at 13:00 to Monday; there it is deleted. The only other task of Monday was removed on Sunday. Monday is missed: nothing was planned before noon.
+  On Wednesday, with the new version, the task is chosen again under Unfinished. **Monday becomes "made".** With the live version the same step leaves Monday missed.
+- The other way round, in an account without calendar plans (`finished-day-legacy-3hops.mjs`): Monday was planned in time on Sunday with only this task. The same step turns Monday from "made" into "unknown", and the streak stops there. Live keeps "made".
+- It is rare: it needs several moves, and that day must have no other task that settles it. In 2,067 random changes it did not come up. It is a must-fix because decision 86 and the owner page both promise that finished days stay, and it is one condition.
+- Trial fix, ran: remove the time only if the copy named another day, `copy.deleted && copy.relocationRevision.toDayId !== dayId` (`trial-fix.diff`). Both cases then keep the made/missed/unknown answer of live, and the 133 tests of the three plan test files pass. The builder's tests do not notice the difference, so a case is needed.
+
+**2. Owner page, line 18 (step 4) and the line about two devices: "rename it or mark it done ... repairs this task" is not true for the most ordinary case.**
+- Case, ran (`single.mjs`, part A), ONE device, live version: move a task from Unfinished to Monday, then "Reschedule again" to Tuesday. The server refuses the plans. With the new version, rename it or mark it done: the server still refuses. Move it to another day: the server reads again.
+- Cause: both copies have number 1. `moveIsRefused()` (`plan-authority.js:689`) looks at one copy at a time and does not see equal numbers. The page and limit 9 of decision 86 name this only for two devices.
+- Enough: the page says "move it to another day once" and nothing about renaming, and limit 9 says that one device with an older version makes this state too. Or let the correction also raise the number when two copies share the highest one; then the page is true as it is.
+- Live has the same stored state and no way out by renaming; only the promise is new.
+
+### Should fix
+**3. A planted fault that deletes the other tasks of a day is not noticed.** With `[copy]` in place of the whole list at `plan-authority.js:740`, the correction throws away every other task in the other day, and ten plan test files still pass (`mutants.txt`). The code is right (my runs: 0 other tasks changed in 2,067). Add one check: other tasks in the corrected day stay, in order.
+
+**4. Owner page, line 29: a clock that is put right while the app is open.** The clock is 10 days behind, the page has heard the server, the person puts the clock right and saves 07:00 with internet: it starts 10 days later (`clock-put-right.mjs`). Live starts it the same day.
+Limit 8 names it, the page says the opposite ("uses the server's time as soon as it has internet"). Add: "If you correct the clock, open the app again before you save a deadline."
+
+**5. One more limit for decision 86.** A task stored wrongly before; the updated device renames it while a device with the old version moves it, without knowing of each other: the rename wins and the move is lost, in both orders (`old-move.mjs`). On live the move wins. Nothing disappears, the task stays in its day, and it can happen once for each such task. With both devices updated the move wins.
+
+### A. Deadlines and clocks
+- **The builder was right not to use the earlier trial fix.** The time heard on this page is never behind the real time when the clock is put back, and that is what protects finished days.
+- **Ran, my own oracle by date** (`clock-oracle.mjs`, `clock-paired.mjs`), through the real sync code with a made-up clock, two and three devices, offline. The same steps on each pair of versions, 1,800 runs a cell, "wrong" = the last choice does not count or a named conflict:
+
+| | live + live | new + new | new + old, either order |
+|---|---|---|---|
+| right clocks | 789 | **0** | 389 and 326 |
+| wrong clocks, always connected | 1,310 | **0** | 607 and 693 |
+| clocks changed after the server was heard | 1,290 | 261 | 893 and 877 |
+| server never heard | 1,298 | 861 | 963 and 1,062 |
+
+- Finished days: 0 changed wherever the server's time was heard, also when the clock changed after that. Never heard and a clock that is behind: they can change, as limit 8 of round 2 said and as on live by reading (my oracle does not count it for old versions).
+- **The remainder is acceptable.** With right clocks a pair of new and old was wrong where live was right in 16 of 3,600 of my runs. The builder counted 4 of 4,800; the number depends on the mix. In 1,800 runs with right clocks and a constant connection: 0. In total the pair is wrong less than half as often as live. The page says that a device that is not updated can still lose a deadline, and to save it on the website. That is plain enough.
+- With wrong or changed clocks a pair can also be worse than live in single runs (new + new: 49 of 1,800 after a changed clock, 8 of 1,800 never heard). That is limit 8; see point 4.
+- **What is sent and stored:** the same four fields and the id; the server's time is not stored. The rule for `planByDeadlineRevisions` checks only the owner. A real page saved one against the emulator with the real rules, and the second page received it (ran, planning-numbers.spec.js).
+- The new listener is taken off with its own function, so it does not stop the one in storage.js; leaving the account stops both (read, and a planted fault is caught).
+
+### B. TASK-129
+- **New moves, ran:** forward, back, back to the first day, several times, also for a task carried with "carry to tomorrow" and one that was carried twice: the real `createPlanRead` read the plans after every step, in the chosen day, once. Live refused in most steps (`single.mjs`, part B).
+- Back in its first day, that day shows the original and the copy. Live does the same.
+- **Ran, my own random test** (`states.mjs`): 244 histories over several real days, one to three devices, live, new and mixed, offline. From each state every possible next change of every carried task, on a copy of the state, by live and by new: 2,067 changes.
+  - Task in two days: 0. In another day than chosen: 0 (live 613). Server refuses where live is readable: 0. Another task or its order changed: 0. Different on a second device with an older copy: 0.
+  - Name, time, done and ids of the task: no difference that comes from this change.
+  - 15 differences in a finished day, all after deleting a task: the unfinished original counts again in its own day. That is the rule of decision 76, and it is what live does for a task that was stored correctly.
+- **Nothing is rewritten by itself:** the correction runs only inside `saveItems()`, for an item that changed. All callers are actions of the person (read). Loading, syncing and changes of other tasks correct nothing (ran).
+- **A finished day:** only the deleted copy of the same task in it is written. Must-fix 1 is the one exception to "its numbers stay".
+- Other readers: the partner page, the connector and My Day read through the same two functions that I tested; planning numbers were compared day by day; the browser files for the partner page, My Day and carrying are below.
+
+### C. Planted faults
+The two that round 2 found unnoticed are caught (ran by me). Of 18 faults of my own, 11 were caught. Not noticed: point 3; the clock of a device that slept (`plan-by-deadline-sync.js:228`, wall clock left out); the id counted without conflicting records; the server's from-day check left out; the flag that lets an old legacy day be corrected. "Strict smaller start" and "also for tasks never carried" make no difference that I could find.
+
+### D. Release
+- Pins recomputed from the commit: web 01b3edf8, bundle 6bf0305e, rules 14031b8f, all equal to ci.yml. www/ equals the root for every changed file. All six changed modules carry 20261226-planning, which is not on origin/main. No change to rules, functions or the known-failures list.
+- CI 51934902922: this head, attempt 2, 16 of 16 (checked). Attempt 1 failed on focus-my-day-controls.spec.js:350. I did not look into that case; TASK-126, where it is recorded, is not in the TASKS.md of this branch.
+- npm test: 3,257 tests, 3,256 passed, 1 skipped, 0 failed (ran).
+- Browser, 15 files (planning, unfinished, plan, carrying, My Day, partner page, learning plan), one worker each, three at a time: 341 of 374 passed (ran). All 33 failures are on the unchanged known-failures list: 8 in plan-linkage-up-next.spec.js, 25 in the third group (`browser-3.txt`). Both new cases pass.
+- The way back and the names of the devices that are not included are right.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree. household-my-day (Meal Prep emulators) was not run by me. The corrected copies were not written against the real rules in a run; the rules check nothing they change (read).
+
+Gate after the fixes: `approved` = held for the owner (planning records, sync). A recheck of points 1 and 2 is enough. TASKS.md is not changed here. Nothing was merged, pushed or deployed, and no app code was changed.
+
+## TASK-129 round 2, and the planning release (TASK-111, TASK-114, TASK-129) as one - APPROVED, held for the owner (2026-12-26, head 7d81a521)
+Reviewer: Claude, independent of the builder. Range 5d84b0b0..7d81a521. Evidence: D:/ChronaSenseQualificationEvidence/20261226-task129-review2/. "Ran" and "read" are kept apart.
+
+| Part | Verdict |
+|---|---|
+| Must-fix 1 of the last review (a correction changed a finished day) | **Fixed** |
+| Must-fix 2 (owner page: renaming does not repair) | **Fixed** |
+| Planning release as one | **APPROVED**, gate `approved` (planning records, sync) |
+
+### Must fix
+None.
+
+### Should fix (none of them holds up the release)
+**1. New in this round: with BOTH devices updated, a rename can beat a move. Limit 12 of decision 86 says the opposite ("With both devices updated the move wins").**
+- Where: `plan-authority.js:737`, `number + 2 - (own.sequence % 2 ? 0 : 1)`.
+- Case, ran (`race.mjs`): the live version stored a task wrongly and its highest number is odd, 3 or more (chosen under Unfinished, then its day changed twice in the form). Two updated devices have no connection. One renames it, ticks it or removes it, the other moves it. After the sync the move is lost.
+  With number 3 or 5: 12 of 12 combinations. With 1, 2, 4 or 6: the move wins in all 24. On dc4c35b2 the move won in all 36, so this comes from the new odd/even rule.
+- Cause: the moved task has number 4 and gets 6; the renamed one has number 3 and gets 7.
+- What the person sees: the task stays in its old day; after a removal it is under Unfinished again. The server reads the plans and both devices agree. It can happen once for each such task. That is the same harm as limit 12, which was accepted, so it is no must-fix.
+- Trial fix, ran: `+ (own.sequence % 2 ? 0 : 1)` in place of `- (...)`. The move wins in all 36, the three plan test files pass, and in 271 random histories the correction changed no finished day. Until it is built, limit 12 must name this case. Add a test with number 3.
+
+**2. Owner page, step 4 names only tasks "moved from Unfinished and then moved again".** A task taken along with the button "Carry to tomorrow" and then moved in the form is stored wrongly in the same way (the builder's own test shows it). Add: "or that you carried to tomorrow and then moved".
+
+**3. Decision 86, limit 13, "from missed (3 times from unknown) to made, never the other way".** My runs also had unknown to missed, 4 times, with the same answer on live each time. Leave out "never the other way".
+
+**4. One more limit for decision 86.** Only in an account without calendar plans, and only for a task stored wrongly before: a finished day that is "unknown" stays "unknown" when the task leaves it later, where the uncorrected copy would turn it into "made" (`pairs.mjs`, part B).
+  The correction does not change that day; it keeps the answer the day had. No code change needed.
+
+### 1. A correction never changes a finished day
+- **Ran, my own generator** (`gen.mjs`, `gen2.mjs`): the histories are written by live, new and mixed devices, one or two, with and without calendar plans, three deadlines, tasks from two earlier days, "carry to tomorrow", removed and finished tasks. Then up to three further changes, some of them days later, the same steps on live (e83c7159), dc4c35b2, the one-condition fix, the new code, and the new code with the correction switched off.
+
+| 1,064 histories, 9,576 changes, 2,384 with a different stored result because of the correction | |
+|---|---|
+| the correction changed a finished day (made / missed / unknown, or a count) | **0** |
+| the same on dc4c35b2, in the 5 of 11 runs that had it (434 histories) | 130 |
+| the same with the one-condition fix, same 5 runs | 4 |
+| a finished day differs from live where live has the task in the same day | 0 |
+| another task changed / task in another day than chosen | 0 / 0 (live 1,981) |
+| the server refuses where it reads live | 0 |
+| two devices that change it without knowing of each other: not the same afterwards, or in two days | 0 / 0 of 1,064 |
+
+- In 16 changes a day differed from the uncorrected one. I looked at each kind: it is always should-fix 4, the day itself did not change.
+- The builder is right that the one condition was not enough.
+- Accounts without calendar plans on two devices, which the builder could not test: 347 histories, part of them with two devices joined by the app's own merge function. No difference. That is the merge, not the real sync of `storage.js`.
+- **Server and rules, ran** (`rules.mjs`): 60 cases against the emulator with the real rules, records before and after the correction. 336 of 336 writes allowed. The real `createPlanRead`, reading back from the emulator, refused 48 of 60 before and 0 after.
+
+### 2. Owner page and limit 9
+- Ran: 602 refused accounts. Moving each such task once made 584 of 584 readable, and moving it back afterwards kept 584 of 584 readable. In the other 18 my script could not move every task. Renaming was enough in only 83 of 160.
+- Read, sentence by sentence against the code and the runs: true and plain, apart from should-fix 2.
+
+### 3. Limit 13: the builder's claim is right, ship it as it is
+A concrete pair (`pairs.mjs`), the same with and without calendar plans, Monday before: "missed":
+
+| written by live, task chosen again on Wednesday | live | new, correction off | new |
+|---|---|---|---|
+| Unfinished to Monday, removed Monday 09:00 | task arrives, Monday **made** | made | made |
+| to Monday, to Tuesday, back to Monday, removed Monday 09:00 | task in no day, Monday missed | arrives, **made** | arrives, **made** |
+
+- The first row has nothing to correct and live gives the same answer, so it is the rule of decision 76. The second row differs only because live loses the task. The correction has no part in either.
+- I agree with shipping it. Another counting rule would judge days again that are finished now, and losing a task is worse. The page says it.
+
+### 4. Tests
+- Planted by me: 14 faults, 14 noticed (`mutants.mjs`), among them the two the last review found unnoticed in this code (other tasks lost, older days not writable). The control passes. The tests do not notice should-fix 1.
+- The device that slept and the order of choices that disagree now have a check (read; the builder's mutants cover them).
+
+### 5. Release mechanics, whole range e83c7159..7d81a521
+- Pins: web 6f1568b9 built again by me and equal; rules 14031b8f equal; bundle a3e7ded1 checked in the CI log only, not built here.
+- www/ equals the root (125 files). Token 20261226-planning is not in the history of origin/main. No change to rules, functions, storage.js, sw.js, scripts or the known-failures list. Counts 905 and 1,633.
+- origin/main is 6ae42cb, the merge base of this branch, so there is nothing newer to merge with.
+- CI 51948832313: this head, attempt 1, 16 of 16 (checked).
+- npm test, all 117 steps, in four parts side by side: 3,263 tests, 3,262 passed, 1 skipped, 0 failed. In the first run 70 Life Ledger tests in 6 files failed because my shell gave a short temp path (`DEVLAB~1`); with the full path all 148 tests of those files pass.
+- Browser: planning-numbers and unfinished-ux, 46 of 46.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions; two devices without calendar plans through the real sync; older personal days in my generator (one test of the builder covers them). The other browser files only hosted. Deadlines (TASK-114) were approved in the last review; their code did not change in this range (read).
+
+Nothing was merged, pushed or deployed, and no app code was changed. TASKS.md is not changed here. If should-fix 1 is built before the release, the pins change and a short recheck of that line with `race.mjs` is enough.

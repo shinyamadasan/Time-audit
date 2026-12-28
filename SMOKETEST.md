@@ -211,6 +211,13 @@ TASK-127 is in the time release before this one; without it this step fails.
 
 ---
 
+## 12c. Planning: changed twice (TASK-111, TASK-114)
+
+- [ ] Unfinished: Reschedule a task to tomorrow, remove it there, then "Move to today". It is in today once, not in tomorrow and not under Unfinished, also on a second device
+- [ ] Settings, in the morning: save 20:00 as planning deadline, then an earlier time that is still to come. The field keeps the last time, here and on a second device, today and tomorrow
+
+---
+
 ## 13. Console — Final Check
 
 - [ ] Open DevTools → Console, scroll through — zero red errors

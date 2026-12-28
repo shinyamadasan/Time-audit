@@ -179,6 +179,9 @@ env:
   # TASK-124: 1625 -> 1635 (10 more in tests/partner-sharing-text.spec.js; playwright --list).
   # Sharing OFF on the offline opening: 2105 + 10 + 4 = 2119 (tests/partner-sharing-text.spec.js, tests/sharing-off-offline.spec.js; playwright --list).
   # Sharing OFF after its review: 2119 + 8 + 1 = 2128 (tests/sharing-off-start.spec.js, tests/partner-sharing-text.spec.js; playwright --list).
+  # TASK-111 and TASK-114: 1625 -> 1630 (4 in tests/unfinished-ux.spec.js, 1 in tests/planning-numbers.spec.js; playwright --list).
+  # Review round 2 of TASK-114: 1630 -> 1631 (1 in tests/planning-numbers.spec.js; playwright --list).
+  # Review round 3 and TASK-129: 1631 -> 1633 (1 in tests/planning-numbers.spec.js, 1 in tests/unfinished-ux.spec.js; playwright --list).
   WIDER_COUNT: 2128
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
@@ -364,6 +367,11 @@ env:
   # TASK-124 on the offline opening (ff3900f7): recomputed on the merged tree (D:/t/pins.mjs), token 20261227-sharing-off. Was web a482bbe5..., bundle 9b570977... at 8043407. Rules unchanged.
   # Sharing OFF after its review (e78b8e38): storage.js and index.html, root and www/, token 20261228-sharing-heard (D:/t/pins.mjs). Was web 14a2fb48..., bundle 9d35dcaf... at ff3900f7. Rules unchanged.
   # TASK-124 with only the off switch changed (false in sw.js and www/sw.js): web d84bec6725c160cdbee824eda0a7b8ed05797b316ce4ca8df81c419286739bde, bundle 48678a38c857322fb76d263c2fa1fe2ff783348fb2b5c5be5292626dc1c6c019. Use these, not the two above.
+  # TASK-111 and TASK-114 (e6edb86): plan-authority.js, planning-numbers.js, plan-by-deadline-model.js, plan-by-deadline-repository.js, index.html (tokens), root and www/, token 20261226-planning. Was web 9892e460..., bundle 322b0bdb... at be3c787. Rules unchanged.
+  # TASK-111 and TASK-114 review round 2 (74ae01c): plan-authority.js, plan-by-deadline-model.js, -repository.js, -ui.js, root and www/; token unchanged (never shipped). Was web 9450131b..., bundle b51857d8... at e6edb86. Rules unchanged.
+  # Review round 3 and TASK-129 (d60d35a): plan-authority.js, plan-by-deadline-model.js, -repository.js, -sync.js, -ui.js, root and www/; token unchanged (never shipped). Was web 2ac5a9ba..., bundle f15e552d... at 74ae01c. Rules unchanged.
+  # TASK-129 review round 1 (27a2656): plan-authority.js, planning-numbers.js, root and www/; token unchanged (never shipped). Was web 01b3edf8..., bundle 6bf0305e... at d60d35a. Rules unchanged.
+  # TASK-129 after its approval (f9aaf2b): plan-authority.js, root and www/; token unchanged (never shipped). Was web 6f1568b9..., bundle a3e7ded1... at 27a2656. Rules unchanged.
   RELEASE_WEB_TREE: 5ab7e65a6495ce3f3e5dd2dfa8d9d3317e164d31f26923a9f23ec710c8405bb1
   RELEASE_BUNDLE_TREE: 17677668f6f052ccde2c47f110bb5ecd682010be98670cce9394734b0bcc5ba6
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8

@@ -8805,3 +8805,30 @@ tests: new tests/sharing-off-start.spec.js (8 cases, the order is forced) and 1 
   partner-view (12 cases) and wife-shared-accountability (4) published without a sync. The app starts it in the same step in which it answers a sign-in, so their pages now run the real `startSync()` on the stand-in database (which got `transaction` and `.info/connected`). Every check stays, one is more exact: with a sync the record also holds the planning numbers of TASK-107, so the word "streak" is allowed there and nowhere else.
 token: 20261228-sharing-heard; 20261227-sharing-off is retired. WIDER_COUNT 2128. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
 test only, after hosted run 52237077924: a case of tests/sharing-off-offline.spec.js read the saved choice once, right after the record was clean. The choice arrives 10 to 76 ms later (8 tries, 4 of them with a forced delay of 1.5 s: always saved). It now waits for it, at most 10 s.
+
+## TASK-111 and TASK-114, planning · 2026-12-26 (Claude, branch task-111-114-planning from e83c715)
+TASK-111, plan-authority.js: `placeStaleItem()` numbers a move after the last one known for the task; `rescheduleStaleItem()` stores the new copy before it deletes the old one; `staleMoveDestination()` and "older plans" name only a copy that is in a plan.
+  planning-numbers.js `cameBack()`: a carried task put back on the same day after noon still counts as "added during the day" (its move number is now even).
+TASK-114, plan-by-deadline-model.js and -repository.js: save time in the id, the takeover record, and a choice overtaken before its start is left out when reading. Decision 86.
+tests: new cases in plan-authority-calendar, stale-plan-recovery, planning-numbers, plan-by-deadline-model and -repository, 4 browser cases in unfinished-ux, 1 in planning-numbers. No existing case changed, except the token list in personal-day-boundary-web-runtime.
+round 2, after the review (REVIEW.md, last section), commits 62cbc74 and 74ae01c:
+  plan-authority.js: the deleted copy keeps its own number and day, a claim after a deleted copy skips one number, so the server's plan reader takes the result. No function changed.
+  plan-by-deadline-model.js, -repository.js: a choice that had not started when a later one was saved never counts; an equal start goes 1 ms earlier, not later; new `deadlineSaveTime()`, also used for the start. plan-by-deadline-ui.js: saves in server time when known.
+  tests: 4 new cases for TASK-111, 6 for TASK-114, 1 browser case. Changed expectation: the exhaustive case in plan-by-deadline-model.test.js described the old behaviour (a replaced choice still counted on the next day); it now compares with a plain model of the rule.
+  Setup only: the browser cases that save a deadline on a faked clock let the server's clock agree with it. Token unchanged (never shipped). Count: 1,631 wider.
+round 3, after the approval of a59c636 (review c27e757), commits 30e808a, d60d35a and 90e13c1:
+  should-fix 1, plan-by-deadline-repository.js, -sync.js, -ui.js: a choice saved while a clock was ahead no longer holds back a later one from a device that has heard the server's time.
+    The reviewer's trial fix was not taken as it was: it trusted a kept server offset, and with a clock that is behind it judged finished days again.
+  plan-by-deadline-model.js `withoutOvertaken()`: the condition "starts no later" that round 2 took out is back; it is needed after two saves with different wrong clocks.
+  should-fix 2: the owner page names the same task moved on two devices without a connection. should-fix 3: the two unnoticed faults are caught; the cause in TEST_REPORT.md is corrected.
+  TASK-129, plan-authority.js: changing the day of a carried task in the plan form stores a move the server's reader accepts; a task already stored wrongly is stored correctly with the person's next change of it. No function or rule changed.
+  tests: new cases in plan-by-deadline-repository, plan-by-deadline-sync and plan-authority-calendar, 1 browser case in planning-numbers, 1 in unfinished-ux. Token unchanged (never shipped). Count: 1,633 wider.
+round 4, after the review 5d84b0b of TASK-129, commits 27a2656 and 5db992b:
+  must-fix 1, plan-authority.js and planning-numbers.js: a corrected copy keeps the time and the odd or even number the planning numbers read from it (`plannedTimeInDay()`), so no finished day changes. The reviewer's one condition was not enough: a made day still became a missed one
+    when the task came from a later day and was chosen for that day again.
+  must-fix 2 and should-fix 4 and 5: the owner page says only "move it to another day" and "open the app again after you correct a clock"; decision 86 has limits 9, 11, 12 and 13.
+  should-fix 3 and 6: tests for the other tasks of a corrected day, a copy from "carry to tomorrow", older personal days, a device that slept and the order of choices that disagree. Tests only in existing files; count unchanged (1,633 wider). Token unchanged (never shipped).
+round 5, after the approval of 7d81a52 (review 7e99936b), commit f9aaf2b:
+  plan-authority.js, one line in `movesToRepair()`: on two updated devices without a connection, a move of a task stored wrongly before wins over a rename, a tick or a removal also when the highest number was 3 or 5. Test first; count unchanged. Token unchanged (never shipped).
+  The owner page (step 4) also names tasks taken along with "Carry to tomorrow"; decision 86: limits 12 and 13 corrected, limit 14 added.
+token: `20261226-planning` for the whole governed group (the repo's rule: one token), `20261225-morning-privacy` retired. index.html has token changes only. Rules, functions, stored fields, entries, timer, sw.js, storage.js and extension unchanged. Count: 905 mandatory, 1,630 wider (1,625 + 5).

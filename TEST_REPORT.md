@@ -7445,3 +7445,69 @@ browser, local, 210 of 210: partner, sharing text and planning numbers 95, setti
 going back: A, B, C, forward and a second time give exactly the named trees. A and B after the off switch: only with its revert first; without it git stops with a conflict in ci.yml.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages, a really full browser storage (saves that need more room were refused by the test). A connection that dies without a sign while a change is sent (DECISIONS #87, limit 6) was only read in the SDK.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/m1/
+
+## TASK-111 and TASK-114, planning · 2026-12-26 (tested by Claude, the builder)
+hosted: CI run 51916054219 on 4fd07d0; job results in the evidence folder (CI.txt). Only this section came after it.
+failing first: 8 of the first 9 TASK-111 cases and 10 of the first 11 TASK-114 cases fail on the old code; the two others guard what must stay (111-red-before-fix.txt, 114-red-before-fix.txt; a few were written after that). The 5 new browser cases fail on the old code (browser-red-before-fix.txt).
+npm test chain: 3,233 tests, 3,232 passed, 0 failed, 1 skipped (as before). Lint 0 errors, www parity, functions/shared and rules checks pass.
+browser, local: planning, plan, My Day, week, tomorrow, calendar, personal day, partner, settings, review and daily-use specs: 718 of 748 passed. All 30 failures are on the known-failures list (compared by title), which is unchanged.
+random moves (111-random.mjs): two devices, on and off line, moves and removals, then one last choice: 600 runs, 200 of them with the old version on the second device. 0 lost, 0 double, 0 different between the devices, 0 in another day than the last choice.
+  The first version of this script did not refresh the cache on a remote change, as the app does, and showed 12 false "moved" answers; with the refresh there are none.
+deadlines (114-old-reader.mjs): 3 choices in a row over 8 times and 5 groups of moments, 5 dates each. The version before this one reads the new records the same in 12,116 of 12,800; the other 684 are all the day after the save.
+household-my-day (Meal Prep emulators): 21 of 21 (spec-household.txt). It is not part of hosted CI.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/
+
+## TASK-111 and TASK-114, review round 2 · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: 7 new or changed cases fail on cd17726 (red-before-fix.txt): the server's real plan reader after a second change of day; the corrected mistake; 05:00, 20:00, 05:00 in one evening, on one and on two devices; a clock that is behind; server time in Settings; the exhaustive case.
+changed expectation: the exhaustive model case described the old behaviour, that a choice replaced before it started still counted on the next day. It now compares with a plain model: one choice in force, at most one waiting, a new save replaces the waiting one.
+planted faults (mutants.mjs): 17 of 17 noticed, among them the three the review found unnoticed.
+npm test chain: 3,243 tests, 3,242 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: the same list as in round 1, 717 of 749 passed. All 32 failures are on the unchanged known-failures list. Two more than in round 1 (plan.spec.js, "today action strip starts the next planned item" and "start next launches ..."); both are on the known list and fail now and then at any hour, also on the round 1 code and the code before this task: the summary "Other actions" lies over the Start button while the page settles. (Corrected in round 3; this line first gave the hour as the cause.)
+household-my-day (Meal Prep emulators): 21 of 21.
+random saves: 9,000 on one device and 9,000 on two connected devices against the plain model: 0 wrong dates, 0 errors, 0 different between the devices. 30,000 more saves on two devices: 0 finished days judged again.
+random moves: 600 runs, 200 of them with the old version on the second device: 0 lost, 0 double, 0 different, 0 in another day than chosen last. The server's real reader refused 20 (6 of the 400 with the new version on both): each time two moves made without a connection had the same number, and the last choice was the day the task was in already.
+older version: reads the new records the same in 11,422 of 12,800; the others are the day of the save or the day after.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r2/
+
+## TASK-111/114 round 3 (clock ahead) and TASK-129 · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: 3 deadline cases and 6 TASK-129 cases fail on a59c636 (red-a1.txt, red-129.txt); both new browser cases fail there too (browser-red-before-fix.txt).
+planted faults (mutants.txt): 20 of 20 noticed, among them the two the review found unnoticed.
+npm test chain: 3,257 tests, 3,256 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: the same list as before plus the 2 new cases: 720 of 751 passed. 30 of the 31 failures are on the unchanged known-failures list. The other one, task-completion.spec.js "O1: the durable Completed list never offers Undo ...",
+  stopped on an error inside Playwright ("Object with guid ... was not bound in the connection"), not on a check; repeated, it passed 12 of 12, and the whole file 19 of 19.
+household-my-day (Meal Prep emulators): 21 of 21.
+clocks (random): 21,000 saves on two devices with clocks up to 10 days wrong, 15,563 by a device that had heard the server: 0 finished days changed, 0 choices held back, 0 wrong in Settings, 4 named conflicts that a new save ends.
+right clocks (random): 11,200 saves on one or two updated devices against the plain model: 0 wrong dates, 0 different. 2,400 runs with two updated devices: the last choice was never lost (live 907).
+  4,800 runs with one updated and one old device: the last choice was lost in 446 and 428 of 2,400 (live 907), but in 4 single runs it was lost where live kept it (decision 86, limit 7). The code approved in round 2 gives the same 4.
+TASK-129 (random, 330 runs, the same steps on each pair of versions, the server's real reader): at the end it refused live 163, both updated 9, one updated 73, live and then updated 19. It never refused where live was readable; 0 double, 0 different between the devices, 0 in another day than the app shows.
+  All that remain are two moves on two devices that had not heard of each other. After one more move of that task to another day: 0 refused (live 53).
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r3/
+
+## TASK-129, review round 1 (finished days) · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: the new test over all histories (with and without calendar plans, before and after noon, every next change) fails on dc4c35b (red-before-fix.txt), and in another case also with the reviewer's one extra condition (red-with-trial-fix.txt).
+random, next to the real live code (finished.mjs, 6 seeds): 504 histories, 354 with and 150 without calendar plans, written by live, new and mixed devices; 2,298 next changes, 851 of them with a correction. The correction changed a finished day 0 times.
+  The same runs show the fault of dc4c35b 100 times and that of the one condition once, so the generator does produce the cases. Wherever live puts the task in the chosen day, every finished day is the same as on live (0 differences; after a removal the original counts in its own day again, as before).
+  Not equal to live: 56 changes (missed or unknown becomes made) and 215 with another count, all where live loses the task and the new version does not. With the correction switched off they are the same, and live does the same in the simplest history (simple-live.txt). Decision 86, limit 13.
+  0 other tasks changed, 0 in another day than chosen (live 1,064), the server never refused where it reads live.
+stored moves (paired129.mjs, 150 runs): refused at the end live 46, both updated 4, one updated 21, live and then updated 9; never where live is readable. After one more move to another day 0 (live 12).
+planted faults (m1.txt to m3.txt, mutants.mjs): 28 of 28 noticed, with those of the reviewer that can change data or a finished day. Two of the reviewer's make no difference (strict smaller start; also for tasks never carried).
+npm test chain: 3,263 tests, 3,262 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: planning, plan, My Day, week, carrying, calendar, partner, today, task completion and review specs: 643 of 652 passed; the 9 failures are on the unchanged known-failures list. daily-use and settings-sync only hosted this time. household-my-day (Meal Prep emulators): 21 of 21.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree; two devices without calendar plans (the test stand-in does not sync those).
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r4/
+
+## TASK-129, last round (a move wins over a rename on two updated devices) · 2026-12-26 (tested by Claude, the builder)
+hosted: a CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+failing first: 432 combinations (highest number 1 to 6; rename, tick, removal; moved in the form or under Unfinished; three days, also days that still hold an old copy; either device; either sync order): on 7d81a52 the move was lost in 144, all with number 3 or 5 (red-before-fix.txt).
+after the fix: 0 of 432 lost, both devices agree, and the server's real reader takes every result and finds the task in the chosen day (green.txt, full-race.test.js.txt). The test in the repository keeps all 36 kinds in both sync orders, because the full one takes most of a minute; it fails with the old sign.
+finished days, random, next to the real live code (finished.mjs, 3 new seeds): 1,051 changes, 453 with a correction: the correction changed a finished day 0 times; 0 differences where live has the task in the same day.
+npm test chain: 3,264 tests, 3,263 passed, 0 failed, 1 skipped. Lint 0 errors, www parity.
+browser, local: plan, planning, unfinished, tomorrow, calendar and personal-day specs: 318 of 326 passed; the 8 failures are on the unchanged known-failures list. All others only hosted this time.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, the merged tree.
+evidence: D:/ChronaSenseQualificationEvidence/20261226-task111/r5/

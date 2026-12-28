@@ -45,6 +45,9 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
   const onRemoteChange = typeof deps.onRemoteChange === 'function' ? deps.onRemoteChange : () => {};
   const onHistoryLoaded = typeof deps.onHistoryLoaded === 'function' ? deps.onHistoryLoaded : () => {};
 
+  const now = typeof deps.now === 'function' ? deps.now : () => Date.now();
+  const steadyNow = typeof deps.steadyNow === 'function' ? deps.steadyNow : () => performance.now(); // nobody can put this one back
+
   let deadlineListener = null; // { ref, roomId, token }
   let offDayListener = null;
   let listenerToken = 0;
@@ -193,13 +196,45 @@ export function createPlanByDeadlineSyncBridge(deps = {}) {
     answered.offDays = null;
   }
 
-  function attachAll() { attachDeadlines(); attachOffDays(); }
-  function detachAll() { detachDeadlines(); detachOffDays(); }
+  // ── the server's time ───────────────────────────────────────────────────
+  // storage.js keeps the last known difference across restarts. That is good enough for most things, but it is wrong once the
+  // clock was changed since. A deadline may start in the past of the others only when the time is certain (TASK-114).
+
+  let timeListener = null; // { ref, hear }
+  let heardTime = null;    // { offset, server, wall, steady }
+
+  function attachServerTime() {
+    if (timeListener) return;
+    let ref;
+    try { ref = getRoomRef()?.root?.child('.info/serverTimeOffset'); } catch { return; }
+    if (typeof ref?.on !== 'function') return;
+    const hear = snap => {
+      const offset = snap.val();
+      if (!Number.isFinite(offset) || offset === heardTime?.offset) return; // the same answer again says nothing about the clock since
+      heardTime = { offset, server: now() + offset, wall: now(), steady: steadyNow() };
+    };
+    timeListener = { ref, hear };
+    ref.on('value', hear);
+  }
+
+  function detachServerTime() {
+    timeListener?.ref.off('value', timeListener.hear); // storage.js listens there too
+    timeListener = null;
+  }
+
+  /** The server's time as heard since this page was opened, or null. Never behind the real time when the clock is put back;
+   *  the steady clock may stand still while the device sleeps, therefore the larger of the two. */
+  function serverTimeNow() {
+    return heardTime && heardTime.server + Math.max(now() - heardTime.wall, steadyNow() - heardTime.steady);
+  }
+
+  function attachAll() { attachDeadlines(); attachOffDays(); attachServerTime(); }
+  function detachAll() { detachDeadlines(); detachOffDays(); detachServerTime(); }
 
   return {
     pushAllDeadlines, handleRemoteDeadlineSnapshot, attachDeadlines, detachDeadlines,
     pushAllOffDays, handleRemoteOffDaySnapshot, attachOffDays, detachOffDays,
-    attachAll, detachAll, historyLoaded, repository,
+    attachAll, detachAll, historyLoaded, serverTimeNow, repository,
   };
 }
 

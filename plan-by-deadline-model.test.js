@@ -8,7 +8,7 @@ import {
   findEqualAuthorityConflicts, activeEqualAuthorityConflicts,
   evaluatePlanningDeadlineQualification,
   validateIntentionalOffDayRecord, offDayDeclaredAtForDeadline,
-  pickCanonicalRevisionId,
+  pickCanonicalRevisionId, deadlineIdSavedAt,
 } from './plan-by-deadline-model.js';
 
 const MANILA = 'Asia/Manila';
@@ -305,4 +305,77 @@ test('offDayDeclaredAtForDeadline: reversible before the deadline — a revoke b
   assert.equal(offDayDeclaredAtForDeadline(revokedAfterDeadline, deadline), 1000); // revoke came too late to matter
 
   assert.equal(offDayDeclaredAtForDeadline(null, deadline), null);
+});
+
+// ── TASK-114: the choice saved last wins from its start day on ─────────────
+
+const manila = (date, hhmm) => iso(`${date}T${hhmm}:00+08:00`);
+const cutoffs = (revisions, dates, zone = MANILA) => dates.map(date => {
+  const ms = deadlineInstantForCalendarDate(date, revisions);
+  return ms === null ? null : new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+});
+const saveAll = (saves, seed = []) => saves.reduce((revisions, [time, date, at], index) => proposeDeadlineRevision(revisions, { id: deadlineIdSavedAt(`s${index}`, revisions, manila(date, at)), deadlineTime: time, timezone: MANILA }, manila(date, at)).revisions, seed);
+const EIGHT = [{ id: 'old', deadlineTime: '08:00', timezone: MANILA, effectiveFromInstant: manila('2026-12-01', '08:00') }];
+const WEEK = ['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
+
+test('TASK-114: 20:00 saved at 05:00, then 07:00 saved at 06:00: 07:00 from that day on', () => {
+  assert.deepEqual(cutoffs(saveAll([['20:00', '2026-12-10', '05:00'], ['07:00', '2026-12-10', '06:00']], EIGHT), WEEK), ['08:00', '07:00', '07:00', '07:00', '07:00']);
+  assert.deepEqual(cutoffs(saveAll([['20:00', '2026-12-10', '05:00'], ['07:00', '2026-12-10', '06:00']]), WEEK), [null, '07:00', '07:00', '07:00', '07:00']);
+});
+
+test('TASK-114: a pending choice for tomorrow never fires after a later one', () => {
+  // 20:00 saved at 20:30 starts tomorrow; 21:00 saved at 20:45 starts today.
+  assert.deepEqual(cutoffs(saveAll([['20:00', '2026-12-10', '20:30'], ['21:00', '2026-12-10', '20:45']], EIGHT), WEEK), ['08:00', '08:00', '21:00', '21:00', '21:00']);
+});
+
+test('TASK-114: changed many times in one morning, and saved twice in a row', () => {
+  assert.deepEqual(cutoffs(saveAll([['20:00', '2026-12-10', '05:00'], ['07:00', '2026-12-10', '05:20'], ['06:30', '2026-12-10', '05:40'], ['09:00', '2026-12-10', '06:00']], EIGHT), WEEK.slice(2)), ['09:00', '09:00', '09:00']);
+  assert.deepEqual(cutoffs(saveAll([['07:00', '2026-12-10', '05:00'], ['20:00', '2026-12-10', '05:30'], ['07:00', '2026-12-10', '06:00']], EIGHT), WEEK), ['08:00', '07:00', '07:00', '07:00', '07:00']);
+  assert.deepEqual(cutoffs(saveAll([['20:00', '2026-12-10', '05:00'], ['07:00', '2026-12-10', '05:30'], ['20:00', '2026-12-10', '06:00']], EIGHT), WEEK.slice(2)), ['20:00', '20:00', '20:00']);
+  assert.deepEqual(cutoffs(saveAll([['20:00', '2026-12-10', '05:00'], ['20:00', '2026-12-10', '05:01']], EIGHT), WEEK.slice(2)), ['20:00', '20:00', '20:00']);
+});
+
+test('TASK-114: a time saved, changed and saved again in one evening counts from the next day', () => {
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '18:30'], ['20:00', '2026-12-10', '18:31'], ['05:00', '2026-12-10', '18:32']], EIGHT), WEEK), ['08:00', '08:00', '05:00', '05:00', '05:00']);
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '18:30'], ['05:00', '2026-12-10', '18:31'], ['05:00', '2026-12-10', '18:32']], EIGHT), WEEK), ['08:00', '08:00', '05:00', '05:00', '05:00']);
+});
+
+test('TASK-114: a mistake corrected before it started never counts', () => {
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '21:00'], ['08:00', '2026-12-10', '21:01']], EIGHT), WEEK), ['08:00', '08:00', '08:00', '08:00', '08:00']);
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '21:00'], ['09:00', '2026-12-10', '21:01']], EIGHT), WEEK), ['08:00', '08:00', '08:00', '09:00', '09:00'], 'the 08:00 in force comes first on the next day');
+  // It did start: the day it already decided stays.
+  assert.deepEqual(cutoffs(saveAll([['05:00', '2026-12-10', '21:00'], ['09:00', '2026-12-11', '05:01']], EIGHT), WEEK), ['08:00', '08:00', '05:00', '09:00', '09:00']);
+});
+
+/** The rule in its plainest form: one choice in force and at most one waiting; a new save replaces the waiting one. */
+function plainModel(saves) {
+  const history = [{ start: EIGHT[0].effectiveFromInstant, time: '08:00' }];
+  for (const [time, date, at] of saves) {
+    const nowMs = manila(date, at), day = 86400000, today = manila(date, time);
+    if (history.at(-1).start > nowMs) history.pop();
+    history.push({ start: today >= nowMs ? today : today + day, time });
+  }
+  return date => history.map(({ start, time }, i) => ({ start, at: manila(date, time), next: history[i + 1]?.start ?? Infinity })).find(({ start, at, next }) => start <= at && next > at)?.at ?? null;
+}
+
+test('TASK-114: over every three times and moments, the last choice governs every date from its start on; what was in force governs until then; a choice that never started governs nothing', () => {
+  const times = ['00:00', '05:30', '06:00', '12:00', '20:00', '23:59'], moments = [['2026-12-10', '00:00'], ['2026-12-10', '05:45'], ['2026-12-10', '12:00'], ['2026-12-10', '23:30'], ['2026-12-11', '00:10'], ['2026-12-11', '21:00']];
+  for (const first of times) for (const second of times) for (const third of times) for (let i = 0; i < moments.length - 2; i++) {
+    const saves = [[first, ...moments[i]], [second, ...moments[i + 1]], [third, ...moments[i + 2]]];
+    const revisions = saveAll(saves, EIGHT), expected = plainModel(saves);
+    for (const date of [...WEEK, '2026-12-14']) assert.equal(deadlineInstantForCalendarDate(date, revisions), expected(date), `${first} ${second} ${third} ${i} ${date}`);
+  }
+});
+
+test('TASK-114: without a save time in the id (what an older version sees) the last choice wins too, from the next day at the latest', () => {
+  let revisions = EIGHT;
+  for (const [id, time, at] of [['a', '20:00', '05:00'], ['b', '07:00', '06:00']]) revisions = proposeDeadlineRevision(revisions, { id, deadlineTime: time, timezone: MANILA }, manila('2026-12-10', at)).revisions;
+  assert.deepEqual(cutoffs(revisions, WEEK), ['08:00', '07:00', '07:00', '07:00', '07:00']);
+});
+
+test('TASK-114: with a clock change in the same night the last choice still wins', () => {
+  const at = value => iso(value);
+  let revisions = proposeDeadlineRevision([], { id: 'a', deadlineTime: '20:00', timezone: NY }, at('2026-11-01T00:30:00Z')).revisions; // Oct 31, 20:30
+  revisions = proposeDeadlineRevision(revisions, { id: 'b', deadlineTime: '07:00', timezone: NY }, at('2026-11-01T01:00:00Z')).revisions;
+  assert.deepEqual(cutoffs(revisions, ['2026-11-01', '2026-11-02'], NY), ['07:00', '07:00']);
 });

@@ -26,7 +26,9 @@
 import {
   validDeadlineTime,
   validDeadlineTimezone,
-  pickCanonicalRevisionId,
+  deadlineIdSavedAt,
+  deadlineSaveTime,
+  pickDeadlineRevisionId,
   proposeDeadlineRevision,
   normalizeDeadlineRevisionHistory,
   revisionsAreSemanticDuplicates,
@@ -223,8 +225,10 @@ export function createPlanByDeadlineRepository(deps = {}) {
      *  the envelope (never deleted) as historical provenance, alongside the
      *  new one.
      *  @param {{deadlineTime:string, timezone:string}} candidate @param {number} nowMs
+     *  @param {{sure?:boolean}} [options] `sure`: nowMs is the server's time, heard on this connection. Then a save time in the
+     *  future came from a wrong clock, and the choice starts from nowMs (it still counts as the later one).
      *  @returns {{revision:object, revisions:object[]}} usable revisions only */
-    proposeDeadline(candidate, nowMs) {
+    proposeDeadline(candidate, nowMs, { sure = false } = {}) {
       if (!candidate || !validDeadlineTime(candidate.deadlineTime) || !validDeadlineTimezone(candidate.timezone)) {
         throw new Error('A candidate deadline revision (deadlineTime, timezone) is required.');
       }
@@ -232,9 +236,14 @@ export function createPlanByDeadlineRepository(deps = {}) {
       if (key === null) throw new Error('No account is active, so there is no plan-by-deadline cache to change.');
       const envelope = readDeadlineEnvelope(storage, key);
       const existingUsable = usableRevisions(envelope);
-      const { revision, revisions } = proposeDeadlineRevision(existingUsable, { id: idGenerator(), deadlineTime: candidate.deadlineTime, timezone: candidate.timezone }, nowMs);
+      const stored = envelope ? Object.values(envelope.revisions) : [];
+      const savedAt = deadlineSaveTime(stored, nowMs);
+      const id = deadlineIdSavedAt(idGenerator(), stored, savedAt);
+      const { revision, added, revisions } = proposeDeadlineRevision(existingUsable, { id, deadlineTime: candidate.deadlineTime, timezone: candidate.timezone },
+        sure ? nowMs : savedAt, // not sure: a clock that is behind must never reach back into finished days
+        { leftOut: stored.filter(r => !existingUsable.includes(r)) });
       const nextRevisions = { ...(envelope ? envelope.revisions : {}) }; // preserves any old conflicting entries untouched
-      revisions.forEach(r => { nextRevisions[r.id] = r; });
+      added.forEach(r => { nextRevisions[r.id] = r; });
       writeDeadlineEnvelope(storage, key, { schemaVersion: PLAN_BY_DEADLINE_SCHEMA_VERSION, revisions: nextRevisions });
       return { revision, revisions };
     },
@@ -276,7 +285,7 @@ export function createPlanByDeadlineRepository(deps = {}) {
         }
         const semanticMatchId = Object.keys(candidateById).find(existingId => existingId !== id && revisionsAreSemanticDuplicates(candidateById[existingId], remote));
         if (semanticMatchId) {
-          if (pickCanonicalRevisionId(semanticMatchId, id) === id) {
+          if (pickDeadlineRevisionId(semanticMatchId, id) === id) {
             delete candidateById[semanticMatchId];
             candidateById[id] = remote;
             droppedIds.push(semanticMatchId);
