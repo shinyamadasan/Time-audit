@@ -8740,6 +8740,4 @@ branch way-back-with-sharing-off: way-back-offline-opening (475997f) with TASK-1
 app code: 475997f plus the reviewed lines of TASK-124; against the release only `sw.js` (switched off) and the lines of TASK-121 in index.html differ. Token: 20261227-sharing-way-back, because the governed files are not those of the time release any more.
 tests: tests/offline-opening-way-back.spec.js goes back from release-sharing-off now, and has one more case (sharing OFF pressed without a network). The release is a parent of this branch.
 
-2026-12-27, TASK-121 release: merged the last test-only commit of the time release (7559387, reviewed in 20a79f7), the week-names test fix (d3723b5) and the review record of this task (e2b9ed9). No app file changed. The way back is made again on top of this head. WIDER_COUNT 2105.
-
 2026-12-28, test only (tests/my-day-morning.spec.js): "add: two taps plus typing" was red twice in hosted runs (52156710483, 52177012495) with "handle … was not bound in the connection", after all its checks had passed. The page was closed while the completion server of the test still read from it. Now every closing waits until the open answers are given. Forced: the old file fails with the same error, the new one passes. The checks, the number of cases and the time limits are the same.
