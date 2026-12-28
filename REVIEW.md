@@ -5624,3 +5624,47 @@ A real phone, Android, Safari, Firefox, real accounts, GitHub Pages itself, the 
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261227-task121-integration-review/
 Gate: `approved`, held for the owner (it decides which version opens, and sits on accounting code). Nothing was merged or deployed.
+
+## TASK-124, sharing OFF also stops activities, times and priorities · 2026-12-26 · independent review (Claude, not the builder)
+
+**Verdict: APPROVED. No must-fix.** Candidate 273bb11c, base e83c715. Gate: `approved`, held for the owner (privacy, red zone). Not merged, not deployed, no app code changed.
+Evidence: D:/ChronaSenseQualificationEvidence/20261226-task124-review/ (`review-probes.spec.js` holds my cases; they run from `tests/`).
+
+### Run by me (emulator, real rules, synthetic people; the partner's account streams every state of the raw record)
+- **OFF record, whole:** dates, name, time zone, update time, `prepStatus`, `partnerView.soFar` with two totals. `/public`: name, avatar, deep hours, date, update time. No activity, time, category, priority or task id.
+- **Histories, no state with a day while OFF was saved:** OFF, ON, OFF; reload; offline and back; OFF pressed offline and the page reloaded; a closed device with an old ON while the server says OFF; a new device; a missing choice;
+  one device offline with ON while the other turns OFF (4 of 4 returns clean); OFF, partner removed, connected again (190 reads: refused, then clean). Entries, plans, reviews and Brain Dump were equal before and after.
+- **ON against the real old files:** the same record except for three moments in time (two update times and the end of the empty time that runs until now).
+- **Old beside new:** no loop. Two new devices with the card open and one old: 5 changes, each ended clean, then 0 writes in 6 s. No card open: the old form was last 2 of 6 times. The builder's 12 of 16 agrees with the builder's log (6 of 8, twice).
+- **The request each minute:** 5 in 5 minutes when visible, 0 hidden, 0 offline, 0 after leaving, still 5 after ten reopenings.
+- **Rendered:** Settings (OFF, ON, not yet saved), partner page, My Day card at 320, 360, 390, 1280 px and 200% text (360 px only at 100%), sign-in page. I took 56 pictures and opened 8. The app has only a dark look. Words are true; the Settings list equals the record.
+  Settings is 25 px too wide at 320 px, from buttons in another section; the same on the base.
+- **Suites:** npm test complete, 0 failed, 1 skipped. partner-sharing-text 25 of 25; settings-sync, partner-view, wife-shared 76 of 76; household-my-day and the two partner-plan specs 44 of 44.
+  partner-view-mobile-navigation: 4 of 4 timed out in my run started from the Meal Prep folder, and pass 4 of 4 from the repo on base and candidate. I did not find the cause of the timeouts.
+- **Pins** recomputed, equal to ci.yml (web d052fae4, bundle 18a93448, rules 14031b8f). www/, functions/shared and rules checks pass. Known-failures list unchanged. Hosted CI 51904392702: success on this head.
+
+### Only read
+Changed tests: they turn ON where they need a day, or expect "not shared"; none weakened. The server refresh writes tasks only when the saved choice is ON, and its conditional write fails when the record changed meanwhile. Rules, functions and extension are unchanged.
+
+### Trial merge with 27ab5f1e (TASK-120 + 127), thrown away
+Conflicts: ci.yml, CHANGELOG.md, DECISIONS.md, TEST_REPORT.md, index.html, www/index.html, personal-day-boundary-web-runtime.test.js. storage.js and household-my-day.js merge by themselves. In index.html only tokens conflict.
+With TASK-124's side taken there, partner-sharing-text passes 25 of 25 and 137 model, storage and timer checks pass. For the real merge:
+1. One new token on both sides' files. Taking TASK-124's side puts timer-command.js back on `20261222-task086r2`, which was shipped with other bytes, and leaves one `20261225-checkin-privacy` behind.
+2. Retire both sides' tokens in the runtime test. Recompute pins and count (1,838 + 10 = 1,848 by arithmetic; confirm with --list).
+3. The way-back builds of TASK-120 and 127 were made without TASK-124: going back to one sends the day with OFF again. The release page must say so.
+
+### Low, no fix needed for this release
+- **L1** household-my-day-model.js:40-46: a server `planUpdate` beside an OFF record is still shown as tasks (`planupdate-off.mjs`; the same on the base). The server writes one only while the saved choice is ON, so it needs an OFF that is not saved yet; the card then says
+  "Your day may be shared again". But Decision 85 says that the reader treats everything without the mark as not shared, and for this field it does not.
+- **L2** partner-view-model.js:155: ON pressed after OFF while the planning numbers are not known leaves the old `partnerView.soFar` in the record until the next full write. Only old totals, never shown; ON is then not byte for byte as before.
+- **L3** docs/RELEASE_TASK_124_SHARING_OFF.md, "it can come back": the tries say it often does (12 of 16). "Often comes back" is more exact.
+
+### For the owner
+- With OFF the partner still gets: deep and waste totals, if tomorrow is planned, name, avatar, time zone, time of the last update. The update time moves when the day changes, so they can see that something changed, not what.
+- Every device of both people needs this version, the Android app too. An old one still sends the day with OFF, and an old partner app shows it.
+- "Waste" leaves out sites the browser only observed: 35 such minutes read as "0m". As before, but with OFF there is no timeline beside it that explains it.
+- The switch is hidden while no partner is connected, as before: a choice of ON goes to the next partner at once.
+- Going back to an earlier version sends activities, times and priorities again with OFF.
+
+### Not verified
+A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the real server function beside the app, a really full device (only the repo's own cases with failing saves), sign-out as a history of its own (only the repo's cases).
