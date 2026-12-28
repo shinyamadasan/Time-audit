@@ -307,6 +307,23 @@ test('this device cannot save the change: the text still shows what the server h
   } finally { await her.context.close(); }
 });
 
+test('an answer that arrives just after the connection was lost does not count: the card does not say "Saved" while offline (TASK-132)', async ({browser}) => {
+  await setup({sharing: false});
+  const her = await open(browser, 'alyssa', {sharing: false}), {page, tick} = her, note = page.locator('#partner-sees-note');
+  try {
+    await settings(page); await until(view => view.soFar); await tick.check(); await expect(note).toHaveText(SAVED);
+    // The order, forced: the server has answered, the connection goes, and only then the app gets the answer.
+    await page.evaluate(() => { const real = fbDb.ref.bind(fbDb); globalThis.__held = null;
+      fbDb.ref = path => { const ref = real(path); if (String(path).endsWith('/settings/partnerShareDailyTasks')) { const get = ref.get.bind(ref); ref.get = () => get().then(snap => new Promise(go => { globalThis.__held = () => go(snap); })); } return ref; };
+      globalThis.__real = () => { fbDb.ref = real; }; askWhatPartnerSees(); });
+    await page.waitForFunction(() => !!globalThis.__held);
+    await offline(page); await page.waitForFunction(() => _partnerSeesWatch?.online === false); await expect(note).toHaveText('');
+    await page.evaluate(() => { __real(); __held(); }); await page.waitForTimeout(500);
+    expect(await page.evaluate(() => [_partnerSeesWatch.online, _partnerSeesWatch.fresh])).toEqual([false, false]); await expect(note).toHaveText('');
+    await truth(her, 'a late answer'); await offline(page, false); await expect(note).toHaveText(SAVED, {timeout: 20000}); // and it counts again
+  } finally { await her.context.close(); }
+});
+
 test('not known yet: the text says that the partner may see more, never less', async ({browser}) => {
   await setup({sharing: true});
   const her = await open(browser, 'alyssa', {sharing: true, before: page => page.addInitScript(() => localStorage.setItem('ta3-partner-uid', 'cs-me'))});

@@ -1754,8 +1754,9 @@ function startSync() {
     _planningSync?.heard.delete('live');
     if (online) {
       // Every listener is asked again before this read, and the server answers in order. So once it answers, whatever changed
-      // while this device was offline has arrived. (One small existing value; nothing is done with it.)
-      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/templatesSavedAt`).once('value')).then(() => { if (isCurrentSync()) { notePlanningSource('live'); publishSharedAccountability(); } }, () => {});
+      // while this device was offline has arrived. Nothing is ever stored at this place: a value that this device has written itself
+      // and that still waits would be answered from its own copy, before the server says anything.
+      Promise.resolve(fbDb.ref(`rooms/${syncRoom}/answered`).once('value')).then(() => { if (isCurrentSync()) { notePlanningSource('live'); publishSharedAccountability(); } }, () => {});
       updateSyncPill('connected', 'connected');
       startSyncReconcileTicker();
       deviceRef.set({
@@ -2396,6 +2397,13 @@ function planningSourcesChanged() {
 globalThis.planningSourcesChanged = planningSourcesChanged;
 globalThis.addEventListener?.('load', planningSourcesChanged); // the modules that answer are loaded by then
 
+/** Have these answered for the signed-in account, in this sign-in and since the last connect? Without a running sync: no. */
+function sharingChoiceHeard(sources) {
+  const sync = _planningSync;
+  return !!sync && sync.room === `uid_${currentUser?.uid}` && sync.room === roomCode && sync.room === _localStateOwner
+    && sources.every(source => sync.heard.has(source));
+}
+
 /**
  * Wife/Shared Accountability V1 — builds and (if changed) publishes the allowlisted
  * `/shared` projection. Event-driven: called from discrete plan/entry/settings/link
@@ -2411,10 +2419,10 @@ function publishSharedAccountability() {
   const sharing = settings.partnerShareDailyTasks;
   // A new device does not know yet whether the daily list is shared. Sending now would say "not shared" and remove the list and
   // the numbers. The settings listener publishes as soon as it has answered.
-  if (sharing === undefined && _planningSync && !_planningSync.heard.has('settings')) return;
+  if (sharing === undefined && !sharingChoiceHeard(['settings'])) return;
   // ON can be an old copy: it may have been turned off on another device while this one was closed or offline. So the list is sent
-  // only after the server's choice has arrived; 'live' publishes then (TASK-123).
-  if (sharing === true && _planningSync && !['settings', 'live'].every(source => _planningSync.heard.has(source))) return;
+  // only after the server's choice has arrived; 'live' publishes then (TASK-123). Also before startSync(): restoring the time record publishes.
+  if (sharing === true && !sharingChoiceHeard(['settings', 'live'])) return;
   const PT = globalThis.PlanTomorrowModel;
   const tz = settings.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const todayKey = getDateInTZ(Date.now(), tz);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261227-sharing-way-back">
+<meta name="pdb-release" content="20261228-heard-way-back">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261227-sharing-way-back">
+<link rel="stylesheet" href="style.css?v=20261228-heard-way-back">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261227-sharing-way-back">
-<link rel="stylesheet" href="partner-view.css?v=20261227-sharing-way-back">
+<link rel="stylesheet" href="capability-career.css?v=20261228-heard-way-back">
+<link rel="stylesheet" href="partner-view.css?v=20261228-heard-way-back">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261227-sharing-way-back">
+<link rel="stylesheet" href="planning-continuity.css?v=20261228-heard-way-back">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261227-sharing-way-back">
-<link rel="stylesheet" href="household-my-day.css?v=20261227-sharing-way-back">
-<link rel="stylesheet" href="tabs.css?v=20261227-sharing-way-back">
+<link rel="stylesheet" href="learning-ui.css?v=20261228-heard-way-back">
+<link rel="stylesheet" href="household-my-day.css?v=20261228-heard-way-back">
+<link rel="stylesheet" href="tabs.css?v=20261228-heard-way-back">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2011,7 +2011,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261227-sharing-way-back
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261228-heard-way-back
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2030,50 +2030,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261227-sharing-way-back",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261227-sharing-way-back",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261227-sharing-way-back",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261227-sharing-way-back",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261227-sharing-way-back",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261227-sharing-way-back",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261227-sharing-way-back",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261227-sharing-way-back",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261227-sharing-way-back",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261227-sharing-way-back",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261227-sharing-way-back",
-    "./plan-authority.js": "./plan-authority.js?v=20261227-sharing-way-back",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261227-sharing-way-back",
-    "./commitments-model.js": "./commitments-model.js?v=20261227-sharing-way-back",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261227-sharing-way-back",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261227-sharing-way-back",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261227-sharing-way-back",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261227-sharing-way-back",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261227-sharing-way-back",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261227-sharing-way-back",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261227-sharing-way-back",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261227-sharing-way-back",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261227-sharing-way-back",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261227-sharing-way-back",
-    "./learning-sync.js": "./learning-sync.js?v=20261227-sharing-way-back",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261227-sharing-way-back",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261227-sharing-way-back",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261227-sharing-way-back",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261227-sharing-way-back",
-    "./sop-model.js": "./sop-model.js?v=20261227-sharing-way-back",
-    "./sop-repository.js": "./sop-repository.js?v=20261227-sharing-way-back",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261227-sharing-way-back",
-    "./planning-numbers.js": "./planning-numbers.js?v=20261227-sharing-way-back",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261227-sharing-way-back",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261227-sharing-way-back",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261227-sharing-way-back",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261227-sharing-way-back",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261227-sharing-way-back",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261227-sharing-way-back",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261227-sharing-way-back",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261227-sharing-way-back",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261227-sharing-way-back",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261227-sharing-way-back",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261227-sharing-way-back",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261228-heard-way-back",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261228-heard-way-back",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261228-heard-way-back",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261228-heard-way-back",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261228-heard-way-back",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261228-heard-way-back",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261228-heard-way-back",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261228-heard-way-back",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261228-heard-way-back",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261228-heard-way-back",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261228-heard-way-back",
+    "./plan-authority.js": "./plan-authority.js?v=20261228-heard-way-back",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261228-heard-way-back",
+    "./commitments-model.js": "./commitments-model.js?v=20261228-heard-way-back",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261228-heard-way-back",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261228-heard-way-back",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261228-heard-way-back",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261228-heard-way-back",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261228-heard-way-back",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261228-heard-way-back",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261228-heard-way-back",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261228-heard-way-back",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261228-heard-way-back",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261228-heard-way-back",
+    "./learning-sync.js": "./learning-sync.js?v=20261228-heard-way-back",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261228-heard-way-back",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261228-heard-way-back",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261228-heard-way-back",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261228-heard-way-back",
+    "./sop-model.js": "./sop-model.js?v=20261228-heard-way-back",
+    "./sop-repository.js": "./sop-repository.js?v=20261228-heard-way-back",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261228-heard-way-back",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261228-heard-way-back",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261228-heard-way-back",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261228-heard-way-back",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261228-heard-way-back",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261228-heard-way-back",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261228-heard-way-back",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261228-heard-way-back",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261228-heard-way-back",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261228-heard-way-back",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261228-heard-way-back",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261228-heard-way-back",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261228-heard-way-back",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2082,47 +2082,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261227-sharing-way-back"></script>
+<script src="storage.js?v=20261228-heard-way-back"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261227-sharing-way-back"></script>
-<script src="timer-command.js?v=20261227-sharing-way-back"></script>
-<script src="accounting-capability.js?v=20261227-sharing-way-back"></script>
+<script src="accounting-command.js?v=20261228-heard-way-back"></script>
+<script src="timer-command.js?v=20261228-heard-way-back"></script>
+<script src="accounting-capability.js?v=20261228-heard-way-back"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20261227-sharing-way-back"></script>
-<script src="focus-wallet.js?v=20261227-sharing-way-back"></script>
+<script src="insights.js?v=20261228-heard-way-back"></script>
+<script src="focus-wallet.js?v=20261228-heard-way-back"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="sop-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261227-sharing-way-back"></script>
+<script type="module" src="daily-routines-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="sop-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261228-heard-way-back"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="learning-sync.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="capability-career-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="life-feed-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261227-sharing-way-back"></script>
+<script type="module" src="learning-plan-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="learning-sync.js?v=20261228-heard-way-back"></script>
+<script type="module" src="capability-career-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="life-feed-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261228-heard-way-back"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="shared-accountability-model.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="partner-view-model.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261227-sharing-way-back"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261228-heard-way-back"></script>
+<script type="module" src="shared-accountability-model.js?v=20261228-heard-way-back"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261228-heard-way-back"></script>
+<script type="module" src="partner-view-model.js?v=20261228-heard-way-back"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261228-heard-way-back"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261228-heard-way-back"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261227-sharing-way-back'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261228-heard-way-back'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="commitments-sync.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261227-sharing-way-back"></script>
-<script type="module" src="learning-ui.js?v=20261227-sharing-way-back"></script>
+<script type="module" src="operational-plan-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="commitments-sync.js?v=20261228-heard-way-back"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261228-heard-way-back"></script>
+<script type="module" src="learning-ui.js?v=20261228-heard-way-back"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -16389,7 +16389,7 @@ function watchPartnerSees() {
   undo.push(() => clearInterval(again), () => left.disconnect(), () => document.removeEventListener('visibilitychange', back));
   listen('.info/connected', online => {
     watch.online = online === true;
-    if (!online) watch.fresh = false;
+    if (!online) { watch.fresh = false; watch.ask++; clearTimeout(watch.timer); } // an answer that still arrives is from before
     renderPartnerSees();
     askWhatPartnerSees();
   });
@@ -17907,7 +17907,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261227-sharing-way-back"></script>
+<script src="focus-mode.js?v=20261228-heard-way-back"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18238,11 +18238,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261227-sharing-way-back"></script>
+<script defer src="daily-command-center.js?v=20261228-heard-way-back"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261227-sharing-way-back"></script>
+<script defer src="household-my-day-model.js?v=20261228-heard-way-back"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261227-sharing-way-back"></script>
+<script defer src="household-my-day.js?v=20261228-heard-way-back"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@
 import { test, expect } from '@playwright/test';
 import * as L from './offline-lab.mjs';
 
-const RELEASE = 'ff3900f7fbf67c1023378e586cf3796e4f3ac081'; // the app files of branch release-sharing-off
+const RELEASE = 'e78b8e381b1c3608c93670d914c3c6b9bdf2f1c0'; // the app files of branch release-sharing-off
 const TIME_BACK = '08abd2d7fa40cee25be5922132dc961c92084b9b'; // branch way-back-task-128: the way back from the time release itself; made without TASK-124
 const MIN = 60000;
 let lab, d, world, pressed;
@@ -25,13 +25,13 @@ const later = async minutes => { const page = await d.context.newPage(); await p
   await page.goto(new URL('/blank', lab.url).href); await page.evaluate(ms => localStorage.setItem('__off', String((Number(localStorage.getItem('__off')) || 0) + ms)), minutes * MIN); await page.close(); };
 const noted = page => page.waitForFunction(() => Object.keys(localStorage).some(key => key.includes('ta3-heartbeat-ts') && Date.now() - Number(localStorage.getItem(key)) < 20000), null, { timeout: 25000 });
 const waits = page => page.evaluate(() => { const c = accountingCoordinator(); return [...c.snapshot().queue.map(item => item.action || item.command?.action || item.kind), ...c.captures(roomCode).map(item => item.action)]; });
-const isRelease = page => page.evaluate(() => /20261227-sharing-off/.test(document.querySelector('meta[name="pdb-release"]').content));
+const isRelease = page => page.evaluate(() => /20261228-sharing-heard/.test(document.querySelector('meta[name="pdb-release"]').content));
 const names = page => page.evaluate(async () => (await caches.keys()).filter(name => name.startsWith('chrona-app-files-')));
 
 /** The page and all its own files are those of this build (the time release with TASK-124): its token everywhere, nothing from a stored set. */
 const isTimeRelease = async page => { const seen = await page.evaluate(() => ({ page: document.querySelector('meta[name="pdb-release"]').content, set: document.documentElement.dataset.appFiles || null,
   files: performance.getEntriesByType('resource').filter(file => file.name.startsWith(location.origin) && /\.(js|css)(\?|$)/.test(file.name)).map(file => [file.name.split('/').pop(), file.deliveryType]) }));
-  expect(seen.page).toBe('20261227-sharing-way-back'); expect(seen.set).toBeNull(); expect(seen.files.length).toBeGreaterThan(60); expect(seen.files.filter(([name, from]) => name.includes('sharing-off') || from === 'cache-storage')).toEqual([]); };
+  expect(seen.page).toBe('20261228-heard-way-back'); expect(seen.set).toBeNull(); expect(seen.files.length).toBeGreaterThan(60); expect(seen.files.filter(([name, from]) => name.includes('sharing-heard') || from === 'cache-storage')).toEqual([]); };
 
 /** The device ran the release: files stored; offline a check-in came due, then Stop and the next Start. Session B runs and the app is closed. */
 async function ranTheRelease() {

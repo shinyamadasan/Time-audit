@@ -8741,3 +8741,12 @@ app code: 475997f plus the reviewed lines of TASK-124; against the release only 
 tests: tests/offline-opening-way-back.spec.js goes back from release-sharing-off now, and has one more case (sharing OFF pressed without a network). The release is a parent of this branch.
 
 2026-12-28, test only (tests/my-day-morning.spec.js): "add: two taps plus typing" was red twice in hosted runs (52156710483, 52177012495) with "handle … was not bound in the connection", after all its checks had passed. The page was closed while the completion server of the test still read from it. Now every closing waits until the open answers are given. Forced: the old file fails with the same error, the new one passes. The checks, the number of cases and the time limits are the same.
+
+## Release sharing OFF, after its review (d914296: M1, M2, S1, S2) with TASK-132 · 2026-12-28 (built by Claude)
+M1, storage.js: `sharingChoiceHeard()`; ON and "never chosen" send nothing before the server's choice was heard for this account in this sign-in, also when no sync runs yet. The check after a connect reads a place that is never written. DECISIONS #87.
+TASK-132, index.html `watchPartnerSees()`: when the connection goes, a question under way no longer counts, so the card does not say "Saved" offline.
+M2, S1, S2: the three pages say to remove the partner before going back, and to revert the off switch commit first.
+tests: new tests/sharing-off-start.spec.js (8 cases, the order is forced) and 1 case in tests/partner-sharing-text.spec.js.
+  partner-view (12 cases) and wife-shared-accountability (4) published without a sync. The app starts it in the same step in which it answers a sign-in, so their pages now run the real `startSync()` on the stand-in database (which got `transaction` and `.info/connected`). Every check stays, one is more exact: with a sync the record also holds the planning numbers of TASK-107, so the word "streak" is allowed there and nowhere else.
+token: 20261228-sharing-heard; 20261227-sharing-off is retired. WIDER_COUNT 2128. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
+on this branch: made again on top of the release (one merge). Token 20261228-heard-way-back; 20261227-sharing-way-back is retired. WIDER_COUNT 2107: the case of tests/sharing-off-start.spec.js that opens from the stored copy is not here, because this build keeps none. tests/offline-opening-way-back.spec.js goes back from the release's new files (e78b8e38).

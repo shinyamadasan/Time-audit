@@ -33,6 +33,9 @@ Status: candidate on `task-128-overtaken-start`, which contains all three, not l
 ## How to go back
 **There is one build to go back to, for all three: branch `way-back-task-128` (the app files of `way-back-task-127`, web tree `30e7efd0`). Never go back to the plain earlier version, and not to `way-back-task-120`.** With those, a device where something still waits would stop saving time.
 If something else went live after this release, stop: the way-back build must get those changes first. The one exception is the opening without internet (TASK-121): take that back first (docs/RELEASE_WAY_BACK_WITH_SHARING_OFF.md; if you read this on `main` after that step, it is done), then go on here.
+
+**Is "sharing OFF" (TASK-124) live? Then this build sends your day to your partner again, also with sharing OFF, at its first opening. Before you go back, open Settings › Partner and press Remove partner if your day must not be seen; connect again after going forward (docs/RELEASE_TASK_124_SHARING_OFF.md, "How to go back").**
+
 1. On `main`, make one merge that takes exactly the files of that branch. Nothing is reverted first:
 ```
 git merge -s ours --no-commit --no-ff origin/way-back-task-128
