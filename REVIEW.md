@@ -6811,3 +6811,18 @@ Otherwise the owner page is true, plain and complete, and its steps work as writ
 
 ### Not checked
 The end of the two hosted runs; accounting-release-artifacts:192 with a forced pause (needs an Android build); the full suites here (hosted only); a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its rules, GitHub Pages.
+
+### Recheck of the last push · 2026-12-28 (Claude, not the builder)
+**`release-integrated-rest` 55006e1b5921ef1f0bd6f4c1f9ba995fd28dbd10: APPROVED. `way-back-integrated-rest` dd9da0ef3c25f4dbe4bd83fef49e717dcd809eab: APPROVED.** No must-fix, no should-fix. Gate: `approved`, held for the owner.
+Condition, per head: its own hosted run ends green on exactly this commit. Neither had started when this was written. These two heads replace ca5a3e09 and a179a23f, whose app files they have unchanged. Of the old runs the one of the way back (52373389895) is green; the one of the release (52373292675) was still running, no job red.
+
+1. **Only tests, records, texts and the count.** No app file, www/, token, script, rule or known-failures entry changed. Pins built again from both commits: the same as before and as in ci.yml.
+2. **My list is done.** T1; T2 in all seven places; T3: 967 in both, lists 3,203 and 3,113. S1 to S4 say it rightly and plainly, the late question is TASK-143. No assertion was lost, nothing is retried or skipped.
+3. **Beyond my list: the time of a press taken in the page, 1 s instead of 2 s. Stricter, and it holds.**
+   - `pressTime` counts only a real key or click and fails when none arrives.
+   - Without a fault the saved times differ by 1 to 4 ms: 11 of 11 cases of the three specs, with the PC under load.
+   - With a deliberate fault (Stop saved 1.5 s late) all three specs go red. The old integrated-release spec stays green with it. One minute late: red as well.
+   - Not seen by it: a press that waits because the page is busy. The app takes its time in the same moment. No test here was made for that.
+4. **Going back:** from f76735f4 with the new heads: release, way back, forward, back, forward, and the off switch reverted first and then the way back: each exactly the named tree. The switch not reverted: conflict in ci.yml only.
+
+Not run again: the builder's 54 changed cases (forced here before with the same change, 20 of 20), npm test, the full suites. Evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release-review/last-push/.
