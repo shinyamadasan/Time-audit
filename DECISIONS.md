@@ -2546,3 +2546,25 @@ The stored format, database rules and server are unchanged; the note of point 10
 **Rejected.** *Ordering refreshes first:* the order is what keeps changes after the ones they depend on. *Marking every refresh as a confirmed read when it is made:* the first download needs the other kind, and refreshes already stored would stay stuck.
 
 **Known limits.** Each pass reads one waiting refresh; the app makes at most one per tab. After several closed days scheduled blocks are recorded for yesterday and today only: older, a separate fault (`autoLogDueTemplates`), not touched here.
+
+## 90. A Start, a Stop or an end is kept behind old entries that wait for a decision (TASK-135, December 28, 2026)
+
+**Problem.** While old entries of an earlier version waited for the person, every press was refused with "Changing time waits for your retained accounting operation". A Stop at 10 was not kept, not even after a reload; the Stop after the decision then logged 0 to 20. With another device, minutes nobody had were not offered. The same on live 6ae42cb2 and on every waiting release.
+
+**Why the refusal was there.** A press is only kept when the app can tell what the changes before it leave behind; for a change that ended in a conflict it cannot. Old entries are such a conflict, but an empty one: they are evidence, are never sent and change no session. The one choice is "Keep server version"; "Check now" settles them only when the server already has all of them. Neither changes the time of a new press.
+
+**Decision.**
+1. Start, Stop, and the end of Away, a break or Focus are kept behind old entries, with their own time, as they are kept offline (#79, #84). After the decision they are sent; where another device was first, the free minutes are offered (#85). No new machinery and no new stored form.
+2. Only when the session on the screen is the confirmed one. Old local time that is still on the screen has no proven start, so there the press is refused as before.
+3. A press does not wait for the answer to a check-in there: none can come before the decision.
+4. The one-press Stop of another device's session is kept too. When it is sent it is checked against the server's session, as always.
+5. The app says "Saved on this device, waiting for your choice about older time", not "awaiting sync".
+
+**Not changed.** The old entries stay byte for byte. Unreadable stored time, an open Undo, or any other conflict still refuses a press.
+
+**Known limits.**
+1. What is pressed stays on this device until the person decides. Until then the other devices show the session as still running, and the room of #79 is used up slowly.
+2. Switching tasks, starting Away, a break or Focus from here, logging by hand, editing and taking over are still refused with a message. The running session goes on. Stop and Start work instead of a switch.
+3. Sending presses past the old entries at once would remove both limits. It changes the order of the queue for every kind of change, so it is a separate decision.
+
+**The way back.** A kept Stop is the ordinary form: the way-back build and live 6ae42cb2 send it after the decision with the same time (tested, and forward again).

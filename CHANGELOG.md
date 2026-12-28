@@ -8722,3 +8722,9 @@ M1: the test looked once, too early; now it waits until nothing is left, and che
 tests/legacy-second-device-sync.spec.js: the "existing envelope" cases now always meet the order in which the phone stood still, and the timeline may be drawn up to 170 ms after the entries (the same on the old version).
 new: accounting-stuck-refresh.test.js (5), tests/legacy-phone-stuck-read.spec.js (10, in the mandatory hosted list: 912 -> 922).
 tests/accounting-stale-command.spec.js, "mixed builds: a phone shape settled by M2": red in 1 of 8 here, because a refresh of the old build 7e86d4a began between the wait and the look. Now both are one moment.
+
+## TASK-135 - 2026-12-28 - A Stop while old entries wait keeps its time (built by Claude)
+base f6333bdf (TASK-133, approved). Token 20261228-stop-waits.
+index.html: `accountingOldEntries`, `accountingOldEntriesPass`, `accountingRemoteStopWaits`; the three places that ask whether a press may be kept; the waiting text. No other app file.
+new: tests/stop-while-old-entries-wait.spec.js (21, in the mandatory hosted list: 922 -> 943).
+docs/RELEASE_TASK_133_PHONE_SHOWS_PC.md: the two sentences that the second review found untrue, and the missing advice to decide soon.

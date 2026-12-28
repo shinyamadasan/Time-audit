@@ -7,12 +7,12 @@ If the phone still had old entries that need your decision, it could stop showin
 
 ## What changes
 - The phone shows new entries from the PC, also while old entries wait for you.
-- Scheduled blocks are recorded again while old entries wait.
-- This also works when the phone's storage is full, or when the server's data was unclear for a moment.
+- Scheduled blocks are kept on the phone again while old entries wait. The PC gets them after your decision.
+- This also works after the server's data was unclear for a moment, and when a press found no room on a full phone. On a full phone itself, new entries from the PC can still be missing until there is room.
 - "Sync now" no longer says "accounting pending" when nothing of yours waits.
 
 ## What to do
-Open the app with internet. A phone that was stuck gets free by itself. Do not clear browser data. You can still decide about the old entries later: "Keep server version" works as before.
+Open the app with internet. A phone that was stuck gets free by itself. Do not clear browser data. Decide about the old entries soon ("Keep server version"): until then nothing new from this phone reaches the PC.
 
 ## Known limits
 - If the app was closed for several days, only the scheduled blocks of yesterday and today are recorded. That is an older fault and needs its own task.

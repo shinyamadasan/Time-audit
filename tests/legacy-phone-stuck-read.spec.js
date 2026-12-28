@@ -154,6 +154,7 @@ for (const order of [
   } finally { save(order.name, steps); }
 });
 
+// Since TASK-135 a Start is kept there instead of refused; it is sent only after the decision. A log by hand is still refused.
 test('TASK-133 in that state nothing pressed on the phone changes the server, and "Keep server version" ends it', async ({ page, context }) => {
   const world = await world133(), steps = [];
   try {
@@ -169,8 +170,8 @@ test('TASK-133 in that state nothing pressed on the phone changes the server, an
       return tried;
     });
     steps.push({ label: 'pressed', pressed, ...await look(page) });
-    await page.evaluate(() => timeAckUserAction('check')); // a kept press would be sent by this
-    expect((await look(page)).queue.map(op => op.name).filter(name => name !== 'hydrate-accounting'), 'no press is waiting to be sent').toEqual(['legacy-accounting-caches']);
+    await page.evaluate(() => timeAckUserAction('check')); // a kept press must not be sent by this
+    expect((await look(page)).queue.map(op => op.name).filter(name => name !== 'hydrate-accounting'), 'only the Start waits, behind the old entries').toEqual(['legacy-accounting-caches', 'start-timer']);
     const after = await world.read(`rooms/${owner}`);
     expect(after.entries, 'no entry was added, doubled or overwritten').toEqual(before.entries);
     expect(after.timer, 'the timer is unchanged').toEqual(before.timer);
@@ -184,7 +185,7 @@ test('TASK-133 in that state nothing pressed on the phone changes the server, an
       'the uncertain entries stay in the history of this device').toBe(true);
     const last = await world.read(`rooms/${owner}`);
     expect(last.entries, 'also once everything has settled: no entry').toEqual(before.entries);
-    expect(last.timer, 'and no timer change').toEqual(before.timer);
+    expect(last.timer, 'the Start counts now, with the moment of the press').toMatchObject({ running: true, lastTask: 'Pressed on the phone', taskStartTime: T0 });
   } finally { save('presses-and-keep-server', steps); }
 });
 

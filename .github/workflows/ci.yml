@@ -70,6 +70,7 @@ env:
     tests/accounting-first-start-upgrade.spec.js
     tests/legacy-second-device-sync.spec.js
     tests/legacy-phone-stuck-read.spec.js
+    tests/stop-while-old-entries-wait.spec.js
     tests/accounting-superseded-start.spec.js
     tests/accounting-stale-command.spec.js
     tests/c1-scheduled-autolog-coverage.spec.js
@@ -89,7 +90,8 @@ env:
   # TASK-127: 907 -> 911 (accounting-long-timer: the four cases with a waiting ping, now taken at once; the old four use a change that still blocks; playwright --list).
   # TASK-128: 911 -> 912 (accounting-stale-command: "Log this time" in a tab that has just heard of the entry; playwright --list).
   # TASK-133: 912 -> 922 (10 cases in the new tests/legacy-phone-stuck-read.spec.js; WIDER_COUNT unchanged; playwright --list).
-  MANDATORY_COUNT: 922
+  # TASK-135: 922 -> 943 (21 cases in the new tests/stop-while-old-entries-wait.spec.js; WIDER_COUNT unchanged; playwright --list).
+  MANDATORY_COUNT: 943
   # TASK-063: run in their own job (acceptance), so the wider suite does not run them twice.
   ACCEPTANCE_SPECS: >-
     tests/cross-device-acceptance.spec.js
@@ -344,8 +346,9 @@ env:
   # TASK-128 round 2, the second half of a press (ad65d3f): index.html, accounting-command.js, timer-command.js, root and www/; token unchanged. Was web 7ff52626..., bundle e79494cd... at 437b561. Rules unchanged.
   # TASK-128 round 2, a check-in kept for review (ec246d6): index.html, root and www/; token unchanged. Was web 7076723a..., bundle 7e2d9f33... at ad65d3f. Rules unchanged.
   # TASK-133 (9e4f7c0): index.html, storage.js, accounting-command.js, root and www/, token 20261228-stuck-refresh. Was web 6c47033a..., bundle b2f4d083... Rules unchanged.
-  RELEASE_WEB_TREE: d7ab31cd1f9f77f77daf9dc906a92e287019e3a2ff6ac4f1c339540c781e1074
-  RELEASE_BUNDLE_TREE: cf008b2bad2886263c7640b6bf0d3f686f605b3537fa05be69602f7d95269d66
+  # TASK-135 (bc98530): index.html, root and www/, token 20261228-stop-waits. Was web d7ab31cd..., bundle cf008b2b... Rules unchanged.
+  RELEASE_WEB_TREE: 20b7a2647f5ed82ea79d6936839b9182148e00d5d26d7339d89d0444781263ff
+  RELEASE_BUNDLE_TREE: 72543429b1f5a7988e83b1a81f69b1e3e184499f160d4d4ddba216e213b38437
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

@@ -107,10 +107,11 @@ for (const [what, build] of [['the way-back build', WAY_BACK], ['the live versio
   await decide(page); expect(await server(d)).toEqual([['Work', 0, 10]]); await takesNew(d, 50);
   lab.build = null; await reload(d); expect(await server(d)).toHaveLength(2); await takesNew(d, 70, 'Forward'); none(d);
 });
-test('the server has the old entries after all: "Check now" settles them, and the Stop counts', async ({ context }) => {
+// The app reads by itself too, often before a click could land: the action of the button is used, and either may settle them.
+test('the server has the old entries after all: they settle without a decision, and the Stop counts', async ({ context }) => {
   const d = await phone(context, 'so_check'), { page } = d; await to(page, 10); await stop(page);
   await d.world.seed(`rooms/uid_${d.uid}/entries/e_987`, JSON.parse(OLD)[0]); await to(page, 20);
-  await page.locator('#time-ack-status').getByRole('button', { name: 'Check now' }).click(); await sent(page); await once(d, [['Work', 0, 10]]);
+  await checkNow(page); await sent(page); expect(await oldOnes(page)).toEqual([]); await once(d, [['Work', 0, 10]]);
 });
 test('what the screen shows was never confirmed: a Stop is refused as before, with a message, and nothing is kept', async ({ context }) => {
   const d = await phone(context, 'so_unproven'), { page } = d;
