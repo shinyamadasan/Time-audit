@@ -37,7 +37,7 @@ Never go back to a version older than the time release: it cannot read a Start o
 **1. The off switch.** In `sw.js` and `www/sw.js` change `OFFLINE_OPENING = true` to `false`, update the two pins in ci.yml (the new values are in the comment above them), push. At the next opening with internet, sometimes the one after it, the copy is deleted and the app opens as it did before this release.
 Our tests for opening without internet fail while it is off. That is expected.
 
-**2. Take this release back.** You are then on the time release again.
+**2. Take this release back.** You are then on the time release again. If the off switch (step 1) was pushed, first `git revert <that commit>` and do not push yet; without this, git stops with a conflict in ci.yml.
 **Is the release "sharing OFF" (TASK-124) live too? Then use the branch `way-back-with-sharing-off` in place of `way-back-offline-opening`** (docs/RELEASE_TASK_124_SHARING_OFF.md, B). The older branch would send your day to your partner again.
 1. On `main`: `git merge --no-ff origin/way-back-offline-opening`. Nothing is reverted first. If git reports a conflict, or something else went live after this release, stop and ask.
 2. Check: `git diff --stat origin/way-back-offline-opening` prints nothing. Then push once.
@@ -48,6 +48,7 @@ To go forward again: `git revert -m 1 <that merge>` and push. The copy is stored
 If you must go back a second time after that: revert the commit that went forward (`git revert <that commit>`). Merging the branch again would change nothing.
 
 **3. The time release must go back too.** Do step 2 first, then the steps in docs/RELEASE_TASK_120_STORAGE.md (branch `way-back-task-128`).
+Is "sharing OFF" (TASK-124) live? Then this build sends your day to your partner again, also with sharing OFF, at its first opening. **Before you go back, open Settings › Partner and press Remove partner** if your day must not be seen; connect again after going forward (docs/RELEASE_TASK_124_SHARING_OFF.md, "How to go back").
 
 All steps were rehearsed with git. Steps 1 and 2 were also tried in a real browser with the copy stored and presses waiting, and so was step 3 for a device that skipped step 2.
 

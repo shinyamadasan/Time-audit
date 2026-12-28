@@ -8796,3 +8796,11 @@ app code: 8043407 plus the reviewed lines of TASK-124, nothing else but tokens. 
 conflicts: index.html (tokens, and the sign-in page, which keeps the "No internet" line of TASK-121 and the new sentence of TASK-124), the token test, ci.yml and the records: both sides.
 token: 20261227-sharing-off for all governed files, also shared-accountability-model.js. 20261227-offline-overtaken and 20261226-task124 are retired. sw.js is unchanged: it stores the files the page names.
 new: tests/sharing-off-offline.spec.js (4 cases). TASK-124's decision is #87 now (#85 is TASK-128, #86 the planning release). Rules, functions, extension, entries, plans and timer unchanged.
+
+## Release sharing OFF, after its review (d914296: M1, M2, S1, S2) with TASK-132 · 2026-12-28 (built by Claude)
+M1, storage.js: `sharingChoiceHeard()`; ON and "never chosen" send nothing before the server's choice was heard for this account in this sign-in, also when no sync runs yet. The check after a connect reads a place that is never written. DECISIONS #87.
+TASK-132, index.html `watchPartnerSees()`: when the connection goes, a question under way no longer counts, so the card does not say "Saved" offline.
+M2, S1, S2: the three pages say to remove the partner before going back, and to revert the off switch commit first.
+tests: new tests/sharing-off-start.spec.js (8 cases, the order is forced) and 1 case in tests/partner-sharing-text.spec.js.
+  partner-view (12 cases) and wife-shared-accountability (4) published without a sync. The app starts it in the same step in which it answers a sign-in, so their pages now run the real `startSync()` on the stand-in database (which got `transaction` and `.info/connected`). Every check stays, one is more exact: with a sync the record also holds the planning numbers of TASK-107, so the word "streak" is allowed there and nowhere else.
+token: 20261228-sharing-heard; 20261227-sharing-off is retired. WIDER_COUNT 2128. Rules, functions, extension, entries, plans, timer and sw.js unchanged.

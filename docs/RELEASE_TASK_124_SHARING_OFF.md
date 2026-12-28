@@ -1,6 +1,6 @@
 # Sharing OFF really stops your day, December 27, 2026 (TASK-124)
 
-Status: release candidate on branch `release-sharing-off`, not live yet. TASK-124 itself is approved (273bb11, review 5f1dbc7). Your logged time, timer and plans are not touched; this changes only what your partner gets.
+Status: release candidate on branch `release-sharing-off`, not live yet. TASK-124 itself is approved (273bb11, review 5f1dbc7); the review of this release found one gap (d914296, M1), which is closed here. Your logged time, timer and plans are not touched; this changes only what your partner gets.
 
 ## The order
 1. The privacy release (e83c715).
@@ -11,6 +11,7 @@ Status: release candidate on branch `release-sharing-off`, not live yet. TASK-12
 
 ## What changes
 - **With sharing OFF your partner no longer gets** the names of your activities, their times and categories (also what the computer and browser recorded), or your priorities for today and tomorrow.
+- **An old ON on one of your devices does not send your day any more.** If you turned sharing OFF on another device, this one first asks the server. Until it knows, it sends nothing of the day. The versions before could send it for a moment at the start.
 - **It works by itself.** If sharing is already OFF, or you never chose, the old data is removed from your partner's copy the first time you open the new version with internet.
 - **Your partner reads "Not shared"** on your page and on their My Day card, not "nothing done".
 - **With sharing ON nothing changes.**
@@ -39,21 +40,23 @@ You have not decided on these yet, so they are as before:
 ## How to go back
 Never revert the older releases one by one, and never go back to a version older than the time release: it cannot read a Start or Stop that still waits on a device. In all cases logged time stays. If something else went live after this release, stop and ask first. Take the case that fits.
 
+**Before A or C.** **First, if your day must not be seen: open Settings › Partner on the version that is live now and press Remove partner.** The build that you go back to sends your day again with sharing OFF, at its first opening, before you can reach Settings. Connect again after going forward.
+
+**Before A or B, if the off switch was pushed before** (step 1 of docs/RELEASE_OFFLINE_OPENING.md): first `git revert <the off switch commit>`, do not push yet, then go on with the step. Without this, git stops with a conflict in ci.yml.
+
 **A. Only this release (sharing).** `git revert -m 1 <the merge of this release>` on `main`, check that `git diff --stat origin/release-offline-opening` prints nothing, push once. Opening without internet stays.
-**Your partner gets activities, times and priorities again with OFF**, from the next time you open the app. To go forward again, revert that revert.
+**Your partner gets activities, times and priorities again with OFF**, from the next time you open the app: do "Before A or C" first. To go forward again, revert that revert.
 
 **B. The opening without internet.** Sharing OFF keeps sending less.
 - First try the off switch (docs/RELEASE_OFFLINE_OPENING.md, step 1). Use the two pins in the comment in ci.yml that begins with "TASK-124 with only the off switch changed".
-- If that is not enough: `git merge --no-ff origin/way-back-with-sharing-off` on `main`. Nothing is reverted first. Check that `git diff --stat origin/way-back-with-sharing-off` prints nothing, push once, and open the app with internet twice.
+- If that is not enough: revert the off switch commit first (above), then `git merge --no-ff origin/way-back-with-sharing-off` on `main`. Nothing else is reverted. Check that `git diff --stat origin/way-back-with-sharing-off` prints nothing, push once, and open the app with internet twice.
   To go forward again: `git revert -m 1 <that merge>`.
 - **Do not use `way-back-offline-opening` any more once this is live.** It was made without this release: sharing OFF would send your day again.
 
-**C. The time release (storage, check-in, second device).** Do B with the branch first. The build that undoes the time release is `way-back-task-128` (08abd2d; steps in docs/RELEASE_TASK_120_STORAGE.md). **It was made without this release, so with OFF your partner gets your day again.**
+**C. The time release (storage, check-in, second device).** Do "Before A or C" first, then B with the branch. The build that undoes the time release is `way-back-task-128` (08abd2d; steps in docs/RELEASE_TASK_120_STORAGE.md). **It was made without this release, so with OFF your partner gets your day again.**
 A version of it that keeps sharing OFF does not exist yet. Ask for it first if you can wait.
 
-After A or C you can also remove the partner in Settings › Partner until you go forward again: then nothing is shared.
-
-All steps of A, B and C were rehearsed with git; each gives exactly the files named.
+All steps of A, B and C were rehearsed with git, A and B also after the off switch; each gives exactly the files named.
 
 ## Not tested
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts and the live database.

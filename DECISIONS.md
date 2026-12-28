@@ -2617,6 +2617,14 @@ The stored format, database rules and server are unchanged; the note of point 10
 4. What a partner's device received earlier is not called back: an app that is offline shows its last copy until it connects.
 5. After going back to the version before, the next publish with OFF sends activities, times and priorities again. This also holds for the way-back builds made without TASK-124: `way-back-offline-opening` and `way-back-task-128`.
 
+6. A change that was sent in the moment a connection died without a sign is sent again by the Firebase SDK when it is back (`restoreState_`, read in its code, not tried). If OFF was chosen elsewhere in that time, the day can be in the record until this device has heard it, a moment later.
+
+**Nothing that OFF hides goes out before the choice was heard (review of the release, M1; December 28, 2026).** Restoring the time record at a sign-in publishes when the plain copy of the entries differs from it, and that is before `startSync()`. The check of TASK-123 was skipped without a sync, so an old ON sent the whole day.
+- `sharingChoiceHeard()` is now asked: a sync must run, for the signed-in account, its room and the state in memory, and the settings and the check after the last connect must have answered. Without that, ON sends nothing and "never chosen" sends nothing. OFF sends the smaller record at once, as before.
+- ON does not get lost: `startSync()` always follows in the same step of the sign-in, and publishes when both have answered.
+- The check after a connect read `templatesSavedAt`. With a changed day template still waiting to be sent, Firebase answers that from this device's own copy, before the server says anything. It now reads `rooms/<room>/answered`, where nothing is ever written. **Never write there.**
+- Rejected: leaving out the publish in the restore. Every other caller before the sync (a partner is accepted, a plan changes) would keep the gap.
+
 **Going back, after the offline opening (#83).** Only TASK-124: revert its merge. Only the offline opening: the branch `way-back-with-sharing-off`, which is `way-back-offline-opening` with TASK-124. It has the release as its parent, so one ordinary merge gives exactly its files.
 The time release: `way-back-task-128`, without TASK-124; a build with it does not exist yet.
 
