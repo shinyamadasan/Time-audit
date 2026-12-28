@@ -189,7 +189,8 @@ env:
   # TASK-141 on the planning release: 2152 + 15 = 2167 (tests/partner-totals-wait.spec.js; playwright --list).
   # The allowlist case of wife-shared-accountability at two fixed times, before and after noon: 2167 + 1 = 2168 (playwright --list).
   # With TASK-141 round 2: 2168 + 12 = 2180 (tests/partner-totals-wait.spec.js; playwright --list).
-  WIDER_COUNT: 2180
+  # TASK-142: 2180 + 10 = 2190 (9 in the new tests/focus-length-reload.spec.js, 1 in tests/learning-my-day-focus.spec.js; playwright --list).
+  WIDER_COUNT: 2190
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -388,8 +389,10 @@ env:
   # TASK-141 with only the off switch changed: web d972b39af4a1e56cdd0d2b7b73072333bfbe557573998ee9de1fde07442e602f, bundle a9eeb0c742f30bc93a8a1e73bf39d04b32f9783a20c2f9ca84da32ce34907e8e. Use these, not the ones above.
   # TASK-141 round 2 (26b79a17): index.html and storage.js, token 20261228-off-always, root and www/ (D:/t/pins.mjs). Was web 517f09c9..., bundle 74903449... at 6b226284. Rules unchanged.
   # Round 2 with only the off switch changed: web b16cb98100b08cdd241b13cb1905a334cedb9d6c1b1b54df553f8d57167f2ede, bundle d6ded99a0a81fed243eedaac91766955c6879678a1200d603b22d046df827d56. Use these, not the ones above.
-  RELEASE_WEB_TREE: 30761e17807b7da1eb8ef1fedf42ea7b5eba287d52b4d3d36c923bab53c23f14
-  RELEASE_BUNDLE_TREE: 1c363d2195ce57697d996d9a746fbb31cdc3c9c93efec5ad0639c63c48e0edeb
+  # TASK-142 (a4d3b38f): focus-mode.js and learning-ui.js, token 20261228-focus-length, root and www/ (D:/t/pins.mjs). Was web 30761e17..., bundle 1c363d21... at 26b79a17. Rules unchanged.
+  # TASK-142 with only the off switch changed: web 873e592903c34fee475c4fa2fbd0d55e07d984986d56183cef49844197f3fa91, bundle 37efbf1072bff2dae1f3b78b0bfefc6fe9bfe2501d27f3abe13f3908f612fa33. Use these, not the ones above.
+  RELEASE_WEB_TREE: c65b510484155c468d5d8d496aae9c6b063b6e86e00a67f8d27ebfb8cd8e3951
+  RELEASE_BUNDLE_TREE: dfab04eb396271735715c76c44bac8329a398855a2c7cf35c28f0fb5f4a96c9d
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
