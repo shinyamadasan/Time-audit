@@ -111,3 +111,13 @@ test('ON with a connection: a change goes out in one message, so closing the app
 test('a write is still on its way when OFF is stored elsewhere: the server does not take it', async () => {
   const page = await begin(); await page.evaluate(() => { __wire.slowOut = 1500; }); await more(page); await L.sleep(300); await offElsewhere(); const eye = watch(); await nothingSent(page, eye, 'on its way');
 });
+test('ON with a connection: a second change while the first is still on its way goes by itself afterwards', async () => { // case p13 of the review
+  const page = await begin(); await page.evaluate(() => { __wire.slowOut = 700; }); await more(page, `${NEWER} 1`); await L.sleep(100); await more(page, `${NEWER} 2`);
+  await expect.poll(async () => JSON.stringify(await record()).includes(`${NEWER} 2`), { timeout: 10000 }).toBe(true);
+});
+test('a send that failed is made again at the next trigger, also when the day is the same', async () => { // case p14 of the review
+  const page = await begin(); await page.evaluate(() => { const first = Object.getPrototypeOf(fbDb.ref('x')), proto = Object.hasOwn(first, 'transaction') ? first : Object.getPrototypeOf(first), real = proto.transaction; globalThis.__refused = 0;
+    proto.transaction = function (...args) { if (/\/shared$/.test(String(this)) && !__refused) { __refused++; return Promise.reject(new Error('maxretry')); } return real.apply(this, args); }; });
+  await more(page, `${NEWER} 9`); await L.sleep(500); expect(await page.evaluate(() => __refused)).toBe(1); expect(JSON.stringify(await record())).not.toContain(`${NEWER} 9`);
+  await page.evaluate(() => publishPublicStats()); await expect.poll(async () => JSON.stringify(await record()).includes(`${NEWER} 9`), { timeout: 10000 }).toBe(true);
+});
