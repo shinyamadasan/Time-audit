@@ -6522,3 +6522,42 @@ npm test: 3,279 tests, 3,278 passed, 0 failed, 1 skipped. Lint 0 errors, 210 war
 A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand. The whole accounting browser suite was not repeated (the hosted run did it). M1 was not looked for on live or the other releases; there the Stop is refused while old entries wait.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261228-task135-review/ (logs, harness, suggested.patch).
+
+## Planning release, the difference 27143b97..7c0f5225 · 2026-12-28 · independent review of `release-planning` (Claude, not the builder)
+
+**Verdict: 7c0f5225: APPROVED, on one condition.** No must-fix, one should-fix (one line of a test file; no app code). Gate: `approved`, held for the owner (privacy, planning data).
+**Condition:** hosted run 52317094057 (this head) ends with no red outside `scripts/ci-known-failures.json`, except the two named here: focus-my-day-controls.spec.js:350 (13 px, TASK-126 item 1, TASK-139) and partner-sharing-text.spec.js:376 (S1). The run was still going when this was written. Any other red cancels the approval until its cause is known.
+Only the difference was reviewed; the rest is in the entry on 27143b97. Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-release-planning-review-2/.
+
+### Should
+- **S1. partner-sharing-text.spec.js:376 is a race in the test, and it is old.** Red once in my batch; alone 10 of 12 red here and 9 of 12 red on 27143b97. The test waits until her record has any totals, then closes her app. The first record can still say 0 minutes, because her entries have not arrived. The partner's page then rightly shows 0m, not 1h 15m. Measured: 10 of 12 first records had 0 minutes, and 10 of 12 were red; with a wait for `deepMin === 75`, 12 of 12 green although 11 first records had 0. Change that one wait. In the app it means: a device without her entries can send 0 minutes first, and closing it at once leaves that until the next record. Not from this difference.
+
+### 1. The merge
+- storage.js and its copy in www are byte-equal to 68c02915. index.html: 86 lines out, 86 in, only the token; equal to both parents without tokens. No other app file, no rules, function, extension, script or known-failures change. www equals the root.
+- No record or test lost from either parent. Every line that e07cd5ca (30) and 64eb4cc3 (38) added to REVIEW.md is here.
+- Token 20261228-resend-planning is new and was never on `main`.
+- Pins recomputed: web abb83b6d, bundle 400e7a04, rules 14031b8f; with the off switch 3371484b and e876bf79. All equal ci.yml. Counts from `--list`: 912 + 2,152 + 25 = 3,089.
+- Rehearsal in a throwaway clone, from `main` 6ae42cb2: sharing-off, then this release; back gives the files of 68c02915, forward this release, back a second time too; also with the off switch used first, and then on to way-back-with-sharing-off.
+
+### 2. The tests
+No check weakened. The spies now also count `transaction`; "ON sends exactly" compares what the transaction writes with the same fixture. Faults planted in storage.js, each red: numbers sent before the plans are known (6 of 24), `set` in place of the transaction (6 of 7), one extra field with ON (2 of 2), a timer that publishes (red in partner-plan-empty-day). With the look at the choice inside the transaction taken out, all 11 cases stay green. That is the second lock already described in the review of 63cfd488, not a new gap.
+
+### 3. The leak
+partner-sharing-text:772 with a change just before the line dies and its answer dropped: 6 of 6 green here, no day in 181 to 241 reads each; 6 of 6 red on 27143b97. My own forcing, not the builder's.
+
+### 4. My earlier findings
+Both text findings of 64eb4cc3 are closed: the owner page says what an updated device sends, with its exceptions, and what to do with a task's day after going back.
+
+### 5. After going back
+Own script, three seeds, 428 histories with the task alive, the real reader of the server:
+- Day changed in the form: 428 of 428 refused. A new task and the old one removed **instead**, in either order: 0 of 428 refused, nothing lost.
+- Day already changed: add and remove, form back, another day, rename, done, move from Unfinished: 428 of 428 stay refused.
+- Forward again and one move: 428 of 428 repaired, on the right day.
+
+The builder's 272 of 315 and 267 of 298 count other histories; the statement is the same. The owner page and DECISIONS #86 say it plainly and correctly.
+
+### Tests run here
+npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors. Browser, 11 files on sharing, numbers, unfinished, way back and partner: 143 of 144, the red one is S1. household-my-day with the Meal Prep emulators 21 of 21.
+
+### Not checked
+The result of the hosted run; the accounting, full-storage, offline-opening, settings-sync and other browser files (hosted only); a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its installed rules, the deployed functions, GitHub Pages.
