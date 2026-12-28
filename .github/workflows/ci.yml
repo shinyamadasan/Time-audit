@@ -179,7 +179,8 @@ env:
   # The same after the review: 2099 + 7 + 1 = 2107 (tests/sharing-off-start.spec.js without the case of the stored files, tests/partner-sharing-text.spec.js; playwright --list).
   # The same with the fix for a write of the day that was never answered: 2107 + 9 = 2116 (tests/sharing-off-reconnect.spec.js; playwright --list).
   # Two cases of its review: 2116 + 2 = 2118 (tests/sharing-off-reconnect.spec.js; playwright --list).
-  WIDER_COUNT: 2118
+  # Way back from the integrated release: 2118 + 2 (tests/integrated-way-back.spec.js) + 1 (the allowlist case at two fixed times) = 2121 (playwright --list).
+  WIDER_COUNT: 2121
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -363,8 +364,9 @@ env:
   # TASK-133 (9e4f7c0): index.html, storage.js, accounting-command.js, root and www/, token 20261228-stuck-refresh. Was web 6c47033a..., bundle b2f4d083... Rules unchanged.
   # TASK-135 (bc98530): index.html, root and www/, token 20261228-stop-waits. Was web d7ab31cd..., bundle cf008b2b... Rules unchanged.
   # TASK-135 round 2 (e60803c2): index.html, root and www/, token 20261228-stop-checkin. Was web 20b7a264..., bundle 72543429... Rules unchanged.
-  RELEASE_WEB_TREE: ac093e7b64c75678b835c19dff71e9cf9c0531a21a8e17471ae7c1ea64310fe2
-  RELEASE_BUNDLE_TREE: a7f779183e7ec8ed03dfe62cf5876bed73d35bfed58bc12f0297bcf1cac02bda
+  # Way back from the integrated release (27f26a6f): the way back with sharing OFF (d4fdbf91) with TASK-133 and 135, token 20261228-integrated-way-back, root and www/ (D:/t/pins.mjs). Was web ac093e7b..., bundle a7f77918... at d4fdbf91. Rules unchanged.
+  RELEASE_WEB_TREE: 8ead36df0e36314e5b69fca1b66bcf310b54c47ccd3349bf1034ffbd5826f90a
+  RELEASE_BUNDLE_TREE: 3d82032204929688c3f3019ccf099f543b872d71e1ce1b7848c72bee37e7a124
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:

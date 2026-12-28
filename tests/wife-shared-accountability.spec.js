@@ -223,12 +223,19 @@ async function setAlicePlanAndPublish(alice, { timezone, todayKey, items, entrie
 }
 
 test.describe('Wife/Shared Accountability V1', () => {
-  test('publishSharedAccountability writes only the V1 allowlist, even with maximal private state present', async ({ browser }) => {
+  // The clock is fixed: a day is judged only from its deadline on (noon, planning-numbers.js), and the tasks here say nothing about when they were made.
+  // Before noon the streak is just two numbers; from noon on it also says that today is unknown. Those two fields are optional in the contract.
+  for (const [half, clock, lastFinished, streakSent] of [
+    ['in the morning, before the deadline', '09:30', '2026-12-22', { current: 0, best: 0 }],
+    ['in the afternoon, after the deadline', '15:00', '2026-12-23', { current: 0, best: 0, unknownBefore: '2026-12-24', bestAtLeast: true }],
+  ]) test(`publishSharedAccountability writes only the V1 allowlist, even with maximal private state present, ${half}`, async ({ browser }) => {
+    const NOW = Date.parse(`2026-12-24T${clock}:00+08:00`);
     const shared = makeSharedDb();
     const ctxA = await browser.newContext();
     const ctxB = await browser.newContext();
     const alice = await ctxA.newPage();
     const bob = await ctxB.newPage();
+    for (const page of [alice, bob]) await page.clock.setFixedTime(NOW);
     await boot(alice, 'alice');
     await boot(bob, 'bob');
     await shared.attach(alice);
@@ -236,15 +243,16 @@ test.describe('Wife/Shared Accountability V1', () => {
     await linkAliceAndBob(shared, alice, bob);
 
     const todayKey = await alice.evaluate(() => getDateInTZ(Date.now(), 'Asia/Manila'));
+    expect(todayKey).toBe('2026-12-24');
     await setAlicePlanAndPublish(alice, {
       timezone: 'Asia/Manila',
       todayKey,
       items: [
-        { id: 'p1', task: 'Finish proposal', done: false, when: '', updatedAt: Date.now() },
-        { id: 'p2', task: 'Read a book', done: true, doneAt: Date.now(), when: '', updatedAt: Date.now() }
+        { id: 'p1', task: 'Finish proposal', done: false, when: '', updatedAt: NOW },
+        { id: 'p2', task: 'Read a book', done: true, doneAt: NOW, when: '', updatedAt: NOW }
       ],
       entries: [{
-        id: 'e1', ts: Date.now(), activity: 'Finish proposal', energy: 'deep', planItemId: 'p1',
+        id: 'e1', ts: NOW, activity: 'Finish proposal', energy: 'deep', planItemId: 'p1',
         blockIntervalMin: 120, url: 'https://reddit.com/r/all', domain: 'reddit.com',
         review: 'felt distracted', device: 'laptop-1'
       }]
@@ -270,7 +278,9 @@ test.describe('Wife/Shared Accountability V1', () => {
     // planning streak, with exactly these fields. Take that one name out; everything else, their other fields too, is still checked.
     const { planning } = payload.partnerView;
     expect(Object.keys(planning).sort()).toEqual(['days30', 'days7', 'streak', 'through', 'updatedAt']);
-    expect(Object.keys(planning.streak).sort()).toEqual(['best', 'bestAtLeast', 'current', 'unknownBefore']);
+    expect(planning.streak).toEqual(streakSent);
+    // The right day at either time: today, tomorrow, and the last finished day (a day is over at the deadline of the next one).
+    expect([payload.publisher.dateKey, payload.publisher.updatedAt, payload.today.dateKey, payload.tomorrow.dateKey, planning.through]).toEqual(['2026-12-24', NOW, '2026-12-24', '2026-12-25', lastFinished]);
     const { streak, ...numbers } = planning;
     const serialized = JSON.stringify({ ...payload, partnerView: { ...payload.partnerView, planning: { ...numbers, planningOnly: streak } } }).toLowerCase();
     for (const bad of ['reddit', 'url', 'domain', 'review', 'device', 'streak', 'score', 'wallet']) {
