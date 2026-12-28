@@ -8842,3 +8842,7 @@ conflicts: index.html and www/index.html (7 each: only version tokens; the list 
 new: 4 cases in tests/partner-sharing-text.spec.js: a missed task is moved twice, renamed, and a new deadline is saved, with sharing OFF, never chosen, ON, and with an old ON on a device without a connection. tests/planning-way-back.spec.js: this release, back to 99c24578, and forward again on one device.
 decision 86: limits 13 and 14 name the two rare cases of review 5415e1e8; a part about going back. Numbers did not collide (86 was kept free by 87).
 token: 20261228-planning for the governed group; 20261228-sharing-heard, 20261226-planning and 20261228-heard-way-back are retired. Count: 912 mandatory (unchanged), 2,141 wider (2,128 + 8 + 4 + 1). The known-failures list is unchanged. Nothing merged to main or deployed.
+
+## TASK-137: the menu after leaving Focus, a test fault · 2026-12-28 (Claude)
+tests/learning-plan-ui.spec.js, helper openLearningPlans: it waits until one of the two menus is visible before it chooses. Before, it looked once, while the Focus screen was still waiting for the server's confirmation.
+App, token, www, pins, counts and the known-failures list unchanged. Not merged, not deployed.
