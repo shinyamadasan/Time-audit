@@ -5615,3 +5615,46 @@ npm test: 3,279 tests, 3,278 passed, 0 failed, 1 skipped. Lint 0 errors, 210 war
 A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand, the merged release. The whole accounting browser suite was not repeated here (the hosted mandatory jobs ran it). Refused Stop online was compared with the base only, not with live.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261228-task133-review/r2/.
+
+## TASK-135, a Stop while old entries wait keeps its time - CHANGES NEEDED (2026-12-28, head 631be24, base f6333bd)
+
+**One must-fix. The main fix is right: on one device, Start, Stop and the ends keep their own time.** But stopping another device's session from here can lock this device, and time pressed after it is then lost.
+Gate: `approved` when it passes, held for the owner (accounting). Nothing was merged or deployed; no app code was changed by this review.
+
+### Must fix
+- **M1. After a kept Stop of the PC's session, the phone hangs as soon as the PC checks in once before the decision.** The PC does that by itself every 30 minutes; nobody has to press anything there.
+  - Forced case: PC work from 0, old entries on the phone from 8, Stop on the phone at 10, the PC stays open until 31, decision at 40. The server is right (PC work 0-10, timer stopped). The phone goes on showing the session as running and refuses every further press ("... waits for your retained accounting operation").
+  - "Check now" and a reload do not help. "Keep server version", which the app offers there, answers "Nothing was changed". Only a new timer change on another device frees it.
+  - **Time is lost (Hard Rule 9).** Stop at 10, Start "Phone next" at 12: after the decision that Start stays behind the stuck Stop and is not sent, and its Stop at 50 is refused. When the PC then works 100-110, "Phone next" is put aside as "kept as unconfirmed" with no time offered. Minutes 12-50 are nowhere.
+  - The base refuses the Stop and does not hang. Offline without old entries it did not happen either (2 cases).
+  - Cause: `project()` in index.html. The refresh takes in the PC's new `blockStartTime` while the Stop waits, so the screen no longer equals the state noted at the press, and the accepted Stop is never applied here (`local-projection-unconfirmed`).
+  - A cure that worked in my trial: let what is confirmed be replaced for this Stop too, `const wentOn = (resumed !== undefined || !!operation.input.remoteStop) && !!committed`. With it six of my cases that hang or could hang end right, also the kept Start after it. Only a trial: the whole suite was not run on it.
+  - Wanted: a test with a check-in of the PC between press and decision, with a Start after the Stop, and with a phone already stuck by this build.
+
+### Should fix
+- **S1. The top line of My Day is not true.** It says "Started offline — waiting to sync" although the phone is online and waits for the person (index.html:10169). It is the first line one sees; the right text stands further down. Use the same words there, also for "Running · saved here, waiting to sync".
+- **S2. The owner page must say what happens to the PC's session.** "Your other devices do not see what you press here" is true but leaves out the result: if you stop the PC's session on the phone, the PC goes on. After the decision it ends at the moment of your Stop, and what the PC counted after that is neither logged nor offered (own case: PC open until 65, logged 0-10). That is the same offline and is right if you did stop; but someone who worked on at the PC must know it.
+
+### Notes
+- N1. If the PC logs in between (0-15) and goes on, the kept Stop at 10 is put aside with "this device's clock is behind the session's start". Nothing is lost, but the reason is wrong. Older text, seen more often now.
+- N2. **Older fault, own task:** Stop in two tabs in exactly the same moment leaves "ordinary-source-unreadable"; the timer goes on and neither Stop is sent, also after a reload. The same on the base, offline and without old entries. 150 ms apart it is right.
+- N3. Old entries that come out of the very first download (`dependsOn`) still refuse every press, by the code. Safe, but the owner page reads as if every case were cured. Not forced here.
+- N4. On a device with no room at all the Stop is held in the open page only, and the session goes on showing as running. The app says so; the press is gone if the page closes. Known limit.
+
+### Answers
+1. **Hard Rule 9: yes for a session of this device, no for M1.** Right in my cases: decision after days, over midnight; old entries lying over the running session; Stop, Start, Stop; old entries arriving after the kept Stop; the PC taking over (put aside, the session goes on there) or ending it; two tabs; the decision in the same moment as the Stop; change of account; the app killed right after the first write; clock set back (refused with a message, or put aside); check-ins; both answers to "Timer was running"; old entries that settle by themselves.
+   There is no second answer: only "Keep server version" exists, and it is given on the device that has the old entries. Another device cannot give it; another tab can (right).
+2. **"Never sent, change no session" is true.** The decision changes neither the server nor the session. What does change while a press waits is the confirmed state, by refreshes; that was not thought of, and is M1.
+3. **The words** are right below and after a reload, and fit at 390 and 320 wide; not in the top line (S1). Refused presses (Away, break, Focus, switch, quick save, reset) each give a message and leave the kept Stop as it was; a Start after them works.
+4. **The changed tests are right.** The phone test still proves that the server is unchanged before the decision, and now also the right time after it. The harness test only gets the new named piece. No protection is gone.
+5. **My own case:** base 0-20, now 0-10. 23301 and 23307: red on the base, right now; 23303 right too. 20 new histories with old entries: 17 right. 61002 and 62004 end the same on the base (time after the last check-in, known limit). 62003 hung in 1 of 5 runs here and 1 of 4 on the base (a check-in without an answer), so it is older; worth looking at on its own. These histories do not stop another device's session, so they cannot find M1.
+6. **Way back:** to live 6ae42cb and to way-back-task-128 (08abd2d) and forward again: Stop, Stop-Start and the Stop of the PC's session arrive with the right time. With a check-in of the PC the same hang as M1 is there after coming forward, and on the way-back build too.
+7. **Records right:** count 943 (listed), both pins worked out again and equal, `www/` identical, new token everywhere, known-failures list unchanged, no file missing. Hosted run 52290040930: success, 16 of 16, on this commit. Page 133 now says what R2-1 asked for. Page 135 is plain; see S2 and N3.
+
+### Tests
+npm test: 3,279 tests, 3,278 passed, 0 failed, 1 skipped. Lint 0 errors, 210 warnings. The builder's new spec and the changed phone spec: 31 of 31. Planted faults: 3 of 3 noticed (confirmed session, Stop of another device, waiting text).
+
+### Not verified
+A real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand. The whole accounting browser suite was not repeated (the hosted run did it). M1 was not looked for on live or the other releases; there the Stop is refused while old entries wait.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261228-task135-review/ (logs, harness, suggested.patch).
