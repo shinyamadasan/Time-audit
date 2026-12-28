@@ -53,7 +53,8 @@ for (const chosen of ['long ago', 'without a network, in the release before'])
     const before = await fromStoredFiles(), old = await before.evaluate(() => [document.querySelector('meta[name="pdb-release"]').content, typeof SharedAccountabilityModel.sharedPayloadWithoutDay, typeof sharesDay]);
     expect(old).toEqual(['20261227-offline-overtaken', 'undefined', 'undefined']); // all of the release before
     if (chosen !== 'long ago') await pressOff(before);
-    await before.close(); await d.net('on'); const page = await visit(), token = await page.evaluate(() => document.querySelector('meta[name="pdb-release"]').content);
+    await before.close(); await d.net('on'); const page = await visit(); await page.waitForLoadState('load'); // its module scripts run just before that
+    const token = await page.evaluate(() => document.querySelector('meta[name="pdb-release"]').content);
     expect(token).not.toBe(old[0]); expect(await page.evaluate(() => [document.documentElement.dataset.appFiles || null, typeof SharedAccountabilityModel.sharedPayloadWithoutDay, typeof sharesDay])).toEqual([null, 'function', 'function']);
     await becomes(false);
     // The stored set is wholly this release too: one set, its page and every file byte for byte those of the server.

@@ -7560,3 +7560,11 @@ browser, local, final app files: 655 cases, 633 passed, 22 red. 19 are on the kn
 - offline-checkin "its answer is lost": once in 27. The test's settle() goes on after 0.7 s without a change although the Start is still being sent. With the Start held 2.5 s: 2 of 2 red here and 2 of 2 on 7c0f5225.
 untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-task141/
+
+## TASK-141 round 2: a pressed OFF always removes the day · 2026-12-28 (tested by Claude, the builder)
+forced, app code of be669285: 9 of the 12 new cases red (six on OFF, three on the total). New code: 12 of 12 green, whole file 27 of 27; the 11 forced OFF and total cases three times more, 33 of 33. Green on both: ON never heard with the same entries, the 300 ms case with OFF, entries one after another.
+own time logged on an open device until the partner has it, 24 logs each: be669285 0.08-0.8 s, new 0.08-0.2 s; with every read 300 ms later 1.0-1.4 s and 1.0-1.8 s. So no clear delay from S1.
+npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped (the first run was red: entry-validation ran the listener without the sync state). Lint 0 errors.
+browser, partner, sharing, pairing, settings: 154 of 156. Red: wife-shared-accountability "writes only the V1 allowlist" (the clock, fixed in 83707cd0); sharing-off-offline "OFF chosen long ago" (the test looked before the page had loaded: traced as "interactive", also on the app code of be669285; after the test fix 12 of 12).
+untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database. The accounting, full-storage and offline browser files were still running when this was written; the result goes to the coordinator.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task141-r2/

@@ -8865,3 +8865,12 @@ index.html: `hydrateAccounting()` and `markAccountingConfirmedSync()` tell when 
 tests: new tests/partner-totals-wait.spec.js (15). Changed setup: partner-view and wife-shared-accountability (their stand-in has no accounting server), sharing-off-reconnect "still ON" (2 cases: time is really logged instead of put into the page's memory). Changed check: sharing-off-offline waits for the total, which now comes after the day is gone; the expected record is the same. partner-view-freshness: the new writer may only remove.
 token: 20261228-totals-wait; 20261228-resend-planning is retired. Count: 912 mandatory (unchanged), 2,167 wider (2,152 + 15). Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
 gate: approved, held for the owner; independent review by another account. Limits: DECISIONS #87.
+
+## TASK-141 round 2: a pressed OFF always removes the day · 2026-12-28 (built by Claude)
+base: be669285; answers the review eb48c1f8. Commits 26b79a17 (app, tests, decisions), then two test commits and one for count and pins.
+M1: the removal was left out when this device had sent the same with OFF before. A press on the tick (index.html `setPartnerDailyTaskSharing()`) and ON as the choice (storage.js `publishSharedAccountability()`) both clear what was sent last. The press also covers a device that never heard ON.
+S1: storage.js, the listener of the entries: a change makes the entries "not known" until a read that starts after it is applied. An open device does not lower a right total any more.
+S2: is in test-clock-and-races 83707cd0. S3: DECISIONS #87, how long the wait lasts and when OFF does not go at once.
+tests: 12 new cases in tests/partner-totals-wait.spec.js. entry-validation: the listener is run with the sync state it now uses, one more check. sharing-off-offline: waits until the page has loaded, same checks.
+token: 20261228-off-always; 20261228-totals-wait is retired. Count: 912 mandatory (unchanged), 2,179 wider (2,167 + 12). Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent recheck by another account.
