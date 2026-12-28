@@ -368,9 +368,10 @@ env:
   # Sharing OFF after its review (e78b8e38): storage.js and index.html, root and www/, token 20261228-sharing-heard (D:/t/pins.mjs). Was web 14a2fb48..., bundle 9d35dcaf... at ff3900f7. Rules unchanged.
   # A write of the day without an answer (6dd39cdc): storage.js and index.html, root and www/, token 20261228-leak-after-reconnect (D:/t/pins.mjs). Was web 5ab7e65a..., bundle 17677668... at e78b8e38. Rules unchanged.
   # The same in the release (34e80c3a): token 20261228-sharing-resend, root and www/ (D:/t/pins.mjs). Was web 741fa062..., bundle 84190daa... at 6dd39cdc. Rules unchanged.
-  # TASK-124 with only the off switch changed (false in sw.js and www/sw.js): web 7dc7766be2967854c1a1c134c48b71518cf9c5f8d09947a0393b6a54b3acf3ae, bundle b15b03c05f0aaa42298faf148c0477d93f8ea28ee902fa8f50b9ceb6167f3e2c.
-  RELEASE_WEB_TREE: 24b56ffcb8d6381c28cd17a47878a95fcf075f3efee394bf298cbac54e4db390
-  RELEASE_BUNDLE_TREE: b10722ad0e2772d57eb489371ccc0d4c2492ab2e7f396f1abc704d3babde2ce8
+  # The notice and the Capture field, TASK-139 (e8760795): index.html, root and www/, token 20261228-notice-field (D:/t/pins.mjs). Was web 24b56ffc..., bundle b10722ad... at 34e80c3a. Rules unchanged.
+  # The same with only the off switch changed (false in sw.js and www/sw.js): web a1d5501ebac89a3ad560a78e6ff822cd941b667340e70f097f58a47a1c3e4e6f, bundle 461eb44656c836cdd9bba547f81b9beae20c8ff1a75451d804a546d0e63d136b.
+  RELEASE_WEB_TREE: 96116f8542dceac14909a3da43f57bc0b9bc1b2c1b0626cb057bcf9f32e32a7e
+  RELEASE_BUNDLE_TREE: 0c7d03d11c046cfc6ba48e79ab665ac51eb467e10f787ac5a7f21bc475b372f1
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
