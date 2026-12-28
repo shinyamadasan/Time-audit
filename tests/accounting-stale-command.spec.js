@@ -561,6 +561,8 @@ test('mixed builds: a phone shape settled by M2 loads in 7e86d4a with no recover
   // never leaves the queue this way, and the history and entries checks below are unchanged.
   await expect.poll(() => page.evaluate(async () => { await accountingCoordinator().drain(); return accountingCoordinator().snapshot().queue; }),
     { timeout: 20000 }).toEqual([]);
+  // An ordinary refresh of that build can still be on its way; it must end by itself.
+  await expect.poll(() => page.evaluate(() => accountingCoordinator().snapshot().queue.length)).toBe(0);
   const old = await page.evaluate(() => ({ legacyError: !!window._accountingLegacyLoadError, state: accountingCoordinator().snapshot(), running, currentTask }));
   expect(old.legacyError).toBe(false);
   expect(old.state.queue).toEqual([]);

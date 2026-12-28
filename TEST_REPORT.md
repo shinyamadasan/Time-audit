@@ -7331,3 +7331,14 @@ hosted run 51971849376 on bc9d6a75, before part B: one failure outside the recor
 hosted run on the final head: in the report to the reviewer; a record in this file would make a new head.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database. SMOKETEST.md 12f not walked by hand.
 evidence: D:/ChronaSenseQualificationEvidence/20261226-task128/
+
+## TASK-133 - 2026-12-27/28 (tested by Claude, the builder)
+app code last changed in 9e4f7c00. Emulator and made-up data only. Logs: D:/ChronaSenseQualificationEvidence/20261228-task133/round2/.
+failing first, on the reviewed trial 5b6e8f91: S1 and S2 (unit and browser) and "Sync now" beside an automatic refresh, red; the control with a real waiting change was right already. Now all green.
+the original case: with the order forced, "uncertain" is red on 75593875 and on live 6ae42cb2; now all four cases 24 of 24 (6 rounds). M1 and "Sync now": 24 of 24 (8 rounds).
+random histories at the coordinator: 2,000 as in the review (16,166 stuck refreshes): the same result as the base with ordinary confirmed reads, 0 lost, doubled or invented. 2,500 more with unclear server states and a full device: 0 problems, no refresh left; the trial left one in 660 of them.
+random histories in the browser: 20 of 24 pass, 12 of them with old entries planted. The other four (13311, 23301, 23303, 23307) end the same on 75593875 with ordinary confirmed reads, and 13311 also with nothing planted. They are older: a session ended by another device, with no press accepted here after that, is offered only as far as is known (DECISIONS #85, limit 6); and 23303 offers time after the person had left. In 23307 old entries refused the person's Stop with a message.
+the reviewer's probes: 12 of 12, among them phones stuck on 6ae42cb2, e83c7159 and 75593875, freed at the first opening, and there and back with the way-back build. A refresh that holds time of this device, or depends on a change, still waits (unit).
+planted faults in the new condition: 10 of 12 noticed; the other two change nothing for a refresh.
+npm test: 3,278 passed, 0 failed, 1 skipped. Lint 0 errors, 210 warnings (one more: a function defined in index.html). www/ identical. Accounting browser suites: 514 of 515; the red one is the early look described in CHANGELOG, then 24 of 24.
+not verified: a real phone, the Android app, other browsers, real accounts, SMOKETEST.md by hand.

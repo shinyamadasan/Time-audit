@@ -2528,3 +2528,21 @@ The stored format, database rules and server are unchanged; the note of point 10
 8. On a full device that already heard the other device's Stop, a new Start is saved but not shown as running until there is room. TASK-127's build does the same. It arrives with its true start.
 9. A break that ran out by itself within the last minute before the device is back is settled as "already ended" and starts nothing, also for a person who sat there and worked on; that person presses Start.
 10. A Start that the app made by itself before this version carries no mark and is treated like a press.
+
+## 89. A refresh never has to wait for a change that cannot settle; and a refresh is not a waiting change (TASK-133, December 27, 2026)
+
+(#86 to #88 are used, or kept free, for branches that are not merged yet.)
+
+**Problem.** A phone with old entries that need a decision could stop showing what the PC saved, live and after every reload, until the person decided. A refresh that was made while nothing waited (`confirmedOnly: false`) and cut off by a reload can be ordered behind those old entries, when the clock gives both the same time or was set back. Only refreshes marked as confirmed reads could pass, and while one refresh waits no new one is made. Meanwhile no scheduled block was recorded either.
+
+**Decision.**
+1. One condition, `readableNow`, says which refresh may be read although something before it cannot settle: it waits for no other change, and it is a confirmed read, or it holds no time of this device and the account has a confirmed record. It is then read as a confirmed read, so an own change that is not settled is not shown as confirmed. Its record keeps what was captured.
+2. This also holds for a refresh whose last read met an unclear server state (a conflict that is looked at again anyway when it is first in line). A final conflict and one of another device are not read, and do not stand in front of one that can be.
+3. The same condition is used when a press finds no room and only the open page holds it. The press stays held, and nothing is sent.
+4. "Sync now" does not count a refresh that began by itself in the meantime as waiting work (`accountingOnlyReads`). Before, it could say "accounting pending" with nothing of this person waiting, and the label stayed. Any change, held press, unread old entries or paused Focus still counts.
+
+**Not changed.** A refresh that holds time of this device, or depends on another change, still waits. The old entries stay byte for byte until the person decides. No stored format, rule or server change; a phone that is already stuck gets free at the first opening.
+
+**Rejected.** *Ordering refreshes first:* the order is what keeps changes after the ones they depend on. *Marking every refresh as a confirmed read when it is made:* the first download needs the other kind, and refreshes already stored would stay stuck.
+
+**Known limits.** Each pass reads one waiting refresh; the app makes at most one per tab. After several closed days scheduled blocks are recorded for yesterday and today only: older, a separate fault (`autoLogDueTemplates`), not touched here.

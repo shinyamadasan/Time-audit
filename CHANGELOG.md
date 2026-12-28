@@ -8713,3 +8713,12 @@ new tests: 17 more in tests/overtaken-second-half.spec.js (103): every automatic
 50 tests more for the waiting check-in in tests/overtaken-second-half.spec.js (153): every place in the order, one and several, over every kind of kept session.
 2026-12-27, test only: the forced cases left the app's own check-in to chance, and one was red in 7 of 40 (hosted run 52156527232). Now it never comes there, and 16 more cases (169) have it come always, by the app's own clock, at the reconnection.
 changed tests: the four cases "over by itself" expected that the work goes on (the review of round 1 asked for that); now they expect that nothing runs and the time is offered. The same in one unit test. tests/accounting-stale-command.spec.js, "MF6 ... with a ping held ahead of the Stop", described the double offer; now only the Stop offers that time, and it is still logged once.
+
+## TASK-133 - 2026-12-27 - Old entries that wait never keep the PC's entries away (built by Claude; round 2 after the review at 8a618e79)
+base 75593875 (TASK-128's branch). Token 20261228-stuck-refresh.
+accounting-command.js: `readableNow` and `plannedAgain`, one condition for both places in `drainLocked`. First round: a refresh cut off by a reload. S1: a refresh whose last read met an unclear server state. S2: a full device with a press that only the page holds.
+index.html `accountingOnlyReads`, storage.js `forceSyncNow` (N4): a refresh that began by itself is not a waiting change. It was a fault in the app, not in the test: the label "accounting pending" stayed with nothing waiting.
+M1: the test looked once, too early; now it waits until nothing is left, and checks the server's entries and timer again at the end.
+tests/legacy-second-device-sync.spec.js: the "existing envelope" cases now always meet the order in which the phone stood still, and the timeline may be drawn up to 170 ms after the entries (the same on the old version).
+new: accounting-stuck-refresh.test.js (5), tests/legacy-phone-stuck-read.spec.js (10, in the mandatory hosted list: 912 -> 922).
+tests/accounting-stale-command.spec.js, "mixed builds: a phone shape settled by M2": red in 1 of 8 here, because it looked while an ordinary refresh of the old build 7e86d4a was on its way. Now it waits for the empty queue.
