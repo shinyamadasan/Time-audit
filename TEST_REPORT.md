@@ -7388,3 +7388,17 @@ fixed: tests/sharing-off-reconnect.spec.js 27 of 27 (9 cases, 3 times). Sharing,
 remaining-remote-account-isolation: the same 18 cases fail on the untouched 99c2457 (known list). npm test: 117 of 117 commands (3280 pass, 1 skipped as before); partner-view-freshness now also finds the new writer. Lint 0 errors.
 untested: hosted CI, a real phone, real accounts, the live database, Safari and Firefox.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-leak-after-reconnect/
+
+## Release sharing OFF with the fix for a write without an answer · 2026-12-28 (tested by Claude, who built it; local only)
+npm test 117 of 117 commands (3280 pass, 1 skipped as before), lint 0 errors, www parity, pins recomputed, also with only the off switch changed.
+browser: 196 of 196 (sharing, partner, planning numbers, settings, offline opening; the 9 forced cases are in it), household-my-day and pairing 25 of 25.
+OFF without an answer, then ON elsewhere: tried twice each way, as in DECISIONS #87 limit 6.
+going back: A, B, C, forward and a second time give exactly the named trees; A and B after the off switch only with its revert first.
+untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-with-resend-fix/ and 20261228-leak-after-reconnect/
+
+## The way back with sharing OFF, with the fix for a write without an answer · 2026-12-28 (tested by Claude, who made it; local only)
+npm test 117 of 117 commands (3275 pass, 1 skipped as before), lint 0 errors, www parity, pins recomputed. storage.js is byte for byte the release's.
+browser: 175 of 175 (sharing, partner, planning numbers, settings, way back; the 9 forced cases are in it), household-my-day and pairing 25 of 25. The 7 way-back cases were red first, because the spec still named the old tokens; with the new ones 7 of 7.
+going back and untested: as in the release.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-with-resend-fix/
