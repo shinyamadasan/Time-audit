@@ -5521,3 +5521,47 @@ npm test: 3,274 tests, 3,273 passed, 0 failed, 1 skipped. Hosted 51989452971 on 
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, SMOKETEST.md by hand, the pin of the Android bundle (the hosted run builds it). The full suites of TASK-120 and 127 were not run again here; they are in the hosted run.
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261227-task128-recheck2/ (logs, harness/, git-rehearsal.txt, mechanics.txt).
+
+## TASK-133, a phone with old unresolved records shows newer entries of the PC - CHANGES NEEDED (2026-12-27, commit 5b6e8f9, base 7559387)
+
+**The app change itself is right and safe. No time was lost, doubled, invented or overwritten.** What must change is one new test, which is red by chance. Two more ways into the same kind of stuck state stay open.
+Gate when fixed: `approved`, held for the owner (accounting). Nothing was merged or deployed; no app code was changed by this review.
+
+### Must fix
+- **M1. The new test "nothing pressed on the phone changes the server" is red by chance: 7 of 9 runs here.** tests/legacy-phone-stuck-read.spec.js:179 reads the queue once, right after "Keep server version". An ordinary refresh is often still on its way then. Wait for the empty queue (`expect.poll`): 10 of 10 pass. The app is not at fault.
+
+### Should fix (both are older than this change; live 6ae42cb has both)
+- **S1. A refresh that itself ended in a conflict stays stuck behind the old entries, also with this fix.** This is the same picture for the person: the PC's entries never appear, live or after a reload, until they decide about the old entries.
+  - Repro (P1 in zz-rv-probes.spec.js): old entries block; for a moment the server has a break and an Away both active; the refresh becomes `conflict: incoherent-account-state`. The server is put right and the PC saves: not shown, also not after a reload. Without old entries the phone recovers by itself (P1b).
+  - Cause: accounting-command.js:1500 takes only `phase === 'captured'`. At the head of the queue such a conflict is planned again, behind a blocked item never. From the code, no scheduled block is kept meanwhile either (`accountingHydratePending`).
+  - Rare: it needs a server state that is unclear for a moment. But it does not end by itself, and the task promises "always".
+- **S2. Full device and a press that only the open page holds: the same stuck state does happen** (the builder's open point). Repro (P2): a refresh with confirmedOnly false waits in its slot, a Start then finds no room. The view stays old, also after "Check now". With confirmedOnly true it is shown. It ends when there is room; the Start was then sent. No time is lost by it.
+- A small patch for S1 and S2 is in the evidence folder (suggested.patch: one shared condition for both places). With it P1 and P2 are shown, and 300 random histories are clean. It has not had the full test run.
+- **S3. Before this goes into a release:** a new `?v=` token for accounting-command.js if 20261226-overtaken-start has shipped by then, the pins and the test count in ci.yml, and the new spec in a hosted list (it is not in MANDATORY_SPECS). CODEMAP, DECISIONS, CHANGELOG and TEST_REPORT have nothing about TASK-133 yet.
+
+### Notes
+- N1. Each drain frees one stuck refresh. With nine planted, the entries appear at once, but 4 to 6 refreshes were left for a while and no scheduled block is kept until the last is gone. The app itself makes at most one per tab, so this is theory.
+- N2. A refresh that carries a frame still waits (P5), as the unit test wants. With a confirmed record the frame is not used, so it could pass too. I found only a two-tab first load within milliseconds as a way there; not reproduced.
+- N3. From the code: a refresh also does not pass when the drain stops earlier, because the press before the waiting one is not in the queue (`predecessor-unconfirmed`, for example still in its slot on a full device). Older than this change, not run.
+- N4. tests/legacy-second-device-sync.spec.js "existing envelope stale" is red by chance on this PC ("fully confirmed cache can report synced"): 3 of 8 here, 7 of 12 on the base. Not from this change, but it is a mandatory hosted test.
+
+### Answers
+1. **Cause right, fix small and right.** Forced on 6ae42cb, e83c715 and 7559387: stuck each time, free with the fix. Reading it as a confirmed read is needed: without that, own writes that are not settled are shown as confirmed (planted fault, noticed). For S1 the condition is too narrow.
+2. **Time is safe.** After the fix the old refresh does exactly what an ordinary confirmed read does at that place.
+   - 2,000 random histories at the real coordinator (16,336 stuck refreshes; two tabs, two accounts with a switch in the middle of a read, lost answers, refused writes, offline, clock back and a day ahead, reloads): the result was the same each time as on the base with ordinary confirmed reads. 0 lost, 0 doubled, 0 invented. Two histories ended with refreshes still left (N1), on the base too.
+   - 20 random histories in the browser (offline, full, silent; timer, Away, break, Focus; check-ins; another device ends or takes over) with 2 to 8 planted refreshes each: all pass, none left.
+   - With old entries planted as well: 5 of 7 pass (4 seeds of the main run, 3 of a first try that my own time limit cut off). In the other two (1002, 9102) my model objects to minutes that are only offered; the base with ordinary confirmed reads gives the identical result. Nothing lost or doubled.
+   - Timer, Away, break and Focus running here, old entries and a stuck refresh, ended on another device: shown as ended, each entry once, nothing offered twice, new time is taken after "Keep server version".
+3. **Yes, it can happen there:** S2.
+4. **Yes.** Any blocked item can be in front, and the fix covers all of those. Not covered: S1, S2, and N2 and N3 in theory.
+5. **Stuck phones get free by themselves** on the first opening, from all three versions; the old entries are kept byte for byte. On 08abd2d7 a phone that is still stuck stays stuck, as on live, and loses nothing. A phone already freed works there. "Keep server version" and a new Start work.
+6. **Scheduled blocks: none missing in the forced case** (all four days). The look-back is a separate fault: a healthy phone, closed for four days, records only yesterday and today (P8; `candidateKeys` in `autoLogDueTemplates`). It needs its own task, and the owner should say how far back it may log.
+7. **Planted faults: 7 of 9 noticed by the new unit test.** Not noticed: the old rule for confirmedOnly true taken out, and "captured" taken out; accounting-room and accounting-orphan-recovery do not notice them either; the rest of the suite was not run on them. `www/` identical, known-failures list unchanged.
+
+### Tests
+npm test: 3,276 tests, 3,275 passed, 0 failed, 1 skipped. Lint and mirror check pass. The builder's spec and the second-device spec: 10 of 12, the two red ones are M1 and N4.
+
+### Not verified
+A real phone, the Android app, other browsers, real accounts, a hosted run, SMOKETEST.md by hand, the whole accounting browser suite (the builder's log says 484 passed; not repeated). Two tabs and a change of account were checked in the browser only with two tabs; the account change ran at the coordinator only. No check-in was forced directly beside old entries, only in the random histories.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261228-task133-review/ (logs, harness, suggested.patch).
