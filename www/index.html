@@ -4808,6 +4808,22 @@ const WAITING_FOCUS = new Set(['focus-start', 'focus-skip-break', 'focus-takeove
 // TASK-127: a check-in, or an answer to "Timer was running", that was kept while the connection was going or by an earlier version. No Start
 // or Stop may wait for it: what it leaves is known too.
 const WAITING_CHECKS = new Set(['ping', 'recovery']);
+/** TASK-135: old entries of an earlier version that wait for the person's decision. They are never sent and change no session, whatever is
+ *  decided, so a Start, a Stop or an end may be kept behind them. It counts after the decision, with its own time. */
+const accountingOldEntries = operation => operation.input.name === 'legacy-accounting-caches' && !operation.dependsOn;
+/** May a press be kept behind what waits here, as far as old entries go? Only when the session on the screen is the confirmed one: old local
+ *  time that is still on the screen has no proven start. */
+function accountingOldEntriesPass(operations, state) {
+  if (!operations.some(accountingOldEntries)) return true;
+  const confirmed = state.committed?.value, shown = confirmed && captureAccountingFrame();
+  return !!shown && ['running', 'currentTask', 'taskStartTime', 'blockStartTime', 'timerOwnerDeviceId', 'awayActive', 'awayStartTime', 'breakActive', 'breakStartTs', 'focus']
+    .every(field => TimeAckCore.same(shown[field] ?? null, confirmed[field] ?? null));
+}
+/** The one-press Stop of another device's session may wait behind them too: when it is sent, it is checked against the server's session then. */
+function accountingRemoteStopWaits() {
+  if (window._accountingSourcesSeen?.size !== 4 || !accountingEndFollows()) return false;
+  return [...accountingCoordinator().snapshot().queue, ...accountingCoordinator().captures(roomCode).map(item => item.captured)].some(accountingOldEntries);
+}
 /** Whether this device can tell what `operation`, which waits here, leaves behind. */
 function accountingFollowable(operation) {
   const { input } = operation, me = accountingIdentity();
@@ -4848,7 +4864,7 @@ function accountingWaitingBefore(known = null) {
   if (!state?.committed) return null;
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id)), ordered = [];
   const waits = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
-    .filter((item, index, all) => item.input.name !== 'hydrate-accounting' && item.phase !== 'provisional-observation' && !failed.has(item.id)
+    .filter((item, index, all) => item.input.name !== 'hydrate-accounting' && !accountingOldEntries(item) && item.phase !== 'provisional-observation' && !failed.has(item.id)
       && all.findIndex(other => other.id === item.id) === index);
   while (waits.length) {
     const next = waits.findIndex(item => !waits.some(parent => parent.id === item.dependsOn));
@@ -4893,8 +4909,9 @@ function accountingEndFollows() {
     const state = coordinator.snapshot();
     // As a Stop: also offline after a reload, from what was last confirmed. It is sent only if that is still so.
     if (window._accountingSourcesSeen?.size !== 4 && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
-    return [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)]
-      .every(item => item.input.name === 'hydrate-accounting' || item.phase === 'provisional-observation'
+    const waits = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
+    return accountingOldEntriesPass(waits, state) && waits
+      .every(item => item.input.name === 'hydrate-accounting' || accountingOldEntries(item) || item.phase === 'provisional-observation'
         || accountingFollowable(item) && WAITING_LOGS.has(item.input.name) && !item.input.timer);
   } catch { return false; }
 }
@@ -5088,9 +5105,10 @@ function ordinaryCaptureAllowed() {
   // TASK-127: a check-in sent a moment ago over a live connection is answered within moments; ordinaryCaptureSettles() waits for that, as before.
   // Less than its 5 seconds, so that a press in the same moment is still taken when no answer comes.
   // Not while the page is hidden: it may be closed or frozen before the answer comes.
-  if (!document.hidden && accountingOnline() && performance.now() - _checkSentAt < 4000 && accountingCheckWaits() !== null) return false;
+  // Nor behind old entries: nothing is sent until the person decides (TASK-135).
+  if (!document.hidden && accountingOnline() && performance.now() - _checkSentAt < 4000 && !pending.some(accountingOldEntries) && accountingCheckWaits() !== null) return false;
   const behind = pending.some(accountingFollowable), before = behind ? accountingWaitingBefore(state) : null;
-  return pending.every(item => item.input.ordinary && item.device === syncedDeviceId
+  return (!!view || accountingOldEntriesPass(pending, state)) && pending.every(item => accountingOldEntries(item) || item.input.ordinary && item.device === syncedDeviceId
     && !['conflict', 'cancelling'].includes(item.phase) || item.input.name === 'hydrate-accounting'
     || item.phase === 'provisional-observation' || accountingFollowable(item))
     && !view?.conflict && (!behind || (before ? !before.conflict && (!!view || before.plain) : !!view));
@@ -5132,7 +5150,8 @@ function renderOrdinaryProvisional() {
   const question = _ordinaryProvisionalRecovery, overlay = document.getElementById('recovery-overlay');
   if (question && view.conflict && overlay.style.display === 'flex') { question.waits = true; overlay.style.display = 'none'; }
   else if (question?.waits && !view.conflict) { question.waits = false; overlay.style.display = 'flex'; }
-  const words = _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
+  const choice = _accountingCoordinator.waitingSnapshot(roomCode)?.queue.some(accountingOldEntries); // TASK-135: only the person can end this wait
+  const words = choice ? `${active ? 'Running, saved' : 'Saved'} on this device — waiting for your choice about older time` : _ordinaryWaitsForRoom ? active ? 'Running, saved on this device — waiting for room' : 'Saved on this device — waiting for room'
     : active && view.ended ? 'Running, saved on this device — awaiting sync' : active ? 'Started offline — awaiting sync' : 'Saved on this device — awaiting sync';
   if (panel) {
     panel.hidden = false; panel.dataset.phase = paused ? 'paused' : active ? 'running' : 'stopped';
@@ -6723,7 +6742,7 @@ async function stopAndLog() {
   if (!remoteStop && (ordinaryProvisionalState() || running && !awayActive && !breakActive && !captureAccountingFrame().focus)) {
     return captureOrdinaryTimer('stop');
   }
-  if (timeAckBlocks('Stopping')) return false;
+  if (!(remoteStop && accountingRemoteStopWaits()) && timeAckBlocks('Stopping')) return false;
   if (remoteStop) return stopRemoteSession();
   if (running && !timerStateOwnedByCurrentAccount()) {
     detachTimerAwayRuntime(timerStateOwnerRoom()); return false;
@@ -6801,7 +6820,7 @@ async function stopRemoteSession() {
     draft.lastUndoAction = { type: 'created', label: 'log', entryIds: [entry.id], redemptionIds: [], createdAt: at };
     }
     draftStoppedTimer(draft, intervalMin);
-  }, { timer: true, extra: { stopped: true, lastTask: null, ownerRoom }, at,
+  }, { timer: true, extra: { stopped: true, lastTask: null, ownerRoom }, at, follows: accountingRemoteStopWaits(),
     // v 2 = stop without an entry. A build that does not know it holds it for review instead of logging the span.
     inputExtra: { remoteStop: { v: nothing ? 2 : 1, endpoint: tsEnd, session, entry: template,
       ...(nothing ? { discard: true } : answer ? { entryId: at } : {}) } } });
