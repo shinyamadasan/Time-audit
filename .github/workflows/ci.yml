@@ -187,7 +187,8 @@ env:
   # Planning release: TASK-111, 114 and 129 on sharing OFF: 2128 + 8 + 4 + 1 = 2141 (tests/unfinished-ux.spec.js, tests/planning-numbers.spec.js, tests/partner-sharing-text.spec.js, tests/planning-way-back.spec.js; playwright --list).
   # Planning release with the fix for a write without an answer: 2141 + 9 + 2 = 2152 (tests/sharing-off-reconnect.spec.js; playwright --list).
   # TASK-141 on the planning release: 2152 + 15 = 2167 (tests/partner-totals-wait.spec.js; playwright --list).
-  WIDER_COUNT: 2167
+  # The allowlist case of wife-shared-accountability at two fixed times, before and after noon: 2167 + 1 = 2168 (playwright --list).
+  WIDER_COUNT: 2168
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
