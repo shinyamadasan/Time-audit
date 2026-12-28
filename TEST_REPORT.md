@@ -7541,3 +7541,12 @@ new, sharing OFF with a moved task (tests/partner-sharing-text.spec.js, 4 cases)
 going back to 99c24578 and forward again: DECISIONS #86, "Going back"; tests/planning-way-back.spec.js with the real files of both builds; the steps of the owner page rehearsed with git in a clone, also after the off switch: exactly the files named.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions, GitHub Pages itself.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-planning/
+
+## Planning release, with the fix for a write without an answer · 2026-12-28 (tested by Claude, the builder)
+hosted: one CI run on the head that holds this section; run number and results in the evidence folder (CI.txt).
+npm test chain: 3,335 tests, 3,334 passed, 0 failed, 1 skipped. Lint 0 errors. Pins computed again, also with only the off switch changed.
+case partner-sharing-text:772 in its forced order (the answers to the device's writes lost before the connection goes): 5 of 5 green; as it is 5 of 5 green; the day in 0 of 2,185 reads. The head before, 27143b97: forced 5 of 5 red, as it is 1 of 5 red.
+browser, local, on the final app files: sharing, partner, today and offline opening 151 of 151; planning, plan, unfinished, tomorrow and way back 241 of 251; settings sync, calendar, week, personal day and offline check-in 280 of 286. All 16 failures are on the unchanged known-failures list.
+going back to 68c02915, forward, back a second time, and with the off switch pushed: rehearsed with git in a clone, each time exactly the named files. The way out on the older version (new task, old one removed): 0 of 298 refused by the real server function; after a change of day in the form 267 of 267 stay refused; after going forward one move repairs it, 593 of 593.
+untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its rules, the deployed functions, GitHub Pages. household-my-day only hosted this time.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-release-planning-resend/

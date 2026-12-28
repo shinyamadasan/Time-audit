@@ -8850,3 +8850,10 @@ conflicts: index.html and www/index.html (7 each: only version tokens; the list 
 new: 4 cases in tests/partner-sharing-text.spec.js: a missed task is moved twice, renamed, and a new deadline is saved, with sharing OFF, never chosen, ON, and with an old ON on a device without a connection. tests/planning-way-back.spec.js: this release, back to 99c24578, and forward again on one device.
 decision 86: limits 13 and 14 name the two rare cases of review 5415e1e8; a part about going back. Numbers did not collide (86 was kept free by 87).
 token: 20261228-planning for the governed group; 20261228-sharing-heard, 20261226-planning and 20261228-heard-way-back are retired. Count: 912 mandatory (unchanged), 2,141 wider (2,128 + 8 + 4 + 1). The known-failures list is unchanged. Nothing merged to main or deployed.
+
+## Planning release, with the fix for a write without an answer · 2026-12-28 (merged by Claude, the builder of the planning part)
+base: 27143b97. Merged: 68c02915 (sharing OFF with TASK-124's fix, approved in 8e426a98 and e07cd5ca) and the review records e07cd5ca and 64eb4cc3. storage.js is byte for byte that of 68c02915; the other app files are those of 27143b97 apart from the token. TASK-137 is not in it.
+conflicts: index.html and www/index.html (7 each, only tokens), the token test, ci.yml (counts, pins), CHANGELOG, TEST_REPORT, REVIEW (both kept).
+review 64eb4cc3, both shoulds: the owner page says what your partner can still see with sharing OFF, and not to change the day of a moved task in the form after going back. Tried first: a new task and the old one removed works only instead of that change, not after it. DECISIONS #86, "Going back".
+going back: now to 68c02915, on the owner page and in tests/planning-way-back.spec.js.
+token: 20261228-resend-planning; 20261228-planning, 20261228-sharing-resend and 20261228-resend-way-back are retired. Count: 912 mandatory (unchanged), 2,152 wider (2,141 + 11). Known-failures list, rules, functions, extension and sw.js unchanged. Nothing merged to main or deployed.
