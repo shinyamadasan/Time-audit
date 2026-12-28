@@ -8898,3 +8898,7 @@ cause: hosted run 52302709101. After Tab the app moves the field clear of the no
 index.html, status dock script: it looks once more when the page has stopped (`scrollend`). Not after a tap, a wheel or a scroll key, and not after Enter, Space or Escape, because what they press may move the page on purpose.
 tests/focus-my-day-controls.spec.js: 6 new cases. The late scroll is forced (PC and phone, with and without reduced motion); a page moved by Enter or Space, and a tapped field, are left alone. No existing case changed.
 token: 20261228-notice-field; 20261228-sharing-resend is retired. WIDER_COUNT 2145. Rules, functions, extension, entries, timer, storage.js and sw.js unchanged.
+
+## TASK-137: the menu after leaving Focus, a test fault · 2026-12-28 (Claude)
+tests/learning-plan-ui.spec.js, helper openLearningPlans: it waits until one of the two menus is visible before it chooses. Before, it looked once, while the Focus screen was still waiting for the server's confirmation.
+App, token, www, pins, counts and the known-failures list unchanged. Not merged, not deployed.

@@ -324,6 +324,8 @@ async function openApp(page, { learningPlanRaw = null, dailyPlans = {}, lifeLedg
 }
 
 async function openLearningPlans(page) {
+  // The Focus screen hides both menus until its exit is confirmed: wait for one before choosing (TASK-137).
+  await expect(page.locator('#nav-learning, #nav-more').filter({ visible: true }).first()).toBeVisible();
   if (await page.locator('#nav-learning').isVisible()) await page.locator('#nav-learning').click();
   else {
     await page.locator('#nav-more').click();

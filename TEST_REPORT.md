@@ -7640,3 +7640,12 @@ npm test 117 of 117 commands (3280 pass, 1 skipped as before), lint 0 errors, ww
 limits: a browser without `scrollend` (older Safari) behaves as before. Pressing Enter, Space or Escape before the page has stopped also leaves it as before.
 untested: hosted CI, a real phone, the Android app, Safari, Firefox, a screen reader.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-notice-covers-field/
+
+## TASK-137: the menu after leaving Focus · 2026-12-28 (tested by Claude, the builder)
+old test: `--trace off` 11 of 12 red, with the project's traces 12 of 12 green. Exit made late: 3 of 3 red; Exit awaited: 3 of 3 green; the same on live 6ae42cb2.
+new test: `--trace off` 24 of 24 green, with traces 12 of 12, Exit 1 s late 6 of 6. Planted fault, the Focus screen never closes: 3 of 3 red.
+whole file: 53 of 78 in both settings; the 25 failures are this file's 25 entries on the unchanged known-failures list, and the old file has the same 25.
+ways out of Focus, this build and live, 1280 and 390 px, server at once and 1.5 s late (56 cases): Exit, reload then Exit, Back and forward then Exit, time ran out, Exit in the break, Exit after the break, Hide. Menu back each time, the session logged once with the right minutes (Hide: it keeps running), no heartbeat left.
+server silent for 15 s after Exit, or no connection (1280 px, both builds): logged once, 7 minutes, when it is back.
+untested: hosted, a real phone, Android, the real server.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task137/

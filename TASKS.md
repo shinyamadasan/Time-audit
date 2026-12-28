@@ -6550,6 +6550,21 @@ acceptance:
 
 constraints: no softer test, nothing on the known-failures list. Gate `approved`, held for the owner. Independent review.
 
+### TASK-137 - After leaving a Focus session of a Learning Plan the menu is always there again (trace first)
+status: review
+owner: Claude (branch task-137-menu-after-focus); independent review by another account
+source: found 2026-12-28 by the review of the planning integration (64eb4cc3): learning-plan-ui.spec.js:1619 red 12 of 12 on the PC on 99c24578 and 27143b97, green hosted
+priority: P2
+depends-on: none
+files: tests/learning-plan-ui.spec.js (the helper openLearningPlans); no app file
+context: test fault, not an app fault. Exit closes the Focus screen when the server has confirmed it (22 to 89 ms with the test server). The helper looked once, inside that time, saw no menu, and then waited for "More", which does not exist at desktop width. Recording traces slows each step enough to hide it.
+  Seen, not changed, the same on live 6ae42cb2: when the server does not answer, Exit leaves the Focus screen open and the clock running with no message until it answers. Hide works; the time is kept and logged once.
+acceptance:
+  - [x] cause proven by forcing it, compared with live 6ae42cb2
+  - [ ] the same result here and hosted (no hosted run of this branch yet)
+  - [x] test corrected without checking less: red when the Focus screen never closes
+constraints: Hard Rule 4 (_stopHeartbeat on every exit). Gate `approved`, held for the owner. Independent review.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:
