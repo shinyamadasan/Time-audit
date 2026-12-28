@@ -6459,6 +6459,32 @@ acceptance:
   - [ ] npm test, pins, CI 16/16. (npm test and pins: TEST_REPORT.md. CI runs on the head that holds this entry; its result is in the evidence folder, r5/CI.txt.)
 constraints: fix on the app side. If a function change is needed, stop and report: a Functions deploy needs its own owner approval. Gate `approved`, held for the owner.
 
+### TASK-141 - A device that has not loaded the entries never sends the partner a total of 0
+status: review
+owner: claude (builder); review by another account
+source: review of release-planning 7c0f5225 (9a77c9f1) and the builder's forced case, 2026-12-28; the same on live 6ae42cb2
+priority: P2 (only the partner's copy is wrong; logged time is not affected)
+depends-on: release-planning 7c0f5225
+files: storage.js (publishSharedAccountability, sendSharedDay, publishPublicStats), index.html (hydrateAccounting, markAccountingConfirmedSync), www mirror, tests
+
+context:
+  publishSharedAccountability() waits for the sharing choice, not for the entries. A new device writes 75 -> 0 -> 75 for
+  0.1-0.7 s (10 of 10, sharing ON and OFF). Closed in that window, 0 stays until a device with the entries sends again.
+  With sharing ON the timeline shrinks too. From the code only: an older stored copy could send an older, lower total.
+  Evidence: D:/ChronaSenseQualificationEvidence/20261228-partner-text-376/
+
+acceptance:
+  - [ ] no totals or timeline are sent before this session has the entries from the server; the stored right total stays
+  - [ ] the older-stored-copy case is forced and answered, and fixed if real
+  - [ ] a truly empty day still sends 0; a deleted entry still lowers the total; offline use and a later reconnect still send
+  - [ ] turning sharing OFF is never delayed by this wait: the shared day is removed as fast as before
+  - [ ] forced tests red before, green after, sharing ON and OFF
+
+also open, no cause known: in 2 runs of about 100 the page stayed on "Sign in to plan" (30 s) or "Loading your plan..."
+  (2 min). Test setup or app: not proven. Keep the page state if it is seen again.
+
+constraints: Hard Rule 9; the leak fix sendSharedDay() keeps its guarantees. Gate `approved`, held. Independent review.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

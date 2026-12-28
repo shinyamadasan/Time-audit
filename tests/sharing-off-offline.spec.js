@@ -40,7 +40,8 @@ for (const way of ['the connection comes back while the app is open', 'the app i
     if (way.startsWith('the connection')) { page = await fromStoredFiles(); await d.net('on'); } // the choice also survived the closing
     else { await d.net('on'); page = await visit(); }
     await becomes(false); await expect.poll(() => world.read('rooms/uid_anna/settings/partnerShareDailyTasks'), { timeout: 10000 }).toBe(false); // sent just after the record
-    const shared = await record(); expect([Object.keys(shared.partnerView), Object.keys(shared.partnerView.soFar).sort()]).toEqual([['soFar'], ['deepMin', 'wasteMin']]);
+    // The day goes at once; the total comes when this device has her entries from the server (TASK-141).
+    await expect.poll(async () => { const { partnerView = {} } = await record(); return [Object.keys(partnerView), Object.keys(partnerView.soFar || {}).sort()]; }, { timeout: 30000 }).toEqual([['soFar'], ['deepMin', 'wasteMin']]);
     await page.evaluate(() => showView('settings')); await expect(page.locator('#partner-sees')).not.toContainText('All your tasks today');
     expect(d.errors).toEqual([]);
   });
