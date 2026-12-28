@@ -5764,3 +5764,49 @@ A real phone, Android, Safari, Firefox, real accounts, GitHub Pages itself, the 
 
 Evidence: D:/ChronaSenseQualificationEvidence/20261227-task121-integration-review/
 Gate: `approved`, held for the owner (it decides which version opens, and sits on accounting code). Nothing was merged or deployed.
+
+## TASK-130 and TASK-131, weekly text and "Save plan" — CHANGES NEEDED, one must-fix (2026-12-27, head e1fd89a0, base c1e86d9b)
+
+Independent review by Claude, who did not build this. Emulated browser and made-up data only.
+
+### Must-fix
+**M1. After a text from a fast clock, a truly newer text of another device can be lost without a message (TASK-130).** The base does not lose it in this case, so the fix moves the fault.
+- Cause: `weeklySaveTime()` gives "known time + 1". Two devices that both know the fast text and have not heard each other get the same time. `mergeWeeklyRecord()` (storage.js) takes only a later time, so each keeps its own text.
+- Repro, review and plan: a text has a time one day ahead. Device A saves "A old 1". One hour later C, which has not heard A, saves "C newer". Both times are +86400001. The server holds C's text. A hears it, still shows "A old 1" with "✓ Saved", and A's next save of another box puts "A old 1" on the server. C then shows it too. No held message appears, against DECISIONS #78.
+- On the base the same steps end with "C newer" everywhere. Without a fast clock both versions are right.
+- Tried fix: with equal known times and a different text, `mergeWeeklyRecord` takes the server's copy (compare `.plan` for the plan). Then "C newer" stays, for review and plan. Add the case to the spec, also with typed text on A (must be held).
+- Not solved by it: if A saved three times and C once, A has the later time and wins although C's text is newer. Either solve it or name it on the owner page and in DECISIONS #78.
+
+### Should-fix
+**S1. Sliding a little off "Save plan" saves.** Press 3 px inside the edge, slide 8 px, release 5 px outside: saved, and the button had not moved. The base does not save. The code checks only that the pointer moved less than 10 px, not that the page moved. Tried fix: also require that the button's place changed since the press.
+**S2. A press whose release the page never hears leaves wrong labels.** Simulated: mouse down, window blur, no mouseup, then typing and Enter on "Save plan". The plan is saved and the toast says so, but "Not saved yet" stays, "Saved" is hidden and the saved weeks are not drawn until the next mouse release. Tried fix: end the press on the window's own `blur` too (`event.target === window`; a capture listener also hears each box's blur, and without that check the TASK-131 cases fail).
+**S3. "Saved" can be false when this device's storage is full.** Save plan fails: "Not saved yet" is right, but no message. When Trends is drawn again it shows "✓ Saved" with the new time, while server and device both hold the old text. The base has this fault too, but the owner page now promises that "Saved" is only shown when true. Fix it or name it as a limit.
+**S4. No test notices that one normal press saves twice.** With the `save.contains` check removed, one press writes the plan twice and the 7 chosen press and label cases stay green. Count the writes in a normal press case.
+
+The tried fixes for M1, S1 and S2 passed their probes; the S1 and S2 versions also passed the 12 press and label cases run on them. The whole suite was not run on the trial.
+
+### Notes
+- Times: 1 ms steps were right for a day ahead and for the year 2286. At the largest date JavaScript knows, the save still wins but the label says "Invalid Date at invalid date". At 1e300, or a time stored as text, the save cannot win. No real clock gives those. The rules put no limit on the time, and the app does not compare weekly times with the server's.
+- Two devices saving in turn, six times: 2 writes per save, none by the listener, times +1 to +6. No endless race.
+- "Not saved yet" has role=status but is not tied to the button. What a screen reader says was not tested.
+
+### Answers
+1. Save time: the known times of the week's own name are all used (this device and the server's last copy, part and record). Old-name records keep their DECISIONS #78 rule. A save before the other text is heard can still lose. M1 is open.
+2. DECISIONS #78 holds when the server's text has a later time (its cases pass). It does not hold for equal times (M1).
+3. The save happens at the press, not at the release: it was there before a reload under the press. Right click, dragging text, touch scroll and a long touch leave nothing waiting, and the last two save nothing. A saved week pressed after a review edit opens once and stays open. Keyboard use draws at once. Open: S1, S2.
+4. Labels: screenshots at 1280, 390, 360 and 320 px, 100% and 200% text where run (six sets; five images viewed). No sideways scroll, button 44 px or higher, contrast about 7:1. At 390 and 320 px with 200% text the note takes its own line above the button. After an account change no label or text of the first account stays. Open: S2, S3.
+5. The 7 cases (6 scrolling, 1 sliding off) all fail on the base. Of 13 faults, 12 went red: now-only time, no server time, no record time, no +1, no holding, draw at once, no own click, slide counts, "Saved" stays, no note, no input listener, never drawn. The 13th is S4. The faults were made in copies; the app in this branch was never changed.
+6. Scope: apart from the release token, index.html changes only the weekly form. index.html and www/index.html are identical. The token is on no other pushed branch and not on main. Known-failures list, rules and functions unchanged. week-names 69 -> 103 cases = +34, as 2105 -> 2139. The hosted run 52213987681 is on this head, 16 of 16; the pins and the full count were checked by that run, not recomputed here.
+7. Owner page: plain, but not yet true in three places: "Your newest text wins" (M1), "Sliding off the button still cancels it" (S1), "Saved is only shown when it is true" (S2, S3). The limits must also name the many-saves case of M1. The way back is right as written; it was read, not run.
+
+### Test-only commit c1e86d9b — APPROVED
+It hides nothing that I found. No assertion was removed. A failed answer still fails its caller, closing waits for open answers, and later ones are refused (checked on the helper alone). An answer that never ends would show as a timeout. The six specs: 58 of 58. The builder's forced failure of the old files was not repeated.
+
+### Runs
+week-names on this head 103 of 103. Rules, runtime and week-name unit tests 62 of 62. ESLint 0 errors on the changed files checked.
+
+### Not verified
+A real phone, Android, Safari, Firefox, a screen reader, real accounts, the real server, a real lost mouse release (S2 is simulated). npm test and the full browser suite were not repeated here. The older app versions as the other device were not run again.
+
+Evidence: D:/ChronaSenseQualificationEvidence/20261227-task130-131-review/
+Gate after the fixes: `approved`, held for the owner (saved text and sync). Nothing was merged or deployed.
