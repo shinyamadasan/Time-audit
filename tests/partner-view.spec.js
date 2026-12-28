@@ -18,6 +18,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { closeWhenAnswered, giveAnswer } from './closing-answers.js';
 
 const ROOT_DIR = path.resolve('.');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
@@ -147,11 +148,11 @@ function makeSharedDb() {
   };
   async function attach(page) {
     await page.exposeFunction('__dbOnce', async (p) => { const v = getAt(p); return v === undefined ? null : v; });
-    await page.exposeFunction('__dbSet', async (p, v, by) => {
+    await page.exposeFunction('__dbSet', (p, v, by) => giveAnswer(page.context(), async () => {
       setAt(p, v);
       writes.push({ path: p, value: v === undefined ? null : JSON.parse(JSON.stringify(v)), by: by || null, ts: Date.now() });
       await deliver(p);
-    });
+    }));
     pages.push(page);
     await page.evaluate(PROXY_DB);
     await page.evaluate(() => window.__installProxyDb());
@@ -280,7 +281,7 @@ test.describe('Partner View V1', () => {
     expect(screenText).toContain('Client build'); // tomorrow detail
     expect(screenText).toContain('21:00');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('no plan today shows the neutral empty state, but real Timeline evidence still renders', async ({ browser }) => {
@@ -301,7 +302,7 @@ test.describe('Partner View V1', () => {
     expect(screenText).not.toContain('No current update'); // zero priorities is accountability info, not a broken payload
     expect(screenText).toContain('Viewing ALICE'); // the shared publisher block itself must still validate
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('no priorities + real So Far minutes still renders So Far — zero priorities never suppresses the rest of the day', async ({ browser }) => {
@@ -325,7 +326,7 @@ test.describe('Partner View V1', () => {
     expect(screenText).toMatch(new RegExp(String(expectedHealth.deepMin))); // So Far parity, same as the priorities-present case
     expect(screenText).not.toContain('No current update');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('a completely empty current day (no priorities, no timeline, zero So Far, tomorrow unprepared) is still a valid CURRENT projection, never "no current update"', async ({ browser }) => {
@@ -343,7 +344,7 @@ test.describe('Partner View V1', () => {
     expect(screenText).toContain('No time recorded yet');
     expect(screenText).toContain('No upcoming plan yet');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('a zero-priority day publishes a live, readable projection on the very first sync — no later priority mutation required to unlock it', async ({ browser }) => {
@@ -368,7 +369,7 @@ test.describe('Partner View V1', () => {
     expect(screenText).not.toContain('No current update');
     expect(screenText).toContain('Reading');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('Timeline distinguishes actual / OBSERVED / gap / template hint exactly like the owner\'s own Today screen', async ({ browser }) => {
@@ -404,7 +405,7 @@ test.describe('Partner View V1', () => {
     expect(screenText).toContain('Hygiene');
     expect(screenText).toContain('template hint'); // schedule assumption, never shown as actual
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('a scheduled auto-log block appears as ordinary actual evidence, exactly as the owner sees it', async ({ browser }) => {
@@ -435,7 +436,7 @@ test.describe('Partner View V1', () => {
     expect(screenHtml).not.toMatch(/Scribe shift[^<]*<span class="pv-evidence-tag"/);
     expect(screenHtml).not.toContain('template hint');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('publisher timezone controls Partner View\'s day — the viewer\'s own device timezone has no influence', async ({ browser }) => {
@@ -462,7 +463,7 @@ test.describe('Partner View V1', () => {
 
     expect(screenText).toContain('Manila-anchored task'); // shown as current despite Phoenix viewer device
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('a stale prior-day payload shows a calm "no current update" state, never a past day rendered as today', async ({ browser }) => {
@@ -488,7 +489,7 @@ test.describe('Partner View V1', () => {
     expect(screenText).not.toContain('Old stale priority');
     expect(screenText).toContain('No current update');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('Partner View renders zero mutation controls — no start/stop/log/done/edit/delete affordances anywhere', async ({ browser }) => {
@@ -517,7 +518,7 @@ test.describe('Partner View V1', () => {
     const buttonCount = await bob.evaluate(() => document.getElementById('partner-view-screen').querySelectorAll('button').length);
     expect(buttonCount).toBe(1);
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('a hostile/malformed partnerView node is validated away — no crash, no leaked technical fields', async ({ browser }) => {
@@ -554,7 +555,7 @@ test.describe('Partner View V1', () => {
     }
     expect(screenHtml).toContain('X'); // the allowlisted title still renders
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('unlink immediately closes Partner View and clears its underlying data', async ({ browser }) => {
@@ -574,7 +575,7 @@ test.describe('Partner View V1', () => {
     expect(await bob.evaluate(() => typeof partnerViewShared === 'undefined' ? null : partnerViewShared)).toBeNull();
     expect(await bob.evaluate(() => isPartnerViewOpen())).toBe(false);
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('sign-out clears Partner View and cannot leave it visible for a future session', async ({ browser }) => {
@@ -595,7 +596,7 @@ test.describe('Partner View V1', () => {
     await bob.waitForFunction(() => document.getElementById('partner-view-screen').hidden === true);
     expect(await bob.evaluate(() => typeof partnerViewShared === 'undefined' ? null : partnerViewShared)).toBeNull();
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('write dedupe: unchanged republishes and high-frequency timer-tick-style calls never produce repeated writes; a real Timeline-relevant change publishes exactly once', async ({ browser }) => {
@@ -627,7 +628,7 @@ test.describe('Partner View V1', () => {
     const screenText = await bob.evaluate(() => document.getElementById('partner-view-screen').textContent);
     expect(screenText).toContain('New deep block');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('caps the published Timeline at a bounded size without distorting an ordinary day', async ({ browser }) => {
@@ -659,6 +660,6 @@ test.describe('Partner View V1', () => {
     expect(payload.partnerView?.today?.timeline?.length ?? 0).toBeGreaterThan(0);
     expect(payload.partnerView.today.timeline.length).toBeLessThanOrEqual(150);
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 });

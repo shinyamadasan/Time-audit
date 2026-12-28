@@ -24,6 +24,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { closeWhenAnswered, giveAnswer } from './closing-answers.js';
 
 const ROOT_DIR = path.resolve('.');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
@@ -143,7 +144,7 @@ function makeSharedDb() {
   };
   async function attach(page) {
     await page.exposeFunction('__dbOnce', async (p) => { const v = getAt(p); return v === undefined ? null : v; });
-    await page.exposeFunction('__dbSet', async (p, v) => { setAt(p, v); await deliver(p); });
+    await page.exposeFunction('__dbSet', (p, v) => giveAnswer(page.context(), async () => { setAt(p, v); await deliver(p); }));
     pages.push(page);
     await page.evaluate(PROXY_DB);
     await page.evaluate(() => window.__installProxyDb());
@@ -243,7 +244,7 @@ test.describe('Partner View Mobile Navigation V1', () => {
     await bob.locator('.pv-back-btn').click();
     await bob.waitForFunction(() => document.getElementById('partner-view-screen').hidden === true);
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('320px and 390px: no horizontal overflow, back button clickable and keyboard-activatable', async ({ browser }) => {
@@ -274,7 +275,7 @@ test.describe('Partner View Mobile Navigation V1', () => {
       await bob.keyboard.press('Enter');
       await bob.waitForFunction(() => document.getElementById('partner-view-screen').hidden === true);
 
-      await ctxA.close(); await ctxB.close();
+      await closeWhenAnswered(ctxA, ctxB);
     }
   });
 
@@ -310,7 +311,7 @@ test.describe('Partner View Mobile Navigation V1', () => {
     expect(backBox.x + backBox.width).toBeLessThanOrEqual(viewport.width + 1); // fully on-screen
     await expect(bob.locator('.pv-back-btn')).toBeVisible();
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('scrolling the body leaves the banner and back button usable (no permanent content occlusion, no nested-scroll trap)', async ({ browser }) => {
@@ -337,6 +338,6 @@ test.describe('Partner View Mobile Navigation V1', () => {
     await bob.locator('.pv-back-btn').click();
     await bob.waitForFunction(() => document.getElementById('partner-view-screen').hidden === true);
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 });

@@ -18,6 +18,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { closeWhenAnswered, giveAnswer } from './closing-answers.js';
 
 // Wife/Shared Accountability V1 loads as a `type="module"` script (like plan-tomorrow-ui.js
 // and every other model module this app already ships). Chromium refuses to load ANY
@@ -151,11 +152,11 @@ function makeSharedDb() {
   };
   async function attach(page) {
     await page.exposeFunction('__dbOnce', async (p) => { const v = getAt(p); return v === undefined ? null : v; });
-    await page.exposeFunction('__dbSet', async (p, v, by) => {
+    await page.exposeFunction('__dbSet', (p, v, by) => giveAnswer(page.context(), async () => {
       setAt(p, v);
       writes.push({ path: p, value: v === undefined ? null : JSON.parse(JSON.stringify(v)), by: by || null, ts: Date.now() });
       await deliver(p);
-    });
+    }));
     pages.push(page);
     await page.evaluate(PROXY_DB);
     await page.evaluate(() => window.__installProxyDb());
@@ -288,7 +289,7 @@ test.describe('Wife/Shared Accountability V1', () => {
     expect(byTitle['Finish proposal']).toBe('worked-on');
     expect(byTitle['Read a book']).toBe('done');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('partner card shows read-only Planned/Worked on/Done and Tomorrow prep status; no editing controls', async ({ browser }) => {
@@ -352,7 +353,7 @@ test.describe('Wife/Shared Accountability V1', () => {
       expect(lower.includes(bad)).toBe(false);
     }
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('unlink clears the partner card immediately; no stale partner data lingers', async ({ browser }) => {
@@ -393,7 +394,7 @@ test.describe('Wife/Shared Accountability V1', () => {
     expect(bobText).not.toContain('ALICE');
     expect(await bob.evaluate(() => typeof partnerShared === 'undefined' ? null : partnerShared)).toBeNull();
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('a stale publisher-day payload is never shown as current, regardless of viewer device clock/timezone', async ({ browser }) => {
@@ -423,7 +424,7 @@ test.describe('Wife/Shared Accountability V1', () => {
     expect(bobText).not.toContain('Old stale priority');
     expect(bobText).toContain('No current update');
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('an invalid-but-present publisher timezone fails safe (no crash, no viewer-timezone fallback, no stale title shown)', async ({ browser }) => {
@@ -466,7 +467,7 @@ test.describe('Wife/Shared Accountability V1', () => {
     expect(bobText).toContain('No current update'); // fails CLOSED, not open
     expect(await bob.evaluate(() => document.getElementById('partner-card').style.display)).not.toBe('none'); // partner is still linked — card stays visible with the calm placeholder, doesn't just vanish
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 
   test('routine activity (many render/entry-sync calls) does not cause repeated /shared writes — bounded, not high-frequency', async ({ browser }) => {
@@ -499,6 +500,6 @@ test.describe('Wife/Shared Accountability V1', () => {
 
     expect(shared.sharedWrites('alice').length).toBe(writesAfterFirstPublish); // zero additional writes
 
-    await ctxA.close(); await ctxB.close();
+    await closeWhenAnswered(ctxA, ctxB);
   });
 });

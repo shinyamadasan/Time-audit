@@ -8779,6 +8779,8 @@ then merged: e6e898c, the approved final head (only words since 6b629aa; conflic
 
 2026-12-28, test only (tests/my-day-morning.spec.js): "add: two taps plus typing" was red twice in hosted runs (52156710483, 52177012495) with "handle … was not bound in the connection", after all its checks had passed. The page was closed while the completion server of the test still read from it. Now every closing waits until the open answers are given. Forced: the old file fails with the same error, the new one passes. The checks, the number of cases and the time limits are the same.
 
+2026-12-28, test only: the same fault at closing was possible in six more specs (full-storage-morning, task-completion, pair-accountability, partner-view, partner-view-mobile-navigation, wife-shared-accountability); forced, each fails with "handle … was not bound in the connection". They now close a page only when every answer of their own server has been given (new tests/closing-answers.js). accounting-stale-command and offline-checkin cannot fail this way: no read is open when they close. The checks, the number of cases and the time limits are the same.
+
 ## TASK-124, sharing OFF also stops activities, times and priorities · 2026-12-26 (built by Claude)
 base: e83c715 (privacy release, approved, not live yet). Decision 87 (85 on its own branch). Owner's page: docs/RELEASE_TASK_124_SHARING_OFF.md.
 sender: with anything but a clear ON, `publishSharedAccountability()` sends no day: no activity, time, category, priority or task id. Left: totals of deep and waste, if tomorrow is planned, dates, name, time zone, time of the update.
