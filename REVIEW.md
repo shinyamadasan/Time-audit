@@ -5151,3 +5151,54 @@ Release 158 of 158: start and offline 12, sharing text, partner-view and wife-sh
 
 ### Not checked
 The whole npm test chain, household-my-day, pairing and the other browser specs (builder and hosted only); a connection that dies without a sign; a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database and its installed rules, GitHub Pages; a really full browser storage (failing saves stood in).
+
+## TASK-124, a write of the day that was never answered · 2026-12-28 · independent review of `task-124-leak-after-reconnect` (Claude, not the builder)
+
+**Verdict: 63cfd488 (base 99c24578): APPROVED.** No must-fix, two should-fix (one test file, one paragraph; no app code). Gate: `approved`, held for the owner (privacy).
+My approval of 99c24578 had listed "a connection that dies without a sign" as not checked. That was this leak, and I should have forced it then. The hosted runs that approval waited for, 52250714555 and 52250719555, ended green on exactly those heads.
+Nothing merged or deployed, no app code changed. Evidence: D:/ChronaSenseQualificationEvidence/20261228-leak-after-reconnect-review/.
+
+### Should
+- **S1. Two lines of the fix have no test.** With `if (sending.again) publishSharedAccountability()` taken out, all 9 new cases stay green, but with ON and online the second of two quick changes never reaches the partner until something else changes. With the reset of the signature after a failed send taken out, also 9 green, but the same day is not sent again after a failure. The code is right in both; my cases p13 and p14 (rvp-f.spec.js) pass on it and each goes red without its line. Add them; WIDER_COUNT then goes up by 2.
+- **S2. One more limit for DECISIONS #87, "Not cured".** The compare looks at the record, not at the choice. If the smaller record is stored a moment before OFF itself, and a day arrives between the two, the server refuses it, but this device has not heard OFF yet and sends the day again. Forced with 0.26 s between the two: readable for 0.11 s, then this device cleans it. If its line ends exactly then, the day stays until it is back (forced, 4 s, clean afterwards). Pressed online, the choice goes out first (8 of 8 presses), so this needs an OFF that was pressed without internet, or a choice that had to be sent twice. Not new: the version before does the same. The text "is refused, and the choice is looked at again" sounds safer than it is.
+
+### 1. Cause and fix
+- **SDK:** read in 10.12.2, and the same lines are in the minified file the app loads. At a disconnect it drops only writes that have a compare value **and** were sent. Everything else is sent again before `.info/connected` is reported.
+- **So a transaction made while there is no connection is kept and sent at the reconnect.** Forced directly on the SDK: with a changed record the server refuses it; with the same record it is accepted. The compare alone is not enough. What closes this is that the app starts none in that state: "live" is removed in the same step in which the SDK drops its writes, and only one send runs at a time, so none waits behind another.
+- **Forced in the app, no day readable in any:** a change in the same step as goOffline; changes while the socket is gone; a line dead without a sign, then closed; the same line alive again with its messages arriving after OFF. 99c24578 sends the day again in the last two.
+- **First call:** the own copy, or null when it is not there yet. Null is refused by the server if a record exists, and the function is asked again with the real one. A repeat sends the record as it was built at the first try, so it can be older by the time of one answer; the newest goes right after.
+- **Choice first, record later:** a day that was on its way can be readable until this device's own clean record arrives (0.6 s with a line of 0.6 s). DECISIONS says so. Same as before.
+- With the look at the choice inside the transaction taken out, all 9 cases stay green too: when OFF is heard, the smaller record is sent in the same step and ends the transaction. It is a second lock, not the one that holds. Keep it.
+
+### 2. Permission
+Yes, a transaction needs to read the place. The rules file lets the owner read and write the own `shared`, with or without a partner, so linking and unlinking do not matter. The file is the same as on `main` (14031b8f). **Which rules are installed on the live database was not checked.** If the owner could not read there, the partner would get no new day with ON; nothing would leak. Look at it before the release.
+Another account while a send waits: the next account's record is sent, nothing of the first in it, and back again works.
+
+### 3. ON
+- Two devices changing in turn, 12 changes on a slow line: 12 messages, none in the 8 s after, 600 reads and none without the day.
+- Conflicts without end: 25 tries, then "maxretry", then quiet; the next change goes. Refused: 2 tries for 2 changes, no loop.
+- One message per change, also with 15 kB and with an emoji cut in half. The first send after a start needs two, so closing the app at once can lose that one until the next start.
+- While the answer never comes: another save took 3 ms, and OFF goes at once. Only a newer day waits. Entries, plans, timer: no line changed.
+- Partner: one change on the server per send, as before, so no flicker. My old probe for ON (offline, dropping line, stored copy, other account) passes.
+
+### 4. OFF and "never chosen"
+As before. OFF pressed while a day is on its way, and ON/OFF four times quickly: clean each time. "OFF, then ON elsewhere: the day is missing until this device hears ON": **accept.** It shows less, for a moment, and corrects itself.
+
+### 5. Other writes that can be repeated
+`public` (deep work today, name, avatar), `partnerUid`, `pairCode`, `pairs`, nudges: none holds anything that OFF hides. A repeated OFF record is the smaller one. The room itself is readable by the owner only. The server's plan update compares too and reads the choice after the record. No other writer of the day.
+
+### 6. Tests
+- On 99c24578 **5 of the 9 are red, not 9**, each because the day was readable or sent again. The other 4 say that ON and the ordinary case stay as they were, and are green on both; CHANGELOG says it right.
+- The changed older tests check no less: they now also count or compare transactions, and the writer check also names the only caller.
+- remaining-remote-account-isolation: the same 18 of 27 fail on 63cfd488 and 99c24578, and all 18 are on the known list.
+- Faults planted: 3 of 6 caught (`set()` again; several at a time; own record not followed). The other 3: S1 and the last point of 1. All undone, in a throwaway clone.
+
+### 7. Texts and records
+Owner page: now true ("Until it knows, it sends nothing of the day"), no change needed. DECISIONS: true except S2. The off-switch pins in ci.yml are marked as not recomputed; do that at the integration.
+Pins recomputed and equal: web 741fa062, bundle 84190daa, rules 14031b8f. List 3,074 = 2,137 + 912 + 25. www/ equal. One new token, the old one retired.
+
+### Tests run here
+New spec 9 of 9. Sharing text, partner-view, wife-shared 47; settings-sync, planning numbers, previous-day list 87; start and offline 12: all passed. My older probes 21 of 21. New probes: all orders above. `npm test`: exit 0, 3,280 passed, 1 skipped, 0 failed.
+
+### Not checked
+A hosted run of 63cfd488 (none exists); the live database and its installed rules; a real phone that sleeps, the Android app, Safari, Firefox, real accounts, GitHub Pages; the merge into `release-sharing-off` and `way-back-with-sharing-off`.
