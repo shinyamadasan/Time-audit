@@ -8734,3 +8734,8 @@ changed tests: those that read the day from a record with OFF now turn sharing O
   New wording: settings-sync (4 texts), household-my-day, partner-plan-after-midnight, partner-plan-empty-day (one each), partner-sharing-text. New: 10 cases in partner-sharing-text, 2 node tests, 3 checks. The known-failures list is unchanged.
 token: 20261226-task124 for the governed files and shared-accountability-model.js; 20261225-morning-privacy is retired.
 count: 905 mandatory, 1,635 wider (1,625 + 10). Rules, functions, extension, entries, plans and timer unchanged. Nothing merged to main or deployed.
+
+## The way back with sharing OFF · 2026-12-27 (made by Claude, the builder of TASK-124)
+branch way-back-with-sharing-off: way-back-offline-opening (475997f) with TASK-124 (273bb11, review 5f1dbc7), for the case that release-sharing-off is live and the offline opening has to go. Steps: docs/RELEASE_WAY_BACK_WITH_SHARING_OFF.md (it replaces the page of the older branch).
+app code: 475997f plus the reviewed lines of TASK-124; against the release only `sw.js` (switched off) and the lines of TASK-121 in index.html differ. Token: 20261227-sharing-way-back, because the governed files are not those of the time release any more.
+tests: tests/offline-opening-way-back.spec.js goes back from release-sharing-off now, and has one more case (sharing OFF pressed without a network). The release is a parent of this branch.
