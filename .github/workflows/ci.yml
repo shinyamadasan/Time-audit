@@ -186,7 +186,8 @@ env:
   # Review round 3 and TASK-129: 1631 -> 1633 (1 in tests/planning-numbers.spec.js, 1 in tests/unfinished-ux.spec.js; playwright --list).
   # Planning release: TASK-111, 114 and 129 on sharing OFF: 2128 + 8 + 4 + 1 = 2141 (tests/unfinished-ux.spec.js, tests/planning-numbers.spec.js, tests/partner-sharing-text.spec.js, tests/planning-way-back.spec.js; playwright --list).
   # Planning release with the fix for a write without an answer: 2141 + 9 + 2 = 2152 (tests/sharing-off-reconnect.spec.js; playwright --list).
-  WIDER_COUNT: 2152
+  # TASK-141 on the planning release: 2152 + 15 = 2167 (tests/partner-totals-wait.spec.js; playwright --list).
+  WIDER_COUNT: 2167
   # Combined TASK-044/045/050 web and Android bundle bytes and Stage B rules; TASK-062 (0063549) + TASK-063 index.html/storage.js (f60154e).
   # TASK-063 re-pin: was web 031fcf0e..., bundle f273c113... at 0063549; only index.html and storage.js (root and www/) changed. Rules unchanged.
   # TASK-063 round 2 (f60154e): storage.js only (try/catch around the startup-timing calls); was web b4425ca9..., bundle f99ea40d... at 19fe942.
@@ -381,8 +382,10 @@ env:
   # Planning release, TASK-111, 114 and 129 on sharing OFF (7f31cd3c): recomputed on the merged tree (D:/t/pins.mjs), token 20261228-planning. Was web 5ab7e65a..., bundle 17677668... at 99c24578. Rules unchanged.
   # Planning release with the fix for a write without an answer (e3b5fa9a): storage.js as in 68c02915, token 20261228-resend-planning, root and www/ (D:/t/pins.mjs). Was web 9f33b48d..., bundle 25754a4c... at 7f31cd3c. Rules unchanged.
   # Planning release with only the off switch changed (false in sw.js and www/sw.js): web 3371484b7e5cf3868a6d9176ab83d7df9737b6fae5ee71b0722aedda12a6d78f, bundle e876bf79227909e365d3add7f3480dc0bdaf2852e233943915ef458ccc4c000f. Use these, not the ones above.
-  RELEASE_WEB_TREE: abb83b6d5438be6a61a7c6ad5f0ff7d61cd21ccb0051c65641b92337eaa1a9ef
-  RELEASE_BUNDLE_TREE: 400e7a049009921af2f8fe3b2b23a3340c03659388d3f4c22340f2065c3f36bc
+  # TASK-141 (6b226284): index.html and storage.js, token 20261228-totals-wait, root and www/ (D:/t/pins.mjs). Was web abb83b6d..., bundle 400e7a04... at e3b5fa9a. Rules unchanged.
+  # TASK-141 with only the off switch changed: web d972b39af4a1e56cdd0d2b7b73072333bfbe557573998ee9de1fde07442e602f, bundle a9eeb0c742f30bc93a8a1e73bf39d04b32f9783a20c2f9ca84da32ce34907e8e. Use these, not the ones above.
+  RELEASE_WEB_TREE: 517f09c9052a3a95fd2bce000078f42e10a5f4b300d74c27571610c6d37f1f30
+  RELEASE_BUNDLE_TREE: 7490344987736dcbf98f277e7b5100d2bda586e883177fef1154bc06c29ca377
   RELEASE_RULES_SHA256: 14031b8f2a7bbbd3c3eb68f1914b5806c0d3b0ca4a320962014dfffd6ccc39e8
 
 jobs:
