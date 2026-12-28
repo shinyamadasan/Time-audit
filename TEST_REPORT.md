@@ -7445,3 +7445,10 @@ browser, local, 210 of 210: partner, sharing text and planning numbers 95, setti
 going back: A, B, C, forward and a second time give exactly the named trees. A and B after the off switch: only with its revert first; without it git stops with a conflict in ci.yml.
 untested: a real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, GitHub Pages, a really full browser storage (saves that need more room were refused by the test). A connection that dies without a sign while a change is sent (DECISIONS #87, limit 6) was only read in the SDK.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-release-sharing-off/m1/
+
+## TASK-124, a write of the day that was never answered · 2026-12-28 (branch task-124-leak-after-reconnect, local only)
+cause forced: 3 of 3 red on 27143b9, 99c2457, dd05070 and, for the task list only, on e83c715 and 6ae42cb. The hosted test itself on 27143b9: 5 of 5 red with the answers lost, 5 of 5 green with all answers there; with the fix 10 of 10 green.
+fixed: tests/sharing-off-reconnect.spec.js 27 of 27 (9 cases, 3 times). Sharing, partner, settings and offline opening 133 of 133; planning numbers and the previous-day list 32 of 32.
+remaining-remote-account-isolation: the same 18 cases fail on the untouched 99c2457 (known list). npm test: 116 of 117 commands in the full run; partner-view-freshness did not know the new writer, now it finds it too, 5 of 5 alone. Lint 0 errors.
+untested: hosted CI, a real phone, real accounts, the live database, Safari and Firefox.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-leak-after-reconnect/

@@ -8809,5 +8809,5 @@ test only, after hosted run 52237077924: a case of tests/sharing-off-offline.spe
 ## TASK-124, a write of the day that was never answered · 2026-12-28 (built by Claude; branch task-124-leak-after-reconnect, not integrated)
 cause: hosted run 52274743794. The Firebase SDK sends a set() or update() without an answer again after a reconnect, before the app hears anything. With OFF chosen elsewhere the old day was readable again.
 storage.js: `sendSharedDay()`; with ON the record goes as a transaction, one at a time, and the own record is followed. OFF unchanged. DECISIONS #87, limit 6 is cured for the day.
-tests: new tests/sharing-off-reconnect.spec.js (9 cases, forced on the wire; 7 red on 99c2457). The spies in partner-sharing-text, planning-numbers and partner-plan-empty-day also see a transaction; no check left out.
+tests: new tests/sharing-off-reconnect.spec.js (9 cases, forced on the wire; 5 red on 99c2457, the other 4 say that ON and the ordinary case stay as they were). The spies in partner-sharing-text, planning-numbers and partner-plan-empty-day also see a transaction; no check left out.
 token: 20261228-leak-after-reconnect; 20261228-sharing-heard is retired. WIDER_COUNT 2137. Rules, functions, extension, entries, plans, timer and sw.js unchanged.
