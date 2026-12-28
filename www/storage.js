@@ -2404,6 +2404,34 @@ function sharingChoiceHeard(sources) {
     && sources.every(source => sync.heard.has(source));
 }
 
+let _sharedDaySending = null; // the send of the day that has no answer yet; `again`: something newer waits for it
+let _ownSharedRef = null;     // the own record, followed while the day is shared
+
+/**
+ * Sends a record with the day in it. The Firebase SDK keeps a set() or update() without an answer and sends it again by itself when the
+ * connection is back, before this device can hear that sharing was turned OFF on another one. A transaction that was sent is never
+ * repeated: it fails, and after the reconnect the day is sent only once the choice was heard. The server also refuses it when the
+ * record is no longer the one it was made for; then the choice is looked at again.
+ */
+function sendSharedDay(make, signature) {
+  const uid = currentUser.uid, ref = fbDb.ref(`uid_${uid}/shared`), sending = _sharedDaySending = { again: false };
+  if (_ownSharedRef?.uid !== uid) { // with the record known, a transaction needs one message, like a set(): closing the app right after a change loses nothing
+    _ownSharedRef?.ref.off('value', _ownSharedRef.heard);
+    const own = _ownSharedRef = { uid, ref, heard() {} };
+    ref.on('value', own.heard, () => { if (_ownSharedRef === own) _ownSharedRef = null; }); // signed out
+  }
+  const mayGo = () => currentUser?.uid === uid && settings.partnerShareDailyTasks === true && sharingChoiceHeard(['settings', 'live']);
+  new Promise(resolve => resolve(ref.transaction(stored => mayGo() ? make(stored) : undefined))).then(({ committed }) => committed, err => {
+    console.warn('Shared accountability publish failed', err);
+    return false;
+  }).then(sent => {
+    if (!sent && _lastSharedPayloadSignature === signature) _lastSharedPayloadSignature = _lastSharedPlanningSignature = null; // allow a retry on the next trigger
+    if (_sharedDaySending !== sending) return;
+    _sharedDaySending = null;
+    if (sending.again) publishSharedAccountability();
+  });
+}
+
 /**
  * Wife/Shared Accountability V1 — builds and (if changed) publishes the allowlisted
  * `/shared` projection. Event-driven: called from discrete plan/entry/settings/link
@@ -2495,15 +2523,24 @@ function publishSharedAccountability() {
   const planningSignature = !known ? _lastSharedPlanningSignature
     : partnerView?.planning ? `${todayKey}|${PV.partnerPlanningSignature(partnerView.planning)}` : '';
   if (signature === _lastSharedPayloadSignature && planningSignature === _lastSharedPlanningSignature) return; // no meaningful change — skip the write
+  if (sharing === true && _sharedDaySending) { _sharedDaySending.again = true; return; } // one at a time: the newest day goes when this one is answered
   const previousSignature = _lastSharedPayloadSignature, previousPlanningSignature = _lastSharedPlanningSignature;
   _lastSharedPayloadSignature = signature;
   _lastSharedPlanningSignature = planningSignature;
   // TASK-124: only a clear ON sends names, times, categories and priorities. OFF, or never chosen: the totals and the rest.
   const totals = sharing === true ? null : PV?.partnerViewWithoutDay(partnerView);
   const record = sharing === true ? payload : { ...M.sharedPayloadWithoutDay(payload), ...(totals ? { partnerView: totals } : {}) };
-  const sent = new Promise(resolve => resolve(known // a refusal at once counts as one that comes later
-    ? fbDb.ref(`uid_${currentUser.uid}/shared`).set(record)
-    : fbDb.ref(`uid_${currentUser.uid}/shared`).update(PV.sharedUpdateKeepingPlanning(payload))));
+  if (sharing === true) {
+    sendSharedDay(known ? () => record : stored => {
+      const next = { ...stored, partnerView: { ...stored?.partnerView } };
+      for (const [path, value] of Object.entries(PV.sharedUpdateKeepingPlanning(payload))) {
+        if (path.startsWith('partnerView/')) next.partnerView[path.slice(12)] = value; else next[path] = value;
+      }
+      return next;
+    }, signature);
+    return;
+  }
+  const sent = new Promise(resolve => resolve(fbDb.ref(`uid_${currentUser.uid}/shared`).set(record))); // a refusal at once counts as one that comes later
   sent.catch(err => {
     _lastSharedPayloadSignature = previousSignature; // allow a retry on the next trigger
     _lastSharedPlanningSignature = previousPlanningSignature;

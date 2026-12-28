@@ -692,7 +692,7 @@ const oldVersion = page => page.route('**/storage.js*', async route => {
 /** Counts the writes of this page to the shared record. */
 const countWrites = page => page.addInitScript(() => { window.__writes = 0; const timer = setInterval(() => { if (typeof fbDb === 'undefined' || !fbDb) return; clearInterval(timer);
   const proto = Object.getPrototypeOf(fbDb.ref('x'));
-  for (const method of ['set', 'update']) { const real = proto[method]; proto[method] = function (...args) { if (/\/shared$/.test(String(this))) window.__writes++; return real.apply(this, args); }; } }, 1); });
+  for (const method of ['set', 'update', 'transaction']) { const real = proto[method]; proto[method] = function (...args) { if (/\/shared$/.test(String(this))) window.__writes++; return real.apply(this, args); }; } }, 1); });
 
 for (const [what, sharing] of [['OFF', false], ['never chosen', undefined]]) {
   test(`sharing ${what}: the first start replaces the old record without a tap, and no field holds anything of the day`, async ({browser}) => {
@@ -735,8 +735,8 @@ test('ON sends exactly what the version before sent', async ({browser}) => {
   try {
     await her.page.evaluate(() => publishPublicStats());
     await until(view => fullList(view) && view.planning && view.today.timeline.length >= 7);
-    await her.page.evaluate(() => { window.__sent = null; const proto = Object.getPrototypeOf(fbDb.ref('x')), real = proto.set;
-      proto.set = function (value, ...rest) { if (/\/shared$/.test(String(this))) window.__sent = JSON.stringify(value); return real.call(this, value, ...rest); };
+    await her.page.evaluate(() => { window.__sent = null; const proto = Object.getPrototypeOf(fbDb.ref('x')), real = proto.transaction;
+      proto.transaction = function (make, ...rest) { return real.call(this, /\/shared$/.test(String(this)) ? stored => { const value = make(stored); window.__sent = JSON.stringify(value); return value; } : make, ...rest); };
       _lastSharedPayloadSignature = null; publishSharedAccountability(); });
     const sent = (await her.page.evaluate(() => window.__sent)).replace(/"updatedAt":\d+/g, '"updatedAt":0').replace(/\b17980956\d{5}\b/g, String(NOW)); // the time of the test, also where an empty time ends now
     const kept = new URL('../fixtures/partner-record-on-before-task124.json', import.meta.url);
