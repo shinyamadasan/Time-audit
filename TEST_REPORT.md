@@ -7575,3 +7575,11 @@ npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped (the first run was red:
 browser, partner, sharing, pairing, settings: 154 of 156. Red: wife-shared-accountability "writes only the V1 allowlist" (the clock, fixed in 83707cd0); sharing-off-offline "OFF chosen long ago" (the test looked before the page had loaded: traced as "interactive", also on the app code of be669285; after the test fix 12 of 12).
 untested: hosted CI, a real phone, the Android app, Safari, Firefox, real accounts, the live database. The accounting, full-storage and offline browser files were still running when this was written; the result goes to the coordinator.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-task141-r2/
+
+## TASK-142 WORK IN PROGRESS, not ready for review · 2026-12-28 (Claude, the builder)
+Paused by the coordinator at 13:10 because the PC was overloaded. The browser runs below were cut short and count as NOT RUN.
+done: live 6ae42cb2 8 of 9 forced cases red; app code of 83707cd0: not all nine ran to a counted end, repeat it. With the fix: the nine forced cases and the learning case green, in parts. npm test 3,335 tests, 3,334 passed, 1 skipped; lint 0 errors; list 3,127 = 912 + 2,190 + 25.
+cut short (run / planned): Focus and learning files 321 / 334; accounting-staged-effects, focus-authority, acceptance-boundary, partial-log-anchor, stale-command 380 / 503; account-successors, qualification-closure, offline-checkin, overtaken, install-interruption, full-storage (Focus, check-in, reload, break) 73 / 333; full-storage-ends side by side with 81894f9a 6 / 8 on each side.
+open: full-storage-ends "offline: Focus that was on is ended", "near the line: break from a session", "near the line: Focus from nothing" were red here once under load. Not known yet if the fix or the load is the cause.
+open, not from TASK-141 or 142 files: offline-opening "cut in the middle" is red now and then; the new page ran an older life-feed-model.js for 60 s. Not shown on 7c0f5225 yet.
+evidence: D:/ChronaSenseQualificationEvidence/20261228-task142/
