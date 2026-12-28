@@ -1084,6 +1084,15 @@
         settledWrites: Object.fromEntries(paths.map(path => [path, clone(pathValue(raw, path))])) });
       return { status: 'fenced-reconciled', id: operation.id, generation, retained: !!state.queue.length };
     }
+    const heldReasons = ['occurrence-changed', 'source-result-changed', 'captured-owner-device', 'cyclic-command-dependency', 'digest-version-unknown'];
+    const plannedAgain = op => !op.proposal && !!(op.replannable || op.replannable === undefined && !heldReasons.includes(op.reason));
+    // TASK-133: a refresh that may be read although something before it cannot settle. Also one captured before anything waited
+    // (confirmedOnly false, no local time in it: this account already has a confirmed record), and one whose last read met an
+    // unclear server state. Left waiting it is never read, and it stops every newer refresh as well.
+    const readableNow = (state, op) => op.input.name === 'hydrate-accounting' && !op.dependsOn
+      && (op.phase === 'captured' || op.phase === 'conflict' && plannedAgain(op))
+      && (op.input.confirmedOnly === true
+        || op.input.confirmedOnly === false && !!state.committed && op.input.frame === null && op.input.sourceCaches === null);
     // `asConfirmed`: a refresh taken while a blocked command stands before it is planned as a confirmed read, whatever it was
     // captured as. Its own record keeps the input as it was captured (TASK-133).
     async function settleOne(state, operation, context, { asConfirmed = false } = {}) {
@@ -1114,9 +1123,7 @@
       // A conflict found while planning (nothing sealed or sent) is planned again on the next drain, so it clears
       // once the data no longer conflicts. Intake, device and sealed-proposal conflicts stay held. Conflicts stored by
       // the first accounting release carry no flag, so they are judged by reason.
-      const heldReasons = ['occurrence-changed', 'source-result-changed', 'captured-owner-device', 'cyclic-command-dependency', 'digest-version-unknown'];
-      if (operation.phase === 'conflict' && (operation.proposal
-        || !(operation.replannable || operation.replannable === undefined && !heldReasons.includes(operation.reason)))) return retained(operation);
+      if (operation.phase === 'conflict' && !plannedAgain(operation)) return retained(operation);
       if (transport.enforcesAccounting !== true) {
         return retained(update(state, operation, { reason: 'accounting-fence-unproven' }));
       }
@@ -1430,8 +1437,7 @@
           // Read-only recovery may observe a peer Stop while original facts cannot be stored.
           // It never sends, retires or gives a dependency receipt to those page-held facts.
           const refresh = [...state.queue, ...captures(context.owner).map(item => item.captured)]
-            .find(item => item.phase === 'captured' && item.input.name === 'hydrate-accounting'
-              && item.input.confirmedOnly === true && !item.dependsOn);
+            .find(item => readableNow(state, item));
           if (!refresh) throw error;
           const settled = state.history.find(item => item.id === refresh.id)
             || (Object.hasOwn(state.droppedIds || {}, refresh.id) ? { dropped: true } : null);
@@ -1441,7 +1447,7 @@
           } else if (!state.queue.some(item => item.id === refresh.id)) { state.queue.push(refresh); save(state); }
           // The queue/history now durably owns this read; its intake cannot replay the receipt.
           storage.removeItem(prefix(context.owner) + refresh.id);
-          if (!settled) await settleOne(state, refresh, context);
+          if (!settled) await settleOne(state, refresh, context, { asConfirmed: true });
           return { status: 'capture-unconfirmed', reason: error.message, retained: true, ...(quota ? { quota } : {}) };
         }
         importCaptures(state); // receipt recheck is inside this same lock
@@ -1494,12 +1500,7 @@
           if (result.status !== 'applied') {
             // A confirmed server read may update the view while an immutable command remains held.
             // It cannot send a mutation, pass a causal dependency or retire that held command.
-            // TASK-133: also a refresh captured before anything waited (confirmedOnly false, no frame: this account already has a
-            // confirmed record). It can come to stand behind a command captured after it: a reload before it was taken in, and
-            // an equal or set-back clock. Left there it is never read, and it stops every newer refresh as well.
-            const refresh = state.queue.find(item => item.id !== state.queue[0]?.id && item.phase === 'captured'
-              && item.input.name === 'hydrate-accounting' && !item.dependsOn && (item.input.confirmedOnly === true
-                || item.input.confirmedOnly === false && !!state.committed && item.input.frame === null && item.input.sourceCaches === null));
+            const refresh = state.queue.find(item => item.id !== state.queue[0]?.id && readableNow(state, item));
             if (refresh && attached(context)) await settleOne(state, refresh, context, { asConfirmed: true });
             return result;
           }

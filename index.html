@@ -4105,6 +4105,15 @@ function accountingHydratePending(coordinator, owner) {
   return [...coordinator.snapshot().queue, ...coordinator.captures(owner).map(item => item.captured), ...coordinator.failedCaptures(owner)]
     .some(operation => operation?.input?.name === 'hydrate-accounting');
 }
+/** TASK-133: what waits is only this device's own reading of the server; no change of the person does. */
+function accountingOnlyReads() {
+  const coordinator = accountingCoordinator();
+  if (!coordinator || window._accountingLegacyLoadError || coordinator.failedCaptures(roomCode).length
+    || typeof focusCaptureIsPaused === 'function' && focusCaptureIsPaused()) return false;
+  const state = coordinator.snapshot();
+  return !state.effects?.length && [...state.queue.filter(operation => !accountingHeld(operation)), ...coordinator.captures(roomCode).map(item => item.captured)]
+    .every(operation => operation.input.name === 'hydrate-accounting' && operation.phase === 'captured');
+}
 // TASK-069 (C-1): the scheduled auto-log may judge coverage only against confirmed time loaded in this session — every
 // server source seen, no confirmed read outstanding, and a hydrate applied in the current sync generation. Closed ->
 // the producer does nothing; the 60 s heartbeat and the post-hydrate retry run it again (a genuinely uncovered slot

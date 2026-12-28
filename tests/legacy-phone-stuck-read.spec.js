@@ -169,17 +169,22 @@ test('TASK-133 in that state nothing pressed on the phone changes the server, an
       return tried;
     });
     steps.push({ label: 'pressed', pressed, ...await look(page) });
+    await page.evaluate(() => timeAckUserAction('check')); // a kept press would be sent by this
+    expect((await look(page)).queue.map(op => op.name).filter(name => name !== 'hydrate-accounting'), 'no press is waiting to be sent').toEqual(['legacy-accounting-caches']);
     const after = await world.read(`rooms/${owner}`);
     expect(after.entries, 'no entry was added, doubled or overwritten').toEqual(before.entries);
     expect(after.timer, 'the timer is unchanged').toEqual(before.timer);
     const kept = await page.evaluate(async () => { const id = accountingCoordinator().snapshot().queue[0].id; await timeAckUserAction('keep-server', id); return id; });
     await shows(page, 202, 'after "Keep server version"');
+    // An ordinary refresh may still be on its way: wait until nothing is, then look.
+    await expect.poll(async () => { const now = await look(page); return [...now.queue, ...now.slots]; }, { timeout: 10000, message: 'nothing waits any more' }).toEqual([]);
     const end = await look(page); steps.push({ label: 'Keep server version', ...end });
     expect(end.shown).toEqual([101, 202]);
-    expect(end.queue, 'nothing waits any more').toEqual([]);
     expect(await page.evaluate(({ id, raw }) => accountingCoordinator().snapshot().history.some(op => op.id === id && op.input.source?.['ta3-entries'] === raw), { id: kept, raw }),
       'the uncertain entries stay in the history of this device').toBe(true);
-    expect((await world.read(`rooms/${owner}`)).entries).toEqual(before.entries);
+    const last = await world.read(`rooms/${owner}`);
+    expect(last.entries, 'also once everything has settled: no entry').toEqual(before.entries);
+    expect(last.timer, 'and no timer change').toEqual(before.timer);
   } finally { save('presses-and-keep-server', steps); }
 });
 
@@ -209,4 +214,85 @@ test('TASK-133 a scheduled block that ended in that state is still recorded when
     await expect.soft.poll(async () => { await tick(); return blocks(); }, { timeout: 15000, message: 'every day is recorded once (yesterday counts on the first day)' }).toEqual(['2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30']);
     steps.push({ label: 'two days later, after "Keep server version"', recorded: await blocks(), ...await look(page) });
   } finally { save('scheduled-block', steps); }
+});
+
+/** Old entries that block, in the ordinary order: nothing else waits. */
+async function oldEntriesBlock(page) {
+  await page.evaluate(async () => { await accountingCoordinator().drain(); await forceSyncNow(); });
+  await page.evaluate(({ owner, raw }) => localStorage.setItem(`ta3-entries:${owner}`, raw), { owner, raw: JSON.stringify([oldEntry, phoneEntry]) });
+  await page.reload(); await ready(page);
+  await page.waitForFunction(() => { const queue = accountingCoordinator().snapshot().queue; return queue.length === 1 && queue[0].phase === 'conflict'; });
+}
+test('TASK-133 a refresh that met an unclear server state behind old entries is read again when the server is clear', async ({ page, context }) => {
+  const world = await world133(), steps = [];
+  const pause = (store, active) => world.seed(`rooms/${owner}/${store}`, { ownerRoom: owner, active, startedAt: T0 - 5 * MIN, startedBy: 'pc',
+    ...(store === 'breakState' ? { endsAt: T0 + 5 * MIN } : { label: 'Lunch' }) });
+  try {
+    await openPhone(page, context, world); await oldEntriesBlock(page);
+    await pause('breakState', true); await pause('awayState', true); // both at once: no coherent view
+    await page.waitForFunction(() => accountingCoordinator().snapshot().queue.some(op => op.input.name === 'hydrate-accounting' && op.phase === 'conflict'));
+    steps.push({ label: 'unclear', ...await look(page) });
+    await pause('awayState', false); await pause('breakState', false);
+    await world.seed(`rooms/${owner}/entries/e_202`, pcEntry);
+    await shows(page, 202, 'live'); steps.push({ label: 'clear', ...await look(page) });
+    await page.reload(); await ready(page);
+    await shows(page, 202, 'after a reload'); steps.push({ label: 'reload', ...await look(page) });
+    await expect.soft.poll(async () => (await look(page)).queue.map(op => op.name), { timeout: 8000, message: 'only the old entries wait' }).toEqual(['legacy-accounting-caches']);
+  } finally { save('unclear-server', steps); }
+});
+
+test('TASK-133 a full device: a press only the page holds does not keep the PC entries away, and is sent once there is room', async ({ page, context }) => {
+  const world = await world133(), steps = [];
+  try {
+    await openPhone(page, context, world);
+    await page.evaluate(async () => { await accountingCoordinator().drain(); await forceSyncNow(); });
+    await page.evaluate(async owner => {
+      let free; await new Promise(granted => navigator.locks.request(`${TimeAckCore.STORAGE_BASE}:${owner}`, () => { granted(); return new Promise(done => { free = done; }); }));
+      accountingCoordinator().capture({ name: 'hydrate-accounting', confirmedOnly: false, frame: null, sourceCaches: null });
+      const set = Storage.prototype.setItem; // small slots still fit, a press does not
+      Storage.prototype.setItem = function (key, value) {
+        if (String(key).startsWith(AccountingCommand.INTAKE) && String(value).length > 1500) throw new DOMException('full', 'QuotaExceededError');
+        return set.call(this, key, value);
+      };
+      window.__room = () => { Storage.prototype.setItem = set; };
+      _startTimer('PRESSED WHILE FULL');
+      window.__letGo = free;
+    }, owner);
+    await page.waitForFunction(() => accountingCoordinator().failedCaptures(roomCode).length === 1);
+    await page.evaluate(() => __letGo());
+    await world.seed(`rooms/${owner}/entries/e_202`, pcEntry);
+    await shows(page, 202, 'while the device is full'); steps.push({ label: 'full', ...await look(page) });
+    expect.soft(await page.evaluate(() => accountingCoordinator().failedCaptures(roomCode).length), 'the press is still held').toBe(1);
+    expect.soft((await world.read(`rooms/${owner}/timer`)).running, 'and not sent').toBe(false);
+    await page.evaluate(async () => { __room(); await timeAckUserAction('check'); });
+    await expect.poll(async () => (await world.read(`rooms/${owner}/timer`)).running, { timeout: 10000, message: 'sent once there is room' }).toBe(true);
+    await expect.poll(async () => { const now = await look(page); return [...now.queue, ...now.slots]; }, { timeout: 10000 }).toEqual([]);
+    expect(await page.evaluate(() => accountingCoordinator().snapshot().history.filter(op => op.input.name === 'start-timer').length), 'once').toBe(1);
+    expect(await world.read(`rooms/${owner}/entries`)).toEqual({ e_101: oldEntry, e_202: pcEntry });
+  } finally { save('full-device', steps); }
+});
+
+// "Sync now" confirmed everything, and an automatic refresh (another device saved) began before its last check. Nothing of this
+// person waits, so it must not say so: that label also stayed after the refresh had ended.
+for (const waiting of [false, true]) test(`TASK-133 "Sync now" beside an automatic refresh says ${waiting ? 'that a change waits when one does' : 'synced when nothing of this device waits'}`, async ({ page, context }) => {
+  const world = await world133();
+  await openPhone(page, context, world);
+  if (waiting) await oldEntriesBlock(page); else await page.evaluate(async () => { await accountingCoordinator().drain(); });
+  const seen = await page.evaluate(async () => {
+    const send = syncSettings, load = window.fetch; let letGo, seen;
+    const gate = new Promise(done => { letGo = done; });
+    globalThis.syncSettings = async (...args) => {
+      const sent = await send(...args);
+      while (_accountingRefreshTask) await _accountingRefreshTask;
+      window.fetch = async (...request) => { await gate; return load(...request); };
+      requestAccountingRefresh();
+      while (!accountingHydratePending(accountingCoordinator(), roomCode)) await new Promise(done => setTimeout(done, 5));
+      seen = accountingHasPending();
+      return sent;
+    };
+    const synced = await forceSyncNow();
+    globalThis.syncSettings = send; window.fetch = load; letGo();
+    return { synced, refreshing: seen, label: document.getElementById('sync-pill2').textContent.trim() };
+  });
+  expect(seen).toEqual({ synced: !waiting, refreshing: true, label: waiting ? 'accounting pending' : 'synced' });
 });

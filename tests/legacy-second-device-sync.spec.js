@@ -291,6 +291,10 @@ for (const ref of refs) for (const existing of [false, true]) for (const uncerta
     if (existing) {
       await page.evaluate(async () => { await accountingCoordinator().drain(); await forceSyncNow(); });
       await page.evaluate(({ uid, raw }) => localStorage.setItem(`ta3-entries:uid_${uid}`, raw), { uid, raw });
+      // The clock stands still here, so waiting work is ordered by its id. A refresh of this page that the reload cuts off gets the
+      // last one: the order in which the phone stood still (TASK-133), never left to chance. The other orders: legacy-phone-stuck-read.
+      await page.evaluate(() => { const random = crypto.getRandomValues.bind(crypto);
+        crypto.getRandomValues = bytes => { random(bytes); if (bytes.length === 16) bytes[0] = 255; return bytes; }; });
       await world.seed(`rooms/uid_${uid}/entries`, serverEntries);
       await page.reload();
       await page.waitForFunction(() => _timeAckOnline?.online && window._accountingSourcesSeen?.size === 4);

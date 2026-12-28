@@ -2053,7 +2053,8 @@ async function forceSyncNow() {
     if (!current()) return false;
     if (settingsChanged || templatesChanged) { persist(); scheduleRenderToday(); renderSettings(); }
     if (sent.includes(false)) { updateSyncPill('syncing', 'sync retry needed'); return false; } // the reason was just said
-    if (!confirmed || accountingHasPending()) {
+    // A refresh that began since (another device saved) is not this person's work: it is no reason to say that something waits.
+    if (!confirmed || accountingHasPending() && !accountingOnlyReads()) {
       updateSyncPill('syncing', 'accounting pending'); showToast('Sync checked; original accounting work remains pending'); return false;
     }
     setAccountLocal('ta3-last-sync', Date.now());
