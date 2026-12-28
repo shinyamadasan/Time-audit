@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { createPlanRead } from '../functions/src/plan-read.js';
 import * as L from './offline-lab.mjs';
 
-const BEFORE = '99c245782a29e5bdd61c5e601f00361a8447a371'; // what a revert of the planning release leaves live
+const BEFORE = '68c029155de36e81255f362fc36718cf28d02047'; // what a revert of the planning release leaves live
 const TZ = 'America/Phoenix', LATE = 'Late secret walk', ROOM = L.room('anna'), DAY = 86400000;
 const date = days => new Date(Date.now() - 7 * 3600000 + days * DAY).toISOString().slice(0, 10), ms = (day, hhmm) => Date.parse(`${day}T${hhmm}:00-07:00`);
 let lab, d, world;
@@ -55,7 +55,7 @@ test('plans and deadlines stored by the planning release are the same in the rel
   await page.locator('#hero-task-input').fill('Waiting session'); await page.locator('#hero-task-input').press('Enter'); await L.settle(page, true); await L.sleep(1500); await page.close();
   const logged = await entriesOf();
 
-  page = await open(BEFORE); expect(await release(page)).toBe('20261228-sharing-heard'); await L.usable(page);
+  page = await open(BEFORE); expect(await release(page)).toBe('20261228-sharing-resend'); await L.usable(page);
   expect(await page.evaluate(() => (typeof shownTimer === 'function' ? shownTimer().running : running))).toBe(true); // the waiting Start arrived
   expect(await entriesOf()).toEqual(logged);
   await expect.poll(() => seen(page), { timeout: 20000 }).toEqual(mine); // same day, same list, same deadline from the day after tomorrow, same answers about finished days

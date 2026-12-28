@@ -3,10 +3,15 @@
 Status: release candidate on branch `release-planning`, waiting for review and your approval. Not live. Your logged time and timer are not touched. No stored day is rewritten by the update itself.
 
 ## The order
-1. The privacy release, the time release, the opening without internet, and then "sharing OFF" (99c24578; docs/RELEASE_TASK_124_SHARING_OFF.md, "The order").
+1. The privacy release, the time release, the opening without internet, and then "sharing OFF" (68c02915; docs/RELEASE_TASK_124_SHARING_OFF.md, "The order").
 2. Then this one: on `main`, `git merge --no-ff origin/release-planning`, check that the web tree is the one pinned in ci.yml, push once. It contains the four before it, exactly as at that commit, and adds only the planning fixes. If one of them changed after that, stop: this branch must get the change first.
 
-With sharing OFF nothing of a moved or missed task goes to your partner. That is tested together with this release.
+**With sharing OFF, an updated device sends nothing of a moved or missed task to your partner.** That is tested together with this release. Your partner can still see it in these cases:
+- **A device of yours with an older version, also the Android app, still sends your day**, moved tasks too, although sharing is OFF.
+- If you turn sharing off without internet, it counts only once that device is online.
+- If another device of yours sends something new in the same moment in which such an OFF goes through, your partner can see your day once more for a moment. If that device loses its connection right then, it is longer: until it is online again.
+
+If your day must not be seen, open Settings › Partner and press Remove partner. More is on the page of "sharing OFF"; the last case is in DECISIONS #87, "Not cured".
 
 ## What changes
 - **A task you move twice stays in the day you chose last.** Before, a task moved from Unfinished to tomorrow and then to today could be in neither day, while the app said it had worked.
@@ -41,11 +46,11 @@ With sharing OFF nothing of a moved or missed task goes to your partner. That is
 - Leave the app open for about 10 seconds with internet after the update, on every device. Until then the version before opens when there is no internet.
 
 ## How to go back
-**Going back is safe for your data.** You are then on "sharing OFF" (99c24578). Logged time, plans and moved tasks stay as they are, and sharing OFF keeps sending less. No special build is needed. If something else went live after this release, stop and ask first.
+**Going back is safe for your data.** You are then on "sharing OFF" (68c02915). Logged time, plans and moved tasks stay as they are, and sharing OFF keeps sending less. No special build is needed. If something else went live after this release, stop and ask first.
 
 If the off switch for opening without internet was pushed, first `git revert <that commit>` and do not push yet. Without this, git stops with a conflict in ci.yml.
 1. On `main`: `git revert -m 1 <the merge of this release>`.
-2. Check: `git diff --stat 99c24578` prints nothing. Then push once.
+2. Check: `git diff --stat 68c02915` prints nothing. Then push once.
 3. After about two minutes open the app again with internet.
 
 To go forward again: `git revert <that commit>` and push once.
@@ -53,7 +58,9 @@ To go forward again: `git revert <that commit>` and push once.
 **What you get back with the older version:**
 - A task you moved more than once can often not be moved from Unfinished any more. The app says it worked, but the task stays under Unfinished. Write it as a new task. After going forward it can be moved again.
 - For the day on which you changed the deadline, and the day after, a time you had already replaced can count. So your streak can show something else for those two days. It is right again after going forward. If a wrong time stays longer, save the deadline once more.
-- Changing the day of a moved task in the plan's edit form can again stop Claude and your partner's page from reading your plans.
+- **Do not change the day of a moved task in the plan's edit form.** It nearly always stops Claude and your partner's page from reading any of your plans (272 of 315 tries).
+  Instead, write a new task on the day you want and remove the old one. That works.
+  If you changed the day already, this does not help any more, and nothing on the older version does. Go forward again and move that task to another day once.
 
 **Going back further** (opening without internet, sharing, the time release): always do the three steps above first, then the page of that release. Never merge `way-back-with-sharing-off` or revert "sharing OFF" while this release is live: git stops with conflicts.
 
