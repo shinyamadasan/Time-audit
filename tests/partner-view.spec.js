@@ -85,12 +85,14 @@ const PROXY_DB = `
   const ref = (p) => ({
     path: p,
     child(c) { return ref(p + '/' + c); },
-    once() { return window.__dbOnce(p).then(mkSnap); },
+    once() { return p === '.info/connected' ? Promise.resolve(mkSnap(true)) : window.__dbOnce(p).then(mkSnap); },
+    transaction(change) { return window.__dbOnce(p).then((v) => { const next = change(v); return next === undefined ? { committed: false, snapshot: mkSnap(v) }
+      : Promise.resolve(window.__dbSet(p, next, window.__uid)).then(() => ({ committed: true, snapshot: mkSnap(next) })); }); },
     on(ev, cb) {
       if (ev === 'value') {
         if (!listeners.has(p)) listeners.set(p, new Set());
         listeners.get(p).add(cb);
-        window.__dbOnce(p).then((v) => cb(mkSnap(v)));
+        ref(p).once().then(cb);
       }
       return cb;
     },
@@ -153,6 +155,10 @@ function makeSharedDb() {
     pages.push(page);
     await page.evaluate(PROXY_DB);
     await page.evaluate(() => window.__installProxyDb());
+    // The app starts the sync in the same step in which it answers a sign-in, so a signed-in page always has one. The day is shared
+    // only after that sync has heard the saved choice (TASK-124), so these pages start it too, and wait for its first answers.
+    await page.evaluate(() => startSync());
+    await page.waitForFunction(() => ['settings', 'live'].every(source => _planningSync.heard.has(source)));
   }
   return {
     attach,

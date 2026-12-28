@@ -16392,7 +16392,7 @@ function watchPartnerSees() {
   undo.push(() => clearInterval(again), () => left.disconnect(), () => document.removeEventListener('visibilitychange', back));
   listen('.info/connected', online => {
     watch.online = online === true;
-    if (!online) watch.fresh = false;
+    if (!online) { watch.fresh = false; watch.ask++; clearTimeout(watch.timer); } // an answer that still arrives is from before
     renderPartnerSees();
     askWhatPartnerSees();
   });
