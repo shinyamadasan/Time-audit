@@ -392,7 +392,7 @@ test('the release is a NEW generation: never a previously shipped token, and no 
 
 // A script or style that changed since a version people already run, but keeps the ?v= it had there, can stay the old one in a browser's cache beside
 // the new index.html (TASK-120: timer-command.js). Add every shipped commit here. www/ holds exactly the files the page loads; index.html and sw.js have no token.
-const SHIPPED = ['6ae42cb', 'e83c715', '6b629aa']; // the last one is the time release (TASK-120/127/128), live before this one
+const SHIPPED = ['6ae42cb', 'e83c715', '6b629aa', '4275c78']; // the last two: the time release (TASK-120/127/128) and the offline opening (TASK-121), live before this one
 test('every script and style that differs from a shipped version has a token that version never used for it', () => {
   const git = (...args) => execFileSync('git', args, { cwd: HERE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const tokens = (page, file) => new Set([...page.matchAll(new RegExp(`["/]${file.replace(/[.]/g, '\\.')}(?:\\?v=([^"]*))?"(?!\\s*:)`, 'g'))].map(match => match[1] || 'none'));
