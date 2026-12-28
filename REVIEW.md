@@ -6178,3 +6178,25 @@ A concrete pair (`pairs.mjs`), the same with and without calendar plans, Monday 
 A real phone, the Android app, Safari, Firefox, a screen reader, real accounts, the live database, the deployed functions; two devices without calendar plans through the real sync; older personal days in my generator (one test of the builder covers them). The other browser files only hosted. Deadlines (TASK-114) were approved in the last review; their code did not change in this range (read).
 
 Nothing was merged, pushed or deployed, and no app code was changed. TASKS.md is not changed here. If should-fix 1 is built before the release, the pins change and a short recheck of that line with `race.mjs` is enough.
+
+## TASK-129, recheck of the one line, and the planning release as one - APPROVED, held for the owner (2026-12-26, head 3f8807ac)
+Reviewer: Claude, independent of the builder. Range 7e99936b..3f8807ac. Evidence: D:/ChronaSenseQualificationEvidence/20261226-task129-review3/. "Ran" and "read" are kept apart.
+
+**Must fix: none.** Should-fixes 1 to 4 of 7e99936b are closed, apart from the text below.
+
+### Should fix (text only, no new recheck needed)
+**Decision 86, limits 13 and 14 do not name two rare changes of a finished day.** Neither comes from the new line, and neither is new in this round.
+- Limit 14: a "missed" day can also become "unknown" where the uncorrected copy makes it "made". Once in 494 histories (`w502.txt`, "MISSED CASE"), without calendar plans: the removal of the task was corrected earlier and stored no time, and the task was chosen again later. "The correction keeps the answer the day had" is true for the moment of the correction, not for this later step.
+- Limit 13: "made" can also become "missed". Once in 494 histories (`w502.txt`, "MADE CASE"): the task came back to that day in the evening and left it later. The same with the correction off and on live.
+
+### Checked
+- **The move wins, ran** (`race2.mjs`): highest number 1 to 8, both kinds of carried task, rename / tick / removal, moved in the form or under Unfinished, every other day including the task's first day and days with an old copy, either device, both sync orders: 1,152 of 1,152. Both devices agree and the real server reader takes every result. The old line loses 96 of the 288 I ran it on. `race.mjs` itself: 36 of 36 kinds.
+- **The number:** in all 1,152 runs the moved copy is above every number stored before and is the only one with it, and never equal to the number of the other device. Where something is corrected, a move rises by 5 or 6 and any other change by 3 or 4, as limit 12 says. By reading the formula I come to the same limits for any higher number.
+- **Finished days, ran** (3 new seeds): 494 histories, 4,446 changes, 1,120 with a different stored result. The step that corrects changed a finished day 0 times; 0 differences from live where live has the task in the same day; 0 other tasks changed; the server never refused where it reads live.
+- **Repo test:** fails with the old line, and only that test; with the new line 140 of 140 in the three plan test files.
+- **Limit 12:** true. With one older device the move is still lost, as it says. **Limits 13 and 14:** true as far as they go, see above.
+- **Owner page, step 4:** true. My histories include tasks carried to tomorrow; one move made 260 of 260 refused accounts readable, and moving back kept them so.
+- **Release:** web pin 38c758d9 built again and equal; rules 14031b8f equal; bundle 6127ad94 checked in the CI log only. www/ equals the root. Token 20261226-planning is not on origin/main (still 6ae42cb). No change to rules, functions, scripts, storage.js or sw.js since e83c7159. CI 51956232552: this head, attempt 1, 16 of 16.
+
+### Not run again
+The whole npm test and the browser files (hosted on this head). The rest of "Not verified" in 7e99936b still holds. Nothing was pushed or deployed, and no app code was changed.
