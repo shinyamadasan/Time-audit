@@ -2617,7 +2617,9 @@ The stored format, database rules and server are unchanged; the note of point 10
 4. What a partner's device received earlier is not called back: an app that is offline shows its last copy until it connects.
 5. After going back to the version before, the next publish with OFF sends activities, times and priorities again. This also holds for the way-back builds made without TASK-124: `way-back-offline-opening` and `way-back-task-128`.
 
-6. *(Cured for the day, see "A write that was never answered".)* Was: a change that was sent in the moment a connection died is sent again by the Firebase SDK when it is back.
+6. **What a lost connection can still do.** Known and forced: the SDK sends a `set()` or `update()` without an answer again right after a reconnect, before the app hears anything. For the day this is cured from this version on (see "A write that was never answered"). What remains:
+   - An older version on any device, also the one that was live before this release and the Android app, still does it. With OFF chosen elsewhere, the partner can read the day again until that device has heard OFF and sent the record without it. If its connection ends again first, that is at its next connection, without an upper limit. Only updating that device ends this, or removing the partner.
+   - The other way round, OFF here and then ON on another device: the OFF record still goes with `set()`, so one without an answer is sent again after the reconnect. The partner misses the day until this device has heard ON and sends it. Nothing private is shown, and it ends by itself; if the connection ends again first, at the next one.
 
 **Nothing that OFF hides goes out before the choice was heard (review of the release, M1; December 28, 2026).** Restoring the time record at a sign-in publishes when the plain copy of the entries differs from it, and that is before `startSync()`. The check of TASK-123 was skipped without a sync, so an old ON sent the whole day.
 - `sharingChoiceHeard()` is now asked: a sync must run, for the signed-in account, its room and the state in memory, and the settings and the check after the last connect must have answered. Without that, ON sends nothing and "never chosen" sends nothing. OFF sends the smaller record at once, as before.
@@ -2640,4 +2642,4 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Alternatives rejected.**
 - Empty lists instead of no lists: a false "nothing done", see above.
 - A rule on the server that refuses the day with OFF: closes limit 1, but rules were not part of this task, and an old version would then fail with every publish, so its totals and its ON would stop too.
-- A permanent listener on the own record, to replace an old form at once: one more connection for everybody, for the short time in which one person has two versions.
+- A permanent listener on the own record, to replace an old form at once: one more connection for everybody, for the short time in which one person has two versions. (Since the fix of December 28 a device with ON follows its own record, but only to send in one message; with OFF nobody does.)
