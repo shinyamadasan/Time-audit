@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChronaSense</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="pdb-release" content="20261228-integrated-rest">
+<meta name="pdb-release" content="20261229-small-fixes">
 <script>
 // ══════════════════════════════════════════════════════
 // STARTUP TRUTH & PROFILE (TASK-063)
@@ -152,20 +152,20 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230b0b0c'/><circle cx='50' cy='50' r='28' fill='none' stroke='%234cc7f0' stroke-width='6'/><text x='50' y='57' text-anchor='middle' font-size='24' fill='%234cc7f0' font-family='monospace' font-weight='bold'>T</text></svg>">
 <link rel="manifest" id="pwa-manifest">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=20261228-integrated-rest">
+<link rel="stylesheet" href="style.css?v=20261229-small-fixes">
 <link rel="stylesheet" href="daily-routines.css?v=20260907">
 <link rel="stylesheet" href="plan-tomorrow.css?v=20261120-storage-recovery-v2">
 <link rel="stylesheet" href="tomorrow-view.css?v=20260913-tomorrow-view-v1">
-<link rel="stylesheet" href="capability-career.css?v=20261228-integrated-rest">
-<link rel="stylesheet" href="partner-view.css?v=20261228-integrated-rest">
+<link rel="stylesheet" href="capability-career.css?v=20261229-small-fixes">
+<link rel="stylesheet" href="partner-view.css?v=20261229-small-fixes">
 <link rel="stylesheet" href="operational-plan.css?v=20260917-personal-day-boundary-live-wiring-v1">
-<link rel="stylesheet" href="planning-continuity.css?v=20261228-integrated-rest">
+<link rel="stylesheet" href="planning-continuity.css?v=20261229-small-fixes">
 <link rel="stylesheet" href="brain-dump.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="brain-dump-tray.css?v=20261224-task108-brain-dump-v1">
 <link rel="stylesheet" href="daily-command-center.css?v=20261120-storage-recovery-v2">
-<link rel="stylesheet" href="learning-ui.css?v=20261228-integrated-rest">
-<link rel="stylesheet" href="household-my-day.css?v=20261228-integrated-rest">
-<link rel="stylesheet" href="tabs.css?v=20261228-integrated-rest">
+<link rel="stylesheet" href="learning-ui.css?v=20261229-small-fixes">
+<link rel="stylesheet" href="household-my-day.css?v=20261229-small-fixes">
+<link rel="stylesheet" href="tabs.css?v=20261229-small-fixes">
 <style>
 /* TASK-103: the long-timer prompt (a .daily-routine-dialog). rem sizes, so it follows the text size. */
 .long-timer-dialog{margin:auto;max-width:92vw;font-size:.9375rem;line-height:1.5;overflow-wrap:anywhere}
@@ -2018,7 +2018,7 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>try { window.ChronaStartup && window.ChronaStartup.mark('firebase-sdk-ready'); } catch (e) { /* measurement only */ }</script>
-<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261228-integrated-rest
+<!-- One release token for the whole Personal Day / plan module graph. Module scripts pin ?v=20261229-small-fixes
      themselves, but the modules they IMPORT are bare URLs, which browsers cache independently of index.html
      — so a device could run new sync code against an old repository, or an old live wiring against a new
      storage.js (permanent "Off", or a link error that stops PlanAuthority loading at all). This map makes
@@ -2037,50 +2037,50 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
 <script type="importmap">
 {
   "imports": {
-    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261228-integrated-rest",
-    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261228-integrated-rest",
-    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261228-integrated-rest",
-    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261228-integrated-rest",
-    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261228-integrated-rest",
-    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261228-integrated-rest",
-    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261228-integrated-rest",
-    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261228-integrated-rest",
-    "./operational-plan-model.js": "./operational-plan-model.js?v=20261228-integrated-rest",
-    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261228-integrated-rest",
-    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261228-integrated-rest",
-    "./plan-authority.js": "./plan-authority.js?v=20261228-integrated-rest",
-    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261228-integrated-rest",
-    "./commitments-model.js": "./commitments-model.js?v=20261228-integrated-rest",
-    "./commitments-repository.js": "./commitments-repository.js?v=20261228-integrated-rest",
-    "./commitments-sync.js": "./commitments-sync.js?v=20261228-integrated-rest",
-    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261228-integrated-rest",
-    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261228-integrated-rest",
-    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261228-integrated-rest",
-    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261228-integrated-rest",
-    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261228-integrated-rest",
-    "./learning-session-model.js": "./learning-session-model.js?v=20261228-integrated-rest",
-    "./learning-session-repository.js": "./learning-session-repository.js?v=20261228-integrated-rest",
-    "./learning-sync-model.js": "./learning-sync-model.js?v=20261228-integrated-rest",
-    "./learning-sync.js": "./learning-sync.js?v=20261228-integrated-rest",
-    "./learning-outcome.js": "./learning-outcome.js?v=20261228-integrated-rest",
-    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261228-integrated-rest",
-    "./capability-career-repository.js": "./capability-career-repository.js?v=20261228-integrated-rest",
-    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261228-integrated-rest",
-    "./sop-model.js": "./sop-model.js?v=20261228-integrated-rest",
-    "./sop-repository.js": "./sop-repository.js?v=20261228-integrated-rest",
-    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261228-integrated-rest",
-    "./planning-numbers.js": "./planning-numbers.js?v=20261228-integrated-rest",
-    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261228-integrated-rest",
-    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261228-integrated-rest",
-    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261228-integrated-rest",
-    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261228-integrated-rest",
-    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261228-integrated-rest",
-    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261228-integrated-rest",
-    "./plan-item-origin.js": "./plan-item-origin.js?v=20261228-integrated-rest",
-    "./task-completion-model.js": "./task-completion-model.js?v=20261228-integrated-rest",
-    "./task-completion-repository.js": "./task-completion-repository.js?v=20261228-integrated-rest",
-    "./task-completion-sync.js": "./task-completion-sync.js?v=20261228-integrated-rest",
-    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261228-integrated-rest",
+    "./personal-day-boundary-model.js": "./personal-day-boundary-model.js?v=20261229-small-fixes",
+    "./personal-day-boundary-wire.js": "./personal-day-boundary-wire.js?v=20261229-small-fixes",
+    "./personal-day-boundary-repository.js": "./personal-day-boundary-repository.js?v=20261229-small-fixes",
+    "./personal-day-boundary-sync.js": "./personal-day-boundary-sync.js?v=20261229-small-fixes",
+    "./personal-day-boundary-live.js": "./personal-day-boundary-live.js?v=20261229-small-fixes",
+    "./personal-day-boundary-ui.js": "./personal-day-boundary-ui.js?v=20261229-small-fixes",
+    "./personal-day-boundary-diagnostics.js": "./personal-day-boundary-diagnostics.js?v=20261229-small-fixes",
+    "./personal-day-boundary-recovery.js": "./personal-day-boundary-recovery.js?v=20261229-small-fixes",
+    "./operational-plan-model.js": "./operational-plan-model.js?v=20261229-small-fixes",
+    "./operational-plan-repository.js": "./operational-plan-repository.js?v=20261229-small-fixes",
+    "./operational-plan-sync.js": "./operational-plan-sync.js?v=20261229-small-fixes",
+    "./plan-authority.js": "./plan-authority.js?v=20261229-small-fixes",
+    "./stale-plan-recovery-model.js": "./stale-plan-recovery-model.js?v=20261229-small-fixes",
+    "./commitments-model.js": "./commitments-model.js?v=20261229-small-fixes",
+    "./commitments-repository.js": "./commitments-repository.js?v=20261229-small-fixes",
+    "./commitments-sync.js": "./commitments-sync.js?v=20261229-small-fixes",
+    "./coarse-life-evidence-repository.js": "./coarse-life-evidence-repository.js?v=20261229-small-fixes",
+    "./coarse-life-evidence-sync.js": "./coarse-life-evidence-sync.js?v=20261229-small-fixes",
+    "./coarse-life-evidence-ui.js": "./coarse-life-evidence-ui.js?v=20261229-small-fixes",
+    "./learning-plan-repository.js": "./learning-plan-repository.js?v=20261229-small-fixes",
+    "./plan-tomorrow-model.js": "./plan-tomorrow-model.js?v=20261229-small-fixes",
+    "./learning-session-model.js": "./learning-session-model.js?v=20261229-small-fixes",
+    "./learning-session-repository.js": "./learning-session-repository.js?v=20261229-small-fixes",
+    "./learning-sync-model.js": "./learning-sync-model.js?v=20261229-small-fixes",
+    "./learning-sync.js": "./learning-sync.js?v=20261229-small-fixes",
+    "./learning-outcome.js": "./learning-outcome.js?v=20261229-small-fixes",
+    "./learning-finish-ui.js": "./learning-finish-ui.js?v=20261229-small-fixes",
+    "./capability-career-repository.js": "./capability-career-repository.js?v=20261229-small-fixes",
+    "./daily-routines-repository.js": "./daily-routines-repository.js?v=20261229-small-fixes",
+    "./sop-model.js": "./sop-model.js?v=20261229-small-fixes",
+    "./sop-repository.js": "./sop-repository.js?v=20261229-small-fixes",
+    "./plan-by-deadline-model.js": "./plan-by-deadline-model.js?v=20261229-small-fixes",
+    "./planning-numbers.js": "./planning-numbers.js?v=20261229-small-fixes",
+    "./plan-by-deadline-repository.js": "./plan-by-deadline-repository.js?v=20261229-small-fixes",
+    "./plan-by-deadline-sync.js": "./plan-by-deadline-sync.js?v=20261229-small-fixes",
+    "./calendar-plan-model.js": "./calendar-plan-model.js?v=20261229-small-fixes",
+    "./calendar-plan-repository.js": "./calendar-plan-repository.js?v=20261229-small-fixes",
+    "./calendar-plan-sync.js": "./calendar-plan-sync.js?v=20261229-small-fixes",
+    "./calendar-plan-live.js": "./calendar-plan-live.js?v=20261229-small-fixes",
+    "./plan-item-origin.js": "./plan-item-origin.js?v=20261229-small-fixes",
+    "./task-completion-model.js": "./task-completion-model.js?v=20261229-small-fixes",
+    "./task-completion-repository.js": "./task-completion-repository.js?v=20261229-small-fixes",
+    "./task-completion-sync.js": "./task-completion-sync.js?v=20261229-small-fixes",
+    "./plan-fence-sync.js": "./plan-fence-sync.js?v=20261229-small-fixes",
     "./brain-dump-model.js": "./brain-dump-model.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-repository.js": "./brain-dump-repository.js?v=20261224-task108-brain-dump-v1",
     "./brain-dump-promotion.js": "./brain-dump-promotion.js?v=20261224-task108-brain-dump-v1",
@@ -2089,47 +2089,47 @@ body:has(#focus-overlay.open:not(.has-learning)) .toast { top: calc(var(--safe-t
   }
 }
 </script>
-<script src="storage.js?v=20261228-integrated-rest"></script>
+<script src="storage.js?v=20261229-small-fixes"></script>
 <script src="time-ack.js?v=20261120-storage-recovery-v2"></script>
 <script src="browser-extension/entry-physical-keys.js?v=20261120-storage-recovery-v2"></script>
-<script src="accounting-command.js?v=20261228-integrated-rest"></script>
-<script src="timer-command.js?v=20261228-integrated-rest"></script>
-<script src="accounting-capability.js?v=20261228-integrated-rest"></script>
+<script src="accounting-command.js?v=20261229-small-fixes"></script>
+<script src="timer-command.js?v=20261229-small-fixes"></script>
+<script src="accounting-capability.js?v=20261229-small-fixes"></script>
 <script src="evidence-interpretation.js?v=20260909-analytics-truth-fixes-v1"></script>
-<script src="insights.js?v=20261228-integrated-rest"></script>
-<script src="focus-wallet.js?v=20261228-integrated-rest"></script>
+<script src="insights.js?v=20261229-small-fixes"></script>
+<script src="focus-wallet.js?v=20261229-small-fixes"></script>
 <script type="module" src="attention-signals.js?v=20260905-minimal-distraction-signals"></script>
-<script type="module" src="daily-routines-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="sop-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="plan-tomorrow-ui.js?v=20261228-integrated-rest"></script>
+<script type="module" src="daily-routines-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="sop-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="plan-tomorrow-ui.js?v=20261229-small-fixes"></script>
 <script type="module" src="tomorrow-view-ui.js?v=20260913-tomorrow-timeline-preview-v1"></script>
 <script type="module" src="daily-view-window.js?v=20261002-configurable-daily-view-window-v1"></script>
-<script type="module" src="learning-plan-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="learning-sync.js?v=20261228-integrated-rest"></script>
-<script type="module" src="capability-career-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="life-feed-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="cross-domain-intelligence-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="life-character-sheet-ui.js?v=20261228-integrated-rest"></script>
+<script type="module" src="learning-plan-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="learning-sync.js?v=20261229-small-fixes"></script>
+<script type="module" src="capability-career-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="life-feed-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="cross-domain-intelligence-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="life-character-sheet-ui.js?v=20261229-small-fixes"></script>
 <script type="module" src="life-ledger-export-ui.js?v=20260830-life-ledger-export-transport"></script>
 <script type="module" src="life-ledger-sync-status-ui.js?v=20260903-life-ledger-background-sync-v1"></script>
 <script type="module" src="windows-hud-bridge.js?v=20261120-storage-recovery-v2"></script>
-<script type="module" src="coarse-life-evidence-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="coarse-life-evidence-sync.js?v=20261228-integrated-rest"></script>
-<script type="module" src="shared-accountability-model.js?v=20261228-integrated-rest"></script>
-<script type="module" src="partner-plan-update-model.js?v=20261228-integrated-rest"></script>
-<script type="module" src="partner-view-model.js?v=20261228-integrated-rest"></script>
-<script type="module" src="personal-day-boundary-live.js?v=20261228-integrated-rest"></script>
-<script type="module" src="personal-day-boundary-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="plan-by-deadline-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="calendar-plan-ui.js?v=20261228-integrated-rest"></script>
+<script type="module" src="coarse-life-evidence-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="coarse-life-evidence-sync.js?v=20261229-small-fixes"></script>
+<script type="module" src="shared-accountability-model.js?v=20261229-small-fixes"></script>
+<script type="module" src="partner-plan-update-model.js?v=20261229-small-fixes"></script>
+<script type="module" src="partner-view-model.js?v=20261229-small-fixes"></script>
+<script type="module" src="personal-day-boundary-live.js?v=20261229-small-fixes"></script>
+<script type="module" src="personal-day-boundary-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="plan-by-deadline-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="calendar-plan-ui.js?v=20261229-small-fixes"></script>
 <script>
 // Read-only Personal Day sync diagnostics for a real device: open the app with ?pdbdiag=1.
-if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261228-integrated-rest'), 1500));
+if (new URLSearchParams(location.search).get('pdbdiag') === '1') window.addEventListener('load', () => setTimeout(() => import('./personal-day-boundary-diagnostics.js?v=20261229-small-fixes'), 1500));
 </script>
-<script type="module" src="operational-plan-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="commitments-sync.js?v=20261228-integrated-rest"></script>
-<script type="module" src="planning-continuity-ui.js?v=20261228-integrated-rest"></script>
-<script type="module" src="learning-ui.js?v=20261228-integrated-rest"></script>
+<script type="module" src="operational-plan-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="commitments-sync.js?v=20261229-small-fixes"></script>
+<script type="module" src="planning-continuity-ui.js?v=20261229-small-fixes"></script>
+<script type="module" src="learning-ui.js?v=20261229-small-fixes"></script>
 <script type="module" src="brain-dump-sync.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="brain-dump-ui.js?v=20261224-task108-brain-dump-v1"></script>
 <script type="module" src="intelligence-ui.js?v=20261008-intelligence-int001"></script>
@@ -3528,8 +3528,16 @@ function prepareRemoteStop(operation, raw) {
     return peer && (discard || !gaps.length) ? { status: 'superseded', reason: 'session-ended-elsewhere', verdict: { span, gaps: [], serverTimer: summary } }
       : held('session-ended-elsewhere');
   }
-  if (t.mode === 'focus' || t.ownerRoom !== operation.owner || sessionKey(t) !== stop.session.key || t.lastTask !== stop.session.lastTask
+  if (t.mode === 'focus' || t.ownerRoom !== operation.owner || sessionKey(t) !== stop.session.key
     || t.ownerDeviceId === operation.device) return held('session-changed');
+  // TASK-140: a Stop ends the session that the screen showed, never the next one. `session.taskStartTime` is the start of the unlogged time on
+  // that screen: never before the start of its own session, and always before the start of a later one. So a switch there that was still being
+  // read here is told apart, also to a task with the same name.
+  if (Number.isFinite(stop.session.taskStartTime) && stop.session.taskStartTime < sessionKey(t)) return held('session-changed');
+  // The same session under another name is a rename: it ends, under the name it has now. If its unlogged time moved as well, it is not proven.
+  const shown = input.before?.currentTask || stop.session.lastTask || '';
+  const renamed = !!t.lastTask && activityGroupKey(shown) !== activityGroupKey(t.lastTask);
+  if (renamed && t.taskStartTime !== stop.session.taskStartTime) return held('session-changed');
   if (raw.awayState?.active === true || raw.breakState?.active === true) return held('session-paused');
   const start = t.taskStartTime;
   // Clock skew or an auto-log that advanced the anchor past the pressed endpoint: no valid interval exists.
@@ -3548,7 +3556,10 @@ function prepareRemoteStop(operation, raw) {
   if (Object.values(raw.entries || {}).some(item => item && String(item.id) === String(id))) return held('stop-endpoint-taken', { span: [start, end] });
   const others = TimerCommand.uncoveredIntervals(start, end, { entries: accountingCoverageRaw(raw, id).entries, timer: null });
   if (others.length !== 1 || others[0][0] !== start || others[0][1] !== end) return held('stop-span-covered', { span: [start, end] });
-  const entry = { ...cloneUndoValue(stop.entry), id, ts: end, tsStart: start, blockIntervalMin: Math.max(1, Math.round((end - start) / 60000)),
+  const named = cloneUndoValue(stop.entry);
+  if (t.lastTask) named.activity = canonicalizeActivityInput(t.lastTask); // the name it has now
+  if (renamed) delete named.planItemId;
+  const entry = { ...named, id, ts: end, tsStart: start, blockIntervalMin: Math.max(1, Math.round((end - start) / 60000)),
     date: toDateKey(new Date(end)) };
   entry.category = getBucket(entry); entry.originalLabel = entry.energy || null;
   try { validateEntry(entry); } catch { return held('remote-stop-unreadable'); }
@@ -3780,12 +3791,16 @@ function accountingCoordinator() {
       if (projection.conflicts.length) return null;
       const { before, after } = operation.proposal.local;
       const live = captureAccountingFrame();
-      const resumed = operation.input.name === 'break-end' ? operation.input.observation.source.timer : operation.input.ordinary?.kind === 'start' ? operation.input.timerBefore : undefined;
+      const own = operation.input.ordinary?.kind;
+      const resumed = operation.input.name === 'break-end' ? operation.input.observation.source.timer : own === 'start' ? operation.input.timerBefore : undefined;
       // TASK-128: a Start (or work after a break) that went on although the session before it ended elsewhere: what the device shows now is confirmed, not what it was
       // when Start was pressed. Only what is confirmed may be replaced.
       // TASK-135: the same for a Stop or a "Take over" of another device's session: that device checked in while the press waited here.
+      // TASK-140: and for a Stop of this device's own session while the server still had that session: another tab of it checked in just before. The
+      // Stop may hold the timer from after that check-in and still the screen from before it.
+      const ownSession = !!own && own !== 'start' && !!globalThis.TimerCommand?.sameSession(operation.input.timerBefore, operation.proposal.before.timer, same);
       const ofOther = !!operation.input.remoteStop || operation.input.name === 'takeover-timer';
-      const wentOn = !!committed && (ofOther || resumed !== undefined && !same(resumed || null, operation.proposal.before.timer || null));
+      const wentOn = !!committed && (ofOther || ownSession || resumed !== undefined && !same(resumed || null, operation.proposal.before.timer || null));
       const baseline = accountingWithPreferences(committed?.value || live, live);
       const expectedTimer = operation.proposal.patch.timer || baseline.serverTimer || null;
       const newerTimer = !same(raw.timer || null, expectedTimer);
@@ -4592,8 +4607,9 @@ function accountingOutcome(submitted, onOutcome = null, ends = false) {
     if (outcome.status === 'storage-full') { showAccountingStorageFull(); return !!(outcome.ownSettled ?? outcome.ownApplied); }
     // TASK-065: another device changed the same time first; the original is kept (for review, or archived with a notice).
     if (outcome.status === 'held' || outcome.status === 'superseded') {
-      showToast(outcome.status === 'held' ? 'Not applied: another device changed this first. It is kept for review.'
-        : 'Not applied: another device changed this first. Your original is kept.');
+      const own = outcome.status === 'held' && _accountingCoordinator.snapshot().queue.find(item => item.id === outcome.capturedId);
+      showToast(accountingStillOn(own) || (accountingChangedHere(own) ? ACCOUNTING_CHANGED_HERE : outcome.status === 'held' ? 'Not applied: another device changed this first. It is kept for review.'
+        : 'Not applied: another device changed this first. Your original is kept.'));
       return false;
     }
     const after = ends && outcome.status !== 'drained' && !(outcome.ownSettled ?? outcome.ownApplied) ? shownTimer() : null;
@@ -4885,8 +4901,13 @@ function accountingWaitingBefore(known = null) {
   const { entries: _e, focusRedemptions: _r, physicalEntries: _p, serverTimer, serverAway, serverBreak, ...confirmed } = state.committed.value;
   let frame = { ...cloneUndoValue(confirmed), intervalMin: settings.intervalMin }, ended = null;
   const without = new Set(); // a second answer about a session that the first one ended: it changes nothing, so nothing may follow it
+  const inChain = new Set(chain.map(item => item.id));
   for (const item of chain) {
     const { name, after, observation } = item.input, was = frame;
+    // TASK-140: pressed in another tab in the same instant, so it did not know what is in front of it here. If that changed the timer, this one
+    // will find another timer on the server and is kept for review: it is not shown as if it counted.
+    if (item !== chain[0] && !inChain.has(item.dependsOn) && item.input.timer && item.input.before && !['running', 'currentTask', 'taskStartTime', 'awayActive', 'awayStartTime', 'breakActive', 'breakStartTs']
+      .every(field => (item.input.before[field] ?? null) === (frame[field] ?? null))) { without.add(item); continue; }
     if (WAITING_CHECKS.has(name)) {
       const { facts } = observation;
       if (!frame.running || (frame.trackingStartedAt || frame.taskStartTime) !== facts.session) { without.add(item); continue; }
@@ -4936,39 +4957,87 @@ function showWaitingEnd() {
   renderOrdinaryProvisional(); renderTimeAckStatus();
   setTimeout(() => { if (typeof renderTodayActionStrip === 'function') renderTodayActionStrip(); }, 0);
 }
+/** TASK-140: two tabs of this device kept a press in the same instant, so both follow the same command: neither knew of the other. One at least is
+ *  a Start or Stop; the other may be a Switch, Away, the end of Focus or a reset. Only when both are intact, of this device, account and room, pressed on the same confirmed timer, and what they follow is still known. */
+function ordinaryTwins(a, b, context, known) {
+  if (a === b || (a.dependsOn || null) !== (b.dependsOn || null) || a.dependsOn && !known.has(a.dependsOn)) return false;
+  const pressedOn = ({ input }) => [...['running', 'currentTask', 'taskStartTime',
+    'trackingStartedAt', 'timerOwnerDeviceId', '_timerStateOwner', 'awayActive', 'breakActive', 'focus'].map(field => input.before?.[field] ?? null)];
+  for (const item of [a, b]) {
+    if (!item.input.ordinary && !(item.input.timer && item.input.before) || item.input.compacted || item.owner !== context.owner || item.uid !== context.uid || item.device !== context.device) return false;
+  }
+  if (!TimeAckCore.same(pressedOn(a), pressedOn(b))) return false;
+  // The same confirmed timer; or the second one already had what the first one left there (its own operation id), with the screen from before.
+  const left = (first, then) => TimeAckCore.same(first || null, then || null), by = (value, id) => value?._csWrite?.operationId === id;
+  const basis = item => [item.input.timerBefore, item.input.auxBefore?.awayState, item.input.auxBefore?.breakState];
+  const follows = (first, then) => by(then.input.timerBefore, first.id) && basis(then).every((value, i) => left(basis(first)[i], value) || by(value, first.id));
+  if (!basis(a).every((value, i) => left(value, basis(b)[i])) && !follows(a, b) && !follows(b, a)) return false;
+  try { for (const item of [a, b]) if (item.input.ordinary) validateOrdinaryAccounting(item); return !!(a.input.ordinary || b.input.ordinary); } catch { return false; }
+}
+/** Another tab was first in the same instant, and its press is confirmed. */
+function ordinaryTwinCounted(operation, records) {
+  const known = new Map(records.map(item => [item.id, item]));
+  return records.some(item => item.phase === 'local-applied' && ordinaryTwins(item, operation, operation, known));
+}
+/** The waiting Starts and Stops that count, in the order in which they are sent. One follows the other, except behind twins: there the
+ *  first counts, and the other one, with what was pressed after it, only where it still changes something, as when it is sent: a Stop while its
+ *  own session runs, a Start while nothing does. `aside`: the ids of the rest; they are sent too, change nothing and are kept for review. */
+function ordinaryOrder(waits, everything, state, context, before = null) {
+  const known = new Map([...everything, ...state.history].map(item => [item.id, item])), waiting = new Set(waits.map(item => item.id)), aside = new Set();
+  const counts = (item, frame) => item.input.ordinary.kind === 'start' ? !frame.running && !frame.awayActive && !frame.breakActive && !frame.focus
+    : !!frame.running && ['currentTask', 'taskStartTime', 'timerOwnerDeviceId', '_timerStateOwner'].every(field => (item.input.before[field] ?? null) === (frame[field] ?? null));
+  // The first of two may be confirmed while the other still waits here.
+  if (state.committed) for (const item of waits) if (!waiting.has(item.dependsOn) && !counts(item, state.committed.value)
+    && state.history.some(other => other.phase === 'local-applied' && ordinaryTwins(other, item, context, known))) aside.add(item.id);
+  const line = item => { const steps = []; for (; item && !steps.includes(item); item = known.get(item.dependsOn)) steps.push(item); return steps; };
+  const ordered = [], remaining = waits.filter(item => !aside.has(item.id));
+  let branched = false;
+  while (remaining.length) {
+    const ready = remaining.filter(item => !remaining.some(parent => parent.id === item.dependsOn));
+    if (!ready.length || ready.slice(1).some(item => !line(item).some(a => line(ready[0]).some(b => ordinaryTwins(a, b, context, known))))) {
+      throw Error('Unproven provisional causal order');
+    }
+    branched ||= ready.length > 1;
+    ordered.push(ready[0]); remaining.splice(remaining.indexOf(ready[0]), 1);
+  }
+  // The same where another command waits in front (a Switch, Away, the end of Focus) and this press did not know of it.
+  const unaware = !!before && !!ordered.length && !before.ids.has(ordered[0].dependsOn);
+  branched ||= unaware;
+  if (!branched) return { ordered, aside, branched };
+  let frame = before ? before.frame : ordered[0].input.before;
+  return { aside, branched, ordered: ordered.filter(item => {
+    validateOrdinaryAccounting(item);
+    if (counts(item, frame)) { frame = item.input.after; return true; }
+    aside.add(item.id); return false;
+  }) };
+}
 function ordinaryProvisionalState() {
   const context = accountingIdentity(), coordinator = _accountingCoordinator;
   if (!context || !coordinator) return null;
   const state = coordinator.waitingSnapshot(context.owner);
   if (!state) return null; // no command waits on this device, so there is nothing provisional to show
   const failed = new Set(coordinator.failedCaptures(context.owner).map(item => item.id));
-  const operations = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(context.owner).map(item => item.captured)]
-    .filter((item, index, all) => item.input.ordinary && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
-  const before = accountingWaitingBefore(state), choice = state.queue.some(accountingOldEntries); // old entries: nothing is sent until the person decides
-  if (!operations.length) {
+  const everything = [...state.queue, ...coordinator.captures(context.owner).map(item => item.captured)];
+  const waits = everything.filter((item, index, all) => item.input.ordinary && !accountingHeld(item) && !failed.has(item.id) && all.findIndex(other => other.id === item.id) === index);
+  const before = accountingWaitingBefore(state), { ordered, aside, branched } = ordinaryOrder(waits, everything, state, context, before), choice = state.queue.some(accountingOldEntries); // old entries: nothing is sent until the person decides
+  if (!ordered.length) {
     if (!before?.ended || before.conflict) return null;
     const { frame, last, ended } = before;
     return { operationId: before.operationId, frame, observedAt: last.at, conflict: false, ended, choice,
       command: { kind: 'end', task: ended, endpoint: last.at }, pendingEntries: before.entries };
   }
-  const ordered = [], remaining = [...operations];
-  while (remaining.length) {
-    const ready = remaining.filter(item => !remaining.some(parent => parent.id === item.dependsOn));
-    if (ready.length !== 1) throw Error('Unproven provisional causal order');
-    const item = ready[0]; ordered.push(item); remaining.splice(remaining.indexOf(item), 1);
-  }
   for (let i = 0; i < ordered.length; i++) {
     const item = ordered[i];
     if (item.owner !== context.owner || item.uid !== context.uid || item.device !== context.device) return null;
     validateOrdinaryAccounting(item);
-    if (i && item.dependsOn !== ordered[i - 1].id) throw Error('Unproven provisional predecessor');
+    if (i && item.dependsOn !== ordered[i - 1].id && !branched) throw Error('Unproven provisional predecessor');
   }
   const first = ordered[0], last = ordered.at(-1);
   // Pressed after the server's copy already showed what waits in front of it (written, but the answer was lost): `before` compared that.
   const seen = before?.stands || before?.ids.has(first.input.timerBefore?._csWrite?.operationId);
   const expected = seen ? state.committed?.value.serverTimer || null : before ? first.input.timerBefore : accountingLeftBehind(first, 'timer', first.input.timerBefore, state.history, state);
   // TASK-128: the press before it was put aside, and this Start goes on by itself (TimerCommand.startStands): then nothing is undecided.
-  const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && !!globalThis.TimerCommand && accountingNotApplied(first.dependsOn, state) && accountingStands(first, state.committed.value);
+  const goesOn = !before && first.input.ordinary.kind === 'start' && !!state.committed && !!globalThis.TimerCommand && (aside.has(first.dependsOn) || accountingNotApplied(first.dependsOn, state)) && accountingStands(first, state.committed.value);
   const conflict = before?.conflict || ordered.some(item => item.input.conflict || ['conflict', 'cancelling'].includes(item.phase))
     || !goesOn && state.committed && !AccountingCommand.ancestorSame(expected, state.committed.value.serverTimer);
   const frame = cloneUndoValue(last.input.after);
@@ -4980,7 +5049,7 @@ function ordinaryProvisionalState() {
     if (cursor.input.ordinary?.kind === 'start' && !cursor.input.compacted && cursor.input.after.taskStartTime === targetAnchor) { start = cursor; break; }
     if (!cursor.dependsOn || before?.ids.has(cursor.dependsOn)) break;
     const id = AccountingCommand.resolveDropped(state, cursor.dependsOn);
-    cursor = [...ordered, ...state.history].find(item => item.id === id);
+    cursor = [...waits, ...state.history].find(item => item.id === id);
     if (!cursor) {
       // What it follows is still here but gives no basis: kept for review because another device was first (this one is kept next), or
       // the person has yet to decide about it. Neither is an unreadable record. That would lock this device for good (review 120-13).
@@ -5112,7 +5181,10 @@ function ordinaryCaptureAllowed() {
   // Offline intents can extend their proven local lineage; publication still needs exact server guards.
   if (window._accountingSourcesSeen?.size !== 4 && !view
     && (!state.committed || _accountingAppliedGenerations.get(roomCode) !== state.committed.generation)) return false;
-  const pending = [...state.queue.filter(item => !accountingHeld(item)), ...coordinator.captures(roomCode).map(item => item.captured)];
+  const everything = [...state.queue, ...coordinator.captures(roomCode).map(item => item.captured)], waits = everything.filter(item => !accountingHeld(item));
+  // TASK-140: a press that another tab was ahead of, and that one is confirmed: it changes nothing, so a new press need not wait for it.
+  const settled = view ? null : ordinaryOrder(waits.filter(item => item.input.ordinary), everything, state, accountingIdentity(), accountingWaitingBefore(state)).aside;
+  const pending = settled?.size ? waits.filter(item => !settled.has(item.id)) : waits;
   // TASK-127: a check-in sent a moment ago over a live connection is answered within moments; ordinaryCaptureSettles() waits for that, as before.
   // Less than its 5 seconds, so that a press in the same moment is still taken when no answer comes.
   // Not while the page is hidden: it may be closed or frozen before the answer comes.
@@ -5357,6 +5429,7 @@ async function captureOrdinaryTimer(kind, task = null, planItemId = null, recove
     // TASK-065: the press was captured, but another device changed the timer first (kept for review, or archived).
     // Rework 2 (re-review SF-3): this device's own clock-behind hold says so.
     if (result.status === 'held' && result.reason === 'clock-behind') showToast("Not applied: this device's clock was behind when it was pressed. It is kept for review.");
+    else if (result.status === 'held' && accountingChangedHere(coordinator.snapshot().queue.find(item => item.id === capturedId))) showToast(ACCOUNTING_CHANGED_HERE);
     else if (result.status === 'held') showToast('Not applied: another device changed the timer first. It is kept for review.');
     else if (result.status === 'superseded') showToast('Another device changed the timer first. Your press is kept as unconfirmed.');
     renderOrdinaryProvisional(); renderTimeAckStatus();
@@ -5836,6 +5909,19 @@ function accountingSpanText(span) {
   const secs = Math.max(0, Math.round((span[1] - span[0]) / 1000));
   return `${_accountingReviewClock(span[0])} → ${_accountingReviewClock(span[1])} (${secs < 60 ? `${secs} s` : fmtDur(Math.round(secs / 60))})`;
 }
+/** TASK-140: kept for review because this device itself had changed the timer: in another tab, or just before. */
+const accountingChangedHere = operation => !!operation?.hold?.serverTimer && operation.hold.serverTimer.updatedBy === operation.device && operation.hold.reason !== 'clock-behind';
+const accountingHoldWhy = operation => accountingChangedHere(operation) && ['not-overtaken-by-peer', 'timer-command-stale', 'session-changed', 'session-ended-elsewhere'].includes(operation.hold.reason)
+  ? 'the timer had already changed on this device' : ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed';
+/** TASK-140: a Stop of another device's session, kept because the next one had begun there, while that device still runs: nobody may think that all stopped. */
+function accountingStillOn(operation) {
+  if (!operation?.input.remoteStop || operation.hold?.reason !== 'session-changed') return '';
+  const now = getActiveTimerOwnerSnapshot(), before = operation.input.before?.currentTask || '';
+  if (!now?.task) return '';
+  const same = activityGroupKey(now.task) === activityGroupKey(before);
+  return `Not stopped: ${now.ownerName} ${same ? 'began' : 'went on with'} “${now.task}”${same ? ' again' : ''}, and it is still running.${now.focus ? '' : ' Press Stop again to end it.'}`;
+}
+const ACCOUNTING_CHANGED_HERE = 'Not applied: the timer had already changed on this device. It is kept for review.';
 const ACCOUNTING_HOLD_TEXT = {
   'session-ended-elsewhere': 'another device ended this session first',
   'session-changed': 'the session changed on another device',
@@ -5914,6 +6000,8 @@ function accountingBeganTail(operation, records, until, observedAt = null) {
   const end = later.filter(item => item.input.ordinary?.kind === 'stop' || next(item) !== null || !item.input.ordinary && (WAITING_ENDS.has(item.input.name)
     || item.input.name === 'recovery' && item.input.observation?.facts.intentional)).sort((a, b) => a.at - b.at)[0];
   if (end) return { span: [from, Math.max(from, end.input.ordinary?.endpoint ?? next(end) ?? end.at)], ended: true };
+  // TASK-140: another tab's Start was first in the same instant and counted, so this one never ran.
+  if (operation.input.ordinary && ordinaryTwinCounted(operation, records)) return { span: [from, from], ended: false };
   const ran = accountingRanUntil(operation.owner)[operation.id] || [], known = Number.isFinite(observedAt ?? ran[0]) || later.length > 0;
   const seen = Math.max(from, operation.at, observedAt || 0, ran[0] || 0, ...later.map(item => item.at));
   const lastSeen = !rest && known && until - from > LONG_TIMER_LIMIT_MS && until - seen > 60000, to = Math.max(from, Math.min(limit, lastSeen ? seen : until));
@@ -6026,13 +6114,13 @@ function accountingReviewItems(without = null) {
       for (const entry of entries) parts.push(...accountingGapsNow([entry.tsStart, entry.ts], accountingCoverFor(cover, operation, entry.activity)).map(gap => [entry.activity, gap, entry.energy]));
       if (!tail.ended) parts.push(...accountingGapsNow(tail.span, accountingCoverFor(cover, operation, began.activity)).map(gap => [began.activity, gap, began.energy]));
       items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: began.activity, span: tail.span, began: true, byItself: TimerCommand.byItself(operation) || operation.input.name === 'focus-end-break', ended: tail.ended, lastSeen: !!tail.lastSeen, shut: tail.shut,
-        gaps: parts.map(([, gap]) => gap), names: parts.map(([name]) => name), energies: parts.map(([, , energy]) => energy || null), loggable: parts.length > 0, why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+        gaps: parts.map(([, gap]) => gap), names: parts.map(([name]) => name), energies: parts.map(([, , energy]) => energy || null), loggable: parts.length > 0, why: accountingHoldWhy(operation) });
       continue;
     }
     const span = heldSpan(operation);
     const gaps = inStop(operation, span) ? [] : accountingGapsNow(span, accountingCoverFor(cover, operation));
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity: accountingCommandActivity(operation),
-      span, gaps, loggable: gaps.length > 0, pauseOnly: operation.input.name === 'focus-end-break', why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+      span, gaps, stillOn: accountingStillOn(operation), loggable: gaps.length > 0, pauseOnly: operation.input.name === 'focus-end-break', why: accountingHoldWhy(operation) });
   }
   const recent = Date.now() - 7 * 86400000;
   for (const operation of state.history) {
@@ -6089,7 +6177,7 @@ function accountingReviewItems(without = null) {
     if (!gaps.length) continue;
     taken.push(...gaps);
     items.push({ id: operation.id, kind: 'held', held: true, label: accountingCommandLabel(operation), activity, span, gaps, loggable: true, checkIn: true,
-      why: ACCOUNTING_HOLD_TEXT[operation.hold.reason] || 'it could not be applied as pressed' });
+      why: accountingHoldWhy(operation) });
   }
   return items;
 }
@@ -6142,6 +6230,7 @@ function renderAccountingReview() {
       + (item.loggable && item.shut !== undefined ? `${item.shut ? `The app was not open here from ${_accountingReviewClock(item.shut[0])} to ${_accountingReviewClock(item.shut[1])}` : 'This device cannot tell whether the app was open all that time'}, so check before you log it. ` : item.loggable && item.byItself ? 'Log it only if you did work then. ' : '') + (item.loggable ? `It is not logged yet.${open}` : 'Another session covers this time. Kept for review.');
     else if (item.pauseOnly && !item.loggable) text.textContent = 'The end of a Focus pause was not needed: that Focus had already changed on another device. No work time is missing, so you can archive this line.';
     else if (item.checkIn) text.textContent = `${item.activity} · ${accountingSpanText(item.span)} was still running here at its check-in: ${item.why}. It is not logged yet.${open}`;
+    else if (item.stillOn) text.textContent = `${item.stillOn} Your Stop was meant for “${item.activity}”.${open}`;
     else if (item.kind === 'held') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span) || 'time not known'} — not applied: ${item.why}. Kept for review.${open}`;
     else if (item.reason === 'scheduled-not-logged') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} was not logged: you kept the saved version, which does not have it. A copy is backed up on this device and not counted.${open}`;
     else if (item.kind === 'kept-server') text.textContent = `${item.label}${name} · ${accountingSpanText(item.span)} — you kept the saved version. This change is backed up on this device and not counted.${open}`;
@@ -6758,6 +6847,8 @@ async function stopAndLog() {
   if (running && !timerStateOwnedByCurrentAccount()) {
     detachTimerAwayRuntime(timerStateOwnerRoom()); return false;
   }
+  // TASK-140: a Focus session ends as Focus does, with its time. A reset would write no time, and a timer that no device can read.
+  if (!running && captureAccountingFrame().focus) return confirmExitFocus();
   if (!running) return resetTimer();
   const ownerRoom = timerStateOwnerRoom();
   const tsEnd = Date.now();
@@ -18034,7 +18125,7 @@ if (!localStorage.getItem('ta3-onboarded')) {
   setTimeout(openOnboarding, 400);
 }
 </script>
-<script src="focus-mode.js?v=20261228-integrated-rest"></script>
+<script src="focus-mode.js?v=20261229-small-fixes"></script>
 
 <!-- ══ ONBOARDING ══ -->
 <div class="ob-overlay" id="ob-overlay">
@@ -18365,11 +18456,11 @@ initPhoneUsageTracking();
 </script>
 
 <script defer src="my-day-work-model.js?v=20261120-storage-recovery-v2"></script>
-<script defer src="daily-command-center.js?v=20261228-integrated-rest"></script>
+<script defer src="daily-command-center.js?v=20261229-small-fixes"></script>
 <script defer src="meal-ready-food.js?v=20261125-household-v1"></script>
-<script defer src="household-my-day-model.js?v=20261228-integrated-rest"></script>
+<script defer src="household-my-day-model.js?v=20261229-small-fixes"></script>
 <script defer src="household-food-source.js?v=20261125-household-v1g"></script>
 <script defer src="household-meal-config.js?v=20261202-household-home-v1"></script>
-<script defer src="household-my-day.js?v=20261228-integrated-rest"></script>
+<script defer src="household-my-day.js?v=20261229-small-fixes"></script>
 </body>
 </html>

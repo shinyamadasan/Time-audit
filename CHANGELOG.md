@@ -8918,3 +8918,12 @@ way back: branch way-back-integrated-rest. Rules, functions, extension unchanged
 - offline-lab.mjs: `pressTime()` takes the time of a press from the page itself. The specs of the release and of the way back use it, and allow 1 s instead of 2 s.
 - records: DECISIONS (19 files without a version; the late "Timer was running"), TASK-143 and two known limits on the owner page.
 App files, tokens, pins and the known-failures list unchanged.
+
+## TASK-140 - 2026-12-28 - Two tabs, one instant; and a Stop never ends the next task (built by Claude)
+base f76735f4 (TASK-135, approved). Token 20261228-two-tabs. No rules or functions change, nothing new is stored.
+Part 1 (DECISIONS #92). index.html: `ordinaryTwins`, `ordinaryTwinCounted`, `ordinaryOrder`, used by `ordinaryProvisionalState`, `ordinaryCaptureAllowed` and `accountingWaitingBefore`; `project()`, `accountingBeganTail`, `stopAndLog` during Focus; `accountingChangedHere`, `accountingHoldWhy` (words).
+  timer-command.js: `otherSession` in `classify`; `overtakenFocus` also after an entry conflict, only when this device itself replaced the timer. accounting-command.js: `onConfirmed` in `drainLocked`.
+  `project()` `ownSession`: a Stop of the same session is taken over here also when a check-in came between. A Start noted with a running timer is held, not planned for ever.
+Part 2 (DECISIONS #93). index.html: `prepareRemoteStop` compares session starts, not names; `accountingStillOn` and its line.
+new: tests/two-tabs-same-instant.spec.js (76), tests/stop-while-pc-switches.spec.js (17), both in the mandatory hosted list (965 -> 1058); 4 cases in timer-command.test.js.
+changed test: accounting-idle-read.test.js builds functions of index.html from named pieces; the three new pieces were added. No expectation changed. tests/overtaken-support.js `running()` no longer asks for a function that the live version lacks.

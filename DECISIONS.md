@@ -2796,3 +2796,44 @@ The time release: `way-back-task-128`, without TASK-124; a build with it does no
 **Known fault, for a later task (TASK-143): "Timer was running" can come after an early Stop.** The question opens 0.6 s after loading, also when Stop was pressed before that. "No, it was accidental" then says "Timer resumed", but the Stop counts. Offline, "Yes, I closed it" does nothing then and the question stays. f76735f4 does the same. No time is lost: 8 of 8 tries saved the session once, with the right time.
 
 **Rejected.** *Going back one part after the other:* each step is a build nobody has tested with the others. *The planning fixes in the way back:* then it differs from the release only by the opening offline, and the off switch does that already.
+
+## 92. Of two presses in the same instant the first one counts (TASK-140, December 28, 2026)
+
+(Number 91 is the integrated release.)
+
+**Problem.** With the app open in two tabs, both can keep a press within a few milliseconds, before either sees the other. Both then follow the same earlier command. `ordinaryProvisionalState()` accepts one line only, so it threw, and the device refused every press; offline nothing was ever sent and nothing freed it. The same on live 6ae42cb2.
+
+**Decision.**
+1. Nothing stored changes, and nothing is removed. Only the reader changes: it takes the presses in the order in which they are sent (the record first, then the slots by time and name). That order is the same in every tab and after a reload.
+2. The first press counts. The other one, and what was pressed after it, counts only where it still changes something: a Stop while its own session runs, a Start while nothing runs. The server decides the same when it is sent; what does not count is kept for review, and minutes that nobody has are offered.
+3. Only for presses that are intact, of the same device, account and room, on the same timer and after the same known command (`ordinaryTwins`). Anything else refuses, as before.
+4. The same holds behind a Switch, Away, the end of Focus or a reset that the other tab did not know of. Before, the screen could say that nothing runs while the server ended with the new task.
+5. A check-in in one tab and Stop in the other: the accepted Stop is applied here although the check-in changed the session, by the rule of #90 point 6, and only for the same session (`TimerCommand.sameSession`). The Stop may already hold the timer from after the check-in and still the screen from before it.
+6. The end of Focus in both tabs: the second is kept for review like every other timer command, when the timer was replaced as well; before, it asked for a decision and blocked. Only when this device itself replaced the timer (`updatedBy`): two devices that end one Focus in the same millisecond keep #85, limit 7. `stopAndLog()` during Focus ends Focus with its time; before, it wrote a reset that no device can read. No screen offers Stop during Focus.
+7. A second Start that did not count never ran, so no time is offered for it.
+8. The second press may already carry the timer that the first one wrote: its basis then has the first one's own operation id. That counts as the same basis; another id, device, account or room does not.
+9. A press made while newer timer news was still being read here has the new timer beside the old screen. It could never be planned again, yet it asked for that forever and blocked the device (also "Take over" while the Stop, switch or quick save of the other device was being read). It is now kept for review (`otherSession` in timer-command.js). A check-in that only moved the block start does not count as another session, so planning again stays possible there. A Start noted with a timer that already runs is the same case.
+10. A Start or Switch that the screen showed running and that is then kept for review offers its minutes. A Switch behind such a Start, which rests on its own proven timer, is sent by itself.
+11. The text says "the timer had already changed on this device" when no other device was involved.
+
+**Known limits.**
+1. At the same millisecond the order is by the random name of the slot. It is the same everywhere, but it need not be the tab that was touched first.
+2. A tab that still has an older version refuses every press while such a pair waits. This version sends both, and then that tab goes on.
+3. Point 6 looks at the last writer of the timer. If another device changes the timer between the two ends of Focus, the second end can still ask for "Keep server version", as before.
+4. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
+
+**The way back.** The way-back build 08abd2d7 and live refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).
+
+## 93. Stop ends only the task that the screen showed (TASK-140, December 28, 2026)
+
+**Problem.** Stop on the phone while the switch on the PC was still being read: the Stop carried the new session of the PC, and the old name and start of the screen. It ended the new task and logged its time under the old name.
+
+**Decision.**
+1. `prepareRemoteStop()` compares sessions, not names. The Stop holds the start of the unlogged time that the screen showed. That is never before the start of its own session, and always before the start of a later one. If the timer's session (`trackingStartedAt`, or `taskStartTime` when that is empty) began later, the Stop is kept for review and nothing is logged. This also covers a Stop that already waited, and a new session with the same name.
+2. The same session under another name is stopped at the pressed moment and logged under the name it has now, without the plan link of the old name. The app has no way to rename a running task today: every press that names a task starts a session, and "clean up activity names" changes entries only. So this is for a later version or another writer.
+3. The review line says that the other device went on with the new task and that it is still running, until the person archives the line or that task no longer runs.
+4. The line is made from the kept Stop (`accountingStillOn`), not from a separate note. So nothing new is stored, it is per account like the Stop, it survives a restart also on a full device, and older versions ignore it.
+
+**Known limit.** A renamed session whose unlogged time also moved (a quick save) before the phone read either is not proven to be the same, so that Stop is kept and the line is shown. No press in the app makes this today.
+
+**The way back.** An older version shows the kept Stop with its usual text. A Stop that still waits is handled there as before, so it can log under the old name.

@@ -6592,6 +6592,24 @@ acceptance:
 constraints: Hard Rules 4, 6, 8 and 9: the crash check stays where it is and runs once. Gate `approved`, held for the owner.
 test steps: open the app with a running session that was closed more than 2 minutes ago, press Stop at once, with and without internet; then the accounting suite and npm test.
 
+### TASK-140 - Stop pressed in two tabs in the same instant never locks the device
+status: review
+owner: claude
+source: found in TASK-135 round 2 (2026-12-28); two older faults added by the reviewer of f76735f4 (8d32934d)
+priority: P1 (rare, but offline it is permanent)
+depends-on: TASK-135 (same code area)
+files: index.html, accounting-command.js, timer-command.js, www mirrors, tests
+
+acceptance:
+  - [ ] cause traced; forced order red before and green after, online and offline, 0/2/5 ms, also with a reload
+  - [ ] one Stop is kept and sent once; the session is logged once with the first press's time
+  - [ ] a device that an older version locked works again
+  - [ ] "Take over" while the PC's Stop, switch or quick save is still being read never locks the phone
+  - [ ] a Stop ends only the session that the screen showed; nothing is logged under a wrong name; the phone says what still runs
+
+constraints: Hard Rules 4, 7 and 9. Gate `approved`, held for the owner. Independent review. Emulator and made-up data only.
+result: DECISIONS #92 and #93; TEST_REPORT.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

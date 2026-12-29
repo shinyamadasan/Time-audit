@@ -7671,3 +7671,33 @@ evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/ (brea
 changed cases (O1, recovery after reload, end of a break) on the PC, one worker: 54 of 54. playwright --list: 3,203 (2,211 wider, 967 accounting, 25 acceptance). ESLint 0 errors, www/ parity, npm-test-wiring 6 of 6, ci-test-report 19 of 19. No app file changed, so npm test, the accounting suite and the household tests were not repeated.
 hosted: run and result in the evidence folder.
 evidence: D:/ChronaSenseQualificationEvidence/20261228-integrated-release/ (changed-cases-release.txt, changed-cases-way-back.txt)
+
+## TASK-140 - 2026-12-28 - two tabs in the same instant (part 1)
+Base f76735f4. Emulator and made-up data only. Evidence: 20261228-task140 in the qualification evidence folder (`go/` for the last round, `scripts/` to repeat it). One browser run at a time, one worker, started only below 70% processor load.
+
+**Red on f76735f4, green now.** tests/two-tabs-same-instant.spec.js, 76 cases. The first 57: 31 red on the base. The next 18: 13 red. Added later: the Stop with the timer from after a check-in, red; "noted by another device", a counter-test, not run on the base. What stayed green on the base are mostly counter-tests, or pairs that were right before.
+**All 76 passed with the fix, but not in one local run.** The complete run was 74 of 75: the red one was a test helper that asked for a function which the live version does not have; mended, 9 of 9 in three repeats. The 76th case was added after that and passed. The hosted run is the first complete run on the final files.
+
+**Pair map.** 23 pairs of presses, offline and online, on live 6ae42cb2, 75593875, f76735f4 and the fix, forced and interleaved. ONE TRY PER CELL. The fix: nothing locked and nothing stuck in 46 of 46; Focus end + Focus end is kept for review instead of asking. The three older builds: Stop/Stop offline locked, no minute sent; check-in/Stop online logged but the device hung; "Stop" during Focus in one tab and Focus end in the other: time not logged. That last pair cannot be reached from the screen. 4 cells of live have no result: that build has no `startOrSwitchTask`.
+**Random histories**, two or three tabs, 16 seeds, once each: the fix 16 of 16 right, f76735f4 3 of 16.
+**Planted faults, both parts.** 13 of 14 noticed. The other one (a press of another device counts as such a pair) changes nothing: `validateOrdinaryAccounting` refuses it as well.
+
+**Found by these tests and mended in this task.** A Start noted with a timer that already runs was planned again for ever. A Stop with the timer from after a check-in and the screen from before it was logged but never taken over here (3 of 4 tries online; 0 of 3 after). The Focus rule also took an entry conflict when the timer was not replaced (a unit test noticed).
+**Reds that were the tests' own faults:** the race was not forced online (the second tab could hear of the first press; it now stands still); an exact comparison of times 2 ms apart; screens altered by hand that the app never has.
+
+**Neighbours.** stop-while-old-entries-wait 43, accounting-superseded-start 37, accounting-start-stamp 16, accounting-stale-command 152, overtaken-start 58, accounting-long-timer 76, accounting-focus-authority-v1 48: all green. timer-away-account-isolation: 12 of 23; the 11 red ones are all on the known-failures list. Not run here: overtaken-second-half, full-storage and the rest; the hosted run has them.
+npm test: all pass (1 skipped, as before); lint 0 errors.
+
+**Older, not changed:** on a line that is up but gives no answer, a Stop of the PC's session pressed here is kept, but the screen shows the session as running until the answers come. The same on f76735f4.
+**Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
+
+## TASK-140 - 2026-12-28 - Stop while the other device's switch is still being read (part 2)
+tests/stop-while-pc-switches.spec.js, 17 cases. 16 of them on f76735f4: 11 red, 5 green (counter-tests and what was right before); the 17th (the same task begun again, news still being read) was not run there, but a planted fault turns it red.
+With the fix: 15 of 15, then the full 16 of 16, then the 17th.
+Covered: news still being read (the reading gets no answer), offline, reload, closing the line, a full device with a restart, the way-back version beside the kept Stop and back again, a Stop that the way-back version kept, a rename (written into the emulator: no press does it), a check-in and a quick save.
+UI quick checks: pass. The line at 360, 390 and 1280 px and with 200% text: no sideways scrolling, the button is 44 px high and can be pressed. Contrast: existing colours, not measured. Pictures in `shots/`.
+
+## TASK-140 - 2026-12-29 - hosted run, and the red it found
+Hosted run 52432063184 on 0690f6f0: accounting 1058 of 1058. Wider suite: one red that is not on the known list, overtaken-second-half "two devices end one Focus in the same millisecond". **It came from this change.** The new Focus rule (part 1) also took this case, of two devices; the accepted design is for tabs of one device, and #85 limit 7 says that this case asks. The rule now needs the timer's last writer to be this device. timer-command.test.js: the new line was red before and is green now. The test itself was not changed.
+Part 1 alone (1967546d, before this correction): all 76 two-tab cases in one local run, one worker.
+After the correction, locally: the red case 3 passed (three repeats), the Focus cases of two-tabs-same-instant 12 passed.
