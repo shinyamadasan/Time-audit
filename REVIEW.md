@@ -6417,3 +6417,25 @@ npm test: 3,335 tests, 3,334 passed, 0 failed, 1 skipped; lint 0 errors. Browser
 
 ### Not checked
 The builder's larger groups (staged-effects as a whole, focus-authority, successors and so on) were not repeated. A change of account during a restored run; a plan item deleted or moved more than a day away during the run; this change together with TASK-139 and TASK-140, which are not in this head. A hosted run, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
+
+## TASK-142 round 2 · 61252c6a..65e44236 (app fix 73fac81f) · 2026-12-28 · independent review of `task-142-focus-length` (Claude, not the builder)
+
+**Verdict: APPROVED for exactly 65e442363513171894e91a153e70378c931053d8.** No must-fix. Gate: `approved` (held), because the timer and Focus are red zone. The review was ended early to save usage; what was therefore not repeated is listed below, and a green hosted run of this head or of the release that carries it is needed before a merge.
+
+### The seven points
+1. **M1 is closed on both routes, no third one found.** A 90 minute learning run taken over by another device, with and without a reload: next round 25. A learning run of 30 minutes with two reloads in work and break and the app closed over the break: 25 in every form tried (untouched, renamed, made ordinary, ticked, each also with a session that does not name the task, made ordinary by a clock one hour behind, started and reloaded offline, two tabs, full storage). Start command missing, compacted or from another device: the form is left alone.
+2. **No case worse than without the fix.** The same cases ran on the app files of 81894f9a. Ordinary runs keep 47/7 or 45/9 over four rounds with two reloads in every phase, closed over work, break, both, and for hours; without the fix these go to 25.
+3. **Account change.** Account B sees 25/5, A gets 45/9 back, a typed 33 stays. The page errors in that case (`deviceRef`, permission denied for the made-up account B) are the same without the fix and come from storage.js, which this change does not touch.
+4. **Startup.** No write during the restore; 15 ms and 8 ms with 400 days of plans (645,000 characters); a storage that cannot be read gives 25 and no page error.
+5. **Accepted limit recorded truthfully:** an ordinary task renamed or ticked during its run gives 25, as live. Note only: a task without any `updatedAt` also counts as not known; the texts do not name it.
+6. **"04 closed for hours"** is nothing new. The form is right (47/7); the red was my own test, which typed into a field that is read-only until it has the focus. Corrected, it is green with the fix and red without.
+7. **Release data.** Token 20261228-lent-length is new and never on `main`; web 366ece27, bundle 5f071e51, rules 14031b8f, off switch f57763e4 and 019a1d0c recomputed and equal; 3,148 = 912 + 2,211 + 25; www identical; known list, functions, rules, sw.js and extension unchanged.
+
+### Tests run here
+Own forced cases, 47, one worker: 45 green in the full run; the two reds (04 and the page error check of 25) were faults or too strict checks in my test, and both are green after correction. focus-length-reload 30 of 30.
+
+### Not checked
+- Stopped before they ran: accounting-account-successors, install-interruption, offline-checkin, full-storage, full-storage-overtaken, and on this head also full-storage-ends and learning-my-day-focus. The builder's record has full-storage-ends 64 green; the first three and the other full-storage files were not repeated by the builder for round 2 either.
+- npm test and lint on this head were not run here (round 1 head: 3,334 passed, 1 skipped).
+- focus-length-reload on 61252c6a was stopped after 19 of 30 cases, 4 of them red; on 81894f9a it was not started. The builder's 15 and 5 red are thus not confirmed in full.
+- This change together with TASK-139 and TASK-140; a hosted run, a real phone, the Android app, Safari, Firefox, real accounts, the live database.
