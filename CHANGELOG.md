@@ -8890,3 +8890,12 @@ tests: new tests/focus-length-reload.spec.js (9), one new case in learning-my-da
 limits: the app has no long break. Another device that shows or takes over the run uses its own form; the shared timer holds only the current part, so that needs a new shared field. After a reload during a learning run the own Work length is not known and is 25, as before.
 token: 20261228-focus-length; 20261228-off-always is retired. Count: 912 mandatory (unchanged), 2,190 wider. Known-failures list, rules, functions, stored formats, extension and sw.js unchanged. Nothing merged or deployed.
 gate: approved, held for the owner; independent review by another account.
+
+## TASK-142 round 2: a borrowed length never becomes the length of later rounds · 2026-12-29 (built by Claude)
+base: 61252c6a; answers the review 346a02e9 (M1). Commit 73fac81f (app, tests, decisions), then count, pins and records.
+focus-mode.js: the lengths go back into the form only for a run that this device started itself, shown by its own start command. The Work length only when the run is known to be an ordinary one (`restoredRunKind()`); not known leaves the form as without TASK-142. `takeBackRestoredLengths()` at an account change: 61252c6a left them in the form for the other account (found with the new test).
+learning-ui.js: `kindOfRun()` replaces `isLearning()`. plan-authority.js: `storedCopies()`, the copies of a task this device has stored, also before the plan of the day is known.
+tests: 21 new cases in tests/focus-length-reload.spec.js, one in learning-ui.test.js. full-storage-support.js only gives the account callback of its stand-in to the test.
+limits: an ordinary task that was changed, ticked, moved or deleted during its run, or that a learning session still names, counts as not known: 25 after a reload, as on live. The same after a take-over with a reload.
+token: 20261228-lent-length; 20261228-focus-length is retired. Count: 912 mandatory (unchanged), 2,211 wider (2,190 + 21). Known-failures list, rules, functions, stored and shared formats, extension and sw.js unchanged. Nothing merged or deployed.
+gate: approved, held for the owner; independent recheck by another account.
