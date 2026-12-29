@@ -45,9 +45,9 @@ export async function peer(browser, d, actions) {
 export const to = (page, minute) => page.evaluate(at => localStorage.setItem('__now', String(at)), T0 + minute * MIN);
 /** The app is closed while the time passes; an open page would note the running session at the new time. */
 export const closedUntil = async (page, minute) => { await page.goto(lab.url + 'style.css'); await to(page, minute); };
-export const running = page => page.evaluate(() => { // the way-back build has no shownTimer()
+export const running = page => page.evaluate(() => { // the way-back build has no shownTimer(), the live one no accountingWaitingBefore()
   if (typeof shownTimer === 'function') return shownTimer().running;
-  const view = ordinaryProvisionalState() || accountingWaitingBefore(); return view ? !!view.frame.running && !view.conflict : running;
+  const view = ordinaryProvisionalState() || (typeof accountingWaitingBefore === 'function' ? accountingWaitingBefore() : null); return view ? !!view.frame.running && !view.conflict : running;
 });
 export const button = (page, name) => page.getByRole('button', { name }).filter({ visible: true }).first();
 export const start = async (page, task) => {

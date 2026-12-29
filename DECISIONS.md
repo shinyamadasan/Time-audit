@@ -2574,3 +2574,29 @@ The stored format, database rules and server are unchanged; the note of point 10
 4. Sending presses past the old entries at once would remove the first two limits. It changes the order of the queue for every kind of change, so it is a separate decision.
 
 **The way back.** A kept Stop is the ordinary form: the way-back build and live 6ae42cb2 send it after the decision with the same time (tested, and forward again). If the other device checked in before, those versions hang as described in 6; this version frees the phone when it opens, also one that hangs since live 6ae42cb2 (tested).
+
+## 92. Of two presses in the same instant the first one counts (TASK-140, December 28, 2026)
+
+(Number 91 is taken on release-integrated-rest.)
+
+**Problem.** With the app open in two tabs, both can keep a press within a few milliseconds, before either sees the other. Both then follow the same earlier command. `ordinaryProvisionalState()` accepts one line only, so it threw, and the device refused every press; offline nothing was ever sent and nothing freed it. The same on live 6ae42cb2.
+
+**Decision.**
+1. Nothing stored changes, and nothing is removed. Only the reader changes: it takes the presses in the order in which they are sent (the record first, then the slots by time and name). That order is the same in every tab and after a reload.
+2. The first press counts. The other one, and what was pressed after it, counts only where it still changes something: a Stop while its own session runs, a Start while nothing runs. The server decides the same when it is sent; what does not count is kept for review, and minutes that nobody has are offered.
+3. Only for presses that are intact, of the same device, account and room, on the same timer and after the same known command (`ordinaryTwins`). Anything else refuses, as before.
+4. The same holds behind a Switch, Away, the end of Focus or a reset that the other tab did not know of. Before, the screen could say that nothing runs while the server ended with the new task.
+5. A check-in in one tab and Stop in the other: the accepted Stop is applied here although the check-in changed the session, by the rule of #90 point 6, and only for the same session (`TimerCommand.sameSession`). The Stop may already hold the timer from after the check-in and still the screen from before it.
+6. The end of Focus in both tabs: the second is kept for review like every other timer command, when the timer was replaced as well; before, it asked for a decision and blocked. `stopAndLog()` during Focus ends Focus with its time; before, it wrote a reset that no device can read. No screen offers Stop during Focus.
+7. A second Start that did not count never ran, so no time is offered for it.
+8. The second press may already carry the timer that the first one wrote: its basis then has the first one's own operation id. That counts as the same basis; another id, device, account or room does not.
+9. A press made while newer timer news was still being read here has the new timer beside the old screen. It could never be planned again, yet it asked for that forever and blocked the device (also "Take over" while the Stop, switch or quick save of the other device was being read). It is now kept for review (`otherSession` in timer-command.js). A check-in that only moved the block start does not count as another session, so planning again stays possible there. A Start noted with a timer that already runs is the same case.
+10. A Start or Switch that the screen showed running and that is then kept for review offers its minutes. A Switch behind such a Start, which rests on its own proven timer, is sent by itself.
+11. The text says "the timer had already changed on this device" when no other device was involved.
+
+**Known limits.**
+1. At the same millisecond the order is by the random name of the slot. It is the same everywhere, but it need not be the tab that was touched first.
+2. A tab that still has an older version refuses every press while such a pair waits. This version sends both, and then that tab goes on.
+3. A Focus reset that an older version kept (point 6) stays as it is; stored data is not repaired.
+
+**The way back.** The way-back build 08abd2d7 and live refuse every press while such a pair waits, and lose nothing. A pair that is sent before going back is no longer there. This version frees such a device when it opens (tested).

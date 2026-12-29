@@ -7393,3 +7393,22 @@ Base 631be240, after review 12ae4dbc. Emulator and made-up data only. Evidence: 
 UI quick checks: pass (one text in an existing line, seen at 390 px).
 
 **Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.
+
+## TASK-140 - 2026-12-28 - two tabs in the same instant (part 1)
+Base f76735f4. Emulator and made-up data only. Evidence: 20261228-task140 in the qualification evidence folder (`go/` for the last round, `scripts/` to repeat it). One browser run at a time, one worker, started only below 70% processor load.
+
+**Red on f76735f4, green now.** tests/two-tabs-same-instant.spec.js, 76 cases. The first 57: 31 red on the base. The next 18: 13 red. Added later: the Stop with the timer from after a check-in, red; "noted by another device", a counter-test, not run on the base. What stayed green on the base are mostly counter-tests, or pairs that were right before.
+**All 76 passed with the fix, but not in one local run.** The complete run was 74 of 75: the red one was a test helper that asked for a function which the live version does not have; mended, 9 of 9 in three repeats. The 76th case was added after that and passed. The hosted run is the first complete run on the final files.
+
+**Pair map.** 23 pairs of presses, offline and online, on live 6ae42cb2, 75593875, f76735f4 and the fix, forced and interleaved. ONE TRY PER CELL. The fix: nothing locked and nothing stuck in 46 of 46; Focus end + Focus end is kept for review instead of asking. The three older builds: Stop/Stop offline locked, no minute sent; check-in/Stop online logged but the device hung; "Stop" during Focus in one tab and Focus end in the other: time not logged. That last pair cannot be reached from the screen. 4 cells of live have no result: that build has no `startOrSwitchTask`.
+**Random histories**, two or three tabs, 16 seeds, once each: the fix 16 of 16 right, f76735f4 3 of 16.
+**Planted faults, both parts.** 13 of 14 noticed. The other one (a press of another device counts as such a pair) changes nothing: `validateOrdinaryAccounting` refuses it as well.
+
+**Found by these tests and mended in this task.** A Start noted with a timer that already runs was planned again for ever. A Stop with the timer from after a check-in and the screen from before it was logged but never taken over here (3 of 4 tries online; 0 of 3 after). The Focus rule also took an entry conflict when the timer was not replaced (a unit test noticed).
+**Reds that were the tests' own faults:** the race was not forced online (the second tab could hear of the first press; it now stands still); an exact comparison of times 2 ms apart; screens altered by hand that the app never has.
+
+**Neighbours.** stop-while-old-entries-wait 43, accounting-superseded-start 37, accounting-start-stamp 16, accounting-stale-command 152, overtaken-start 58, accounting-long-timer 76, accounting-focus-authority-v1 48: all green. timer-away-account-isolation: 12 of 23; the 11 red ones are all on the known-failures list. Not run here: overtaken-second-half, full-storage and the rest; the hosted run has them.
+npm test: all pass (1 skipped, as before); lint 0 errors.
+
+**Older, not changed:** on a line that is up but gives no answer, a Stop of the PC's session pressed here is kept, but the screen shows the session as running until the answers come. The same on f76735f4.
+**Not tested:** a real phone, the Android app, other browsers, real accounts, the manual SMOKETEST.

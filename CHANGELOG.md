@@ -8734,3 +8734,11 @@ After review 12ae4dbc. Token 20261228-stop-checkin.
 index.html: `project()` (`wentOn` also for a Stop or "Take over" of another device's session), `accountingWaitingBefore` (`stands`), `ordinaryProvisionalState`, `shownTimer` (`choice`), `waitingStartWords`. No other app file.
 tests/stop-while-old-entries-wait.spec.js: 21 -> 43 cases (mandatory hosted list 943 -> 965).
 docs/RELEASE_TASK_135_STOP_WHILE_OLD_ENTRIES_WAIT.md: what happens to the PC's session, and the first-download limit.
+
+## TASK-140 - 2026-12-28 - Two tabs, one instant (part 1; built by Claude)
+base f76735f4 (TASK-135, approved). Token 20261228-two-tabs. No rules or functions change, nothing new is stored.
+Part 1 (DECISIONS #92). index.html: `ordinaryTwins`, `ordinaryTwinCounted`, `ordinaryOrder`, used by `ordinaryProvisionalState`, `ordinaryCaptureAllowed` and `accountingWaitingBefore`; `project()`, `accountingBeganTail`, `stopAndLog` during Focus; `accountingChangedHere`, `accountingHoldWhy` (words).
+  timer-command.js: `otherSession` in `classify`; `overtakenFocus` also after an entry conflict, only when the timer was replaced too. accounting-command.js: `onConfirmed` in `drainLocked`.
+  `project()` `ownSession`: a Stop of the same session is taken over here also when a check-in came between. A Start noted with a running timer is held, not planned for ever.
+new: tests/two-tabs-same-instant.spec.js (76), in the mandatory hosted list (965 -> 1041); 4 cases in timer-command.test.js.
+changed test: accounting-idle-read.test.js builds functions of index.html from named pieces; the three new pieces were added. No expectation changed. tests/overtaken-support.js `running()` no longer asks for a function that the live version lacks.

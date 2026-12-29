@@ -6466,6 +6466,23 @@ acceptance:
 constraints: Hard Rule 9. The old entries stay untouched until the owner decides. No wider redesign. Gate `approved`, held for the owner. Independent review.
 result: DECISIONS #90; TEST_REPORT.md. Live and every waiting release have the same fault.
 
+### TASK-140 - Stop pressed in two tabs in the same instant never locks the device
+status: review
+owner: claude
+source: found in TASK-135 round 2 (2026-12-28); two older faults added by the reviewer of f76735f4 (8d32934d)
+priority: P1 (rare, but offline it is permanent)
+depends-on: TASK-135 (same code area)
+files: index.html, accounting-command.js, timer-command.js, www mirrors, tests
+
+acceptance:
+  - [ ] cause traced; forced order red before and green after, online and offline, 0/2/5 ms, also with a reload
+  - [ ] one Stop is kept and sent once; the session is logged once with the first press's time
+  - [ ] a device that an older version locked works again
+  - [ ] "Take over" while the PC's Stop, switch or quick save is still being read never locks the phone
+
+constraints: Hard Rules 4, 7 and 9. Gate `approved`, held for the owner. Independent review. Emulator and made-up data only.
+result: DECISIONS #92; TEST_REPORT.md.
+
 <!-- Paste new tasks above this line. -->
 
 <!-- TASK TEMPLATE -- copy and fill:

@@ -320,6 +320,12 @@
     // wrong basis and never "Keep server version" (must-fix 6).
     if (!stale) return held('timer-command-conflict', land.proof, op, { serverTimer: server, span: entrySpan() });
     const owner = op.owner, basis = basisOf(op, ctx);
+    // TASK-140: pressed while the screen still showed an older session than the server timer it was noted with. Planning it again renews the
+    // block clock, never the session, so it would fail the same way for ever and hold up everything behind it.
+    const guard = op.input.timerGuard, now = raw?.timer;
+    // The same for a Start noted with a timer that already runs.
+    const otherSession = reason === 'active-timer-unproven' && now?.running === true || reason === 'timer-source-changed' && !!guard && Object.keys(guard).some(field => !(field === 'blockStartTime' && now?.running)
+      && !same(guard[field] ?? null, now?.[field] ?? null));
     const proven = NOT_LANDED.has(land.proof), peer = peerOvertook(op, raw, basis);
     // A chained ordinary command whose predecessor did not apply (superseded or not proven) is never planned alone.
     if (op.input.ordinary && op.dependsOn) {
@@ -334,8 +340,8 @@
     }
     if (k === 'start' || k === 'resume' || k === 'takeover') {
       if (op.input.records?.length) return null; // never true for these kinds; fail closed to previous behaviour
-      if (land.proof === 'N1' && timeNeutral(basis, raw, owner, same)) return verdict('rebase', 'time-neutral-change', 'N1', { serverTimer: server });
-      if (k === 'resume' && land.proof === 'N1' && sameSession(raw?.timer, basis.timer, same)
+      if (land.proof === 'N1' && !otherSession && timeNeutral(basis, raw, owner, same)) return verdict('rebase', 'time-neutral-change', 'N1', { serverTimer: server });
+      if (k === 'resume' && land.proof === 'N1' && !otherSession && sameSession(raw?.timer, basis.timer, same)
         && auxNeutral(raw?.awayState, basis.awayState, owner, same) && auxNeutral(raw?.breakState, basis.breakState, owner, same)) {
         return verdict('rebase', 'same-session', 'N1', { serverTimer: server });
       }
@@ -352,7 +358,7 @@
       const end = op.input.ordinary?.endpoint ?? entry?.ts ?? op.at;
       const r = raw?.timer, b = basis.timer;
       const auxOk = auxNeutral(raw?.awayState, basis.awayState, owner, same) && auxNeutral(raw?.breakState, basis.breakState, owner, same);
-      if (land.proof === 'N1' && sameSession(r, b, same) && auxOk && (!entry || entry.tsStart === r.taskStartTime && end >= r.taskStartTime)) {
+      if (land.proof === 'N1' && !otherSession && sameSession(r, b, same) && auxOk && (!entry || entry.tsStart === r.taskStartTime && end >= r.taskStartTime)) {
         return verdict('rebase', 'same-session', 'N1', { serverTimer: server });
       }
       const span = entry ? [entry.tsStart, entry.ts] : null;
@@ -392,7 +398,9 @@
    * with the time it would have logged; or settled, when another device ended that Focus and the server has all of that time.
    */
   function overtakenFocus(op, raw, ctx, reason, same) {
-    if (!STALE_REASONS.has(reason) && !['focus-timer-source-changed', 'focus-session-changed'].includes(reason)) return null;
+    // TASK-140: an entry conflict counts only when the timer was replaced as well (Focus ended in two tabs); alone it keeps its own decision.
+    const replaced = EDIT_REASONS.has(reason) && !same(raw?.timer ?? null, op.input.timerBefore ?? null);
+    if (!STALE_REASONS.has(reason) && !replaced && !['focus-timer-source-changed', 'focus-session-changed'].includes(reason)) return null;
     const land = landing(op, raw, same), server = summarize(raw?.timer), input = op.input, r = raw?.timer;
     if (land.landed === true) return verdict('applied', 'operation-on-server', land.proof, { serverTimer: server });
     const entry = logged(op)[0] || input.observation?.facts?.entry || null;
